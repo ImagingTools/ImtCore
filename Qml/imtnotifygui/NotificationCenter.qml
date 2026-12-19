@@ -110,6 +110,15 @@ QtObject {
 		Events.sendEvent("NotificationCenterActiveChanged", root.active)
 	}
 
+	// The views showing the objects of new notifications read them again: [{"typeId", "subjectTypeId", "subjectId"}]
+	function __publishReceived(items){
+		var received = []
+		for (var i = 0; i < items.length; i++){
+			received.push({"typeId": String(items[i].typeId), "subjectTypeId": String(items[i].subjectTypeId || ""), "subjectId": String(items[i].subjectId || "")})
+		}
+		Events.sendEvent("NotificationsReceived", received)
+	}
+
 	// The unread count on the menu entry of the notifications page
 	function __publishBadge(){
 		if (root.pageRoute === ""){
@@ -378,6 +387,7 @@ QtObject {
 
 			root.__showPopups(popupItems)
 			root.__acknowledge(items)
+			root.__publishReceived(items)
 		}
 		else if (kind === "AllRead"){
 			// The times are ISO 8601 UTC texts of the same form: they compare as texts

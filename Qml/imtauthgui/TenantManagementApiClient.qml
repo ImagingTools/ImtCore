@@ -34,6 +34,8 @@ QtObject {
 	property string roleObjectTypeId: "Role"
 	property string groupObjectTypeId: "Group"
 	property string userObjectTypeId: "User"
+	// The next user created in the organization is an external user: no member of it, the organization stays his creator
+	property bool nextUserIsExternal: false
 
 	// --- Invitations ---
 	signal invitationCreated()
@@ -73,10 +75,8 @@ QtObject {
 	signal connectionRequestApproved(string connectionId)
 	signal connectionRequestRejected()
 	signal connectionRequestCanceled()
-	signal connectionRequestsReceived()
 
 	// --- Connections ---
-	signal connectionsReceived()
 	signal connectionRemoved(string connectionId)
 
 	// --- Cross-tenant messages (phase 2) ---
@@ -111,6 +111,16 @@ QtObject {
 
 	function transferOwnership(tenantId, newOwnerId) {}
 	function removeMember(tenantId, userId) {}
+
+	// A portion of the pending invitations and the members of the organization. request: {text, membersOnly, userIds,
+	// offset, count}; callback(data, errorText) with data {rows, totalCount} (the rows as GetOrganizationMembers gives
+	// them), or null and the error
+	function fetchOrganizationMemberPage(tenantId, request, callback) {}
+
+	// The current user leaves the organization; callback(errorText), empty when it is done
+	function leaveOrganization(tenantId, callback) {}
+	// The organization is removed; the server refuses one with sub-organizations and says why. callback(errorText)
+	function removeOrganization(tenantId, callback) {}
 
 	function createRoleData() {}
 	function insertRole(roleId, roleData) {}
@@ -164,9 +174,14 @@ QtObject {
 	function regenerateConnectionCode(tenantId) {}
 	function setAllowConnectionsByCode(tenantId, allow) {}
 
+	// --- Address book: the requests and the partners, a portion at a time ---
+	// request: {text, partnerIds, offset, count}; callback(data, errorText) with data {entries, totalCount,
+	// incomingRequestCount} (the entries as GetAddressBook gives them: id, kind IncomingRequest, OutgoingRequest or
+	// Partner, requestId, connectionId, partnerId, partnerName, message, since), or null and the error.
+	// count 0 reads the counts only.
+	function fetchAddressBookPage(tenantId, request, callback) {}
+
 	// --- Connection Requests ---
-	property var connectionRequestsModel: null
-	function fetchConnectionRequests(tenantId) {}
 	// By the connection code of the organization, or to an organization of the directory by its id
 	function createConnectionRequest(sourceTenantId, connectionCode, message, targetTenantId) {}
 	function approveConnectionRequest(requestId, tenantId) {}
@@ -174,8 +189,6 @@ QtObject {
 	function cancelConnectionRequest(requestId, tenantId) {}
 
 	// --- Connections ---
-	property var connectionsModel: null
-	function fetchConnections(tenantId) {}
 	function removeConnection(connectionId, tenantId) {}
 
 	// --- Cross-tenant messages (phase 2) ---

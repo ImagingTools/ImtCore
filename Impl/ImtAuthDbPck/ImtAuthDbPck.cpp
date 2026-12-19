@@ -112,6 +112,16 @@ I_EXPORT_COMPONENT(
 			"Tenant Membership Database Delegate");
 
 I_EXPORT_COMPONENT(
+			OrganizationMemberProvider,
+			"Members and pending invitations of an organization, searched by name in the database of the memberships",
+			"Organization Member Provider");
+
+I_EXPORT_COMPONENT(
+			ContractAudience,
+			"The users the contracts with people address, a page at a time in the database of the users and the answers",
+			"Contract Audience Users People");
+
+I_EXPORT_COMPONENT(
 			TenantEntityBindingDatabaseDelegate,
 			"SQL delegate for tenant entity bindings (hydration, INSERT/DELETE)",
 			"Tenant Entity Binding Database Delegate");
@@ -136,6 +146,41 @@ I_EXPORT_COMPONENT(
 			ContractDatabaseDelegate,
 			"SQL delegate of the contracts and the index of their parties",
 			"Contract Database Delegate");
+
+I_EXPORT_COMPONENT(
+			ContractPartyCandidateProvider,
+			"Candidates for the parties of a contract, searched by name in the database of the contracts",
+			"Contract Party Candidate Provider");
+
+I_EXPORT_COMPONENT(
+			CounterpartyProvider,
+			"Counterparties of an organization, counted in the database of the contracts",
+			"Counterparty Provider");
+
+I_EXPORT_COMPONENT(
+			ContractGrantProvider,
+			"Permissions the contracts give to the groups of a user, selected in the database of the contracts",
+			"Contract Grant Provider");
+
+I_EXPORT_COMPONENT(
+			UserContractProvider,
+			"Contracts of a user from every organization, read in the database of the contracts",
+			"User Contract Provider");
+
+I_EXPORT_COMPONENT(
+			UserTenantConnections,
+			"Connections of the users to the organizations and their requests, in the database of the users and the organizations",
+			"User Tenant Connections");
+
+I_EXPORT_COMPONENT(
+			UserContractProposals,
+			"Contracts the users propose to the organizations, in the database of the users and the organizations",
+			"User Contract Proposals");
+
+I_EXPORT_COMPONENT(
+			AddressBookProvider,
+			"Address book of an organization, its pending requests and its partners read a portion at a time in the database",
+			"Address Book Provider");
 
 I_EXPORT_COMPONENT(
 			ContractPartyPrivateDatabaseDelegate,

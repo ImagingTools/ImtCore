@@ -18,20 +18,15 @@ QtObject {
 	id: root
 
 	// --- Contracts ---
-	property var contracts: []
-	// The groups of the organization getting what the parties give it under all its contracts, read with the contracts
-	property var receivedGroupIds: []
-	// The organizations that can be added to a contract: the address book and the co-parties
-	property var partyCandidates: []
-
-	signal contractsReceived()
-	signal partyCandidatesReceived()
 	// A command on a contract succeeded: its name is the one of the API, e.g. "SubmitContract"
 	signal commandSucceeded(string command, string contractId, int revision)
 	signal commandFailed(string command, string errorMessage)
 	// A contract the organization takes part in changed, whoever changed it
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
+	// The signed in user answered one of its contracts (answerMyContract): its accepted contract gives it the organization
+	// of the contract as a space, a refusal takes it
+	signal myContractAnswered(string contractId, bool isAccepted)
 
 	// --- The users of the groups of an internal contract ---
 	// The internal contracts binding the groups of the user, as list items with memberState
@@ -83,14 +78,34 @@ QtObject {
 	signal requestFailed(string message)
 
 	// --- Contracts ---
-	function fetchContracts(tenantId) {}
+	// A page of the contracts the user sees in the organization, chosen, counted and cut by the server. The request has
+	// text, myGroupsOnly, sentOnly, excludedContractId, counterpartyId, offset and count; the callback gets {contracts, totalCount} or null with the error text.
 	// The callback belongs to one page and one request, rather than a shared last response.
-	function fetchContractList(tenantId, membersOnly, callback) {
+	function fetchContractPage(tenantId, request, callback) {
 		callback(null, qsTr("Could not load contracts"))
+	}
+	// The groups of the organization receiving the permissions of its partners, without its contracts: the callback
+	// gets the list of the group IDs or null with the error text
+	function fetchReceivedGroups(tenantId, callback) {
+		callback(null, qsTr("Could not load the groups"))
 	}
 	function fetchContract(tenantId, contractId, callback) { callback(null, qsTr("Could not load contract")) }
 	function fetchEvents(tenantId, contractId, callback) { callback(null, qsTr("Could not load contract journal")) }
-	function fetchPartyCandidates(tenantId) {}
+	// A page of the organizations that can be added to a contract: the active ones of the address book and the parties
+	// of the concluded contracts, searched by name, counted and cut by the server. The request has text,
+	// excludedTenantIds, offset and count (0 for the count only); the callback gets {candidates, totalCount}, a candidate
+	// {tenantId, tenantName, channel}, or null with the error text.
+	function fetchPartyCandidatePage(tenantId, request, callback) {
+		callback(null, qsTr("Could not load the organizations"))
+	}
+	// A page of the counterparties of the organization: the other organizations of its contracts with the number of the
+	// contracts in force, being agreed and ended, searched by name, counted and cut by the server. The request has text,
+	// activeOnly, offset and count (0 for the count only); the callback gets {counterparties, totalCount}, a counterparty
+	// {id, name, kind, isActive, isInAddressBook, activeContractCount, pendingContractCount, endedContractCount, since,
+	// lastChangedAt}, or null with the error text.
+	function fetchCounterpartyPage(tenantId, request, callback) {
+		callback(null, qsTr("Could not load the counterparties"))
+	}
 
 	// The draft has the fields of ContractDraftInput: name, description, terms, typeId, effectiveFrom, termDays,
 	// validUntil, autoRenew, renewalPeriodDays, renewalNoticeDays, terminationNoticeDays, personalAcceptanceRequired,
@@ -123,6 +138,8 @@ QtObject {
 	// The data is the Base64 of the file
 	function addAttachment(tenantId, contractId, fileName, mimeType, data, replacesAttachmentId, isInternal) {}
 	function fetchAttachment(tenantId, contractId, attachmentId, callback) { callback(null, qsTr("Could not load attachment")) }
+	// The ids the organization may give under its contracts, the same the server checks: callback(payload {permissionIds}, errorText)
+	function fetchGrantablePermissions(tenantId, callback) { callback(null, qsTr("Could not load the permissions")) }
 
 	// Supply only the fields to change: internalNumber, responsibleUserId, notes, reminderDays.
 	function setPrivateInfo(tenantId, contractId, info) {}
@@ -136,6 +153,53 @@ QtObject {
 	function fetchMemberContracts(tenantId) {}
 	// The user answers for itself; a refusal gives its reason. Answered by commandSucceeded("AnswerContract", ...)
 	function answerContract(tenantId, contractId, revision, isAccepted, comment) {}
+
+	// --- The users of the list of a contract with people ---
+	// A page of the list, by name, selected and counted by the server. The request has text, state (empty for every
+	// answer, else "Pending", "Accepted" or "Declined"), offset and count; the callback gets {users, totalCount,
+	// audienceCount, acceptedCount, declinedCount}, a user {userId, userName, source, addedAt, acceptanceRequired (absent:
+	// as the contract), state, answeredAt, comment}, or null with the error text. The counts are of the whole list.
+	function fetchContractAudience(tenantId, contractId, request, callback) {
+		callback(null, qsTr("Could not load the users of the contract"))
+	}
+	// A page of the users the organization may add: its members and the users it created, not in the list yet. The
+	// request has text, offset and count; the callback gets {candidates, totalCount}, a candidate {userId, userName,
+	// isMember}, or null with the error text.
+	function fetchContractAudienceCandidates(tenantId, contractId, request, callback) {
+		callback(null, qsTr("Could not load the users"))
+	}
+	// The change has userIds, or allCreatedUsers to add every user the organization created, and acceptanceRequired:
+	// -1 as the contract requires it, 0 or 1 for the users added. The callback of these three gets {addedCount,
+	// alreadyCount, removedCount, notFound} or null with the error text.
+	function addContractAudience(tenantId, contractId, change, callback) {
+		callback(null, qsTr("Could not add the users"))
+	}
+	// The users named by their logins or e-mail addresses, separated by lines, commas or semicolons
+	function importContractAudience(tenantId, contractId, text, acceptanceRequired, callback) {
+		callback(null, qsTr("Could not add the users"))
+	}
+	function removeContractAudience(tenantId, contractId, userIds, callback) {
+		callback(null, qsTr("Could not remove the users"))
+	}
+
+	// --- The contracts of the signed in user, from every organization ---
+	// A page of them, the ones in force the user did not answer first. The request has text, state (empty for every
+	// answer, else "Pending", "Accepted" or "Declined"), offset and count (0: the counts only); the callback gets
+	// {contracts, totalCount, unansweredCount}, a contract {id, number, name, typeName, organizationId, organizationName,
+	// state, isTerminating, isExpiring, effectiveStart, periodEnd, endedAt, updatedAt, revision, isInAudience,
+	// isAnswerAsked, memberState, answeredAt}, or null with the error text.
+	function fetchMyContracts(request, callback) {
+		callback(null, qsTr("Could not load your contracts"))
+	}
+	// The terms of a contract of the user, as its users read them, and its row of fetchMyContracts;
+	// the callback gets {contract, myContract} or null with the error text.
+	function fetchMyContract(contractId, callback) {
+		callback(null, qsTr("Could not load the contract"))
+	}
+	// A refusal gives its reason in the comment; the callback gets {revision} or null with the error text.
+	function answerMyContract(contractId, revision, isAccepted, comment, callback) {
+		callback(null, qsTr("Could not send the answer"))
+	}
 
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}

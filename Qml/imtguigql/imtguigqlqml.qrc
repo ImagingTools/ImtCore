@@ -50,6 +50,8 @@
 	<file alias="imtguigql/ServerInstanceCollectionView.qml">ServerInstanceCollectionView.qml</file>
 	<file alias="imtguigql/GqlBasedMfaApiClient.qml">GqlBasedMfaApiClient.qml</file>
 	<file alias="imtguigql/GqlBasedContractsApiClient.qml">GqlBasedContractsApiClient.qml</file>
+	<file alias="imtguigql/GqlBasedUserConnectionsApiClient.qml">GqlBasedUserConnectionsApiClient.qml</file>
+	<file alias="imtguigql/GqlBasedContractProposalsApiClient.qml">GqlBasedContractProposalsApiClient.qml</file>
 	<file alias="imtguigql/GqlBasedDirectoryDataProvider.qml">GqlBasedDirectoryDataProvider.qml</file>
 	<file alias="imtguigql/PermissionGroups.js">PermissionGroups.js</file>
 	<file alias="imtguigql/ConnectedProductCollectionView.qml">ConnectedProductCollectionView.qml</file>

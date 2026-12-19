@@ -273,6 +273,7 @@ void CDocumentServiceBase::DoCreateNewDocument(const QByteArray& taskId, const T
 		doc.name = params.documentName;
 		doc.isLoading = true;
 		doc.singleDocumentInstance = params.singleDocumentInstance;
+		doc.proposedSourceDocumentId = params.proposedSourceDocumentId;
 		documentName = doc.name;
 	}
 

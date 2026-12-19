@@ -151,9 +151,6 @@
                     <AttributeInfo Id="SearchPageVisible" Type="Boolean" ExportId="SearchPageVisible">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="TenantsEnabled" Type="Boolean" ExportId="TenantsEnabled">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

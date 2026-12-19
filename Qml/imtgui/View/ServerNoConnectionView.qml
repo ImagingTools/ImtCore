@@ -83,12 +83,14 @@ Rectangle {
 
 				Image {
 					id: stateIcon;
+					objectName: "stateIcon";
 					anchors.verticalCenter: parent.verticalCenter;
 					width: Style.iconSizeM;
 					height: width;
 					sourceSize.width: width;
 					sourceSize.height: height;
-					source: "qrc:/" + Style.getIconPath(container.loadingVisible ? "Icons/Info" : "Icons/Alert", Icon.State.On, Icon.Mode.Normal);
+					// Relative as in PopupContainer: the web application has no qrc
+					source: "../../../" + Style.getIconPath(container.loadingVisible ? "Icons/Info" : "Icons/Alert", Icon.State.On, Icon.Mode.Normal);
 				}
 
 				Text {

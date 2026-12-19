@@ -36,6 +36,8 @@ type ProfileData {
 
 type GetUserOrganizationsPayload {
 	organizations: [ProfileTenantInfo]
+	# All the organizations matching the text, whatever the page
+	totalCount: Int
 }
 
 type SetProfileResponse {
@@ -59,6 +61,19 @@ type GetProfileInput {
 	productId: ID!
 }
 
+# The organizations of a user, by name, a portion at a time; the current one comes first
+type GetUserOrganizationsInput {
+	id: ID!
+	productId: ID!
+	# Part of the name
+	text: String
+	# The organization the user works in: first in the list
+	currentTenantId: ID
+	offset: Int
+	# Without it, every organization to the end
+	count: Int
+}
+
 type SetProfileInput {
 	id: ID!
 	name: String
@@ -67,7 +82,7 @@ type SetProfileInput {
 
 type Query {
 	GetProfile (input: GetProfileInput): ProfileData!
-	GetUserOrganizations (input: GetProfileInput): GetUserOrganizationsPayload!
+	GetUserOrganizations (input: GetUserOrganizationsInput): GetUserOrganizationsPayload!
 }
 
 type Mutation {

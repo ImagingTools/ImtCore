@@ -42,25 +42,29 @@ SimpleCollectionPage {
 
 	property var __rows: []
 
+	// ViewBase asks it on every model change, a hidden page reads when it is shown
 	function updateGui() {
-		typesPage.refresh()
+		if (typesPage.visible)
+			Qt.callLater(typesPage.refresh)
 	}
 
 	// The archived types are listed too: they are restored in the type. The roles are the names of its slots.
 	function refresh() {
-		if (!typesPage.contractsApiClient || typesPage.__tenantId === "")
+		if (!typesPage.visible || !typesPage.contractsApiClient || typesPage.__tenantId === "")
 			return
 		typesPage.contractsApiClient.fetchContractTypes(typesPage.__tenantId, true)
 		typesPage.contractsApiClient.fetchPartyRoles(typesPage.__tenantId, false)
 	}
 
+	// A page made hidden reads when it is shown
 	Component.onCompleted: {
-		typesPage.refresh()
+		if (typesPage.visible)
+			Qt.callLater(typesPage.refresh)
 	}
 
 	onVisibleChanged: {
 		if (typesPage.visible)
-			typesPage.refresh()
+			Qt.callLater(typesPage.refresh)
 	}
 
 	function __typeById(typeId) {

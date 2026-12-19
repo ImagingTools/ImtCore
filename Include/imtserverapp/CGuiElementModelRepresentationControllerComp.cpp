@@ -119,6 +119,7 @@ bool CGuiElementModelRepresentationControllerComp::GetRepresentationFromDataMode
 		QString elementNameTr = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), elementName.toUtf8(), languageId, context);
 
 		elementName = elementNameTr;
+		elementDescription = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), elementDescription.toUtf8(), languageId, context);
 	}
 
 	representation.insert(QStringLiteral("id"), QString::fromUtf8(elementId));

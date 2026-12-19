@@ -23,10 +23,15 @@ Dialog {
 
 	// The parties this organization is linked with: [{tenantId, tenantName, roleIds}], roleIds their roles towards it
 	property var partners: []
-	// TenantManagementApiClient: the permissions of the product arrive after the dialog opens
+	// TenantManagementApiClient: the names of the permissions of the product arrive after the dialog opens
 	property var tenantApiClient: null
-	// The permission scope of this organization: the ids of its Available permissions
+	// ContractsApiClient and the organization: the server tells which permissions it may give
+	property var contractsApiClient: null
+	property string tenantId: ""
+	// The ids the organization may give, as the server checks them; read when the dialog opens
 	property var scopeIds: []
+	property bool scopeRead: false
+	property string scopeError: ""
 	// The own roles of the organization with a template: [{roleId, name, templatePermissionIds}]
 	property var templateRoles: []
 	property bool personalAcceptanceRequired: true
@@ -52,8 +57,21 @@ Dialog {
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 		if (allocationDialog.tenantApiClient)
 			allocationDialog.tenantApiClient.fetchAllPermissions()
+		if (allocationDialog.contractsApiClient)
+			allocationDialog.contractsApiClient.fetchGrantablePermissions(allocationDialog.tenantId, allocationDialog.scopeReceived)
 		if (allocationDialog.contentItem)
 			allocationDialog.contentItem.init()
+	}
+
+	function scopeReceived(payload, errorText) {
+		// The answer can come after the dialog is closed
+		if (!allocationDialog)
+			return
+		allocationDialog.scopeIds = payload && payload.permissionIds ? payload.permissionIds : []
+		allocationDialog.scopeError = payload ? "" : (errorText || qsTr("Could not load the permissions"))
+		allocationDialog.scopeRead = true
+		if (allocationDialog.contentItem)
+			allocationDialog.contentItem.rebuildPermissions()
 	}
 
 	function __updateOk(content) {
@@ -72,6 +90,8 @@ Dialog {
 			readonly property string granteeName: partnerModel.nameAt(partnerCB.currentIndex)
 			readonly property bool isGroupGrantee: allocationContent.partnerOf(allocationContent.granteeTenantId) !== null
 				&& allocationContent.partnerOf(allocationContent.granteeTenantId).isGroup === true
+			readonly property bool isAudienceGrantee: allocationContent.isGroupGrantee
+				&& allocationContent.partnerOf(allocationContent.granteeTenantId).isAudience === true
 			// Empty for the permissions chosen one by one
 			readonly property string templateRoleId: sourceModel.idAt(sourceCB.currentIndex)
 			property var permissionIds: []
@@ -199,7 +219,11 @@ Dialog {
 					wrapMode: Text.WordWrap
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
-					text: allocationContent.isGroupGrantee
+					text: allocationContent.isAudienceGrantee
+						  ? (allocationDialog.personalAcceptanceRequired
+							 ? qsTr("The users of the list get the selected permissions while the contract is in force, once they accept its terms.")
+							 : qsTr("The users of the list get the selected permissions while the contract is in force. No personal acceptance is required."))
+						  : allocationContent.isGroupGrantee
 						  ? (allocationDialog.personalAcceptanceRequired
 							 ? qsTr("Members of %1 get the selected permissions while the contract is in force, after accepting its terms.")
 							 : qsTr("Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.")).arg(allocationContent.granteeName)
@@ -216,7 +240,11 @@ Dialog {
 					height: Math.max(Style.sizeHintS, ModalDialogManager.activeView.height - 560)
 					showDetails: false
 					readOnly: allocationContent.templateRoleId !== ""
-					emptyText: qsTr("Your organization holds no permissions to give. They are chosen on the page Available permissions.")
+					emptyText: !allocationDialog.scopeRead
+						? qsTr("Loading...")
+						: allocationDialog.scopeError !== ""
+							? allocationDialog.scopeError
+							: qsTr("Your organization holds no permissions to give. They are chosen on the page Available permissions.")
 
 					onSelectionChanged: {
 						if (!permissionsView.readOnly)

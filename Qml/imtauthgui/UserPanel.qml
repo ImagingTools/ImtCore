@@ -10,13 +10,17 @@ import imtauthProfileSdl 1.0
 Item {
 	id: userPanel;
 	
-	function switchOrganization(tenantId) {
+	property var __chosenSpace: null
+
+	function switchOrganization(tenantId, fromMenu) {
 		if (tenantId === AuthorizationController.currentTenantId)
 			return
 		if (!AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())) {
-			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching organizations."), true)
+			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before switching spaces."), true)
 			return
 		}
+		if (fromMenu)
+			userPanel.__chosenSpace = tenantId
 		AuthorizationController.selectTenant(tenantId)
 	}
 
@@ -35,21 +39,73 @@ Item {
 	property bool collapsed: false;
 	property Item menuPanelRef: null;
 
+	// The spaces are switched from the menu of the account; off where a WorkspaceSwitcher shows them,
+	// and the menu keeps the account alone
+	property bool spacesInMenu: true;
+
+	// The space the user works in, as a WorkspaceSwitcher shows it
+	readonly property bool personalSpace: userPanel.isPersonalSpace();
+	readonly property string currentSpaceName: userPanel.personalSpace ? qsTr("Personal space")
+		: (AuthorizationController.currentTenantName || qsTr("Organization"));
+	readonly property string currentSpaceRole: userPanel.personalSpace ? qsTr("My documents and contracts")
+		: userPanel.__currentOrganization ? userPanel.__currentOrganization.role : "";
+	// An invitation to answer, or something waiting in the personal space, wherever the user works
+	readonly property bool somethingWaits: AuthorizationController.tenantsEnabled && (AuthorizationController.pendingInvitationsCount > 0
+		|| userPanel.personalPendingCount > 0);
+
 	// The rail hangs its settings control on this row while there is width for it.
 	property bool settingsButtonVisible: false;
 	signal settingsClicked();
 
-	// Concrete transport injected into the Profile dialog (mirrors how
-	// TenantCollectionView owns tenantManagementApiClient for the TenantEditor).
+	// Concrete transport injected into the Profile dialog; the organization editor dialog makes its own
 	property GqlBasedProfileApiClient profileApiClient: GqlBasedProfileApiClient {}
+
+	TenantRelationRules {
+		id: relationRules
+	}
+
+	// The links of the notifications open the editor of the organization on the page they name:
+	// "Tenants/Contracts", "Tenants/Contract/<id>", "Tenants/Role/<id>" in the current organization,
+	// "Tenants/Contract/<organization>/<id>" and "Tenants/Tenant/<organization>" in any of the user's, switching to it first.
+	// "Tenants/MyContract/<id>" opens a contract of the user to answer, where the user works;
+	// "Tenants/MyProposals/<id>" and "Tenants/MyConnections/<id>" open the personal space on its proposals or organizations
+	NavigableItem {
+		paths: ["Tenants"]
+		forwardRest: false
+
+		onActivated: {
+			userPanel.openOrganizationPath(restPath)
+		}
+	}
+
+	// The page to open once the switch to its organization is done: {tenantId, section, objectId}
+	property var __pathAfterSwitch: null
+	// The organization created by the user: the switch to it is told when it is done
+	property string __createdTenantName: ""
 
 	Component.onCompleted: {
 		Events.subscribeEvent("SetUserPanelEnabled", userPanel.setUserPanelEnabled);
+		Events.subscribeEvent("NotificationsReceived", userPanel.__onNotificationsReceived);
 		userPanel.__loadOrganizations();
 	}
 	
 	Component.onDestruction: {
 		Events.unSubscribeEvent("SetUserPanelEnabled", userPanel.setUserPanelEnabled);
+		Events.unSubscribeEvent("NotificationsReceived", userPanel.__onNotificationsReceived);
+	}
+
+	// A contract or an organization asking the user counts what waits for its answer again, once with the change
+	// of the contract the personal space reports for the same notification. A contract of the user also gives it the
+	// organization of the contract as a space, or takes it: the spaces are read again
+	function __onNotificationsReceived(items){
+		for (var i = 0; i < items.length; i++){
+			if (items[i].subjectTypeId === "UserContract" || items[i].subjectTypeId === "MyConnection"){
+				personalCountsTimer.restart();
+				if (items[i].subjectTypeId === "UserContract")
+					userPanel.__loadOrganizations();
+				return;
+			}
+		}
 	}
 
 	Connections {
@@ -58,14 +114,35 @@ Item {
 		function onLoggedIn(){
 			userPanel.enabled = true;
 			userPanel.__loadOrganizations();
+			userPanel.readPersonalCounts();
 		}
 		
 		function onLoggedOut(){
 			userPanel.enabled = false;
+			userPanel.__chosenSpace = null;
 		}
 
 		function onTenantSelected(tenantId){
 			userPanel.__loadOrganizations();
+			userPanel.readPersonalCounts();
+
+			if (userPanel.__createdTenantName !== "" && tenantId !== "")
+				PopupManager.addInfoMessage(qsTr("You are now working in the organization \"%1\".").arg(userPanel.__createdTenantName), true);
+			else if (userPanel.__chosenSpace === tenantId)
+				PopupManager.addInfoMessage(qsTr("Switched to %1").arg(userPanel.currentSpaceName), true);
+			userPanel.__chosenSpace = null;
+			userPanel.__createdTenantName = "";
+
+			var pending = userPanel.__pathAfterSwitch;
+			userPanel.__pathAfterSwitch = null;
+			if (pending && pending.tenantId === tenantId)
+				userPanel.__openOrganizationSection(pending.section, pending.objectId);
+		}
+
+		function onTenantSelectionFailed(message){
+			userPanel.__chosenSpace = null;
+			userPanel.__pathAfterSwitch = null;
+			userPanel.__createdTenantName = "";
 		}
 
 		function onTenantInvitationAccepted(tenantId, membershipId){
@@ -114,9 +191,9 @@ Item {
 			// The session can end while the read waits
 			if (!AuthorizationController.tenantsEnabled || !AuthorizationController.userTokenProvider.userId)
 				return
-			organizationsRequest.send(userPanel.organizationsInput)
-			// The invitations follow the organizations: a membership change can answer or bring one
-			AuthorizationController.refreshPendingInvitations()
+			userPanel.__organizationsSearchOnly = false
+			// The invitations are not read here: the authorization controller reads them at the login and on their notifications
+			userPanel.__sendOrganizationsRequest()
 		}
 	}
 	
@@ -134,12 +211,85 @@ Item {
 			return;
 		}
 
-		userPanel.organizationFilter = "";
+		// The menu opens on the first organizations, not on the last search
+		userPanel.__readOrganizationsAgain();
 		contextMenuModel.fillModel();
 		// A missed notification must not hide an invitation: the open menu takes the answer at once
 		AuthorizationController.refreshPendingInvitations();
+		userPanel.readPersonalCounts();
 
 		ModalDialogManager.openDialog(popupMenu, {"model": contextMenuModel});
+	}
+
+	// The first organizations are read again whenever the spaces are shown: not every change of the spaces is told to the user.
+	// Permissions taken back from the users of a contract reach no notification of theirs, and a contract may have many users
+	function __readOrganizationsAgain(){
+		userPanel.organizationFilter = "";
+		userPanel.__organizationsSearchOnly = false;
+		if (AuthorizationController.tenantsEnabled && AuthorizationController.userTokenProvider.userId)
+			userPanel.__sendOrganizationsRequest();
+	}
+
+	// The list of the spaces: under the item that opened it, or next to the menu of the account
+	property bool spacesOpen: false
+	property var __spacesAnchor: null
+	// The open menu of the account: the spaces stand next to it and close it when one is chosen
+	property var __menu: null
+
+	function openSpaces(anchor, menu){
+		if (userPanel.spacesOpen || AuthorizationController.tenantSwitchInProgress || !AuthorizationController.tenantsEnabled)
+			return;
+		spacesMenuModel.showInvitations = false;
+		userPanel.__spacesAnchor = anchor;
+		userPanel.__menu = menu;
+		// The list opens on the first organizations, not on the last search
+		userPanel.__readOrganizationsAgain();
+		spacesMenuModel.fillModel();
+		AuthorizationController.refreshPendingInvitations();
+		userPanel.readPersonalCounts();
+		userPanel.spacesOpen = true;
+		ModalDialogManager.openDialog(popupMenu, {"model": spacesMenuModel, "isSpaces": true});
+	}
+
+	// After the list of the spaces closed: the menu closes too, then the command may open its own dialog
+	function __chooseSpace(commandId){
+		if (userPanel.__menu)
+			userPanel.__menu.close();
+
+		if (commandId === "OrganizationSettings"){
+			userPanel.openOrganizationEditor("", "");
+		}
+		else if (commandId === "PersonalSpaceSettings"){
+			userPanel.openPersonalSpace("", "");
+		}
+		else if (commandId === "NoOrganization"){
+			if (AuthorizationController.currentTenantId !== "")
+				userPanel.switchOrganization("", true);
+		}
+		else if (commandId === "CreateOrganization"){
+			userPanel.createOrganization();
+		}
+		else if (commandId.indexOf("Organization:") === 0){
+			var tenantId = commandId.substring("Organization:".length);
+			if (tenantId !== "" && tenantId !== AuthorizationController.currentTenantId)
+				userPanel.switchOrganization(tenantId, true);
+		}
+	}
+
+	// Every row carries the same keys - a ListModel takes its roles from the
+	// first item it is given, so a later row cannot introduce one.
+	function __appendMenuRow(menuModel, itemType, id, name, icon, isEnabled, checked, badge, detail){
+		menuModel.append({
+			"itemType": itemType,
+			"id": id,
+			"tenantId": itemType === "space" ? AuthorizationController.currentTenantId : "",
+			"name": name,
+			"icon": icon,
+			"isEnabled": isEnabled,
+			"checked": checked,
+			"badge": badge,
+			"detail": detail
+		});
 	}
 
 	function updateHint(){
@@ -157,29 +307,328 @@ Item {
 	}
 
 	// A page the user has no permission for is not in the rail: a command to it would do nothing
-	function __hasPage(pageId){
-		if (!userPanel.menuPanelRef || !userPanel.menuPanelRef.model)
-			return true
-		var pages = userPanel.menuPanelRef.model
-		for (var i = 0; i < pages.getItemsCount(); i++){
-			if (pages.getData("id", i) === pageId)
-				return true
+	// --- The editor of the current organization ---
+
+	// The relation of the user to the current organization (TenantRelationRules); empty while the list is not read
+	// and for the superuser
+	function currentRelationScope(){
+		var current = userPanel.__currentOrganization;
+		if (current && current.id === (AuthorizationController.currentTenantId || ""))
+			return current.scope;
+		return "";
+	}
+
+	// The organization is edited from inside it; a delegated member works in it but does not edit it, the server checks the rest
+	function canEditCurrentOrganization(){
+		return AuthorizationController.tenantsEnabled && (AuthorizationController.currentTenantId || "") !== ""
+			&& userPanel.currentRelationScope() !== "Delegated";
+	}
+
+	// Inside an organization the new one is its sub-organization: the server wants the permission in the scope of the
+	// organization, which the permissions of the session in it carry. A superuser coming through a product gets no exception
+	function canCreateOrganization(){
+		if (!AuthorizationController.tenantsEnabled)
+			return false;
+		if ((AuthorizationController.currentTenantId || "") !== "")
+			return PermissionsController.hasPermission(AuthorizationController.getPermissions(), "/OrganizationManagement/Add");
+		return PermissionsController.checkPermission("/OrganizationManagement/Add");
+	}
+
+	// The user works in no organization: the relations of the user with the organizations are set up here
+	function isPersonalSpace(){
+		return AuthorizationController.tenantsEnabled && (AuthorizationController.currentTenantId || "") === "";
+	}
+
+	// The profile of the user, on the page with the ID; on its first page when empty
+	function openProfile(pageId){
+		ModalDialogManager.openDialog(profileViewComp, {"initialPageId": pageId});
+	}
+
+	// --- The personal space ---
+
+	// The transports of the personal space, made once the user works with organizations
+	property var personalContractsApiClient: null
+	property var personalConnectionsApiClient: null
+	property var personalProposalsApiClient: null
+
+	function __ensurePersonalClients(){
+		if (!userPanel.personalContractsApiClient)
+			userPanel.personalContractsApiClient = gqlContractsApiClientComp.createObject(userPanel);
+		if (!userPanel.personalConnectionsApiClient)
+			userPanel.personalConnectionsApiClient = gqlConnectionsApiClientComp.createObject(userPanel);
+		if (!userPanel.personalProposalsApiClient)
+			userPanel.personalProposalsApiClient = gqlProposalsApiClientComp.createObject(userPanel);
+	}
+
+	// The settings of the personal space, on the page with the ID, e.g. "Contracts"; when empty on the contracts
+	// waiting for an answer, else on its first page
+	function openPersonalSpace(pageId, contractId){
+		if (!userPanel.isPersonalSpace())
+			return;
+		userPanel.__ensurePersonalClients();
+		// Opened with no page asked for, it shows the contracts waiting for the answer of the user
+		var firstPageId = pageId === "" && userPanel.__personalContractsCount > 0 ? "Contracts" : pageId;
+		ModalDialogManager.openDialog(personalSpaceDialogComp, {"initialPageId": firstPageId, "contractToOpenId": contractId});
+	}
+
+	// A contract of the user: in the personal space on its page, from an organization in the answer dialog alone
+	function openMyContract(contractId){
+		if (contractId === "" || !AuthorizationController.tenantsEnabled)
+			return;
+		if (userPanel.isPersonalSpace()){
+			userPanel.openPersonalSpace("Contracts", contractId);
+			return;
 		}
-		return false
+		userPanel.__ensurePersonalClients();
+		ModalDialogManager.openDialog(contractAnswerDialogComp, {"contractId": contractId});
+	}
+
+	// What waits for the answer of the user in the personal space: its contracts and the invitations of the organizations
+	property int personalPendingCount: 0
+	property int __personalContractsCount: 0
+	property int __personalInvitationsCount: 0
+
+	function readPersonalCounts(){
+		if (!AuthorizationController.tenantsEnabled || !AuthorizationController.userTokenProvider.userId)
+			return;
+		userPanel.__ensurePersonalClients();
+		userPanel.personalContractsApiClient.fetchMyContracts({"count": 0}, function(data, errorText){
+			if (data)
+				userPanel.__setPersonalCounts(data.unansweredCount, userPanel.__personalInvitationsCount);
+		});
+		userPanel.personalConnectionsApiClient.fetchMyConnectionRequests({"count": 0, "toAnswerOnly": true}, function(data, errorText){
+			if (data)
+				userPanel.__setPersonalCounts(userPanel.__personalContractsCount, data.totalCount);
+		});
+	}
+
+	function __setPersonalCounts(contractsCount, invitationsCount){
+		var wasPending = userPanel.personalPendingCount > 0;
+		userPanel.__personalContractsCount = contractsCount;
+		userPanel.__personalInvitationsCount = invitationsCount;
+		userPanel.personalPendingCount = contractsCount + invitationsCount;
+		if (wasPending !== (userPanel.personalPendingCount > 0))
+			contextMenuModel.fillModel();
+	}
+
+	// A change of the contracts comes in bursts: one count serves them all
+	Timer {
+		id: personalCountsTimer
+		interval: 300
+		onTriggered: {
+			userPanel.readPersonalCounts();
+		}
+	}
+
+	Connections {
+		target: userPanel.personalContractsApiClient
+
+		function onContractNotified(contractId, tenantId){
+			personalCountsTimer.restart();
+		}
+
+		// Wherever the user answered, the answer changes what waits and the organizations it works in by contract
+		function onMyContractAnswered(contractId, isAccepted){
+			personalCountsTimer.restart();
+			userPanel.__loadOrganizations();
+		}
+	}
+
+	ContractAnswerSender {
+		id: contractAnswerSender
+		apiClient: userPanel.personalContractsApiClient
+		// A failed answer counts again too; a sent one is counted with myContractAnswered of the client, once
+		onAnswerFinished: personalCountsTimer.restart()
+	}
+
+	Component {
+		id: contractAnswerDialogComp
+
+		ContractAnswerDialog {
+			apiClient: userPanel.personalContractsApiClient
+			onAnswerChosen: contractAnswerSender.send(contractId, revision, isAccepted, comment)
+		}
+	}
+
+	Component {
+		id: personalSpaceDialogComp
+
+		PersonalSpaceDialog {
+			contractsApiClient: userPanel.personalContractsApiClient
+			connectionsApiClient: userPanel.personalConnectionsApiClient
+			proposalsApiClient: userPanel.personalProposalsApiClient
+
+			onContractsCountRead: userPanel.__setPersonalCounts(count, userPanel.__personalInvitationsCount)
+			onInvitationsCountRead: userPanel.__setPersonalCounts(userPanel.__personalContractsCount, count)
+		}
+	}
+
+	Component {
+		id: gqlContractsApiClientComp
+
+		GqlBasedContractsApiClient {}
+	}
+
+	Component {
+		id: gqlConnectionsApiClientComp
+
+		GqlBasedUserConnectionsApiClient {}
+	}
+
+	Component {
+		id: gqlProposalsApiClientComp
+
+		GqlBasedContractProposalsApiClient {}
+	}
+
+	// section: "", "Contracts", "Contract", "ContractProposal", "UserConnections" or "Role"; objectId: the contract, the proposal or the role
+
+	function openOrganizationEditor(section, objectId){
+		if (!userPanel.canEditCurrentOrganization())
+			return;
+		ModalDialogManager.openDialog(organizationEditorDialogComp, {
+			"tenantId": AuthorizationController.currentTenantId,
+			"tenantName": AuthorizationController.currentTenantName,
+			"relationScope": userPanel.currentRelationScope(),
+			"openContractsPage": section === "Contracts",
+			"contractToOpenId": section === "Contract" ? objectId : "",
+			"proposalToOpenId": section === "ContractProposal" ? objectId : "",
+			"roleToOpenId": section === "Role" ? objectId : "",
+			"pageToOpenId": section === "UserConnections" ? "UserConnections" : ""
+		});
+	}
+
+	function createOrganization(){
+		if (!userPanel.canCreateOrganization())
+			return;
+		ModalDialogManager.openDialog(organizationEditorDialogComp, {"tenantId": ""});
+	}
+
+	// restPath: the path after "Tenants" (see the NavigableItem above)
+	function openOrganizationPath(restPath){
+		var section = restPath.length > 0 ? String(restPath[0]) : "";
+		var tenantId = AuthorizationController.currentTenantId || "";
+		var objectId = restPath.length > 1 ? String(restPath[restPath.length - 1]) : "";
+
+		if (section === "MyContract"){
+			if (restPath.length === 2)
+				userPanel.openMyContract(objectId);
+			return;
+		}
+
+		if (section === "MyProposals" || section === "MyConnections"){
+			if (restPath.length === 2)
+				userPanel.openPersonalPage(section === "MyProposals" ? "ContractProposals" : "Organizations");
+			return;
+		}
+
+		var otherTenantId = "";
+		if (section === "Tenant" && restPath.length === 2)
+			otherTenantId = objectId;
+		if (restPath.length === 3)
+			otherTenantId = String(restPath[1]);
+		if (restPath.length > 3 || (section === "Tenant" && restPath.length !== 2))
+			return;
+
+		if (otherTenantId !== "" && otherTenantId !== tenantId){
+			userPanel.__pathAfterSwitch = {"tenantId": otherTenantId, "section": section, "objectId": objectId};
+			userPanel.switchOrganization(otherTenantId);
+			return;
+		}
+
+		userPanel.__openOrganizationSection(section, objectId);
+	}
+
+	// A page of the personal space, switching to it first
+	function openPersonalPage(pageId){
+		if (!AuthorizationController.tenantsEnabled)
+			return;
+		if (userPanel.isPersonalSpace()){
+			userPanel.openPersonalSpace(pageId, "");
+			return;
+		}
+		userPanel.__pathAfterSwitch = {"tenantId": "", "section": "Personal", "objectId": pageId};
+		userPanel.switchOrganization("");
+	}
+
+	function __openOrganizationSection(section, objectId){
+		if (section === "Personal")
+			userPanel.openPersonalSpace(objectId, "");
+		else if (section === "Tenant")
+			userPanel.openOrganizationEditor("", "");
+		else
+			userPanel.openOrganizationEditor(section, objectId);
+	}
+
+	// A new organization is worked in at once; an inactive one waits for its activation
+	function __organizationCreated(tenantId, tenantName, isActive){
+		if (!isActive){
+			PopupManager.addInfoMessage(qsTr("The organization \"%1\" was created inactive. Activate it to work in it.").arg(tenantName), true);
+			return;
+		}
+		userPanel.__createdTenantName = tenantName;
+		userPanel.switchOrganization(tenantId);
+	}
+
+	// The user left or removed the current organization: they work in the personal space
+	function __organizationLeft(tenantId){
+		AuthorizationController.notifyOrganizationsChanged();
+		if (tenantId === AuthorizationController.currentTenantId)
+			AuthorizationController.selectTenant("");
+	}
+
+	Component {
+		id: organizationEditorDialogComp
+
+		OrganizationEditorDialog {
+			permissionPath: userPanel.permissionPath
+
+			onOrganizationCreated: {
+				userPanel.__organizationCreated(tenantId, tenantName, isActive);
+			}
+
+			onOrganizationLeft: {
+				userPanel.__organizationLeft(tenantId);
+			}
+		}
 	}
 
 	// --- Organizations list for context menu ---
+	// A page of the organizations of the user, the current one first; the server finds the others by name
 	property var __organizationsList: []
+	property int __organizationsTotalCount: 0
+	// The current organization as the server last listed it: its relation decides what the menu offers
+	property var __currentOrganization: null
 
 	// Only the organizations scroll in the menu; a longer list comes with a filter
 	readonly property int organizationsShownCount: 8
-	readonly property bool __hasOrganizationFilter: userPanel.__organizationsList.length > userPanel.organizationsShownCount
+	// The most organizations read at once; the others are found by the filter
+	property int organizationsPageSize: 50
+	readonly property bool __hasOrganizationFilter: userPanel.organizationFilter !== ""
+		|| userPanel.__organizationsTotalCount > userPanel.organizationsShownCount
 	property string organizationFilter: ""
+	property string __requestedOrganizationFilter: ""
+	// The answer to a search refills only the organizations, the menu around them stays
+	property bool __organizationsSearchOnly: false
 
-	// The organizations of the menu whose name contains the filter
+	function __sendOrganizationsRequest(){
+		userPanel.__requestedOrganizationFilter = userPanel.organizationFilter
+		organizationsRequest.send(userPanel.organizationsInput)
+	}
+
+	// The filter asks the server: the panel holds only a page of the organizations
+	function searchOrganizations(text){
+		if (userPanel.organizationFilter === text)
+			return
+		userPanel.organizationFilter = text
+		if (!AuthorizationController.tenantsEnabled || !AuthorizationController.userTokenProvider.userId)
+			return
+		userPanel.__organizationsSearchOnly = true
+		userPanel.__sendOrganizationsRequest()
+	}
+
 	function fillOrganizationsModel(){
 		var currentTenantId = AuthorizationController.currentTenantId || "";
-		var filter = userPanel.organizationFilter.toLowerCase();
 
 		organizationsModel.clear();
 
@@ -189,16 +638,14 @@ Item {
 				continue;
 
 			var name = String(orgData.name || "");
-			if (filter !== "" && name.toLowerCase().indexOf(filter) < 0)
-				continue;
-
 			var isCurrent = orgData.id === currentTenantId;
 
 			organizationsModel.append({
 				"itemType": "action",
 				"id": "Organization:" + orgData.id,
+				"tenantId": orgData.id,
 				"name": name,
-				"icon": "Icons/Organization",
+				"icon": "",
 				"isEnabled": !isCurrent,
 				"checked": isCurrent,
 				"badge": false,
@@ -239,8 +686,12 @@ Item {
 		sdlObjectComp: Component {
 			GetUserOrganizationsPayload {
 				onFinished: {
+					// A newer search is on its way
+					if (userPanel.__requestedOrganizationFilter !== userPanel.organizationFilter)
+						return
 					var orgs = m_organizations
 					var list = []
+					var current = null
 					if (orgs) {
 						for (var i = 0; i < orgs.count; i++) {
 							var org = orgs.get(i).item
@@ -253,21 +704,34 @@ Item {
 									id: org.m_id || "",
 									name: org.m_name || org.m_id || "",
 									role: userPanel.__roleText(String(org.m_role || ""), isDelegated),
+									scope: isDelegated ? "Delegated" : String(org.m_role || ""),
 									isDelegated: isDelegated
 								})
+								if (String(org.m_id) === AuthorizationController.currentTenantId)
+									current = list[list.length - 1]
 							}
 						}
 					}
 					userPanel.__organizationsList = list
-					contextMenuModel.fillModel()
+					userPanel.__organizationsTotalCount = m_totalCount > 0 ? m_totalCount : list.length
+					// Without a search the current organization is always in the first page: missing, the user is not in it
+					if (current !== null || userPanel.__requestedOrganizationFilter === "")
+						userPanel.__currentOrganization = current
+					if (userPanel.__organizationsSearchOnly)
+						userPanel.fillOrganizationsModel()
+					else
+						contextMenuModel.fillModel()
 				}
 			}
 		}
 	}
 
-	property GetProfileInput organizationsInput: GetProfileInput {
+	property GetUserOrganizationsInput organizationsInput: GetUserOrganizationsInput {
 		m_id: AuthorizationController.userTokenProvider.userId
 		m_productId: AuthorizationController.productId
+		m_text: userPanel.organizationFilter
+		m_currentTenantId: AuthorizationController.currentTenantId
+		m_count: userPanel.organizationsPageSize
 	}
 
 	// Same geometry as a navigation row: the marker spans the rail, the avatar sits
@@ -347,7 +811,7 @@ Item {
 			font.pixelSize: Style.fontSizeS;
 			text: AuthorizationController.currentTenantName ? AuthorizationController.currentTenantName : qsTr("Personal space");
 			elide: Text.ElideRight;
-			visible: AuthorizationController.tenantsEnabled && text !== "";
+			visible: AuthorizationController.tenantsEnabled && userPanel.spacesInMenu && text !== "";
 		}
 
 	}
@@ -413,7 +877,7 @@ Item {
 		height: Style.fontSizeXS + Style.marginXS
 		width: Math.max(height, invitationCountText.width + Style.marginS)
 		radius: height / 2
-		visible: accountText.visible && AuthorizationController.tenantsEnabled && AuthorizationController.pendingInvitationsCount > 0
+		visible: accountText.visible && userPanel.spacesInMenu && AuthorizationController.tenantsEnabled && AuthorizationController.pendingInvitationsCount > 0
 		color: Style.imagingToolsAccentColor
 
 		Text {
@@ -441,7 +905,7 @@ Item {
 		width: Style.spacingM + 2 * border.width
 		height: width
 		radius: width / 2
-		visible: !accountText.visible && AuthorizationController.tenantsEnabled && AuthorizationController.pendingInvitationsCount > 0
+		visible: !accountText.visible && userPanel.spacesInMenu && AuthorizationController.tenantsEnabled && AuthorizationController.pendingInvitationsCount > 0
 		color: Style.imagingToolsAccentColor
 		border.width: Style.marginXXS
 		border.color: Style.baseColor
@@ -450,68 +914,97 @@ Item {
 
 	ListModel {
 		id: contextMenuModel;
-		
+
 		Component.onCompleted: {
 			fillModel();
 		}
-		
-		// Every row carries the same keys - a ListModel takes its roles from the
-		// first item it is given, so a later row cannot introduce one.
+
 		function appendRow(itemType, id, name, icon, isEnabled, checked, badge, detail){
-			contextMenuModel.append({
-				"itemType": itemType,
-				"id": id,
-				"name": name,
-				"icon": icon,
-				"isEnabled": isEnabled,
-				"checked": checked,
-				"badge": badge,
-				"detail": detail
-			});
+			userPanel.__appendMenuRow(contextMenuModel, itemType, id, name, icon, isEnabled, checked, badge, detail);
 		}
 
-		// The one place to switch: the invitations, the personal space and the organizations with the role in each
+		// The space the user works in with the button to switch it, the settings of the space,
+		// the profile and the logout. The user is on the panel the menu opens from.
 		function fillModel(){
-			var currentTenantId = AuthorizationController.currentTenantId || "";
-
 			contextMenuModel.clear();
 
-			contextMenuModel.appendRow("header", "", "", "", false, false, false, "");
-			contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
+			if (AuthorizationController.tenantsEnabled && userPanel.spacesInMenu){
+				var isPersonal = userPanel.isPersonalSpace();
+				var current = userPanel.__currentOrganization;
+				// The dot: something waits for the answer of the user in the personal space
+				contextMenuModel.appendRow("space", "SwitchSpace",
+					isPersonal ? qsTr("Personal space") : (AuthorizationController.currentTenantName || qsTr("Organization")),
+					"", true, false, !isPersonal && userPanel.personalPendingCount > 0,
+					!isPersonal && current ? current.role : "");
+				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 
-			if (AuthorizationController.tenantsEnabled){
-				var invitations = AuthorizationController.pendingInvitations;
-				if (invitations.length > 0){
-					contextMenuModel.appendRow("caption", "", qsTr("Invitations: %1").arg(invitations.length), "", false, false, false, "");
-					for (var j = 0; j < invitations.length; j++){
-						contextMenuModel.appendRow("invitation", invitations[j].id, invitations[j].tenantName || invitations[j].tenantId,
-							"", true, false, false, "");
-					}
+				if (userPanel.canEditCurrentOrganization()){
+					contextMenuModel.appendRow("action", "OrganizationSettings", qsTr("Organization settings"), "Icons/Settings", true, false, false, "");
 					contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 				}
-
-				contextMenuModel.appendRow("caption", "", qsTr("Work in"), "", false, false, false, "");
-				contextMenuModel.appendRow("action", "NoOrganization", qsTr("Personal space"), "Icons/Account",
-					currentTenantId !== "", currentTenantId === "", false, "");
-
-				userPanel.fillOrganizationsModel();
-				if (userPanel.__hasOrganizationFilter)
-					contextMenuModel.appendRow("filter", "", "", "", false, false, false, "");
-				if (userPanel.__organizationsList.length > 0)
-					contextMenuModel.appendRow("organizations", "", "", "", false, false, false, "");
-
-				if (userPanel.__hasPage("Tenants")) {
-					if (currentTenantId !== "")
-						contextMenuModel.appendRow("action", "OrganizationContracts", qsTr("Organization contracts"), "Icons/Assignment", true, false, false, "");
-					contextMenuModel.appendRow("action", "AllOrganizations", qsTr("All organizations"), "", true, false, false, "");
+				else if (isPersonal){
+					contextMenuModel.appendRow("action", "PersonalSpaceSettings", qsTr("Personal space settings"), "Icons/Settings", true, false,
+						userPanel.personalPendingCount > 0, "");
+					contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 				}
-				if (AuthorizationController.rememberedLoginOrganization() !== "")
-					contextMenuModel.appendRow("action", "ForgetLoginOrganization", qsTr("Ask for the organization on sign-in"), "", true, false, false, "");
-				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 			}
 
 			contextMenuModel.appendRow("action", "Profile", qsTr("Profile"), "Icons/Account", true, false, false, "");
 			contextMenuModel.appendRow("action", "Logout", qsTr("Logout"), "Icons/Exit", true, false, false, "");
+
+			if (userPanel.spacesOpen)
+				spacesMenuModel.fillModel();
+		}
+	}
+
+	ListModel {
+		id: spacesMenuModel;
+
+		function appendRow(itemType, id, name, icon, isEnabled, checked, badge, detail){
+			userPanel.__appendMenuRow(spacesMenuModel, itemType, id, name, icon, isEnabled, checked, badge, detail);
+		}
+
+		property bool showInvitations: false
+
+		function fillModel(){
+			var isPersonal = userPanel.isPersonalSpace();
+			var invitations = AuthorizationController.pendingInvitations;
+			spacesMenuModel.clear();
+
+			if (spacesMenuModel.showInvitations && invitations.length > 0){
+				spacesMenuModel.appendRow("action", "BackToSpaces", qsTr("Spaces"), "Icons/Left", true, false, false, "");
+				spacesMenuModel.appendRow("heading", "", qsTr("Invitations: %1").arg(invitations.length), "", false, false, false, "");
+				for (var j = 0; j < invitations.length; j++){
+					spacesMenuModel.appendRow("invitation", invitations[j].id, invitations[j].tenantName || invitations[j].tenantId,
+						"", true, false, false, "");
+				}
+				return;
+			}
+
+			spacesMenuModel.showInvitations = false;
+			spacesMenuModel.appendRow("heading", "", qsTr("Switch space"), "", false, false, false, "");
+			spacesMenuModel.appendRow("action", "NoOrganization", qsTr("Personal space"), "",
+				!isPersonal, isPersonal, userPanel.personalPendingCount > 0, qsTr("My documents and contracts"));
+
+			userPanel.fillOrganizationsModel();
+			if (userPanel.__organizationsList.length > 0 || userPanel.__hasOrganizationFilter){
+				spacesMenuModel.appendRow("caption", "", qsTr("Organizations"), "", false, false, false, "");
+				if (userPanel.__hasOrganizationFilter)
+					spacesMenuModel.appendRow("filter", "", "", "", false, false, false, "");
+				spacesMenuModel.appendRow("organizations", "", "", "", false, false, false, "");
+			}
+
+			var hasCreate = userPanel.canCreateOrganization();
+			if (invitations.length > 0 || hasCreate || isPersonal || userPanel.canEditCurrentOrganization())
+				spacesMenuModel.appendRow("separator", "", "", "", false, false, false, "");
+			if (invitations.length > 0)
+				spacesMenuModel.appendRow("action", "Invitations", qsTr("Invitations"), "Icons/Message", true, false, false, String(invitations.length));
+			if (hasCreate)
+				spacesMenuModel.appendRow("action", "CreateOrganization", qsTr("Create organization"), "Icons/Add", true, false, false, "");
+			if (userPanel.canEditCurrentOrganization())
+				spacesMenuModel.appendRow("action", "OrganizationSettings", qsTr("Organization settings"), "Icons/Settings", true, false, false, "");
+			else if (isPersonal)
+				spacesMenuModel.appendRow("action", "PersonalSpaceSettings", qsTr("Personal space settings"), "Icons/Settings", true, false, false, "");
 		}
 	}
 
@@ -521,25 +1014,65 @@ Item {
 		PopupMenuDialog {
 			id: popupMenuDialog;
 
-			itemWidth: AuthorizationController.tenantsEnabled ? Style.sizeHintS : Style.sizeHintXS;
+			// The list of the spaces, opened next to the menu
+			property bool isSpaces: false;
+
+			// While the spaces are open, the keys are theirs
+			shortcutsEnabled: popupMenuDialog.isSpaces || !userPanel.spacesOpen;
+
+			Component.onDestruction: {
+				if (popupMenuDialog.isSpaces){
+					userPanel.spacesOpen = false;
+				}
+				else if (userPanel.__menu === popupMenuDialog){
+					userPanel.__menu = null;
+				}
+			}
+
+			readonly property int preferredWidth: AuthorizationController.tenantsEnabled ? Style.sizeHintS : Style.sizeHintXS;
+			itemWidth: ModalDialogManager.activeView ? Math.min(popupMenuDialog.preferredWidth, ModalDialogManager.activeView.width - 2 * Style.marginS) : popupMenuDialog.preferredWidth;
+			readonly property int spaceHeight: Style.controlHeightL + Style.marginL;
 			itemHeight: Style.controlHeightS + Style.spacingXS;
 			// The menu scrolls only when it does not fit the window even with fewer organizations shown
 			shownItemsCount: Math.max(1, Math.floor(popupMenuDialog.availableHeight / popupMenuDialog.itemHeight));
-			radius: Style.radiusM;
+			radius: popupMenuDialog.isSpaces ? Style.radiusL : Style.radiusM;
 			opacity: 0;
 
 			// The row under the pointer or keyboard, by its command
 			property string selectedId: "";
-			readonly property int availableHeight: ModalDialogManager.activeView ? ModalDialogManager.activeView.height - 2 * Style.marginM : 0;
-			readonly property int organizationsWantedHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.itemHeight;
-			readonly property int organizationsMinHeight: Math.min(popupMenuDialog.organizationsWantedHeight, 3 * popupMenuDialog.itemHeight);
+			readonly property int availableHeight: popupMenuDialog.menuHeightLimit();
+
+			function menuHeightLimit(){
+				if (!ModalDialogManager.activeView)
+					return 0;
+
+				let limit = ModalDialogManager.activeView.height - 2 * Style.marginM;
+				if (popupMenuDialog.isSpaces && !userPanel.__menu && userPanel.__spacesAnchor){
+					let anchor = userPanel.__spacesAnchor;
+					let below = limit - anchor.mapToItem(null, 0, anchor.height).y - Style.marginS;
+					if (below >= Style.sizeHintM)
+						return below;
+				}
+
+				return limit;
+			}
+
+			readonly property int organizationsWantedHeight: (userPanel.__hasOrganizationFilter ? userPanel.organizationsShownCount : organizationsModel.count) * popupMenuDialog.spaceHeight;
+			readonly property int organizationsMinHeight: Math.min(popupMenuDialog.organizationsWantedHeight, 2 * popupMenuDialog.spaceHeight);
 			// Up to eight organizations, as many as the window leaves room for next to the other rows
 			readonly property int organizationsHeight: Math.max(popupMenuDialog.organizationsMinHeight,
-				Math.min(popupMenuDialog.organizationsWantedHeight, popupMenuDialog.availableHeight - popupMenuDialog.otherRowsHeight(popupMenuDialog.model ? popupMenuDialog.model.count : 0)));
+				Math.min(popupMenuDialog.organizationsWantedHeight, popupMenuDialog.shownItemsCount * popupMenuDialog.itemHeight - popupMenuDialog.otherRowsHeight(popupMenuDialog.model ? popupMenuDialog.model.count : 0)));
 
-			function rowHeight(itemType){
-				if (itemType === "header"){
-					return Style.controlHeightL + Style.marginL;
+			function isWorkspace(commandId){
+				return commandId === "NoOrganization" || String(commandId).indexOf("Organization:") === 0;
+			}
+
+			function rowHeight(itemType, commandId){
+				if (itemType === "space" || popupMenuDialog.isWorkspace(commandId)){
+					return popupMenuDialog.spaceHeight;
+				}
+				if (itemType === "heading"){
+					return Style.controlHeightL;
 				}
 				if (itemType === "separator"){
 					return Style.marginM;
@@ -557,7 +1090,7 @@ Item {
 					return popupMenuDialog.organizationsHeight;
 				}
 
-				return Style.controlHeightS + Style.spacingXS;
+				return popupMenuDialog.isSpaces ? Style.controlHeightL : popupMenuDialog.itemHeight;
 			}
 
 			// The height of the rows besides the organizations; the count makes a binding follow the rows
@@ -566,7 +1099,7 @@ Item {
 				for (var i = 0; i < rowsCount; i++){
 					var itemType = popupMenuDialog.model.get(i).itemType;
 					if (itemType !== "organizations"){
-						height += popupMenuDialog.rowHeight(itemType);
+						height += popupMenuDialog.rowHeight(itemType, popupMenuDialog.model.get(i).id);
 					}
 				}
 
@@ -585,7 +1118,7 @@ Item {
 				var ids = [];
 				for (var i = 0; i < popupMenuDialog.model.count; i++){
 					var row = popupMenuDialog.model.get(i);
-					if (row.itemType === "action" && row.isEnabled){
+					if ((row.itemType === "action" || row.itemType === "space") && row.isEnabled){
 						ids.push(String(row.id));
 					}
 
@@ -655,7 +1188,24 @@ Item {
 					return;
 				}
 
-				popupMenuDialog.finished(popupMenuDialog.selectedId, -1);
+				popupMenuDialog.choose(popupMenuDialog.selectedId, -1);
+			}
+
+			// The space opens the list of the spaces next to the menu, which stays open
+			function choose(commandId, index){
+				if (commandId === "Invitations" || commandId === "BackToSpaces"){
+					popupMenuDialog.selectedId = "";
+					spacesMenuModel.showInvitations = commandId === "Invitations";
+					spacesMenuModel.fillModel();
+					return;
+				}
+
+				if (commandId === "SwitchSpace"){
+					userPanel.openSpaces(popupMenuDialog, popupMenuDialog);
+					return;
+				}
+
+				popupMenuDialog.finished(commandId, index);
 			}
 
 			Component {
@@ -690,8 +1240,7 @@ Item {
 								return;
 							}
 
-							userPanel.organizationFilter = organizationFilterInput.text;
-							userPanel.fillOrganizationsModel();
+							userPanel.searchOrganizations(organizationFilterInput.text);
 						}
 					}
 				}
@@ -762,6 +1311,28 @@ Item {
 					return;
 				}
 
+				// Opened from a WorkspaceSwitcher, the spaces hang under it, as a drop-down does
+				if (popupMenuDialog.isSpaces && !userPanel.__menu && userPanel.__spacesAnchor){
+					let anchor = userPanel.__spacesAnchor.mapToItem(null, 0, 0);
+					let bottom = ModalDialogManager.activeView.height - popupMenuDialog.height - Style.marginXS;
+					popupMenuDialog.x = anchor.x + Style.marginS;
+					popupMenuDialog.y = Math.max(Style.marginXS, Math.min(anchor.y + userPanel.__spacesAnchor.height + Style.marginS, bottom));
+					popupMenuDialog.opacity = 1;
+					return;
+				}
+
+				// The spaces stand next to the menu, at the row of the space
+				if (popupMenuDialog.isSpaces && userPanel.__menu){
+					let menu = userPanel.__menu;
+					let viewWidth = ModalDialogManager.activeView.width;
+					let viewHeight = ModalDialogManager.activeView.height;
+					let right = menu.x + menu.width + Style.marginXS;
+					popupMenuDialog.x = right + popupMenuDialog.width <= viewWidth ? right : Math.max(Style.marginXS, menu.x - popupMenuDialog.width - Style.marginXS);
+					popupMenuDialog.y = Math.max(Style.marginXS, Math.min(menu.y, viewHeight - popupMenuDialog.height - Style.marginXS));
+					popupMenuDialog.opacity = 1;
+					return;
+				}
+
 				let point = userPanel.mapToItem(null, Style.marginS, 0);
 
 				popupMenuDialog.x = point.x;
@@ -781,9 +1352,12 @@ Item {
 
 			delegate: Component {
 				Item {
+					// The actions are found by their id, as in every popup menu
+					objectName: model.itemType === "action" ? "PopupItem_" + model.id : "";
+
 					width: popupMenuDialog.width;
 
-					height: popupMenuDialog.rowHeight(model.itemType);
+					height: popupMenuDialog.rowHeight(model.itemType, model.id);
 
 					Loader {
 						anchors.fill: parent;
@@ -891,63 +1465,33 @@ Item {
 						}
 					}
 
-					Item {
-						id: headerRow;
+					WorkspaceRow {
+						id: spaceRow
+						objectName: spaceRow.expandable ? "MenuSpaceRow" : ""
 
-						anchors.fill: parent;
+						anchors.fill: parent
+						expandable: model.itemType === "space"
+						visible: spaceRow.expandable || popupMenuDialog.isWorkspace(model.id)
+						tenantId: model.tenantId
+						name: model.name
+						detail: model.detail
+						selected: model.checked
+						highlighted: model.isEnabled === true && (spaceArea.containsMouse || popupMenuDialog.selectedId === String(model.id))
+						pendingCount: model.badge ? userPanel.personalPendingCount : 0
 
-						visible: model.itemType === "header";
+						MouseArea {
+							id: spaceArea
+							anchors.fill: parent
+							enabled: model.isEnabled
+							hoverEnabled: true
+							cursorShape: Qt.PointingHandCursor
 
-						Rectangle {
-							id: avatar;
-
-							anchors.left: parent.left;
-							anchors.leftMargin: Style.marginM + Style.marginXS;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							width: Style.iconSizeXL;
-							height: width;
-							radius: width / 2;
-							color: Style.imagingToolsAccentColor;
-
-							Text {
-								anchors.centerIn: parent;
-
-								text: Functions.initialsOf(AuthorizationController.userTokenProvider.login);
-								color: Style.baseColor;
-								font.family: Style.fontFamilyBold;
-								font.pixelSize: Style.fontSizeM;
-								font.bold: true;
-							}
-						}
-
-						Column {
-							anchors.left: avatar.right;
-							anchors.leftMargin: Style.marginM;
-							anchors.right: parent.right;
-							anchors.rightMargin: Style.marginM;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							Text {
-								width: parent.width;
-
-								text: AuthorizationController.userTokenProvider.login;
-								textFormat: Text.PlainText;
-								color: Style.titleColor;
-								font.family: Style.fontFamilyBold;
-								font.pixelSize: Style.fontSizeM;
-								elide: Text.ElideRight;
+							onClicked: {
+								popupMenuDialog.choose(String(model.id), model.index)
 							}
 
-							Text {
-								width: parent.width;
-
-								text: AuthorizationController.currentTenantName ? AuthorizationController.currentTenantName : qsTr("Personal space");
-								textFormat: Text.PlainText;
-								color: Style.inactiveTextColor;
-								font.family: Style.fontFamily;
-								font.pixelSize: Style.fontSizeS;
-								elide: Text.ElideRight;
+							onEntered: {
+								popupMenuDialog.selectedId = String(model.id)
 							}
 						}
 					}
@@ -971,14 +1515,16 @@ Item {
 						anchors.leftMargin: Style.marginM + Style.marginXS;
 						anchors.right: parent.right;
 						anchors.rightMargin: Style.marginM;
-						anchors.bottom: parent.bottom;
-
-						visible: model.itemType === "caption";
+						anchors.verticalCenter: parent.verticalCenter;
+						readonly property bool heading: model.itemType === "heading";
+						id: caption;
+						visible: caption.heading || model.itemType === "caption";
 
 						text: model.name;
-						color: Style.inactiveTextColor;
-						font.family: Style.fontFamily;
-						font.pixelSize: Style.fontSizeS;
+						color: caption.heading ? Style.titleColor : Style.subtitleColor;
+						font.family: Style.fontFamilyBold;
+						font.bold: caption.heading;
+						font.pixelSize: caption.heading ? Style.fontSizeL : Style.fontSizeS;
 						elide: Text.ElideRight;
 					}
 
@@ -987,10 +1533,10 @@ Item {
 
 						anchors.fill: parent;
 
-						visible: model.itemType === "action";
+						visible: model.itemType === "action" && !popupMenuDialog.isWorkspace(model.id);
 
-						// The row under the pointer or keyboard takes the accent, as in VS Code menus.
-						property bool active: model.isEnabled && (actionArea.containsMouse || popupMenuDialog.selectedId === String(model.id));
+						// Pointer and keyboard share the same highlight.
+						property bool active: model.isEnabled === true && (actionArea.containsMouse || popupMenuDialog.selectedId === String(model.id));
 
 						Rectangle {
 							anchors.fill: parent;
@@ -998,7 +1544,7 @@ Item {
 							anchors.rightMargin: Style.marginXXS;
 
 							radius: Style.buttonRadius;
-							color: actionRow.active ? Style.buttonPrimaryColor : "transparent";
+							color: actionRow.active ? Style.menuPanelItemHoverColor : "transparent";
 						}
 
 						Image {
@@ -1015,7 +1561,7 @@ Item {
 
 							visible: model.icon !== "";
 							source: model.icon === "" ? "" : "qrc:/" + Style.getIconPath(model.icon, Icon.State.On,
-																model.isEnabled ? Icon.Mode.Normal : Icon.Mode.Disabled);
+																model.isEnabled || model.checked ? Icon.Mode.Normal : Icon.Mode.Disabled);
 							opacity: actionRow.active ? 1.0 : Style.opacityHigh;
 						}
 
@@ -1034,53 +1580,39 @@ Item {
 						Text {
 							anchors.left: actionIcon.visible ? actionIcon.right : parent.left;
 							anchors.leftMargin: actionIcon.visible ? Style.marginM : Style.marginM + Style.marginXS;
-							anchors.right: detailText.visible ? detailText.left : checkIcon.visible ? checkIcon.left : parent.right;
+							anchors.right: detailText.visible ? detailText.left : parent.right;
 							anchors.rightMargin: Style.marginM;
 							anchors.verticalCenter: parent.verticalCenter;
 
 							text: model.name;
 							textFormat: Text.PlainText;
-							color: actionRow.active ? Style.buttonPrimaryTextColor : model.isEnabled ? Style.textColor : Style.inactiveTextColor;
+							color: Style.textColor;
 							font.family: Style.fontFamily;
 							font.pixelSize: Style.fontSizeM;
 							elide: Text.ElideRight;
 							verticalAlignment: Text.AlignVCenter;
 						}
 
-						// The role in the organization, at the right edge
-						Text {
-							id: detailText;
+						Rectangle {
+							id: detailText
 
-							anchors.right: checkIcon.visible ? checkIcon.left : parent.right;
-							anchors.rightMargin: Style.marginM;
-							anchors.verticalCenter: parent.verticalCenter;
+							anchors.right: parent.right
+							anchors.rightMargin: Style.marginL
+							anchors.verticalCenter: parent.verticalCenter
+							visible: model.id === "Invitations"
+							width: invitationLabel.contentWidth + 2 * Style.marginS
+							height: Style.iconSizeS + Style.marginXXS
+							radius: detailText.height / 2
+							color: Style.popupInfoBackgroundColor
 
-							visible: model.detail !== "";
-
-							text: model.detail;
-							textFormat: Text.PlainText;
-							color: actionRow.active ? Style.buttonPrimaryTextColor : Style.inactiveTextColor;
-							font.family: Style.fontFamily;
-							font.pixelSize: Style.fontSizeS;
-						}
-
-						// The organisation you are already in reads as picked
-						// rather than as unusable, which is what greying it alone
-						// used to say.
-						Image {
-							id: checkIcon;
-
-							anchors.right: parent.right;
-							anchors.rightMargin: Style.marginM + Style.marginXS;
-							anchors.verticalCenter: parent.verticalCenter;
-
-							width: Style.iconSizeS;
-							height: width;
-							sourceSize.width: width;
-							sourceSize.height: height;
-
-							visible: model.checked;
-							source: "qrc:/" + Style.getIconPath("Icons/Ok", Icon.State.On, Icon.Mode.Selected);
+							Text {
+								id: invitationLabel
+								anchors.centerIn: parent
+								text: model.detail
+								color: Style.imagingToolsAccentColor
+								font.family: Style.fontFamilyBold
+								font.pixelSize: Style.fontSizeS
+							}
 						}
 
 						MouseArea {
@@ -1093,7 +1625,7 @@ Item {
 							cursorShape: containsMouse ? Qt.PointingHandCursor : Qt.ArrowCursor;
 
 							onClicked: {
-								popupMenuDialog.finished(model.id, model.index);
+								popupMenuDialog.choose(String(model.id), model.index);
 							}
 
 							onEntered: {
@@ -1105,33 +1637,23 @@ Item {
 			}
 
 			onFinished: {
-				if (commandId == "Logout"){
+				if (popupMenuDialog.isSpaces){
+					// Escape or a click outside leaves the menu open
+					if (commandId !== ""){
+						Qt.callLater(userPanel.__chooseSpace, commandId);
+					}
+				}
+				else if (commandId == "Logout"){
 					AuthorizationController.logout();
 				}
-				else if (commandId == "ForgetLoginOrganization"){
-					AuthorizationController.forgetLoginOrganization();
-					PopupManager.addInfoMessage(qsTr("You will choose the organization on your next sign-in"), true);
-				}
-				else if (commandId == "NoOrganization"){
-					if (AuthorizationController.currentTenantId !== "") {
-						userPanel.switchOrganization("");
-					}
-				}
 				else if (commandId == "Profile"){
-					ModalDialogManager.openDialog(profileViewComp, {});
+					userPanel.openProfile("");
 				}
-				else if (commandId == "AllOrganizations"){
-					Events.sendEvent("ChangePage", "Tenants");
+				else if (commandId == "PersonalSpaceSettings"){
+					userPanel.openPersonalSpace("", "");
 				}
-				else if (commandId == "OrganizationContracts"){
-					if (AuthorizationController.currentTenantId !== "")
-						NavigationController.navigate("Tenants/Contracts", {});
-				}
-				else if (commandId.indexOf("Organization:") === 0) {
-					var tenantId = commandId.substring("Organization:".length);
-					if (tenantId !== "" && tenantId !== AuthorizationController.currentTenantId) {
-						userPanel.switchOrganization(tenantId);
-					}
+				else if (commandId == "OrganizationSettings"){
+					userPanel.openOrganizationEditor("", "");
 				}
 			}
 		}
@@ -1142,6 +1664,9 @@ Item {
 		
 		Dialog {
 			id: dialog;
+			objectName: "ProfileDialog";
+			// The page of the profile shown first, e.g. "Contracts"
+			property string initialPageId: "";
 			// A settings-sized window rather than a near full-screen one; it shrinks with a small window.
 			width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, 960);
 			height: Math.min(ModalDialogManager.activeView.height - 2 * Style.marginXL, 680);
@@ -1153,6 +1678,7 @@ Item {
 					width: dialog.width;
 					height: dialog.height - 40;
 					apiClient: userPanel.profileApiClient;
+					initialPageId: dialog.initialPageId;
 				}
 			}
 		}

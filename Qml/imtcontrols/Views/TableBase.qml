@@ -442,6 +442,18 @@ Rectangle {
 		}
 	}
 
+	// The share of the table width (0-100) the column takes; -1 gives the column back to the automatic width.
+	// The columns without a share divide what is left between them.
+	function setColumnWidthPercent(headerId, percent){
+		setWidth();
+		let index = getHeaderIndex(headerId);
+		if (!tableContainer.widthDecorator || index < 0 || index >= tableContainer.widthDecorator.getItemsCount()){
+			return;
+		}
+		tableContainer.widthDecorator.setData("WidthPercent", percent, index);
+		setWidth();
+	}
+
 	function getHeaderIndex(headerId){
 		if (!tableContainer.headers){
 			return -1;

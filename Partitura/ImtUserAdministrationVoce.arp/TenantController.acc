@@ -97,7 +97,6 @@
                             <Values>
                                 <Value>TenantCollectionDocumentService</Value>
                                 <Value>TenantConnectionManager</Value>
-                                <Value>TenantCollectionController</Value>
                                 <Value>TenantManager</Value>
                                 <Value>TenantContractManager</Value>
                                 <Value>UsersForInvitationCollectionChangeNotifier</Value>
@@ -347,6 +346,9 @@
                     <AttributeInfo Id="TenantConnectionRequestManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TenantConnectionManager/TenantConnectionRequestManager"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TenantConnectionRequestRepository" Type="Reference" ExportId="TenantConnectionRequestRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TenantRepository" Type="Reference" ExportId="TenantRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -444,6 +446,9 @@
                     <Element Id="TenantManagerController" PackageId="ImtAuthGqlPck" ComponentId="TenantManagerController">
                         <Data IsEnabled="true" Flags="0">
                             <AttributeInfoMap>
+                                <AttributeInfo Id="AddressBookProvider" Type="Reference" ExportId="TenantConnectionRequestRepository">
+                                    <Data IsEnabled="false"/>
+                                </AttributeInfo>
                                 <AttributeInfo Id="CrossTenantMessageBroker" Type="Reference" ExportId="CrossTenantMessageBroker">
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>

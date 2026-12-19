@@ -4,6 +4,9 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Profile.h>
 
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
@@ -241,9 +244,73 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 		return response;
 	}
 
-	response.organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
+	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
+
+	// The menu takes a page and asks the server for the rest by name: the client never gets them all
+	const auto& input = *arguments.input;
+	response.totalCount = SelectOrganizations(
+				organizations,
+				input.text ? *input.text : QString(),
+				input.currentTenantId ? *input.currentTenantId : QByteArray(),
+				input.offset ? *input.offset : 0,
+				input.count ? *input.count : 0);
+	response.organizations = std::move(organizations);
 
 	return response;
+}
+
+
+int CProfileControllerComp::SelectOrganizations(
+			imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo>& organizations,
+			const QString& text,
+			const QByteArray& currentTenantId,
+			int offset,
+			int count)
+{
+	const QString searchText = text.trimmed();
+
+	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> matching;
+	for (const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& organization : organizations){
+		if (!organization.HasValue()){
+			continue;
+		}
+
+		const QString name = organization->name ? *organization->name : QString();
+		if (!searchText.isEmpty() && !name.contains(searchText, Qt::CaseInsensitive)){
+			continue;
+		}
+
+		matching << organization;
+	}
+
+	auto IsCurrent = [&currentTenantId](const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& organization){
+		return !currentTenantId.isEmpty() && organization->id && *organization->id == currentTenantId;
+	};
+
+	std::stable_sort(matching.begin(), matching.end(),
+		[&IsCurrent](const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& first, const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& second){
+			const bool isFirstCurrent = IsCurrent(first);
+			const bool isSecondCurrent = IsCurrent(second);
+			if (isFirstCurrent != isSecondCurrent){
+				return isFirstCurrent;
+			}
+
+			const QString firstName = first->name ? *first->name : QString();
+			const QString secondName = second->name ? *second->name : QString();
+
+			return firstName.compare(secondName, Qt::CaseInsensitive) < 0;
+		});
+
+	const int totalCount = int(matching.size());
+	const int first = qBound(0, offset, totalCount);
+	const int last = (count > 0) ? qMin(totalCount, first + count) : totalCount;
+
+	organizations.clear();
+	for (int index = first; index < last; ++index){
+		organizations << matching[index];
+	}
+
+	return totalCount;
 }
 
 

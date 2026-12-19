@@ -348,7 +348,8 @@ StyleComponents {
 
 				anchors.left: textAreaItem.left;
 				anchors.leftMargin: !textAreaItem.baseElement ? 0 : textAreaItem.baseElement.margin;
-				anchors.verticalCenter: textAreaItem.verticalCenter;
+				// Where the text starts: at the top of a box of a fixed height, in the middle of one growing with its text
+				y: textAreaItem.baseElement && !textAreaItem.baseElement.isDinamicHeight ? textAreaItem.baseElement.margin : (textAreaItem.height - placeHolder.height) / 2;
 
 
 				font.pixelSize: Style.fontSizeM;

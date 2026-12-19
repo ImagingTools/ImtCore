@@ -247,6 +247,33 @@ TestCase {
 		verify(context.host.updateCount > updates)
 	}
 
+	// A page with several kinds of new items names the one it creates
+	function test_aNewItemMayHaveItsOwnTitle(){
+		let context = openHostedPage(1200)
+		let page = context.page
+		page.createTitle = "Create External Member"
+		page.openCreate()
+		compare(page.editorTitle, "Create External Member")
+		page.requestCloseEditor(function(closed){})
+
+		page.createTitle = ""
+		page.openCreate()
+		compare(page.editorTitle, "Create New Member")
+		page.requestCloseEditor(function(closed){})
+	}
+
+	// A long description wraps inside the page instead of running past its edge
+	function test_aLongDescriptionIsWrapped(){
+		let context = openHostedPage(420)
+		let page = context.page
+		page.descriptionText = "Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both."
+		let label = findChild(page, "CollectionPageDescription")
+		verify(label !== null)
+		tryVerify(function(){ return label.lineCount > 1 })
+		verify(label.contentWidth <= label.width + 1, "The text stays inside the label")
+		verify(label.width <= page.width, "The label stays inside the page")
+	}
+
 	function test_requestCloseEditorOnTheList(){
 		let context = openHostedPage(1200)
 		let answers = []

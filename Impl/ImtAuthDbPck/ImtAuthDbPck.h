@@ -18,11 +18,20 @@
 #include <imtauthdb/CExternalLoginRecordDbDelegateComp.h>
 #include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CTenantMembershipDbDelegateComp.h>
+#include <imtauthdb/COrganizationMemberProviderComp.h>
+#include <imtauthdb/CContractAudienceComp.h>
 #include <imtauthdb/CTenantEntityBindingDbDelegateComp.h>
 #include <imtauthdb/CDocumentTenantTransferComp.h>
 #include <imtauthdb/CTenantInvitationDbDelegateComp.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
 #include <imtauthdb/CContractDbDelegateComp.h>
+#include <imtauthdb/CContractPartyCandidateProviderComp.h>
+#include <imtauthdb/CCounterpartyProviderComp.h>
+#include <imtauthdb/CContractGrantProviderComp.h>
+#include <imtauthdb/CUserContractProviderComp.h>
+#include <imtauthdb/CUserTenantConnectionsComp.h>
+#include <imtauthdb/CUserContractProposalsComp.h>
+#include <imtauthdb/CAddressBookProviderComp.h>
 #include <imtauthdb/CContractPartyPrivateDbDelegateComp.h>
 #include <imtauthdb/CContractMemberAcceptanceDbDelegateComp.h>
 #include <imtauthdb/CContractEventDbDelegateComp.h>
@@ -65,11 +74,20 @@ typedef imtauthdb::CExternalIdentityDatabaseDelegateComp ExternalIdentityDatabas
 typedef imtauthdb::CExternalLoginRecordDbDelegateComp ExternalLoginRecordDatabaseDelegate;
 typedef imtauthdb::CTenantDbDelegateComp TenantDatabaseDelegate;
 typedef imtauthdb::CTenantMembershipDbDelegateComp TenantMembershipDatabaseDelegate;
+typedef imtauthdb::COrganizationMemberProviderComp OrganizationMemberProvider;
+typedef imtauthdb::CContractAudienceComp ContractAudience;
 typedef imtauthdb::CTenantEntityBindingDbDelegateComp TenantEntityBindingDatabaseDelegate;
 typedef imtauthdb::CDocumentTenantTransferComp DocumentTenantTransfer;
 typedef imtauthdb::CTenantInvitationDbDelegateComp TenantInvitationDatabaseDelegate;
 typedef imtauthdb::CDocumentShareDbDelegateComp DocumentShareDatabaseDelegate;
 typedef imtauthdb::CContractDbDelegateComp ContractDatabaseDelegate;
+typedef imtauthdb::CContractPartyCandidateProviderComp ContractPartyCandidateProvider;
+typedef imtauthdb::CCounterpartyProviderComp CounterpartyProvider;
+typedef imtauthdb::CContractGrantProviderComp ContractGrantProvider;
+typedef imtauthdb::CUserContractProviderComp UserContractProvider;
+typedef imtauthdb::CUserTenantConnectionsComp UserTenantConnections;
+typedef imtauthdb::CUserContractProposalsComp UserContractProposals;
+typedef imtauthdb::CAddressBookProviderComp AddressBookProvider;
 typedef imtauthdb::CContractPartyPrivateDbDelegateComp ContractPartyPrivateDatabaseDelegate;
 typedef imtauthdb::CContractMemberAcceptanceDbDelegateComp ContractMemberAcceptanceDatabaseDelegate;
 typedef imtauthdb::CContractEventDbDelegateComp ContractEventDatabaseDelegate;

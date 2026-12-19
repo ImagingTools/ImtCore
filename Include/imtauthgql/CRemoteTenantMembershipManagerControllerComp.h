@@ -56,6 +56,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetMyTenantInvitationsGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetOrganizationMembersPayload OnGetOrganizationMembers(
+				const sdl::V1_0::imtauth::CGetOrganizationMembersGqlRequest& request,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	virtual sdl::V1_0::imtauth::CGetOrganizationPermissionsPayload OnGetOrganizationPermissions(
 				const sdl::V1_0::imtauth::CGetOrganizationPermissionsGqlRequest& request,
