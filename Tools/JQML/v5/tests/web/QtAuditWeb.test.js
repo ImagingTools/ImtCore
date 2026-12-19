@@ -1,4 +1,6 @@
 const test = require('node:test')
+const fs = require('node:fs')
+const path = require('node:path')
 const assert = require('node:assert/strict')
 const { browser, playwright } = require('./lib')
 
@@ -216,6 +218,207 @@ Item {
             JQ.batch(() => { window.__root.width = 320 })
             return window.__root.marker.x
         }), 300)
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('a bundled worker runs without a loose script file', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    id: root
+    property int answer: 0
+    WorkerScript {
+        id: worker
+        source: "work.mjs"
+        onMessage: function(messageObject){ root.answer = messageObject }
+    }
+    Component.onCompleted: worker.sendMessage(4)
+}`, { files: { 'work.mjs': 'WorkerScript.onMessage = m => WorkerScript.sendMessage(m * m)' } })
+        await page.waitForFunction(() => window.__root.answer === 16, null, { timeout: 5000 })
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+// Qt 6.8.3, from data/ run qsb --glsl "100 es" -o intensity.frag.qsb intensity.frag
+test('ShaderEffect reads a QSB float uniform and updates a WebGL pixel', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    property alias effect: effect
+    ShaderEffect {
+        id: effect
+        width: 32
+        height: 32
+        property real intensity: 1
+        fragmentShader: "intensity.frag.qsb"
+    }
+}`, { files: { 'intensity.frag.qsb': fs.readFileSync(path.join(__dirname, 'data/intensity.frag.qsb')) } })
+        const result = await page.evaluate(async () => {
+            const effect = window.__root.effect
+            const gl = effect.$gl
+            if(!gl) return effect.log
+            const pixel = new Uint8Array(4)
+            const read = () => {
+                gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+                return pixel[0]
+            }
+            const before = read()
+            JQ.batch(() => { effect.intensity = 0 })
+            await new Promise(resolve => requestAnimationFrame(resolve))
+            return [effect.status, before, read()]
+        })
+        assert.deepEqual(result, [0, 255, 0])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('required properties, aliases, URL context and translation markers in compiled QML', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import "sub" as Sub
+Item {
+    id: root
+    property int completions: 0
+    property var result
+    Sub.Probe { id: probe }
+    Component {
+        id: factory
+        Item {
+            id: created
+            required property int key
+            property alias alternate: created.key
+            Component.onCompleted: root.completions++
+        }
+    }
+    Component.onCompleted: {
+        const bad = factory.createObject(root)
+        const good = factory.createObject(root, {alternate: 7})
+        root.result = [bad === null, good.key, root.completions,
+            Qt.resolvedUrl("icon.svg", probe.contextItem).toString(),
+            QT_TRID_NOOP("hello"), QT_TRANSLATE_NOOP("App", "Hello")]
+    }
+}`, { files: { 'sub/Probe.qml': 'import QtQuick\nItem { property Item contextItem: Item {} }' } })
+        assert.deepEqual(await page.evaluate(() => window.__root.result), [true, 7, 1, 'qrc:/qml/sub/icon.svg', 'hello', 'Hello'])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('Qt.include shares declarations with a bundled JS file', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import "lib.js" as Lib
+Item { property int answer: Lib.calculate() }`, { files: {
+            'lib.js': 'Qt.include("math.js"); function calculate(){ return square(5) }',
+            'math.js': 'function square(x){ return x * x }',
+        } })
+        assert.equal(await page.evaluate(() => window.__root.answer), 25)
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('two views display different named Package parts', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import QtQml.Models
+Item {
+    property alias left: left
+    property alias right: right
+    DelegateModel {
+        id: visual
+        model: ["one", "two"]
+        delegate: Package {
+            Item { Package.name: "a"; objectName: "A" + modelData }
+            Item { Package.name: "b"; objectName: "B" + modelData }
+        }
+    }
+    Repeater { id: left; model: visual.parts.a }
+    Repeater { id: right; model: visual.parts.b }
+}`)
+        assert.deepEqual(await page.evaluate(() => [window.__root.left.itemAt(0)?.objectName,
+            window.__root.right.itemAt(1)?.objectName]), ['Aone', 'Btwo'])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('SaveFile downloads the selected name and respects a rejected request', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import Qt.labs.platform
+import com.imtcore.imtqml 1.0
+Item {
+    id: root
+    property alias dialog: dialog
+    property int saves: 0
+    FileIO { id: output }
+    FileDialog {
+        id: dialog
+        fileMode: FileDialog.SaveFile
+        currentFile: "file:///report"
+        defaultSuffix: "txt"
+        onAccepted: {
+            root.saves++
+            output.source = dialog.selectedFile
+            output.write("sample")
+        }
+    }
+}`)
+        assert.equal(await page.evaluate(() => {
+            const root = window.__root
+            JQ.batch(() => { root.dialog.open(); root.dialog.reject() })
+            return root.saves
+        }), 0)
+        const [download] = await Promise.all([
+            page.waitForEvent('download', { timeout: 5000 }),
+            page.evaluate(() => JQ.batch(() => window.__root.dialog.open())),
+        ])
+        assert.equal(download.suggestedFilename(), 'report.txt')
+        assert.equal(fs.readFileSync(await download.path(), 'utf8'), 'sample')
+        assert.deepEqual(await page.evaluate(() => [window.__root.saves, window.__root.dialog.folder]), [1, 'file:///'])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('paused AnimatedImage decodes and displays a requested GIF frame', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        // Two one-pixel frames with a global black/white palette.
+        const gif = Buffer.from('47494638396101000100800000000000ffffff' +
+            '21f904000a0000002c0000000001000100000202440100' +
+            '21f904000a0000002c00000000010001000002024c01003b', 'hex')
+        const page = await client.open(`import QtQuick
+AnimatedImage {
+    source: "data:image/gif;base64,${gif.toString('base64')}"
+    paused: true
+}`)
+        await page.waitForFunction(() => window.__root.frameCount === 2 && window.__root.$paintUrl.startsWith('data:image/png'), null, { timeout: 5000 })
+        const first = await page.evaluate(() => {
+            const root = window.__root
+            JQ.batch(() => { root.currentFrame = 1 })
+            return root.$paintUrl
+        })
+        await page.waitForFunction(url => window.__root.$paintUrl !== url, first, { timeout: 5000 })
+        assert.deepEqual(await page.evaluate(() => [window.__root.currentFrame, window.__root.paused]), [1, true])
         assert.deepEqual(page.errors, [])
     } finally {
         await client.close()

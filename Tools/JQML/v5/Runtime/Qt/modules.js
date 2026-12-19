@@ -5,7 +5,7 @@
 const QML = ['WorkerScript', 'QtObject', 'Component', 'Timer', 'Connections', 'Binding']
 // SortFilterProxyModel and its filters and sorters: added to QtQml.Models in Qt 6.10
 const SORT_FILTER = ['SortFilterProxyModel', 'ValueFilter', 'FunctionFilter', 'RoleSorter', 'StringSorter', 'FunctionSorter']
-const MODELS = ['ListModel', 'ListElement', 'Instantiator', 'ItemSelectionModel', 'DelegateChooser', 'DelegateChoice', 'DelegateModel', 'DelegateModelGroup', 'ObjectModel', ...SORT_FILTER]
+const MODELS = ['ListModel', 'ListElement', 'Instantiator', 'ItemSelectionModel', 'DelegateChooser', 'DelegateChoice', 'DelegateModel', 'DelegateModelGroup', 'Package', 'ObjectModel', ...SORT_FILTER]
 const LABS_MODELS = ['TableModel', 'TableModelColumn', 'TreeModel', 'DelegateChooser', 'DelegateChoice']
 const QUICK = [
     'Item', 'FocusScope', 'Rectangle', 'Gradient', 'GradientStop', 'Text', 'TextInput', 'TextEdit', 'TextSelection', 'Image', 'AnimatedImage', 'BorderImage', 'Canvas',
@@ -14,7 +14,7 @@ const QUICK = [
     'State', 'PropertyChanges', 'AnchorChanges', 'ParentChange', 'StateChangeScript', 'Transition', 'StateGroup',
     'AnchorAnimation', 'ParentAnimation', 'PauseAnimation', 'PropertyAnimation', 'NumberAnimation', 'ColorAnimation', 'RotationAnimation', 'SmoothedAnimation', 'SpringAnimation',
     'XAnimator', 'YAnimator', 'ScaleAnimator', 'RotationAnimator', 'OpacityAnimator', 'PropertyAction', 'ScriptAction',
-    'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'Screen', 'EnterKey', 'PinchHandler', 'PinchArea', 'Pinch', 'MultiPointTouchArea', 'TouchPoint', 'TapHandler', 'PointHandler', 'HoverHandler', 'DragHandler', 'WheelHandler', 'PointerDevice', 'PointerHandler',
+    'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'ShaderEffect', 'Screen', 'EnterKey', 'PinchHandler', 'PinchArea', 'Pinch', 'MultiPointTouchArea', 'TouchPoint', 'TapHandler', 'PointHandler', 'HoverHandler', 'DragHandler', 'WheelHandler', 'PointerDevice', 'PointerHandler',
     'Path', 'PathLine', 'PathMove', 'PathQuad', 'PathCubic', 'PathArc', 'PathAngleArc', 'PathRectangle', 'PathSvg', 'PathPolyline',
     'PathMultiline', 'PathAttribute', 'PathPercent', 'PathElement', 'PathView',
 ]

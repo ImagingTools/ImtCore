@@ -29,14 +29,49 @@ function setInitialProperties(obj, properties){
 // Delegates also receive initial values from their model context.
 function validateRequired(obj, properties, context){
     if(!obj || context && context.$attachRequired) return obj
-    for(let name of obj.constructor.$qmlRequired || []){
-        if(properties && Object.prototype.hasOwnProperty.call(properties, name)) continue
-        if(obj.$provided && obj.$provided.includes(name)) continue
+    const required = obj.constructor.$qmlRequired
+    if(!required || !required.length) return obj
+    const supplied = new Set([...(obj.$provided || []), ...Object.keys(properties || {})])
+    for(let key of supplied){
+        const alias = require('./AliasValue').resolveAliasTarget(obj, key)
+        if(alias && alias[0] === obj && alias[2] === undefined) supplied.add(obj.constructor.$type.props[alias[1]].name)
+    }
+    for(let name of required){
+        if(supplied.has(name)) continue
         console.warn('Required property ' + name + ' was not initialized')
         obj.$destroyNow()
         return null
     }
     return obj
+}
+
+// Share a small time budget among independent creations. A single QML
+// constructor and its completion pass always run atomically.
+const pending = new Set()
+let scheduled = false
+
+function incubate(build){
+    pending.add(build)
+    if(scheduled) return
+    scheduled = true
+    engine.postFunction(runPending)
+}
+
+function runPending(){
+    const start = Date.now()
+    try {
+        for(let build of pending){
+            pending.delete(build)
+            build()
+            if(Date.now() - start >= 5) break
+        }
+    } finally {
+        scheduled = pending.size > 0
+        if(scheduled){
+            if(typeof requestAnimationFrame === 'function') requestAnimationFrame(() => engine.postFunction(runPending))
+            else setTimeout(() => engine.postFunction(runPending), 0)
+        }
+    }
 }
 
 class Component extends QtObject {
@@ -49,8 +84,11 @@ class Component extends QtObject {
 
     incubateObject(parent = null, properties = null, mode = 0){
         let status = Component.Loading, object = null
+        let started = false
         const finish = () => {
-            if(status !== Component.Loading) return
+            if(started) return
+            pending.delete(finish)
+            started = true
             try {
                 if(!(this.$f & engine.DESTROYED) && !(parent && parent.$f & engine.DESTROYED)){
                     object = this.createObject(parent, properties)
@@ -67,7 +105,7 @@ class Component extends QtObject {
             forceCompletion: finish,
         }
         if(mode === 1) finish()
-        else engine.postFunction(finish)
+        else incubate(finish)
         return incubator
     }
 
@@ -104,4 +142,4 @@ defineType(Component, {
 })
 Object.assign(Component, { Null: 0, Ready: 1, Loading: 2, Error: 3, PreferSynchronous: 0, Asynchronous: 1 })
 
-module.exports = { Component, setInitialProperties, validateRequired }
+module.exports = { Component, setInitialProperties, validateRequired, incubate }

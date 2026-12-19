@@ -24,7 +24,8 @@ class FileDialog extends Dialog {
                 if(this.defaultSuffix && name && !name.slice(slash + 1).includes('.')) name += '.' + this.defaultSuffix.replace(/^\./, '')
                 this.file = this.selectedFile = name
                 this.files = this.selectedFiles = name ? [name] : []
-                this.folder = slash < 0 ? this.currentFolder || '' : name.slice(0, slash)
+                const root = slash === 0 || /^[a-z][a-z0-9+.-]*:[/][/][^/]*$/i.test(name.slice(0, slash))
+                this.folder = slash < 0 ? this.currentFolder || '' : name.slice(0, root ? slash + 1 : slash)
                 this.accept()
             })
             return

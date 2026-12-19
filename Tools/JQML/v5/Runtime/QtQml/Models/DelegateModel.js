@@ -1,8 +1,48 @@
-const { QtObject } = require('../../Core/QtObject')
+const { QtObject, GroupObject } = require('../../Core/QtObject')
 const { defineType } = require('../../Core/type')
 const { modelRows } = require('./ModelContext')
 
 const ENUMS = { Qt5ReadWrite: 0, ReadOnly: 1, ReadWrite: 2 }
+
+// Named Package parts are exposed as row accessors. Each instantiated part
+// owns its package so references to the other objects stay alive until release.
+class Package extends QtObject {}
+defineType(Package)
+class PackageAttached extends GroupObject {}
+defineType(PackageAttached, { props: { name: 'string' } })
+
+function partsOf(owner){
+    const parts = Object.create(null)
+    return new Proxy(parts, {
+        get(target, name){
+            if(typeof name !== 'string' || name.startsWith('$') || name === 'then') return undefined
+            if(!target[name]){
+                target[name] = {
+                    $isDelegateModel: true,
+                    $isProxyModel: true,
+                    $addView: view => owner.$addView(view),
+                    $removeView: view => owner.$removeView(view),
+                    $rowsView: () => owner.$rowsView(),
+                    delegate: {
+                        createObject(parent, properties, context){
+                            const bundle = owner.delegate?.createObject(null, properties, context)
+                            if(!bundle) return null
+                            const part = bundle.$children?.find(child => child.Package?.name === name)
+                            if(!part){
+                                bundle.$releaseLater()
+                                return null
+                            }
+                            part.$setParent(parent)
+                            bundle.$setParent(part)
+                            return part
+                        },
+                    },
+                }
+            }
+            return target[name]
+        },
+    })
+}
 
 class DelegateModelGroup extends QtObject {
     get(index){
@@ -75,7 +115,11 @@ class DelegateModel extends QtObject {
 
     $modelChanged(kind, index, count, roles, to){
         this.$rows = modelRows(this.$source)
-        if(kind === 'change' && !this.$map){
+        if(kind !== 'reset' && !this.$map && !this.$exceptions.size){
+            if(kind !== 'change'){
+                for(let group of this.$groups.values()) group.$write(DelegateModelGroup.COUNT, group.includeByDefault ? this.$rows.count : 0)
+                this.$write(DelegateModel.COUNT, this.$rows.count)
+            }
             for(let view of this.$views) view.$modelChanged(kind, index, count, roles, to)
             return
         }
@@ -130,7 +174,10 @@ class DelegateModel extends QtObject {
             group.$write(DelegateModelGroup.COUNT, count)
         }
         this.$write(DelegateModel.COUNT, this.$map ? this.$map.length : this.$rows.count)
-        for(let view of [...this.$views]) view.$sync()
+        for(let view of [...this.$views]){
+            if(view.$sync) view.$sync()
+            else view.$modelChanged('reset', 0, this.count)
+        }
     }
 
     $rowsView(){
@@ -139,9 +186,15 @@ class DelegateModel extends QtObject {
         return { count: map.length, row: i => rows.row(map[i]), data: i => rows.data(map[i]) }
     }
 
+    $roleNames(){
+        if(this.$source?.$roles) return [...this.$source.$roles.keys()]
+        if(this.$source?.$roleNames) return this.$source.$roleNames()
+        return Object.keys(this.$rows.count && this.$rows.row(0) || {})
+    }
+
     modelIndex(index){
         const row = this.$map ? this.$map[index] : index
-        if(this.$source && this.$source.index) return this.$source.index(row, 0)
+        if(typeof this.$source?.index === 'function') return this.$source.index(row, 0)
         return { row, column: 0, valid: row >= 0 && row < this.$rows.count, model: this.$source }
     }
 
@@ -160,6 +213,7 @@ defineType(DelegateModel, {
         model: { kind: 'var', effect: (owner, source) => owner.$sourceChanged(source) },
         delegate: { kind: 'component', effect: owner => owner.$refresh() },
         rootIndex: 'var',
+        parts: { kind: 'var', readonly: true, get(){ return this.$parts || (this.$parts = partsOf(this)) } },
         groups: { kind: 'var', effect: owner => owner.$configure() },
         items: { kind: 'var', readonly: true },
         persistedItems: { kind: 'var', readonly: true },
@@ -171,4 +225,4 @@ defineType(DelegateModel, {
 Object.assign(DelegateModel, ENUMS)
 DelegateModel.prototype.$isDelegateModel = true
 
-module.exports = { DelegateModel, DelegateModelGroup }
+module.exports = { DelegateModel, DelegateModelGroup, Package, PackageAttached }

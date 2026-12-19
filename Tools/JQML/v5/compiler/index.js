@@ -345,6 +345,7 @@ function compile(options){
     let entryFile = [...files.values()].find(file => path.normalize(file.fileName).toLowerCase() === path.normalize(entry).toLowerCase())
     let codegen = new Codegen(files, entryFile)
     let code = codegen.generate()
+    code += require('./shaders').shaders(files)
     // Ship literal sibling worker scripts with the QML bundle. Dynamic URLs
     // and modules importing other files are resolved by the browser.
     const workers = new Map()

@@ -44,7 +44,7 @@ const { TreeView } = require('./QtQuick/TreeView')
 const { HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, HorizontalHeaderViewDelegate, VerticalHeaderViewDelegate } = require('./QtQuick/Controls/HeaderView')
 const { TableViewDelegate, TreeViewDelegate } = require('./QtQuick/Controls/ViewDelegates')
 const { SelectionRectangle } = require('./QtQuick/Controls/SelectionRectangle')
-const { DelegateModel, DelegateModelGroup } = require('./QtQml/Models/DelegateModel')
+const { DelegateModel, DelegateModelGroup, Package } = require('./QtQml/Models/DelegateModel')
 const { TreeModel } = require('./QtQml/Models/TreeModel')
 const { DelegateChooser, DelegateChoice } = require('./QtQml/Models/DelegateChooser')
 const { Shortcut, StandardKey } = require('./QtQuick/Shortcut')
@@ -490,8 +490,8 @@ const JQ = {
     // QML types by name
     types: {
         QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator, ItemSelectionModel, TableModel, TableModelColumn, TreeModel,
-        Item, Anchors, FocusScope, Keys, KeyNavigation, Rectangle, Border, Gradient, GradientStop, Text, Font, TextInput, TextEdit, Image, AnimatedImage: require('./QtQuick/AnimatedImage').AnimatedImage, BorderImage: require('./QtQuick/BorderImage').BorderImage, Canvas,
-        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, DelegateModelGroup, Shortcut, StandardKey,
+        Item, Anchors, FocusScope, Keys, KeyNavigation, Rectangle, Border, Gradient, GradientStop, Text, Font, TextInput, TextEdit, Image, AnimatedImage: require('./QtQuick/Image').AnimatedImage, BorderImage: require('./QtQuick/BorderImage').BorderImage, Canvas,
+        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, DelegateModelGroup, Package, Shortcut, StandardKey,
         DelegateChooser, DelegateChoice, ObjectModel: require('./QtQml/Models/ObjectModel').ObjectModel,
         TextSelection: require('./QtQuick/TextSelection').TextSelection, TextDocument: require('./QtQuick/TextDocumentType').TextDocument,
         IntValidator, DoubleValidator, RegularExpressionValidator, RegExpValidator, FontLoader,
@@ -510,6 +510,7 @@ const JQ = {
         ...require('./QtQuick/Path'),
         ...(({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }) => ({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }))(require('./QtQuick/Shapes')),
         ...require('./QtQuick/Touch'),
+        ShaderEffect: require('./QtQuick/ShaderEffect').ShaderEffect,
         ...(({ PointerDevice, PointerHandler, TapHandler, PointHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, TapHandler, PointHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
         ...(({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, ColorType }) => ({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, Color: ColorType }))(require('./QtQuick/Controls/impl')),
         MultiEffect: require('./QtQuick/Effects').MultiEffect, ShaderEffectSource: require('./QtQuick/Effects').ShaderEffectSource,

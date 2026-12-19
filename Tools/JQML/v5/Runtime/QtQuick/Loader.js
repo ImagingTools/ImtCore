@@ -1,7 +1,7 @@
 const engine = require('../Core/engine')
 const { defineType, makeReadonly } = require('../Core/type')
 const { resolveExact, load } = require('../QtQml/files')
-const { setInitialProperties, validateRequired } = require('../QtQml/Component')
+const { setInitialProperties, validateRequired, incubate } = require('../QtQml/Component')
 const { Item } = require('./Item')
 
 function componentForSource(source, base){
@@ -157,7 +157,7 @@ class Loader extends Item {
                 this.$loadTimer = null
                 this.$createItem(component)
             }
-            engine.postFunction(finish)
+            incubate(finish)
             return
         }
         this.$createItem(component)

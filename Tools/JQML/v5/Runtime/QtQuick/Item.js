@@ -519,6 +519,7 @@ defineType(Item, {
         Layout: { group: null },    // set by Layouts.js
         Keys: { group: null },      // set by KeyDelivery.js
         KeyNavigation: { group: null },
+        Package: { group: require('../QtQml/Models/DelegateModel').PackageAttached },
         Drag: { group: null },      // set by Drag.js
         FlexboxLayout: { group: null },  // set by FlexboxLayout.js
         GridView: { group: null },  // set by GridView.js
