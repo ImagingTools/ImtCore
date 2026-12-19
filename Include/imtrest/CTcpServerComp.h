@@ -26,6 +26,7 @@
 #include <imtrest/IProtocolEngine.h>
 #include <imtrest/IResponseDispatcher.h>
 #include <imtrest/IServer.h>
+#include <imtrest/IWebSocketUpgradeHandler.h>
 #include <imtrest/CConnectionTimeoutTracker.h>
 #include <imtcom/ISslConfigurationManager.h>
 
@@ -69,6 +70,7 @@ public:
 		I_ASSIGN(m_sslConfigurationCompPtr, "SslConfiguration", "SSL Configuration is used by networking classes to relay information about an open SSL connection and to allow the server to control certain features of that connection.", false, "SslConfiguration")
 		I_ASSIGN_TO(m_sslConfigurationModelCompPtr, m_sslConfigurationCompPtr, false)
 		I_ASSIGN(m_sslConfigurationManagerCompPtr, "SslConfigurationManager", "SSL configuration manager, used to create an SSL configuration for server", false, "SslConfigurationManager")
+		I_ASSIGN(m_webSocketUpgradeHandlerCompPtr, "WebSocketUpgradeHandler", "If set, WebSocket upgrade requests received on the HTTP port are passed to this handler (HTTP and WebSocket on one port)", false, "WebSocketUpgradeHandler")
 		I_ASSIGN(m_allowUnencryptedRemoteConnectionsAttrPtr, "AllowUnencryptedRemoteConnections", "Accept unencrypted connections from other hosts. Off: without SSL the server listens on the local host (127.0.0.1) only, for a reverse proxy on the same host that terminates TLS", false, true);
 	I_END_COMPONENT
 
@@ -78,6 +80,7 @@ public:
 	imtrest::IRequestServlet* GetRequestServlet();
 	imtrest::IProtocolEngine* GetProtocolEngine();
 	int GetThreadsLimit();
+	imtrest::IWebSocketUpgradeHandler* GetWebSocketUpgradeHandler();
 
 	/**
 		Get the time limits of the connections of the server.
@@ -162,6 +165,7 @@ private:
 	I_REF(iprm::IParamsSet, m_sslConfigurationCompPtr);
 	I_REF(imod::IModel, m_sslConfigurationModelCompPtr);
 	I_REF(imtcom::ISslConfigurationManager, m_sslConfigurationManagerCompPtr);
+	I_REF(imtrest::IWebSocketUpgradeHandler, m_webSocketUpgradeHandlerCompPtr);
 
 	I_ATTR(int, m_threadsLimitAttrPtr);
 	I_ATTR(bool, m_allowUnencryptedRemoteConnectionsAttrPtr);
@@ -194,5 +198,4 @@ private:
 
 
 } // namespace imtrest
-
 
