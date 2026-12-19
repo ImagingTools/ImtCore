@@ -131,6 +131,12 @@ TestCase {
 	}
 
 	Component {
+		id: permissionsPageComp
+
+		ContractPermissionsPage {}
+	}
+
+	Component {
 		id: attachmentSaveComp
 
 		QtObject {
@@ -338,6 +344,32 @@ TestCase {
 		verify(view.nextStepText().indexOf("The group members and the users of the list") >= 0, view.nextStepText())
 		view.parties = [organization, group]
 		verify(view.nextStepText().indexOf("Each group member gets") >= 0, view.nextStepText())
+	}
+
+	// The users of a list and a group of the organization take the permissions themselves: no receiver chooses groups for them.
+	// Taking the permissions back names who loses them
+	function test_thePermissionsOfAListOrAGroupNameWhoGetsThem(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		view.contract = {"id": "c1", "state": "Active", "isInternal": true, "personalAcceptanceRequired": true,
+			"parties": [{"tenantId": "me", "kind": "Organization"}, {"tenantId": "list-id", "kind": "Audience"},
+						{"tenantId": "g1", "kind": "Group"}, {"tenantId": "partner", "kind": "Organization"}],
+			"allocations": [{"allocationId": "a1", "grantorTenantId": "me", "granteeTenantId": "list-id", "permissionIds": []},
+							{"allocationId": "a2", "grantorTenantId": "me", "granteeTenantId": "g1", "permissionIds": []},
+							{"allocationId": "a3", "grantorTenantId": "me", "granteeTenantId": "partner", "permissionIds": []}]}
+		let page = createTemporaryObject(permissionsPageComp, testCase, {"editor": view})
+
+		compare(page.allocationRows.length, 3)
+		compare(page.allocationRows[0].groups, "", "The users of the list choose no groups")
+		compare(page.allocationRows[1].groups, "", "A group chooses no groups")
+		compare(page.allocationRows[2].groups, "Set by receiver")
+
+		let text = page.__takeBackText(page.allocationRows[0].granteeTenantId)
+		verify(text.indexOf("users of the list") >= 0, text)
+		text = page.__takeBackText(page.allocationRows[1].granteeTenantId)
+		verify(text.indexOf("members of the group") >= 0, text)
+		text = page.__takeBackText(page.allocationRows[2].granteeTenantId)
+		verify(text.indexOf("other organization") >= 0, text)
 	}
 
 	// The groups get permissions from a user who may change them; the answers of the users follow the rights that come late

@@ -21,6 +21,8 @@ RemoteCollectionView {
 	gqlGetListCommandId: "UserNotificationsList"
 	documentCollectionFilter: null
 	showRemoteChangesAlert: false
+	// The servers have no subscription to changes of the collection: the page reads again when the inbox changes
+	subscriptionCommandId: ""
 	additionalFieldIds: ["id", "typeId", "severity", "body", "actors", "subject", "arguments",
 		"groupCount", "createdAt", "isDelivered", "isRead"]
 

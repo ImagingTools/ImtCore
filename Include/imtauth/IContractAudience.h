@@ -86,8 +86,8 @@ struct ContractAudiencePage
 
 
 /**
-	A page of the users an organization can add to the list of a contract: its members and the users it created, without
-	the ones the list has.
+	A page of the users an organization can add to the list of a contract: its members and the users connected to it
+	(created by it, or connected by an invitation or a code), without the ones the list has.
 */
 struct ContractAudienceCandidateRequest
 {
@@ -104,7 +104,7 @@ struct ContractAudienceCandidate
 {
 	QByteArray userId;
 	QString userName;
-	/// A member of the organization, else a user it created
+	/// A member of the organization, else a user connected to it
 	bool isMember = false;
 };
 
@@ -117,8 +117,8 @@ struct ContractAudienceCandidatePage
 
 
 /**
-	Users to put into the list of a contract. Only the active members of the organization and the users it created are
-	added: no other user is visible to it.
+	Users to put into the list of a contract. Only the active members of the organization and the users connected to it
+	are added: no other user is visible to it.
 */
 struct ContractAudienceAddRequest
 {

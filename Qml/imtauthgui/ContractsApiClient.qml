@@ -24,6 +24,9 @@ QtObject {
 	// A contract the organization takes part in changed, whoever changed it
 	// A contract changed; the user who changed it, empty when unknown
 	signal contractNotified(string contractId, string tenantId, string sourceUserId, string sourceUserName)
+	// The signed in user answered one of its contracts (answerMyContract): its accepted contract gives it the organization
+	// of the contract as a space, a refusal takes it
+	signal myContractAnswered(string contractId, bool isAccepted)
 
 	// --- The users of the groups of an internal contract ---
 	// The internal contracts binding the groups of the user, as list items with memberState

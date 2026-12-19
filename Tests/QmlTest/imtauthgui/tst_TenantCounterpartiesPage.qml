@@ -61,6 +61,21 @@ TestCase {
 		return result
 	}
 
+	// A page made and shown in one step reads its list once: its own reload goes with the one of the new provider
+	function test_pageMadeAndShownInOneStepReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {
+			visible: false, contractsApiClient: client, stateManager: state, model: {m_id: "org"}
+		})
+		verify(page !== null)
+		page.visible = true
+		wait(0)
+		compare(client.reads.length, 1)
+		wait(50)
+		compare(client.reads.length, 1)
+	}
+
 	// A portion in the order of the server, with what binds each counterparty
 	function test_rowsTellWhatBindsTheCounterparty() {
 		const ctx = build()

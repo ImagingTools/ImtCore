@@ -448,6 +448,25 @@ TestCase {
 		compare(pages.getIndexById("ContractProposals"), -1)
 	}
 
+	// A user put into a contract learns it by its own notification: the open list reads its contracts again
+	function test_aNotifiedContractAppearsInTheOpenList(){
+		let contracts = createTemporaryObject(contractsClientComp, testCase)
+		let dialog = testCase.openPersonalSpace({"contractsApiClient": contracts, "initialPageId": "Contracts"})
+		let pages = findChild(dialog.contentItem, "personalSpacePages")
+		tryCompare(pages, "currentIndex", pages.getIndexById("Contracts"))
+		let listRead = null
+		tryVerify(function(){ listRead = testCase.requestWithCount(contracts.requests, 50); return listRead !== null })
+		listRead.callback({"contracts": [], "totalCount": 0, "unansweredCount": 0}, "")
+		const readsBefore = contracts.requests.length
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.ContractTermsOffered", "subjectTypeId": "UserContract", "subjectId": "c7"}])
+		wait(0)
+		let reads = contracts.requests.slice(readsBefore).filter(function(r){ return r.request.count > 0 })
+		compare(reads.length, 1, "The list is read again")
+		reads[0].callback({"contracts": [testCase.contract("c7", "Active", "Pending", true)], "totalCount": 1, "unansweredCount": 1}, "")
+		compare(pages.pagesModel.get(pages.getIndexById("Contracts")).badge, "1")
+	}
+
 	// The contract of a notification opens on the page of the contracts
 	function test_theContractOfANotificationOpensOnItsPage(){
 		let contracts = createTemporaryObject(contractsClientComp, testCase)

@@ -13,8 +13,12 @@ TestCase {
 		ContractsApiClient {
 			property var reads: []
 			property var contractReads: []
+			property var myReads: []
 			function fetchContractPage(tenantId, request, callback) {
 				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+			function fetchMyContracts(request, callback) {
+				myReads.push({request: request, respond: callback})
 			}
 			function fetchContract(tenantId, contractId, callback) {
 				contractReads.push({tenant: tenantId, id: contractId, respond: callback})
@@ -260,5 +264,24 @@ TestCase {
 		compare(ctx.page.effectiveModel.length, 100)
 		ctx.client.contractNotified("x", "another", "", "")
 		compare(ctx.client.reads.length, readsBefore + 1)
+	}
+
+	// A user with no contract yet is put into one: the open list of the user reads its contracts again
+	function test_theUserWithNoContractSeesTheNotifiedOne() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {side: "User", contractsApiClient: client})
+		verify(page !== null)
+		wait(0)
+		compare(client.myReads.length, 1)
+		client.myReads[0].respond({contracts: [], totalCount: 0, unansweredCount: 0}, "")
+		compare(page.effectiveModel.length, 0)
+
+		client.contractNotified("c1", "org", "", "")
+		wait(0)
+		compare(client.myReads.length, 2)
+		verify(client.myReads[1].request.count > 0)
+		client.myReads[1].respond({contracts: [{id: "c1", number: "C-1", name: "Data", state: "Active"}], totalCount: 1, unansweredCount: 1}, "")
+		compare(page.effectiveModel.length, 1)
+		compare(page.unansweredCount, 1)
 	}
 }

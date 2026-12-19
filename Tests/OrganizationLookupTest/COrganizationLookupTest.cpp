@@ -71,6 +71,7 @@
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ContractProposals.h>
 #include <imtauthgql/TenantNotifications.h>
+#include <imtauthgql/ContractNotificationPlan.h>
 #include <imtnotify/INotificationSender.h>
 #include <imtdoc/imtdoc.h>
 
@@ -3198,6 +3199,7 @@ public:
 		m_sent.append({message.typeId, audience.userIds});
 		subjectTypes.insert(message.typeId, message.subject.typeId);
 		tenantIds.insert(message.typeId, audience.tenantId);
+		groupKeys.insert(message.typeId, message.groupKey);
 
 		return true;
 	}
@@ -3224,6 +3226,8 @@ public:
 	QMap<QByteArray, QByteArray> subjectTypes;
 	// The inbox of the last message of each type: an organization, or empty for the personal one
 	QMap<QByteArray, QByteArray> tenantIds;
+	// The group key of the last message of each type
+	QMap<QByteArray, QByteArray> groupKeys;
 
 private:
 	QList<QPair<QByteArray, QByteArrayList>> m_sent;
@@ -4773,6 +4777,65 @@ void COrganizationLookupTest::testNotifications_TheListReceivesTheOffers()
 	QCOMPARE(sender->retainedByKey.value(QByteArray("|contract-terms:") + automaticId), QByteArrayList({"u4"}));
 	QVERIFY(sender->retainedByKey.contains(tenantId + QByteArray("|contract-terms:") + automaticId));
 	QVERIFY(sender->retainedByKey.value(tenantId + QByteArray("|contract-terms:") + automaticId).isEmpty());
+}
+
+
+void COrganizationLookupTest::testNotifications_TheListLearnsTheNoticeAndItsRevocation()
+{
+	namespace tn = imtauthgql::TenantNotification;
+
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	CContractFixture fixture(0, true);
+	fixture.audience->eligibleUserIds = {"u1", "u2"};
+	CMembershipFixture memberships;
+	icomp::TSimSharedComponentPtr<CTestNotificationSenderComp> sender;
+	sender->InitComponent();
+
+	icomp::TSimComponentWrap<imtauthgql::CContractNotificationPublisherComp> publisher;
+	publisher.SetRef("ContractManager", fixture.manager);
+	publisher.SetRef("TenantManager", fixture.tenantManager);
+	publisher.SetRef("MembershipManager", memberships.manager);
+	publisher.SetRef("NotificationSender", sender);
+	publisher.SetRef("ContractAudience", fixture.audience);
+	publisher.InitComponent();
+
+	QString error;
+	const QByteArray contractId = fixture.CreateAudienceContract(actor, false, error);
+	QVERIFY2(!contractId.isEmpty(), qPrintable(error));
+	// A notice leaves time to revoke it
+	imtauth::IContractInfoUniquePtr draftPtr = fixture.manager->GetContract(contractId);
+	QVERIFY(draftPtr.IsValid());
+	draftPtr->SetTerminationNoticeDays(30);
+	QVERIFY2(fixture.manager->UpdateContract(actor, *draftPtr, draftPtr->GetRevision(), error), qPrintable(error));
+	imtauth::ContractAudienceAddRequest request;
+	request.contractId = contractId;
+	request.userIds = {"u1", "u2"};
+	request.acceptanceRequired = 0;
+	imtauth::ContractAudienceChange change;
+	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
+	QVERIFY2(fixture.Conclude(actor, contractId, error), qPrintable(error));
+
+	// The users of the list learn when the contract ends, in their personal inbox, under the key of the notice
+	QVERIFY2(fixture.manager->GiveNotice(actor, contractId, QStringLiteral("Reason"), false, error), qPrintable(error));
+	QCOMPARE(Sorted(sender->TakeRecipients(tn::s_userContractNoticeGiven)), QByteArrayList({"u1", "u2"}));
+	QCOMPARE(sender->tenantIds.value(tn::s_userContractNoticeGiven), QByteArray());
+	QCOMPARE(sender->groupKeys.value(tn::s_userContractNoticeGiven), imtauthgql::ContractNotificationPlan::GetNoticeGroupKey(contractId, tenantId));
+	QVERIFY(sender->TakeRecipients(tn::s_contractTermsOffered).isEmpty());
+
+	// The revocation takes the notice back from them and tells them the contract goes on
+	sender->withdrawn.clear();
+	QVERIFY2(fixture.manager->RevokeNotice(actor, contractId, error), qPrintable(error));
+	QCOMPARE(Sorted(sender->TakeRecipients(tn::s_contractNoticeRevoked)), QByteArrayList({"u1", "u2"}));
+	QCOMPARE(sender->tenantIds.value(tn::s_contractNoticeRevoked), QByteArray());
+	QCOMPARE(sender->subjectTypes.value(tn::s_contractNoticeRevoked), QByteArray("UserContract"));
+	QByteArrayList withdrawnUsers;
+	for (const QPair<QByteArray, QByteArrayList>& withdrawal : std::as_const(sender->withdrawn)){
+		if (withdrawal.first == QByteArray("|") + imtauthgql::ContractNotificationPlan::GetNoticeGroupKey(contractId, tenantId)){
+			withdrawnUsers += withdrawal.second;
+		}
+	}
+	QCOMPARE(Sorted(withdrawnUsers), QByteArrayList({"u1", "u2"}));
 }
 
 

@@ -150,6 +150,29 @@ TestCase {
 		onTriggered: testCase.organizationsRequestCount = testCase.requestCount("GetUserOrganizations")
 	}
 
+	// A contract of the user gives it the organization of the contract as a space, or takes it: the spaces are read again
+	// when the contract of the user changes and when the user answers it
+	function test_aContractOfTheUserReadsTheSpacesAgain(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		panel.__ensurePersonalClients()
+		wait(300)
+		GqlTestTransport.reset()
+		testCase.organizationsRequestCount = 0
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.ContractTerminated", "subjectTypeId": "UserContract", "subjectId": "c1"}])
+		tryCompare(testCase, "organizationsRequestCount", 1, 3000, "A change of a contract of the user reads the spaces")
+
+		GqlTestTransport.reset()
+		testCase.organizationsRequestCount = 0
+		GqlTestTransport.queueResponse("AnswerMyContract", JSON.stringify({"data": {"AnswerMyContract": {"revision": 1}}}))
+		let answered = false
+		panel.personalContractsApiClient.answerMyContract("c1", 1, true, "", function(result, errorText){ answered = result !== null })
+		tryVerify(function(){ return answered }, 3000)
+		tryCompare(testCase, "organizationsRequestCount", 1, 3000, "An answer of the user reads the spaces")
+		wait(300)
+		compare(requestCount("GetUserOrganizations"), 1)
+	}
+
 	// A renamed current organization shows its new name in the panel
 	function test_theCurrentOrganizationTakesItsNewName(){
 		let panel = createTemporaryObject(panelComp, testCase)
@@ -336,6 +359,31 @@ TestCase {
 		compare(panel.organizationFilter, "")
 		tryVerify(function(){ return panel.__organizationsList.length === 2 }, 3000)
 		verify(!lastOrganizationsInput().text)
+		closeDialogs()
+	}
+
+	// Not every change of the spaces is told to the user (permissions taken back from the users of a contract):
+	// the menu and the list of the spaces read the organizations whenever they open, and drop the one no longer open
+	function test_theSpacesAreReadWhenShown_data(){
+		return [{"tag": "menu", "spaces": false}, {"tag": "spaces", "spaces": true}]
+	}
+
+	function test_theSpacesAreReadWhenShown(data){
+		AuthorizationController.currentTenantId = ""
+		let panel = createTemporaryObject(panelComp, testCase)
+		wait(300)
+		GqlTestTransport.reset()
+		panel.__organizationsList = [{"id": "gamma-id", "name": "Gamma", "role": "Delegated", "scope": "Delegated", "isDelegated": true}]
+
+		GqlTestTransport.queueResponse("GetUserOrganizations", organizationsAnswer([], 0))
+		if (data.spaces)
+			panel.openSpaces(panel, null)
+		else
+			panel.openMenu()
+
+		compare(requestCount("GetUserOrganizations"), 1, "The organizations are read when the spaces are shown")
+		verify(!lastOrganizationsInput().text)
+		tryVerify(function(){ return panel.__organizationsList.length === 0 }, 3000, "The organization no longer open is not offered")
 		closeDialogs()
 	}
 
@@ -694,6 +742,32 @@ TestCase {
 		compare(requestCount("SelectTenant"), 1)
 		compare(GqlTestTransport.parseLastRequest().params.input.tenantId, "new-id")
 		closeDialogs()
+	}
+
+	// Inside an organization the session carries the scope of the organization: without the permission there, the
+	// superuser too gets no offer the server would refuse
+	function test_aSubOrganizationNeedsThePermissionInTheOrganization(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		let previousPermissions = AuthorizationController.userTokenProvider.permissions
+		let previousSuperuser = AuthorizationController.userTokenProvider.isSuperuser
+		let previousTenantId = AuthorizationController.currentTenantId
+		AuthorizationController.userTokenProvider.isSuperuser = true
+		AuthorizationController.userTokenProvider.permissions = ["/OrganizationManagement/View"]
+
+		AuthorizationController.currentTenantId = ""
+		verify(panel.canCreateOrganization(), "In the personal space the superuser creates organizations")
+
+		AuthorizationController.currentTenantId = "tenant-id"
+		verify(!panel.canCreateOrganization(), "The organization does not give the permission")
+		panel.createOrganization()
+		compare(ModalDialogManager.count, 0)
+
+		AuthorizationController.userTokenProvider.permissions = ["/OrganizationManagement/Add"]
+		verify(panel.canCreateOrganization(), "The organization gives the permission")
+
+		AuthorizationController.currentTenantId = previousTenantId
+		AuthorizationController.userTokenProvider.isSuperuser = previousSuperuser
+		AuthorizationController.userTokenProvider.permissions = previousPermissions
 	}
 
 	// Left or removed, the current organization gives way to the personal space

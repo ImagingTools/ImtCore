@@ -348,6 +348,8 @@ ContractsApiClient {
 		params.InsertField("isAccepted", isAccepted === true)
 		params.InsertField("comment", comment || "")
 		root.__sendParams(ImtauthContractsSdlCommandIds.s_answerMyContract, 1, params, function(data, errorText) {
+			if (data)
+				root.myContractAnswered(contractId, isAccepted === true)
 			callback(data ? {"revision": data.revision} : null, errorText)
 		}, qsTr("Could not send the answer"))
 	}

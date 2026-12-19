@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 import imtqmltest 1.0
 
@@ -23,8 +25,39 @@ TestCase {
 		}
 	}
 
+	property var registeredQueries: []
+
+	function onRegisterSubscription(parameters){
+		testCase.registeredQueries.push(parameters && parameters["Client"] ? String(parameters["Client"].gqlCommandId) : "")
+	}
+
 	function init(){
 		GqlTestTransport.reset()
+		testCase.registeredQueries = []
+		Events.subscribeEvent("RegisterSubscription", testCase.onRegisterSubscription)
+	}
+
+	function cleanup(){
+		Events.unSubscribeEvent("RegisterSubscription", testCase.onRegisterSubscription)
+	}
+
+	// The changes of a list are followed once the list is read: a user who may not see the roles or the groups, e.g. the
+	// creator of an organization in the personal space, asks for no subscription the server refuses
+	function test_theListsAreFollowedOnceRead_data(){
+		return [
+			{tag: "roles", provider: "roleListDataProvider", commandId: "OnRolesCollectionChanged"},
+			{tag: "groups", provider: "groupListDataProvider", commandId: "OnGroupsCollectionChanged"},
+			{tag: "invitable users", provider: "invitableUsersListDataProvider", commandId: "OnUsersForInvitationCollectionChanged"}
+		]
+	}
+
+	function test_theListsAreFollowedOnceRead(data){
+		let client = createTemporaryObject(clientComp, testCase)
+		wait(50)
+		compare(testCase.registeredQueries.indexOf(data.commandId), -1, "Nothing is followed before the list is read")
+
+		client[data.provider].fetch("")
+		tryVerify(function(){ return testCase.registeredQueries.indexOf(data.commandId) >= 0 }, 5000, "The read list is followed")
 	}
 
 	function membershipResponse(membershipId, userId){

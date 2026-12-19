@@ -120,15 +120,25 @@ Item {
 
 	// The receiver chooses its groups and only it sees them; where the choice comes from is told
 	function __groupsText(allocation, isReceived, groupItems) {
-		// A group of the organization takes the permissions itself
+		// A group of the organization and the users of a list take the permissions themselves: no receiver chooses groups
 		var grantee = permissionsPage.editor.contractParty(allocation.granteeTenantId)
-		if (grantee && grantee.kind === "Group")
+		if (grantee && (grantee.kind === "Group" || grantee.kind === "Audience"))
 			return ""
 		if (!isReceived)
 			return qsTr("Set by receiver")
 		var groupIds = permissionsPage.editor.allocationGroupIds(allocation.allocationId)
 		var source = permissionsPage.editor.allocationGroupsSource(allocation.allocationId)
 		return ContractTexts.groupsText(groupIds, groupItems) + " (" + permissionsPage.__sourceText(source) + ")"
+	}
+
+	// Who loses the permissions taken back: the users of the list or the members of a group of the organization, or the partner
+	function __takeBackText(granteeTenantId) {
+		var grantee = permissionsPage.editor.contractParty(granteeTenantId)
+		if (grantee && grantee.kind === "Audience")
+			return qsTr("Take back these permissions? The users of the list lose them at once.")
+		if (grantee && grantee.kind === "Group")
+			return qsTr("Take back these permissions? The members of the group lose them at once.")
+		return qsTr("Take back these permissions? The members of the other organization lose them at once.")
 	}
 
 	function __allocationRows(allocations, privateInfo, catalog, groupItems) {
@@ -140,6 +150,7 @@ Item {
 			rows.push({"id": String(i),
 					   "index": i,
 					   "allocationId": allocation.allocationId || "",
+					   "granteeTenantId": allocation.granteeTenantId || "",
 					   "grantor": permissionsPage.editor.partyName(allocation.grantorTenantId),
 					   "grantee": permissionsPage.editor.partyName(allocation.granteeTenantId),
 					   "permissions": permissionsPage.__permissionsText(allocation, catalog || []),
@@ -384,7 +395,7 @@ Item {
 					onClicked: {
 						var allocationId = allocationActions.rowData.allocationId
 						ModalDialogManager.showConfirmationDialog(qsTr("Take back permissions"),
-																  qsTr("Take back these permissions? The members of the other organization lose them at once."),
+																  permissionsPage.__takeBackText(allocationActions.rowData.granteeTenantId),
 																  function(result) {
 																	  if (result === Enums.yes)
 																		  permissionsPage.editor.withdrawPermissions(allocationId)

@@ -63,6 +63,19 @@ TestCase {
 		return {client: client, page: page}
 	}
 
+	// A page made and shown in one step reads its list once: its own reload goes with the one of the new provider
+	function test_pageMadeAndShownInOneStepReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {visible: false, apiClient: client, stateManager: state, model: {m_id: "org"}})
+		verify(page !== null)
+		page.visible = true
+		wait(0)
+		compare(client.reads.length, 1)
+		wait(50)
+		compare(client.reads.length, 1)
+	}
+
 	function lastRead(ctx) {
 		return ctx.client.reads[ctx.client.reads.length - 1]
 	}
@@ -162,6 +175,24 @@ TestCase {
 
 		ctx.client.connectionRequestApproved("new")
 		compare(ctx.page.busyRowId, "")
+	}
+
+	function findButtons(item, text, result) {
+		// The decorators that give the buttons their size are not loaded here: shown is enough
+		if (item.text === text && item.visible && item.clicked !== undefined)
+			result.push(item)
+		for (let i = 0; i < item.children.length; ++i)
+			findButtons(item.children[i], text, result)
+		return result
+	}
+
+	// The answer to a request and the withdrawal of an own one are buttons on their rows
+	function test_theRowsShowTheirButtons() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		tryVerify(function() { return findButtons(ctx.page, "Accept", []).length === 1 }, 2000, "Accept on the incoming request")
+		compare(findButtons(ctx.page, "Decline", []).length, 1)
+		compare(findButtons(ctx.page, "Withdraw", []).length, 1)
 	}
 
 	// Notifications of the partner, e.g. an incoming request, show without a reload; a burst reads the loaded rows once

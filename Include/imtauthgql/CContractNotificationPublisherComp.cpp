@@ -190,13 +190,22 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 			continue;
 		}
 
+		// The documents a user of the list gives the organization of a contract with people, and the answers of the
+		// organization, are told like those between organizations
+		if (ContractNotificationPlan::IsDocumentShareEvent(type)){
+			Execute(ContractNotificationPlan::CreatePlan(event, *contractPtr), *contractPtr);
+
+			continue;
+		}
+
 		if (imtauth::IsInternalContract(*contractPtr)){
 			if (imtauth::ShouldWithdrawGroupContractOffers(*contractPtr, QDateTime::currentDateTimeUtc())){
 				TenantNotification::Withdraw(m_notificationSenderCompPtr.GetPtr(), contractPtr->GetInitiatorTenantId(), TermsOfferKey(contractId), productId);
 			}
 
-			// The users of the list learn that the contract ends
-			if (type == imtauth::TenantEvent::s_contractNoticeGiven || type == imtauth::TenantEvent::s_contractWithdrawn){
+			// The users of the list learn that the contract ends, and that a notice was revoked
+			if (type == imtauth::TenantEvent::s_contractNoticeGiven || type == imtauth::TenantEvent::s_contractNoticeRevoked
+						|| type == imtauth::TenantEvent::s_contractWithdrawn){
 				PendingMemberEvent pending{event, TenantNotification::RequestUserLink(m_userCollectionCompPtr.GetPtr())};
 				if (!NotifyMembers(pending)){
 					QMutexLocker locker(&m_pendingMutex);
@@ -315,6 +324,33 @@ void CContractNotificationPublisherComp::Execute(const ContractNotificationPlan:
 	const imtnotify::ObjectLinkInfo actor = tn::RequestUserLink(m_userCollectionCompPtr.GetPtr());
 
 	for (const ContractNotificationPlan::Delivery& delivery : plan.deliveries){
+		// A user of the list of a contract with people acted: named as a user, not as an organization
+		const imtnotify::ObjectLinkInfo partner = delivery.isPartnerUser
+					? tn::UserLink(delivery.partnerTenantId, tn::FindUserName(m_userCollectionCompPtr.GetPtr(), delivery.partnerTenantId))
+					: tn::TenantLink(delivery.partnerTenantId, FindTenantName(delivery.partnerTenantId));
+
+		// A user of the list learns it in its personal inbox, where it opens its contracts; Puma checked that it is in
+		// the list before it stored the event
+		if (delivery.isUserRecipient){
+			if (delivery.tenantId == actor.id){
+				continue;
+			}
+
+			imtnotify::ObjectLinkInfo subject;
+			subject.id = contract.GetContractId();
+			subject.typeId = QByteArrayLiteral("UserContract");
+			subject.name = subjectName;
+
+			imtnotify::NotificationArguments arguments;
+			if (!delivery.partnerTenantId.isEmpty()){
+				arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), partner));
+			}
+
+			tn::Send(m_notificationSenderCompPtr.GetPtr(), delivery.tenantId, QByteArray(), delivery.typeId, subject, delivery.groupKey, delivery.severity, actor, arguments, contract.GetProductId());
+
+			continue;
+		}
+
 		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(delivery.tenantId);
 		if (!tenantPtr.IsValid()){
 			SendErrorMessage(0, QStringLiteral("The organization '%1' could not be read: it is not told about its contract").arg(QString::fromUtf8(delivery.tenantId)), "CContractNotificationPublisherComp");
@@ -332,7 +368,7 @@ void CContractNotificationPublisherComp::Execute(const ContractNotificationPlan:
 		imtnotify::NotificationArguments arguments;
 		arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("organization"), tn::TenantLink(delivery.tenantId, tenantPtr->GetTenantName())));
 		if (!delivery.partnerTenantId.isEmpty()){
-			arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(delivery.partnerTenantId, FindTenantName(delivery.partnerTenantId))));
+			arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), partner));
 		}
 
 		if (delivery.date.isValid()){
@@ -391,6 +427,11 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 	const QString type = event.value(imtauth::TenantEvent::s_type).toString();
 	if (hasAudience && type != imtauth::TenantEvent::s_contractTermsOffered && type != imtauth::TenantEvent::s_contractTermsAnswered){
 		return NotifyAudience(pending, contract);
+	}
+
+	// A revoked notice is told the users of the list only: the members of the groups are offered no terms for it
+	if (type == imtauth::TenantEvent::s_contractNoticeRevoked){
+		return true;
 	}
 
 	if (!isAcceptanceRequired && !hasAudience){
@@ -590,7 +631,8 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 	const QByteArray tenantId = contract.GetInitiatorTenantId();
 	const bool isRemoved = type == imtauth::TenantEvent::s_contractAudienceRemoved;
 	const bool isNotice = type == imtauth::TenantEvent::s_contractNoticeGiven;
-	if (!isRemoved && !isNotice && type != imtauth::TenantEvent::s_contractWithdrawn){
+	const bool isNoticeRevoked = type == imtauth::TenantEvent::s_contractNoticeRevoked;
+	if (!isRemoved && !isNotice && !isNoticeRevoked && type != imtauth::TenantEvent::s_contractWithdrawn){
 		return true;
 	}
 
@@ -641,13 +683,22 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 	imtnotify::NotificationArguments arguments;
 	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(tenantId, FindTenantName(tenantId))));
 	QByteArray typeId = isRemoved ? tn::s_contractAudienceRemoved : tn::s_userContractEnded;
+	istd::IInformationProvider::InformationCategory severity = istd::IInformationProvider::IC_WARNING;
+	// The notice is told under the key of the notice of the organization: its revocation takes it back
+	const QByteArray noticeKey = ContractNotificationPlan::GetNoticeGroupKey(contractId, tenantId);
+	QByteArray groupKey;
 	if (isNotice){
 		const imtauth::IContractInfo::Parties parties = contract.GetParties();
 		const int partyIndex = imtauth::FindContractParty(parties, tenantId);
 		if (partyIndex >= 0 && parties[partyIndex].withdrawAt.isValid()){
 			typeId = tn::s_userContractNoticeGiven;
+			groupKey = noticeKey;
 			arguments.append(imtnotify::NotificationArgument::DateTime(QByteArrayLiteral("date"), parties[partyIndex].withdrawAt));
 		}
+	}
+	else if (isNoticeRevoked){
+		typeId = tn::s_contractNoticeRevoked;
+		severity = istd::IInformationProvider::IC_INFO;
 	}
 
 	QStringList recipients = event.value(imtauth::TenantEvent::s_userIds).toStringList();
@@ -676,8 +727,18 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 
 		return true;
 	}, [&](const QByteArrayList& portion){
+		// The users no longer read that the contract ends
+		if (isNoticeRevoked){
+			imtnotify::INotificationSender::Audience audience;
+			audience.productId = contract.GetProductId();
+			audience.userIds = portion;
+			if (!m_notificationSenderCompPtr->Withdraw(audience, noticeKey)){
+				return false;
+			}
+		}
+
 		return tn::SendToUsers(m_notificationSenderCompPtr.GetPtr(), portion, QByteArray(), typeId, subject,
-					QByteArray(), istd::IInformationProvider::IC_WARNING, pending.actor, arguments, contract.GetProductId());
+					groupKey, severity, pending.actor, arguments, contract.GetProductId());
 	});
 	event.insert(imtauth::TenantEvent::s_userIds, recipients);
 

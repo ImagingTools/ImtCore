@@ -17,11 +17,22 @@ DocumentRepresentationController {
 	// Created inside an organization a new one is its sub-organization: the server tells the parent and its permission scope
 	requestRepresentationOnCreate: true
 
+	// Every change reports its answer: the save waits for them. A change still on its way when a new organization is saved
+	// would reach the server after the save, which refuses it outside of the organization, and the change would be lost
+	waitForUpdatesBeforeSave: true
+
 	representationModel: TenantData {
 		m_isActive: true
 	}
 
+	// The organization is not read any more: a dialog that created it closes, and it is stored outside the context it
+	// is read from, so the server would refuse the read
+	property bool isReadBlocked: false
+
 	function updateRepresentationFromDocument(){
+		if (root.isReadBlocked)
+			return
+
 		startUpdateRepresentation(documentId, representationModel)
 
 		documentIdInput.m_id = documentId

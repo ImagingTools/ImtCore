@@ -33,6 +33,14 @@ private slots:
 	void testInformation_NeitherGroupedNorWithdrawing_data();
 	void testInformation_NeitherGroupedNorWithdrawing();
 
+	// The documents shared by a contract
+	void testDocumentShares_BetweenOrganizationsNameNoUser_data();
+	void testDocumentShares_BetweenOrganizationsNameNoUser();
+	void testDocumentShares_OfAUserOfTheListGoToTheOrganization_data();
+	void testDocumentShares_OfAUserOfTheListGoToTheOrganization();
+	void testDocumentShares_RefusedGoToTheUserOfTheList();
+	void testDocumentShares_OnlyTheseAreDocumentEvents();
+
 	// Reminders
 	void testReminder_NamesItsDate_data();
 	void testReminder_NamesItsDate();

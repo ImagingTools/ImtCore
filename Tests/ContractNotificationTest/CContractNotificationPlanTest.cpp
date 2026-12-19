@@ -63,6 +63,27 @@ QVariantMap Event(const QString& type, const QByteArray& actorTenantId, const QS
 }
 
 
+/**
+	A contract with people of the organization A: its list of users is a party, the users are no parties.
+*/
+void FillPeopleContract(imtauth::IContractInfo& contract)
+{
+	imtauth::IContractInfo::Party organization;
+	organization.tenantId = "A";
+	organization.tenantName = "A";
+	organization.state = imtauth::IContractInfo::PS_SIGNED;
+
+	imtauth::IContractInfo::Party audience;
+	audience.tenantId = "audience";
+	audience.kind = imtauth::IContractInfo::PK_AUDIENCE;
+
+	contract.SetContractId("contract");
+	contract.SetName("Data");
+	contract.SetInitiatorTenantId("A");
+	contract.SetParties({organization, audience});
+}
+
+
 plan::Plan CreatePlan(const QVariantMap& event)
 {
 	imtauth::CContractInfo contract;
@@ -278,6 +299,85 @@ void CContractNotificationPlanTest::testInformation_NeitherGroupedNorWithdrawing
 				Delivery("A", typeId, QByteArray(), "B"),
 				Delivery("C", typeId, QByteArray(), "B")}));
 	QCOMPARE(int(result.deliveries[0].severity), severity);
+}
+
+
+// The documents shared by a contract
+
+void CContractNotificationPlanTest::testDocumentShares_BetweenOrganizationsNameNoUser_data()
+{
+	QTest::addColumn<QString>("eventType");
+	QTest::addColumn<QByteArray>("typeId");
+
+	QTest::newRow("received") << te::s_contractDocumentsReceived << tn::s_contractDocumentsReceived;
+	QTest::newRow("changed") << te::s_contractDocumentSharesChanged << tn::s_contractDocumentSharesChanged;
+	QTest::newRow("revoked") << te::s_contractDocumentSharesRevoked << tn::s_contractDocumentSharesRevoked;
+	QTest::newRow("declined") << te::s_contractDocumentSharesDeclined << tn::s_contractDocumentSharesDeclined;
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_BetweenOrganizationsNameNoUser()
+{
+	QFETCH(QString, eventType);
+	QFETCH(QByteArray, typeId);
+
+	const plan::Plan result = CreatePlan(Event(eventType, "B", {"A"}));
+
+	QCOMPARE(Deliveries(result), QStringList({Delivery("A", typeId, QByteArray(), "B")}));
+	QVERIFY(!result.deliveries[0].isUserRecipient);
+	QVERIFY(!result.deliveries[0].isPartnerUser);
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_OfAUserOfTheListGoToTheOrganization_data()
+{
+	testDocumentShares_BetweenOrganizationsNameNoUser_data();
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_OfAUserOfTheListGoToTheOrganization()
+{
+	QFETCH(QString, eventType);
+	QFETCH(QByteArray, typeId);
+
+	imtauth::CContractInfo contract;
+	FillPeopleContract(contract);
+	const plan::Plan result = plan::CreatePlan(Event(eventType, "user", {"A"}), contract);
+
+	QCOMPARE(Deliveries(result), QStringList({Delivery("A", typeId, QByteArray(), "user")}));
+	QVERIFY(!result.deliveries[0].isUserRecipient);
+	QVERIFY(result.deliveries[0].isPartnerUser);
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_RefusedGoToTheUserOfTheList()
+{
+	imtauth::CContractInfo contract;
+	FillPeopleContract(contract);
+	const plan::Plan result = plan::CreatePlan(Event(te::s_contractDocumentSharesDeclined, "A", {"user"}), contract);
+
+	QCOMPARE(Deliveries(result), QStringList({Delivery("user", tn::s_contractDocumentSharesDeclined, QByteArray(), "A")}));
+	QVERIFY(result.deliveries[0].isUserRecipient);
+	QVERIFY(!result.deliveries[0].isPartnerUser);
+}
+
+
+void CContractNotificationPlanTest::testDocumentShares_OnlyTheseAreDocumentEvents()
+{
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentsReceived));
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentSharesChanged));
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentSharesRevoked));
+	QVERIFY(plan::IsDocumentShareEvent(te::s_contractDocumentSharesDeclined));
+	QVERIFY(!plan::IsDocumentShareEvent(te::s_contractSigned));
+	QVERIFY(!plan::IsDocumentShareEvent(te::s_contractNoticeGiven));
+	QVERIFY(!plan::IsDocumentShareEvent(te::s_contractChanged));
+
+	// Another event of a contract with people names no user: it is not told by the plan for the documents
+	imtauth::CContractInfo contract;
+	FillPeopleContract(contract);
+	const plan::Plan result = plan::CreatePlan(Event(te::s_contractWithdrawn, "user", {"A"}), contract);
+	QCOMPARE(result.deliveries.size(), 1);
+	QVERIFY(!result.deliveries[0].isPartnerUser);
 }
 
 

@@ -1253,6 +1253,8 @@ QtObject {
 
 	// =========================================================================
 	// List data providers (Roles / Groups / invitable Users / Tenants)
+	// The changes of a list are followed once it is read: a user who may not see the list (the creator of an organization
+	// in the personal space) asks for no subscription the server refuses, and an unread list needs no refresh
 	// =========================================================================
 
 	property FilterableSelectGqlDataProvider roleListDataProvider: FilterableSelectGqlDataProvider {
@@ -1262,7 +1264,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __rolesCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "Roles"
+		collectionId: root.roleListDataProvider.hasRequested ? "Roles" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1284,7 +1286,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __groupsCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "Groups"
+		collectionId: root.groupListDataProvider.hasRequested ? "Groups" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1314,7 +1316,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __invitableUsersCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "UsersForInvitation"
+		collectionId: root.invitableUsersListDataProvider.hasRequested ? "UsersForInvitation" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {

@@ -62,11 +62,15 @@ SimpleCollectionPage {
 	function __reloadFromStart() {
 		if (partnersPage.selectionManager)
 			partnersPage.selectionManager.clear()
-		Qt.callLater(partnersPage.refresh)
+		// One read with the one the page schedules for a new provider in the same step
+		partnersPage.scheduleRefresh()
 	}
 
 	// The loaded rows are read again and kept until the answer, so the list keeps its place
 	function __reloadKept() {
+		// A read from the start is coming: it reads the rows anyway
+		if (partnersPage.__refreshScheduled)
+			return
 		if (partnersPage.visible)
 			addressBookProvider.reload()
 		else
@@ -75,6 +79,11 @@ SimpleCollectionPage {
 
 	function updateGui() {
 		partnersPage.__reloadKept()
+	}
+
+	// The table takes the rows as they are: the buttons of a row follow its kind, not a column
+	function createRow(item) {
+		return item
 	}
 
 	// Builds the row of one entry of a page; the provider calls it for every entry it receives

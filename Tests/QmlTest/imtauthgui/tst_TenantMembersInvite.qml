@@ -202,7 +202,8 @@ TestCase {
 	}
 
 	function openInvitePopup(windowHeight, apiClient){
-		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent, windowHeight ? {"height": windowHeight} : {})
+		// Above the page made after it, as the dialogs of the application are: the page (its list while it loads) would take the pointer
+		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent, windowHeight ? {"height": windowHeight, "z": 10} : {"z": 10})
 		let stateManager = createTemporaryObject(stateManagerComp, testCase)
 		let client = apiClient ? apiClient : createTemporaryObject(apiClientComp, testCase)
 		let page = createTemporaryObject(pageComp, testCase.parent, {"stateManager": stateManager, "apiClient": client,

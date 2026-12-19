@@ -573,6 +573,22 @@ TestCase {
 		compare(provider.getSelectedIds(), ["u2"], "A second tick takes the user away")
 	}
 
+	// A user who is no member is connected to the organization: created by it, or connected by an invitation or a code
+	function test_aCandidateWhoIsNoMemberIsShownAsConnected(){
+		let client = {
+			fetchContractAudienceCandidates: function(tenantId, contractId, request, callback){
+				callback({"candidates": [{"userId": "u1", "userName": "Anna", "isMember": true},
+					{"userId": "u2", "userName": "Kira", "isMember": false}], "totalCount": 2}, "")
+			}
+		}
+		let provider = createTemporaryObject(candidatesProviderComp, testCase, {"contractsApiClient": client, "tenantId": "me", "contractId": "c1"})
+		provider.fetch("")
+		tryCompare(provider.items, "length", 2)
+		compare(provider.items[0].title, "Anna")
+		compare(provider.items[1].title, "Kira (connected user)")
+		compare(provider.items[1].isMember, false)
+	}
+
 	function test_theCandidatesAreSearchedOnTheServer(){
 		let client = testCase.createGqlClient()
 		GqlTestTransport.responseBody = '{"data":{"GetContractAudienceCandidates":{"candidates":[{"userId":"u3","userName":"Kira","isMember":false}],"totalCount":31}}}'

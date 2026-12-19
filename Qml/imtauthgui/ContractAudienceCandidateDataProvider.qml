@@ -8,9 +8,9 @@ import imtcolgui 1.0
  * ContractAudienceCandidateDataProvider
  *
  * The users an organization may put into the list of its contract, a portion at a time: the server searches its members
- * and the users it created by name, leaves out the ones the list has, counts them and cuts the portion, so an
- * organization with many users is never read whole. A row has id, title (the name, marked for a user the organization
- * created), userId, userName and isMember.
+ * and the users connected to it (created by it, or connected by an invitation or a code) by name, leaves out the ones the list has, counts them and cuts the portion, so an
+ * organization with many users is never read whole. A row has id, title (the name, marked for a connected user who is no
+ * member), userId, userName and isMember.
  */
 FilterableSelectDataProvider {
 	id: root
@@ -51,7 +51,7 @@ FilterableSelectDataProvider {
 			for (var i = 0; i < data.candidates.length; i++) {
 				var candidate = data.candidates[i]
 				var name = candidate.userName || candidate.userId
-				rows.push({"id": candidate.userId, "title": candidate.isMember === true ? name : qsTr("%1 (created by the organization)").arg(name),
+				rows.push({"id": candidate.userId, "title": candidate.isMember === true ? name : qsTr("%1 (connected user)").arg(name),
 					"userId": candidate.userId, "userName": name, "isMember": candidate.isMember === true})
 			}
 			root.__totalCount = data.totalCount

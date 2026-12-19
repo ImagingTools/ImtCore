@@ -3,6 +3,8 @@ import QtQuick 2.12
 import QtTest 1.12
 import imtauthgui 1.0
 import imtqmltest 1.0
+import Acf 1.0
+import imtcontrols 1.0
 
 TestCase {
 	id: testCase
@@ -17,8 +19,62 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			width: 1000
+			height: 800
+		}
+	}
+
+	Component {
+		id: dialogDecoratorComp
+
+		DialogDecorator {}
+	}
+
+	Component {
+		id: buttonDecoratorComp
+
+		ButtonDecorator {}
+	}
+
+	Component {
+		id: textEditDecoratorComp
+
+		Item {
+			z: -1
+		}
+	}
+
+	// The styles a dialog test replaced, given back when its dialogs are closed
+	property var previousStyle: null
+
 	function init() {
 		GqlTestTransport.reset()
+	}
+
+	function cleanup() {
+		while (ModalDialogManager.count > 0)
+			ModalDialogManager.closeDialog()
+		if (testCase.previousStyle) {
+			// The closed dialogs are destroyed later; their inputs must not lose their decorators before
+			wait(50)
+			Style.dialogDecorator = testCase.previousStyle.dialogDecorator
+			Style.buttonDecorator = testCase.previousStyle.buttonDecorator
+			Style.textEditDecorator = testCase.previousStyle.textEditDecorator
+			testCase.previousStyle = null
+		}
+	}
+
+	function useDialogs() {
+		testCase.previousStyle = {"dialogDecorator": Style.dialogDecorator, "buttonDecorator": Style.buttonDecorator,
+			"textEditDecorator": Style.textEditDecorator}
+		Style.dialogDecorator = dialogDecoratorComp
+		Style.buttonDecorator = buttonDecoratorComp
+		Style.textEditDecorator = textEditDecoratorComp
+		createTemporaryObject(dialogViewComp, testCase.parent)
 	}
 
 	function findItem(item, objectName) {
@@ -94,9 +150,9 @@ TestCase {
 			compare(reads[i].contractId, "")
 		}
 
-		// The number and the name, or what of them the server knows; the ID of a contract no longer sharing
+		// The number and the name, or what of them the server knows; not the ID of a contract no longer sharing
 		compare(ctx.incoming.model[0].contractName, "K-1 Supply")
-		compare(ctx.incoming.model[1].contractName, "k2")
+		compare(ctx.incoming.model[1].contractName, "Ended or not available")
 		compare(ctx.incoming.model[2].contractName, "Unnumbered")
 		compare(ctx.outgoing.model[0].contractName, "K-1")
 		compare(ctx.incoming.model[0].objectName, "Document in1")
@@ -211,5 +267,117 @@ TestCase {
 		}, 3000, "The status is sent")
 		compare(statusRequest.status, "Declined")
 		compare(statusRequest.shareIds[0], "in1")
+	}
+
+	// Shown again, and told of a change of the shares, the page reads both lists again; other notifications read nothing
+	function test_theListsAreReadAgainWhenShownAgainAndOnAChangeOfTheShares() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([share("in1", {"status": "Suspended"})], 1))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		const ctx = build()
+		tryVerify(function() { return ctx.incoming.model.length === 1 }, 3000)
+		tryCompare(shareReads(), "length", 2)
+
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([share("in1", {"status": "Active"})], 1))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		ctx.page.visible = false
+		ctx.page.visible = true
+		tryVerify(function() { return ctx.incoming.model.length === 1 && ctx.incoming.model[0].state === "Active" }, 3000, "Read again when shown")
+		compare(shareReads().length, 4)
+
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.UserConnectionRequested", "subjectTypeId": "UserConnectionRequest"}])
+		wait(50)
+		compare(shareReads().length, 4)
+
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([share("in1", {"status": "Declined", "isEffective": false})], 1))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		Events.sendEvent("NotificationsReceived", [{"typeId": "imtauth.ContractDocumentSharesRevoked", "subjectTypeId": "TenantContract"},
+			{"typeId": "imtauth.ContractAudienceRemoved", "subjectTypeId": "UserContract"}])
+		tryVerify(function() { return ctx.incoming.model.length === 1 && ctx.incoming.model[0].state === "Declined" }, 3000, "Read again on a change")
+		compare(shareReads().length, 6)
+	}
+
+	// Changing the access does not take away the note or the validity the dialog left as they are
+	function test_theTermsNotChangedStayWithEachShare() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([
+			share("o1", {"validUntil": "2027-01-31T00:00:00.000Z", "message": "For Alpha"}),
+			share("o2", {"accessLevel": "Edit", "message": "For Alpha"}),
+			share("o3", {"validUntil": "2027-01-31T00:00:00.000Z", "message": "For Alpha"})], 3))
+		const ctx = build()
+		tryVerify(function() { return ctx.outgoing.model.length === 3 }, 3000)
+		const rows = ctx.outgoing.model
+		compare(rows[0].message, "For Alpha")
+		compare(rows[0].validUntilValue, "2027-01-31T00:00:00.000Z")
+		compare(rows[1].validUntilValue, "")
+
+		// Only the access changed: the shares with the same validity go together, each keeps its note
+		let updates = ctx.page.termsUpdates(rows, "Edit", false, "", false, "")
+		compare(updates.length, 2)
+		compare(updates[0].shareIds, ["o1", "o3"])
+		compare(updates[0].accessLevel, "Edit")
+		compare(updates[0].validUntil, "2027-01-31T00:00:00.000Z")
+		compare(updates[0].message, "For Alpha")
+		compare(updates[1].shareIds, ["o2"])
+		compare(updates[1].validUntil, "")
+
+		// No level chosen for shares with different ones: each keeps its level, the new note goes to all
+		updates = ctx.page.termsUpdates(rows, "", false, "", true, "New note")
+		compare(updates.length, 2)
+		compare(updates[0].accessLevel, "View")
+		compare(updates[0].message, "New note")
+		compare(updates[1].accessLevel, "Edit")
+		compare(updates[1].message, "New note")
+
+		// A validity chosen for all: one request
+		updates = ctx.page.termsUpdates(rows, "View", true, "", false, "")
+		compare(updates.length, 1)
+		compare(updates[0].shareIds, ["o1", "o2", "o3"])
+		compare(updates[0].message, "For Alpha")
+	}
+
+	// The dialog manager gives the terms after the dialog is made: the note of the shares is still shown in its field
+	function test_theTermsDialogShowsTheNoteOfTheShares() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([
+			share("o1", {"accessLevel": "Edit", "message": "For review by Beta"})], 1))
+		const ctx = build()
+		tryVerify(function() { return ctx.outgoing.model.length === 1 }, 3000)
+
+		testCase.useDialogs()
+		ctx.page.openTermsDialog(["o1"])
+		tryCompare(ModalDialogManager, "count", 1)
+		const dialog = ModalDialogManager.topItem
+		compare(dialog.accessLevel, "Edit")
+		compare(dialog.message, "For review by Beta")
+		let input = null
+		tryVerify(function() { input = dialog.contentItem ? findItem(dialog.contentItem, "TermsMessageInput") : null; return input !== null }, 3000)
+		compare(input.text, "For review by Beta")
+		verify(!dialog.isMessageChanged)
+	}
+
+	// The commands over the list take of the checked rows only those their state allows: an active share is not accepted again
+	function test_theCommandsOfTheCheckedRowsFollowTheirStates() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([
+			share("in1", {"status": "Suspended", "isEffective": false}),
+			share("in2", {"status": "Active"}),
+			share("in3", {"status": "Declined", "isEffective": false})], 3))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		const ctx = build()
+		tryVerify(function() { return ctx.incoming.model.length === 3 }, 3000)
+
+		ctx.incoming.selectionManager.selectMultiple(["in2"])
+		compare(ctx.page.distributableIncomingIds, ["in2"])
+		compare(ctx.page.acceptableIncomingIds, [])
+		compare(ctx.page.declinableIncomingIds, ["in2"])
+
+		ctx.incoming.selectionManager.selectMultiple(["in1", "in2", "in3"])
+		compare(ctx.page.distributableIncomingIds, ["in2"])
+		compare(ctx.page.acceptableIncomingIds, ["in3"])
+		compare(ctx.page.declinableIncomingIds, ["in1", "in2"])
+
+		ctx.incoming.selectionManager.clear()
+		compare(ctx.page.distributableIncomingIds, [])
+		compare(ctx.page.acceptableIncomingIds, [])
+		compare(ctx.page.declinableIncomingIds, [])
 	}
 }

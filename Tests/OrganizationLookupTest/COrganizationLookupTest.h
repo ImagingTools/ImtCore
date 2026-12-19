@@ -48,6 +48,7 @@ private slots:
 	void testProposals_DeclinedByTheOrganizationOrWithdrawnByTheUser();
 	void testDelegatedAccess_TheListGivesThePermissionsOfTheContract();
 	void testNotifications_TheListReceivesTheOffers();
+	void testNotifications_TheListLearnsTheNoticeAndItsRevocation();
 	void testContracts_UserContractsComeWithTheGroupsOfTheUser();
 	// Memberships
 	void testFindMembership_LoadsOnlyTheCandidate();

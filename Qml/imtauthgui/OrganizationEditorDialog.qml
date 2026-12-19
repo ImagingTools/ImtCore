@@ -369,6 +369,8 @@ Dialog {
 		TenantRepresentationController {
 			collectionId: "Tenants"
 			permissionPath: dialog.permissionPath
+			// The created organization is read only from inside it: the reread after its save races the switch to it
+			isReadBlocked: dialog.__creationHandled
 		}
 	}
 

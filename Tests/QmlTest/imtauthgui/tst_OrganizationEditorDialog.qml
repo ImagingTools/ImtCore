@@ -226,6 +226,25 @@ TestCase {
 		tryCompare(ModalDialogManager, "count", 0, 3000)
 	}
 
+	// A blocked controller sends no read: the created organization is read only from inside it
+	function test_aBlockedTenantControllerDoesNotReadTheOrganization(){
+		let controller = createTemporaryObject(tenantControllerComp, testCase, {"collectionId": "Tenants", "documentId": "document-id"})
+		GqlTestTransport.reset()
+		controller.isReadBlocked = true
+		controller.updateRepresentationFromDocument()
+		compare(GqlTestTransport.requestedCommands().filter(function(command){ return command === "GetTenantRepresentation" }).length, 0)
+
+		controller.isReadBlocked = false
+		controller.updateRepresentationFromDocument()
+		compare(GqlTestTransport.requestedCommands().filter(function(command){ return command === "GetTenantRepresentation" }).length, 1)
+	}
+
+	Component {
+		id: tenantControllerComp
+
+		TenantRepresentationController {}
+	}
+
 	// The organization worked in stays open after its save
 	function test_theSaveOfTheCurrentOrganizationKeepsTheDialog(){
 		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": "Owner"})

@@ -94,11 +94,15 @@ Item {
 		Events.unSubscribeEvent("NotificationsReceived", userPanel.__onNotificationsReceived);
 	}
 
-	// A contract or an organization asking the user counts what waits for its answer again
+	// A contract or an organization asking the user counts what waits for its answer again, once with the change
+	// of the contract the personal space reports for the same notification. A contract of the user also gives it the
+	// organization of the contract as a space, or takes it: the spaces are read again
 	function __onNotificationsReceived(items){
 		for (var i = 0; i < items.length; i++){
 			if (items[i].subjectTypeId === "UserContract" || items[i].subjectTypeId === "MyConnection"){
-				Qt.callLater(userPanel.readPersonalCounts);
+				personalCountsTimer.restart();
+				if (items[i].subjectTypeId === "UserContract")
+					userPanel.__loadOrganizations();
 				return;
 			}
 		}
@@ -208,17 +212,22 @@ Item {
 		}
 
 		// The menu opens on the first organizations, not on the last search
-		if (userPanel.organizationFilter !== "" || userPanel.__requestedOrganizationFilter !== ""){
-			userPanel.organizationFilter = "";
-			userPanel.__organizationsSearchOnly = false;
-			userPanel.__sendOrganizationsRequest();
-		}
+		userPanel.__readOrganizationsAgain();
 		contextMenuModel.fillModel();
 		// A missed notification must not hide an invitation: the open menu takes the answer at once
 		AuthorizationController.refreshPendingInvitations();
 		userPanel.readPersonalCounts();
 
 		ModalDialogManager.openDialog(popupMenu, {"model": contextMenuModel});
+	}
+
+	// The first organizations are read again whenever the spaces are shown: not every change of the spaces is told to the user.
+	// Permissions taken back from the users of a contract reach no notification of theirs, and a contract may have many users
+	function __readOrganizationsAgain(){
+		userPanel.organizationFilter = "";
+		userPanel.__organizationsSearchOnly = false;
+		if (AuthorizationController.tenantsEnabled && AuthorizationController.userTokenProvider.userId)
+			userPanel.__sendOrganizationsRequest();
 	}
 
 	// The list of the spaces: under the item that opened it, or next to the menu of the account
@@ -234,11 +243,7 @@ Item {
 		userPanel.__spacesAnchor = anchor;
 		userPanel.__menu = menu;
 		// The list opens on the first organizations, not on the last search
-		if (userPanel.organizationFilter !== "" || userPanel.__requestedOrganizationFilter !== ""){
-			userPanel.organizationFilter = "";
-			userPanel.__organizationsSearchOnly = false;
-			userPanel.__sendOrganizationsRequest();
-		}
+		userPanel.__readOrganizationsAgain();
 		spacesMenuModel.fillModel();
 		AuthorizationController.refreshPendingInvitations();
 		userPanel.readPersonalCounts();
@@ -319,8 +324,14 @@ Item {
 			&& userPanel.currentRelationScope() !== "Delegated";
 	}
 
+	// Inside an organization the new one is its sub-organization: the server wants the permission in the scope of the
+	// organization, which the permissions of the session in it carry. A superuser coming through a product gets no exception
 	function canCreateOrganization(){
-		return AuthorizationController.tenantsEnabled && PermissionsController.checkPermission("/OrganizationManagement/Add");
+		if (!AuthorizationController.tenantsEnabled)
+			return false;
+		if ((AuthorizationController.currentTenantId || "") !== "")
+			return PermissionsController.hasPermission(AuthorizationController.getPermissions(), "/OrganizationManagement/Add");
+		return PermissionsController.checkPermission("/OrganizationManagement/Add");
 	}
 
 	// The user works in no organization: the relations of the user with the organizations are set up here
@@ -415,12 +426,19 @@ Item {
 		function onContractNotified(contractId, tenantId){
 			personalCountsTimer.restart();
 		}
+
+		// Wherever the user answered, the answer changes what waits and the organizations it works in by contract
+		function onMyContractAnswered(contractId, isAccepted){
+			personalCountsTimer.restart();
+			userPanel.__loadOrganizations();
+		}
 	}
 
 	ContractAnswerSender {
 		id: contractAnswerSender
 		apiClient: userPanel.personalContractsApiClient
-		onAnswerFinished: userPanel.readPersonalCounts()
+		// A failed answer counts again too; a sent one is counted with myContractAnswered of the client, once
+		onAnswerFinished: personalCountsTimer.restart()
 	}
 
 	Component {

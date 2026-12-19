@@ -57,11 +57,16 @@ Dialog {
 			width: dialog.width
 			height: dialog.height - Style.controlHeightL
 
-			// The badges count again when a contract or an organization asks the user
+			// The badges count again when a contract or an organization asks the user. The contracts of the user come
+			// from every organization, whose subscriptions do not reach the personal space: its own notification tells
+			// the open list and card of the contract to read again
 			function onNotificationsReceived(items) {
 				for (var i = 0; i < items.length; i++) {
-					if (items[i].subjectTypeId === "UserContract")
+					if (items[i].subjectTypeId === "UserContract") {
+						if (dialog.contractsApiClient)
+							dialog.contractsApiClient.contractNotified(items[i].subjectId || "", "", "", "")
 						Qt.callLater(content.readContractsBadge)
+					}
 					else if (items[i].subjectTypeId === "MyConnection")
 						Qt.callLater(content.readInvitationsBadge)
 				}

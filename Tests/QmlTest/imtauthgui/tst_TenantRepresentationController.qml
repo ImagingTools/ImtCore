@@ -1,5 +1,8 @@
 import QtQuick 2.12
 import QtTest 1.12
+import imtgui 1.0
+import imtcontrols 1.0
+import imtguigql 1.0
 import imtauthgui 1.0
 import imtqmltest 1.0
 
@@ -21,6 +24,29 @@ TestCase {
 		id: spyComp
 
 		SignalSpy {
+		}
+	}
+
+	Component {
+		id: serviceComp
+
+		GqlBasedCollectionDocumentService {
+			property var calls: []
+
+			saveDocumentOverride: function(documentId, documentName){
+				calls.push(["save", documentId])
+			}
+		}
+	}
+
+	Component {
+		id: viewComp
+
+		ViewBase {
+			width: 10
+			height: 10
+
+			commandsController: CommandsController {}
 		}
 	}
 
@@ -131,6 +157,37 @@ TestCase {
 		compare(GqlTestTransport.requestedCommands().indexOf("GetTenantRepresentation"), -1, "A saved organization is not read again")
 		compare(requestCount("UpdateTenantFromRepresentation"), 1, "The change is sent once")
 		compare(controller.representationModel.m_name, "Typed")
+	}
+
+	// The organization is saved only after the server has taken the last change: a change still on its way when a new
+	// organization is saved reaches the server after the save, which refuses it, and the change is lost
+	function test_theSaveWaitsForTheChangeOnItsWay(){
+		let service = createTemporaryObject(serviceComp, testCase)
+		service.registerDocumentViewData("Tenant", "TenantView", viewComp, controllerComp)
+		service.handleDocumentOpened("doc", "", "Tenant", "", true, true)
+
+		GqlTestTransport.queueResponse("GetTenantRepresentation", storedRepresentation())
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		service.onViewInstanceCreated("doc", view, "TenantView")
+		service.setDocumentIsLoading("doc", false)
+
+		let index = service.getDocumentIndexByDocumentId("doc")
+		let controller = service.__internal.openedDocuments[index].documentDecorator.registeredRepresentation[0]
+		tryVerify(function(){ return controller.representationModel.m_name === "Stored" }, 5000)
+
+		let updatedSpy = createTemporaryObject(spyComp, testCase, {target: controller, signalName: "documentUpdated"})
+		// The save commits the form once more: both changes are answered
+		let saved = JSON.stringify({"data": {"UpdateTenantFromRepresentation": {"status": "Success"}}})
+		GqlTestTransport.queueResponse("UpdateTenantFromRepresentation", saved)
+		GqlTestTransport.queueResponse("UpdateTenantFromRepresentation", saved)
+		controller.representationModel.m_description = "Typed description"
+		controller.updateDocumentFromRepresentation()
+		service.saveDocument("doc", "")
+
+		compare(service.calls, [], "The save is not sent while the change is on its way")
+		tryCompare(updatedSpy, "count", requestCount("UpdateTenantFromRepresentation"), 5000)
+		tryCompare(service.calls, "length", 1, 5000)
+		compare(service.calls[0], ["save", "doc"])
 	}
 
 	// The organization is read without its members and invitations, which the members page reads a portion at a time
