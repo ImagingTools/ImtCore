@@ -393,6 +393,37 @@ public:
 	}
 
 	/**
+		\brief Call \a function with the live document object as a \c const \a Document, under the service's
+		internal lock.
+
+		For a read that needs more than one method of the document, e.g. a conversion to a representation. Unlike
+		\c GetDocumentData it doesn't copy the document, so whatever the document keeps between reads is kept.
+		\a function must not keep a reference to the document after it returns.
+
+		\return  \c OS_OK if \a function was called, \c OS_INVALID_WORKSPACE_ID or \c OS_INVALID_DOCUMENT_ID
+		         for an unknown workspace or document, or \c OS_FAILED if the document is loading or is not
+		         a \a Document.
+	*/
+	template <typename Document, typename Function>
+	OperationStatus ReadDocument(const QByteArray& workspaceId, const QByteArray& documentId, Function&& function)
+	{
+		auto access = [&](istd::IChangeable& document){
+			const Document* documentPtr = dynamic_cast<const Document*>(&document);
+			if (documentPtr == nullptr){
+				return false;
+			}
+
+			std::forward<Function>(function)(*documentPtr);
+
+			return true;
+		};
+
+		TDocumentAccessor<decltype(access)> accessor(access, true);
+
+		return AccessDocument(workspaceId, documentId, accessor);
+	}
+
+	/**
 		\brief Retrieve the undo manager associated with an open document.
 
 		\param undoManagerPtr  Receives a raw (non-owning) pointer to the undo

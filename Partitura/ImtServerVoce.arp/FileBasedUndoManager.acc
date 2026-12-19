@@ -46,9 +46,6 @@
                     <AttributeInfo Id="DefaultModel" Type="Reference" ExportId="DefaultModel">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="DocumentPersistence" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="Serializer"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="RootFolder" Type="Reference" ExportId="RootFolder">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -57,6 +54,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="UndoManagerPersistence" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="Serializer"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
