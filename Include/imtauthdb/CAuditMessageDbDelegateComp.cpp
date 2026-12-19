@@ -10,6 +10,81 @@ namespace imtauthdb
 {
 
 
+// public methods
+
+// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
+
+CAuditMessageDbDelegateComp::NewObjectQuery CAuditMessageDbDelegateComp::CreateUpdateObjectQueryWithParameters(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const istd::IChangeable& /*object*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/,
+			bool /*useExternDelegate*/) const
+{
+	// A message of the audit log is never changed
+	return NewObjectQuery();
+}
+
+
+QByteArray CAuditMessageDbDelegateComp::CreateUpdateObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const istd::IChangeable& /*object*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/,
+			bool /*useExternDelegate*/) const
+{
+	// A message of the audit log is never changed
+	return QByteArray();
+}
+
+
+QByteArray CAuditMessageDbDelegateComp::CreateDeleteObjectsQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArrayList& /*objectIds*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	// A message of the audit log is never removed
+	return QByteArray();
+}
+
+
+QByteArray CAuditMessageDbDelegateComp::CreateDeleteObjectSetQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const iprm::IParamsSet* /*paramsPtr*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	// A message of the audit log is never removed
+	return QByteArray();
+}
+
+
+QByteArray CAuditMessageDbDelegateComp::CreateResetQuery(const imtbase::IObjectCollection& /*collection*/) const
+{
+	// The audit log is never emptied
+	return QByteArray();
+}
+
+
+QByteArray CAuditMessageDbDelegateComp::CreateRenameObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const QString& /*newObjectName*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
+QByteArray CAuditMessageDbDelegateComp::CreateDescriptionObjectQuery(
+			const imtbase::IObjectCollection& /*collection*/,
+			const QByteArray& /*objectId*/,
+			const QString& /*description*/,
+			const imtbase::IOperationContext* /*operationContextPtr*/) const
+{
+	return QByteArray();
+}
+
+
 // protected methods
 
 // reimplemented (imtauthdb::CSerializedObjectDbDelegateCompBase)

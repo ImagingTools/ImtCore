@@ -10,6 +10,16 @@ The audit log keeps what happened in an organization in the database, so that it
 
 Further log types can be written by any component: the log type is a free ID.
 
+## Messages are never deleted
+
+The audit log in the database is append-only: a message is inserted and is never changed or deleted, neither
+automatically nor through the collection. The delegate `imtauthdb::CAuditMessageDbDelegateComp` makes no query for an
+update, a removal, a reset, a rename or a change of the description; the collection refuses these operations
+(`SetObjectData`, `RemoveElements`, `ResetData` and the others answer `false`). There is no retention for the table.
+
+Other stores of the same events are not bound by this rule: the JSON file of the
+[security audit trail](../Security/SecurityAudit.md) is rotated, and its oldest files are deleted (`MaxFileCount`).
+
 ## Messages
 
 A message is an `ilog::CMessage` with the fields of the audit (`imtauth::CAuditMessage`, interface
@@ -116,10 +126,12 @@ page by page in a table: time, severity, event, user, subject, details.
 
 - The search ignores the case of ASCII letters only (`LOWER` in SQLite).
 - The `id` of a message in the answer is its position, not the ID of the row.
-- There is no retention: messages are not deleted automatically.
 
 ## Tests
 
 `Tests/SecurityAuditTest`: the message serialization, the events of the security trail in the audit log, masking and
 default log type, the separation of organizations and log types on reading, a failed read, the switch, and the messages of
 a logger.
+
+`Include/imtauthdb/Test` (`CAuditMessageDbDelegateTest`): the delegate inserts a message and makes no query that changes,
+removes or resets messages.

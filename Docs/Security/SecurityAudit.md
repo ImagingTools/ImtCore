@@ -89,7 +89,7 @@ Control characters are replaced.
 | --- | --- | --- |
 | `FilePath` / `FileNameParam` | (empty) | Audit file. The parameter takes precedence. Without a path, no file is written. |
 | `MaxFileSize` | 10 MiB | Rotation size (at least 64 KiB). The file becomes `<name>.1` and older files move one number up. |
-| `MaxFileCount` | 10 | Rotated files kept (retention). The oldest beyond this is deleted. |
+| `MaxFileCount` | 10 | Rotated files kept (retention). The oldest beyond this is deleted. Only files are deleted: the events in the audit log of the database are kept. |
 | `EnabledParam` | on | Switch for the trail (opt-out). |
 | `ForwardToLog` | true | Also send each event to the application log (`Log`), source `SecurityAudit`. |
 | `UseSyslog` | false | Also send each event to syslog, facility `authpriv` (Unix only). |

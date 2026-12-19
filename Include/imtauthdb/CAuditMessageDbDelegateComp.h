@@ -15,6 +15,9 @@ namespace imtauthdb
 	SQL delegate of the audit log (\see imtauth::CAuditLogComp): a message is stored serialized, beside the columns it
 	is selected by (\see imtauth::AuditMessageFields). The text filter looks for the text in the columns that hold text,
 	ignoring the case of ASCII letters on every database.
+
+	The audit log is append-only: a message is inserted and never changed or removed. The queries of an update, a
+	removal, a reset, a rename and a change of the description are empty, so the collection refuses these operations.
 */
 class CAuditMessageDbDelegateComp: public CSerializedObjectDbDelegateCompBase
 {
@@ -24,6 +27,39 @@ public:
 	I_BEGIN_COMPONENT(CAuditMessageDbDelegateComp)
 		I_ASSIGN(m_dataFactoryCompPtr, "MessageFactory", "Factory of the stored messages", true, "AuditMessage");
 	I_END_COMPONENT
+
+	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
+	virtual NewObjectQuery CreateUpdateObjectQueryWithParameters(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const istd::IChangeable& object,
+				const imtbase::IOperationContext* operationContextPtr,
+				bool useExternDelegate = true) const override;
+	virtual QByteArray CreateUpdateObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const istd::IChangeable& object,
+				const imtbase::IOperationContext* operationContextPtr,
+				bool useExternDelegate = true) const override;
+	virtual QByteArray CreateDeleteObjectsQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArrayList& objectIds,
+				const imtbase::IOperationContext* operationContextPtr) const override;
+	virtual QByteArray CreateDeleteObjectSetQuery(
+				const imtbase::IObjectCollection& collection,
+				const iprm::IParamsSet* paramsPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
+	virtual QByteArray CreateResetQuery(const imtbase::IObjectCollection& collection) const override;
+	virtual QByteArray CreateRenameObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const QString& newObjectName,
+				const imtbase::IOperationContext* operationContextPtr) const override;
+	virtual QByteArray CreateDescriptionObjectQuery(
+				const imtbase::IObjectCollection& collection,
+				const QByteArray& objectId,
+				const QString& description,
+				const imtbase::IOperationContext* operationContextPtr) const override;
 
 protected:
 	// reimplemented (imtauthdb::CSerializedObjectDbDelegateCompBase)
