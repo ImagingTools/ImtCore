@@ -16,7 +16,17 @@ class FileDialog extends Dialog {
     $show(){
         if(this.$v[FileDialog.FILEMODE] === FileDialog.SaveFile){
             // no save dialog on the web: the name is decided by currentFile, FileIO.write downloads
-            engine.queueCall(() => this.accept())
+            // Expose the proposed download name. The browser never supplies a local path.
+            engine.queueCall(() => {
+                if(!this.visible || this.$f & engine.DESTROYED) return
+                let name = String(this.currentFile || this.selectedFile || '')
+                let slash = name.lastIndexOf('/')
+                if(this.defaultSuffix && name && !name.slice(slash + 1).includes('.')) name += '.' + this.defaultSuffix.replace(/^\./, '')
+                this.file = this.selectedFile = name
+                this.files = this.selectedFiles = name ? [name] : []
+                this.folder = slash < 0 ? this.currentFolder || '' : name.slice(0, slash)
+                this.accept()
+            })
             return
         }
         if(typeof document === 'undefined') return

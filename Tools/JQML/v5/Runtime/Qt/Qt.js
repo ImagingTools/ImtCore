@@ -40,6 +40,7 @@ function callLaterMember(obj, key, args){
 }
 
 const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, ApplicationModal: 2, Dialog: 0x3 }, {
+    Asynchronous: 0, Synchronous: 1,
     quit(){
         engine.stop()
         if(typeof window !== 'undefined') window.__jqmlQuit = true
@@ -195,11 +196,11 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
     },
     // QtObject::resolvedUrl: a relative url against the file of the caller (QQmlContext::resolvedUrl), the bundle being
     // the qrc:/qml/ resources
-    resolvedUrl(url){
+    resolvedUrl(url, context){
         if(url === undefined || url === null) return ''
         let text = String(url)
         if(/^[a-z][a-z0-9+.-]*:/i.test(text)) return text
-        return resolveExact(text, this.$base || '').url
+        return resolveExact(text, context ? context.$qmlUrl || '' : this.$base || '').url
     },
     // the Qt object and the ones of the files (JQ.callCreateQmlObject tells them from other objects)
     $isQt: true,

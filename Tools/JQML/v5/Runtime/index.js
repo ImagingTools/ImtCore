@@ -507,7 +507,7 @@ const JQ = {
         StandardPaths: require('./QtCore/StandardPaths').StandardPaths,
         ...require('./QtQuick/Path'),
         ...(({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }) => ({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }))(require('./QtQuick/Shapes')),
-        ...(({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
+        ...(({ PointerDevice, PointerHandler, TapHandler, PointHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, TapHandler, PointHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
         ...(({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, ColorType }) => ({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, Color: ColorType }))(require('./QtQuick/Controls/impl')),
         MultiEffect: require('./QtQuick/Effects').MultiEffect, ShaderEffectSource: require('./QtQuick/Effects').ShaderEffectSource,
         ...(({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }) => ({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }))(require('./QtQml/Models/SortFilterProxyModel')),
@@ -552,6 +552,8 @@ if(typeof globalThis !== 'undefined'){
     globalThis.qsTr = (text, disambiguation, n) => translateIn(null, text, disambiguation, n)
     globalThis.qsTranslate = (context, text, disambiguation, n) => translateIn(context, text, disambiguation, n)
     globalThis.qsTrId = (id, n) => rootContext.context && rootContext.context.translateId ? rootContext.context.translateId(id, n) : Translations.translateId(null, id, n)
+    if(!globalThis.QT_TRANSLATE_NOOP) globalThis.QT_TRANSLATE_NOOP = (context, text) => text
+    if(!globalThis.QT_TRID_NOOP) globalThis.QT_TRID_NOOP = (id) => id
     if(!globalThis.QT_TR_NOOP) globalThis.QT_TR_NOOP = (text) => text
 }
 

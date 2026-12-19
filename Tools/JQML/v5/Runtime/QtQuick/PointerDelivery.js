@@ -16,6 +16,11 @@ function scenePos(item){
 
 // QQuickItem::contains (Qt 6): the right and the bottom edge are outside
 function contains(item, x, y){
+    let mask = item.$v[Item.CONTAINMENTMASK]
+    if(mask && mask !== item && typeof mask.contains === 'function'){
+        if(mask instanceof Item){ x -= mask.x; y -= mask.y }
+        return !!mask.contains({ x, y })
+    }
     return x >= 0 && y >= 0 && x < item.$v[Item.WIDTH] && y < item.$v[Item.HEIGHT]
 }
 
@@ -42,7 +47,7 @@ function paintOrder(item){
 // handling it here (TextInput, TextEdit: setAcceptedMouseButtons(Qt::LeftButton), their native control does the rest)
 const handlesMouseItself = (item) => item.$mousePress !== undefined || item.$acceptsMouse !== undefined || item.$acceptsHover !== undefined || item.$wheel !== undefined
 // or through its pointer handlers (PointerHandlers.js)
-const handlesMouse = (item) => handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
+const handlesMouse = (item) => (item.$v[Item.FOCUSPOLICY] & 2) || handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
 
 // Items under a scene point that take mouse events (all items with `all`), topmost first, each with the point in its
 // own coordinates. Invisible or disabled items hide their subtree; a clipping item hides children outside it. With
@@ -158,11 +163,11 @@ function dragPassive(x, y, buttons, modifiers){
 }
 
 // the press ends for the handlers that saw it
-function endPassive(canceled){
+function endPassive(canceled, x, y){
     let handlers = scene.passive
     scene.passive = []
     for(let handler of handlers){
-        if(!(handler.$f & engine.DESTROYED)) handler.$end(canceled)
+        if(!(handler.$f & engine.DESTROYED)) handler.$end(canceled, x, y)
     }
 }
 
@@ -184,7 +189,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             return
         }
         scene.grabber = null
-        endPassive(false)
+        endPassive(true)
         let filtered = new Set()
         // once an item has the press, the items below it only give it to their handlers (handlersOnly of
         // QQuickDeliveryAgentPrivate::deliverPressOrReleaseEvent)
@@ -197,6 +202,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
                     if(handler.$press && handler.$press(target.x, target.y, x, y, button, modifiers)) scene.passive.push(handler)
                 }
             }
+            if(!handlersOnly && button === LeftButton && item.$v[Item.FOCUSPOLICY] & 2) item.forceActiveFocus()
             if(handlersOnly || !handlesMouseItself(item)) continue
             let filter = filterChildEvent('press', item, x, y, buttons, filtered)
             if(filter.filtered){
@@ -266,7 +272,7 @@ function release(x, y, button, buttons, modifiers){
         scene.pressedButtons = buttons
         scene.modifiers = modifiers
         let grabber = scene.grabber
-        if(!buttons) endPassive(false)
+        if(!buttons) endPassive(false, x, y)
         if(grabber && grabber.$isHandler){
             if(!buttons) scene.grabber = null
         } else if(grabber && !(grabber.$f & engine.DESTROYED)){

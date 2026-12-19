@@ -375,4 +375,104 @@ defineType(WheelHandler, {
 })
 WheelHandler.prototype.$activeTimer = null
 
-module.exports = { PointerDevice, PointerHandler, HoverHandler, DragHandler, DragAxis, WheelHandler }
+// Passive grabs share the press with MouseArea and Flickable.
+class PointHandler extends PointerHandler {
+    $press(x, y, sx, sy, button, modifiers){
+        if(!(button & this.acceptedButtons) || !this.$wants(x, y, modifiers)) return false
+        const press = this.$pressAt = { x, y, sx, sy, button, modifiers }
+        this.$write(PointHandler.POINT, handlerPoint(x, y, sx, sy, press, button, modifiers))
+        this.$write(PointHandler.TRANSLATION, new QPointF(0, 0))
+        this.$write(PointHandler.ACTIVE, true)
+        return true
+    }
+
+    $drag(sx, sy, buttons, modifiers){
+        const p = this.$pressAt
+        if(!p) return
+        if(!this.enabled) return this.$end(true)
+        const x = p.x + sx - p.sx, y = p.y + sy - p.sy
+        this.$write(PointHandler.POINT, handlerPoint(x, y, sx, sy, p, buttons, modifiers))
+        this.$write(PointHandler.TRANSLATION, new QPointF(sx - p.sx, sy - p.sy))
+    }
+
+    $end(canceled, sx, sy){
+        let p = this.$pressAt
+        if(!p) return
+        this.$pressAt = null
+        if(sx !== undefined) this.$write(PointHandler.POINT, handlerPoint(p.x + sx - p.sx, p.y + sy - p.sy, sx, sy, p, 0, p.modifiers))
+        this.$write(PointHandler.ACTIVE, false)
+        if(canceled) engine.emitArgs(this, PointerHandler.SIGNAL_canceled, [this.point])
+    }
+}
+defineType(PointHandler, {
+    props: {
+        acceptedButtons: { kind: 'int', initial: 1 },
+        point: { kind: 'var', readonly: true },
+        translation: { kind: 'var', readonly: true },
+    },
+})
+
+class TapHandler extends PointHandler {
+    $press(...args){
+        if(!super.$press(...args)) return false
+        this.$write(TapHandler.PRESSED, true)
+        this.$held = false
+        if(this.longPressThreshold > 0) this.$timer = setTimeout(() => engine.batch(() => {
+            if(this.$pressAt && this.enabled && !(this.$f & engine.DESTROYED)){
+                this.$held = true
+                engine.emitArgs(this, TapHandler.SIGNAL_longPressed, [])
+            }
+        }), this.longPressThreshold * 1000)
+        return true
+    }
+
+    $drag(sx, sy, buttons, modifiers){
+        super.$drag(sx, sy, buttons, modifiers)
+        if(this.$pressAt && this.$outside(sx, sy, false)) this.$end(true)
+    }
+
+    $outside(sx, sy, release){
+        const p = this.$pressAt
+        if(this.gesturePolicy === TapHandler.DragThreshold){
+            return Math.hypot(sx - p.sx, sy - p.sy) > this.dragThreshold
+        }
+        if(!release && this.gesturePolicy === TapHandler.ReleaseWithinBounds) return false
+        return !this.$wants(p.x + sx - p.sx, p.y + sy - p.sy, p.modifiers)
+    }
+
+    $end(canceled, sx, sy){
+        let p = this.$pressAt
+        if(!p) return
+        clearTimeout(this.$timer)
+        canceled = canceled || !this.enabled || this.$outside(sx, sy, true)
+        this.$write(TapHandler.PRESSED, false)
+        super.$end(canceled, sx, sy)
+        if(canceled || this.$held) return
+        const now = Date.now(), last = this.$lastTap
+        const again = last && last.button === p.button && now - last.time < 400 &&
+            Math.hypot(sx - last.x, sy - last.y) < this.dragThreshold
+        this.$lastTap = { time: now, x: sx, y: sy, button: p.button }
+        this.$write(TapHandler.TAPCOUNT, again ? this.tapCount + 1 : 1)
+        const args = [this.point, p.button]
+        engine.emitArgs(this, TapHandler.SIGNAL_tapped, args)
+        if(this.tapCount === 1) engine.emitArgs(this, TapHandler.SIGNAL_singleTapped, args)
+        if(this.tapCount === 2) engine.emitArgs(this, TapHandler.SIGNAL_doubleTapped, args)
+    }
+
+    $disposeNative(){
+        clearTimeout(this.$timer)
+        super.$disposeNative()
+    }
+}
+defineType(TapHandler, {
+    props: {
+        pressed: { kind: 'bool', readonly: true },
+        tapCount: { kind: 'int', readonly: true },
+        longPressThreshold: { kind: 'real', initial: 0.8 },
+        gesturePolicy: 'int',
+    },
+    signals: ['tapped(eventPoint, button)', 'singleTapped(eventPoint, button)', 'doubleTapped(eventPoint, button)', 'longPressed'],
+})
+Object.assign(TapHandler, { DragThreshold: 0, WithinBounds: 1, ReleaseWithinBounds: 2 })
+
+module.exports = { PointHandler, TapHandler, PointerDevice, PointerHandler, HoverHandler, DragHandler, DragAxis, WheelHandler }

@@ -1132,6 +1132,8 @@ class ListView extends Item {
             }
             let from = this.$position()
             let to = from + Math.max(0, this.$viewSize())
+            from -= this.$v[ListView.DISPLAYMARGINBEGINNING]
+            to += this.$v[ListView.DISPLAYMARGINEND]
             let buffer = this.$v[ListView.CACHEBUFFER]
             let bufferFrom = from - buffer, bufferTo = to + buffer
             let added = this.$addVisible(rows, from, to, bufferFrom, bufferTo, false)
@@ -1280,7 +1282,8 @@ class ListView extends Item {
     // QQuickListView::viewportMoved: the entries out of the view are culled, kept but not painted
     $cull(){
         let from = this.$position()
-        let to = from + this.$viewSize()
+        let to = from + this.$viewSize() + this.$v[ListView.DISPLAYMARGINEND]
+        from -= this.$v[ListView.DISPLAYMARGINBEGINNING]
         for(let entry of this.$visible) this.$setCulled(entry, this.$entryEnd(entry) < from || entry.pos > to)
         let current = this.$currentOutside()
         if(current) this.$setCulled(current, this.$entryEnd(current) < from || current.pos > to)
@@ -1693,6 +1696,8 @@ defineType(ListView, {
         currentItem: { kind: 'var', initial: null, readonly: true },
         orientation: { kind: 'int', initial: VERTICAL, effect: orientationChanged },
         spacing: { kind: 'real', effect: refill },
+        displayMarginBeginning: { kind: 'int', effect: refill },
+        displayMarginEnd: { kind: 'int', effect: refill },
         cacheBuffer: { kind: 'real', initial: 320, effect: refill },
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(ListView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(ListView.CONTENTY, value) } },

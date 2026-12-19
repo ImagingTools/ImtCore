@@ -25,6 +25,20 @@ function setInitialProperties(obj, properties){
 
 // ---- Component: a creation function bound to the scope it was declared in ----------
 
+// Reject incomplete dynamic objects before bindings and completion handlers run.
+// Delegates also receive initial values from their model context.
+function validateRequired(obj, properties, context){
+    if(!obj || context && context.$attachRequired) return obj
+    for(let name of obj.constructor.$qmlRequired || []){
+        if(properties && Object.prototype.hasOwnProperty.call(properties, name)) continue
+        if(obj.$provided && obj.$provided.includes(name)) continue
+        console.warn('Required property ' + name + ' was not initialized')
+        obj.$destroyNow()
+        return null
+    }
+    return obj
+}
+
 class Component extends QtObject {
     constructor(parent = null, build = null){
         super(parent)
@@ -32,6 +46,30 @@ class Component extends QtObject {
     }
 
     errorString(){ return this.$errorString || '' }
+
+    incubateObject(parent = null, properties = null, mode = 0){
+        let status = Component.Loading, object = null
+        const finish = () => {
+            if(status !== Component.Loading) return
+            try {
+                if(!(this.$f & engine.DESTROYED) && !(parent && parent.$f & engine.DESTROYED)){
+                    object = this.createObject(parent, properties)
+                }
+            } finally {
+                status = object ? Component.Ready : Component.Error
+                if(typeof incubator.onStatusChanged === 'function') incubator.onStatusChanged(status)
+            }
+        }
+        const incubator = {
+            get status(){ return status },
+            get object(){ return object },
+            onStatusChanged: null,
+            forceCompletion: finish,
+        }
+        if(mode === 1) finish()
+        else engine.postFunction(finish)
+        return incubator
+    }
 
     createObject(parent = null, properties = null, context = null){
         if(!this.$build) return null
@@ -48,7 +86,8 @@ class Component extends QtObject {
             // a delegate made for a row of a model: its required properties take the row (QQmlDelegateModel)
             if(obj && context && context.$attachRequired) context.$attachRequired(obj)
             setInitialProperties(obj, properties)
-            engine.creatingRoot(obj)
+            obj = validateRequired(obj, properties, context)
+            if(obj) engine.creatingRoot(obj)
         } finally {
             engine.endCreate(previous)
         }
@@ -65,4 +104,4 @@ defineType(Component, {
 })
 Object.assign(Component, { Null: 0, Ready: 1, Loading: 2, Error: 3, PreferSynchronous: 0, Asynchronous: 1 })
 
-module.exports = { Component, setInitialProperties }
+module.exports = { Component, setInitialProperties, validateRequired }

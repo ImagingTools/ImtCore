@@ -17,7 +17,7 @@ const JS_GLOBALS = new Set([
     'parseInt', 'parseFloat', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'escape', 'unescape',
     'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'arguments', 'eval', 'window', 'document',
     'navigator', 'location', 'localStorage', 'XMLHttpRequest', 'FileReader', 'Blob', 'URL', 'performance',
-    'qsTr', 'qsTranslate', 'qsTrId', 'QT_TR_NOOP', 'Uint8Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
+    'qsTr', 'qsTranslate', 'qsTrId', 'QT_TR_NOOP', 'QT_TRID_NOOP', 'QT_TRANSLATE_NOOP', 'Uint8Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
     'globalThis', 'BigInt', 'Intl', 'Reflect', 'Proxy', 'alert', 'print', 'gc',
 ])
 
@@ -854,7 +854,13 @@ class Codegen {
         if(el.className && (el.methods.length || el.aliases.length)) this.current.push(v + '.$s_' + el.className + '=$s;')
         // Loader resolves a relative source against its context: the file that declares it, also for a
         // Loader that is the root of its own file
-        if(file.url && el !== file.root && this.inherits(el, JQ.types.Loader)) this.current.push(v + '.$base=' + JSON.stringify(file.url) + ';')
+        if(file.url) this.current.push(v + '.$qmlUrl=' + JSON.stringify(file.url) + ';')
+        if(file.url && this.inherits(el, JQ.types.Loader)) this.current.push(v + '.$base=' + JSON.stringify(file.url) + ';')
+
+        if(el.scope && (el === file.root || el.scope.root === el || el.$bodyFunction)){
+            let supplied = el.assigns.map(a => a.name)
+            if(supplied.length) this.current.push('if(' + v + '.constructor.$qmlRequired)' + v + '.$provided=(' + v + '.$provided||[]).concat(' + JSON.stringify(supplied) + ');')
+        }
 
         // The order of QQmlObjectCreator::setupBindings, which pushes the bindings onto allCreatedBindings; finalize
         // enables them from the last pushed (a stack), and a binding subscribes to what it reads when it is enabled,

@@ -162,7 +162,8 @@ class GridView extends Item {
     $flickBounds(axis){
         let content = axis === 'x' ? this.$v[GridView.CONTENTWIDTH] : this.$v[GridView.CONTENTHEIGHT]
         let size = axis === 'x' ? this.$v[Item.WIDTH] : this.$v[Item.HEIGHT]
-        return { min: 0, max: Math.max(0, content - size) }
+        const min = this.$alongFlow(axis) ? -(this.$headerExtent || 0) : 0
+        return { min, max: Math.max(min, min + content - size) }
     }
 
     $flickAxis(axis){
@@ -429,8 +430,9 @@ class GridView extends Item {
             if(entry){ this.$entries.delete(current); this.$release(entry) }
         }
         this.$zeroArea = zeroArea
-        const start = this.$contentPos(vertical ? 'y' : 'x')
-        const end = start + this.$v[vertical ? Item.HEIGHT : Item.WIDTH]
+        const position = this.$contentPos(vertical ? 'y' : 'x')
+        const start = position - this.displayMarginBeginning
+        const end = position + this.$v[vertical ? Item.HEIGHT : Item.WIDTH] + this.displayMarginEnd
         const buffer = Math.max(0, this.$v[GridView.CACHEBUFFER])
         this.$first = 0
         this.$end = Math.min(count, perLine)
@@ -470,12 +472,35 @@ class GridView extends Item {
         this.$updateCurrent()
     }
 
+    $edge(component, id, vertical, offset){
+        let item = this.$v[id]
+        if(item && item.$gridComponent !== component){
+            item.$releaseLater(true, true)
+            item = null
+        }
+        if(component && !item){
+            item = component.createObject(this.$content)
+            if(item) item.$gridComponent = component
+        }
+        this.$write(id, item)
+        if(!item) return 0
+        const extent = vertical ? item.height : item.width
+        item.$place(vertical ? Item.X : Item.Y, 0)
+        item.$place(vertical ? Item.Y : Item.X, offset === null ? -extent : offset)
+        return extent
+    }
+
     $layout(){
         const geometry = this.$cellGeometry()
         const { vertical, cw, ch, perLine } = geometry
         const lines = Math.ceil(this.$v[GridView.COUNT] / perLine)
-        this.$write(GridView.CONTENTWIDTH, vertical ? -1 : lines * cw)
-        this.$write(GridView.CONTENTHEIGHT, vertical ? lines * ch : -1)
+        const body = lines * (vertical ? ch : cw)
+        const previous = this.$headerExtent || 0
+        this.$headerExtent = this.$edge(this.header, GridView.HEADERITEM, vertical, null)
+        const extent = body + this.$headerExtent + this.$edge(this.footer, GridView.FOOTERITEM, vertical, body)
+        this.$write(GridView.CONTENTWIDTH, vertical ? -1 : extent)
+        this.$write(GridView.CONTENTHEIGHT, vertical ? extent : -1)
+        if(previous !== this.$headerExtent && this.$contentPos(vertical ? 'y' : 'x') === -previous) this.positionViewAtBeginning()
         this.$content.$write(Item.WIDTH, vertical ? this.$v[Item.WIDTH] : this.$v[GridView.CONTENTWIDTH])
         this.$content.$write(Item.HEIGHT, vertical ? this.$v[GridView.CONTENTHEIGHT] : this.$v[Item.HEIGHT])
         this.$refill(geometry)
@@ -487,7 +512,35 @@ class GridView extends Item {
         this.$layout()
     }
 
-    positionViewAtBeginning(){ this.contentY = 0; this.contentX = 0 }
+    positionViewAtIndex(index, mode = GridView.Beginning){
+        if(!Number.isInteger(index) || index < 0 || index >= this.count) return
+        const { vertical, along, perLine } = this.$cellGeometry()
+        const axis = vertical ? 'y' : 'x'
+        const size = vertical ? this.height : this.width
+        const start = Math.floor(index / perLine) * along
+        const pos = this.$contentPos(axis)
+        let target = start
+        switch(mode){
+            case GridView.Center: target -= (size - along) / 2; break
+            case GridView.End: target -= size - along; break
+            case GridView.SnapPosition: target -= this.preferredHighlightBegin; break
+            case GridView.Visible:
+                if(start < pos + size && start + along > pos) return
+                if(start >= pos + size) target -= size - along
+                break
+            case GridView.Contain:
+                if(start >= pos && start + along <= pos + size) return
+                if(start > pos && along < size) target -= size - along
+                break
+        }
+        let bounds = this.$flickBounds(axis)
+        this.$setContentPos(axis, Math.max(bounds.min, Math.min(bounds.max, target)))
+    }
+
+    positionViewAtBeginning(){
+        let axis = this.$alongFlow('y') ? 'y' : 'x'
+        this.$setContentPos(axis, this.$flickBounds(axis).min)
+    }
     positionViewAtEnd(){
         let axis = this.$v[GridView.FLOW] === LEFT_TO_RIGHT ? 'y' : 'x'
         this.$setContentPos(axis, this.$flickBounds(axis).max)
@@ -561,6 +614,13 @@ defineType(GridView, {
         originX: { kind: 'real', readonly: true },
         originY: { kind: 'real', readonly: true },
         snapMode: 'int',
+        preferredHighlightBegin: 'real',
+        header: { kind: 'component', effect: relayout },
+        footer: { kind: 'component', effect: relayout },
+        headerItem: { kind: 'var', readonly: true, initial: null },
+        footerItem: { kind: 'var', readonly: true, initial: null },
+        displayMarginBeginning: { kind: 'int', effect: relayout },
+        displayMarginEnd: { kind: 'int', effect: relayout },
         cacheBuffer: { kind: 'int', initial: 320, effect: relayout },
         keyNavigationEnabled: { kind: 'bool', initial: true },
         highlight: { kind: 'component', effect: (view) => { if(view.$entries) view.$updateHighlight() } },
@@ -570,7 +630,7 @@ defineType(GridView, {
     }),
     signals: FLICK_SIGNALS,
 })
-const ENUMS = { ...FLICK_ENUMS, FlowLeftToRight: LEFT_TO_RIGHT, FlowTopToBottom: TOP_TO_BOTTOM, NoSnap: 0, SnapToRow: 1, SnapOneRow: 2 }
+const ENUMS = { ...FLICK_ENUMS, Beginning: 0, Center: 1, End: 2, Visible: 3, Contain: 4, SnapPosition: 5, FlowLeftToRight: LEFT_TO_RIGHT, FlowTopToBottom: TOP_TO_BOTTOM, NoSnap: 0, SnapToRow: 1, SnapOneRow: 2 }
 Object.assign(GridView, ENUMS)
 Object.assign(GridViewAttached.prototype, ENUMS)
 const attached = Item.$type.propByName.get('GridView')

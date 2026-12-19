@@ -357,6 +357,14 @@ let dirty = []
 let callLater = []
 let polish = []
 
+function polishNow(item){
+    let index = polish.indexOf(item)
+    if(index < 0) return
+    polish.splice(index, 1)
+    item.$polishQueued = false
+    if(!(item.$f & DESTROYED)) item.$polish()
+}
+
 function beginUpdate(){
     depth++
 }
@@ -1220,7 +1228,7 @@ module.exports = {
     Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
     emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, postFunction, dispatchPostedEvents, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
+    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, polishNow, queueCall, queueDelete, postFunction, dispatchPostedEvents, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
     postCall,
     timerScheduled, timerDone,
     beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,

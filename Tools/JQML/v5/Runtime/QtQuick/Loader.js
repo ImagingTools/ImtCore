@@ -1,16 +1,16 @@
 const engine = require('../Core/engine')
 const { defineType, makeReadonly } = require('../Core/type')
-const { findFile } = require('../QtQml/files')
-const { setInitialProperties } = require('../QtQml/Component')
+const { resolveExact, load } = require('../QtQml/files')
+const { setInitialProperties, validateRequired } = require('../QtQml/Component')
 const { Item } = require('./Item')
 
 function componentForSource(source, base){
-    let Class = findFile(source, base)
+    let Class = load(resolveExact(source, base).type)
     if(!Class) return null
     return { createObject: (parent, properties) => {
         let item = new Class(parent)
         setInitialProperties(item, properties)
-        return item
+        return validateRequired(item, properties)
     } }
 }
 
@@ -146,7 +146,7 @@ class Loader extends Item {
             this.$write(Loader.PROGRESS, 1)
             return
         }
-        if(this.$v[Loader.ASYNCHRONOUS] && this.$sourceMode === 'source' && source){
+        if(this.$v[Loader.ASYNCHRONOUS]){
             let generation = this.$loadGeneration
             this.$loadPending = true
             this.$write(Loader.PROGRESS, 0)
@@ -157,8 +157,7 @@ class Loader extends Item {
                 this.$loadTimer = null
                 this.$createItem(component)
             }
-            if(engine.inUpdate()) engine.queueCall(finish)
-            else this.$loadTimer = setTimeout(() => engine.queueCall(finish), 0)
+            engine.postFunction(finish)
             return
         }
         this.$createItem(component)
@@ -170,7 +169,7 @@ class Loader extends Item {
         let previous = engine.beginCreate()
         try {
             item = component.createObject(this, this.$properties)
-            engine.creatingRoot(item)
+            if(item) engine.creatingRoot(item)
         } finally {
             engine.endCreate(previous)
         }
@@ -181,6 +180,11 @@ class Loader extends Item {
             return
         }
         this.$properties = null
+        if(!item){
+            this.$write(Loader.PROGRESS, 1)
+            this.$write(Loader.STATUS, Loader.Error)
+            return
+        }
         this.$followItem(item)
         this.$write(Loader.ITEM, item)
         this.$write(Loader.PROGRESS, 1)

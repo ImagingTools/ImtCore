@@ -223,10 +223,12 @@ class Image extends Item {
         }
         let keep = !isRemote(source) && this.$v[Image.STATUS] === Ready && !this.$v[Image.ASYNCHRONOUS]
         if(!keep){
-            this.$natural = null
             this.$url = url
-            this.$paintUrl = ''         // nothing is drawn until it is loaded
-            this.$updateSize()
+            if(!this.$v[Image.RETAINWHILELOADING]){
+                this.$natural = null
+                this.$paintUrl = ''
+                this.$updateSize()
+            }
             this.$write(Image.PROGRESS, 0)
             this.$write(Image.STATUS, Loading)
         }
@@ -352,6 +354,7 @@ defineType(Image, {
         status: { kind: 'int', readonly: true },
         progress: { kind: 'real', readonly: true },
         asynchronous: 'bool',
+        retainWhileLoading: 'bool',
         cache: { kind: 'bool', initial: true },
         smooth: { kind: 'bool', initial: true },
         mipmap: 'bool',

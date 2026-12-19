@@ -40,7 +40,7 @@ function readFileModel(fileName, cache){
     let ast = cache ? cache.parse(fileName, source, () => parser.parse(source)) : parser.parse(source)
     let name = path.basename(fileName, '.qml')
     let model = new FileModel(name, fileName).build(ast)
-    model.createsComponents = source.includes('createComponent')
+    model.createsComponents = source.includes('createComponent') || source.includes('resolvedUrl')
     model.createsQmlObjects = source.includes('createQmlObject')
     // `import "dir"` and `import "x.js"` in the strings of a file that builds documents with Qt.createQmlObject: the bundle
     // takes them, as Qt would read them from the disk

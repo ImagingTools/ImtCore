@@ -190,11 +190,17 @@ class Item extends QtObject {
         // QQuickItemPrivate::addChild / removeChild
         if(old instanceof Item){
             old.$paintOrder = null
-            if(!this.$initialParentChange) engine.emit(old, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange){
+                engine.emit(old, Item.SIGNAL_childrenChanged)
+                if(this.visible) engine.emit(old, Item.SIGNAL_visibleChildrenChanged)
+            }
         }
         if(parent instanceof Item){
             parent.$paintOrder = null
-            if(!this.$initialParentChange) engine.emit(parent, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange){
+                engine.emit(parent, Item.SIGNAL_childrenChanged)
+                if(this.visible) engine.emit(parent, Item.SIGNAL_visibleChildrenChanged)
+            }
             // a parent that takes its children elsewhere (Pane: its contentItem, Container: its contentModel)
             if(parent.$childAdded) parent.$childAdded(this)
         } else if(parent && parent.$childAdded){
@@ -306,6 +312,24 @@ class Item extends QtObject {
     }
 
     // Item.children holds the visual children; resources the other objects; data both
+    get visibleChildren(){
+        engine.track(this, Item.SIGNAL_visibleChildrenChanged)
+        return this.children.filter(child => child.visible)
+    }
+
+    ensurePolished(){
+        if(this.$polishQueued) engine.polishNow(this)
+    }
+
+    dumpItemTree(){
+        const visit = (item, depth) => {
+            console.log('  '.repeat(depth) + item.constructor.name + ' ' + item.objectName +
+                ' (' + [item.x, item.y, item.width, item.height].join(', ') + ')')
+            for(let child of item.children) visit(child, depth + 1)
+        }
+        visit(this, 0)
+    }
+
     get children(){
         engine.track(this, Item.SIGNAL_childrenChanged)
         return liveChildList(this, '$visualChildrenList', child => child instanceof Item, child => child instanceof Item)
@@ -465,6 +489,7 @@ defineType(Item, {
             initial: true,
             effect(item, value){
                 engine.markDirty(item, value ? VISIBILITY | item.$deferred : VISIBILITY)
+                if(item.$parent instanceof Item) engine.emit(item.$parent, Item.SIGNAL_visibleChildrenChanged)
                 if(value) item.$deferred = 0
                 if(item.$children){
                     for(let child of item.$children){
@@ -478,6 +503,8 @@ defineType(Item, {
         focus: 'bool',
         activeFocus: { kind: 'bool', readonly: true },
         activeFocusOnTab: 'bool',
+        containmentMask: { kind: 'var', initial: null },
+        focusPolicy: { kind: 'int', effect(item, value){ item.$write(Item.ACTIVEFOCUSONTAB, !!(value & 1)) } },
         antialiasing: 'bool',
         smooth: { kind: 'bool', initial: true },
         baselineOffset: 'real',
@@ -520,7 +547,7 @@ defineType(Item, {
         // QQuickItem::palette (Qt 6): made when it is read or set (Palette.js)
         palette: { group: require('./Palette').Palette },
     },
-    signals: ['childrenChanged'],
+    signals: ['childrenChanged', 'visibleChildrenChanged'],
 })
 
 // an item of the tree a palette and a font pass along (Palette.js)
