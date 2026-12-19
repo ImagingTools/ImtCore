@@ -89,6 +89,11 @@ private slots:
 	// Setup of the first superuser
 	void testSetup_MissingSuperuserIsReportedOnce();
 	void testSetup_RefusedSuperuserCreationIsReported();
+	void testSetup_SetupTokenIsRequired();
+	void testSetup_WithoutSetupTokenStaysOpen();
+	void testSetup_RemoteClientAsksForSetupToken();
+	void testSetup_RemoteClientOnServerMachineReadsSetupToken();
+	void testSetup_RemoteClientWithoutSetupToken();
 };
 
 
