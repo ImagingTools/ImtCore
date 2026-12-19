@@ -1,9 +1,9 @@
 // The runtime, exposed as window.JQ: the QML types by name and what generated code calls.
 const engine = require('./Core/engine')
-const { defineType, scopedView } = require('./Core/type')
+const { defineType, scopedView, methodValue, methodNames } = require('./Core/type')
 const { QtObject, GroupObject, QtBinding } = require('./Core/QtObject')
 const { setRootProvider } = require('./Core/Resources')
-const { Qt } = require('./Qt/Qt')
+const { Qt, callLaterMember } = require('./Qt/Qt')
 const { files, load } = require('./QtQml/files')
 const { Component } = require('./QtQml/Component')
 const { Timer } = require('./QtQml/Timer')
@@ -190,7 +190,11 @@ function defineMethod(Class, name, fn, params){
     }
     Object.defineProperty(Class.prototype, name, {
         get(){
-            return Object.prototype.hasOwnProperty.call(this, key) ? this[key] : (this[key] = fn.bind(this))
+            if(Object.prototype.hasOwnProperty.call(this, key)) return this[key]
+            // the object is the scope of the method (its QML context): Qt.callLater drops its call once the object is gone
+            let bound = this[key] = fn.bind(this)
+            bound.$scopeObject = this
+            return bound
         },
         set(value){
             this[key] = value
@@ -384,6 +388,7 @@ function ns(name){
     if(!namespaces[name]){
         let types = qmlModule(name)
         namespaces[name] = new Proxy(types, {
+            has(target, key){ return typeof key === 'string' && !!(types[key] || JQ.types[key]) },
             get(target, key){
                 if(typeof key !== 'string') return undefined
                 let Class = load(types[key]) || JQ.types[key]
@@ -475,6 +480,13 @@ const JQ = {
     batch: engine.batch,
     stats: engine.stats,
     Qt,
+    Promise: require('./Core/QmlPromise').QmlPromise,
+    // Qt.callLater(obj.name, ...) in the code of a QML document (codegen)
+    qtCallLaterMember: (obj, key, ...args) => callLaterMember(obj, key, args),
+    // obj.name of a method of a type, read as a value in the code of a QML document (codegen): bound to obj
+    methodValue,
+    // the names the compiler reads with methodValue
+    methodNames: () => methodNames(module.exports.types),
     // QML types by name
     types: {
         QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator, ItemSelectionModel, TableModel, TableModelColumn, TreeModel,

@@ -219,9 +219,7 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 		}
 		if (!isCached){
 			CAuthorizationSnapshot::DetachUser(*sessionAuthorization.userPtr.GetPtr());
-			if (!isRenewal){
-				StoreCachedSessionAuthorization(token, sessionAuthorization, claims.expSecs, resolutionGeneration);
-			}
+			StoreCachedSessionAuthorization(token, sessionAuthorization, claims.expSecs, resolutionGeneration, isRenewal);
 		}
 		resolvedUserId = sessionAuthorization.userId;
 		tenantId = sessionAuthorization.tenantId;
@@ -352,7 +350,7 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 	gqlContextPtr->SetUserId(resolvedUserId);
 	gqlContextPtr->SetTenantId(tenantId);
 	gqlContextPtr->SetToken(token);
-	gqlContextPtr->SetHeaders(headers);
+	gqlContextPtr->SetHeaders(imtgql::RemoveServerHeaders(headers));
 	gqlContextPtr->SetProductId(productId);
 	gqlContextPtr->SetServerProductId(serverProductId);
 	gqlContextPtr->SetProductInfo(m_productInfoCompPtr.IsValid() ? m_productInfoCompPtr.GetPtr() : m_permissionTreeCompPtr.GetPtr());
@@ -386,6 +384,7 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 			tenantData.isTenantOwner = sessionAuthorization.tenantOwnerId == resolvedUserId;
 			tenantData.hasOrganizationAccess = true;
 			tenantData.tenantPermissions = sessionAuthorization.tenantPermissions;
+			tenantData.organizationPermissions = sessionAuthorization.organizationPermissions;
 			if (tenantData.isTenantOwner || sessionAuthorization.tenantCreatorId == resolvedUserId){
 				tenantData.organizationPermissions = {imtauth::s_organizationManagementPermission};
 			}
@@ -404,42 +403,33 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 	}
 
 	if (!resolvedUserId.isEmpty()){
-		if (isRenewal && !isSessionAuthorized){
-			// Organization data that could not be read says nothing about the access of a subscription
-			tenantData = ReadTenantData(resolvedUserId, tenantId);
-			if (!tenantData.isRead){
-				imtgql::CGqlRequestContextManager::Clear();
-				if (isTokenExpired){
-					SetError(error, imtgql::IGqlContextCreator::CCS_UNAUTHORIZED, s_expiredTokenReadMessage);
-				}
-				else{
-					SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("The organization data could not be read."));
-				}
-				return nullptr;
-			}
-		}
-		else if (!isSessionAuthorized && !TryGetCachedTenantData(token, tenantData)){
-			// A request goes on with what was read; only a complete read is kept
+		// Subscriptions always read at the source. Share the result with subsequent
+		// requests so that a revoked membership or ownership cannot survive in the HTTP cache.
+		// A refusal is kept, so that it replaces the access cached before, but not served: the organization refused to the
+		// user is read again, and access given back counts from the next request
+		if (!isSessionAuthorized && (isRenewal || !TryGetCachedTenantData(token, tenantData) || (!tenantId.isEmpty() && !tenantData.isTenantActive))){
 			const qint64 resolutionGeneration = GetAuthorizationGeneration();
 			tenantData = ReadTenantData(resolvedUserId, tenantId);
 			if (tenantData.isRead){
 				StoreCachedTenantData(token, tenantData, resolutionGeneration);
 			}
+			else if (isRenewal || !tenantId.isEmpty()){
+				imtgql::CGqlRequestContextManager::Clear();
+				if (isTokenExpired){
+					SetError(error, CCS_UNAUTHORIZED, s_expiredTokenReadMessage);
+				}
+				else{
+					SetError(error, CCS_INTERNAL_ERROR, QStringLiteral("The organization data could not be read."));
+				}
+				return nullptr;
+			}
 		}
 
-		// A token of an organization works there as long as the organization is active and open to its user, like a
-		// session that selected it; an incomplete read refuses rather than trusts
-		if (isPat && !tenantId.isEmpty()){
-			if (!tenantData.isRead){
-				imtgql::CGqlRequestContextManager::Clear();
-				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("The organization of the token could not be read."));
-				return nullptr;
-			}
-			if (!tenantData.isTenantActive || !tenantData.hasOrganizationAccess){
-				imtgql::CGqlRequestContextManager::Clear();
-				SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("The organization of the token is not open to its user."));
-				return nullptr;
-			}
+		// Only a session can use delegated access. Its contract is checked by ComputeTenantUser.
+		if (!isSessionAuthorized && !tenantId.isEmpty() && (!tenantData.isTenantActive || (isPat && !tenantData.hasOrganizationAccess))){
+			imtgql::CGqlRequestContextManager::Clear();
+			SetError(error, CCS_FORBIDDEN, QStringLiteral("The organization of the token is not open to its user."));
+			return nullptr;
 		}
 
 		if (tenantData.isTenantOwner){
@@ -454,7 +444,55 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 		imtbase::IObjectCollection::DataPtr userDataPtr;
 		const imtauth::IUserInfo* userInfoPtr = nullptr;
 		imtgql::IGqlContextCreator::ContextCreationError readError;
-		if (isSessionAuthorized){
+		// Local sessions and personal tokens need the same scoped user as remote sessions.
+		istd::IChangeableUniquePtr effectiveUserPtr;
+		// A session of an organization that the authorization server does not authorize (it takes no server tokens), on a
+		// server without tenant bindings: the user is the one the authorization server computes for the organization of
+		// the session. A user cached for another organization of the same user would carry the permissions held there.
+		if (!isSessionAuthorized && !tenantId.isEmpty() && !isPat && !m_bindingManagerCompPtr.IsValid()){
+			const bool isUserRead = ReadSourceUser(token, resolvedUserId, isRenewal, userDataPtr, readError);
+			// The authorization server computes no user for an organization the user has no access to: that is a refusal
+			if (!isUserRead && !tenantData.hasOrganizationAccess){
+				SetError(readError, CCS_FORBIDDEN, QStringLiteral("The organization of the token is not open to its user."));
+			}
+			if (!isUserRead && isRenewal){
+				imtgql::CGqlRequestContextManager::Clear();
+				if (isTokenExpired){
+					SetError(error, CCS_UNAUTHORIZED, s_expiredTokenReadMessage);
+				}
+				else{
+					SetError(error, readError.status, readError.message);
+				}
+				return nullptr;
+			}
+		}
+		else if (!isSessionAuthorized && !tenantId.isEmpty()){
+			if (!m_bindingManagerCompPtr.IsValid()){
+				imtgql::CGqlRequestContextManager::Clear();
+				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Tenant entity bindings are not configured."));
+				return nullptr;
+			}
+
+			const imtauthgql::TenantUserSources userSources{
+				m_userCollectionCompPtr.GetPtr(),
+				m_roleCollectionCompPtr.GetPtr(),
+				m_userGroupCollectionCompPtr.GetPtr(),
+				m_bindingManagerCompPtr.GetPtr(),
+				m_delegatedAccessCompPtr.GetPtr()
+			};
+			QString effectiveUserError;
+			const auto status = imtauthgql::ComputeTenantUser(
+						userSources, resolvedUserId, tenantId, productId, effectiveUserPtr, effectiveUserError, !tenantData.hasOrganizationAccess);
+			if (status == CAuthorizationSnapshot::RS_READ){
+				userDataPtr.FromUnique(std::move(effectiveUserPtr));
+			}
+			else if (isPat || isRenewal){
+				// Regular requests follow the existing closed-session and unavailable-user checks below.
+				SetError(readError, status == CAuthorizationSnapshot::RS_FAILED ? CCS_INTERNAL_ERROR : CCS_FORBIDDEN,
+							effectiveUserError.isEmpty() ? QStringLiteral("Unable to resolve organization permissions.") : effectiveUserError);
+			}
+		}
+		else if (isSessionAuthorized){
 			userDataPtr = sessionUserPtr;
 		}
 		else if (isRenewal || IsComputedBySource()){
@@ -518,95 +556,42 @@ imtgql::IGqlContextUniquePtr CAuthenticationManagerComp::CreateContext(
 			return nullptr;
 		}
 
-		if (isPat){
-			if (tenantId.isEmpty()){
-				gqlContextPtr->SetUserInfo(userInfoPtr);
-			}
-			else{
-				if (!m_bindingManagerCompPtr.IsValid()){
-					imtgql::CGqlRequestContextManager::Clear();
-					SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Tenant entity bindings are not configured."));
-					return nullptr;
-				}
-
-				imtauthgql::TenantUserSources userSources;
-				userSources.userCollectionPtr = m_userCollectionCompPtr.GetPtr();
-				userSources.roleCollectionPtr = m_roleCollectionCompPtr.GetPtr();
-				userSources.groupCollectionPtr = m_userGroupCollectionCompPtr.GetPtr();
-				userSources.bindingManagerPtr = m_bindingManagerCompPtr.GetPtr();
-				userSources.delegatedAccessPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
-				istd::IChangeableUniquePtr effectiveUserPtr;
-				QString effectiveUserError;
-				const imtservergql::CAuthorizationSnapshot::ReadStatus effectiveUserStatus = imtauthgql::ComputeTenantUser(
-							userSources,
-							resolvedUserId,
-							tenantId,
-							productId,
-							effectiveUserPtr,
-							effectiveUserError);
-				const imtauth::IUserInfo* effectiveUserInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(effectiveUserPtr.GetPtr());
-				if (effectiveUserStatus != imtservergql::CAuthorizationSnapshot::RS_READ || effectiveUserInfoPtr == nullptr){
-					imtgql::CGqlRequestContextManager::Clear();
-					SetError(error, effectiveUserStatus == imtservergql::CAuthorizationSnapshot::RS_DENIED
-								? imtgql::IGqlContextCreator::CCS_FORBIDDEN
-								: imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR,
-								effectiveUserError.isEmpty() ? QStringLiteral("Unable to resolve current personal token permissions.") : effectiveUserError);
-					return nullptr;
-				}
-				if (!effectiveUserInfoPtr->IsEnabled()){
-					imtgql::CGqlRequestContextManager::Clear();
-					SetError(error, imtgql::IGqlContextCreator::CCS_FORBIDDEN, QStringLiteral("User account is disabled."));
-					return nullptr;
-				}
-
-				gqlContextPtr->SetUserInfo(effectiveUserInfoPtr);
-			}
-			if (!imtauthgql::RestrictUserPermissions(*gqlContextPtr, scopes)){
-				imtgql::CGqlRequestContextManager::Clear();
-				SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Unable to restrict personal token permissions."));
-				return nullptr;
-			}
+		// Ownership is resolved before applying either token boundary.
+		imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr);
+		if (!isPat && (tenantData.hasOrganizationAccess ||
+					(tenantId.isEmpty() && imtauth::HasPermission(userInfoPtr->GetPermissions(productId), imtauth::s_addOrganizationPermission, false)))){
+			grantedPermissions += imtauth::GetOrganizationAccessPermissions();
 		}
-		else{
-			// The owner of the organization holds its whole permission scope, so the pages, commands and headers built from the permissions show all of it
-			imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr);
-			// Outside of any organization a user allowed to create one sees them too
-			if (tenantData.hasOrganizationAccess || (tenantId.isEmpty() && imtauth::HasPermission(userInfoPtr->GetPermissions(productId), imtauth::s_addOrganizationPermission, false))){
-				grantedPermissions += imtauth::GetOrganizationAccessPermissions();
-			}
 
-			// The local request must enforce the same contract permissions that GetPermissions reports.
-			// A remotely calculated or forwarded session keeps the permissions of its own authorization path.
-			if (m_delegatedAccessCompPtr.IsValid() && !isSessionAuthorized && serverProductId.isEmpty() && foreignProductId.isEmpty()
-						&& !tenantId.isEmpty() && !productId.isEmpty() && tenantData.isRead){
-				bool areDelegationsRead = false;
-				const QByteArrayList delegatedPermissions = m_delegatedAccessCompPtr->GetDelegatedPermissions(resolvedUserId, tenantId, productId, &areDelegationsRead);
-				if (areDelegationsRead){
-					grantedPermissions += imtgql::CollectTenantScopedPermissions(*gqlContextPtr, delegatedPermissions);
+		istd::IChangeableUniquePtr grantedUserPtr = grantedPermissions.isEmpty() ? istd::IChangeableUniquePtr() : userInfoPtr->CloneMe();
+		imtauth::IUserInfo* grantedUserInfoPtr = dynamic_cast<imtauth::IUserInfo*>(grantedUserPtr.GetPtr());
+		if (grantedUserInfoPtr != nullptr){
+			QByteArrayList localPermissions = grantedUserInfoPtr->GetLocalPermissions(productId);
+			for (const QByteArray& permission : std::as_const(grantedPermissions)){
+				if (!localPermissions.contains(permission)){
+					localPermissions.append(permission);
 				}
 			}
+			grantedUserInfoPtr->SetLocalPermissions(productId, localPermissions);
+			userInfoPtr = grantedUserInfoPtr;
+		}
 
-			istd::IChangeableUniquePtr grantedUserPtr = grantedPermissions.isEmpty() ? istd::IChangeableUniquePtr() : userInfoPtr->CloneMe();
-			imtauth::IUserInfo* grantedUserInfoPtr = dynamic_cast<imtauth::IUserInfo*>(grantedUserPtr.GetPtr());
-			if (grantedUserInfoPtr != nullptr){
-				imtauth::IUserInfo::FeatureIds localPermissions = grantedUserInfoPtr->GetLocalPermissions(productId);
-				for (const QByteArray& permission : std::as_const(grantedPermissions)){
-					if (!localPermissions.contains(permission)){
-						localPermissions.append(permission);
-					}
-				}
-				grantedUserInfoPtr->SetLocalPermissions(productId, localPermissions);
-
-				gqlContextPtr->SetUserInfo(grantedUserInfoPtr);
-			}
-			else{
-				gqlContextPtr->SetUserInfo(userInfoPtr);
-			}
+		gqlContextPtr->SetUserInfo(userInfoPtr);
+		if (isPat && !imtauthgql::RestrictUserPermissions(*gqlContextPtr, scopes)){
+			imtgql::CGqlRequestContextManager::Clear();
+			SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Unable to restrict personal token permissions."));
+			return nullptr;
 		}
 	}
 
 	// A request through the server of a product holds no more than the token of that server: the handlers check it as usual
 	if (!serverProductId.isEmpty()){
+		const imtauth::IUserInfo* actorPtr = gqlContextPtr->GetUserInfo();
+		if (isPat || !tenantId.isEmpty() || resolvedUserId.isEmpty() ||
+					gqlContextPtr->GetPrincipalKind() != imtgql::IGqlContext::PK_USER ||
+					actorPtr == nullptr || !actorPtr->IsAdmin()){
+			serverScopes.removeAll(imtauth::s_resetUserPasswordPermission);
+		}
 		if (!BindToServerToken(*gqlContextPtr, productId, clientProductId, serverScopes)){
 			imtgql::CGqlRequestContextManager::Clear();
 			SetError(error, imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR, QStringLiteral("Unable to restrict server token permissions."));
@@ -1219,6 +1204,8 @@ void CAuthenticationManagerComp::InvalidateAuthorizationLocked() const
 
 	for (TokenCacheEntry& entry : m_tokenCache){
 		entry.tenantDataResolvedAt = 0;
+		entry.sourceUserResolvedAt = 0;
+		entry.sourceUserPtr.Reset();
 	}
 	m_sessionAuthorizationCache.clear();
 }
@@ -1270,12 +1257,27 @@ void CAuthenticationManagerComp::StoreCachedSessionAuthorization(
 			const QByteArray& token,
 			const imtauth::ISessionAuthorizationProvider::SessionAuthorization& authorization,
 			qint64 jwtExpSecs,
-			qint64 resolutionGeneration) const
+			qint64 resolutionGeneration,
+			bool isRenewal) const
 {
 	QMutexLocker cacheLocker(&m_tokenCacheMutex);
 
 	// Asked before the access or a token changed
 	if (resolutionGeneration != m_tokenChangeGeneration + m_jwtRefusalGeneration){
+		return;
+	}
+
+	if (isRenewal){
+		// Keep the full decision together, including roles and contracts. A renewal
+		// neither creates an HTTP cache entry nor extends its original lifetime.
+		auto cached = m_sessionAuthorizationCache.find(token);
+		if (cached != m_sessionAuthorizationCache.end()){
+			cached->authorization = authorization;
+		}
+		if (m_tokensBeingResolved.contains(token)){
+			// A request started before the renewal must not put its older answer back.
+			++m_jwtRefusalGeneration;
+		}
 		return;
 	}
 
@@ -1931,6 +1933,63 @@ void CAuthenticationManagerComp::StoreCachedTenantData(const QByteArray& token, 
 
 	iter->tenantData = tenantData;
 	iter->tenantDataResolvedAt = QDateTime::currentMSecsSinceEpoch();
+}
+
+
+bool CAuthenticationManagerComp::ReadSourceUser(
+			const QByteArray& token,
+			const QByteArray& userId,
+			bool isRenewal,
+			imtbase::IObjectCollection::DataPtr& userDataPtr,
+			imtgql::IGqlContextCreator::ContextCreationError& error) const
+{
+	// Without its source the user of another organization is all this server could give: refused, not guessed
+	if (!m_sourceUserCollectionCompPtr.IsValid()){
+		SetError(error, CCS_INTERNAL_ERROR, QStringLiteral(
+					"The sessions of organizations need the server token of this server: the authorization server does not authorize them, "
+					"and this server reads no users computed for an organization."));
+		return false;
+	}
+
+	const qint64 ttlMs = m_tenantDataCacheTtlAttrPtr.IsValid() ? (static_cast<qint64>(*m_tenantDataCacheTtlAttrPtr) * 1000) : (10 * 1000);
+
+	// A subscription holds what is read now
+	if (!isRenewal){
+		QMutexLocker cacheLocker(&m_tokenCacheMutex);
+		auto iter = m_tokenCache.constFind(token);
+		if (		iter != m_tokenCache.cend() &&
+					iter->sourceUserResolvedAt != 0 &&
+					iter->sourceUserPtr.IsValid() &&
+					QDateTime::currentMSecsSinceEpoch() - iter->sourceUserResolvedAt <= ttlMs){
+			istd::IChangeableUniquePtr clonePtr = iter->sourceUserPtr->CloneMe();
+			if (clonePtr.IsValid()){
+				userDataPtr.FromUnique(std::move(clonePtr));
+				return true;
+			}
+		}
+	}
+
+	// Read with the context of the request: the authorization server computes the user for its organization and product
+	const qint64 resolutionGeneration = GetAuthorizationGeneration();
+	imtbase::IObjectCollection::DataPtr loadedPtr;
+	if (!m_sourceUserCollectionCompPtr->GetObjectData(userId, loadedPtr) || !loadedPtr.IsValid()){
+		SetError(error, CCS_INTERNAL_ERROR, QStringLiteral("The user could not be read at the authorization server."));
+		return false;
+	}
+
+	istd::IChangeableUniquePtr cachedPtr = loadedPtr->CloneMe();
+	{
+		QMutexLocker cacheLocker(&m_tokenCacheMutex);
+		auto iter = m_tokenCache.find(token);
+		// Read before the access changed, or for a token no longer cached: not kept
+		if (cachedPtr.IsValid() && resolutionGeneration >= m_lastGlobalTokenChangeGeneration && iter != m_tokenCache.end()){
+			iter->sourceUserPtr.FromUnique(std::move(cachedPtr));
+			iter->sourceUserResolvedAt = QDateTime::currentMSecsSinceEpoch();
+		}
+	}
+
+	userDataPtr = loadedPtr;
+	return true;
 }
 
 

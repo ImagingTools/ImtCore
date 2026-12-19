@@ -15,6 +15,7 @@
 #include <imtauthdb/CPersonalAccessTokenDatabaseDelegateComp.h>
 #include <imtauthdb/CProductCatalogDatabaseDelegateComp.h>
 #include <imtauthdb/CExternalIdentityDatabaseDelegateComp.h>
+#include <imtauthdb/CExternalLoginRecordDbDelegateComp.h>
 #include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CTenantMembershipDbDelegateComp.h>
 #include <imtauthdb/CTenantEntityBindingDbDelegateComp.h>
@@ -61,6 +62,7 @@ typedef imtauthdb::CUserActionDatabaseDelegateComp UserActionDatabaseDelegate;
 typedef imtauthdb::CPersonalAccessTokenDatabaseDelegateComp PersonalAccessTokenDatabaseDelegate;
 typedef imtauthdb::CProductCatalogDatabaseDelegateComp ProductCatalogDatabaseDelegate;
 typedef imtauthdb::CExternalIdentityDatabaseDelegateComp ExternalIdentityDatabaseDelegate;
+typedef imtauthdb::CExternalLoginRecordDbDelegateComp ExternalLoginRecordDatabaseDelegate;
 typedef imtauthdb::CTenantDbDelegateComp TenantDatabaseDelegate;
 typedef imtauthdb::CTenantMembershipDbDelegateComp TenantMembershipDatabaseDelegate;
 typedef imtauthdb::CTenantEntityBindingDbDelegateComp TenantEntityBindingDatabaseDelegate;

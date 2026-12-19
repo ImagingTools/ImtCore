@@ -527,6 +527,7 @@ class Codegen {
             let type = this.typeOf(name, file)
             if(type) return (type.kind === 'qml' ? type.file.singleton : type.Class.$singleton) ? 'JQ.singleton(' + this.use(type) + ')' : this.use(type)
             if(this.moduleScripts.has(name)) return 'JQ.si(' + this.moduleScripts.get(name) + ',' + this.documentScope(file, el) + ')'
+            if(name === 'Promise') return 'JQ.Promise'
             if(JS_GLOBALS.has(name)) return null
             // inside a delegate an unknown name is a model role: `text: name`
             depth = 0

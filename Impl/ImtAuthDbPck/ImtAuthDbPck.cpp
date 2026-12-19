@@ -96,6 +96,11 @@ I_EXPORT_COMPONENT(
 			"External Identity Database Delegate OIDC");
 
 I_EXPORT_COMPONENT(
+			ExternalLoginRecordDatabaseDelegate,
+			"Pending external logins and external sessions shared by the instances of a server",
+			"External Login Record Database Delegate OIDC Cluster");
+
+I_EXPORT_COMPONENT(
 			TenantDatabaseDelegate,
 			"Tenant database delegate",
 			"Tenant Database Delegate");

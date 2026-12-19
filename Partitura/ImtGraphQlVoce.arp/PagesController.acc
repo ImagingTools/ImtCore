@@ -337,7 +337,7 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="Name" Type="Text" ExportId="">
+                    <AttributeInfo Id="Name" Type="Text" ExportId="WorkspacePageName">
                         <Data IsEnabled="true" Value="Workspace"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PageId" Type="Id" ExportId="">

@@ -31,6 +31,8 @@ private slots:
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();
 	void testAdmin_ChangesAnotherPasswordWithoutOldPassword();
+	void testForwardedResetRequiresDelegation();
+	void testSignedInUserChangesOnlyOwnPassword();
 
 	// Recovery by the e-mailed code
 	void testRecoveryWithoutSentCode_IsRefused();
@@ -59,6 +61,8 @@ private slots:
 
 	// Limits of the codes of an account
 	void testVerification_CodesPerWindowAreLimited();
+	void testVerification_ForwardingControllersShareTheLimits();
+	void testVerification_ForwardingControllersShareTheWrongCodes();
 	void testRecovery_WrongCodesAreNotResetByANewCode();
 
 	// Sessions after a password change
@@ -69,6 +73,8 @@ private slots:
 	// Self-registration with a confirmed e-mail
 	void testRegistration_CreatesTheUserOnlyWithTheCode();
 	void testRegistration_EmailInUseAnswersLikeAFreeOne();
+	void testRegistration_AnotherWorkerConfirmsWithASharedStore();
+	void testRegistration_WorkersWithoutASharedStoreKeepTheirOwn();
 	void testRegistration_UnknownRegistrationIsRefused();
 
 	// Removal of users

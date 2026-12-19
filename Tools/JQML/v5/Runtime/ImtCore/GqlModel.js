@@ -3,9 +3,11 @@ const { post, session } = require('./GqlSession')
 const { TreeItemModel } = require('./TreeItemModel')
 
 class GqlModel extends TreeItemModel {
-    setGqlQuery(query, headers){
+    setGqlQuery(query, headers, context){
+        this.responseContext = context === undefined ? null : context
         this.state = 'Loading'
         return post(this, query, headers, (status, text) => {
+            this.responseContext = context === undefined ? null : context
             if(status === 401) this.state = 'Unauthorized'
             else if(status === 403) this.state = 'Forbidden'
             else if(this.createFromJson(text)){
@@ -17,7 +19,7 @@ class GqlModel extends TreeItemModel {
         })
     }
 
-    SetGqlQuery(query, headers){ return this.setGqlQuery(query, headers) }
+    SetGqlQuery(query, headers, context){ return this.setGqlQuery(query, headers, context) }
 
     static SetGlobalAccessToken(token){ session.accessToken = String(token || '') }
     static SetRefreshToken(token){ session.refreshToken = String(token || '') }

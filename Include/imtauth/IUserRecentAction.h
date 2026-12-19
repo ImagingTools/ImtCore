@@ -6,6 +6,7 @@
 #include <iser/IObject.h>
 #include <iprm/IParamsSet.h>
 #include <idoc/IDocumentMetaInfo.h>
+#include <imtbase/TenantType.h>
 
 
 namespace imtauth
@@ -30,7 +31,8 @@ public:
 		MIT_TARGET_TYPE_NAME,
 		MIT_ACTION_TYPE_ID,
 		MIT_ACTION_TYPE_NAME,
-		MIT_ACTION_TYPE_DESCRIPTION
+		MIT_ACTION_TYPE_DESCRIPTION,
+		MIT_SCOPE
 	};
 
 	typedef std::function<iser::ISerializableSharedPtr(const QByteArray& actionTypeId)> ActionDataFactoryFunction;
@@ -97,17 +99,27 @@ public:
 		}
 	};
 
+	// Opaque key for the authenticated product and exact data space. Empty means unknown.
+	static QByteArray MakeScope(const QByteArray& productId, imtbase::TenantType type, const QByteArray& id)
+	{
+		if (id.isEmpty()){
+			return {};
+		}
+
+		return productId.toBase64() + ':' + imtbase::TenantTypeToString(type).toUtf8() + ':' + id.toBase64();
+	}
+
 	struct UserInfo
 	{
 		UserInfo(const QByteArray& id = QByteArray(), const QString& name = QString()): id(id), name(name){}
 
 		QByteArray id;
 		QString name;
+		QByteArray scope;
 
 		bool operator == (const UserInfo& other) const
 		{
-			return	(id == other.id) &&
-					(name == other.name);
+			return (id == other.id) && (name == other.name) && (scope == other.scope);
 		}
 
 		bool operator != (const UserInfo& other) const

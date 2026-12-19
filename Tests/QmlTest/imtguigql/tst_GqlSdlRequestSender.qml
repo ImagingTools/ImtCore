@@ -256,6 +256,58 @@ TestCase {
 		GqlTestTransport.reset()
 	}
 
+	Component {
+		id: searchSenderComp
+
+		GqlSdlRequestSender {
+			id: searchSender
+
+			gqlCommandId: "Search"
+
+			// The answers in the order they came: "<request ID>:<text>"
+			property var answers: []
+
+			function onResult(data){
+				let answers = searchSender.answers.slice()
+				answers.push(searchSender.responseRequestId + ":" + data.text + (searchSender.isLatestResponse() ? ":latest" : ""))
+				searchSender.answers = answers
+			}
+		}
+	}
+
+	function searchAnswer(text){
+		return JSON.stringify({"data": {"Search": {"text": text}}})
+	}
+
+	// The first search answers after the second: each answer names its own request, the late one is not the latest
+	function test_answersNameTheirRequests(){
+		let sender = createTemporaryObject(searchSenderComp, testCase)
+		GqlTestTransport.queueResponse("Search", searchAnswer("first"))
+		GqlTestTransport.queueDelay("Search", 300)
+		GqlTestTransport.queueResponse("Search", searchAnswer("second"))
+		let firstId = sender.send()
+		let secondId = sender.send()
+		verify(firstId !== "" && firstId !== secondId)
+
+		tryVerify(function(){ return sender.answers.length === 2 }, 3000)
+		compare(sender.answers[0], secondId + ":second:latest")
+		compare(sender.answers[1], firstId + ":first")
+	}
+
+	// A search drops the answers of the texts typed before the last one
+	function test_outdatedAnswersAreDropped(){
+		let sender = createTemporaryObject(searchSenderComp, testCase, {"dropOutdatedResponses": true})
+		GqlTestTransport.queueResponse("Search", searchAnswer("first"))
+		GqlTestTransport.queueDelay("Search", 300)
+		GqlTestTransport.queueResponse("Search", searchAnswer("second"))
+		sender.send()
+		let secondId = sender.send()
+
+		tryVerify(function(){ return sender.answers.length === 1 }, 3000)
+		wait(500)
+		compare(sender.answers, [secondId + ":second:latest"])
+	}
+
 	function test_concurrentFailures_data(){
 		return [{tag: "server error", status: 500}, {tag: "forbidden", status: 403}]
 	}

@@ -16,6 +16,7 @@
 	<file alias="CreateTenantEntityBindingsTable.sql">Resources/SQL/Postgres/CreateTenantEntityBindingsTable.sql</file>
 	<file alias="CreateDocumentSharesTable.sql">Resources/SQL/Postgres/CreateDocumentSharesTable.sql</file>
 	<file alias="CreateExternalIdentitiesTable.sql">Resources/SQL/Postgres/CreateExternalIdentitiesTable.sql</file>
+	<file alias="CreateExternalLoginRecordsTable.sql">Resources/SQL/Postgres/CreateExternalLoginRecordsTable.sql</file>
 	<file alias="CreateTenantContractsTable.sql">Resources/SQL/Postgres/CreateTenantContractsTable.sql</file>
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/Postgres/CreateContractPartyRecordsTable.sql</file>
 	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/Postgres/CreateContractMemberAcceptancesTable.sql</file>
@@ -43,6 +44,7 @@
 	<file alias="CreateTenantEntityBindingsTable.sql">Resources/SQL/Postgres/CreateTenantEntityBindingsTable.sql</file>
 	<file alias="CreateDocumentSharesTable.sql">Resources/SQL/Postgres/CreateDocumentSharesTable.sql</file>
 	<file alias="CreateExternalIdentitiesTable.sql">Resources/SQL/Postgres/CreateExternalIdentitiesTable.sql</file>
+	<file alias="CreateExternalLoginRecordsTable.sql">Resources/SQL/Postgres/CreateExternalLoginRecordsTable.sql</file>
 	<file alias="CreateTenantContractsTable.sql">Resources/SQL/Postgres/CreateTenantContractsTable.sql</file>
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/Postgres/CreateContractPartyRecordsTable.sql</file>
 	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/Postgres/CreateContractMemberAcceptancesTable.sql</file>
@@ -71,6 +73,7 @@
 	<file alias="CreateTenantEntityBindingsTable.sql">Resources/SQL/SQLite/CreateTenantEntityBindingsTable.sql</file>
 	<file alias="CreateDocumentSharesTable.sql">Resources/SQL/SQLite/CreateDocumentSharesTable.sql</file>
 	<file alias="CreateExternalIdentitiesTable.sql">Resources/SQL/SQLite/CreateExternalIdentitiesTable.sql</file>
+	<file alias="CreateExternalLoginRecordsTable.sql">Resources/SQL/SQLite/CreateExternalLoginRecordsTable.sql</file>
 	<file alias="CreateTenantContractsTable.sql">Resources/SQL/SQLite/CreateTenantContractsTable.sql</file>
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/SQLite/CreateContractPartyRecordsTable.sql</file>
 	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/SQLite/CreateContractMemberAcceptancesTable.sql</file>

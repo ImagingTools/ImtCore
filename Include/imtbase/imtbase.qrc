@@ -2,5 +2,6 @@
     <qresource prefix="/imtbase/LogMigrations">
         <file alias="migration_0.sql">Resources/LogMigrations/migration_0.sql</file>
         <file alias="migration_1.sql">Resources/LogMigrations/migration_1.sql</file>
+        <file alias="migration_2.sql">Resources/LogMigrations/migration_2.sql</file>
     </qresource>
 </RCC>

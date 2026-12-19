@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtbase/COperationContext.h>
+#include <imtbase/UpdateRevisionBase.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtdoc/imtdoc.h>
@@ -878,6 +879,12 @@ void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
 	const QByteArray objectId = GetCollectionObjectId(workspaceId, documentId);
 	const QByteArray operationTypeId = objectId.isEmpty() ? QByteArrayLiteral("Create") : QByteArrayLiteral("Update");
 
+	// Read before the changes are generated: the collection refuses the update as a conflict if the object is changed
+	// before it is stored, so the changes always describe the revision that the update replaces.
+	if (!objectId.isEmpty()){
+		imtbase::SetUpdateRevisionBase(m_documentChangeGeneratorCompPtr.GetPtr(), objectId, operationContext);
+	}
+
 	QString errorMessage;
 	if (!m_documentChangeGeneratorCompPtr->GenerateDocumentChanges(
 				operationTypeId, objectId, documentDataPtr, *changesCollectionPtr, errorMessage, nullptr)){
@@ -930,6 +937,11 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 		if (userInfoPtr != nullptr){
 			userInfo.id = userInfoPtr->GetObjectUuid();
 			userInfo.name = userInfoPtr->GetName();
+			if (gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER){
+				imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+				const QByteArray tenantId = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+				userInfo.scope = imtauth::IUserRecentAction::MakeScope(gqlContextPtr->GetProductId(), tenantType, tenantId);
+			}
 		}
 	}
 

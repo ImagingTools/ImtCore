@@ -37,6 +37,13 @@ public:
 	template<typename GqlRequest>
 	static QByteArray GetCancelSessionId(const GqlRequest& request);
 
+	/**
+		Take the organization or the personal space of the request: the imported documents are created in it.
+	*/
+	static void FillRequestSpace(
+		const ::imtgql::CGqlRequest& gqlRequest,
+		imtservergql::ICollectionImportController::SessionInfo& sessionInfo);
+
 protected:
 	// reimplemented (sdl::V1_0::imtbase::CCollectionImportGqlHandlerCompBase)
 	virtual collectionImport::CSessionStatus OnBeginCollectionImportSession(

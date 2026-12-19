@@ -103,6 +103,30 @@ QtObject {
 		return true;
 	}
 
+	function isEqualMatrix3x3(matrixArg, externMatrix){
+		if(!matrixArg || !externMatrix){
+			return false;
+		}
+
+		for(let i = 0; i < 3; i++){
+			for(let j = 0; j < 3; j++){
+				if(matrixArg[i][j] !== externMatrix[i][j]){
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
+	function copyMatrix3x3(matrixArg){
+		return [
+				[matrixArg[0][0], matrixArg[0][1], matrixArg[0][2]],
+				[matrixArg[1][0], matrixArg[1][1], matrixArg[1][2]],
+				[matrixArg[2][0], matrixArg[2][1], matrixArg[2][2]]
+			];
+	}
+
 	function getInvertedMatrix3x3(matrixArg){
 		let determinant = getDeterminant3x3(matrixArg);
 

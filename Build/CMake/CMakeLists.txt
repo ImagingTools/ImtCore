@@ -255,6 +255,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 	if(USE_QTDB)
 		add_subdirectory("${INCLUDE_DIR}/imtauthdb/CMake"	"${AUX_INCLUDE_DIR}/imtauthdb")
+		add_subdirectory("${INCLUDE_DIR}/imtassistdb/CMake"	"${AUX_INCLUDE_DIR}/imtassistdb")
 		add_subdirectory("${INCLUDE_DIR}/imtchat/CMake"		"${AUX_INCLUDE_DIR}/imtchat")
 		add_subdirectory("${INCLUDE_DIR}/imtchatdb/CMake"	"${AUX_INCLUDE_DIR}/imtchatdb")
 		add_subdirectory("${INCLUDE_DIR}/imtcom/CMake"		"${AUX_INCLUDE_DIR}/imtcom")
@@ -268,6 +269,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtgql/CMake"		"${AUX_INCLUDE_DIR}/imtgql")
 		add_subdirectory("${INCLUDE_DIR}/imthypedb/CMake"	"${AUX_INCLUDE_DIR}/imthypedb")
 		add_subdirectory("${INCLUDE_DIR}/imtrest/CMake"		"${AUX_INCLUDE_DIR}/imtrest")
+		add_subdirectory("${INCLUDE_DIR}/imtassist/CMake"		"${AUX_INCLUDE_DIR}/imtassist")
 
 		add_subdirectory("${INCLUDE_DIR}/imtauthgql/CMake" "${AUX_INCLUDE_DIR}/imtauthgql")
 		add_dependencies(imtauthgql imtauthsdl imtlicsdl)
@@ -316,9 +318,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 	#-------- Qml --------
 	if(USE_QTQML)
-		# TODO return it when new wrappers will be finished
-		# add_subdirectory("${INCLUDE_DIR}/imtqml2d/CMake" "${AUX_INCLUDE_DIR}/imtqml2d")
-
 		if(USE_QTDB)
 			add_subdirectory("${INCLUDE_DIR}/imtauthgui/CMake" "${AUX_INCLUDE_DIR}/imtauthgui")
 			add_dependencies(imtauthgui DesignTokenCreator)
@@ -326,6 +325,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${INCLUDE_DIR}/imtchatgql/CMake" "${AUX_INCLUDE_DIR}/imtchatgql")
 		add_dependencies(imtchatgql imtchatsdl)
+
+		if(USE_QTDB)
+			add_subdirectory("${INCLUDE_DIR}/imtassistgql/CMake" "${AUX_INCLUDE_DIR}/imtassistgql")
+			add_dependencies(imtassistgql imtassist imtbasesdl)
+		endif()
 
 		if(USE_QTDB)
 			add_subdirectory("${INCLUDE_DIR}/imtdeskgql/CMake" "${AUX_INCLUDE_DIR}/imtdeskgql")
@@ -336,6 +340,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${INCLUDE_DIR}/imtnotifygql/CMake" "${AUX_INCLUDE_DIR}/imtnotifygql")
 			add_dependencies(imtnotifygql imtnotifysdl)
+
+			add_subdirectory("${INCLUDE_DIR}/imt2dgql/CMake" "${AUX_INCLUDE_DIR}/imt2dgql")
+			add_dependencies(imt2dgql imt2d imt2dsdl)
 		endif()
 
 		add_subdirectory("${INCLUDE_DIR}/imtqml/CMake" "${AUX_INCLUDE_DIR}/imtqml")
@@ -346,6 +353,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		# QML libraries
 		add_subdirectory("${QML_DIR}/imtauthgui/CMake"		"${AUX_INCLUDE_DIR}/imtauthguiqml")
 		add_subdirectory("${QML_DIR}/imtchatgui/CMake"		"${AUX_INCLUDE_DIR}/imtchatguiqml")
+		add_subdirectory("${QML_DIR}/imtassistgui/CMake"	"${AUX_INCLUDE_DIR}/imtassistguiqml")
 		add_subdirectory("${QML_DIR}/imtcolgui/CMake"		"${AUX_INCLUDE_DIR}/imtcolguiqml")
 		add_subdirectory("${QML_DIR}/imtcontrols/CMake"		"${AUX_INCLUDE_DIR}/imtcontrolsqml")
 		add_subdirectory("${QML_DIR}/imtdeskgui/CMake"		"${AUX_INCLUDE_DIR}/imtdeskguiqml")
@@ -456,6 +464,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${IMPL_DIR}/ImtChatPck/CMake" "${AUX_INCLUDE_DIR}/ImtChatPck")
 			add_dependencies(ImtChatPck imtbase imtchat)
+
+			add_subdirectory("${IMPL_DIR}/ImtAssistPck/CMake" "${AUX_INCLUDE_DIR}/ImtAssistPck")
+			add_dependencies(ImtAssistPck imtassist imtrest)
 
 			add_subdirectory("${IMPL_DIR}/ImtDatabasePck/CMake" "${AUX_INCLUDE_DIR}/ImtDatabasePck")
 			add_dependencies(ImtDatabasePck imtbase imtauth imtaccount imtcol imtdb)
@@ -571,6 +582,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${IMPL_DIR}/ImtChatGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtChatGqlPck")
 			add_dependencies(ImtChatGqlPck imtchat imtchatsdl imtchatgql)
 
+			add_subdirectory("${IMPL_DIR}/ImtAssistGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtAssistGqlPck")
+			add_dependencies(ImtAssistGqlPck imtassist imtassistdb imtassistgql)
+
+			add_subdirectory("${IMPL_DIR}/Imt2dGqlPck/CMake" "${AUX_INCLUDE_DIR}/Imt2dGqlPck")
+			add_dependencies(Imt2dGqlPck imt2d imt2dsdl imtservergql imt2dgql)
+
 			add_subdirectory("${IMPL_DIR}/ImtDeskGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtDeskGqlPck")
 			add_dependencies(ImtDeskGqlPck imtdb imtdesk imtdesksdl imtservergql imtdoc imtdeskgql)
 
@@ -673,10 +690,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_dependencies(PersonalAccessTokenTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
 
 		add_subdirectory("${TESTS_DIR}/OAuthTest/CMake" "${AUX_INCLUDE_DIR}/OAuthTest")
-		add_dependencies(OAuthTest imtbase imtauth)
+		add_dependencies(OAuthTest imtbase imtauth imtcrypt)
 
 		add_subdirectory("${TESTS_DIR}/ExternalLoginTest/CMake" "${AUX_INCLUDE_DIR}/ExternalLoginTest")
-		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
+		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount imtcrypt ImtCorePck ImtAuthPck)
 
 		add_subdirectory("${TESTS_DIR}/DocumentShareTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareTest")
 		add_dependencies(DocumentShareTest imtbase imtauth imtaccount)
@@ -708,8 +725,14 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/SqlLogRedactionTest/CMake" "${AUX_INCLUDE_DIR}/SqlLogRedactionTest")
 		add_dependencies(SqlLogRedactionTest imtbase imtdb)
 
+		add_subdirectory("${TESTS_DIR}/LogCleanupTest/CMake" "${AUX_INCLUDE_DIR}/LogCleanupTest")
+		add_dependencies(LogCleanupTest imtbase imtdb)
+
 		add_subdirectory("${TESTS_DIR}/MfaTest/CMake" "${AUX_INCLUDE_DIR}/MfaTest")
 		add_dependencies(MfaTest imtbase imtauth imtcrypt)
+
+		add_subdirectory("${TESTS_DIR}/JsonWebSignatureTest/CMake" "${AUX_INCLUDE_DIR}/JsonWebSignatureTest")
+		add_dependencies(JsonWebSignatureTest imtbase imtcrypt)
 
 		add_subdirectory("${TESTS_DIR}/RateLimitTest/CMake" "${AUX_INCLUDE_DIR}/RateLimitTest")
 		add_dependencies(RateLimitTest imtbase imtrest)
@@ -722,6 +745,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${TESTS_DIR}/IdentifierManagementTest/CMake" "${AUX_INCLUDE_DIR}/IdentifierManagementTest")
 		add_dependencies(IdentifierManagementTest imtbase imtauth)
+
+		if(USE_QTDB AND USE_QTQML)
+			add_subdirectory("${TESTS_DIR}/AssistantTest/CMake" "${AUX_INCLUDE_DIR}/AssistantTest")
+			add_dependencies(AssistantTest imtassist imtassistgql imtrest imtcrypt)
+		endif()
 
 		add_subdirectory("${TESTS_DIR}/UserAccountStateTest/CMake" "${AUX_INCLUDE_DIR}/UserAccountStateTest")
 		add_dependencies(UserAccountStateTest imtbase imtauth)
@@ -751,7 +779,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${TESTS_DIR}/QmlTest/CMake" "${AUX_INCLUDE_DIR}/QmlTest")
 			add_dependencies(ImtCoreQmlTest
 				imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imttagsdl imtnotifysdl
-				imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml
+				imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml imtassistguiqml
 				imtstyle imtqml imtgql
 			)
 			imt_chain_windeploy_target(ImtCoreQmlTest)

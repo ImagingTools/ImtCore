@@ -18,6 +18,7 @@
 #include <imtbase/IMetaInfoCreator.h>
 #include <imtbase/IDocumentChangeGenerator.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/TModelUpdateBinder.h>
 #include <imtdb/IDatabaseEngine.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
@@ -34,7 +35,8 @@ namespace imtdb
 class CSqlDatabaseObjectCollectionComp:
 			public QObject,
 			public ilog::CLoggerComponentBase,
-			virtual public imtdb::ISqlDatabaseObjectCollection
+			virtual public imtdb::ISqlDatabaseObjectCollection,
+			virtual public imtbase::IRevisionStateProvider
 {
 	Q_OBJECT
 public:
@@ -45,6 +47,7 @@ public:
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
 		I_REGISTER_INTERFACE(imtbase::IObjectCollectionInfo);
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
+		I_REGISTER_INTERFACE(imtbase::IRevisionStateProvider);
 		I_ASSIGN(m_objectCollectionFactoryCompPtr, "ObjectCollectionFactory", "Factory used for object collection creation", false, "ObjectCollectionFactory");
 		I_ASSIGN(m_dbEngineCompPtr, "DatabaseEngine", "Database engine used for low level SQL quering", true, "DatabaseEngine");
 		I_ASSIGN(m_objectDelegateCompPtr, "ObjectDelegate", "Database object delegate used for creation of C++ objects from the SQL record", true, "ObjectDelegate");
@@ -103,6 +106,12 @@ public:
 				int count = -1,
 				const iprm::IParamsSet* selectionParamsPtr = nullptr) const override;
 
+	// reimplemented (imtbase::IRevisionStateProvider)
+	/**
+		Revisions of the object as the object delegate reads them (ISqlDatabaseObjectDelegate::GetRevisionState()).
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const override;
+
 	// reimplemented (IObjectCollectionInfo)
 	virtual const iprm::IOptionsList* GetObjectTypesInfo() const override;
 	virtual Id GetObjectTypeId(const QByteArray& objectId) const override;
@@ -153,6 +162,20 @@ private:
 	*/
 	void ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const;
 	/**
+		A write of an operation with a document action whose statements (\c query, created by the delegate) add no entry to
+		the document action journal, e.g. of a table without revisions: an entry of the kind EO_UNRECORDED is put in front of
+		the statements, so the document action is not rolled back incompletely. The entry is written in the transaction of
+		the write: if it cannot be written, the write fails as well.
+		\return Statement of the entry, to be executed before \c query in its transaction; empty if none is needed.
+	*/
+	QByteArray CreateUnrecordedWriteMarker(const imtbase::IOperationContext* operationContextPtr, const QByteArray& query) const;
+
+	/**
+		Executes \c leadingQuery (statements without bound values) and then \c sqlQuery with \c bindValues in one transaction.
+	*/
+	bool ExecuteBoundTransaction(const QByteArray& leadingQuery, const QByteArray& sqlQuery, const QVariantMap& bindValues) const;
+
+	/**
 		Tells whether a selection with \a selectionParamsPtr is made. A selection with the parameter of a set operation
 		IDocumentCollectionFilter::SET_OPERATION_PARAM_ID takes the objects that the operation takes, so it is made only if the
 		delegate makes the operation of the state that the parameter gives. A delegate that selects without the parameter
@@ -161,12 +184,24 @@ private:
 	bool IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const;
 
 	/**
+		Sets the status OS_CONFLICT after a failed write of the object if \a operationContextPtr gave the revisions the write
+		was prepared against (imtbase::IUpdateRevisionBase) and the object no longer has them.
+	*/
+	void ReportRevisionConflict(const QByteArray& objectId, const imtbase::IOperationContext* operationContextPtr) const;
+
+	/**
+		Tells whether PrepareOperationContext() generates the changes for \a operationContextPtr.
+	*/
+	bool IsChangeGenerationNeeded(const imtbase::IOperationContext* operationContextPtr) const;
+
+	/**
 		Operation context with the changes of an object, used when the object is written.
 
 		If a change generator is set and \a operationContextPtr contains no changes, the changes are generated into
 		\a generatedContext, which takes over owner, tenant and description of \a operationContextPtr; the function
 		returns \a generatedContext then. Otherwise it returns \a operationContextPtr.
-		Must be called before the object is written, the generator reads the stored version of the object.
+		Must be called before the object is written, the generator reads the stored version of the object. For an update,
+		the caller sets the revision base of \a generatedContext before, see SetObjectData().
 	*/
 	const imtbase::IOperationContext* PrepareOperationContext(
 				const QByteArray& operationTypeId,
