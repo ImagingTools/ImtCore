@@ -2371,6 +2371,7 @@ public:
 	virtual bool GetUnansweredUserIds(
 				const QByteArray& contractId,
 				bool isAcceptanceRequired,
+				bool isAsked,
 				const QByteArray& afterUserId,
 				int count,
 				QByteArrayList& userIds) const override
@@ -2380,7 +2381,7 @@ public:
 		const QMap<QByteArray, int> entries = audiences.value(contractId);
 		for (auto iter = entries.constBegin(); iter != entries.constEnd() && userIds.size() < count; ++iter){
 			const bool isRequired = iter.value() < 0 ? isAcceptanceRequired : iter.value() > 0;
-			if (iter.key() > afterId && isRequired && !answeredKeys.contains(contractId + '.' + iter.key())){
+			if (iter.key() > afterId && isRequired == isAsked && !answeredKeys.contains(contractId + '.' + iter.key())){
 				userIds.append(iter.key());
 			}
 		}
@@ -4766,6 +4767,12 @@ void COrganizationLookupTest::testNotifications_TheListReceivesTheOffers()
 	request.acceptanceRequired = 1;
 	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
 	QCOMPARE(sender->TakeRecipients(imtauthgql::TenantNotification::s_contractTermsOffered), QByteArrayList({"u4"}));
+	// An entry that needs no acceptance is told in its personal inbox that the contract binds it
+	QCOMPARE(sender->TakeRecipients(imtauthgql::TenantNotification::s_contractAudienceIncluded), QByteArrayList({"u3"}));
+	QCOMPARE(sender->subjectTypes.value(imtauthgql::TenantNotification::s_contractAudienceIncluded), QByteArray("UserContract"));
+	QCOMPARE(sender->tenantIds.value(imtauthgql::TenantNotification::s_contractAudienceIncluded), QByteArray());
+	QCOMPARE(sender->groupKeys.value(imtauthgql::TenantNotification::s_contractAudienceIncluded), QByteArray("included:") + automaticId);
+	QVERIFY(sender->withdrawn.contains(qMakePair(QByteArray("|included:") + automaticId, QByteArrayList({"u3"}))));
 
 	// A user taken out of the list loses its offer when the offers are checked again; the others keep theirs
 	request.contractId = requiredId;
@@ -4815,6 +4822,9 @@ void COrganizationLookupTest::testNotifications_TheListLearnsTheNoticeAndItsRevo
 	imtauth::ContractAudienceChange change;
 	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
 	QVERIFY2(fixture.Conclude(actor, contractId, error), qPrintable(error));
+	// The users it binds without an answer learn at its conclusion that they are in it
+	QCOMPARE(Sorted(sender->TakeRecipients(tn::s_contractAudienceIncluded)), QByteArrayList({"u1", "u2"}));
+	QVERIFY(sender->TakeRecipients(tn::s_contractTermsOffered).isEmpty());
 
 	// The users of the list learn when the contract ends, in their personal inbox, under the key of the notice
 	QVERIFY2(fixture.manager->GiveNotice(actor, contractId, QStringLiteral("Reason"), false, error), qPrintable(error));

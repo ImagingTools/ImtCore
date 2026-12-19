@@ -669,6 +669,7 @@ bool CContractAudienceComp::FilterAudience(const QByteArray& contractId, const Q
 bool CContractAudienceComp::GetUnansweredUserIds(
 			const QByteArray& contractId,
 			bool isAcceptanceRequired,
+			bool isAsked,
 			const QByteArray& afterUserId,
 			int count,
 			QByteArrayList& userIds) const
@@ -686,7 +687,7 @@ bool CContractAudienceComp::GetUnansweredUserIds(
 							R"(SELECT a."UserId" FROM %1 a )"
 							R"(JOIN %2 u ON u."DocumentId" = %3 AND u."State" = 'Active' )"
 							R"(WHERE a."ContractId" = %4 AND a."RemovedAt" IS NULL AND a."UserId" > %5 )"
-							R"(AND COALESCE(a."AcceptanceRequired", %8) <> 0 )"
+							R"(AND COALESCE(a."AcceptanceRequired", %8) %9 0 )"
 							R"(AND NOT EXISTS (SELECT 1 FROM %6 acc WHERE acc."Id" = a."ContractId" || '.' || a."UserId") )"
 							R"(ORDER BY a."UserId" LIMIT %7)")
 							.arg(
@@ -697,7 +698,8 @@ bool CContractAudienceComp::GetUnansweredUserIds(
 										imtdb::SqlLiteral(QString::fromUtf8(afterId)),
 										Table(*m_acceptancesTableNameAttrPtr),
 										QString::number(count),
-										QString::number(isAcceptanceRequired ? 1 : 0)).toUtf8(),
+										QString::number(isAcceptanceRequired ? 1 : 0),
+										isAsked ? QStringLiteral("<>") : QStringLiteral("=")).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){

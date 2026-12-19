@@ -93,6 +93,8 @@ static const inline QString s_contractTermsAnswered = QStringLiteral("ContractTe
 static const inline QString s_contractAudienceChanged = QStringLiteral("ContractAudienceChanged");
 // Users were taken out of the list of an internal contract: s_userIds, one portion of them
 static const inline QString s_contractAudienceRemoved = QStringLiteral("ContractAudienceRemoved");
+// Users of the list are bound by a contract in force without an answer: s_userIds, one portion of them
+static const inline QString s_contractAudienceIncluded = QStringLiteral("ContractAudienceIncluded");
 // The answer of a user: accepted, else refused
 static const inline QString s_isAccepted = QStringLiteral("isAccepted");
 // The users an event is for, a list of ids

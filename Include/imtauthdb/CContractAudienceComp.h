@@ -67,6 +67,7 @@ public:
 	virtual bool GetUnansweredUserIds(
 				const QByteArray& contractId,
 				bool isAcceptanceRequired,
+				bool isAsked,
 				const QByteArray& afterUserId,
 				int count,
 				QByteArrayList& userIds) const override;

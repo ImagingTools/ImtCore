@@ -73,6 +73,7 @@ static const inline QByteArray s_myContractProposalTypeId = QByteArrayLiteral("M
 static const inline QByteArray s_contractTermsAccepted = QByteArrayLiteral("imtauth.ContractTermsAccepted");
 static const inline QByteArray s_contractTermsRefused = QByteArrayLiteral("imtauth.ContractTermsRefused");
 static const inline QByteArray s_contractAudienceRemoved = QByteArrayLiteral("imtauth.ContractAudienceRemoved");
+static const inline QByteArray s_contractAudienceIncluded = QByteArrayLiteral("imtauth.ContractAudienceIncluded");
 static const inline QByteArray s_userContractEnded = QByteArrayLiteral("imtauth.UserContractEnded");
 static const inline QByteArray s_userContractNoticeGiven = QByteArrayLiteral("imtauth.UserContractNoticeGiven");
 // The labels and icons of these types are in UserConnectionNotificationTypes.acc

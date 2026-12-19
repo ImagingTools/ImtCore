@@ -199,14 +199,16 @@ public:
 	virtual bool FilterAudience(const QByteArray& contractId, const QByteArrayList& userIds, QByteArrayList& audienceUserIds) const = 0;
 
 	/**
-		A page of the users the contract addresses who must answer it and did not, by ID after \c afterUserId: the offers
-		are sent a page at a time.
+		A page of the users the contract addresses who did not answer it, by ID after \c afterUserId: the offers are sent
+		a page at a time.
 		\param isAcceptanceRequired	Whether the contract needs the personal acceptance: an entry that sets its own need
 									(ContractAudienceEntry::acceptanceRequired) follows it instead.
+		\param isAsked				The users who must answer it; else the ones it binds without an answer.
 	*/
 	virtual bool GetUnansweredUserIds(
 				const QByteArray& contractId,
 				bool isAcceptanceRequired,
+				bool isAsked,
 				const QByteArray& afterUserId,
 				int count,
 				QByteArrayList& userIds) const = 0;

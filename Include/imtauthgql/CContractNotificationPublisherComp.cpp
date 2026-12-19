@@ -173,7 +173,7 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 		}
 
 		if (type == imtauth::TenantEvent::s_contractTermsOffered || type == imtauth::TenantEvent::s_contractTermsAnswered
-					|| type == imtauth::TenantEvent::s_contractAudienceRemoved){
+					|| type == imtauth::TenantEvent::s_contractAudienceRemoved || type == imtauth::TenantEvent::s_contractAudienceIncluded){
 			PendingMemberEvent pending{event, TenantNotification::RequestUserLink(m_userCollectionCompPtr.GetPtr())};
 			if (!NotifyMembers(pending)){
 				QMutexLocker locker(&m_pendingMutex);
@@ -630,20 +630,21 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 	const QByteArray contractId = contract.GetContractId();
 	const QByteArray tenantId = contract.GetInitiatorTenantId();
 	const bool isRemoved = type == imtauth::TenantEvent::s_contractAudienceRemoved;
+	const bool isIncluded = type == imtauth::TenantEvent::s_contractAudienceIncluded;
 	const bool isNotice = type == imtauth::TenantEvent::s_contractNoticeGiven;
 	const bool isNoticeRevoked = type == imtauth::TenantEvent::s_contractNoticeRevoked;
-	if (!isRemoved && !isNotice && !isNoticeRevoked && type != imtauth::TenantEvent::s_contractWithdrawn){
+	if (!isRemoved && !isIncluded && !isNotice && !isNoticeRevoked && type != imtauth::TenantEvent::s_contractWithdrawn){
 		return true;
 	}
 
-	// Only the users who were asked: the list of a draft was never told
+	// Only the users who were asked or bound: the list of a draft was never told
 	const auto state = imtauth::ComputeContractState(contract, QDateTime::currentDateTimeUtc()).state;
-	if (isRemoved && state != imtauth::CS_SIGNED && state != imtauth::CS_ACTIVE){
+	if ((isRemoved || isIncluded) && state != imtauth::CS_SIGNED && state != imtauth::CS_ACTIVE){
 		return true;
 	}
 
 	// The users of an ending contract are read once: every listed user but the ones who refused it
-	if (!isRemoved && !event.contains(imtauth::TenantEvent::s_userIds)){
+	if (!isRemoved && !isIncluded && !event.contains(imtauth::TenantEvent::s_userIds)){
 		constexpr int s_pageSize = imtauth::IContractAudience::s_maxListedUsers;
 		QStringList userIds;
 		imtauth::ContractAudienceListRequest request;
@@ -682,8 +683,8 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 	// A personal notification names no organization to switch to
 	imtnotify::NotificationArguments arguments;
 	arguments.append(imtnotify::NotificationArgument::Object(QByteArrayLiteral("partner"), tn::TenantLink(tenantId, FindTenantName(tenantId))));
-	QByteArray typeId = isRemoved ? tn::s_contractAudienceRemoved : tn::s_userContractEnded;
-	istd::IInformationProvider::InformationCategory severity = istd::IInformationProvider::IC_WARNING;
+	QByteArray typeId = isRemoved ? tn::s_contractAudienceRemoved : (isIncluded ? tn::s_contractAudienceIncluded : tn::s_userContractEnded);
+	istd::IInformationProvider::InformationCategory severity = isIncluded ? istd::IInformationProvider::IC_INFO : istd::IInformationProvider::IC_WARNING;
 	// The notice is told under the key of the notice of the organization: its revocation takes it back
 	const QByteArray noticeKey = ContractNotificationPlan::GetNoticeGroupKey(contractId, tenantId);
 	QByteArray groupKey;
@@ -700,6 +701,10 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 		typeId = tn::s_contractNoticeRevoked;
 		severity = istd::IInformationProvider::IC_INFO;
 	}
+	else if (isIncluded){
+		// A user told again that a contract binds it keeps one notification of it
+		groupKey = QByteArrayLiteral("included:") + contractId;
+	}
 
 	QStringList recipients = event.value(imtauth::TenantEvent::s_userIds).toStringList();
 	const bool complete = RetryGroupContractOfferRecipientPortions(recipients, s_offersPerDelivery, [&](QSet<QByteArray>& userIds){
@@ -708,16 +713,22 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 			recipientIds.append(recipient.toUtf8());
 		}
 
-		if (!isRemoved){
+		if (!isRemoved && !isIncluded){
 			userIds = QSet<QByteArray>(recipientIds.cbegin(), recipientIds.cend());
 
 			return true;
 		}
 
-		// A user listed again meanwhile is not told
+		// A user listed again meanwhile is not told that it was removed, nor one removed meanwhile that it is bound
 		QByteArrayList listedIds;
 		if (!m_contractAudienceCompPtr->FilterAudience(contractId, recipientIds, listedIds)){
 			return false;
+		}
+
+		if (isIncluded){
+			userIds = QSet<QByteArray>(listedIds.cbegin(), listedIds.cend());
+
+			return true;
 		}
 
 		userIds = QSet<QByteArray>(recipientIds.cbegin(), recipientIds.cend());
@@ -727,12 +738,12 @@ bool CContractNotificationPublisherComp::NotifyAudience(PendingMemberEvent& pend
 
 		return true;
 	}, [&](const QByteArrayList& portion){
-		// The users no longer read that the contract ends
-		if (isNoticeRevoked){
+		// The users no longer read that the contract ends; a former notification that it binds them is replaced
+		if (isNoticeRevoked || isIncluded){
 			imtnotify::INotificationSender::Audience audience;
 			audience.productId = contract.GetProductId();
 			audience.userIds = portion;
-			if (!m_notificationSenderCompPtr->Withdraw(audience, noticeKey)){
+			if (!m_notificationSenderCompPtr->Withdraw(audience, isIncluded ? groupKey : noticeKey)){
 				return false;
 			}
 		}
@@ -861,7 +872,7 @@ bool CContractNotificationPublisherComp::AppendUnansweredAudience(const imtauth:
 	QByteArray afterUserId;
 	for (;;){
 		QByteArrayList pageIds;
-		if (!m_contractAudienceCompPtr->GetUnansweredUserIds(contract.GetContractId(), contract.IsPersonalAcceptanceRequired(), afterUserId, s_pageSize, pageIds)){
+		if (!m_contractAudienceCompPtr->GetUnansweredUserIds(contract.GetContractId(), contract.IsPersonalAcceptanceRequired(), true, afterUserId, s_pageSize, pageIds)){
 			return false;
 		}
 

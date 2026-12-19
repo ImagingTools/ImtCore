@@ -6241,6 +6241,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Borttagen från ett avtal</translation>
     </message>
     <message>
+        <source>Included in a contract</source>
+        <translation>Tillagd i ett avtal</translation>
+    </message>
+    <message>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+52"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+34"/>

@@ -2407,22 +2407,27 @@ void CContractSqlTest::testContractAudience_PagesCountsAndAnswers()
 
 	// The ones who did not answer, a page at a time by the ID
 	QByteArrayList userIds;
-	QVERIFY(audience->GetUnansweredUserIds("c1", true, QByteArray(), 2, userIds));
+	QVERIFY(audience->GetUnansweredUserIds("c1", true, true, QByteArray(), 2, userIds));
 	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("1"), QStringLiteral("2")}));
-	QVERIFY(audience->GetUnansweredUserIds("c1", true, userIds.last(), 2, userIds));
+	QVERIFY(audience->GetUnansweredUserIds("c1", true, true, userIds.last(), 2, userIds));
 	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("13")}));
-	QVERIFY(audience->GetUnansweredUserIds("c1", true, userIds.last(), 2, userIds));
+	QVERIFY(audience->GetUnansweredUserIds("c1", true, true, userIds.last(), 2, userIds));
 	QVERIFY(userIds.isEmpty());
 
 	// An entry that sets its own need of the acceptance overrides the contract
-	QVERIFY(audience->GetUnansweredUserIds("c1", false, QByteArray(), 10, userIds));
+	QVERIFY(audience->GetUnansweredUserIds("c1", false, true, QByteArray(), 10, userIds));
 	QVERIFY(userIds.isEmpty());
 	QVERIFY(Exec(QStringLiteral(R"(UPDATE "ContractAudience" SET "AcceptanceRequired" = 1 WHERE "UserId" = '%1')").arg(QString::fromUtf8(UserId(1)))));
 	QVERIFY(Exec(QStringLiteral(R"(UPDATE "ContractAudience" SET "AcceptanceRequired" = 0 WHERE "UserId" = '%1')").arg(QString::fromUtf8(UserId(2)))));
-	QVERIFY(audience->GetUnansweredUserIds("c1", false, QByteArray(), 10, userIds));
+	QVERIFY(audience->GetUnansweredUserIds("c1", false, true, QByteArray(), 10, userIds));
 	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("1")}));
-	QVERIFY(audience->GetUnansweredUserIds("c1", true, QByteArray(), 10, userIds));
+	QVERIFY(audience->GetUnansweredUserIds("c1", true, true, QByteArray(), 10, userIds));
 	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("1"), QStringLiteral("13")}));
+	// The ones it binds without an answer are told they are included
+	QVERIFY(audience->GetUnansweredUserIds("c1", false, false, QByteArray(), 10, userIds));
+	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("2"), QStringLiteral("13")}));
+	QVERIFY(audience->GetUnansweredUserIds("c1", true, false, QByteArray(), 10, userIds));
+	QCOMPARE(UserNumbers(userIds), QStringList({QStringLiteral("2")}));
 
 	// A disabled user is no longer in the list it reads
 	QVERIFY(Exec(QStringLiteral(R"(UPDATE "Users" SET "State" = 'Disabled' WHERE "DocumentId" = '%1')").arg(QString::fromUtf8(UserId(13)))));

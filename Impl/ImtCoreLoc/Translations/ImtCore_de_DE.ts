@@ -6900,6 +6900,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Aus einem Vertrag entfernt</translation>
     </message>
     <message>
+        <source>Included in a contract</source>
+        <translation>In einen Vertrag aufgenommen</translation>
+    </message>
+    <message>
         <location line="-48"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+16"/>

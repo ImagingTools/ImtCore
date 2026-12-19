@@ -7064,6 +7064,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Исключение из контракта</translation>
     </message>
     <message>
+        <source>Included in a contract</source>
+        <translation>Включение в контракт</translation>
+    </message>
+    <message>
         <location line="-48"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+16"/>
@@ -7262,6 +7266,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>&quot;{partner}&quot; removed you from the contract &quot;{subject}&quot;</source>
         <translation>«{partner}» исключает вас из контракта «{subject}»</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; included you in the contract &quot;{subject}&quot;</source>
+        <translation>«{partner}» включает вас в контракт «{subject}»</translation>
     </message>
     <message>
         <source>Contract ended</source>

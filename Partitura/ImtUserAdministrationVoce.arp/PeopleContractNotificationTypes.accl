@@ -14,5 +14,6 @@
         <Element ComponentName="ContractAudienceRemoved" X="650" Y="250" Note=""/>
         <Element ComponentName="UserContractEnded" X="900" Y="250" Note=""/>
         <Element ComponentName="UserContractNoticeGiven" X="1150" Y="250" Note=""/>
+        <Element ComponentName="ContractAudienceIncluded" X="650" Y="375" Note=""/>
     </PositionMap>
 </Acf>

@@ -1613,19 +1613,18 @@ bool CContractManagerComp::AddContractAudience(const ContractActor& actor, const
 	ChangeRecord record;
 	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_AUDIENCE_ADDED, QString::number(change.addedCount)));
 
-	// A contract in force offers its terms to the users added, unless their entries need no acceptance
-	if (request.acceptanceRequired != 0 && IsConcludedState(ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state)){
+	// A contract in force offers its terms to the users added, or tells them it binds them when their entries need no acceptance
+	if (IsConcludedState(ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state)){
 		if (!change.isTruncated){
-			if (request.acceptanceRequired == 1 || contractPtr->IsPersonalAcceptanceRequired()){
-				QStringList userIds;
-				for (const QByteArray& userId : std::as_const(change.userIds)){
-					userIds.append(QString::fromUtf8(userId));
-				}
-
-				QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
-				offered.insert(TenantEvent::s_userIds, userIds);
-				record.events.append(offered);
+			const bool isAsked = request.acceptanceRequired == 1 || (request.acceptanceRequired < 0 && contractPtr->IsPersonalAcceptanceRequired());
+			QStringList userIds;
+			for (const QByteArray& userId : std::as_const(change.userIds)){
+				userIds.append(QString::fromUtf8(userId));
 			}
+
+			QVariantMap offered = CreateTenantEvent(isAsked ? TenantEvent::s_contractTermsOffered : TenantEvent::s_contractAudienceIncluded, *contractPtr, QByteArray(), {contractPtr->GetInitiatorTenantId()});
+			offered.insert(TenantEvent::s_userIds, userIds);
+			record.events.append(offered);
 		}
 		else if (!OfferAudienceTerms(*contractPtr, record)){
 			SendWarningMessage(0, QStringLiteral("The terms of the contract '%1' were not offered to all users added").arg(QString::fromUtf8(request.contractId)), "CContractManagerComp");
@@ -4021,35 +4020,38 @@ bool CContractManagerComp::OfferAudienceTerms(const IContractInfo& contract, Cha
 		return true;
 	}
 
-	// The list can have tens of thousands of users: a page of them for each event, the answered ones left out by the database
+	// The list can have tens of thousands of users: a page of them for each event, the answered ones left out by the database.
+	// The users who must answer are offered the terms, the others are told the contract binds them
 	constexpr int s_offerPageSize = IContractAudience::s_maxListedUsers;
-	QByteArray afterUserId;
-	for (;;){
-		QByteArrayList pageIds;
-		if (!m_contractAudienceCompPtr->GetUnansweredUserIds(contract.GetContractId(), contract.IsPersonalAcceptanceRequired(), afterUserId, s_offerPageSize, pageIds)){
-			SendWarningMessage(0, QStringLiteral("The users of the list of the contract '%1' could not be read completely; no partial offer is sent").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
+	for (const bool isAsked : {true, false}){
+		QByteArray afterUserId;
+		for (;;){
+			QByteArrayList pageIds;
+			if (!m_contractAudienceCompPtr->GetUnansweredUserIds(contract.GetContractId(), contract.IsPersonalAcceptanceRequired(), isAsked, afterUserId, s_offerPageSize, pageIds)){
+				SendWarningMessage(0, QStringLiteral("The users of the list of the contract '%1' could not be read completely; no partial offer is sent").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
 
-			return false;
+				return false;
+			}
+
+			if (pageIds.isEmpty()){
+				break;
+			}
+
+			QStringList userIds;
+			for (const QByteArray& userId : std::as_const(pageIds)){
+				userIds.append(QString::fromUtf8(userId));
+			}
+
+			QVariantMap offered = CreateTenantEvent(isAsked ? TenantEvent::s_contractTermsOffered : TenantEvent::s_contractAudienceIncluded, contract, QByteArray(), {contract.GetInitiatorTenantId()});
+			offered.insert(TenantEvent::s_userIds, userIds);
+			record.events.append(offered);
+
+			if (pageIds.size() < s_offerPageSize){
+				break;
+			}
+
+			afterUserId = pageIds.last();
 		}
-
-		if (pageIds.isEmpty()){
-			break;
-		}
-
-		QStringList userIds;
-		for (const QByteArray& userId : std::as_const(pageIds)){
-			userIds.append(QString::fromUtf8(userId));
-		}
-
-		QVariantMap offered = CreateTenantEvent(TenantEvent::s_contractTermsOffered, contract, QByteArray(), {contract.GetInitiatorTenantId()});
-		offered.insert(TenantEvent::s_userIds, userIds);
-		record.events.append(offered);
-
-		if (pageIds.size() < s_offerPageSize){
-			break;
-		}
-
-		afterUserId = pageIds.last();
 	}
 
 	return true;
