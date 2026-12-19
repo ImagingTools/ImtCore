@@ -4825,6 +4825,9 @@ void COrganizationLookupTest::testNotifications_TheListLearnsTheNoticeAndItsRevo
 	// The users it binds without an answer learn at its conclusion that they are in it
 	QCOMPARE(Sorted(sender->TakeRecipients(tn::s_contractAudienceIncluded)), QByteArrayList({"u1", "u2"}));
 	QVERIFY(sender->TakeRecipients(tn::s_contractTermsOffered).isEmpty());
+	// A reminder asks only who must answer: the users bound without an answer are not told again
+	QVERIFY2(fixture.manager->RemindContractMembers(actor, contractId, error), qPrintable(error));
+	QVERIFY(sender->TakeRecipients(tn::s_contractAudienceIncluded).isEmpty());
 
 	// The users of the list learn when the contract ends, in their personal inbox, under the key of the notice
 	QVERIFY2(fixture.manager->GiveNotice(actor, contractId, QStringLiteral("Reason"), false, error), qPrintable(error));

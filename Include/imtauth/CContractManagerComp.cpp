@@ -1615,8 +1615,8 @@ bool CContractManagerComp::AddContractAudience(const ContractActor& actor, const
 
 	// A contract in force offers its terms to the users added, or tells them it binds them when their entries need no acceptance
 	if (IsConcludedState(ComputeContractState(*contractPtr, QDateTime::currentDateTimeUtc()).state)){
+		const bool isAsked = request.acceptanceRequired == 1 || (request.acceptanceRequired < 0 && contractPtr->IsPersonalAcceptanceRequired());
 		if (!change.isTruncated){
-			const bool isAsked = request.acceptanceRequired == 1 || (request.acceptanceRequired < 0 && contractPtr->IsPersonalAcceptanceRequired());
 			QStringList userIds;
 			for (const QByteArray& userId : std::as_const(change.userIds)){
 				userIds.append(QString::fromUtf8(userId));
@@ -1626,7 +1626,8 @@ bool CContractManagerComp::AddContractAudience(const ContractActor& actor, const
 			offered.insert(TenantEvent::s_userIds, userIds);
 			record.events.append(offered);
 		}
-		else if (!OfferAudienceTerms(*contractPtr, record)){
+		// Too many to name: the unanswered users of the kind added, a page at a time; a former notification is replaced
+		else if (!OfferAudienceTerms(*contractPtr, isAsked, !isAsked, record)){
 			SendWarningMessage(0, QStringLiteral("The terms of the contract '%1' were not offered to all users added").arg(QString::fromUtf8(request.contractId)), "CContractManagerComp");
 		}
 	}
@@ -3927,9 +3928,10 @@ bool CContractManagerComp::OfferTerms(const IContractInfo& contract, bool pendin
 		return true;
 	}
 
-	// The users of the list can need the acceptance by their entries, the users of the groups not
+	// The users of the list can need the acceptance by their entries, the users of the groups not.
+	// A reminder or a new member of a group asks again, the users bound without an answer were told at the conclusion
 	if (!contract.IsPersonalAcceptanceRequired()){
-		return OfferAudienceTerms(contract, record);
+		return OfferAudienceTerms(contract, true, !pendingOnly, record);
 	}
 
 	ContractMembers members;
@@ -3961,7 +3963,7 @@ bool CContractManagerComp::OfferTerms(const IContractInfo& contract, bool pendin
 		record.events.append(offered);
 	}
 
-	return OfferAudienceTerms(contract, record);
+	return OfferAudienceTerms(contract, true, !pendingOnly, record);
 }
 
 
@@ -4012,7 +4014,7 @@ void CContractManagerComp::ForgetAudienceAnswers(const IContractInfo& contract, 
 }
 
 
-bool CContractManagerComp::OfferAudienceTerms(const IContractInfo& contract, ChangeRecord& record) const
+bool CContractManagerComp::OfferAudienceTerms(const IContractInfo& contract, bool isOffered, bool isIncluded, ChangeRecord& record) const
 {
 	const int audienceIndex = FindAudienceParty(contract);
 	if (audienceIndex < 0 || !m_contractAudienceCompPtr.IsValid()
@@ -4024,6 +4026,10 @@ bool CContractManagerComp::OfferAudienceTerms(const IContractInfo& contract, Cha
 	// The users who must answer are offered the terms, the others are told the contract binds them
 	constexpr int s_offerPageSize = IContractAudience::s_maxListedUsers;
 	for (const bool isAsked : {true, false}){
+		if (isAsked ? !isOffered : !isIncluded){
+			continue;
+		}
+
 		QByteArray afterUserId;
 		for (;;){
 			QByteArrayList pageIds;

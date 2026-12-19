@@ -256,8 +256,10 @@ private:
 
 	/**
 		Offer the terms to the users of the list of the contract who did not answer, an event for each page of them.
+		\param isOffered	The users who must answer are offered the terms.
+		\param isIncluded	The users the contract binds without an answer are told so: only at the conclusion and when added.
 	*/
-	bool OfferAudienceTerms(const IContractInfo& contract, ChangeRecord& record) const;
+	bool OfferAudienceTerms(const IContractInfo& contract, bool isOffered, bool isIncluded, ChangeRecord& record) const;
 
 	/**
 		Forget the answers of the users taken out of the list of the contract: added again, they answer anew.
