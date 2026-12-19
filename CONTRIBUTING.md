@@ -37,7 +37,7 @@ before you sign.
 1. Download or print the agreement, fill in all fields including your
    GitHub account, and sign it by hand or with a qualified electronic
    signature.
-2. Send the signed agreement as a PDF to **[E-MAIL, e.g. info@imagingtools.de]**
+2. Send the signed agreement as a PDF to **cla@imagingtools.de**
    with the subject line `CLA – <your GitHub account>`.
 3. ImagingTools GmbH adds your GitHub account to `.github/cla/signed.txt`.
    The CLA check of your open pull requests is then repeated automatically.
