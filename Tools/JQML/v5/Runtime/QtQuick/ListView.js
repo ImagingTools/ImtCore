@@ -923,6 +923,10 @@ class ListView extends Item {
     // QQuickItemViewPrivate::regenerate: everything released, the viewport for no item, the view at the start, refill,
     // then the current item
     // reason: 'complete' (QQuickItemView::componentComplete), 'model' (setModel), else a regeneration (a new delegate...)
+    $viewDelegate(){
+        return this.$v[ListView.DELEGATE] || (this.$model && this.$model.$isDelegateModel && this.$model.delegate)
+    }
+
     $sync(reason){
         let model = this.$v[ListView.MODEL]
         if(model !== this.$model){
@@ -951,7 +955,7 @@ class ListView extends Item {
         // QQuickItemViewPrivate::regenerate: updateCurrent(currentIndex)
         let index = this.$v[ListView.CURRENTINDEX]
         let defaultIndex = false
-        if(reason === 'model') index = count > 0 && this.$v[ListView.DELEGATE] ? 0 : -1
+        if(reason === 'model') index = count > 0 && this.$viewDelegate() ? 0 : -1
         else if(reason === 'complete' && count > 0 && index < 0 && !this.$currentIndexCleared){
             index = 0
             defaultIndex = true
@@ -1039,7 +1043,7 @@ class ListView extends Item {
             entry = { item, ctx, section: null, index, pos: 0, object: true }
             this.$entries.set(index, entry)
         } else {
-            let delegate = this.$v[ListView.DELEGATE]
+            let delegate = this.$viewDelegate()
             let ctx = new ModelContext(rows.row(index), index, rows.data(index))
             ctx.$view = this
             let item = delegate.createObject(this.$content, null, ctx)
@@ -1082,7 +1086,7 @@ class ListView extends Item {
     }
 
     // items to show: a delegate, or the items of an ObjectModel
-    $hasItems(){ return !!this.$v[ListView.DELEGATE] || !!(this.$model && this.$model.$isObjectModel) }
+    $hasItems(){ return !!this.$viewDelegate() || !!(this.$model && this.$model.$isObjectModel) }
 
     // a visible entry the view lets go of; the current item stays (the view holds it as currentItem)
     $releaseEntry(entry){

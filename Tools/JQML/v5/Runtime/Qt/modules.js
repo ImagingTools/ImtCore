@@ -2,17 +2,17 @@
 // modules it imports, checked against Qt 6.8 and 6.12. An uncreatable type is a
 // QML type that has no instances (abstract, attached, an enum holder).
 
-const QML = ['QtObject', 'Component', 'Timer', 'Connections', 'Binding']
+const QML = ['WorkerScript', 'QtObject', 'Component', 'Timer', 'Connections', 'Binding']
 // SortFilterProxyModel and its filters and sorters: added to QtQml.Models in Qt 6.10
 const SORT_FILTER = ['SortFilterProxyModel', 'ValueFilter', 'FunctionFilter', 'RoleSorter', 'StringSorter', 'FunctionSorter']
-const MODELS = ['ListModel', 'ListElement', 'Instantiator', 'ItemSelectionModel', 'DelegateChooser', 'DelegateChoice', 'DelegateModel', 'ObjectModel', ...SORT_FILTER]
+const MODELS = ['ListModel', 'ListElement', 'Instantiator', 'ItemSelectionModel', 'DelegateChooser', 'DelegateChoice', 'DelegateModel', 'DelegateModelGroup', 'ObjectModel', ...SORT_FILTER]
 const LABS_MODELS = ['TableModel', 'TableModelColumn', 'TreeModel', 'DelegateChooser', 'DelegateChoice']
 const QUICK = [
     'Item', 'FocusScope', 'Rectangle', 'Gradient', 'GradientStop', 'Text', 'TextInput', 'TextEdit', 'TextSelection', 'Image', 'Canvas',
     'MouseArea', 'DropArea', 'Flickable', 'Column', 'Row', 'Flow', 'Grid', 'Repeater', 'Loader', 'ListView', 'GridView', 'TableView', 'TreeView', 'Shortcut',
     'IntValidator', 'DoubleValidator', 'RegularExpressionValidator', 'FontLoader',
-    'State', 'PropertyChanges', 'StateChangeScript', 'Transition', 'StateGroup',
-    'PauseAnimation', 'PropertyAnimation', 'NumberAnimation', 'ColorAnimation', 'RotationAnimation', 'SmoothedAnimation',
+    'State', 'PropertyChanges', 'AnchorChanges', 'ParentChange', 'StateChangeScript', 'Transition', 'StateGroup',
+    'PauseAnimation', 'PropertyAnimation', 'NumberAnimation', 'ColorAnimation', 'RotationAnimation', 'SmoothedAnimation', 'SpringAnimation',
     'XAnimator', 'YAnimator', 'ScaleAnimator', 'RotationAnimator', 'OpacityAnimator', 'PropertyAction', 'ScriptAction',
     'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'Screen', 'EnterKey', 'TapHandler', 'PointHandler', 'HoverHandler', 'DragHandler', 'WheelHandler', 'PointerDevice', 'PointerHandler',
     'Path', 'PathLine', 'PathMove', 'PathQuad', 'PathCubic', 'PathArc', 'PathAngleArc', 'PathRectangle', 'PathSvg', 'PathPolyline',
@@ -43,6 +43,7 @@ const LAYOUTS = ['RowLayout', 'ColumnLayout', 'GridLayout', 'StackLayout', 'Layo
 // its own: its controls are those of QtQuick.Controls.Basic)
 const MODULES = {
     'QtQml': { types: QML, uncreatable: [], transitive: ['QtQml.Models'] },
+    'QtQml.WorkerScript': { types: ['WorkerScript'], uncreatable: [] },
     'QtQml.Models': { types: MODELS, uncreatable: [] },
     'QtQuick': { types: [...QML, ...MODELS, ...QUICK], uncreatable: QUICK_UNCREATABLE, transitive: ['QtQml'] },
     'QtQuick.Window': { types: ['Window', 'Screen'], uncreatable: [], transitive: ['QtQuick'] },

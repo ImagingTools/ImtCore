@@ -44,7 +44,7 @@ const { TreeView } = require('./QtQuick/TreeView')
 const { HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, HorizontalHeaderViewDelegate, VerticalHeaderViewDelegate } = require('./QtQuick/Controls/HeaderView')
 const { TableViewDelegate, TreeViewDelegate } = require('./QtQuick/Controls/ViewDelegates')
 const { SelectionRectangle } = require('./QtQuick/Controls/SelectionRectangle')
-const { DelegateModel } = require('./QtQml/Models/DelegateModel')
+const { DelegateModel, DelegateModelGroup } = require('./QtQml/Models/DelegateModel')
 const { TreeModel } = require('./QtQml/Models/TreeModel')
 const { DelegateChooser, DelegateChoice } = require('./QtQml/Models/DelegateChooser')
 const { Shortcut, StandardKey } = require('./QtQuick/Shortcut')
@@ -53,7 +53,7 @@ const { DoubleValidator } = require('./QtQuick/DoubleValidator')
 const { RegularExpressionValidator, RegExpValidator } = require('./QtQuick/RegularExpressionValidator')
 const { FontLoader } = require('./QtQuick/FontLoader')
 const { State } = require('./QtQuick/State')
-const { PropertyChanges } = require('./QtQuick/PropertyChanges')
+const { PropertyChanges, AnchorChanges, ParentChange } = require('./QtQuick/PropertyChanges')
 const { StateChangeScript } = require('./QtQuick/StateChangeScript')
 const { Transition } = require('./QtQuick/Transition')
 const { StateGroup } = require('./QtQuick/StateGroup')
@@ -491,12 +491,12 @@ const JQ = {
     types: {
         QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator, ItemSelectionModel, TableModel, TableModelColumn, TreeModel,
         Item, Anchors, FocusScope, Keys, KeyNavigation, Rectangle, Border, Gradient, GradientStop, Text, Font, TextInput, TextEdit, Image, Canvas,
-        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, Shortcut, StandardKey,
+        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, DelegateModelGroup, Shortcut, StandardKey,
         DelegateChooser, DelegateChoice, ObjectModel: require('./QtQml/Models/ObjectModel').ObjectModel,
         TextSelection: require('./QtQuick/TextSelection').TextSelection, TextDocument: require('./QtQuick/TextDocumentType').TextDocument,
         IntValidator, DoubleValidator, RegularExpressionValidator, RegExpValidator, FontLoader,
-        State, PropertyChanges, StateChangeScript, Transition, StateGroup,
-        Animation, PauseAnimation, PropertyAnimation, NumberAnimation, ColorAnimation, RotationAnimation, SmoothedAnimation,
+        State, PropertyChanges, AnchorChanges, ParentChange, StateChangeScript, Transition, StateGroup,
+        Animation, PauseAnimation, PropertyAnimation, NumberAnimation, ColorAnimation, RotationAnimation, SmoothedAnimation, SpringAnimation: require('./QtQuick/SpringAnimation').SpringAnimation,
         XAnimator, YAnimator, ScaleAnimator, RotationAnimator, OpacityAnimator, PropertyAction, ScriptAction,
         SequentialAnimation, ParallelAnimation, Behavior, Easing, EasingGroup,
         Accessible: require('./QtQuick/Accessible').Accessible,
@@ -513,7 +513,7 @@ const JQ = {
         ...(({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }) => ({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }))(require('./QtQml/Models/SortFilterProxyModel')),
         Translate: require('./QtQuick/Transform').Translate, Scale: require('./QtQuick/Transform').Scale, Rotation: require('./QtQuick/Transform').Rotation, Matrix4x4: require('./QtQuick/Transform').Matrix4x4,
         LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy, FlexboxLayout,
-        Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
+        WorkerScript: require('./QtQml/WorkerScript').WorkerScript, Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
         BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
         Locale: require('./Qt/Locale').Locale,

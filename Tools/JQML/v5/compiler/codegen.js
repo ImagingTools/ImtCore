@@ -40,7 +40,7 @@ const FN_MARKS = /\u0001(\d+)\u0001/g
 const LOCAL_NAME = /\bT\d*_\w*\$(?!\(\))/
 
 // list properties whose element values are assigned as an array (data / children / resources only parent them)
-const LIST_VALUE = new Set(['states', 'transitions', 'targets', 'animations', 'changes', 'transform', 'filters', 'sorters'])
+const LIST_VALUE = new Set(['states', 'transitions', 'targets', 'animations', 'changes', 'transform', 'filters', 'sorters', 'groups'])
 
 // the list properties of an item an alias can name: an object declared in such an alias is appended to the list
 const LIST_ALIAS = new Set(['data', 'children', 'resources'])
@@ -995,7 +995,7 @@ class Codegen {
     }
 
     assignProperty(file, el, v, assign){
-        if(this.inherits(el, JQ.types.PropertyChanges) && !this.member(el, assign.name)){
+        if(this.inherits(el, JQ.types.PropertyChanges) && (!this.member(el, assign.name) || (el.type === 'ParentChange' && assign.name === 'parent'))){
             this.assignChange(file, el, v, assign)
             return
         }

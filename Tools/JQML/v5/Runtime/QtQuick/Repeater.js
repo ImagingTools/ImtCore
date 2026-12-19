@@ -19,6 +19,10 @@ class Repeater extends Item {
 
     itemAt(index){ return this.$items[index] || null }
 
+    $viewDelegate(){
+        return this.$v[Repeater.DELEGATE] || (this.$model && this.$model.$isDelegateModel && this.$model.delegate)
+    }
+
     $sync(){
         let model = this.$v[Repeater.MODEL]
         if(model !== this.$model){
@@ -42,7 +46,7 @@ class Repeater extends Item {
 
     $rebuild(){
         this.$clear()
-        let delegate = this.$v[Repeater.DELEGATE]
+        let delegate = this.$viewDelegate()
         let parent = this.$parent
         this.$objectItems = !!(this.$model && this.$model.$isObjectModel)
         if((!delegate && !this.$objectItems) || !parent || this.$f & engine.DESTROYED){
@@ -56,7 +60,7 @@ class Repeater extends Item {
     }
 
     $create(index, rows){
-        let delegate = this.$v[Repeater.DELEGATE]
+        let delegate = this.$viewDelegate()
         let ctx = new ModelContext(rows.row(index), index, rows.data(index))
         ctx.$view = this
         // an ObjectModel: its item itself, put in the parent of the Repeater
@@ -110,7 +114,7 @@ class Repeater extends Item {
     }
 
     $modelChanged(kind, index, count, roles = null, to = -1){
-        if(!this.$v[Repeater.DELEGATE] && !this.$objectItems) return
+        if(!this.$viewDelegate() && !this.$objectItems) return
         let rows = modelRows(this.$model)
         // QQuickRepeater::modelUpdated: the items of moved rows are the same, in their new place among the parent's
         // children; no itemRemoved, no itemAdded

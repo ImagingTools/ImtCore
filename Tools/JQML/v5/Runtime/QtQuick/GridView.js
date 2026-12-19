@@ -1,7 +1,6 @@
 const engine = require('../Core/engine')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
-const { ListModel } = require('../QtQml/Models/ListModel')
 const { ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
 const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
@@ -73,7 +72,7 @@ class GridView extends Item {
         const rows = this.$rows
         const ctx = new ModelContext(rows.row(index), index, rows.data(index))
         ctx.$view = this
-        const item = this.$v[GridView.DELEGATE].createObject(this.$content, null, ctx)
+        const item = this.$viewDelegate().createObject(this.$content, null, ctx)
         if(!item) return null
         if(!item.$v[Item.Z]) item.z = 1
         this.$entries.set(index, { item, ctx })
@@ -87,17 +86,21 @@ class GridView extends Item {
         entry.item.$releaseLater()
     }
 
+    $viewDelegate(){
+        return this.$v[GridView.DELEGATE] || (this.$model && this.$model.$isDelegateModel && this.$model.delegate)
+    }
+
     $sync(){
         const model = this.$v[GridView.MODEL]
         if(model !== this.$model){
-            if(this.$model instanceof ListModel) this.$model.$removeView(this)
+            if(this.$model && this.$model.$removeView) this.$model.$removeView(this)
             this.$model = model
-            if(model instanceof ListModel) model.$addView(this)
+            if(model && model.$addView) model.$addView(this)
         }
         for(const entry of this.$entries.values()) this.$release(entry)
         this.$entries.clear()
         this.$rows = modelRows(model)
-        const count = this.$v[GridView.DELEGATE] ? this.$rows.count : 0
+        const count = this.$viewDelegate() ? this.$rows.count : 0
         this.$write(GridView.COUNT, count)
         this.$modelUpdating = true
         this.$moveReason = MOVE_SET_INDEX
@@ -114,7 +117,7 @@ class GridView extends Item {
     }
 
     $modelChanged(kind, index, count, roles = null, to = -1){
-        if(!(this.$f & engine.COMPLETED) || !this.$v[GridView.DELEGATE]) return
+        if(!(this.$f & engine.COMPLETED) || !this.$viewDelegate()) return
         this.$rows = modelRows(this.$model)
         if(kind === 'change'){
             for(const [row, { ctx }] of this.$entries){
@@ -563,7 +566,7 @@ class GridView extends Item {
     }
 
     $disposeNative(){
-        if(this.$model instanceof ListModel) this.$model.$removeView(this)
+        if(this.$model && this.$model.$removeView) this.$model.$removeView(this)
         this.$stopHighlightAnimations()
         super.$disposeNative()
     }

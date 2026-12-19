@@ -121,3 +121,58 @@ for(let [name, load] of runtimes){
         assert.equal(tap.pressed, false)
     })
 }
+
+for(let [name, load] of runtimes){
+    const { jq, types, engine, Item } = load()
+    test(name + ': delegate groups filter a view and track a moved row', () => {
+        const source = new types.ListModel()
+        source.append([{ label: 'a' }, { label: 'b' }, { label: 'c' }])
+        const model = new types.DelegateModel()
+        const selected = new types.DelegateModelGroup()
+        selected.name = 'selected'
+        model.groups = [selected]
+        model.model = source
+        model.delegate = new types.Component(null, (parent, ctx) => {
+            const item = new Item(parent)
+            item.objectName = ctx.$row.label
+            return item
+        })
+        model.items.addGroups(1, 'selected')
+        model.filterOnGroup = 'selected'
+        const root = new Item()
+        const view = jq.create(() => {
+            const repeater = new types.Repeater(root)
+            repeater.model = model
+            return repeater
+        })
+        assert.equal(view.count, 1)
+        assert.equal(view.itemAt(0).objectName, 'b')
+        engine.batch(() => source.move(1, 0, 1))
+        assert.equal(model.modelIndex(0).row, 0)
+        assert.equal(selected.get(0).model.label, 'b')
+        engine.batch(() => selected.remove(0))
+        assert.equal(view.count, 0)
+        assert.equal(model.items.count, 3)
+    })
+
+    test(name + ': spring integrates 16ms steps and completes at the target', () => {
+        const item = new Item()
+        const spring = jq.create(() => {
+            const animation = new types.SpringAnimation()
+            animation.target = item
+            animation.property = 'x'
+            animation.to = 100
+            animation.spring = 2
+            animation.damping = 0.2
+            return animation
+        })
+        spring.start()
+        spring.$setCurrentTime(15)
+        assert.equal(item.x, 0)
+        spring.$setCurrentTime(16)
+        assert.equal(item.x, 3.2)
+        spring.complete()
+        assert.equal(item.x, 100)
+        assert.equal(spring.running, false)
+    })
+}
