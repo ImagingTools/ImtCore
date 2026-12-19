@@ -317,6 +317,8 @@ class Item extends QtObject {
         return this.children.filter(child => child.visible)
     }
 
+    grabToImage(callback, size){ return require('./Grab').grabToImage(this, callback, size) }
+
     ensurePolished(){
         if(this.$polishQueued) engine.polishNow(this)
     }

@@ -107,3 +107,117 @@ Item {
         await client.close()
     }
 })
+
+test('two touch identifiers stay paired across pinch updates and cancellation', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    width: 300
+    height: 300
+    property alias gesture: gesture
+    property alias square: square
+    Rectangle { id: square; width: 10; height: 10 }
+    PinchHandler { id: gesture; target: square }
+}`)
+        const result = await page.evaluate(() => {
+            const { gesture, square } = window.__root
+            const send = (type, positions) => {
+                const touches = positions.map(([identifier, clientX]) => new Touch({ identifier, target: document.body, clientX, clientY: 100 }))
+                window.dispatchEvent(new TouchEvent(type, { touches, changedTouches: touches, cancelable: true }))
+            }
+            send('touchstart', [[1, 50], [2, 100]])
+            send('touchmove', [[2, 150], [1, 50]])
+            const data = [gesture.active, square.scale, square.x, square.rotation]
+            send('touchcancel', [])
+            return data.concat(gesture.active)
+        })
+        assert.deepEqual(result, [true, 2, 25, 0, false])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('grabToImage rasterizes a rectangle at the requested size', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    property alias tile: tile
+    Rectangle { id: tile; width: 40; height: 30; color: "red" }
+}`)
+        const result = await page.evaluate(() => new Promise(resolve => {
+            if(!window.__root.tile.grabToImage(result => {
+                if(!result) return resolve(null)
+                const canvas = result.image
+                resolve([canvas.width, canvas.height, ...canvas.getContext('2d').getImageData(5, 5, 1, 1).data])
+            }, JQ.Qt.size(20, 15))) resolve(false)
+        }))
+        assert.deepEqual(result, [20, 15, 255, 0, 0, 255])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('ListView runs separate transition jobs for inserted delegates', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+ListView {
+    id: view
+    width: 200
+    height: 200
+    model: ListModel {}
+    delegate: Rectangle { width: 100; height: 20 }
+    add: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 100 }
+    }
+}`)
+        const initial = await page.evaluate(() => {
+            const view = window.__root
+            JQ.batch(() => {
+                view.model.append([{label: 'a'}, {label: 'b'}])
+                view.forceLayout()
+            })
+            return [view.itemAtIndex(0).opacity, view.itemAtIndex(1).opacity]
+        })
+        assert.deepEqual(initial, [0, 0])
+        await page.waitForFunction(() => window.__root.itemAtIndex(0).opacity === 1 && window.__root.itemAtIndex(1).opacity === 1, null, { timeout: 3000 })
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('AnchorAnimation drives the measured position and restores live anchors', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+Item {
+    id: root
+    width: 300
+    height: 100
+    property alias marker: marker
+    Item { id: marker; width: 20; height: 20 }
+    states: State {
+        name: "open"
+        AnchorChanges { target: marker; anchors.right: root.right }
+    }
+    transitions: Transition { AnchorAnimation { duration: 100 } }
+}`)
+        assert.equal(await page.evaluate(() => {
+            JQ.batch(() => { window.__root.state = 'open' })
+            return window.__root.marker.x
+        }), 0)
+        await page.waitForFunction(() => window.__root.marker.x === 280, null, { timeout: 3000 })
+        assert.equal(await page.evaluate(() => {
+            JQ.batch(() => { window.__root.width = 320 })
+            return window.__root.marker.x
+        }), 300)
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})

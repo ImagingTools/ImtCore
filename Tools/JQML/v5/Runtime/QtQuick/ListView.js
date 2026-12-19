@@ -1,3 +1,4 @@
+const viewTransitions = require('./ViewTransitions')
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
@@ -123,7 +124,7 @@ class ListView extends Item {
 
     $vertical(){ return this.$v[ListView.ORIENTATION] !== HORIZONTAL }
     $reversed(){
-        return this.$vertical() ? this.$v[ListView.VERTICALLAYOUTDIRECTION] === BOTTOM_TO_TOP : this.$v[ListView.LAYOUTDIRECTION] === RIGHT_TO_LEFT
+        return this.$vertical() ? this.$v[ListView.VERTICALLAYOUTDIRECTION] === BOTTOM_TO_TOP : this.effectiveLayoutDirection === RIGHT_TO_LEFT
     }
     $viewSize(){ return this.$vertical() ? this.$v[Item.HEIGHT] : this.$v[Item.WIDTH] }
     $contentSize(){ return this.$vertical() ? this.$v[ListView.CONTENTHEIGHT] : this.$v[ListView.CONTENTWIDTH] }
@@ -923,6 +924,11 @@ class ListView extends Item {
     // QQuickItemViewPrivate::regenerate: everything released, the viewport for no item, the view at the start, refill,
     // then the current item
     // reason: 'complete' (QQuickItemView::componentComplete), 'model' (setModel), else a regeneration (a new delegate...)
+    $mirrorChanged(){
+        engine.emit(this, ListView.SIGNAL_effectiveLayoutDirectionChanged)
+        resync(this)
+    }
+
     $viewDelegate(){
         return this.$v[ListView.DELEGATE] || (this.$model && this.$model.$isDelegateModel && this.$model.delegate)
     }
@@ -987,6 +993,7 @@ class ListView extends Item {
         // (a view of no size): lastPosition estimates the rows with averageSize - the size of the current item when it
         // is the only one (initializeCurrentItem)
         this.$updateViewport()
+        viewTransitions.populate(this)
     }
 
     // QQuickItemViewPrivate::updateCurrent, QQuickListViewPrivate::initializeCurrentItem: the current item is made even
@@ -1385,6 +1392,7 @@ class ListView extends Item {
             fixup(this, this.$vertical() ? 'y' : 'x')
             this.$fill(withBuffer)
         }
+        viewTransitions.afterChange(this)
     }
 
     // QQuickItemView::updateCurrent: the new current item takes the focus, then currentIndexChanged, then currentItemChanged
@@ -1450,6 +1458,7 @@ class ListView extends Item {
             return
         }
         if(kind === 'move' || kind === 'insert' || kind === 'remove'){
+            viewTransitions.beforeChange(this, kind, index, count)
             this.$modelUpdating = true
             try {
                 if(kind === 'move') this.$modelMoved(index, to, count)
@@ -1515,7 +1524,7 @@ class ListView extends Item {
                 }
                 if(this.$currentEntry === entry) this.$currentEntry = null
                 if(entry.section) entry.section.$releaseLater()
-                entry.item.$releaseLater()
+                if(!viewTransitions.remove(this, entry.item)) entry.item.$releaseLater()
             }
             // updateVisibleIndex
             this.$visibleIndex = visible.length ? visible[0].index : Math.min(this.$visibleIndex, Math.max(0, total))
@@ -1692,7 +1701,7 @@ const orientationChanged = (view) => {
 ListView.prototype.$isFocusScope = true
 
 defineType(ListView, {
-    props: Object.assign({}, FLICK_PROPS, {
+    props: Object.assign({}, FLICK_PROPS, viewTransitions.properties, {
         model: { kind: 'var', effect: modelSet },
         delegate: { kind: 'component', effect: resync },
         count: { kind: 'int', readonly: true },
@@ -1732,7 +1741,11 @@ defineType(ListView, {
         section: { group: ViewSection },
         currentSection: { kind: 'string', readonly: true },
         verticalLayoutDirection: { kind: 'int', effect: resync },
-        layoutDirection: { kind: 'int', effect: resync },
+        layoutDirection: { kind: 'int', effect: view => view.$mirrorChanged() },
+        effectiveLayoutDirection: { kind: 'int', readonly: true, get(){
+            engine.track(this, ListView.SIGNAL_effectiveLayoutDirectionChanged)
+            return this.$v[ListView.LAYOUTDIRECTION] ^ Number(require('./LayoutMirroring').mirrored(this))
+        } },
         atYBeginning: { kind: 'bool', initial: true, readonly: true },
         atYEnd: { kind: 'bool', initial: true, readonly: true },
         atXBeginning: { kind: 'bool', initial: true, readonly: true },

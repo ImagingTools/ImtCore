@@ -579,12 +579,44 @@ function listen(element){
     // browser does not pan or zoom the page, the views flick
     if(element && element.style) element.style.touchAction = 'none'
     let touchId = null
+    // Keep ownership across moves, even when the centroid leaves the area.
+    let touchOwner = null
+    function deliverTouch(event){
+        if(!touchOwner && (event.type !== 'touchstart' || !event.touches.length)) return false
+        const points = Array.from(event.touches, touch => ({
+            ...pointOf(touch), id: touch.identifier, pressure: touch.force,
+        })).sort((a, b) => a.id - b.id)
+        if(!touchOwner){
+            for(let { item } of targetsAt(points[0].x, points[0].y, true)){
+                let receiver = [...(item.$handlers || []), item].find(o => o.$acceptTouch && o.$acceptTouch(points.length))
+                if(!receiver) continue
+                if(!points.every(p => { const at = local(item, p.x, p.y); return contains(item, at.x, at.y) })) continue
+                touchOwner = { receiver, item }
+                break
+            }
+        }
+        if(!touchOwner) return false
+        const { receiver, item } = touchOwner
+        const canceled = event.type === 'touchcancel' || !item.visible || !item.enabled || !receiver.enabled
+        const localPoints = points.map(p => ({ ...local(item, p.x, p.y), sx: p.x, sy: p.y, id: p.id, pressure: p.pressure }))
+        engine.batch(() => {
+            if(touchId !== null){
+                touchId = null
+                endPassive(true)
+                transferGrab(null)
+                scene.pressedButtons = NoButton
+            }
+            if(receiver.$f & engine.DESTROYED || !receiver.$touch(localPoints, canceled)) touchOwner = null
+        })
+        if(event.cancelable) event.preventDefault()
+        return true
+    }
     const touchPoint = (e) => {
         for(let touch of e.changedTouches) if(touch.identifier === touchId) return touch
         return null
     }
     window.addEventListener('touchstart', (e) => {
-        if(touchId !== null || e.touches.length !== 1) return
+        if(deliverTouch(e) || touchId !== null || e.touches.length !== 1) return
         let touch = e.changedTouches[0]
         if(isNative(e) && !e.target.$item) return
         touchId = touch.identifier
@@ -594,6 +626,7 @@ function listen(element){
         if(e.cancelable) e.preventDefault()
     }, { passive: false })
     window.addEventListener('touchmove', (e) => {
+        if(deliverTouch(e)) return
         let touch = touchPoint(e)
         if(!touch) return
         let p = pointOf(touch)
@@ -601,6 +634,7 @@ function listen(element){
         if(scene.grabber && e.cancelable) e.preventDefault()
     }, { passive: false })
     const touchEnd = (e) => {
+        if(deliverTouch(e)) return
         let touch = touchPoint(e)
         if(!touch) return
         touchId = null

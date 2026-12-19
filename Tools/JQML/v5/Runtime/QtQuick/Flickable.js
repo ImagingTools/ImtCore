@@ -258,6 +258,17 @@ function fixup(view, axis, immediate = false){
         return endIfIdle(view)
     }
     s[axis].fixingUp = true
+    const rebound = view.$v[view.constructor.REBOUND]
+    const animation = rebound && rebound.enabled && rebound.$animations && rebound.$animations()[0]
+    if(animation && animation.duration >= 0){
+        const easing = animation.easing
+        const segment = moveSegment(pos, target, animation.duration, easing ? t => easing.$apply(t) : t => t)
+        runTimeline(view, axis, [segment], () => {
+            s[axis].fixingUp = false
+            endIfIdle(view)
+        })
+        return
+    }
     let half = target - (target - pos) / 2
     runTimeline(view, axis, [moveSegment(pos, half, FIXUP_DURATION / 4, easeInQuad), moveSegment(half, target, 3 * FIXUP_DURATION / 4, easeOutExpo)], () => {
         s[axis].fixingUp = false
@@ -551,6 +562,11 @@ defineType(VisibleArea, { props: { xPosition: { kind: 'real', readonly: true }, 
 // QQuickFlickableVisibleArea::updateVisible: pagePos = (-move + minExtent) / (maxExtent range + view size), pageSize =
 // view size / that; the attached scroll bars follow it
 function updateVisibleArea(view){
+    for(let axis of AXES){
+        const id = axis === 'x' ? view.constructor.HORIZONTALOVERSHOOT : view.constructor.VERTICALOVERSHOOT
+        const b = bounds(view, axis), pos = view.$contentPos(axis)
+        setFlag(view, id, pos < b.min ? pos - b.min : pos > b.max ? pos - b.max : 0)
+    }
     let area = view.$visibleArea
     if(!area && !view.$scrollBars) return
     let values = {}
@@ -871,6 +887,9 @@ const moved = (flickable) => {
 }
 
 const FLICK_PROPS = {
+    horizontalOvershoot: { kind: 'real', readonly: true },
+    verticalOvershoot: { kind: 'real', readonly: true },
+    rebound: 'var',
     synchronousDrag: 'bool',
     pixelAligned: 'bool',
     movingHorizontally: { kind: 'bool', readonly: true },

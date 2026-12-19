@@ -6,14 +6,14 @@ const { resolveExact } = require('./files')
 
 // Install the QML messaging API in the isolated worker before loading the script.
 // A module can have asynchronous imports, so hold messages until it has loaded.
-function bootstrap(url, module){
+function bootstrap(url, module, body){
     const load = module ? 'await import(' + JSON.stringify(url) + ')' : 'importScripts(' + JSON.stringify(url) + ')'
     return `
         self.WorkerScript = {
             onMessage: null,
             sendMessage(value){ self.postMessage({ value }) }
         }
-        ${load}
+        ${body === undefined ? load : body}
         self.onmessage = event => WorkerScript.onMessage(event.data)
         self.postMessage({ ready: true })
     `
@@ -46,11 +46,13 @@ class WorkerScript extends QtObject {
         this.$stopWorker()
         const source = this.$v[WorkerScript.SOURCE]
         if(!source || typeof Worker === 'undefined') return
-        const resource = /^[a-z]+:/i.test(source) ? source : resolveExact(source, this.$qmlUrl || '').url
-        const url = new URL(resolveUrl(resource), location.href)
+        const resolved = resolveExact(source, this.$qmlUrl || '')
+        const resource = /^[a-z]+:/i.test(source) ? source : resolved.url
+        const body = WorkerScript.$scripts.get(resolved.key)
+        const url = body === undefined ? new URL(resolveUrl(resource), location.href) : new URL(location.href)
         if(url.origin !== location.origin) throw new Error('WorkerScript requires a same-origin source')
-        const module = url.pathname.endsWith('.mjs')
-        this.$workerUrl = URL.createObjectURL(new Blob([bootstrap(url.href, module)], { type: 'text/javascript' }))
+        const module = (resolved.key || url.pathname).endsWith('.mjs')
+        this.$workerUrl = URL.createObjectURL(new Blob([bootstrap(url.href, module, body)], { type: 'text/javascript' }))
         let worker
         try {
             worker = this.$worker = new Worker(this.$workerUrl, { type: module ? 'module' : 'classic' })
@@ -90,4 +92,5 @@ defineType(WorkerScript, {
     },
     signals: ['message(messageObject)'],
 })
+WorkerScript.$scripts = new Map()
 module.exports = { WorkerScript }

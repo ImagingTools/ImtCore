@@ -23,7 +23,9 @@ class TransitionManager {
 
         // "Animated transitions need both the start and the end value for each property change": apply
         // every change, read the end values, roll back
-        if(transition && this.bindingsList.length){
+        const layout = require('./LayoutAnimations')
+        const geometry = transition ? layout.captureAnchors(applyList) : null
+        if(transition && (this.bindingsList.length || geometry.size)){
             for(let action of applyList){
                 if(action.event) continue
                 if(action.toBinding) setBinding(action.p, action.toBinding)
@@ -33,11 +35,13 @@ class TransitionManager {
                 if(action.event) continue
                 if(action.toBinding || action.to === undefined) action.to = readProperty(action.p)
             }
+            layout.measureAnchors(geometry)
             for(let action of applyList){
                 if(action.event) continue
                 if(action.toBinding) takeBinding(action.p)
                 writeProperty(action.p, action.from)
             }
+            layout.restoreAnchors(geometry, applyList)
         }
 
         if(transition){
@@ -46,7 +50,7 @@ class TransitionManager {
             transition.$prepare(applyList, touched, this, defaultTarget)
             applyList = applyList.filter(action => {
                 if(action.event || touched.indexOf(action) < 0) return true
-                if(action.to !== action.from) this.completeList.push(action)
+                if(!action.anchorGeometry && action.to !== action.from) this.completeList.push(action)
                 return false
             })
         }

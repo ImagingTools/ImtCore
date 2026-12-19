@@ -8,13 +8,13 @@ const SORT_FILTER = ['SortFilterProxyModel', 'ValueFilter', 'FunctionFilter', 'R
 const MODELS = ['ListModel', 'ListElement', 'Instantiator', 'ItemSelectionModel', 'DelegateChooser', 'DelegateChoice', 'DelegateModel', 'DelegateModelGroup', 'ObjectModel', ...SORT_FILTER]
 const LABS_MODELS = ['TableModel', 'TableModelColumn', 'TreeModel', 'DelegateChooser', 'DelegateChoice']
 const QUICK = [
-    'Item', 'FocusScope', 'Rectangle', 'Gradient', 'GradientStop', 'Text', 'TextInput', 'TextEdit', 'TextSelection', 'Image', 'Canvas',
+    'Item', 'FocusScope', 'Rectangle', 'Gradient', 'GradientStop', 'Text', 'TextInput', 'TextEdit', 'TextSelection', 'Image', 'AnimatedImage', 'BorderImage', 'Canvas',
     'MouseArea', 'DropArea', 'Flickable', 'Column', 'Row', 'Flow', 'Grid', 'Repeater', 'Loader', 'ListView', 'GridView', 'TableView', 'TreeView', 'Shortcut',
     'IntValidator', 'DoubleValidator', 'RegularExpressionValidator', 'FontLoader',
     'State', 'PropertyChanges', 'AnchorChanges', 'ParentChange', 'StateChangeScript', 'Transition', 'StateGroup',
-    'PauseAnimation', 'PropertyAnimation', 'NumberAnimation', 'ColorAnimation', 'RotationAnimation', 'SmoothedAnimation', 'SpringAnimation',
+    'AnchorAnimation', 'ParentAnimation', 'PauseAnimation', 'PropertyAnimation', 'NumberAnimation', 'ColorAnimation', 'RotationAnimation', 'SmoothedAnimation', 'SpringAnimation',
     'XAnimator', 'YAnimator', 'ScaleAnimator', 'RotationAnimator', 'OpacityAnimator', 'PropertyAction', 'ScriptAction',
-    'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'Screen', 'EnterKey', 'TapHandler', 'PointHandler', 'HoverHandler', 'DragHandler', 'WheelHandler', 'PointerDevice', 'PointerHandler',
+    'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'Screen', 'EnterKey', 'PinchHandler', 'PinchArea', 'Pinch', 'MultiPointTouchArea', 'TouchPoint', 'TapHandler', 'PointHandler', 'HoverHandler', 'DragHandler', 'WheelHandler', 'PointerDevice', 'PointerHandler',
     'Path', 'PathLine', 'PathMove', 'PathQuad', 'PathCubic', 'PathArc', 'PathAngleArc', 'PathRectangle', 'PathSvg', 'PathPolyline',
     'PathMultiline', 'PathAttribute', 'PathPercent', 'PathElement', 'PathView',
 ]

@@ -278,6 +278,8 @@ class Image extends Item {
         let natural = this.$natural
         let width = 0, height = 0
         if(natural){
+            const rect = this.$v[Image.SOURCECLIPRECT]
+            if(rect && rect.width > 0 && rect.height > 0) natural = rect
             width = natural.width
             height = natural.height
             // the values themselves: a binding being evaluated when the size updates does not depend on them
@@ -319,10 +321,32 @@ class Image extends Item {
 
     $paint(dirty){
         super.$paint(dirty)
-        if(!(dirty & STYLE) || !this.$dom) return
+        if(!(dirty & (STYLE | bits.GEOMETRY)) || !this.$dom) return
         let s = this.$dom.style
         let url = this.$paintUrl || ''
         s.backgroundImage = url ? 'url(' + JSON.stringify(String(url)) + ')' : ''
+        s.imageOrientation = this.$v[Image.AUTOTRANSFORM] ? 'from-image' : ''
+        const rect = this.$v[Image.SOURCECLIPRECT]
+        if(this.$natural && rect && rect.width > 0 && rect.height > 0){
+            let clip = this.$clip
+            if(!clip){
+                clip = this.$clip = document.createElement('div')
+                clip.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none'
+                this.$dom.prepend(clip)
+            }
+            const width = this.paintedWidth, height = this.paintedHeight
+            const sx = width / rect.width, sy = height / rect.height
+            Object.assign(clip.style, {
+                width: width + 'px', height: height + 'px',
+                left: (this.width - width) / 2 + 'px', top: (this.height - height) / 2 + 'px',
+                backgroundImage: s.backgroundImage, backgroundRepeat: 'no-repeat',
+                backgroundPosition: -rect.x * sx + 'px ' + -rect.y * sy + 'px',
+                backgroundSize: this.$natural.width * sx + 'px ' + this.$natural.height * sy + 'px',
+            })
+            s.backgroundImage = 'none'
+            return
+        }
+        if(this.$clip){ this.$clip.remove(); this.$clip = null }
         let mode = this.$v[Image.FILLMODE]
         let size = { [Stretch]: '100% 100%', [PreserveAspectFit]: 'contain', [PreserveAspectCrop]: 'cover', [Pad]: 'auto' }[mode] || 'auto'
         s.backgroundSize = size
@@ -355,6 +379,8 @@ defineType(Image, {
         progress: { kind: 'real', readonly: true },
         asynchronous: 'bool',
         retainWhileLoading: 'bool',
+        sourceClipRect: { kind: 'rect', effect: image => image.$updateSize() },
+        autoTransform: { kind: 'bool', effect: repaint },
         cache: { kind: 'bool', initial: true },
         smooth: { kind: 'bool', initial: true },
         mipmap: 'bool',
