@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           CONTEXT="CLA"
-          INFO_URL="https://github.com/$REPO/blob/main/.github/cla/signed.txt"
+          INFO_URL="https://github.com/$REPO/blob/main/CONTRIBUTING.md#contributor-license-agreement"
 
           post() {
             gh api -X POST "repos/$REPO/statuses/$1" \
