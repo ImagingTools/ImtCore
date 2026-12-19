@@ -1,6 +1,6 @@
 <!--
   DRAFT - legal review pending before first use.
-  Open points: fill in the [PLACEHOLDERS]; confirm §§ 31a, 69b UrhG clauses
+  Open points: confirm §§ 31a, 69b UrhG clauses
   and the place of jurisdiction with counsel.
 -->
 
@@ -9,7 +9,7 @@
 Version 1.0
 
 This agreement is entered into between the company or organization named
-below ("You") and **ImagingTools GmbH**, [STREET, POSTAL CODE CITY], Germany
+below ("You") and **ImagingTools GmbH**, Gutenbergstr. 11, 82178 Puchheim, Germany
 ("ImagingTools"). It applies to every Contribution that Your Designated
 Employees Submit to ImtCore or any other project owned or managed by
 ImagingTools (each a "Project").
