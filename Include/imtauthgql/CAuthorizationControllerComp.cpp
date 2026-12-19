@@ -1069,7 +1069,9 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 				auditUserId,
 				auditUserId,
 				QString(),
-				gqlContextPtr->GetProductId());
+				gqlContextPtr->GetProductId(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				gqlContextPtr->GetTenantId());
 
 	response.ok = true;
 
@@ -1942,7 +1944,10 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 				imtauth::ISecurityAuditLog::O_SUCCESS,
 				sessionUserInfoPtr->GetId(),
 				userObjectId,
-				QStringLiteral("Reset by an administrator"));
+				QStringLiteral("Reset by an administrator"),
+				QByteArray(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetTenantId() : QByteArray());
 	response.ok = true;
 
 	return response;

@@ -18,6 +18,7 @@
 #include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/ICrossTenantMessage.h>
 #include <imtauth/IOrderRequest.h>
+#include <imtauth/IAuditLog.h>
 #include <imtbase/IObjectCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants_fwd.h>
 
@@ -39,6 +40,7 @@ public:
 		I_ASSIGN(m_connectionRequestManagerCompPtr, "TenantConnectionRequestManager", "Manager for tenant connection requests", false, "TenantConnectionRequestManager");
 		I_ASSIGN(m_messageBrokerCompPtr, "CrossTenantMessageBroker", "Broker for cross-tenant messages", false, "CrossTenantMessageBroker");
 		I_ASSIGN(m_orderRequestManagerCompPtr, "OrderRequestManager", "Manager for order requests", false, "OrderRequestManager");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: read by GetAuditMessages, written by the changes of the organizations", false, "AuditLog");
 	I_END_COMPONENT;
 
 protected:
@@ -159,6 +161,10 @@ protected:
 				const sdl::V1_0::imtauth::CUpdateOrderRequestStatusGqlRequest& updateOrderRequestStatusRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetAuditMessagesPayload OnGetAuditMessages(
+				const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& getAuditMessagesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 private:
 	// True when the caller holds any of the organization leaves in at least one of the given organizations.
@@ -175,6 +181,7 @@ private:
 	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionRequestManagerCompPtr);
 	I_REF(imtauth::ICrossTenantMessage, m_messageBrokerCompPtr);
 	I_REF(imtauth::IOrderRequest, m_orderRequestManagerCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 
 

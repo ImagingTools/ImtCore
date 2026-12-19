@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include <imtauth/CAuditLogComp.h>
+
+
+// Qt includes
+#include <QtCore/QTimeZone>
+#include <QtCore/QUuid>
+
+// ACF includes
+#include <ilog/CMessageContainer.h>
+#include <iprm/CParamsSet.h>
+
+// ImtCore includes
+#include <imtauth/CAuditMessage.h>
+#include <imtauth/CSecurityAuditLogComp.h>
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CTimeFilterParam.h>
+
+
+namespace imtauth
+{
+
+
+namespace
+{
+
+
+/**
+	A message that fails to be written is reported to the log of the component, which may be this log itself:
+	the message of the failure is not written again.
+*/
+thread_local bool s_isWriting = false;
+
+
+class CWritingGuard
+{
+public:
+	CWritingGuard()
+		:m_isNested(s_isWriting)
+	{
+		s_isWriting = true;
+	}
+
+	~CWritingGuard()
+	{
+		if (!m_isNested){
+			s_isWriting = false;
+		}
+	}
+
+	bool IsNested() const
+	{
+		return m_isNested;
+	}
+
+private:
+	bool m_isNested;
+};
+
+
+QByteArray CutField(const QByteArray& value)
+{
+	return CSecurityAuditLogComp::SanitizeText(QString::fromUtf8(value), CAuditLogComp::MAX_FIELD_LENGTH).toUtf8();
+}
+
+
+imtbase::ITimeFilterParam::TimeUnit GetTimeUnit(IAuditLog::Period period)
+{
+	switch (period){
+	case IAuditLog::P_HOUR:
+		return imtbase::ITimeFilterParam::TU_HOUR;
+	case IAuditLog::P_DAY:
+		return imtbase::ITimeFilterParam::TU_DAY;
+	case IAuditLog::P_WEEK:
+		return imtbase::ITimeFilterParam::TU_WEEK;
+	case IAuditLog::P_MONTH:
+		return imtbase::ITimeFilterParam::TU_MONTH;
+	case IAuditLog::P_YEAR:
+		return imtbase::ITimeFilterParam::TU_YEAR;
+	default:
+		return imtbase::ITimeFilterParam::TU_CUSTOM;
+	}
+}
+
+
+void CreateQueryFilter(const IAuditLog::Query& query, imtbase::CComplexCollectionFilter& filter)
+{
+	typedef imtbase::IComplexCollectionFilter Filter;
+
+	Filter::FilterExpression expression;
+	expression.fieldFilters << Filter::FieldFilter(AuditMessageFields::s_tenantId, QString::fromUtf8(query.tenantId));
+	if (!query.logTypeId.isEmpty()){
+		expression.fieldFilters << Filter::FieldFilter(AuditMessageFields::s_logType, QString::fromUtf8(query.logTypeId));
+	}
+
+	if (query.minCategory > istd::IInformationProvider::IC_NONE){
+		expression.fieldFilters << Filter::FieldFilter(AuditMessageFields::s_category, int(query.minCategory), Filter::FO_NOT_LESS);
+	}
+
+	filter.SetFilterExpression(expression);
+
+	// Newest first; the text is looked for in the columns that hold text
+	Filter::Fields fields;
+
+	Filter::FieldMetaInfo timeInfo;
+	timeInfo.flags = Filter::SO_SORT;
+	timeInfo.sortingOrder = Filter::SO_DESC;
+	fields << Filter::FieldInfo(AuditMessageFields::s_time, timeInfo);
+
+	Filter::FieldMetaInfo textInfo;
+	textInfo.flags = Filter::SO_TEXT_FILTER;
+	fields << Filter::FieldInfo(AuditMessageFields::s_text, textInfo);
+	fields << Filter::FieldInfo(AuditMessageFields::s_eventId, textInfo);
+	fields << Filter::FieldInfo(AuditMessageFields::s_actorId, textInfo);
+	fields << Filter::FieldInfo(AuditMessageFields::s_subjectId, textInfo);
+
+	filter.SetFields(fields);
+	filter.SetTextFilter(query.text.trimmed());
+
+	imtbase::CTimeFilterParam timeFilter;
+	const imtbase::ITimeFilterParam::TimeUnit timeUnit = GetTimeUnit(query.period);
+	if (timeUnit != imtbase::ITimeFilterParam::TU_CUSTOM){
+		timeFilter.SetTimeUnit(timeUnit, imtbase::ITimeFilterParam::IM_FOR);
+	}
+	else{
+		const QDateTime begin = query.beginDate.isValid() ? QDateTime(query.beginDate, QTime(0, 0), QTimeZone::utc()) : QDateTime();
+		const QDateTime end = query.endDate.isValid() ? QDateTime(query.endDate, QTime(0, 0), QTimeZone::utc()) : QDateTime();
+		timeFilter.SetTimeRange(imtbase::CTimeRange(begin, end));
+	}
+
+	filter.SetTimeFilter(timeFilter);
+}
+
+
+} // anonymous namespace
+
+
+// public static methods
+
+void CAuditLogComp::PrepareMessage(CAuditMessage& message)
+{
+	message.SetLogTypeId(CutField(message.GetLogTypeId()));
+	message.SetTenantId(CutField(message.GetTenantId()));
+	message.SetEventId(CutField(message.GetEventId()));
+	message.SetActorId(CutField(message.GetActorId()));
+	message.SetSubjectId(CutField(message.GetSubjectId()));
+	message.SetProductId(CutField(message.GetProductId()));
+	message.SetText(CSecurityAuditLogComp::SanitizeText(message.GetInformationDescription(), MAX_TEXT_LENGTH));
+	message.SetSource(CSecurityAuditLogComp::SanitizeText(message.GetInformationSource(), MAX_FIELD_LENGTH));
+
+	QDateTime timeStamp = message.GetInformationTimeStamp();
+	message.SetTimeStamp(timeStamp.isValid() ? timeStamp.toUTC() : QDateTime::currentDateTimeUtc());
+}
+
+
+// reimplemented (imtauth::IAuditLog)
+
+bool CAuditLogComp::AddAuditMessage(const IAuditMessage& message)
+{
+	if (!IsEnabled() || !m_messageCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	CWritingGuard guard;
+	if (guard.IsNested()){
+		return false;
+	}
+
+	CAuditMessage storedMessage;
+	if (!storedMessage.CopyFrom(message)){
+		return false;
+	}
+
+	if (storedMessage.GetLogTypeId().isEmpty()){
+		storedMessage.SetLogTypeId(*m_defaultLogTypeAttrPtr);
+	}
+
+	PrepareMessage(storedMessage);
+
+	const QByteArray messageId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+	const QByteArray insertedId = m_messageCollectionCompPtr->InsertNewObject(
+				CAuditMessage::GetMessageTypeId(),
+				QString(),
+				QString(),
+				&storedMessage,
+				messageId);
+	if (insertedId.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("A message of the audit log '%1' could not be written").arg(QString::fromUtf8(storedMessage.GetLogTypeId())), "CAuditLogComp");
+
+		return false;
+	}
+
+	return true;
+}
+
+
+bool CAuditLogComp::GetAuditMessages(
+			const Query& query,
+			int offset,
+			int count,
+			AuditMessages& messages,
+			int* totalCountPtr) const
+{
+	messages.clear();
+	if (totalCountPtr != nullptr){
+		*totalCountPtr = 0;
+	}
+
+	if (!m_messageCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	imtbase::CComplexCollectionFilter complexFilter;
+	CreateQueryFilter(query, complexFilter);
+
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
+
+	ilog::CMessageContainer readErrors;
+	if (totalCountPtr != nullptr){
+		*totalCountPtr = m_messageCollectionCompPtr->GetElementsCount(&filterParams, &readErrors);
+	}
+
+	const QByteArrayList messageIds = m_messageCollectionCompPtr->GetElementIds(qMax(0, offset), count, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	bool retVal = true;
+	for (const QByteArray& messageId : messageIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const IAuditMessage* storedMessagePtr = nullptr;
+		if (m_messageCollectionCompPtr->GetObjectData(messageId, dataPtr)){
+			storedMessagePtr = dynamic_cast<const IAuditMessage*>(dataPtr.GetPtr());
+		}
+
+		// The collection does not know the filter when it selects every element: the loaded message is checked as well
+		if (		storedMessagePtr == nullptr
+					|| storedMessagePtr->GetTenantId() != query.tenantId
+					|| (!query.logTypeId.isEmpty() && storedMessagePtr->GetLogTypeId() != query.logTypeId)){
+			retVal = retVal && (storedMessagePtr != nullptr);
+
+			continue;
+		}
+
+		CAuditMessage* messagePtr = new CAuditMessage;
+		AuditMessagePtr sharedMessagePtr(messagePtr);
+		if (messagePtr->CopyFrom(*storedMessagePtr)){
+			messages.append(sharedMessagePtr);
+		}
+		else{
+			retVal = false;
+		}
+	}
+
+	return retVal;
+}
+
+
+// reimplemented (ilog::IMessageConsumer)
+
+bool CAuditLogComp::IsMessageSupported(int messageCategory, int /*messageId*/, const istd::IInformationProvider* messagePtr) const
+{
+	if (!IsEnabled() || s_isWriting){
+		return false;
+	}
+
+	if (dynamic_cast<const IAuditMessage*>(messagePtr) != nullptr){
+		return true;
+	}
+
+	return (messageCategory < 0) || (messageCategory >= *m_minConsumedCategoryAttrPtr);
+}
+
+
+void CAuditLogComp::AddMessage(const MessagePtr& messagePtr)
+{
+	if (!messagePtr.IsValid()){
+		return;
+	}
+
+	const IAuditMessage* auditMessagePtr = dynamic_cast<const IAuditMessage*>(messagePtr.GetPtr());
+	if (auditMessagePtr != nullptr){
+		AddAuditMessage(*auditMessagePtr);
+
+		return;
+	}
+
+	if (messagePtr->GetInformationCategory() < *m_minConsumedCategoryAttrPtr){
+		return;
+	}
+
+	CAuditMessage message;
+	message.SetMessageValues(
+				messagePtr->GetInformationCategory(),
+				messagePtr->GetInformationId(),
+				messagePtr->GetInformationDescription(),
+				messagePtr->GetInformationSource(),
+				messagePtr->GetInformationFlags());
+	message.SetTimeStamp(messagePtr->GetInformationTimeStamp());
+	message.SetLogTypeId(*m_defaultLogTypeAttrPtr);
+
+	AddAuditMessage(message);
+}
+
+
+// private methods
+
+bool CAuditLogComp::IsEnabled() const
+{
+	return !m_enabledParamCompPtr.IsValid() || m_enabledParamCompPtr->IsEnabled();
+}
+
+
+} // namespace imtauth
+
+

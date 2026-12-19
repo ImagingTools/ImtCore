@@ -475,6 +475,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 			}
 		}
 		baselineIt->actorId = GetUserId(gqlRequest);
+		baselineIt->tenantId = tenantId;
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -635,7 +636,8 @@ void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray
 				baseline.rolesProductIds,
 				baseline.isAdmin,
 				baseline.actorId);
-	for (const imtauth::ISecurityAuditLog::Event& event : events){
+	for (imtauth::ISecurityAuditLog::Event event : events){
+		event.tenantId = baseline.tenantId;
 		m_securityAuditLogCompPtr->ReportSecurityEvent(event);
 	}
 }

@@ -90,6 +90,11 @@ QtObject {
 	signal orderRequestStatusUpdated(string orderRequestId)
 	signal orderRequestsReceived(var orderRequests)
 
+	// --- Audit log ---
+	// The rows of a page of the audit log of the type, the newest first, and the count of all entries the query matches
+	signal auditMessagesReceived(string logType, var messages, int totalCount)
+	signal auditMessagesFailed(string logType, string errorMessage)
+
 	// --- Generic error ---
 	signal requestFailed(string message)
 
@@ -191,4 +196,9 @@ QtObject {
 	function confirmOrderRequest(orderRequestId, note) {}
 	function rejectOrderRequest(orderRequestId, reason) {}
 	function updateOrderRequestStatus(orderRequestId, status, note) {}
+
+	// --- Audit log ---
+	// logType: "Application" or "Security"; minCategory: 0 all, 1 info, 2 warning, 3 error, 4 critical;
+	// period: "" for all, "Hour", "Day", "Week", "Month" or "Year"
+	function fetchAuditMessages(tenantId, logType, minCategory, text, period, offset, count) {}
 }

@@ -536,6 +536,51 @@ type OrganizationConnectionsNotification {
 	tenantId: ID!
 }
 
+# --- Audit log ---
+
+# A page of the audit log of the organization, newest first
+input GetAuditMessagesInput {
+	tenantId: ID!
+	# The type of the log: Application or Security
+	logType: String!
+	# The messages of this category and worse: 0 all, 1 info, 2 warning, 3 error, 4 critical
+	minCategory: Int
+	# Text found in the text, the event, the actor or the subject
+	text: String
+	# Hour, Day, Week, Month or Year back from now; empty for all
+	period: String
+	offset: Int
+	# Empty for all
+	count: Int
+}
+
+type AuditMessage {
+	id: ID!
+	logType: String!
+	# 1 info, 2 warning, 3 error, 4 critical
+	category: Int!
+	eventId: String
+	text: String
+	source: String
+	actorId: String
+	# The name of the actor when it is a user known to the server
+	actorName: String
+	subjectId: String
+	# The name of the subject when it is a user known to the server
+	subjectName: String
+	productId: String
+	isFailure: Boolean
+	# ISO time in UTC
+	time: String!
+}
+
+type GetAuditMessagesPayload {
+	messages: [AuditMessage]
+	# The messages of the query
+	totalCount: Int
+	errorMessage: String
+}
+
 type Query {
 	GetTenantList (input: GetTenantListInput): GetTenantListPayload!
 	GetTenant (input: GetTenantInput): GetTenantPayload!
@@ -548,6 +593,7 @@ type Query {
 	GetCrossTenantMessages (input: GetCrossTenantMessagesInput): GetCrossTenantMessagesPayload!
 	GetOrderRequest (input: GetOrderRequestInput): GetOrderRequestPayload!
 	GetOrderRequests (input: GetOrderRequestsInput): GetOrderRequestsPayload!
+	GetAuditMessages (input: GetAuditMessagesInput): GetAuditMessagesPayload!
 }
 
 type Mutation {

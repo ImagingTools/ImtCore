@@ -15,6 +15,8 @@
 #include <imtbase/imtbase.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtauthgql/AuditLogAccess.h>
+#include <imtauth/AuditLog.h>
 #include <iqt/ITranslationManager.h>
 
 
@@ -672,6 +674,7 @@ sdl::V1_0::imtauth::CAddMembershipPayload CTenantMembershipManagerControllerComp
 	}
 
 	response.membershipId = membershipId;
+	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, userId);
 
 	return response;
 }
@@ -744,6 +747,9 @@ sdl::V1_0::imtauth::CRemoveMembershipPayload CTenantMembershipManagerControllerC
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to remove membership");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, membershipPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_memberRemoved, membershipPtr->GetUserId());
+	}
 
 	return response;
 }
@@ -788,6 +794,8 @@ sdl::V1_0::imtauth::CCreateTenantInvitationPayload CTenantMembershipManagerContr
 	}
 
 	response.invitationId = invitationId;
+	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationCreated, userId);
+
 	return response;
 }
 
@@ -823,6 +831,14 @@ sdl::V1_0::imtauth::CAcceptTenantInvitationPayload CTenantMembershipManagerContr
 
 	response.membershipId = membershipId;
 	response.success = true;
+
+	if (m_auditLogCompPtr.IsValid()){
+		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
+		if (membershipPtr.IsValid()){
+			WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, membershipPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationAccepted, membershipPtr->GetUserId());
+		}
+	}
+
 	return response;
 }
 
@@ -843,11 +859,21 @@ sdl::V1_0::imtauth::CRejectTenantInvitationPayload CTenantMembershipManagerContr
 		return response;
 	}
 
+	// The organization of the invitation is read before: a rejected invitation may no longer be found
+	imtauth::ITenantInvitationUniquePtr invitationPtr;
+	if (m_auditLogCompPtr.IsValid() && m_invitationManagerCompPtr.IsValid()){
+		invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
+	}
+
 	bool success = m_invitationManagerCompPtr.IsValid() && m_invitationManagerCompPtr->RejectInvitation(invitationId, ContextUserId(gqlRequest));
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to reject tenant invitation");
 	}
+	else if (invitationPtr.IsValid()){
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, invitationPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationRejected, invitationPtr->GetUserId());
+	}
+
 	return response;
 }
 
@@ -894,6 +920,10 @@ sdl::V1_0::imtauth::CRevokeTenantInvitationPayload CTenantMembershipManagerContr
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to revoke tenant invitation");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, invitationPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationRevoked, invitationPtr->GetUserId());
+	}
+
 	return response;
 }
 
@@ -940,6 +970,10 @@ sdl::V1_0::imtauth::CResendTenantInvitationPayload CTenantMembershipManagerContr
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to resend tenant invitation");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, invitationPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationResent, invitationPtr->GetUserId());
+	}
+
 	return response;
 }
 
@@ -1023,6 +1057,10 @@ sdl::V1_0::imtauth::CUpdateMembershipPermissionsPayload CTenantMembershipManager
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to update membership organization permissions");
 	}
+	else if (membershipPtr.IsValid()){
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, membershipPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_memberPermissionsChanged, membershipPtr->GetUserId(),
+					QString::fromUtf8(permissions.join(", ")));
+	}
 
 	return response;
 }
@@ -1096,6 +1134,8 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 	}
 
 	response.success = true;
+	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_ownershipTransferred, newOwnerId);
+
 	return response;
 }
 
