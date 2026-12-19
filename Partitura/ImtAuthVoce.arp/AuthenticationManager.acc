@@ -58,6 +58,9 @@
                     <AttributeInfo Id="SessionAuthorizationProvider" Type="Reference" ExportId="SessionAuthorizationProvider">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SourceUserCollection" Type="Reference" ExportId="SourceUserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="SlaveJwtSessionController" Type="Reference" ExportId="SlaveJwtSessionController">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

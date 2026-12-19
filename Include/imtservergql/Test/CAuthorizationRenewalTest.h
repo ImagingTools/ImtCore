@@ -72,6 +72,8 @@ private slots:
 	void SessionOfAnotherProductIsRefused();
 	void SessionAuthorizationSyncTransportFailure_data();
 	void SessionAuthorizationSyncTransportFailure();
+	void RemoteTenantRefusal_data();
+	void RemoteTenantRefusal();
 	void SessionAuthorizationHttpTransportFailure_data();
 	void SessionAuthorizationHttpTransportFailure();
 	void TenantLookupReportsCompleteness_data();
@@ -80,6 +82,7 @@ private slots:
 	void PersonalTokenOfOrganization_data();
 	void PersonalTokenOfOrganization();
 	void PersonalTokenUsesTenantEffectivePermissions();
+	void SessionWithoutBindingsReadsUser();
 	void PersonalTokenOutsideOfOrganizations();
 	void AccessWithinTheRegistration_data();
 	void AccessWithinTheRegistration();
