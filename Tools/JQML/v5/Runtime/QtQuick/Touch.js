@@ -94,7 +94,7 @@ class PinchHandler extends PointerHandler {
 }
 defineType(PinchHandler, {
     props: { ...limits, minimumScale: 'real', maximumScale: high, minimumRotation: low, maximumRotation: high,
-        activeScale: { kind: 'real', initial: 1, readonly: true }, activeRotation: { kind: 'real', readonly: true },
+        activeScale: { kind: 'real', readonly: true }, activeRotation: { kind: 'real', readonly: true },
         activeTranslation: { kind: 'var', readonly: true }, centroid: { kind: 'var', readonly: true } },
 })
 
@@ -105,6 +105,18 @@ defineType(TouchPoint, {
 })
 
 class MultiPointTouchArea extends Item {
+    $mousePress(x, y, button){
+        if(!this.mouseEnabled || button !== 1 || !this.$acceptTouch(1)) return false
+        this.$mouseMove(x, y)
+        return true
+    }
+    $mouseMove(x, y){
+        const scene = this.mapToItem(null, x, y)
+        this.$touch([{ id: -1, x, y, sx: scene.x, sy: scene.y, pressure: 1 }], false)
+    }
+    $mouseRelease(){ this.$touch([], false) }
+    $ungrabMouse(){ this.$touch([], true) }
+
     $acceptTouch(count){ return count >= this.minimumTouchPoints && count <= this.maximumTouchPoints }
 
     $touch(points, canceled){
@@ -148,7 +160,8 @@ class MultiPointTouchArea extends Item {
     }
 }
 defineType(MultiPointTouchArea, {
-    props: { minimumTouchPoints: { kind: 'int', initial: 1 }, maximumTouchPoints: { kind: 'int', initial: 10 }, touchPoints: 'var' },
+    props: { minimumTouchPoints: 'int', maximumTouchPoints: { kind: 'int', initial: 2147483647 },
+        mouseEnabled: { kind: 'bool', initial: true }, touchPoints: 'var' },
     signals: ['pressed(touchPoints)', 'updated(touchPoints)', 'released(touchPoints)', 'canceled(touchPoints)', 'touchUpdated(touchPoints)'],
 })
 

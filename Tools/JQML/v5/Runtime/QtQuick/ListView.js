@@ -469,9 +469,9 @@ class ListView extends Item {
         // the extent of the view before it moves (calculatedMaxExtent, taken first)
         let maxExtent = this.$flowBounds().max
         if(!entry){
-            let atStart = idx === 0 && mode === ListView.Beginning
-            let itemPos = atStart ? -this.$headerSize() - this.$startMargin() : this.$positionAt(idx)
-            this.$visiblePos = atStart ? 0 : itemPos
+            // The estimated origin may move when delegates have unequal sizes.
+            let itemPos = this.$positionAt(idx)
+            this.$visiblePos = itemPos
             this.$visibleIndex = idx
             // the entries built stay while the view fills, so a row built again keeps its item
             let old = this.$visible
@@ -1150,7 +1150,7 @@ class ListView extends Item {
             let added = this.$addVisible(rows, from, to, bufferFrom, bufferTo, false)
             if(buffer > 0){
                 if(added) this.$scheduleBuffer()
-                else {
+                else if(withBuffer || !this.$bufferTimer){
                     const fillFrom = this.$bufferBefore === false ? from : bufferFrom
                     const fillTo = this.$bufferBefore === true ? to : bufferTo
                     added = this.$addVisible(rows, fillFrom, fillTo, bufferFrom, bufferTo, true)

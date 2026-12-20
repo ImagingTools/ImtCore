@@ -14,7 +14,11 @@ class TransitionManager {
 
     transition(list, transition, defaultTarget){
         this.cancel()
+        // Release old anchor lines first. Setting the opposite line before
+        // clearing it would temporarily stretch the item and lose its size.
+        const clears = (a, key) => !!a.p?.path?.startsWith('anchors.') && a[key] == null && (key === 'from' || !a.toBinding)
         let applyList = list.slice()
+        if(list.some(a => clears(a, 'to'))) applyList.sort((a, b) => clears(b, 'to') - clears(a, 'to'))
         for(let action of applyList){
             if(action.event) continue
             if(action.toBinding) this.bindingsList.push(action)
@@ -36,7 +40,8 @@ class TransitionManager {
                 if(action.toBinding || action.to === undefined) action.to = readProperty(action.p)
             }
             layout.measureAnchors(geometry)
-            for(let action of applyList){
+            const rollback = geometry.size ? applyList.slice().sort((a, b) => clears(b, 'from') - clears(a, 'from')) : applyList
+            for(let action of rollback){
                 if(action.event) continue
                 if(action.toBinding) takeBinding(action.p)
                 writeProperty(action.p, action.from)
@@ -45,6 +50,8 @@ class TransitionManager {
         }
 
         if(transition){
+            // A zero-duration transition can complete inside prepare().
+            for(let a of applyList) if(clears(a, 'to')) writeValue(a.p, a.to)
             let touched = []
             this.transitionInstance = transition
             transition.$prepare(applyList, touched, this, defaultTarget)

@@ -1,17 +1,17 @@
 const engine = require('../Core/engine')
 const { defineType, makeReadonly } = require('../Core/type')
 const { resolveExact, load } = require('../QtQml/files')
-const { setInitialProperties, validateRequired, buildClass, startIncubation } = require('../QtQml/Component')
+const { Component, buildClass, startIncubation } = require('../QtQml/Component')
 const { Item } = require('./Item')
 
 function componentForSource(source, base){
-    let Class = load(resolveExact(source, base).type)
+    const resolved = resolveExact(source, base)
+    const Class = load(resolved.type)
     if(!Class) return null
-    return { $build: (parent, ctx, steps) => buildClass(Class, parent, steps), createObject: (parent, properties) => {
-        let item = new Class(parent)
-        setInitialProperties(item, properties)
-        return validateRequired(item, properties)
-    } }
+    const component = new Component(null, (parent, ctx, steps) => buildClass(Class, parent, steps))
+    component.$fileLoad = true
+    component.$v[Component.URL] = resolved.url
+    return component
 }
 
 class Loader extends Item {
@@ -120,6 +120,10 @@ class Loader extends Item {
         let source = this.$v[Loader.SOURCE]
         if(this.$sourceMode !== 'component' && source){
             component = componentForSource(source, this.$base)
+            // sourceComponent also exposes the component compiled from a URL.
+            this.$selectingSource = true
+            try { this.$write(Loader.SOURCECOMPONENT, component) }
+            finally { this.$selectingSource = false }
             if(!component){
                 if(this.$v[Loader.ASYNCHRONOUS]){
                     let generation = this.$loadGeneration
@@ -171,7 +175,7 @@ class Loader extends Item {
         let item = null
         let previous = engine.beginCreate()
         try {
-            item = component.createObject(this, this.$properties)
+            item = component.createObject(this, this.$properties, null, false)
             if(item) engine.creatingRoot(item)
         } finally {
             engine.endCreate(previous)

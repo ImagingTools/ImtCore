@@ -54,13 +54,8 @@ class SpringAnimation extends NumberAnimation {
         if(!active) this.$stopJob(true)
     }
 
-    complete(){
-        if(this.$state === STOPPED) return
-        for(let action of this.$actions){
-            if(!(action.p.obj.$f & DESTROYED)) writeProperty(action.p, Number(action.to))
-        }
-        this.$stopJob(true)
-    }
+    // An indefinite-duration job has no final timestamp to seek to.
+    complete(){}
 }
 defineType(SpringAnimation, {
     props: {

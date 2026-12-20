@@ -382,7 +382,8 @@ class PointHandler extends PointerHandler {
         const press = this.$pressAt = { x, y, sx, sy, button, modifiers }
         this.$write(PointHandler.POINT, handlerPoint(x, y, sx, sy, press, button, modifiers))
         this.$write(PointHandler.TRANSLATION, new QPointF(0, 0))
-        this.$write(PointHandler.ACTIVE, true)
+        // TapHandler.DragThreshold observes passively without taking an exclusive grab.
+        this.$write(PointHandler.ACTIVE, !(this instanceof TapHandler) || this.gesturePolicy !== TapHandler.DragThreshold)
         return true
     }
 
@@ -407,8 +408,8 @@ class PointHandler extends PointerHandler {
 defineType(PointHandler, {
     props: {
         acceptedButtons: { kind: 'int', initial: 1 },
-        point: { kind: 'var', readonly: true },
-        translation: { kind: 'var', readonly: true },
+        point: { kind: 'var', readonly: true, initial: handlerPoint(0, 0, 0, 0, null, 0, 0) },
+        translation: { kind: 'var', readonly: true, initial: new QPointF(0, 0) },
     },
 })
 
@@ -448,7 +449,7 @@ class TapHandler extends PointHandler {
         this.$write(TapHandler.PRESSED, false)
         super.$end(canceled, sx, sy)
         if(canceled || this.$held) return
-        const now = Date.now(), last = this.$lastTap
+        const now = require('./PointerDelivery').scene.eventTime ?? Date.now(), last = this.$lastTap
         const again = last && last.button === p.button && now - last.time < 400 &&
             Math.hypot(sx - last.x, sy - last.y) < this.dragThreshold
         this.$lastTap = { time: now, x: sx, y: sy, button: p.button }

@@ -5,6 +5,25 @@ const { runtimes } = require('./runtimes')
 for(let [name, load] of runtimes){
     const { jq, Qt, engine, types, Item } = load()
     const { Component, Loader, GridView, FileDialog, TapHandler } = types
+    test(name + ': dumpItemTree visits visual children in order and includes their geometry', t => {
+        const root = jq.create(() => {
+            const parent = new Item()
+            parent.objectName = 'outer'
+            new Component(parent)
+            const item = new Item(parent)
+            item.objectName = 'inner'
+            item.x = 5
+            item.width = 20
+            return parent
+        })
+        const log = t.mock.method(console, 'log', () => {})
+        root.dumpItemTree()
+        const lines = log.mock.calls.map(call => call.arguments[0])
+        assert.equal(lines.length, 2)
+        assert.match(lines[0], / outer \(0, 0, 0, 0\)$/)
+        assert.match(lines[1], /^  .* inner \(5, 0, 20, 0\)$/)
+    })
+
     test(name + ': relative paths use the context and Loader refuses a different directory', () => {
         jq.files['sub/Probe.qml'] = Item
         try {
@@ -25,7 +44,7 @@ for(let [name, load] of runtimes){
         }
     })
 
-    test(name + ': required values are checked before completion and incubation finishes once', () => {
+    test(name + ': incomplete creations return null and incubation finishes once', () => {
         class Child extends Item {}
         jq.defineType(Child, { props: { key: 'int' } })
         Child.$qmlRequired = ['key']
@@ -155,7 +174,7 @@ for(let [name, load] of runtimes){
         assert.equal(model.items.count, 3)
     })
 
-    test(name + ': spring integrates 16ms steps and completes at the target', () => {
+    test(name + ': an indefinite spring ignores complete() and converges in 16ms steps', () => {
         const item = new Item()
         const spring = jq.create(() => {
             const animation = new types.SpringAnimation()
@@ -172,6 +191,9 @@ for(let [name, load] of runtimes){
         spring.$setCurrentTime(16)
         assert.equal(item.x, 3.2)
         spring.complete()
+        assert.equal(spring.running, true)
+        assert.equal(item.x, 3.2)
+        for(let t = 32; t <= 16000 && spring.running; t += 16) spring.$setCurrentTime(t)
         assert.equal(item.x, 100)
         assert.equal(spring.running, false)
     })
@@ -263,3 +285,27 @@ for(let [name, load] of runtimes){
         assert.equal(view.itemAt(0).rank, 0)
     })
 }
+
+test('QSB extraction validates the declared length and requires an ES 100 entry', () => {
+    const { extractShader } = require('../../compiler/shaders')
+    const { deflateSync } = require('node:zlib')
+    const qsb = require('node:fs').readFileSync(require.resolve('../web/data/intensity.frag.qsb'))
+    assert.match(extractShader(qsb), /^#version 100/)
+    qsb.writeUInt32BE(0)
+    assert.throws(() => extractShader(qsb), /Invalid QSB length/)
+    const bytes = Buffer.from('00000001000000640000000100000000ffffffff', 'hex')
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(bytes.length)
+    assert.throws(() => extractShader(Buffer.concat([length, deflateSync(bytes)])), /GLSL ES 100/)
+})
+
+test('the compiler rejects recursive Qt.include chains', t => {
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const { loadScript } = require('../../compiler/scripts')
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'jqml-include-'))
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(path.join(dir, 'first.js'), 'Qt.include("second.js")')
+    fs.writeFileSync(path.join(dir, 'second.js'), 'Qt.include("first.js")')
+    assert.throws(() => loadScript(path.join(dir, 'first.js')), /Recursive Qt.include/)
+})

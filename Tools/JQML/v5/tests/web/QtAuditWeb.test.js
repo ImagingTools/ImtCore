@@ -308,7 +308,7 @@ Item {
             QT_TRID_NOOP("hello"), QT_TRANSLATE_NOOP("App", "Hello")]
     }
 }`, { files: { 'sub/Probe.qml': 'import QtQuick\nItem { property Item contextItem: Item {} }' } })
-        assert.deepEqual(await page.evaluate(() => window.__root.result), [true, 7, 1, 'qrc:/qml/sub/icon.svg', 'hello', 'Hello'])
+        assert.deepEqual(await page.evaluate(() => window.__root.result), [true, 7, 2, 'qrc:/qml/sub/icon.svg', 'hello', 'Hello'])
         assert.deepEqual(page.errors, [])
     } finally {
         await client.close()

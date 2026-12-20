@@ -25,9 +25,10 @@ function setInitialProperties(obj, properties){
 
 // ---- Component: a creation function bound to the scope it was declared in ----------
 
-// Reject incomplete dynamic objects before bindings and completion handlers run.
+// Synchronous createObject completes an invalid instance before discarding it.
+// Loaders, incubation and delegate creation reject it before completion.
 // Delegates also receive initial values from their model context.
-function validateRequired(obj, properties, context){
+function validateRequired(obj, properties, context, completeInvalid){
     if(!obj || context && context.$attachRequired && !context.$suppliesRequired) return obj
     const required = obj.constructor.$qmlRequired
     if(!required || !required.length) return obj
@@ -39,7 +40,7 @@ function validateRequired(obj, properties, context){
     for(let name of required){
         if(supplied.has(name) || context?.$suppliesRequired?.(name)) continue
         console.warn('Required property ' + name + ' was not initialized')
-        obj.$destroyNow()
+        if(!completeInvalid) obj.$destroyNow()
         return null
     }
     return obj
@@ -76,13 +77,13 @@ function buildClass(Class, parent, steps){
     return steps && Object.hasOwn(Class, '$incubate') ? Class.$incubate(parent) : new Class(parent)
 }
 
-function initialize(obj, made, properties, context){
+function initialize(obj, made, properties, context, completeInvalid){
     if(made && obj && !obj.$cctx) obj.$cctx = made
     const creator = obj && obj.$own && (obj.$own.$p || made)
     if(creator) (creator.$made || (creator.$made = new Set())).add(obj)
     if(obj && context?.$attachRequired) context.$attachRequired(obj)
     setInitialProperties(obj, properties)
-    obj = validateRequired(obj, properties, context)
+    obj = validateRequired(obj, properties, context, completeInvalid)
     if(obj) engine.creatingRoot(obj)
     return obj
 }
@@ -157,6 +158,7 @@ function startIncubation(component, parent, properties, mode){
         $cancel(){ if(status === Component.Loading && !busy) discard() },
     }
     if(mode === 1) step(true)
+    else if(component.$fileLoad) engine.postFunction(() => { if(status === Component.Loading) incubate(step) })
     else incubate(step)
     return incubator
 }
@@ -173,7 +175,7 @@ class Component extends QtObject {
         return startIncubation(this, parent, properties, mode)
     }
 
-    createObject(parent = null, properties = null, context = null){
+    createObject(parent = null, properties = null, context = null, completeInvalid = !context){
         if(!this.$build) return null
         let obj = null
         let previous = engine.beginCreate()
@@ -181,11 +183,12 @@ class Component extends QtObject {
             // a component of Qt.createComponent builds in the context it was made in
             let made = this.$cctx || null
             obj = made ? engine.buildIn(made, () => this.$build(parent, context)) : this.$build(parent, context)
-            obj = initialize(obj, made, properties, context)
+            if(initialize(obj, made, properties, context, completeInvalid)) return obj
         } finally {
             engine.endCreate(previous)
         }
-        return obj
+        if(obj && completeInvalid) obj.$destroyNow()
+        return null
     }
 }
 
