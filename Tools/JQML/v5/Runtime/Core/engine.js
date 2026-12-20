@@ -1038,12 +1038,22 @@ function disposeBinding(binding){
 // Bindings created while a component is being built are evaluated once the whole tree exists.
 let creating = null
 
-function beginCreate(){
+function beginCreate(resume){
     let previous = creating
-    creating = { bindings: [], componentComplete: [], finalizers: [], completed: [], roots: [] }
+    creating = resume || { bindings: [], componentComplete: [], finalizers: [], completed: [], roots: [] }
     inProgressCreations++
     beginUpdate()
     return previous
+}
+
+// Detach a partial construction from the main loop. Other components
+// created while this one is suspended get their own binding queues.
+function suspendCreate(previous){
+    let current = creating
+    creating = previous
+    endUpdate()
+    if(--inProgressCreations === 0 && erroredBindings.size) flushErroredBindings()
+    return current
 }
 
 function endCreate(previous){
@@ -1231,7 +1241,7 @@ module.exports = {
     beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, polishNow, queueCall, queueDelete, postFunction, dispatchPostedEvents, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
     postCall,
     timerScheduled, timerDone,
-    beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
+    beginCreate, suspendCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
     reportError,
     writeError, bindingError
 }

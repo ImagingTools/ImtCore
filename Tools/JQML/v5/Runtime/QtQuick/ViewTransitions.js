@@ -1,3 +1,4 @@
+const { releaseDelegate } = require('../QtQml/Models/ModelContext')
 const engine = require('../Core/engine')
 const { Animation, STOPPED, resolveProperty, writeProperty } = require('./Animation')
 const { Transition } = require('./Transition')
@@ -47,7 +48,7 @@ function run(template, item, previous, release = false){
             item.$viewJob = null
             instance.$listener = null
             instance.$releaseLater()
-            if(release && !(item.$f & engine.DESTROYED)) item.$releaseLater()
+            if(release && !(item.$f & engine.DESTROYED)) releaseDelegate(item)
         },
     }
     job.$startJob()

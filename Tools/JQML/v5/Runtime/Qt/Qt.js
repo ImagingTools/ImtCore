@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { QtBinding } = require('../Core/QtObject')
 const { isDefined, methodValue } = require('../Core/type')
 const { QPointF, QRectF, QSizeF } = require('../Core/ValueTypes')
-const { Component } = require('../QtQml/Component')
+const { Component, buildClass } = require('../QtQml/Component')
 const { files, findFile, load, resolveExact } = require('../QtQml/files')
 const { qtModule, moduleTypeKey } = require('./modules')
 const color = require('../Core/color')
@@ -266,7 +266,7 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
             type = findFile(url) || Qt.$types[name.replace(/\.qml$/, '')] || null
         }
         if(!type) return failedComponent(resolved, resolved + ':-1 No such file or directory\n')
-        let component = new Component(null, (parent) => new (load(type))(parent))
+        let component = new Component(null, (parent, ctx, steps) => buildClass(load(type), parent, steps))
         component.$v[Component.URL] = resolved
         // QQmlComponent::loadUrl(url, Asynchronous): a type the engine has not loaded yet is Loading until the event loop
         // delivers the end of its load (QQmlTypeLoader posts it), in the order of the posted events
@@ -318,7 +318,7 @@ function moduleComponent(moduleUri, typeName, mode){
     if(!types) return failedComponent('', ':-1 No module named "' + module + '" found\n')
     let type = Object.prototype.hasOwnProperty.call(types, name) ? types[name] : null
     if(!type) return failedComponent('', ':-1 Module "' + module + '" contains no type named "' + name + '"\n')
-    let component = new Component(null, (parent) => new (load(type))(parent))
+    let component = new Component(null, (parent, ctx, steps) => buildClass(load(type), parent, steps))
     // a type of a qmldir module is a file: the component has its url
     let key = Object.keys(files).find(path => files[path] === type)
     component.$v[Component.URL] = key ? 'qrc:/qml/' + key : ''

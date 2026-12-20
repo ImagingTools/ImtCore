@@ -1,7 +1,7 @@
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel, moveEntries } = require('../QtQml/Models/ModelContext')
+const { createDelegate, releaseDelegate, ModelContext, modelRows, sameModel, moveEntries } = require('../QtQml/Models/ModelContext')
 const { Item } = require('./Item')
 
 // ---- Repeater: delegates go to the parent right after the Repeater --------------------------
@@ -38,7 +38,7 @@ class Repeater extends Item {
             let item = this.$items[i]
             engine.emitArgs(this, Repeater.SIGNAL_itemRemoved, [i, item])
             // an item of an ObjectModel stays the model's (QQmlObjectModel::release)
-            if(!this.$objectItems) item.$releaseLater()
+            if(!this.$objectItems) releaseDelegate(item)
         }
         this.$items = []
         this.$contexts = []
@@ -64,12 +64,12 @@ class Repeater extends Item {
         let ctx = new ModelContext(rows.row(index), index, rows.data(index))
         ctx.$view = this
         // an ObjectModel: its item itself, put in the parent of the Repeater
-        let item = rows.object ? rows.object(index) : delegate.createObject(this.$parent, null, ctx)
+        let item = rows.object ? rows.object(index) : createDelegate(delegate, this.$parent, ctx)
         if(item && rows.object && item.$parent !== this.$parent) item.$setParent(this.$parent)
         if(!item) return null
         this.$placeAfter(item, index, this.$items[index])
         this.$items.splice(index, 0, item)
-        this.$contexts.splice(index, 0, ctx)
+        this.$contexts.splice(index, 0, item.$delegateContext || ctx)
         return item
     }
 
@@ -134,7 +134,7 @@ class Repeater extends Item {
             this.$write(Repeater.COUNT, this.$items.length)
             for(let i = 0; i < removed.length; i++){
                 engine.emitArgs(this, Repeater.SIGNAL_itemRemoved, [index + i, removed[i]])
-                if(!this.$objectItems) removed[i].$releaseLater()
+                if(!this.$objectItems) releaseDelegate(removed[i])
             }
         } else if(kind === 'change'){
             for(let i = index; i < index + count; i++){

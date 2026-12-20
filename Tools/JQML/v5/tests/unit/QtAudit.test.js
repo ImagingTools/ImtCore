@@ -176,3 +176,90 @@ for(let [name, load] of runtimes){
         assert.equal(spring.running, false)
     })
 }
+
+for(let [name, load] of runtimes){
+    const { jq, types, engine, Item } = load()
+    test(name + ': DelegateModel follows the selected subtree and responds to row changes', () => {
+        const source = jq.create(() => {
+            const tree = new types.TreeModel()
+            const column = new types.TableModelColumn()
+            column.display = 'label'
+            tree.columns = [column]
+            tree.rows = [{label: 'root', rows: [{label: 'branch', rows: [{label: 'leaf'}]}]}, {label: 'other'}]
+            return tree
+        })
+        const model = new types.DelegateModel()
+        model.model = source
+        assert.equal(model.count, 2)
+        assert.equal(model.items.get(0).model, 'root')
+        model.rootIndex = model.modelIndex(0)
+        assert.equal(model.count, 1)
+        assert.equal(model.modelIndex(0).parent.internalPointer, model.rootIndex.internalPointer)
+        model.rootIndex = model.modelIndex(0)
+        assert.equal(model.parentModelIndex().data(), 'root')
+        assert.equal(model.items.get(0).model, 'leaf')
+        const row = source.getRow(model.modelIndex(0))
+        row.label = 'second'
+        source.appendRow(model.rootIndex, row)
+        assert.equal(model.count, 2)
+        source.appendRow(row)
+        assert.equal(model.count, 2)
+        source.removeRow(model.modelIndex(0))
+        assert.equal(model.modelIndex(0).data(), 'second')
+        model.rootIndex = model.parentModelIndex()
+        assert.equal(model.modelIndex(0).data(), 'branch')
+        model.model = null
+        source.appendRow(row)
+        assert.equal(model.count, 0)
+    })
+
+    test(name + ': persistedItems keeps the same ListView delegate across scrolling and a source move', () => {
+        const source = new types.ListModel()
+        source.append(Array.from({ length: 100 }, (_, i) => ({ label: 'row' + i })))
+        const model = new types.DelegateModel()
+        model.model = source
+        model.items.addGroups(1, 'persistedItems')
+        model.delegate = new types.Component(null, parent => {
+            const item = new Item(parent)
+            item.height = 20
+            return item
+        })
+        const view = jq.create(() => {
+            const list = new types.ListView()
+            list.width = 120
+            list.height = 80
+            list.cacheBuffer = 0
+            list.model = model
+            return list
+        })
+        const saved = view.itemAtIndex(1)
+        saved.objectName = 'local state'
+        engine.batch(() => view.positionViewAtEnd())
+        assert.equal(view.itemAtIndex(1), null)
+        engine.batch(() => source.move(1, 2, 1))
+        engine.batch(() => view.positionViewAtBeginning())
+        assert.ok(view.itemAtIndex(2) === saved)
+        assert.equal(saved.objectName, 'local state')
+        engine.batch(() => view.positionViewAtEnd())
+        engine.batch(() => model.persistedItems.remove(0))
+        engine.batch(() => view.positionViewAtBeginning())
+        assert.ok(view.itemAtIndex(2) !== saved)
+    })
+
+    test(name + ': missing required roles reject a delegate, false and zero remain valid', () => {
+        class Child extends Item {}
+        jq.defineType(Child, { props: { flag: 'bool', rank: 'int' } })
+        Child.$qmlRequired = ['flag', 'rank']
+        const root = new Item()
+        const view = jq.create(() => {
+            const repeater = new types.Repeater(root)
+            repeater.model = [{ flag: false }]
+            repeater.delegate = new types.Component(null, parent => new Child(parent))
+            return repeater
+        })
+        assert.equal(view.itemAt(0), null)
+        engine.batch(() => { view.model = [{ flag: false, rank: 0 }] })
+        assert.equal(view.itemAt(0).flag, false)
+        assert.equal(view.itemAt(0).rank, 0)
+    })
+}

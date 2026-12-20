@@ -2,7 +2,7 @@ const viewTransitions = require('./ViewTransitions')
 const engine = require('../Core/engine')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
-const { ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
+const { createDelegate, releaseDelegate, ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
 const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const QtEnums = require('../Qt/enums')
@@ -75,10 +75,10 @@ class GridView extends Item {
         const rows = this.$rows
         const ctx = new ModelContext(rows.row(index), index, rows.data(index))
         ctx.$view = this
-        const item = this.$viewDelegate().createObject(this.$content, null, ctx)
+        const item = createDelegate(this.$viewDelegate(), this.$content, ctx)
         if(!item) return null
         if(!item.$v[Item.Z]) item.z = 1
-        this.$entries.set(index, { item, ctx })
+        this.$entries.set(index, { item, ctx: item.$delegateContext || ctx })
         item.GridView.$write(GridViewAttached.VIEW, this)
         return item
     }
@@ -86,7 +86,7 @@ class GridView extends Item {
     $release(entry){
         entry.item.$culled = true
         engine.markDirty(entry.item, bits.VISIBILITY)
-        entry.item.$releaseLater()
+        releaseDelegate(entry.item)
     }
 
     $mirrorChanged(){

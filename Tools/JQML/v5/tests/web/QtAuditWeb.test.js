@@ -343,8 +343,10 @@ Item {
         id: visual
         model: ["one", "two"]
         delegate: Package {
-            Item { Package.name: "a"; objectName: "A" + modelData }
-            Item { Package.name: "b"; objectName: "B" + modelData }
+            id: bundle
+            property int sharedValue: 0
+            Item { Package.name: "a"; objectName: "A" + modelData; property alias sharedValue: bundle.sharedValue }
+            Item { Package.name: "b"; objectName: "B" + modelData; property alias sharedValue: bundle.sharedValue }
         }
     }
     Repeater { id: left; model: visual.parts.a }
@@ -352,6 +354,12 @@ Item {
 }`)
         assert.deepEqual(await page.evaluate(() => [window.__root.left.itemAt(0)?.objectName,
             window.__root.right.itemAt(1)?.objectName]), ['Aone', 'Btwo'])
+        assert.deepEqual(await page.evaluate(() => {
+            const {left, right} = window.__root
+            JQ.batch(() => { left.itemAt(0).sharedValue = 12 })
+            JQ.batch(() => { left.model = null })
+            return [right.itemAt(0).sharedValue, right.itemAt(1).sharedValue]
+        }), [12, 0])
         assert.deepEqual(page.errors, [])
     } finally {
         await client.close()
@@ -419,6 +427,179 @@ AnimatedImage {
         })
         await page.waitForFunction(url => window.__root.$paintUrl !== url, first, { timeout: 5000 })
         assert.deepEqual(await page.evaluate(() => [window.__root.currentFrame, window.__root.paused]), [1, true])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('WorkerScript shares a ListModel by identity and publishes edits only at sync', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import QtQml.WorkerScript
+Item {
+    id: root
+    property alias sourceModel: rows
+    property alias worker: worker
+    property alias view: view
+    property int replies: 0
+    property int seen: -1
+    ListModel {
+        id: rows
+        ListElement { label: "first" }
+    }
+    Repeater {
+        id: view
+        model: rows
+        Item { required property string label }
+    }
+    WorkerScript {
+        id: worker
+        source: "edit.js"
+        onMessage: function(messageObject){
+            root.seen = rows.count
+            root.replies++
+        }
+    }
+    Component.onCompleted: worker.sendMessage([rows, rows])
+}`, { files: { 'edit.js': `
+let saved
+WorkerScript.onMessage = message => {
+    if(!saved){
+        if(message[0] !== message[1]) throw new Error('model identity lost')
+        saved = message[0]
+        saved.append([{label:'second'}, {label:'third'}])
+        saved.get(0).label = 'edited'
+    } else {
+        if(saved !== message.rows) throw new Error('lost model')
+        saved.move(2, 0)
+        saved.remove(2)
+        saved.sync()
+        saved.insert(1, {label:'middle'})
+        saved.sync()
+    }
+    WorkerScript.sendMessage(saved.count)
+}` } })
+        await page.waitForFunction(() => window.__root.replies === 1, null, { timeout: 5000 })
+        assert.equal(await page.evaluate(() => {
+            const root = window.__root
+            root.worker.sendMessage({ rows: root.sourceModel })
+            return root.seen
+        }), 1)
+        await page.waitForFunction(() => window.__root.replies === 2, null, { timeout: 5000 })
+        assert.deepEqual(await page.evaluate(() => {
+            const root = window.__root
+            return [root.seen, ...[0, 1, 2].map(i => root.view.itemAt(i).label)]
+        }), [3, 'third', 'middle', 'edited'])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('large compiled components yield between batches and complete once, including Loader cancellation', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const children = Array.from({ length: 160 }, (_, i) => 'Item { width: ' + i + ' }').join('\n')
+        const page = await client.open(`import QtQuick
+Item {
+    id: root
+    property alias loader: loader
+    property alias factory: factory
+    property int completions: 0
+    Component {
+        id: factory
+        Item {
+            property int lastWidth: last.width
+            ${children}
+            Item { id: last; width: 321 }
+            Component.onCompleted: root.completions++
+        }
+    }
+    Loader {
+        id: loader
+        asynchronous: true
+    }
+}`, { files: { 'Large.qml': 'import QtQuick\nItem {\n' + children + '\n}' } })
+        const result = await page.evaluate(async () => {
+            const root = window.__root
+            const task = root.factory.incubateObject(root)
+            JQ.engine.dispatchPostedEvents()
+            const values = [task.status, task.object === null, root.completions]
+            task.forceCompletion()
+            values.push(task.status, task.object.children.length, task.object.lastWidth, root.completions)
+            const loader = root.loader
+            JQ.batch(() => { loader.sourceComponent = root.factory })
+            await new Promise(resolve => requestAnimationFrame(resolve))
+            JQ.engine.dispatchPostedEvents()
+            values.push(loader.status, loader.item === null)
+            JQ.batch(() => { loader.active = false })
+            JQ.batch(() => { loader.source = 'Large.qml'; loader.active = true })
+            await new Promise(resolve => requestAnimationFrame(resolve))
+            JQ.engine.dispatchPostedEvents()
+            values.push(loader.status, loader.item === null)
+            JQ.batch(() => { loader.asynchronous = false })
+            values.push(loader.status, loader.item?.children.length, root.completions)
+            return values
+        })
+        assert.deepEqual(result, [2, true, 0, 1, 161, 321, 1, 2, true, 2, true, 1, 160, 1])
+        assert.deepEqual(page.errors, [])
+    } finally {
+        await client.close()
+    }
+})
+
+test('a stale worker sync cannot overwrite newer ListModel edits and the worker recovers', { skip: !playwright() }, async () => {
+    const client = await browser()
+    try {
+        const page = await client.open(`import QtQuick
+import QtQml.WorkerScript
+Item {
+    id: root
+    property alias sourceModel: rows
+    property alias worker: worker
+    property int replies: 0
+    ListModel {
+        id: rows
+        ListElement { label: "initial" }
+    }
+    WorkerScript {
+        id: worker
+        source: "conflict.js"
+        onMessage: function(messageObject){ root.replies++ }
+    }
+    Component.onCompleted: worker.sendMessage(rows)
+}`, { files: { 'conflict.js': `
+let saved
+WorkerScript.onMessage = message => {
+    if(!saved){
+        saved = message
+        saved.setProperty(0, 'label', 'old')
+    } else if(message === 'flush'){
+        saved.sync()
+        saved.clear()
+        saved.sync()
+    } else {
+        saved.set(0, {label: saved.get(0).label + '!'})
+        saved.sync()
+    }
+    WorkerScript.sendMessage(true)
+}` } })
+        await page.waitForFunction(() => window.__root.replies === 1, null, { timeout: 5000 })
+        await page.evaluate(() => {
+            const root = window.__root
+            JQ.batch(() => root.sourceModel.setProperty(0, 'label', 'new'))
+            root.worker.sendMessage('flush')
+        })
+        await page.waitForFunction(() => window.__root.replies === 2, null, { timeout: 5000 })
+        assert.equal(await page.evaluate(() => {
+            const root = window.__root
+            root.worker.sendMessage('retry')
+            return root.sourceModel.get(0).label
+        }), 'new')
+        await page.waitForFunction(() => window.__root.replies === 3, null, { timeout: 5000 })
+        assert.equal(await page.evaluate(() => window.__root.sourceModel.get(0).label), 'new!')
         assert.deepEqual(page.errors, [])
     } finally {
         await client.close()

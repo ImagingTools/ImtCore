@@ -3,7 +3,7 @@ const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel } = require('../QtQml/Models/ModelContext')
+const { createDelegate, releaseDelegate, ModelContext, modelRows, sameModel } = require('../QtQml/Models/ModelContext')
 const { GroupObject } = require('../Core/QtObject')
 const { installFlick, flickDirection, flickState, wheelScroll, externalMove, fixup, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const { SmoothedAnimation } = require('./SmoothedAnimation')
@@ -1053,12 +1053,12 @@ class ListView extends Item {
             let delegate = this.$viewDelegate()
             let ctx = new ModelContext(rows.row(index), index, rows.data(index))
             ctx.$view = this
-            let item = delegate.createObject(this.$content, null, ctx)
+            let item = createDelegate(delegate, this.$content, ctx)
             if(!item) return null
             // QQuickItemView::initItem: a delegate at z 0 goes to z 1, above the highlight
             if(!item.$v[Item.Z]) item.z = 1
             attachedOf(item).$write(ListViewAttached.VIEW, this)
-            entry = { item, ctx, section: null, index, pos: 0 }
+            entry = { item, ctx: item.$delegateContext || ctx, section: null, index, pos: 0 }
             this.$entries.set(index, entry)
         }
         this.$updateEntrySection(index, entry, rows)
@@ -1081,7 +1081,7 @@ class ListView extends Item {
             engine.markDirty(entry.item, VISIBILITY)
             return
         }
-        if(reusable && this.$v[ListView.REUSEITEMS]){
+        if(reusable && !entry.item.$releaseDelegate && this.$v[ListView.REUSEITEMS]){
             this.$pool.push(entry)
             entry.item.$culled = true
             engine.markDirty(entry.item, VISIBILITY)
@@ -1089,7 +1089,7 @@ class ListView extends Item {
             if(attached) engine.emitArgs(attached, ListViewAttached.SIGNAL_pooled, [])
             return
         }
-        entry.item.$releaseLater()
+        releaseDelegate(entry.item)
     }
 
     // items to show: a delegate, or the items of an ObjectModel
@@ -1113,7 +1113,7 @@ class ListView extends Item {
         let pool = this.$pool
         if(!pool.length) return
         this.$pool = []
-        for(let entry of pool) entry.item.$releaseLater()
+        for(let entry of pool) releaseDelegate(entry.item)
     }
 
     // QQuickItemViewPrivate::refill(from, to): the visible range; the cacheBuffer range on a later pass (bufferPause
@@ -1524,7 +1524,7 @@ class ListView extends Item {
                 }
                 if(this.$currentEntry === entry) this.$currentEntry = null
                 if(entry.section) entry.section.$releaseLater()
-                if(!viewTransitions.remove(this, entry.item)) entry.item.$releaseLater()
+                if(!viewTransitions.remove(this, entry.item)) releaseDelegate(entry.item)
             }
             // updateVisibleIndex
             this.$visibleIndex = visible.length ? visible[0].index : Math.min(this.$visibleIndex, Math.max(0, total))

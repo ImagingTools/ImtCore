@@ -235,6 +235,11 @@ class CellContext extends ModelContext {
         }
     }
 
+    $suppliesRequired(name){
+        return this.$hasRole(name) || ['tableView', 'current', 'selected', 'editing', 'containsDrag',
+            'treeView', 'isTreeNode', 'expanded', 'hasChildren', 'depth'].includes(name) || super.$suppliesRequired(name)
+    }
+
     $attachRequired(item){
         this.$tableItem = item
         this.$takeAccess()

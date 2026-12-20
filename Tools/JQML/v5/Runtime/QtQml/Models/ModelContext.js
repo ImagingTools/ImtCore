@@ -27,6 +27,12 @@ class ModelContext extends QtObject {
 
     // QQmlDelegateModel with required properties: the required properties of the delegate get the row (the roles by
     // their name, index, modelData, model) when it is made, and again when the row, its data or its index change
+    $suppliesRequired(name){
+        if(name === 'index' || name === 'modelData' || name === 'model') return true
+        if(this.$row && typeof this.$row === 'object' && Object.hasOwn(this.$row, name)) return true
+        return this.$view?.$model?.$roles?.has(name) || false
+    }
+
     $attachRequired(item){
         let names = item && item.constructor && item.constructor.$qmlRequired
         if(!names || !names.length) return
@@ -148,4 +154,15 @@ function movedIndex(i, from, to, count){
     return j >= to ? j + count : j
 }
 
-module.exports = { sameModel, ModelContext, modelRows, moveEntries, movedIndex }
+function createDelegate(delegate, parent, ctx){
+    const model = ctx.$view?.$model
+    if(model?.$obtain && delegate === model.delegate) return model.$obtain(parent, ctx)
+    return delegate.createObject(parent, null, ctx)
+}
+
+function releaseDelegate(item){
+    if(item.$releaseDelegate) item.$releaseDelegate()
+    else item.$releaseLater()
+}
+
+module.exports = { createDelegate, releaseDelegate, sameModel, ModelContext, modelRows, moveEntries, movedIndex }

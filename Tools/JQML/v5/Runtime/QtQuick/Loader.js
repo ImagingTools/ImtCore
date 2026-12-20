@@ -1,13 +1,13 @@
 const engine = require('../Core/engine')
 const { defineType, makeReadonly } = require('../Core/type')
 const { resolveExact, load } = require('../QtQml/files')
-const { setInitialProperties, validateRequired, incubate } = require('../QtQml/Component')
+const { setInitialProperties, validateRequired, buildClass, startIncubation } = require('../QtQml/Component')
 const { Item } = require('./Item')
 
 function componentForSource(source, base){
     let Class = load(resolveExact(source, base).type)
     if(!Class) return null
-    return { createObject: (parent, properties) => {
+    return { $build: (parent, ctx, steps) => buildClass(Class, parent, steps), createObject: (parent, properties) => {
         let item = new Class(parent)
         setInitialProperties(item, properties)
         return validateRequired(item, properties)
@@ -40,6 +40,8 @@ class Loader extends Item {
     }
 
     $cancelPendingLoad(){
+        this.$incubator?.$cancel()
+        this.$incubator = null
         if(this.$loadTimer){
             clearTimeout(this.$loadTimer)
             this.$loadTimer = null
@@ -151,13 +153,14 @@ class Loader extends Item {
             this.$loadPending = true
             this.$write(Loader.PROGRESS, 0)
             this.$write(Loader.STATUS, 2)
-            let finish = () => {
-                if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED) return
-                this.$loadPending = false
-                this.$loadTimer = null
-                this.$createItem(component)
+            const task = this.$incubator = startIncubation(component, this, this.$properties, 0)
+            task.onStatusChanged = () => {
+                if(this.$incubator === task){
+                    this.$incubator = null
+                    this.$loadPending = false
+                }
+                this.$acceptItem(task.object, generation)
             }
-            incubate(finish)
             return
         }
         this.$createItem(component)
@@ -173,6 +176,10 @@ class Loader extends Item {
         } finally {
             engine.endCreate(previous)
         }
+        this.$acceptItem(item, generation)
+    }
+
+    $acceptItem(item, generation){
         // Component.onCompleted can change source/sourceComponent and synchronously start a
         // newer load. Do not let this stale item replace the newer result.
         if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED){
@@ -194,6 +201,7 @@ class Loader extends Item {
 
     $asynchronousChanged(){
         if(!this.$v[Loader.ASYNCHRONOUS] && this.$loadPending){
+            if(this.$incubator) return this.$incubator.forceCompletion()
             if(this.$loadTimer) clearTimeout(this.$loadTimer)
             this.$loadTimer = null
             this.$loadPending = false
