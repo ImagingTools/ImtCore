@@ -215,19 +215,6 @@
 - `pathKindFile: int` — только чтение
 - `pathKindDir: int` — только чтение
 
-<a id="b-imtcontrols-IconTest"></a>
-#### `IconTest` · **singleton** · _не экспортируется (внутренний/по пути)_
-
-Вспомогательный компонент.
-
-- **Файл:** [Base/IconTest.qml](imtcontrols/Base/IconTest.qml)
-- **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
-
-**Свойства**
-
-- `mode: QtObject`
-- `state: QtObject`
-
 <a id="b-imtcontrols-MainWindow"></a>
 #### `MainWindow`
 
@@ -563,42 +550,6 @@
 - `getCurrentSort()`
 - `getCurrentHeaderId()`
 - `isEmpty()`
-
-<a id="b-imtcontrols-TableProperties"></a>
-#### `TableProperties`
-
-Набор свойств оформления.
-
-- **Файл:** [Models/TableProperties.qml](imtcontrols/Models/TableProperties.qml)
-- **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
-
-**Свойства**
-
-- `selectedItems: var`
-- `invisibleItems: var`
-- `disableItems: var`
-
-**Сигналы**
-
-- `visibleItemsChanged()`
-- `stateItemsChanged()`
-- `checkedItemsChanged()`
-
-**Функции**
-
-- `addInvisibleItem(index)`
-- `clearInvisibleItems()`
-- `clearDisabledItems()`
-- `itemIsEnabled(index)`
-- `setIsEnabledItem(index, isEnabled)`
-- `setIsVisibleItem(index, isVisible)`
-- `itemIsVisible(index)`
-- `addCheckedItem(index)`
-- `addSingleCheckedItem(index)`
-- `addCheckedItems(indexes)`
-- `removeCheckedItem(index)`
-- `clearCheckedItems()`
-- `itemIsChecked(index)`
 
 <a id="b-imtcontrols-TreeItemModel"></a>
 #### `TreeItemModel` · _не экспортируется (внутренний/по пути)_
@@ -1100,22 +1051,6 @@
 - `open()`
 - `close()`
 
-<a id="b-imtcontrols-RadioBox"></a>
-#### `RadioBox` · _не экспортируется (внутренний/по пути)_
-
-Визуальный компонент.
-
-- **Файл:** [Buttons/RadioBox.qml](imtcontrols/Buttons/RadioBox.qml)
-- **Базовый тип:** [`Rectangle`](https://doc.qt.io/qt-6/qml-qtquick-rectangle.html)
-
-**Свойства**
-
-- `model: alias`
-- `spacing: alias`
-- `selectedIndex: alias`
-- `listView: alias`
-- `mainMargin: int`
-
 <a id="b-imtcontrols-RadioButton"></a>
 #### `RadioButton`
 
@@ -1263,23 +1198,6 @@
 
 **Свойства**
 
-- `isEmpty: bool`
-
-<a id="b-imtcontrols-TopButtonDecoratorNew"></a>
-#### `TopButtonDecoratorNew` · _не экспортируется (внутренний/по пути)_
-
-Визуальный компонент.
-
-- **Файл:** [Buttons/TopButtonDecoratorNew.qml](imtcontrols/Buttons/TopButtonDecoratorNew.qml)
-- **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
-
-**Свойства**
-
-- `baseButton: var`
-- `textColor: string`
-- `textColorDisabled: string`
-- `fontSize: real`
-- `radius: int`
 - `isEmpty: bool`
 
 ### Inputs/ — Поля ввода
@@ -1644,48 +1562,6 @@
 - `openPopupMenu()`
 - `onMouseAreaClicked()`
 
-<a id="b-imtcontrols-CustomTextEdit"></a>
-#### `CustomTextEdit` · _не экспортируется (внутренний/по пути)_
-
-Визуальный компонент.
-
-- **Файл:** [Inputs/CustomTextEdit.qml](imtcontrols/Inputs/CustomTextEdit.qml)
-- **Базовый тип:** [`FocusScope`](https://doc.qt.io/qt-6/qml-qtquick-focusscope.html)
-
-**Свойства**
-
-- `isDinamicHeight: bool`
-- `text: alias`
-- `textInputFocus: alias`
-- `readOnly: alias`
-- `horizontalAlignment: alias`
-- `borderWidth: alias`
-- `color: alias`
-- `placeHolderText: string`
-- `focusColor: string`
-- `fontColor: string`
-- `placeHolderFontColor: string`
-- `borderColor: color`
-- `borderColorConst: string`
-- `radius: int`
-- `textSize: int`
-- `placeHolderTextSize: int`
-- `echoMode: int`
-- `margin: int`
-- `fontBold: bool`
-- `placeHolderOpacity: real`
-
-**Сигналы**
-
-- `accepted()`
-- `cancelled()`
-- `textEdited()`
-- `editingFinished()`
-
-**Функции**
-
-- `setFocus(value)`
-
 <a id="b-imtcontrols-CustomTextField"></a>
 #### `CustomTextField`
 
@@ -1745,52 +1621,6 @@
 - `setFocus(value)`
 - `ensureVisible(pos)`
 - `copy()`
-
-<a id="b-imtcontrols-CustomTextField_"></a>
-#### `CustomTextField_` · _не экспортируется (внутренний/по пути)_
-
-Визуальный компонент.
-
-- **Файл:** [Inputs/CustomTextField_.qml](imtcontrols/Inputs/CustomTextField_.qml)
-- **Базовый тип:** [`FocusScope`](https://doc.qt.io/qt-6/qml-qtquick-focusscope.html)
-
-**Свойства**
-
-- `text: alias`
-- `acceptableInput: alias`
-- `textInputFocus: alias`
-- `textInputMask: alias`
-- `textInputValidator: alias`
-- `readOnly: alias`
-- `horizontalAlignment: alias`
-- `borderWidth: alias`
-- `color: alias`
-- `maximumLength: alias`
-- `placeHolderText: string`
-- `focusColor: string`
-- `fontColor: string`
-- `placeHolderFontColor: string`
-- `borderColor: color`
-- `borderColorConst: string`
-- `radius: int`
-- `textSize: int`
-- `placeHolderTextSize: int`
-- `echoMode: int`
-- `margin: int`
-- `fontBold: bool`
-- `placeHolderOpacity: real`
-
-**Сигналы**
-
-- `accepted()`
-- `cancelled()`
-- `textEdited()`
-- `editingFinished()`
-
-**Функции**
-
-- `setFocus(value)`
-- `ensureVisible(pos)`
 
 <a id="b-imtcontrols-DateInput"></a>
 #### `DateInput`
@@ -4677,7 +4507,7 @@
 
 - **Файл:** [Views/TableCellDelegateBase.qml](imtcontrols/Views/TableCellDelegateBase.qml)
 - **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
-- **Наследники:** [`ComboBoxCellContentComp`](#b-imtcontrols-ComboBoxCellContentComp), [`TableCellDateDelegate`](#b-imtcontrols-TableCellDateDelegate), [`TableCellDelegateCheckable`](#b-imtcontrols-TableCellDelegateCheckable), [`TableCellDelegateSimple`](#b-imtcontrols-TableCellDelegateSimple), [`TableCellIconTextDelegate`](#b-imtcontrols-TableCellIconTextDelegate), [`TableCellRowNumberDelegate`](#b-imtcontrols-TableCellRowNumberDelegate), [`TableCellTextDelegate`](#b-imtcontrols-TableCellTextDelegate), [`TableCellTextWithTooltipDelegate`](#b-imtcontrols-TableCellTextWithTooltipDelegate), [`TextInputCellContentComp`](#b-imtcontrols-TextInputCellContentComp), [`TextLinkCellDelegate`](#b-imtcontrols-TextLinkCellDelegate)
+- **Наследники:** [`ComboBoxCellContentComp`](#b-imtcontrols-ComboBoxCellContentComp), [`TableCellDateDelegate`](#b-imtcontrols-TableCellDateDelegate), [`TableCellDelegateCheckable`](#b-imtcontrols-TableCellDelegateCheckable), [`TableCellIconTextDelegate`](#b-imtcontrols-TableCellIconTextDelegate), [`TableCellRowNumberDelegate`](#b-imtcontrols-TableCellRowNumberDelegate), [`TableCellTextDelegate`](#b-imtcontrols-TableCellTextDelegate), [`TableCellTextWithTooltipDelegate`](#b-imtcontrols-TableCellTextWithTooltipDelegate), [`TextInputCellContentComp`](#b-imtcontrols-TextInputCellContentComp), [`TextLinkCellDelegate`](#b-imtcontrols-TextLinkCellDelegate)
 
 **Свойства**
 
@@ -4732,14 +4562,6 @@
 **Функции**
 
 - `onRedraw()`
-
-<a id="b-imtcontrols-TableCellDelegateSimple"></a>
-#### `TableCellDelegateSimple` · _не экспортируется (внутренний/по пути)_
-
-Вспомогательный компонент.
-
-- **Файл:** [Views/TableCellDelegateSimple.qml](imtcontrols/Views/TableCellDelegateSimple.qml)
-- **Базовый тип:** [`TableCellDelegateBase`](#b-imtcontrols-TableCellDelegateBase)
 
 <a id="b-imtcontrols-TableCellIconTextDelegate"></a>
 #### `TableCellIconTextDelegate`
@@ -4967,7 +4789,6 @@
 
 Набор свойств оформления.
 
-- **Файл:** [Views/TableProperties.qml](imtcontrols/Views/TableProperties.qml)
 - **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
 
 **Свойства**
@@ -9633,45 +9454,6 @@
 
 - `editorModelDataChanged(string paramId, string key)`
 
-<a id="b-imtgui-ParamsController"></a>
-#### `ParamsController` · _не экспортируется (внутренний/по пути)_
-
-Контроллер: невизуальная логика и координация.
-
-- **Файл:** [Params/ParamsController.qml](imtgui/Params/ParamsController.qml)
-- **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
-
-**Свойства**
-
-- `registeredParams: var`
-- `registeredParamEditors: var`
-- `textParamComp: Component`
-- `idParamComp: Component`
-- `urlParamComp: Component`
-- `databaseAccessSettingsParamComp: Component`
-- `selectionParamComp: Component`
-- `schedulerParamComp: Component`
-- `backupSettingsParamComp: Component`
-- `paramsSetComp: Component`
-- `fileNameParamComp: Component`
-- `textParamEditorComp: Component`
-- `urlParamEditorComp: Component`
-- `databaseAccessSettingsEditorComp: Component`
-- `paramsSetEditorComp: Component`
-- `fileNameParamEditorComp: Component`
-- `schedulerParamEditorComp: Component`
-- `selectionParamEditorComp: Component`
-
-**Функции**
-
-- `registerBaseParams()`
-- `joinParamToParamsSet(paramsSet)`
-- `registerParam(typeId, paramComp, paramEditorComp)`
-- `createParam(typeId, json)`
-- `getParamComp(typeId)`
-- `getParamEditorComp(typeId)`
-- `createParamEditor(typeId)`
-
 <a id="b-imtgui-ParamsSetController"></a>
 #### `ParamsSetController`
 
@@ -9769,18 +9551,6 @@
 
 - **Файл:** [Params/TextParamView.qml](imtgui/Params/TextParamView.qml)
 - **Базовый тип:** [`TextParamEditor`](#b-imtgui-TextParamEditor)
-
-<a id="b-imtgui-TimeParamEditor"></a>
-#### `TimeParamEditor` · _не экспортируется (внутренний/по пути)_
-
-Редактор: форма создания/изменения значения.
-
-- **Файл:** [Params/TimeParamEditor.qml](imtgui/Params/TimeParamEditor.qml)
-- **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
-
-**Свойства**
-
-- `value: string`
 
 <a id="b-imtgui-UrlParamEditor"></a>
 #### `UrlParamEditor`

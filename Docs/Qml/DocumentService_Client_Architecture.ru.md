@@ -272,7 +272,7 @@ isDirty = undoManager.isModifiedFrom(documentModel) && documentManager.documentI
     placeholder-имя нового документа не осталось навсегда);
   - эмитится `documentSaved(documentId)`.
 
-`Ctrl+S` приходит из `DocumentWorkspaceCommandsDelegateBase` (шорткат активен только пока
+`Ctrl+S` приходит из `ViewCommandsDelegateBase` (шорткат активен только пока
 view видим) → `commandHandle("Save")` → `viewCommandHandle` → `commandHandle("Save")`
 → `documentManager.saveDocument(documentId)`.
 
@@ -1330,7 +1330,6 @@ documentManager.clearDocumentSaveNameResolver(documentId)
 | `SingleDocumentWorkspaceView.qml` | Однодокументный хост для варианта A. |
 | `DocumentWorkspacePageView.qml` | Страница-обёртка, создаёт `DocumentService`. |
 | `DocumentCollectionViewDelegate.qml` | Делегат команд коллекции (вариант A). |
-| `DocumentWorkspaceCommandsDelegateBase.qml` | `Ctrl+S` и проброс команд из view. |
 | `MainDocumentService.qml` | Синглтон-реестр сервисов документов. |
 
 ### Вариант B (`Qml/imtdocgui/` + `Qml/imtguigql/`)
