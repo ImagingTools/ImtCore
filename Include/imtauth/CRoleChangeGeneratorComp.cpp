@@ -10,14 +10,6 @@ namespace imtauth
 {
 
 
-// protected methods
-
-QString CRoleChangeGeneratorComp::GetRoleName(const QByteArray& roleId) const
-{
-	return FindObjectName<imtauth::IRole>(m_objectCollectionCompPtr.GetPtr(), roleId, &imtauth::IRole::GetRoleName);
-}
-
-
 // reimplemented (imtbase::CDocumentChangeGeneratorCompBase)
 
 bool CRoleChangeGeneratorComp::CompareDocuments(
@@ -87,11 +79,11 @@ QString CRoleChangeGeneratorComp::CreateCustomOperationDescription(const imtbase
 	const QByteArray newValue = operationDescription.GetNewValue();
 
 	if (typeId == "AddParentRole"){
-		return Translate(QT_TR_NOOP("Added parent role '%1'"), languageId, translationContext).arg(GetRoleName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added parent role '%1'"), languageId, translationContext).arg(FindObjectName(m_objectCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveParentRole"){
-		return Translate(QT_TR_NOOP("Removed parent role '%1'"), languageId, translationContext).arg(GetRoleName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed parent role '%1'"), languageId, translationContext).arg(FindObjectName(m_objectCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddPermission"){
