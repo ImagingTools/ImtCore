@@ -38,6 +38,68 @@ Rectangle {
 		userGeneralEditor.mailInput.forceActiveFocus();
 	}
 
+	// Tab can move the focus to a field outside the visible part of a small window: the form scrolls it into view
+	function ensureFieldVisible(field){
+		let fieldTop = field.mapToItem(setupContainer, 0, 0).y;
+		let fieldBottom = fieldTop + field.height;
+		if (fieldTop < setupViewport.contentY){
+			setupViewport.contentY = Math.max(0, fieldTop - Style.marginM);
+		}
+		else if (fieldBottom > setupViewport.contentY + setupViewport.height){
+			setupViewport.contentY = Math.max(0, Math.min(setupViewport.contentHeight - setupViewport.height, fieldBottom - setupViewport.height + Style.marginM));
+		}
+	}
+
+	Connections {
+		target: setupTokenInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (setupTokenInput.controlItem.activeFocus){
+				root.ensureFieldVisible(setupTokenInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.nameInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.nameInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.nameInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.mailInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.mailInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.mailInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.passwordInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.passwordInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.passwordInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.confirmPasswordInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.confirmPasswordInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.confirmPasswordInput);
+			}
+		}
+	}
+
 	function setSuperuserPassword(){
 		root.errorMessage = "";
 		root.isSubmitting = true;
@@ -96,6 +158,18 @@ Rectangle {
 		anchors.fill: parent;
 
 		onClicked: {}
+	}
+
+	// Shows that the form goes on below the window, e.g. to the setup token or the button
+	CustomScrollbar {
+		id: setupScrollbar;
+
+		z: setupViewport.z + 1;
+		anchors.right: setupViewport.right;
+		anchors.top: setupViewport.top;
+		anchors.bottom: setupViewport.bottom;
+		secondSize: Style.marginM;
+		targetItem: setupViewport;
 	}
 
 	Flickable {
@@ -344,6 +418,12 @@ Rectangle {
 									 userGeneralEditor.passwordAccepted();
 
 							text: qsTr("Create account");
+
+							onActiveFocusChanged: {
+								if (okButton.activeFocus){
+									root.ensureFieldVisible(okButton);
+								}
+							}
 
 							onClicked: {
 								root.setSuperuserPassword();
