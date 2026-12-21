@@ -8,7 +8,7 @@
 #include <QtCore/QPair>
 
 // ImtCore includes
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
@@ -20,10 +20,10 @@ namespace imtauthdb
 	A subclass gives the object, its columns and the statements of the tables that depend on it, written in the same query.
 	The texts are encoded for the split of the query at ';'.
 */
-class CSerializedObjectDbDelegateCompBase: public CPlainTableDbDelegateCompBase
+class CSerializedObjectDbDelegateCompBase: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CSerializedObjectDbDelegateCompBase)
 	I_END_COMPONENT

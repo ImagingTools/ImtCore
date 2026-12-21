@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtauth/IDocumentShareInfo.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
@@ -15,10 +15,10 @@ namespace imtauthdb
 	SQL delegate of the DocumentShares table.
 	The table lives next to the shared documents, the document delegates read it to select shared documents.
 */
-class CDocumentShareDbDelegateComp: public CPlainTableDbDelegateCompBase
+class CDocumentShareDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CDocumentShareDbDelegateComp)
 		I_ASSIGN(m_shareFactCompPtr, "ShareFactory", "Factory used for creation of document share instances", true, "ShareFactory");

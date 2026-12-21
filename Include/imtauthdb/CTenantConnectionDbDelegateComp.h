@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantConnectionInfo.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantConnectionDbDelegateComp: public CPlainTableDbDelegateCompBase
+class CTenantConnectionDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantConnectionDbDelegateComp)
 		I_ASSIGN(m_connectionFactCompPtr, "ConnectionFactory", "Factory used for creation of connection instances", true, "ConnectionFactory");

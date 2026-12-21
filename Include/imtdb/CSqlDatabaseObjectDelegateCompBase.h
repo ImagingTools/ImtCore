@@ -161,8 +161,19 @@ protected:
 	*/
 	QString CreateDistinctSelectionQuery(const QString& selectQuery, const iprm::IParamsSet& selectionParams) const;
 	virtual idoc::IDocumentMetaInfo* CreateCollectionItemMetaInfo(const QByteArray& typeId) const;
+	/**
+		Reads the meta-information of a collection item from the columns of its record: "Name", "Description", the creation
+		time from "Added" or else "CreatedAt", the modification time from "LastModified" or else "TimeStamp",
+		"RevisionNumber" and "Checksum".
+	*/
 	virtual bool SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
+	/**
+		The meta-information of an object: a standard document meta-information by default.
+	*/
 	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const;
+	/**
+		Reads the meta-information of an object from its record: by default as that of a collection item.
+	*/
 	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const;
 	virtual bool CreatePaginationQuery(int offset, int count, QByteArray& paginationQuery) const;
 	/**

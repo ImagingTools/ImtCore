@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ICrossTenantMessageData.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CCrossTenantMessageDbDelegateComp: public CPlainTableDbDelegateCompBase
+class CCrossTenantMessageDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CCrossTenantMessageDbDelegateComp)
 		I_ASSIGN(m_messageFactCompPtr, "MessageFactory", "Factory used for creation of cross-tenant message instances", true, "MessageFactory");

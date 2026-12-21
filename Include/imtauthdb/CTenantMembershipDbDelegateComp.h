@@ -3,17 +3,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantMembership.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantMembershipDbDelegateComp: public CPlainTableDbDelegateCompBase
+class CTenantMembershipDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantMembershipDbDelegateComp)
 		I_ASSIGN(m_membershipFactCompPtr, "MembershipFactory", "Factory used for creation of new membership instances", true, "MembershipFactory");

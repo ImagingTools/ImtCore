@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/IOrderRequestData.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class COrderRequestDbDelegateComp: public CPlainTableDbDelegateCompBase
+class COrderRequestDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(COrderRequestDbDelegateComp)
 		I_ASSIGN(m_orderRequestFactCompPtr, "OrderRequestFactory", "Factory used for creation of order request instances", true, "OrderRequestFactory");

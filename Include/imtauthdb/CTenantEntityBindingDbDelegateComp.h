@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantEntityBinding.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantEntityBindingDbDelegateComp: public CPlainTableDbDelegateCompBase
+class CTenantEntityBindingDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantEntityBindingDbDelegateComp)
 		I_ASSIGN(m_bindingFactCompPtr, "BindingFactory", "Factory used for creation of tenant entity binding instances", true, "BindingFactory");

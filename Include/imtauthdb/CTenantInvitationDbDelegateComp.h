@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantInvitation.h>
-#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantInvitationDbDelegateComp: public CPlainTableDbDelegateCompBase
+class CTenantInvitationDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef CPlainTableDbDelegateCompBase BaseClass;
+	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantInvitationDbDelegateComp)
 		I_ASSIGN(m_invitationFactCompPtr, "InvitationFactory", "Factory used for creation of tenant invitation instances", true, "InvitationFactory");
