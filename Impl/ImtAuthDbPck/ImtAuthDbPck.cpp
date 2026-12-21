@@ -142,6 +142,11 @@ I_EXPORT_COMPONENT(
 			"Document Tenant Transfer Organization Personal Space");
 
 I_EXPORT_COMPONENT(
+			DocumentPublication,
+			"Publishes the documents of an SQL collection to all users and organizations, read-only or editable, removable or not",
+			"Document Publication Public Read-Only Removable");
+
+I_EXPORT_COMPONENT(
 			TenantInvitationDatabaseDelegate,
 			"SQL delegate for tenant invitations (hydration, INSERT/UPDATE/DELETE)",
 			"Tenant Invitation Database Delegate");

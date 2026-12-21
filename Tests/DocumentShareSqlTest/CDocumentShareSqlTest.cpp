@@ -26,6 +26,7 @@
 
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
+#include <imtauthdb/CDocumentPublicationComp.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/CObjectCollection.h>
@@ -208,6 +209,37 @@ public:
 };
 
 
+/**
+	A collection told of its changes, counting them.
+*/
+class CTestChangeCounterComp:
+			public icomp::CComponentBase,
+			virtual public istd::IChangeable
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestChangeCounterComp);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+
+	int GetChangesCount() const
+	{
+		return m_changesCount;
+	}
+
+protected:
+	// reimplemented (istd::IChangeable)
+	virtual void OnEndChanges(const ChangeSet& /*changeSet*/) override
+	{
+		++m_changesCount;
+	}
+
+private:
+	int m_changesCount = 0;
+};
+
+
 class CTestSqlCollectionComp: public imtdb::CSqlDatabaseObjectCollectionComp
 {
 public:
@@ -256,6 +288,8 @@ struct CFixture
 	icomp::TSimSharedComponentPtr<CSqliteMemoryEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> delegate;
 	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentShareDbDelegateComp> shareDelegate;
+	icomp::TSimSharedComponentPtr<CTestChangeCounterComp> collection;
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentPublicationComp> publication;
 	icomp::TSimSharedComponentPtr<imtdb::CPostgresXPathExtractorComp> postgresExtractor;
 	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
 };
@@ -410,6 +444,7 @@ bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds, const QSet<QSt
 
 	s_delegatePtr->CreateBindingTable();
 	if (!Exec(QStringLiteral(R"(DELETE FROM "TenantEntityBindings")"))
+				|| !Exec(QStringLiteral(R"(DELETE FROM "DocumentPublications")"))
 				|| !Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Devices")"))
 				|| !Exec(QStringLiteral(R"(CREATE TABLE "Devices" ("DocumentId" TEXT NOT NULL, "State" TEXT NOT NULL, "TimeStamp" TEXT, "RevisionInfo" %1))").arg(jsonType)))
 	{
@@ -443,6 +478,61 @@ bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds, const QSet<QSt
 	}
 
 	return true;
+}
+
+
+// Publish the document to everyone, as CDocumentPublicationComp does
+bool PublishDevice(const QString& deviceId, bool isReadOnly, bool isRemovable)
+{
+	return Exec(QStringLiteral(R"(INSERT INTO "DocumentPublications" ("EntityType", "EntityId", "IsReadOnly", "IsRemovable", "PublishedAt") VALUES ('Devices', '%1', %2, %3, '%4'))")
+				.arg(deviceId)
+				.arg(isReadOnly ? 1 : 0)
+				.arg(isRemovable ? 1 : 0)
+				.arg(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)));
+}
+
+
+// The publications as "EntityId:IsReadOnly:IsRemovable"
+QStringList SelectPublications()
+{
+	return SelectStrings(QStringLiteral(R"(SELECT "EntityId" || ':' || CAST("IsReadOnly" AS TEXT) || ':' || CAST("IsRemovable" AS TEXT) FROM "DocumentPublications")"));
+}
+
+
+// The filter of a list of the space at the access level
+imtauth::CTenantFilterParam SpaceFilter(
+			const QByteArray& tenantId,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_VIEW,
+			imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION)
+{
+	imtauth::CTenantFilterParam retVal;
+	retVal.SetTenantId(tenantId);
+	retVal.SetTenantType(tenantType);
+	retVal.SetSharingScope(sharingScope);
+	retVal.SetMinimumAccessLevel(accessLevel);
+
+	return retVal;
+}
+
+
+// Run the statements of a query the delegate makes in one transaction
+bool ExecInTransaction(const QByteArray& query)
+{
+	if (query.isEmpty() || !s_enginePtr->BeginTransaction()){
+		return false;
+	}
+
+	const QStringList statements = imtdb::SplitSqlStatements(QString::fromUtf8(query));
+	for (const QString& statement : statements){
+		if (!statement.trimmed().isEmpty() && !Exec(statement)){
+			s_enginePtr->CancelTransaction();
+
+			return false;
+		}
+	}
+
+	return s_enginePtr->FinishTransaction();
 }
 
 
@@ -747,6 +837,13 @@ void CDocumentShareSqlTest::init()
 	s_fixturePtr->shareDelegate->SetIdAttr("TableName", "DocumentShares");
 	s_fixturePtr->shareDelegate->SetBoolAttr("AutoCreateTable", false);
 	s_fixturePtr->shareDelegate->InitComponent();
+
+	// The publication of the documents of the collection, as a composition places it next to the collection
+	s_fixturePtr->collection->InitComponent();
+	s_fixturePtr->publication->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	s_fixturePtr->publication->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	s_fixturePtr->publication->SetRef("Collection", s_fixturePtr->collection);
+	s_fixturePtr->publication->InitComponent();
 
 	QVERIFY(CreateMigratedTable());
 }
@@ -1600,6 +1697,127 @@ void CDocumentShareSqlTest::testShareList_GivesNothingOfAllOrganizations()
 		QVERIFY2(CountShares(delegate, filter.Params()) == -1, paramId.constData());
 	}
 }
+
+/**
+	A public document is in the lists "All" and "Accessible" of every organization and personal space. It is in no list of
+	the own, the received or the given documents of another space, and an excluding filter does not take it.
+*/
+void CDocumentShareSqlTest::testPublication_SeenByEverySpaceInTheScopesAllAndAccessible()
+{
+	const QByteArray userId = QByteArrayLiteral("user-1");
+	QVERIFY(AddBoundDevices({{"device-1", s_ownerId}, {"device-2", s_ownerId}, {"device-3", s_tenantId}}));
+	QVERIFY(PublishDevice("device-1", true, false));
+
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ALL)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ACCESSIBLE)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_OWN)), QStringList({"device-3"}));
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_INCOMING)), QStringList());
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_OUTGOING)), QStringList());
+
+	QCOMPARE(SelectDevices(SpaceFilter(userId, imtauth::SS_ALL, imtauth::IDocumentShareInfo::DAL_VIEW, imtbase::TT_USER)), QStringList({"device-1"}));
+	QCOMPARE(SelectDevices(SpaceFilter(userId, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW, imtbase::TT_USER)), QStringList({"device-1"}));
+	QCOMPARE(SelectDevices(SpaceFilter(userId, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_VIEW, imtbase::TT_USER)), QStringList());
+
+	// The owner has it among its own documents
+	QCOMPARE(SelectDevices(SpaceFilter(s_ownerId, imtauth::SS_OWN)), QStringList({"device-1", "device-2"}));
+
+	imtauth::CTenantFilterParam excludingFilter = SpaceFilter(s_ownerId, imtauth::SS_ALL);
+	excludingFilter.SetFilterMode(imtauth::TFM_EXCLUDE);
+	QCOMPARE(SelectDevices(excludingFilter), QStringList({"device-3"}));
+}
+
+
+/**
+	The others read every public document, edit the ones that are not read-only and remove the removable ones; the owner
+	keeps all its rights.
+*/
+void CDocumentShareSqlTest::testPublication_GivesTheOthersTheAccessOfItsFlags()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_ownerId}, {"device-2", s_ownerId}, {"device-3", s_ownerId}, {"device-4", s_ownerId}}));
+	QVERIFY(PublishDevice("device-1", true, false));
+	QVERIFY(PublishDevice("device-2", false, false));
+	QVERIFY(PublishDevice("device-3", true, true));
+	QVERIFY(PublishDevice("device-4", false, true));
+
+	const QStringList allDevices({"device-1", "device-2", "device-3", "device-4"});
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW)), allDevices);
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_EDIT)), QStringList({"device-2", "device-4"}));
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_OWNER)), QStringList({"device-3", "device-4"}));
+	QCOMPARE(SelectDevices(SpaceFilter("user-1", imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_EDIT, imtbase::TT_USER)), QStringList({"device-2", "device-4"}));
+
+	QCOMPARE(SelectDevices(SpaceFilter(s_ownerId, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_OWNER)), allDevices);
+}
+
+
+// A removed document is no longer public; the publications of the other documents stay
+void CDocumentShareSqlTest::testPublication_EndsWithTheRemovalOfTheDocument()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_ownerId}, {"device-2", s_ownerId}}));
+	QVERIFY(PublishDevice("device-1", true, true));
+	QVERIFY(PublishDevice("device-2", true, false));
+
+	imtbase::CObjectCollection collection;
+	QVERIFY(ExecInTransaction(s_delegatePtr->CreateDeleteObjectsQuery(collection, imtbase::ICollectionInfo::Ids({"device-1"}), nullptr)));
+
+	QCOMPARE(SelectPublications(), QStringList({"device-2:1:0"}));
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ALL)), QStringList({"device-2"}));
+}
+
+
+/**
+	The removal of a set by an organization takes the removable public documents of others it lists, for everyone, and
+	leaves the other public documents.
+*/
+void CDocumentShareSqlTest::testPublication_SetRemovalTakesTheRemovablePublicDocuments()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_ownerId}, {"device-3", s_ownerId}, {"device-4", s_ownerId}}));
+	QVERIFY(PublishDevice("device-2", true, true));
+	QVERIFY(PublishDevice("device-3", false, false));
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Active')")), QStringList({"device-3", "device-4"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "TenantEntityBindings")")), QStringList({"device-3", "device-4"}));
+	QCOMPARE(SelectPublications(), QStringList({"device-3:0:0"}));
+}
+
+
+// The component publishes the documents, changes their flags and ends their publication, telling the collection each time
+void CDocumentShareSqlTest::testPublication_ComponentPublishesChangesAndWithdraws()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_ownerId}, {"device-2", s_ownerId}}));
+
+	imtauthdb::CDocumentPublicationComp& publication = s_fixturePtr->publication.GetImpl();
+	const CTestChangeCounterComp& collection = s_fixturePtr->collection.GetImpl();
+
+	imtauth::IDocumentPublication::PublicationInfo publicationInfo;
+	QVERIFY(publication.PublishDocuments({"device-1", "device-2"}, publicationInfo));
+	QCOMPARE(SelectPublications(), QStringList({"device-1:1:0", "device-2:1:0"}));
+	QCOMPARE(collection.GetChangesCount(), 1);
+
+	publicationInfo.isReadOnly = false;
+	publicationInfo.isRemovable = true;
+	QVERIFY(publication.PublishDocuments({"device-2"}, publicationInfo));
+	QCOMPARE(SelectPublications(), QStringList({"device-1:1:0", "device-2:0:1"}));
+
+	imtauth::IDocumentPublication::Publications publications;
+	QVERIFY(publication.GetPublications({"device-1", "device-2", "device-3"}, publications));
+	QCOMPARE(publications.keys(), QByteArrayList({"device-1", "device-2"}));
+	QVERIFY(publications.value("device-1").isReadOnly);
+	QVERIFY(!publications.value("device-1").isRemovable);
+	QVERIFY(!publications.value("device-2").isReadOnly);
+	QVERIFY(publications.value("device-2").isRemovable);
+
+	QVERIFY(publication.WithdrawDocuments({"device-1"}));
+	QCOMPARE(SelectPublications(), QStringList({"device-2:0:1"}));
+	QCOMPARE(collection.GetChangesCount(), 3);
+	QCOMPARE(SelectDevices(SpaceFilter(s_tenantId, imtauth::SS_ALL)), QStringList({"device-2"}));
+}
+
 
 
 I_ADD_TEST(CDocumentShareSqlTest);

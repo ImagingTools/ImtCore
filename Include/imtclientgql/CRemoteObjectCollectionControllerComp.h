@@ -129,6 +129,10 @@ protected:
 				const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& transferDocumentsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CSetDocumentPublicationPayload OnSetDocumentPublication(
+				const sdl::V1_0::imtbase::CSetDocumentPublicationGqlRequest& setDocumentPublicationRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	// reimplemented (imtgql::IGqlRequestHandler)
 	virtual bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;

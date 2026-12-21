@@ -123,7 +123,8 @@ namespace imtservergql
 		sdl::V1_0::imtbase::CCreateSubCollectionGqlRequest::GetCommandId(),
 		sdl::V1_0::imtbase::CShareDocumentsGqlRequest::GetCommandId(),
 		sdl::V1_0::imtbase::CRevokeDocumentSharesGqlRequest::GetCommandId(),
-		sdl::V1_0::imtbase::CTransferDocumentsGqlRequest::GetCommandId()
+		sdl::V1_0::imtbase::CTransferDocumentsGqlRequest::GetCommandId(),
+		sdl::V1_0::imtbase::CSetDocumentPublicationGqlRequest::GetCommandId()
 	};
 
 	return commandIds.contains(commandId);
@@ -1905,10 +1906,23 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
 	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
 
+	imtauth::IDocumentPublication::Publications publications;
+	if (m_documentPublicationCompPtr.IsValid()){
+		m_documentPublicationCompPtr->GetPublications(objectIds, publications);
+	}
+
 	for (const QByteArray& objectId : objectIds){
 		sdl::V1_0::imtbase::CDocumentAccess accessInfo;
 		accessInfo.objectId = objectId;
 		accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_NONE);
+
+		const bool isPublic = publications.contains(objectId);
+		const imtauth::IDocumentPublication::PublicationInfo publicationInfo = publications.value(objectId);
+		if (isPublic){
+			accessInfo.isPublic = true;
+			accessInfo.isReadOnly = publicationInfo.isReadOnly;
+			accessInfo.isRemovable = publicationInfo.isRemovable;
+		}
 
 		imtauth::DocumentShares shares;
 		if (m_documentShareManagerCompPtr.IsValid()){
@@ -1922,6 +1936,7 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 		}
 		else{
 			// The share is the one the filter would select for this user, so its level is checked by the storage
+			imtauth::IDocumentShareInfo::AccessLevel shareAccessLevel = imtauth::IDocumentShareInfo::DAL_NONE;
 			for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
 				if (sharePtr->GetTargetTenantId() != tenantId || tenantId.isEmpty()){
 					continue;
@@ -1936,6 +1951,7 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 				}
 
 				if (accessLevel != imtauth::IDocumentShareInfo::DAL_NONE){
+					shareAccessLevel = accessLevel;
 					accessInfo.accessLevel = DocumentAccessLevelToString(accessLevel);
 					accessInfo.ownerTenantId = sharePtr->GetOwnerTenantId();
 					accessInfo.ownerTenantName = sharePtr->GetOwnerTenantName();
@@ -1945,10 +1961,19 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 				break;
 			}
 
+			// The removal a public document allows is not its ownership
 			QString accessErrorMessage;
-			if (!accessInfo.shareId.has_value() && CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_OWNER, accessErrorMessage)){
+			if (!accessInfo.shareId.has_value() && !isPublic && CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_OWNER, accessErrorMessage)){
 				// The object belongs to no organization
 				accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_OWNER);
+			}
+
+			// A public document gives the others what its publication allows, unless a share gives them more
+			const imtauth::IDocumentShareInfo::AccessLevel publicAccessLevel = publicationInfo.isReadOnly
+						? imtauth::IDocumentShareInfo::DAL_VIEW
+						: imtauth::IDocumentShareInfo::DAL_EDIT;
+			if (isPublic && publicAccessLevel > shareAccessLevel){
+				accessInfo.accessLevel = DocumentAccessLevelToString(publicAccessLevel);
 			}
 		}
 
@@ -2509,6 +2534,58 @@ sdl::V1_0::imtbase::CTransferDocumentsPayload CObjectCollectionControllerCompBas
 	response.items.Emplace();
 	for (const sdl::V1_0::imtbase::CDocumentTransferItem& item : std::as_const(items)){
 		response.items->push_back(item);
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtbase::CSetDocumentPublicationPayload CObjectCollectionControllerCompBase::OnSetDocumentPublication(
+			const sdl::V1_0::imtbase::CSetDocumentPublicationGqlRequest& setDocumentPublicationRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CSetDocumentPublicationPayload response;
+	response.success = false;
+
+	if (!m_documentPublicationCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Documents of the collection '%1' cannot be published").arg(QString::fromUtf8(*m_collectionIdAttrPtr));
+		return response;
+	}
+
+	sdl::V1_0::imtbase::SetDocumentPublicationRequestArguments arguments = setDocumentPublicationRequest.GetRequestedArguments();
+	QByteArrayList objectIds;
+	if (arguments.input->objectIds){
+		objectIds = UniqueIds(arguments.input->objectIds->ToList());
+	}
+
+	if (objectIds.isEmpty() || !arguments.input->isPublic.has_value()){
+		errorMessage = QStringLiteral("Documents and their publication are required");
+		return response;
+	}
+
+	// Only the owner decides who else sees its documents; the superuser decides for every document
+	if (!IsAccessCheckBypassed(gqlRequest) && GetOwnObjectIds(gqlRequest, objectIds).size() != objectIds.size()){
+		errorMessage = QStringLiteral("Only the owner of the documents can change their publication");
+		return response;
+	}
+
+	istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
+	if (m_operationContextControllerCompPtr.IsValid()){
+		operationContextPtr.SetPtr(m_operationContextControllerCompPtr->CreateOperationContext("Publish", objectIds.join(';')));
+	}
+	else{
+		operationContextPtr.SetPtr(CreateRequestOperationContext(gqlRequest));
+	}
+
+	if (*arguments.input->isPublic){
+		imtauth::IDocumentPublication::PublicationInfo publicationInfo;
+		publicationInfo.isReadOnly = arguments.input->isReadOnly.value_or(true);
+		publicationInfo.isRemovable = arguments.input->isRemovable.value_or(false);
+		response.success = m_documentPublicationCompPtr->PublishDocuments(objectIds, publicationInfo, operationContextPtr.GetPtr());
+	}
+	else{
+		response.success = m_documentPublicationCompPtr->WithdrawDocuments(objectIds, operationContextPtr.GetPtr());
 	}
 
 	return response;
@@ -3885,7 +3962,8 @@ void CObjectCollectionControllerCompBase::AddAccessFilters(
 	// Inject optional tenant filter
 	imtauth::CTenantFilterParam* tenantFilterPtr = CreateTenantFilterParam(gqlRequest);
 	if (tenantFilterPtr != nullptr){
-		if (m_documentShareManagerCompPtr.IsValid()){
+		// Without a scope the lists hold the own documents only, neither the shared nor the public ones
+		if (m_documentShareManagerCompPtr.IsValid() || m_documentPublicationCompPtr.IsValid()){
 			tenantFilterPtr->SetSharingScope(SharingScopeFromString(QString::fromUtf8(gqlRequest.GetHeader(s_sharingScopeHeaderId))));
 		}
 

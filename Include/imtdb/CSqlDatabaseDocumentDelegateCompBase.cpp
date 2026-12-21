@@ -77,6 +77,7 @@ void CSqlDatabaseDocumentDelegateCompBase::OnComponentCreated()
 	if (useTenantBindings){
 		EnsureTenantBindingTableExists();
 		EnsureDocumentShareTableExists();
+		EnsureDocumentPublicationTableExists();
 	}
 
 	EnsureDocumentIndexes();
@@ -297,6 +298,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectsQuery(
 	}
 
 	query += CreateDocumentShareDeleteQuery(quotedIds);
+	query += CreateDocumentPublicationDeleteQuery(quotedIds);
 
 	return (entriesQuery + query).toUtf8();
 }
@@ -348,6 +350,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectSetQuery(
 							/*5*/ setIdSelection).toUtf8();
 
 	retVal += CreateDocumentShareDeleteQuery(setIdTextSelection);
+	retVal += CreateDocumentPublicationDeleteQuery(setIdTextSelection);
 
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
 	if (useTenantBindings){
@@ -1416,17 +1419,33 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
 
 bool CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentShareTableExists() const
 {
-	if (m_documentShareTableInitialized){
-		return true;
+	if (!m_documentShareTableInitialized){
+		m_documentShareTableInitialized = ExecuteTenantTableScript(QStringLiteral("CreateDocumentSharesTable.sql"));
 	}
 
-	const QByteArray shareTableQuery = LoadTenantTableScript(QStringLiteral("CreateDocumentSharesTable.sql"));
-	if (shareTableQuery.isEmpty()){
+	return m_documentShareTableInitialized;
+}
+
+
+bool CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentPublicationTableExists() const
+{
+	if (!m_documentPublicationTableInitialized){
+		m_documentPublicationTableInitialized = ExecuteTenantTableScript(QStringLiteral("CreateDocumentPublicationsTable.sql"));
+	}
+
+	return m_documentPublicationTableInitialized;
+}
+
+
+bool CSqlDatabaseDocumentDelegateCompBase::ExecuteTenantTableScript(const QString& fileName) const
+{
+	const QByteArray script = LoadTenantTableScript(fileName);
+	if (script.isEmpty()){
 		return false;
 	}
 
 	// SQLite executes one statement per query, the Postgres script is a single DO block
-	const QByteArrayList statements = IsSQLite() ? shareTableQuery.split(';') : QByteArrayList{shareTableQuery};
+	const QByteArrayList statements = IsSQLite() ? script.split(';') : QByteArrayList{script};
 	for (const QByteArray& statement : statements){
 		if (statement.trimmed().isEmpty()){
 			continue;
@@ -1436,13 +1455,11 @@ bool CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentShareTableExists() cons
 		m_databaseEngineCompPtr->ExecSqlQuery(statement, &sqlError);
 		if (sqlError.type() != QSqlError::NoError){
 			qWarning() << __FILE__ << __LINE__
-						<< "\n\t| DocumentShares table could not be initialized"
+						<< "\n\t|" << fileName << "could not be executed"
 						<< "\n\t| Error: " << sqlError;
 			return false;
 		}
 	}
-
-	m_documentShareTableInitialized = true;
 
 	return true;
 }
@@ -1596,7 +1613,61 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareTableName() con
 }
 
 
+QString CSqlDatabaseDocumentDelegateCompBase::CreateDocumentPublicationTableName() const
+{
+	if (m_tableSchemaAttrPtr.IsValid() && !(*m_tableSchemaAttrPtr).isEmpty()){
+		return QStringLiteral(R"(%1."DocumentPublications")").arg(*m_tableSchemaAttrPtr);
+	}
+
+	return QStringLiteral(R"("DocumentPublications")");
+}
+
+
 QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const QString spaceFilterQuery = CreateSpaceFilterQuery(tenantFilter);
+	if (spaceFilterQuery.isEmpty()){
+		return spaceFilterQuery;
+	}
+
+	const QString publicationFilterQuery = CreatePublicationFilterQuery(tenantFilter);
+	if (publicationFilterQuery.isEmpty()){
+		return spaceFilterQuery;
+	}
+
+	return QStringLiteral("(%1) OR (%2)").arg(spaceFilterQuery, publicationFilterQuery);
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreatePublicationFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
+	if (		!useTenantBindings ||
+				tenantFilter.GetFilterMode() == imtauth::TFM_EXCLUDE ||
+				(sharingScope != imtauth::SS_ALL && sharingScope != imtauth::SS_ACCESSIBLE) ||
+				!EnsureDocumentPublicationTableExists()){
+		return QString();
+	}
+
+	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM )") + CreateDocumentPublicationTableName() + QStringLiteral(" documentPublications")
+				+ QStringLiteral(R"( WHERE documentPublications."EntityType" = ')") + SqlEncode(GetTableName())
+				+ QStringLiteral(R"(' AND documentPublications."EntityId" = )") + GetDocumentIdTextExpression();
+
+	// The owner access of a published document is its removal, see IDocumentPublication
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = tenantFilter.GetMinimumAccessLevel();
+	if (accessLevel >= imtauth::IDocumentShareInfo::DAL_OWNER){
+		retVal += QStringLiteral(R"( AND documentPublications."IsRemovable" = 1)");
+	}
+	else if (accessLevel == imtauth::IDocumentShareInfo::DAL_EDIT){
+		retVal += QStringLiteral(R"( AND documentPublications."IsReadOnly" = 0)");
+	}
+
+	return retVal + ')';
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
 {
 	const imtbase::TenantType tenantType = tenantFilter.GetTenantType();
 	const imtauth::TenantFilterMode filterMode = tenantFilter.GetFilterMode();
@@ -1871,6 +1942,19 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareDeleteQuery(
 
 	return (QStringLiteral(R"(DELETE FROM )") + CreateDocumentShareTableName()
 				+ QStringLiteral(R"( WHERE "EntityId" IN ()") + entityIdSelection + QStringLiteral(");")).toUtf8();
+}
+
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentPublicationDeleteQuery(const QString& entityIdSelection) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (!useTenantBindings || entityIdSelection.isEmpty() || !EnsureDocumentPublicationTableExists()){
+		return QByteArray();
+	}
+
+	return (QStringLiteral(R"(DELETE FROM )") + CreateDocumentPublicationTableName()
+				+ QStringLiteral(R"( WHERE "EntityType" = ')") + SqlEncode(GetTableName())
+				+ QStringLiteral(R"(' AND "EntityId" IN ()") + entityIdSelection + QStringLiteral(");")).toUtf8();
 }
 
 

@@ -29,6 +29,7 @@
         <Element ComponentName="RestoreObjectSet" X="600" Y="350" Note=""/>
         <Element ComponentName="RestoreObjects" X="225" Y="350" Note=""/>
         <Element ComponentName="RevokeDocumentShares" X="1300" Y="550" Note=""/>
+        <Element ComponentName="SetDocumentPublication" X="1300" Y="750" Note=""/>
         <Element ComponentName="SetObjectData" X="975" Y="550" Note=""/>
         <Element ComponentName="SetObjectDescription" X="975" Y="450" Note=""/>
         <Element ComponentName="SetObjectName" X="975" Y="350" Note=""/>

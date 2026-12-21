@@ -35,6 +35,7 @@
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
 #include <imtauth/IDocumentTenantTransfer.h>
+#include <imtauth/IDocumentPublication.h>
 #include <imtauthgql/ISpaceAccessProvider.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection_fwd.h>
 
@@ -62,6 +63,7 @@ public:
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Manager of the document shares; if set, documents of the collection can be shared with related organizations", false, "DocumentShareManager");
 		I_ASSIGN(m_contractDocumentJournalCompPtr, "ContractDocumentJournal", "Journal of the contracts told what is done to the shared documents", false, "ContractDocumentJournal");
 		I_ASSIGN(m_documentTenantTransferCompPtr, "DocumentTenantTransfer", "Moves the documents of the collection to another space; if set, documents can be transferred", false, "DocumentTenantTransfer");
+		I_ASSIGN(m_documentPublicationCompPtr, "DocumentPublication", "Publishes the documents of the collection to all users and organizations; if set, documents can be published", false, "DocumentPublication");
 		I_ASSIGN(m_spaceAccessProviderCompPtr, "SpaceAccessProvider", "Access of the user to the spaces the documents are transferred between", false, "SpaceAccessProvider");
 		I_ASSIGN_MULTI_0(m_headerFilterHeaderIdsAttrPtr, "HeaderFilterHeaderIds", "Request headers that restrict a list to one value of a field (e.g. a page showing one product category)", false);
 		I_ASSIGN_MULTI_0(m_headerFilterFieldIdsAttrPtr, "HeaderFilterFieldIds", "Fields restricted by the headers of HeaderFilterHeaderIds, in the same order", false);
@@ -73,6 +75,7 @@ protected:
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
 	I_REF(imtauth::IContractDocumentJournal, m_contractDocumentJournalCompPtr);
 	I_REF(imtauth::IDocumentTenantTransfer, m_documentTenantTransferCompPtr);
+	I_REF(imtauth::IDocumentPublication, m_documentPublicationCompPtr);
 	I_REF(imtauthgql::ISpaceAccessProvider, m_spaceAccessProviderCompPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterHeaderIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterFieldIdsAttrPtr);
@@ -228,6 +231,10 @@ public:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CTransferDocumentsPayload OnTransferDocuments(
 				const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& transferDocumentsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CSetDocumentPublicationPayload OnSetDocumentPublication(
+				const sdl::V1_0::imtbase::CSetDocumentPublicationGqlRequest& setDocumentPublicationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 

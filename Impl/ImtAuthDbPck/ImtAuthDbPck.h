@@ -24,6 +24,7 @@
 #include <imtauthdb/CContractJournalComp.h>
 #include <imtauthdb/CTenantEntityBindingDbDelegateComp.h>
 #include <imtauthdb/CDocumentTenantTransferComp.h>
+#include <imtauthdb/CDocumentPublicationComp.h>
 #include <imtauthdb/CTenantInvitationDbDelegateComp.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
 #include <imtauthdb/CContractDbDelegateComp.h>
@@ -82,6 +83,7 @@ typedef imtauthdb::CContractGroupMembersComp ContractGroupMembers;
 typedef imtauthdb::CContractJournalComp ContractJournal;
 typedef imtauthdb::CTenantEntityBindingDbDelegateComp TenantEntityBindingDatabaseDelegate;
 typedef imtauthdb::CDocumentTenantTransferComp DocumentTenantTransfer;
+typedef imtauthdb::CDocumentPublicationComp DocumentPublication;
 typedef imtauthdb::CTenantInvitationDbDelegateComp TenantInvitationDatabaseDelegate;
 typedef imtauthdb::CDocumentShareDbDelegateComp DocumentShareDatabaseDelegate;
 typedef imtauthdb::CContractDbDelegateComp ContractDatabaseDelegate;

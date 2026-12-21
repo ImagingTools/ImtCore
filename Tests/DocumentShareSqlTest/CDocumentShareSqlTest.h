@@ -9,7 +9,7 @@
 
 /**
 	The selection of the documents other organizations shared under their contracts, and the removal of a set of the
-	documents of an organization and the selection of the documents it takes, in a real database:
+	documents of an organization and the selection of the documents it takes, and the documents published to everyone, in a real database:
 	SQLite in memory, and PostgreSQL when TEST_PG_HOST is set (TEST_PG_PORT, TEST_PG_USER, TEST_PG_PASSWORD,
 	TEST_PG_DATABASE, which must end with "_test").
 	The table of the shares has the shape the migration of a product gives it.
@@ -51,4 +51,9 @@ private slots:
 	void testShareList_GivesThePagesOfTheNewestFirst();
 	void testShareList_SearchesTheDocumentAndTheOtherOrganization();
 	void testShareList_GivesNothingOfAllOrganizations();
+	void testPublication_SeenByEverySpaceInTheScopesAllAndAccessible();
+	void testPublication_GivesTheOthersTheAccessOfItsFlags();
+	void testPublication_EndsWithTheRemovalOfTheDocument();
+	void testPublication_SetRemovalTakesTheRemovablePublicDocuments();
+	void testPublication_ComponentPublishesChangesAndWithdraws();
 };

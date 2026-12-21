@@ -368,6 +368,9 @@ type DocumentAccess {
 	ownerTenantName: String
 	shareId: ID
 	sharesCount: Integer
+	isPublic: Boolean		# Published to all users and organizations
+	isReadOnly: Boolean		# Of a public document: the others only read it
+	isRemovable: Boolean	# Of a public document: the others remove it, for everyone
 }
 
 input GetDocumentAccessInput {
@@ -448,6 +451,19 @@ type RevokeDocumentSharesPayload {
 	success: Boolean
 }
 
+# Publish documents to all users and organizations, or make them private again; the owner keeps all its rights
+input SetDocumentPublicationInput {
+	collectionId: ID!
+	objectIds: [ID]!
+	isPublic: Boolean!
+	isReadOnly: Boolean		# The others only read the documents; true without it
+	isRemovable: Boolean	# The others remove the documents, for everyone; false without it
+}
+
+type SetDocumentPublicationPayload {
+	success: Boolean
+}
+
 # Move documents to another space of the user: an organization or the personal space
 input TransferDocumentsInput {
 	collectionId: ID!
@@ -503,6 +519,7 @@ type Mutation {
 	ShareDocuments (input: ShareDocumentsInput): ShareDocumentsPayload!
 	RevokeDocumentShares (input: RevokeDocumentSharesInput): RevokeDocumentSharesPayload!
 	TransferDocuments (input: TransferDocumentsInput): TransferDocumentsPayload!
+	SetDocumentPublication (input: SetDocumentPublicationInput): SetDocumentPublicationPayload!
 }
 
 

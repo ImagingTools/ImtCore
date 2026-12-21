@@ -211,7 +211,23 @@ protected:
 	QByteArray CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const;
 	virtual QString CreateDocumentShareTableName() const;
 	virtual bool EnsureDocumentShareTableExists() const;
+	virtual QString CreateDocumentPublicationTableName() const;
+	virtual bool EnsureDocumentPublicationTableExists() const;
+	/**
+		Condition of the tenant filter: the documents of the space (see CreateSpaceFilterQuery()), and for the sharing scopes
+		SS_ALL and SS_ACCESSIBLE also the documents published to everyone (see CreatePublicationFilterQuery()).
+	*/
 	virtual QString CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
+		Condition matching the documents of the space of the tenant filter: its own ones and the ones shared with it.
+	*/
+	QString CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
+		Condition matching the documents published to everyone that give the minimum access level of the tenant filter:
+		DAL_EDIT needs a publication that is not read-only, DAL_OWNER (the removal) a removable one. Empty if the filter does not
+		take publications: other sharing scopes than SS_ALL and SS_ACCESSIBLE, an excluding filter, no isolation by the bindings.
+	*/
+	QString CreatePublicationFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	virtual QString CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	/**
 		Condition on one row "documentShares" of the document shares: a share received by the organization of the tenant filter
@@ -232,6 +248,10 @@ protected:
 	*/
 	virtual QString CreateContractFilterQuery(const imtauth::IContractDocumentFilter& contractFilter, const imtauth::ITenantFilterParam* tenantFilterPtr) const;
 	virtual QByteArray CreateDocumentShareDeleteQuery(const QString& entityIdSelection) const;
+	/**
+		Deletes the publications of the documents selected by \a entityIdSelection: a removed document is no longer public.
+	*/
+	QByteArray CreateDocumentPublicationDeleteQuery(const QString& entityIdSelection) const;
 
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual QString GetBaseSelectionQuery() const override;
@@ -272,6 +292,10 @@ protected:
 	QString GetDocumentIdTextExpression() const;
 	QByteArray LoadTenantTableScript(const QString& fileName) const;
 	/**
+		Executes the table script \a fileName of LoadTenantTableScript(), statement by statement for SQLite.
+	*/
+	bool ExecuteTenantTableScript(const QString& fileName) const;
+	/**
 		Entry of the document action journal for a document written by an operation with a document action (see imtbase::IDocumentActionContext),
 		written before the statements that change the document; empty without a document action.
 	*/
@@ -293,6 +317,7 @@ protected:
 	I_REF(imtdb::ISqlJsonXPathExtractor, m_sqlJsonXPathExtractorCompPtr);
 	mutable bool m_tenantBindingTableInitialized = false;
 	mutable bool m_documentShareTableInitialized = false;
+	mutable bool m_documentPublicationTableInitialized = false;
 };
 
 
