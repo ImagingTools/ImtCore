@@ -91,6 +91,7 @@ private slots:
 	void testSetup_RefusedSuperuserCreationIsReported();
 	void testSetup_SetupTokenIsRequired();
 	void testSetup_WithoutSetupTokenStaysOpen();
+	void testSetup_CancelStatusDuringCreation();
 	void testSetup_IssueFailureAndRetry();
 	void testSetup_TransportFailureAndRetry();
 	void testSetup_RemoteClientAsksForSetupToken();

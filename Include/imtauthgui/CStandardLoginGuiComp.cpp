@@ -76,6 +76,7 @@ void CStandardLoginGuiComp::OnComponentDestroyed()
 
 	if (m_setSuPasswordThread.isRunning()){
 		m_setSuPasswordThread.requestInterruption();
+		m_setSuPasswordThread.quit();
 		m_setSuPasswordThread.wait();
 	}
 
@@ -230,7 +231,7 @@ void CStandardLoginGuiComp::on_LoginButton_clicked()
 
 void CStandardLoginGuiComp::on_SetPasswordButton_clicked()
 {
-	if (m_superuserControllerCompPtr.IsValid()){
+	if (m_superuserControllerCompPtr.IsValid() && m_setupStatusThread.BeginCreation()){
 		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
 
 		QString password = SuPasswordEdit->text();
@@ -271,6 +272,11 @@ void CStandardLoginGuiComp::on_SetupTokenEdit_textEdited(const QString& /*text*/
 
 void CStandardLoginGuiComp::OnSetSuPasswordFinished()
 {
+	m_setupStatusThread.EndCreation();
+	if (!IsGuiCreated() || StackedWidget->currentIndex() == US_NO_CONNECTION_TO_SERVER){
+		return;
+	}
+
 	SetSuPasswordThread::ThreadState state = m_setSuPasswordThread.GetState();
 	if (state == SetSuPasswordThread::ThreadState::TS_OK){
 		StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);

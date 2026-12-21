@@ -8,11 +8,14 @@
 #include <thread>
 
 // Qt includes
+#include <QtCore/QEventLoop>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QDir>
+#include <QtCore/QSemaphore>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 
@@ -46,6 +49,8 @@
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauth/imtauth.h>
+#include <imtauthgui/CSetupStatusThread.h>
+#include <imtauthgql/CClientRequestRemoteSuperuserProviderComp.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtauthgql/CRemoteSuperuserControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
@@ -2199,6 +2204,58 @@ void CUserControllerTest::testSetup_WithoutSetupTokenStaysOpen()
 	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
 	QVERIFY(!isSetupTokenRequired);
 	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+}
+
+
+void CUserControllerTest::testSetup_CancelStatusDuringCreation()
+{
+	// Model the nested event loop used by the synchronous HTTP client.
+	class CDelayedSetup: public imtauth::ISuperuserSetupController
+	{
+	public:
+		SetupStatus GetSetupStatus(QString&) const override
+		{
+			QEventLoop loop;
+			QTimer::singleShot(0, &loop, [this](){ started.release(); });
+			QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+			loop.exec();
+
+			return SetupStatus::InputRequired;
+		}
+
+		bool CreateSuperuser(const QByteArray&, const QByteArray&, QString&) const override
+		{
+			return false;
+		}
+
+		mutable QSemaphore started;
+	};
+
+	icomp::TSimSharedComponentPtr<imtauthgql::CClientRequestRemoteSuperuserProviderComp> provider;
+	CDelayedSetup setup;
+	imtauthgui::CSetupStatusThread worker;
+	worker.Check(provider.GetImpl(), &setup, nullptr);
+	const bool started = setup.started.tryAcquire(1, 2000);
+	const bool accepted = worker.BeginCreation();
+	const bool stopped = worker.wait(1000);
+	worker.wait();
+	QVERIFY(started);
+	QVERIFY(accepted);
+	QVERIFY(stopped);
+	QVERIFY(!worker.BeginCreation());
+
+	// A reconnect during creation must not queue a fresh check behind the discarded reply.
+	worker.Check(provider.GetImpl(), &setup, nullptr);
+	worker.EndCreation();
+	imtauthgui::CSetupStatusThread::Status status;
+	QString message;
+	imtauth::IPasswordPolicy::StrengthRules rules;
+	const bool applied = worker.TakeResult(status, message, rules);
+	const bool restarted = worker.isRunning();
+	worker.Cancel();
+	worker.wait();
+	QVERIFY(!applied);
+	QVERIFY(!restarted);
 }
 
 

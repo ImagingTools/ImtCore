@@ -24,6 +24,10 @@ public:
 				const imtauth::ISuperuserSetupController* setupPtr,
 				const imtauth::IPasswordPolicy* policyPtr)
 	{
+		if (m_creating){
+			return;
+		}
+
 		if (m_pending){
 			m_restart = m_discard;
 			return;
@@ -41,6 +45,29 @@ public:
 	{
 		m_discard = true;
 		m_restart = false;
+		if (m_pending){
+			requestInterruption();
+			// Leave the nested network event loop. DoSyncPost aborts the unfinished reply.
+			quit();
+		}
+	}
+
+	// Keep the guard until the GUI handles the queued creation result, even if the worker has exited.
+	bool BeginCreation()
+	{
+		if (m_creating){
+			return false;
+		}
+
+		m_creating = true;
+		Cancel();
+
+		return true;
+	}
+
+	void EndCreation()
+	{
+		m_creating = false;
 	}
 
 	// Called on the GUI thread from the queued finished signal. Discard replies from a previous connection.
@@ -68,9 +95,13 @@ public:
 protected:
 	void run() override
 	{
+		if (isInterruptionRequested()){
+			return;
+		}
+
 		m_message.clear();
 		m_status = ReadStatus();
-		if (m_policyPtr != nullptr && m_status != Status::ExistingUser && m_status != Status::Error){
+		if (!isInterruptionRequested() && m_policyPtr != nullptr && m_status != Status::ExistingUser && m_status != Status::Error){
 			m_rules = m_policyPtr->GetStrengthRules();
 		}
 	}
@@ -99,6 +130,7 @@ private:
 	const imtauth::ISuperuserSetupController* m_setupPtr = nullptr;
 	Status m_status = Status::Error;
 	QString m_message;
+	bool m_creating = false;
 	bool m_pending = false;
 	bool m_discard = false;
 	bool m_restart = false;
