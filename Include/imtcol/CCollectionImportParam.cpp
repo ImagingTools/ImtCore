@@ -179,8 +179,10 @@ bool CCollectionImportParam::Serialize(iser::IArchive& archive)
 		retVal = retVal && archive.Process(tenantType);
 		retVal = retVal && archive.EndTag(tenantTypeTag);
 
+		// Documents are not imported into the space of the system documents: the superuser transfers them there
 		if (!archive.IsStoring()){
-			m_tenantType = static_cast<imtbase::TenantType>(tenantType);
+			m_tenantType = imtbase::TenantTypeFromInt(tenantType);
+			retVal = retVal && (m_tenantType != imtbase::TT_SYSTEM);
 		}
 	}
 	else if (!archive.IsStoring()){

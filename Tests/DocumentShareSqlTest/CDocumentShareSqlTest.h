@@ -51,4 +51,5 @@ private slots:
 	void testShareList_GivesThePagesOfTheNewestFirst();
 	void testShareList_SearchesTheDocumentAndTheOtherOrganization();
 	void testShareList_GivesNothingOfAllOrganizations();
+	void testTransfer_ReadsTheSpaceOfTheSystemDocuments();
 };

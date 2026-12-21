@@ -68,9 +68,7 @@ bool CDocumentTenantTransferComp::GetDocumentOwners(const QByteArrayList& docume
 
 		DocumentOwner owner;
 		owner.tenantId = tenantId;
-		owner.tenantType = record.value(QStringLiteral("TenantType")).toInt() == imtbase::TT_USER
-					? imtbase::TT_USER
-					: imtbase::TT_ORGANIZATION;
+		owner.tenantType = imtbase::TenantTypeFromInt(record.value(QStringLiteral("TenantType")).toInt());
 		owner.createdByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("CreatedByUserId")));
 		owners.insert(documentId, owner);
 	}

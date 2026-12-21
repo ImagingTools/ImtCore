@@ -27,6 +27,7 @@
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
+#include <imtauthdb/CDocumentTenantTransferComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/CDocumentCollectionFilter.h>
@@ -256,6 +257,7 @@ struct CFixture
 	icomp::TSimSharedComponentPtr<CSqliteMemoryEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> delegate;
 	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentShareDbDelegateComp> shareDelegate;
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentTenantTransferComp> transfer;
 	icomp::TSimSharedComponentPtr<imtdb::CPostgresXPathExtractorComp> postgresExtractor;
 	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
 };
@@ -438,6 +440,24 @@ bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds, const QSet<QSt
 		if (sqlError.type() != QSqlError::NoError){
 			qWarning() << sqlError.text();
 
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+// Make the bound documents system documents: their bindings go to the space of the system documents
+bool BindSystemDevices(const QStringList& documentIds)
+{
+	for (const QString& documentId : documentIds){
+		const QString statement = QStringLiteral(R"(UPDATE "TenantEntityBindings" SET "TenantId" = '%1', "TenantType" = %2 WHERE "EntityType" = 'Devices' AND "EntityId" = '%3')")
+					.arg(
+								QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+								QString::number(static_cast<int>(imtbase::TT_SYSTEM)),
+								documentId);
+		if (!Exec(statement)){
 			return false;
 		}
 	}
@@ -747,6 +767,10 @@ void CDocumentShareSqlTest::init()
 	s_fixturePtr->shareDelegate->SetIdAttr("TableName", "DocumentShares");
 	s_fixturePtr->shareDelegate->SetBoolAttr("AutoCreateTable", false);
 	s_fixturePtr->shareDelegate->InitComponent();
+
+	s_fixturePtr->transfer->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	s_fixturePtr->transfer->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	s_fixturePtr->transfer->InitComponent();
 
 	QVERIFY(CreateMigratedTable());
 }
@@ -1601,5 +1625,20 @@ void CDocumentShareSqlTest::testShareList_GivesNothingOfAllOrganizations()
 	}
 }
 
+
+// The owner of a system document is the space of the system documents, not an organization of that ID
+void CDocumentShareSqlTest::testTransfer_ReadsTheSpaceOfTheSystemDocuments()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}, {"device-3"}));
+	QVERIFY(BindSystemDevices({"device-2"}));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-1", "device-2", "device-3"}, owners));
+
+	QCOMPARE(owners.value("device-1").tenantType, imtbase::TT_ORGANIZATION);
+	QCOMPARE(owners.value("device-2").tenantType, imtbase::TT_SYSTEM);
+	QCOMPARE(owners.value("device-2").tenantId, imtbase::s_systemTenantId.toByteArray());
+	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_USER);
+}
 
 I_ADD_TEST(CDocumentShareSqlTest);
