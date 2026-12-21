@@ -135,8 +135,10 @@ TestCase {
 		let row = null
 		tryVerify(function() {
 			row = findItem(dialogView, function(item) { return item.objectName === "FilterableSelectItem_0" })
-			return row !== null && row.width > 0
+			return row !== null && row.visible && row.width > 0
 		}, 3000, "The rows are shown")
+		// The list lays its rows out when it is polished: a click before that hits the old place (Qt 6.11)
+		waitForRendering(row)
 		mouseClick(row)
 
 		const content = dialog.contentItem

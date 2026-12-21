@@ -690,12 +690,9 @@ PopupView {
 	MouseArea {
 		anchors.fill: background
 		visible: !root.embedded
-		onWheel: {
-			wheel.accepted = true
-		}
-		onClicked: {
-			mouse.accepted = true
-		}
+		// The background takes the pointer, so nothing under the popup gets it: a connected handler accepts the event
+		onWheel: {}
+		onClicked: {}
 		onReleased: {}
 		onPressAndHold: {}
 		onPressed: {}

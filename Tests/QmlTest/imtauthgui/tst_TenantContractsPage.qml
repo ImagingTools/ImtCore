@@ -191,7 +191,10 @@ TestCase {
 		verify(label.text.indexOf("Beta") >= 0, label.text)
 		const spy = createTemporaryQmlObject('import QtTest 1.12; SignalSpy { signalName: "counterpartyFilterCleared" }', testCase)
 		spy.target = ctx.page
-		mouseClick(findChild(ctx.page, "ContractsCounterpartyFilterClear"))
+		const clear = findChild(ctx.page, "ContractsCounterpartyFilterClear")
+		// The row of the options places the link, just shown, when it is polished (Qt 6.11)
+		waitForRendering(clear)
+		mouseClick(clear)
 		compare(spy.count, 1)
 
 		ctx.page.counterpartyId = ""
