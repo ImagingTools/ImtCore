@@ -455,7 +455,7 @@ input TransferDocumentsInput {
 	collectionId: ID!
 	objectIds: [ID]!
 	targetTenantId: ID!
-	targetTenantType: String! # Organization or User
+	targetTenantType: String! # Organization, User or System (the superuser only)
 	# Only tell what the transfer would do
 	dryRun: Boolean
 }
