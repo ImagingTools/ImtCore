@@ -61,6 +61,33 @@ function rememberClipboardText(text){
 
 // ---- input mask (QQuickTextInputPrivate::parseInputMask, maskString, clearString, stripString, findInMask) ----
 
+// Chrome keeps an autofilled value from the page (input.value is empty) until the user presses a key or a button
+// anywhere. Such a field draws nothing, as its QML text is empty, and is read again at the first press.
+const hiddenAutofills = new Set()
+let autofillGestureListened = false
+
+function readHiddenAutofills(){
+    for(let input of [...hiddenAutofills]) input.$syncAutofill()
+}
+
+function awaitAutofillGesture(input){
+    input.classList.add('jq2-autofill-hidden')
+    hiddenAutofills.add(input)
+    if(autofillGestureListened) return
+    autofillGestureListened = true
+    const onGesture = () => {
+        if(hiddenAutofills.size === 0) return
+        readHiddenAutofills()
+        requestAnimationFrame(readHiddenAutofills)
+    }
+    for(let type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture, true)
+}
+
+function settleAutofill(input){
+    if(!hiddenAutofills.delete(input)) return
+    input.classList.remove('jq2-autofill-hidden')
+}
+
 const MASK_CHARS = new Set(['A', 'a', 'N', 'n', 'X', 'x', '9', '0', 'D', 'd', '#', 'H', 'h', 'B', 'b'])
 const NO_CASE = 0, LOWER = 1, UPPER = 2
 
@@ -438,22 +465,28 @@ class TextField extends Item {
             input.$item = this
             input.addEventListener('beforeinput', (event) => engine.batch(() => this.$beforeInput(event)))
             input.addEventListener('input', () => engine.batch(() => {
+                settleAutofill(input)
                 this.$nativeInput()
                 this.$nativeValue = input.value
             }))
             // Some password managers commit with change instead of input. Autofill also has a CSS lifecycle event.
             const syncAutofill = () => {
                 // A pending QML text write can leave the old value in the DOM until the batch is painted.
+                if(this.$f & engine.DESTROYED || !input.isConnected || input.value !== ''){
+                    settleAutofill(input)
+                }
                 if(!(this.$f & engine.DESTROYED) && input.value !== this.$nativeValue && input.value !== this.$content()){
                     engine.batch(() => this.$nativeInput())
                     this.$nativeValue = input.value
                 }
             }
+            input.$syncAutofill = syncAutofill
             input.addEventListener('change', syncAutofill)
             input.addEventListener('animationstart', event => {
                 if(event.animationName === 'jq2-autofilled'){
                     // Read the committed value before a focus/style repaint writes the old QML text back.
                     syncAutofill()
+                    if(input.value === '' && this.$content() === '') awaitAutofillGesture(input)
                     requestAnimationFrame(syncAutofill)
                 }
             })

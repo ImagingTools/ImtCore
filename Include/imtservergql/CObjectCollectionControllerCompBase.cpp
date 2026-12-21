@@ -1902,6 +1902,8 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
 	const QByteArrayList ownObjectIds = GetOwnObjectIds(gqlRequest, objectIds);
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
 
 	for (const QByteArray& objectId : objectIds){
 		sdl::V1_0::imtbase::CDocumentAccess accessInfo;
@@ -1915,7 +1917,7 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 
 		if (ownObjectIds.contains(objectId)){
 			accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_OWNER);
-			accessInfo.ownerTenantId = tenantId;
+			accessInfo.ownerTenantId = ownerTenantId;
 			accessInfo.sharesCount = imtbase::narrow_cast<int>(shares.size());
 		}
 		else{
@@ -1980,14 +1982,16 @@ sdl::V1_0::imtbase::CGetDocumentSharesPayload CObjectCollectionControllerCompBas
 		return response;
 	}
 
-	const imtgql::IGqlContext* shareContextPtr = gqlRequest.GetRequestContext();
-	if (shareContextPtr != nullptr){
-		m_documentShareManagerCompPtr->RemoveUnrelatedShares(shareContextPtr->GetTenantId());
+	// The organization or the user in its personal space; only an organization has shares made before the contracts bound them
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
+	if (ownerTenantType == imtbase::TT_ORGANIZATION){
+		m_documentShareManagerCompPtr->RemoveUnrelatedShares(ownerTenantId);
 	}
 
 	response.shares.Emplace();
 	for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : m_documentShareManagerCompPtr->GetDocumentShares(objectId)){
-		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), shareContextPtr != nullptr ? shareContextPtr->GetTenantId() : QByteArray()));
+		response.shares->push_back(CreateDocumentShareRepresentation(*sharePtr, m_documentShareManagerCompPtr.GetPtr(), ownerTenantId, ownerTenantType));
 	}
 
 	return response;
@@ -2006,10 +2010,11 @@ sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload CObjectCollectionControllerC
 		return response;
 	}
 
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	// An organization, or a user giving documents of its personal space under contracts with people
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
 	if (tenantId.isEmpty()){
-		response.errorMessage = QStringLiteral("Documents can only be shared within an organization");
+		response.errorMessage = QStringLiteral("Documents can only be shared within an organization or from the personal space");
 		return response;
 	}
 
@@ -2025,13 +2030,17 @@ sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload CObjectCollectionControllerC
 	}
 
 	bool isRead = false;
-	const imtauth::RelatedTenantInfos targets = m_documentShareManagerCompPtr->GetShareTargets(tenantId, &isRead);
+	const imtauth::RelatedTenantInfos targets = m_documentShareManagerCompPtr->GetShareTargets(tenantId, &isRead, ownerTenantType);
 	if (!isRead){
-		response.errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
+		response.errorMessage = ownerTenantType == imtbase::TT_USER
+					? QStringLiteral("The contracts of the user could not be read. Try again.")
+					: QStringLiteral("The contracts of the organization could not be read. Try again.");
 		return response;
 	}
 
-	m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
+	if (ownerTenantType == imtbase::TT_ORGANIZATION){
+		m_documentShareManagerCompPtr->RemoveUnrelatedShares(tenantId);
+	}
 
 	// The shares of the documents by the organization and the contract they are made under
 	QHash<QByteArray, QList<imtauth::IDocumentShareInfoSharedPtr>> sharesByTarget;
@@ -2093,10 +2102,12 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 		return response;
 	}
 
+	// An organization, or a user giving documents of its personal space under contracts with people
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
-	if (tenantId.isEmpty()){
-		errorMessage = QStringLiteral("Documents can only be shared within an organization");
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
+	if (tenantId.isEmpty() || gqlContextPtr == nullptr){
+		errorMessage = QStringLiteral("Documents can only be shared within an organization or from the personal space");
 		return response;
 	}
 
@@ -2157,7 +2168,7 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 	// Many documents go to every organization under its contract, or none: the organizations and the contracts are checked first
 	for (const QPair<QByteArray, QByteArray>& target : std::as_const(targets)){
 		QString targetErrorMessage;
-		if (!m_documentShareManagerCompPtr->CanShare(tenantId, target.first, target.second, &targetErrorMessage)){
+		if (!m_documentShareManagerCompPtr->CanShare(tenantId, target.first, target.second, &targetErrorMessage, ownerTenantType)){
 			response.errorMessage = targetErrorMessage;
 			errorMessage = targetErrorMessage;
 
@@ -2167,6 +2178,9 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 
 	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
 	const imtauth::CIdentifiableUserInfo* identifiableUserInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(userInfoPtr);
+
+	// The organization receiving the documents of a user sees whose they are
+	const QString userOwnerName = ownerTenantType == imtbase::TT_USER && userInfoPtr != nullptr ? userInfoPtr->GetName() : QString();
 
 	imtauth::DocumentShares requestedShares;
 	for (const QByteArray& objectId : objectIds){
@@ -2181,6 +2195,7 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 			shareInfoPtr->SetEntityId(objectId);
 			shareInfoPtr->SetEntityName(objectName);
 			shareInfoPtr->SetOwnerTenantId(tenantId);
+			shareInfoPtr->SetOwnerTenantName(userOwnerName);
 			shareInfoPtr->SetTargetTenantId(target.first);
 			shareInfoPtr->SetContractId(target.second);
 			shareInfoPtr->SetAccessLevel(accessLevel);
@@ -2196,7 +2211,7 @@ sdl::V1_0::imtbase::CShareDocumentsPayload CObjectCollectionControllerCompBase::
 
 	// All the shares or none; the journal tells only what was done
 	QString shareErrorMessage;
-	const QByteArrayList shareIds = m_documentShareManagerCompPtr->ShareDocuments(requestedShares, &shareErrorMessage);
+	const QByteArrayList shareIds = m_documentShareManagerCompPtr->ShareDocuments(requestedShares, &shareErrorMessage, ownerTenantType);
 	if (shareIds.isEmpty()){
 		response.errorMessage = shareErrorMessage;
 		errorMessage = shareErrorMessage;
@@ -2240,8 +2255,9 @@ sdl::V1_0::imtbase::CRevokeDocumentSharesPayload CObjectCollectionControllerComp
 		shareIds = UniqueIds(arguments.input->shareIds->ToList());
 	}
 
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
+	// The organization, or the user giving documents of its personal space
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	const QByteArray tenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
 
 	imtauth::DocumentShares revokedShares;
 	for (const QByteArray& shareId : shareIds){
@@ -4635,8 +4651,9 @@ bool CObjectCollectionControllerCompBase::CheckObjectAccess(
 
 QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds) const
 {
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	if (gqlContextPtr == nullptr || gqlContextPtr->GetTenantId().isEmpty()){
+	// The documents of the organization of the session, or of the personal space of the user
+	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
+	if (GetShareOwnerId(gqlRequest, ownerTenantType).isEmpty()){
 		return QByteArrayList();
 	}
 

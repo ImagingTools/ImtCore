@@ -199,6 +199,19 @@ QStringList SplitSqlStatements(const QString& sqlQuery);
 
 
 /**
+ * \brief A condition that a text column contains a text, the case ignored.
+ *
+ * The characters % and _ of the text are searched as they are, not as wildcards. The case is ignored where the
+ * database can: LOWER() of SQLite folds only the ASCII letters. Works on SQLite and PostgreSQL alike.
+ *
+ * \param columnExpression The column as it stands in the query, e.g. "Name" with its quotes.
+ * \param text The text searched; it is encoded here.
+ * \return The condition, e.g. LOWER("Name") LIKE '%text%' ESCAPE '!'.
+ */
+QString CreateContainsIgnoringCaseCondition(const QString& columnExpression, const QString& text);
+
+
+/**
  * \brief Returns an SQL statement for a log, with the content of its longer '...' literals left out.
  *
  * Statements carry the stored documents as literals, and with them credentials (password hashes, token hashes) and

@@ -55,6 +55,22 @@ inline QByteArray MakeShareKey(const QByteArray& ownerTenantId, const QByteArray
 }
 
 
+/**
+	The owner of the keys of the personal documents of the users: no organization has this ID.
+*/
+inline const QByteArray s_userShareOwner = QByteArrayLiteral("@user");
+
+
+/**
+	Key of a contract with people under which its users give their personal documents: one key for all of them, however
+	many they are. It selects only the shares of documents of a personal space.
+*/
+inline QByteArray MakeUserShareKey(const QByteArray& contractId)
+{
+	return MakeShareKey(s_userShareOwner, contractId);
+}
+
+
 class ITenantFilterParam: virtual public iser::ISerializable
 {
 public:

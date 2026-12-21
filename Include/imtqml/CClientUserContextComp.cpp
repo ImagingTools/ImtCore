@@ -5,6 +5,9 @@
 // Qt includes
 #include <QtQml/QQmlContext>
 
+// ImtCore includes
+#include <imtqml/CGqlModel.h>
+
 
 namespace imtqml
 {
@@ -73,6 +76,7 @@ void CClientUserContextComp::OnComponentCreated()
 		if (languageIndex >= 0){
 			const iprm::IOptionsList& optionsList = m_translationManagerCompPtr->GetLanguagesInfo();
 			m_language = optionsList.GetOptionId(languageIndex);
+			CGqlModel::s_languageId = m_language;
 		}
 	}
 
@@ -99,6 +103,7 @@ void CClientUserContextComp::SetLanguage(QString translation)
 {
 	if (m_language != translation){
 		m_language = translation;
+		CGqlModel::s_languageId = m_language;
 
 		Q_EMIT LanguageChanged();
 	}

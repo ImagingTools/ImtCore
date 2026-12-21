@@ -21,6 +21,7 @@ private slots:
 	void testState();
 	void testState_PeriodEndOfARenewingContract();
 	void testState_ExpiringAndTerminatingFlags();
+	void testStateSchedule_TheStateOfLaterTimes();
 
 	// What is in force
 	void testLink_InForceWithinItsPeriodAndBoundParties();

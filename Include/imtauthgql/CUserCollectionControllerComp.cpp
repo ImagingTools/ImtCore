@@ -1199,6 +1199,38 @@ void CUserCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& 
 }
 
 
+namespace
+{
+
+
+// The restriction joins the filter of the request, which keeps its other settings (e.g. the sorting)
+void AddFilterExpression(iprm::CParamsSet& filterParams, const imtbase::IComplexCollectionFilter::FilterExpression& filterExpr)
+{
+	imtbase::IComplexCollectionFilter* requestFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParams.GetEditableParameter("ComplexFilter"));
+	if (requestFilterPtr != nullptr){
+		const imtbase::IComplexCollectionFilter::FilterExpression requestExpr = requestFilterPtr->GetFilterExpression();
+		if (requestExpr.fieldFilters.isEmpty() && requestExpr.filterExpressions.isEmpty()){
+			requestFilterPtr->SetFilterExpression(filterExpr);
+		}
+		else{
+			imtbase::IComplexCollectionFilter::FilterExpression combinedExpr;
+			combinedExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+			combinedExpr.filterExpressions << requestExpr << filterExpr;
+			requestFilterPtr->SetFilterExpression(combinedExpr);
+		}
+
+		return;
+	}
+
+	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
+	complexFilterPtr->SetFilterExpression(filterExpr);
+	filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+}
+
+
+} // anonymous namespace
+
+
 void CUserCollectionControllerComp::SetAdditionalFilters(
 			const imtgql::CGqlRequest& gqlRequest,
 			const imtgql::CGqlParamObject& /*viewParamsGql*/,
@@ -1213,9 +1245,25 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 		return;
 	}
 
+	// Only the superuser sees the superuser (its row is refused when the list is built): the database leaves it out
+	// for the others, so the count and the portions match the rows. The login is the key "Id" of the document
+	const imtauth::IUserInfo* contextUserInfoPtr = gqlContextPtr->GetUserInfo();
+	if (contextUserInfoPtr == nullptr || !contextUserInfoPtr->IsAdmin()){
+		imtbase::CComplexCollectionFilter::FilterExpression superuserExpr;
+		superuserExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+		superuserExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
+					"Id", QVariant(QString::fromUtf8(imtauth::s_superuserLogin)), imtbase::IComplexCollectionFilter::FO_NOT_EQUAL);
+		AddFilterExpression(*filterParamsPtr, superuserExpr);
+	}
+
 	// No tenant selected (No Organization): users are visible system-wide, no restriction.
 	QByteArray tenantId = gqlContextPtr->GetTenantId();
 	if (tenantId.isEmpty()){
+		return;
+	}
+
+	// The tenant filter of the request lets the database select the members, the creator and the users the organization created
+	if (m_tenantFilterEnabledAttrPtr.IsValid() && *m_tenantFilterEnabledAttrPtr){
 		return;
 	}
 
@@ -1250,26 +1298,7 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 					"DocumentId", QVariant(QString()), imtbase::IComplexCollectionFilter::FO_EQUAL);
 	}
 
-	// The restriction joins the filter of the request, which keeps its other settings (e.g. the sorting)
-	imtbase::IComplexCollectionFilter* requestFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParamsPtr->GetEditableParameter("ComplexFilter"));
-	if (requestFilterPtr != nullptr){
-		const imtbase::IComplexCollectionFilter::FilterExpression requestExpr = requestFilterPtr->GetFilterExpression();
-		if (requestExpr.fieldFilters.isEmpty() && requestExpr.filterExpressions.isEmpty()){
-			requestFilterPtr->SetFilterExpression(filterExpr);
-		}
-		else{
-			imtbase::IComplexCollectionFilter::FilterExpression combinedExpr;
-			combinedExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
-			combinedExpr.filterExpressions << requestExpr << filterExpr;
-			requestFilterPtr->SetFilterExpression(combinedExpr);
-		}
-
-		return;
-	}
-
-	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
-	complexFilterPtr->SetFilterExpression(filterExpr);
-	filterParamsPtr->SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+	AddFilterExpression(*filterParamsPtr, filterExpr);
 }
 
 

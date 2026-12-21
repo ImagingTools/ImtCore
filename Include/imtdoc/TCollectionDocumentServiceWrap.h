@@ -39,12 +39,9 @@ namespace imtdoc
 
 	\c TCollectionDocumentServiceWrap layers the open/save/close semantics of
 	an \c imtbase::IObjectCollection on top of any class that is derived (directly
-	or indirectly) from \c CDocumentServiceBase.  It overrides the four Do*Document
+	or indirectly) from \c CDocumentServiceBase.  It overrides three Do*Document
 	virtual methods and the \c SetDocumentName method:
 
-	- **DoCreateNewDocument** — delegates to the base-class implementation (which
-	  creates a blank object via \c CreateObject) and records an optional proposed
-	  source element ID for later use during save.
 	The document source reference (\c WorkingDocument::documentSourceRef) of a
 	collection document is \c <objectId> or \c <objectId>/<revision>, it is passed
 	in \c TaskParams::documentSourceRef for \c TT_OPEN. Validators and name providers get
@@ -96,7 +93,6 @@ public:
 	using DocumentListItem = typename Base::DocumentListItem;
 
 	// reimplemented (imtdoc::CDocumentServiceBase)
-	virtual void DoCreateNewDocument(const QByteArray& taskId, const TaskParams& params) override;
 	virtual void DoOpenDocument(const QByteArray& taskId, const TaskParams& params) override;
 	virtual void DoSaveDocument(const QByteArray& taskId, const TaskParams& params) override;
 	virtual void DoCloseDocument(const QByteArray& taskId, const TaskParams& params) override;
@@ -157,7 +153,6 @@ private:
 				const QByteArray& workspaceId,
 				const QByteArray& documentId);
 
-	QMap<QByteArray, QByteArray> m_proposedSourceDocumentIds; ///< Maps new documentId → proposed source element ID for copy-on-create.
 };
 
 
@@ -355,35 +350,6 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 			if (handlerPtr != nullptr){
 				CDocumentRenamedEvent event(notifyWorkspaceId, documentId, typeId, documentName, documentSourceRef, isDirty);
 				handlerPtr->ProcessEvent(&event);
-			}
-		}
-	}
-}
-
-
-template<class Base>
-inline void TCollectionDocumentServiceWrap<Base>::DoCreateNewDocument(
-			const QByteArray& taskId,
-			const TaskParams& params)
-{
-	QMutexLocker locker(&this->m_mutex);
-	istd::CChangeNotifier notifier(this);
-
-	// Delegate to base class which handles UUID generation, events, and
-	// spawning the async object-creation thread.  On completion the base
-	// class calls CompleteTask.
-	Base::DoCreateNewDocument(taskId, params);
-
-	// If the base class already produced a document entry, record the
-	// proposed source document ID for later use by SaveDocument.
-	if (!params.proposedSourceDocumentId.isEmpty()){
-		// Find the document that was just created — it will be the most
-		// recently added entry for this workspace.
-		for (const QByteArray& workspaceDocumentId : this->GetWorkspaceDocumentIds(params.workspaceId)){
-			const WorkingDocument* docPtr = this->FindDocument(params.workspaceId, workspaceDocumentId);
-			if (docPtr != nullptr && docPtr->typeId == params.documentTypeId && docPtr->isLoading){
-				m_proposedSourceDocumentIds[workspaceDocumentId] = params.proposedSourceDocumentId;
-				break;
 			}
 		}
 	}
@@ -894,14 +860,9 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 	}
 
 	// Create new object
-	QByteArray proposedElementId;
-	{
-		auto it = m_proposedSourceDocumentIds.find(documentId);
-		if (it != m_proposedSourceDocumentIds.end()){
-			proposedElementId = it.value();
-			m_proposedSourceDocumentIds.erase(it);
-		}
-	}
+	// The ID the creation of the document asked for, kept with the document itself
+	const QByteArray proposedElementId = workingDocumentPtr->proposedSourceDocumentId;
+	workingDocumentPtr->proposedSourceDocumentId.clear();
 
 	const QByteArray savedObjectId = collectionPtr->InsertNewObject(
 				workingDocumentPtr->typeId,
@@ -965,8 +926,6 @@ inline void TCollectionDocumentServiceWrap<Base>::DoCloseDocument(
 			const TaskParams& params)
 {
 	QMutexLocker locker(&this->m_mutex);
-
-	m_proposedSourceDocumentIds.remove(params.documentId);
 
 	OperationStatus status = this->CloseDocumentInternal(params.workspaceId, params.documentId);
 	QString message;

@@ -138,7 +138,6 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>OnContractsChanged</Value>
-                                <Value>OnTenantsCollectionChanged</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

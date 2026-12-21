@@ -168,7 +168,8 @@ QString CSerializedObjectDbDelegateCompBase::ContainsCondition(const QString& co
 	pattern.replace('%', QStringLiteral("!%"));
 	pattern.replace('_', QStringLiteral("!_"));
 
-	return QStringLiteral(R"("%1" LIKE '%%2%' ESCAPE '!')").arg(columnName, SqlEncode(pattern));
+	// A condition is selected by, never split: a ';' stays as it is, the quotes only are escaped
+	return QStringLiteral(R"("%1" LIKE '%%2%' ESCAPE '!')").arg(columnName, imtdb::EscapeSql(pattern));
 }
 
 

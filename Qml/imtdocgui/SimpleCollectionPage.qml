@@ -57,6 +57,8 @@ ViewBase {
 	// Standard table instead of `delegateComponent` (see SimpleCollectionTable)
 	property var columnIds: []
 	property var columnNames: []
+	// The share of the width of each column (see SimpleCollectionTable)
+	property var columnWidthPercents: []
 	property var columnDelegateIds: []
 	property var columnDelegateComponents: []
 	property Component headerButtonsComponent: null
@@ -84,6 +86,8 @@ ViewBase {
 	readonly property bool editorOpen: !root.__onListPage || root.__hostedEditor !== null
 	// Title of the open create/edit editor, empty on the list
 	property string editorTitle: ""
+	// The title of the editor of a new item; empty for "Create New <entityName>"
+	property string createTitle: ""
 
 	onEditorOpenChanged: {
 		if (!root.editorOpen)
@@ -314,10 +318,11 @@ ViewBase {
 		if (root.dataProvider)
 			root.scheduleRefresh()
 	}
+	// Deferred like the reloads of the subclasses, so a page shown and changed in one step reads its list once
 	onVisibleChanged: {
 		if (root.visible && root.__refreshPending) {
 			root.__refreshPending = false
-			root.refresh()
+			Qt.callLater(root.refresh)
 		}
 	}
 	readonly property string filterText: __lastFilterText
@@ -381,7 +386,7 @@ ViewBase {
 		}
 		__clearExtraPages()
 		root.__isCreating = true
-		root.editorTitle = qsTr("Create New %1").arg(root.entityName)
+		root.editorTitle = root.createTitle !== "" ? root.createTitle : qsTr("Create New %1").arg(root.entityName)
 		stackViewHeader.addHeader("create", root.editorTitle)
 		__pushEditorPage()
 	}
@@ -598,6 +603,7 @@ ViewBase {
 
 	BaseText {
 		id: descriptionLabel
+		objectName: "CollectionPageDescription"
 		anchors.top: commandsLine.bottom
 		anchors.topMargin: Style.marginS
 		anchors.horizontalCenter: parent.horizontalCenter
@@ -606,6 +612,7 @@ ViewBase {
 		text: root.descriptionText
 		font.pixelSize: Style.fontSizeM
 		color: Style.inactiveTextColor
+		wrapMode: Text.WordWrap
 	}
 
 	StackView {
@@ -631,6 +638,7 @@ ViewBase {
 			delegateComponent: root.delegateComponent
 			columnIds: root.columnIds
 			columnNames: root.columnNames
+			columnWidthPercents: root.columnWidthPercents
 			columnDelegateIds: root.columnDelegateIds
 			columnDelegateComponents: root.columnDelegateComponents
 			actionHandler: root

@@ -35,21 +35,40 @@ ViewBase {
 	property bool __loaded: false
 	property bool __busy: false
 
+	// ViewBase asks it on every model change, a hidden page reads when it is shown
 	function updateGui() {
-		if (!receivedPage.contractsApiClient || receivedPage.__tenantId === "")
+		if (receivedPage.visible)
+			Qt.callLater(receivedPage.__readGroups)
+	}
+
+	function __readGroups() {
+		if (!receivedPage.visible || !receivedPage.contractsApiClient || receivedPage.__tenantId === "")
 			return
-		receivedPage.contractsApiClient.fetchContracts(receivedPage.__tenantId)
+		var tenantId = receivedPage.__tenantId
+		receivedPage.contractsApiClient.fetchReceivedGroups(tenantId, function(groupIds, errorText) {
+			// The answer for an organization no longer shown is dropped
+			if (tenantId !== receivedPage.__tenantId)
+				return
+			if (groupIds === null) {
+				PopupManager.addErrorMessage(errorText, true)
+				return
+			}
+			receivedPage.receivedGroupIds = groupIds
+			receivedPage.__loaded = true
+		})
 		if (receivedPage.__groupProvider && receivedPage.__groupItems.length === 0)
 			receivedPage.__groupProvider.fetch("")
 	}
 
+	// A page made hidden reads when it is shown
 	Component.onCompleted: {
-		receivedPage.updateGui()
+		if (receivedPage.visible)
+			Qt.callLater(receivedPage.__readGroups)
 	}
 
 	onVisibleChanged: {
 		if (receivedPage.visible)
-			receivedPage.updateGui()
+			Qt.callLater(receivedPage.__readGroups)
 	}
 
 	function saveGroups(groupIds) {
@@ -61,11 +80,6 @@ ViewBase {
 
 	Connections {
 		target: receivedPage.contractsApiClient
-
-		function onContractsReceived() {
-			receivedPage.receivedGroupIds = receivedPage.contractsApiClient.receivedGroupIds
-			receivedPage.__loaded = true
-		}
 
 		function onCommandSucceeded(command, contractId, revision) {
 			if (!receivedPage.__busy || command !== "SetContractAllocationGroups")

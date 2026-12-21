@@ -660,7 +660,7 @@ Dialog {
 		}
 	}
 
-	GetProfileInput {
+	GetUserOrganizationsInput {
 		id: organizationsInput
 	}
 

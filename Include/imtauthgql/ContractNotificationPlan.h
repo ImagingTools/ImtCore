@@ -51,6 +51,11 @@ struct Delivery
 	bool isSubjectLinked = true;
 	/// The date a reminder is about
 	QDateTime date;
+	/// Of the documents shared by a contract with people: the recipient is a user of its list, not an organization,
+	/// and is told in its personal inbox
+	bool isUserRecipient = false;
+	/// Of the documents shared by a contract with people: the party that acted is a user of its list
+	bool isPartnerUser = false;
 };
 
 
@@ -64,6 +69,12 @@ struct Plan
 QByteArray GetPendingGroupKey(const QByteArray& contractId);
 QByteArray GetSignedGroupKey(const QByteArray& contractId);
 QByteArray GetNoticeGroupKey(const QByteArray& contractId, const QByteArray& partyTenantId);
+
+/**
+	Whether the event tells about the documents shared by a contract. Unlike the other events of a contract with
+	people, these are told to its organization and to the users of its list who give it their documents.
+*/
+bool IsDocumentShareEvent(const QString& eventType);
 
 /**
 	The plan of an event announced by imtauth::TenantEvent::Publish; contract is the contract after the event.

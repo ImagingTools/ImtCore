@@ -362,6 +362,7 @@
                                 <Value>ObjectTenantConnectionRequest</Value>
                                 <Value>ObjectTenantConnection</Value>
                                 <Value>ObjectTenantContract</Value>
+                                <Value>ObjectUserContract</Value>
                                 <Value>ObjectCrossTenantMessage</Value>
                             </Values>
                         </Data>
@@ -955,6 +956,18 @@
                     </AttributeInfo>
                     <AttributeInfo Id="TypeId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="TenantContract"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="ObjectUserContract" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Name" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="My contract"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="UserContract"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
