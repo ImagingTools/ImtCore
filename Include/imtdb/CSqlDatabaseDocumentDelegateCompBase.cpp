@@ -467,20 +467,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRenameObjectQuery(
 			const QString& newObjectName,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	const QString schemaPrefix = GetSchemaPrefix();
-	// Only the current revision is renamed, older revisions keep the name they were stored with.
-	QByteArray retVal = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
-						.arg(
-							/*1*/ schemaPrefix,
-							/*2*/ *m_tableNameAttrPtr,
-							/*3*/ s_nameColumn,
-							/*4*/ SqlEncode(newObjectName),
-							/*5*/ s_documentIdColumn,
-							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
-							/*7*/ s_stateColumn
-						).toUtf8();
-
-	return retVal;
+	return CreateCurrentRevisionUpdateQuery(objectId, s_nameColumn, newObjectName);
 }
 
 
@@ -490,20 +477,26 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDescriptionObjectQuery(
 			const QString& description,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	const QString schemaPrefix = GetSchemaPrefix();
-	// Only the current revision is changed, older revisions keep the description they were stored with.
-	QByteArray retVal = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
-						.arg(
-							/*1*/ schemaPrefix,
-							/*2*/ *m_tableNameAttrPtr,
-							/*3*/ s_descriptionColumn,
-							/*4*/ SqlEncode(description),
-							/*5*/ s_documentIdColumn,
-							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
-							/*7*/ s_stateColumn
-						).toUtf8();
+	return CreateCurrentRevisionUpdateQuery(objectId, s_descriptionColumn, description);
+}
 
-	return retVal;
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateCurrentRevisionUpdateQuery(
+			const QByteArray& objectId,
+			const QByteArray& column,
+			const QString& value) const
+{
+	// Only the current revision is changed, older revisions keep the value they were stored with.
+	return QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
+				.arg(
+					/*1*/ GetSchemaPrefix(),
+					/*2*/ *m_tableNameAttrPtr,
+					/*3*/ column,
+					/*4*/ SqlEncode(value),
+					/*5*/ s_documentIdColumn,
+					/*6*/ EscapeSql(QString::fromUtf8(objectId)),
+					/*7*/ s_stateColumn
+				).toUtf8();
 }
 
 
