@@ -128,7 +128,7 @@ bool COrganizationMemberProviderComp::ListOrganizationMembers(
 		}
 
 		// Each part reads in its order only as far as the portion reaches: a union sorted as one would sort all its rows
-		const QString reach = (left > 0) ? authsql::Portion(0, skipped + left, IsPostgres()) : QString();
+		const QString reach = (left > 0) ? imtdb::sql::Portion(0, skipped + left, IsPostgres()) : QString();
 		QStringList portions;
 		for (qsizetype partIndex = 0; partIndex < kindParts[kindIndex].size(); ++partIndex){
 			portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) "KindRows" WHERE %2%3%4) "Part%5")")
@@ -137,7 +137,7 @@ bool COrganizationMemberProviderComp::ListOrganizationMembers(
 		}
 
 		QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
-					(portions.join(QStringLiteral(" UNION ALL ")) + order + authsql::Portion(skipped, left, IsPostgres())).toUtf8(),
+					(portions.join(QStringLiteral(" UNION ALL ")) + order + imtdb::sql::Portion(skipped, left, IsPostgres())).toUtf8(),
 					&sqlError,
 					true);
 		if (sqlError.type() != QSqlError::NoError){
@@ -188,7 +188,7 @@ bool COrganizationMemberProviderComp::ReadTenant(const QByteArray& tenantId, QBy
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "OwnerId", "CreatorId" FROM %1 WHERE "Id" = %2;)")
-							.arg(authsql::Table(*m_tenantsTableNameAttrPtr), imtdb::SqlLiteral(QString::fromUtf8(tenantId)))
+							.arg(imtdb::sql::Table(*m_tenantsTableNameAttrPtr), imtdb::SqlLiteral(QString::fromUtf8(tenantId)))
 							.toUtf8(),
 				&sqlError,
 				true);
@@ -211,8 +211,8 @@ bool COrganizationMemberProviderComp::ReadTenant(const QByteArray& tenantId, QBy
 QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByteArray& tenantId, const QByteArray& ownerId, const QByteArray& creatorId, bool isMembersOnly) const
 {
 	const bool isPostgres = IsPostgres();
-	const QString memberships = authsql::Table(*m_membershipsTableNameAttrPtr);
-	const QString users = authsql::Table(*m_usersTableNameAttrPtr);
+	const QString memberships = imtdb::sql::Table(*m_membershipsTableNameAttrPtr);
+	const QString users = imtdb::sql::Table(*m_usersTableNameAttrPtr);
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(tenantId));
 	const QString owner = imtdb::SqlLiteral(QString::fromUtf8(ownerId));
 	const QString creator = imtdb::SqlLiteral(QString::fromUtf8(creatorId));
@@ -232,7 +232,7 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 	const QString pendingStatus = QString::number(int(imtauth::ITenantInvitation::TIS_PENDING));
 
 	// The memberships take one placeholder of the same pass: a second pass would read a placeholder in the ID of the organization
-	const QString invitedName = userName.arg(QStringLiteral("ui"), authsql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()));
+	const QString invitedName = userName.arg(QStringLiteral("ui"), imtdb::sql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()));
 	QString invitations = (QStringLiteral(
 				R"(SELECT 0 AS "Kind", %1 AS "InvitationId", %2 AS "UserId", %3 AS "UserName", '' AS "OrgPermissions", )"
 				R"(%4 AS "InvitedByUserId", %5 AS "InvitedByName", inv."CreatedAt" AS "CreatedAt", inv."ExpiresAt" AS "ExpiresAt", %10 AS "SortKey" )"
@@ -242,18 +242,18 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 				R"(WHERE inv."TenantId" = %8 AND inv."Status" = )") + pendingStatus + QStringLiteral(
 				R"( AND NOT EXISTS (SELECT 1 FROM %9 ms WHERE ms."TenantId" = inv."TenantId" AND ms."UserId" = inv."UserId" AND ms."IsActive" = TRUE))"))
 				.arg(
-							authsql::AsText(QStringLiteral(R"(inv."Id")"), IsPostgres()),
-							authsql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()),
+							imtdb::sql::AsText(QStringLiteral(R"(inv."Id")"), IsPostgres()),
+							imtdb::sql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()),
 							invitedName,
-							authsql::AsText(QStringLiteral(R"(inv."InvitedByUserId")"), IsPostgres()),
-							userName.arg(QStringLiteral("ub"), authsql::AsText(QStringLiteral(R"(inv."InvitedByUserId")"), IsPostgres())),
-							authsql::Table(*m_invitationsTableNameAttrPtr),
+							imtdb::sql::AsText(QStringLiteral(R"(inv."InvitedByUserId")"), IsPostgres()),
+							userName.arg(QStringLiteral("ub"), imtdb::sql::AsText(QStringLiteral(R"(inv."InvitedByUserId")"), IsPostgres())),
+							imtdb::sql::Table(*m_invitationsTableNameAttrPtr),
 							users,
 							tenant,
 							memberships,
-							authsql::NameSortKey(invitedName, isPostgres));
+							imtdb::sql::NameSortKey(invitedName, isPostgres));
 	if (!insiderIds.isEmpty()){
-		invitations += QStringLiteral(R"( AND %1 NOT IN (%2))").arg(authsql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()), insiderIds.join(QStringLiteral(", ")));
+		invitations += QStringLiteral(R"( AND %1 NOT IN (%2))").arg(imtdb::sql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()), insiderIds.join(QStringLiteral(", ")));
 	}
 
 	// Read from the current rows of the users along the index of their names: a removed user stays a member, shown by its ID
@@ -264,7 +264,7 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 				R"(JOIN %5 m ON m."UserId" = um."DocumentId" AND m."TenantId" = %6 AND m."IsActive" = TRUE )"
 				R"(WHERE um."State" <> 'InActive')")
 				.arg(
-							authsql::AsText(QStringLiteral(R"(um."DocumentId")"), IsPostgres()),
+							imtdb::sql::AsText(QStringLiteral(R"(um."DocumentId")"), IsPostgres()),
 							authsql::UserName(QStringLiteral("um"), isPostgres),
 							authsql::UserNameKey(QStringLiteral("um"), isPostgres),
 							users,
@@ -273,7 +273,7 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 
 	// The creator is no member unless it owns the organization
 	if (!creatorId.isEmpty() && creatorId != ownerId){
-		members += QStringLiteral(R"( AND %1 <> %2)").arg(authsql::AsText(QStringLiteral(R"(m."UserId")"), IsPostgres()), creator);
+		members += QStringLiteral(R"( AND %1 <> %2)").arg(imtdb::sql::AsText(QStringLiteral(R"(m."UserId")"), IsPostgres()), creator);
 	}
 
 	// The owner is a member even without a membership; a user ID of PostgreSQL is a UUID
@@ -285,7 +285,7 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 					R"(SELECT 1 AS "Kind", '' AS "InvitationId", %1 AS "UserId", %2 AS "UserName", '' AS "OrgPermissions", '' AS "InvitedByUserId", )"
 					R"('' AS "InvitedByName", NULL AS "CreatedAt", NULL AS "ExpiresAt", %3 AS "SortKey" )"
 					R"(WHERE NOT EXISTS (SELECT 1 FROM %4 ms WHERE ms."TenantId" = %5 AND ms."UserId" = %1 AND ms."IsActive" = TRUE))")
-					.arg(owner, ownerName, authsql::NameSortKey(ownerName, isPostgres), memberships, tenant));
+					.arg(owner, ownerName, imtdb::sql::NameSortKey(ownerName, isPostgres), memberships, tenant));
 	}
 
 	if (isMembersOnly){
@@ -300,14 +300,14 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 				R"(AND NOT EXISTS (SELECT 1 FROM %4 ms WHERE ms."TenantId" = %5 AND %6 = cb."EntityId" AND ms."IsActive" = TRUE) )"
 				R"(AND NOT EXISTS (SELECT 1 FROM %7 inv WHERE inv."TenantId" = %5 AND %8 = cb."EntityId" AND inv."Status" = )") + pendingStatus + QStringLiteral(")"))
 				.arg(
-							authsql::Table(*m_bindingsTableNameAttrPtr),
+							imtdb::sql::Table(*m_bindingsTableNameAttrPtr),
 							imtdb::SqlLiteral(QString::fromUtf8(tenantId)),
 							imtdb::SqlLiteral(QString::fromUtf8(*m_creatorBindingEntityTypeAttrPtr)),
 							memberships,
 							tenant,
-							authsql::AsText(QStringLiteral(R"(ms."UserId")"), IsPostgres()),
-							authsql::Table(*m_invitationsTableNameAttrPtr),
-							authsql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()));
+							imtdb::sql::AsText(QStringLiteral(R"(ms."UserId")"), IsPostgres()),
+							imtdb::sql::Table(*m_invitationsTableNameAttrPtr),
+							imtdb::sql::AsText(QStringLiteral(R"(inv."UserId")"), IsPostgres()));
 	if (!ownerId.isEmpty()){
 		created += QStringLiteral(R"( AND cb."EntityId" <> %1)").arg(owner);
 	}
@@ -319,7 +319,7 @@ QList<QStringList> COrganizationMemberProviderComp::CreateKindQueries(const QByt
 				R"(FROM "CreatedRows" cr JOIN %5 ue ON %2 = cr."EntityId" AND ue."State" = 'Active')")
 				.arg(
 							created,
-							authsql::AsText(QStringLiteral(R"(ue."DocumentId")"), IsPostgres()),
+							imtdb::sql::AsText(QStringLiteral(R"(ue."DocumentId")"), IsPostgres()),
 							authsql::UserName(QStringLiteral("ue"), isPostgres),
 							authsql::UserNameKey(QStringLiteral("ue"), isPostgres),
 							users);

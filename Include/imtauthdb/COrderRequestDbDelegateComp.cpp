@@ -6,9 +6,8 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
-#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtdb.h>
+#include <imtdb/imtsql.h>
 
 
 namespace imtauthdb
@@ -65,8 +64,8 @@ istd::IChangeableUniquePtr COrderRequestDbDelegateComp::CreateObjectFromRecord(
 	if (record.contains("StatusNote")){
 		info.statusNote = record.value("StatusNote").toString();
 	}
-	info.createdAt = authsql::RecordDateTimeToString(record, "CreatedAt");
-	info.updatedAt = authsql::RecordDateTimeToString(record, "UpdatedAt");
+	info.createdAt = imtdb::sql::RecordDateTimeToString(record, "CreatedAt");
+	info.updatedAt = imtdb::sql::RecordDateTimeToString(record, "UpdatedAt");
 
 	orderRequestPtr->SetOrderRequestInfo(info);
 

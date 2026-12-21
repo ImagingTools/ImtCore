@@ -30,14 +30,14 @@ bool CContractGrantProviderComp::GetGrantsInForce(
 	QStringList grantees;
 	for (const QByteArray& granteeId : granteeTenantIds){
 		if (!granteeId.isEmpty() && granteeId != grantorTenantId){
-			grantees.append(authsql::Literal(granteeId));
+			grantees.append(imtdb::sql::Literal(granteeId));
 		}
 	}
 
 	QStringList groups;
 	for (const QByteArray& groupId : groupIds){
 		if (!groupId.isEmpty()){
-			groups.append(authsql::Literal(groupId));
+			groups.append(imtdb::sql::Literal(groupId));
 		}
 	}
 
@@ -45,7 +45,7 @@ bool CContractGrantProviderComp::GetGrantsInForce(
 		return true;
 	}
 
-	const QString now = authsql::TimeLiteral(QDateTime::currentDateTimeUtc());
+	const QString now = imtdb::sql::TimeLiteral(QDateTime::currentDateTimeUtc());
 	const QString groupList = groups.join(QLatin1Char(','));
 	const QString receivedGroups = QStringLiteral(R"("%1")").arg(QString::fromUtf8(*m_receivedGroupsTableNameAttrPtr));
 
@@ -54,7 +54,7 @@ bool CContractGrantProviderComp::GetGrantsInForce(
 				.arg(receivedGroups);
 	const QString forAllocation = chosenFor.arg(QStringLiteral(R"(allocation."ContractId")"), QStringLiteral(R"(allocation."AllocationId")"));
 	const QString forContract = chosenFor.arg(QStringLiteral(R"(allocation."ContractId")"), QStringLiteral("''"));
-	const QString forOrganization = chosenFor.arg(authsql::Literal(imtauth::GetOrganizationRecordId(productId)), QStringLiteral("''"));
+	const QString forOrganization = chosenFor.arg(imtdb::sql::Literal(imtauth::GetOrganizationRecordId(productId)), QStringLiteral("''"));
 	const QString ofUser = QStringLiteral(R"( AND chosen."GroupId" IN (%1))").arg(groupList);
 	const QString groupCondition = QStringLiteral(
 				"(EXISTS (%1%4) OR (NOT EXISTS (%1) AND (EXISTS (%2%4) OR (NOT EXISTS (%2) AND EXISTS (%3%4)))))")
@@ -62,7 +62,7 @@ bool CContractGrantProviderComp::GetGrantsInForce(
 
 	QString grantorCondition;
 	if (!grantorTenantId.isEmpty()){
-		grantorCondition = QStringLiteral(R"( AND bound."GrantorTenantId" = %1)").arg(authsql::Literal(grantorTenantId));
+		grantorCondition = QStringLiteral(R"( AND bound."GrantorTenantId" = %1)").arg(imtdb::sql::Literal(grantorTenantId));
 	}
 
 	// The distinct grants first, then one allocation in force for each: thousands of contracts between two organizations give one grant
@@ -78,7 +78,7 @@ bool CContractGrantProviderComp::GetGrantsInForce(
 				.arg(QString::fromUtf8(*m_allocationsTableNameAttrPtr),
 							QString::fromUtf8(*m_contractsTableNameAttrPtr),
 							grantees.join(QLatin1Char(',')),
-							authsql::Literal(productId),
+							imtdb::sql::Literal(productId),
 							grantorCondition,
 							now,
 							authsql::ContractStateAt(QStringLiteral("contract."), now),

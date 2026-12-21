@@ -529,7 +529,7 @@ void CUserDatabaseDelegateComp::EnsureNameIndex() const
 	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_ActiveNameKey"));
 	const QString columns = QStringLiteral("(%1), (%2)").arg(
 				authsql::UserNameKey(QString(), isPostgres),
-				authsql::AsText(QStringLiteral(R"("DocumentId")"), isPostgres));
+				imtdb::sql::AsText(QStringLiteral(R"("DocumentId")"), isPostgres));
 	const QString statement = isPostgres
 				? OnOwnTable(QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1 ON %2%3 (%4) WHERE "State" <> 'InActive')").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), columns))
 				: QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1%2 ON %3 (%4) WHERE "State" <> 'InActive')").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), columns);

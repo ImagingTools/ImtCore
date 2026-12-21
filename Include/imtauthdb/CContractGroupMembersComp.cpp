@@ -107,9 +107,9 @@ bool CContractGroupMembersComp::ListMembers(const imtauth::ContractGroupMemberLi
 										comment,
 										rows,
 										condition,
-										authsql::Portion(request.offset, request.count, IsPostgres()),
-										authsql::Table(*m_acceptancesTableNameAttrPtr),
-										authsql::Literal(request.scope.contractId)),
+										imtdb::sql::Portion(request.offset, request.count, IsPostgres()),
+										imtdb::sql::Table(*m_acceptancesTableNameAttrPtr),
+										imtdb::sql::Literal(request.scope.contractId)),
 				page.entries);
 }
 
@@ -130,7 +130,7 @@ bool CContractGroupMembersComp::GetMembers(const imtauth::ContractGroupMemberSco
 bool CContractGroupMembersComp::FilterMembers(const imtauth::ContractGroupMemberScope& scope, const QByteArrayList& userIds, QByteArrayList& memberIds) const
 {
 	// The result may be the list asked about
-	const QByteArrayList askedIds = authsql::UniqueIds(userIds);
+	const QByteArrayList askedIds = imtdb::sql::UniqueIds(userIds);
 	memberIds.clear();
 	if (!m_databaseEngineCompPtr.IsValid()){
 		return false;
@@ -177,7 +177,7 @@ bool CContractGroupMembersComp::GetUnansweredMemberIds(
 
 	return SelectIds(
 				QStringLiteral(R"(SELECT "UserId" FROM (%1) "MemberRows" WHERE "Answer" = 0 AND "UserId" > %2 ORDER BY "UserId" LIMIT %3)")
-							.arg(rows, authsql::Literal(afterId), QString::number(count)),
+							.arg(rows, imtdb::sql::Literal(afterId), QString::number(count)),
 				userIds);
 }
 
@@ -193,7 +193,7 @@ QString CContractGroupMembersComp::CreateMemberRows(const imtauth::ContractGroup
 	const bool isPostgres = IsPostgres();
 
 	// The IDs of the organizations and the users are UUIDs in PostgreSQL: another one selects nobody there
-	if (isPostgres && !authsql::IsUuid(scope.tenantId)){
+	if (isPostgres && !imtdb::sql::IsUuid(scope.tenantId)){
 		return QString();
 	}
 
@@ -201,7 +201,7 @@ QString CContractGroupMembersComp::CreateMemberRows(const imtauth::ContractGroup
 	if (userIdsPtr != nullptr){
 		QByteArrayList userIds;
 		for (const QByteArray& userId : *userIdsPtr){
-			if (!isPostgres || authsql::IsUuid(userId)){
+			if (!isPostgres || imtdb::sql::IsUuid(userId)){
 				userIds.append(userId);
 			}
 		}
@@ -215,7 +215,7 @@ QString CContractGroupMembersComp::CreateMemberRows(const imtauth::ContractGroup
 
 	QStringList groupLiterals;
 	for (const QByteArray& groupId : scope.groupIds){
-		groupLiterals.append(authsql::Literal(groupId));
+		groupLiterals.append(imtdb::sql::Literal(groupId));
 	}
 
 	// The groups a user is put in are an array of its document; the index of PostgreSQL finds the users of the groups
@@ -225,7 +225,7 @@ QString CContractGroupMembersComp::CreateMemberRows(const imtauth::ContractGroup
 				: QStringLiteral(R"(EXISTS (SELECT 1 FROM json_each(%1) AS item WHERE item.value IN (%2)))").arg(groups, groupLiterals.join(QStringLiteral(", ")));
 	const QString groupsText = isPostgres ? QStringLiteral("CAST(%1 AS TEXT)").arg(groups) : groups;
 
-	const QString userId = authsql::AsText(QStringLiteral(R"(u."DocumentId")"), isPostgres);
+	const QString userId = imtdb::sql::AsText(QStringLiteral(R"(u."DocumentId")"), isPostgres);
 
 	// A user of the groups who left the organization is no member of its contracts: only its active members count
 	return QStringLiteral(
@@ -240,11 +240,11 @@ QString CContractGroupMembersComp::CreateMemberRows(const imtauth::ContractGroup
 							authsql::UserName(QStringLiteral("u"), isPostgres),
 							groupsText,
 							authsql::UserNameKey(QStringLiteral("u"), isPostgres),
-							authsql::Table(*m_usersTableNameAttrPtr),
-							authsql::Table(*m_membershipsTableNameAttrPtr),
-							authsql::Literal(scope.tenantId),
-							authsql::Table(*m_acceptancesTableNameAttrPtr),
-							authsql::Literal(scope.contractId),
+							imtdb::sql::Table(*m_usersTableNameAttrPtr),
+							imtdb::sql::Table(*m_membershipsTableNameAttrPtr),
+							imtdb::sql::Literal(scope.tenantId),
+							imtdb::sql::Table(*m_acceptancesTableNameAttrPtr),
+							imtdb::sql::Literal(scope.contractId),
 							groupCondition,
 							userCondition);
 }
@@ -270,7 +270,7 @@ bool CContractGroupMembersComp::ReadEntries(const QString& query, imtauth::Contr
 		entry.userName = record.value(QStringLiteral("UserName")).toString();
 		entry.groupIds = ReadGroupIds(record.value(QStringLiteral("Groups")));
 		entry.answer = imtauth::ContractGroupMemberEntry::Answer(qBound(0, record.value(QStringLiteral("Answer")).toInt(), int(imtauth::ContractGroupMemberEntry::A_DECLINED)));
-		entry.answeredAt = authsql::ReadTime(record.value(QStringLiteral("AnsweredAt")));
+		entry.answeredAt = imtdb::sql::ReadTime(record.value(QStringLiteral("AnsweredAt")));
 		if (record.contains(QStringLiteral("Comment"))){
 			entry.comment = record.value(QStringLiteral("Comment")).toString();
 		}

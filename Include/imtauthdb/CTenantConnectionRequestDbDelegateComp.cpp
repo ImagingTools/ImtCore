@@ -6,9 +6,8 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
-#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtdb.h>
+#include <imtdb/imtsql.h>
 
 
 namespace imtauthdb
@@ -46,8 +45,8 @@ istd::IChangeableUniquePtr CTenantConnectionRequestDbDelegateComp::CreateObjectF
 	if (record.contains("Status")){
 		requestPtr->SetStatus(static_cast<imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus>(record.value("Status").toInt()));
 	}
-	requestPtr->SetCreatedAt(authsql::RecordDateTimeToString(record, "CreatedAt"));
-	requestPtr->SetRespondedAt(authsql::RecordDateTimeToString(record, "RespondedAt"));
+	requestPtr->SetCreatedAt(imtdb::sql::RecordDateTimeToString(record, "CreatedAt"));
+	requestPtr->SetRespondedAt(imtdb::sql::RecordDateTimeToString(record, "RespondedAt"));
 
 	return requestPtr;
 }

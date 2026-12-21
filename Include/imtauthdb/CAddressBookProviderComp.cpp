@@ -13,8 +13,7 @@
 // ImtCore includes
 #include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauthdb/AuthSql.h>
-#include <imtdb/imtdb.h>
+#include <imtdb/imtsql.h>
 
 
 namespace imtauthdb
@@ -70,7 +69,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 	}
 
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(request.tenantId));
-	const QString requests = authsql::Table(*m_requestsTableNameAttrPtr);
+	const QString requests = imtdb::sql::Table(*m_requestsTableNameAttrPtr);
 	const QString pending = QString::number(int(imtauth::ITenantConnectionRequestInfo::CRS_PENDING));
 
 	QSqlError sqlError;
@@ -120,7 +119,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 		return true;
 	}
 
-	const QString portion = authsql::Portion(request.offset, request.count, IsPostgres());
+	const QString portion = imtdb::sql::Portion(request.offset, request.count, IsPostgres());
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(WITH "AddressBookRows" AS (%1) SELECT * FROM "AddressBookRows" WHERE %2 ORDER BY "Kind", "PartnerName", "PartnerId", "RowId"%3;)")
@@ -163,9 +162,9 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 
 QString CAddressBookProviderComp::CreateRowsQuery(const QByteArray& tenantId) const
 {
-	const QString requests = authsql::Table(*m_requestsTableNameAttrPtr);
-	const QString connections = authsql::Table(*m_connectionsTableNameAttrPtr);
-	const QString tenants = authsql::Table(*m_tenantsTableNameAttrPtr);
+	const QString requests = imtdb::sql::Table(*m_requestsTableNameAttrPtr);
+	const QString connections = imtdb::sql::Table(*m_connectionsTableNameAttrPtr);
+	const QString tenants = imtdb::sql::Table(*m_tenantsTableNameAttrPtr);
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(tenantId));
 	const QString pending = QString::number(int(imtauth::ITenantConnectionRequestInfo::CRS_PENDING));
 	const QString active = QString::number(int(imtauth::ITenantConnectionInfo::CS_ACTIVE));

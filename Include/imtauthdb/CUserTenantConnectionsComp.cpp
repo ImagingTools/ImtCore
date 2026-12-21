@@ -19,6 +19,7 @@ namespace imtauthdb
 
 
 using namespace authsql;
+using namespace imtdb::sql;
 
 
 namespace
@@ -561,8 +562,8 @@ bool CUserTenantConnectionsComp::ListConnections(const imtauth::UserConnectionLi
 	}
 
 	const QString order = isOfTenant
-				? QStringLiteral(R"( ORDER BY %1, q."UserId")").arg(authsql::NameSortKey(QStringLiteral(R"(q."UserName")"), IsPostgres()))
-				: QStringLiteral(R"( ORDER BY %1, q."TenantId")").arg(authsql::NameSortKey(QStringLiteral(R"(q."TenantName")"), IsPostgres()));
+				? QStringLiteral(R"( ORDER BY %1, q."UserId")").arg(imtdb::sql::NameSortKey(QStringLiteral(R"(q."UserName")"), IsPostgres()))
+				: QStringLiteral(R"( ORDER BY %1, q."TenantId")").arg(imtdb::sql::NameSortKey(QStringLiteral(R"(q."TenantName")"), IsPostgres()));
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				(QStringLiteral(R"(SELECT q.*, COUNT(*) OVER () AS "TotalCount" FROM ()") + base + QStringLiteral(") q") + search + order
 							+ Portion(request.offset, request.count, IsPostgres())).toUtf8(),

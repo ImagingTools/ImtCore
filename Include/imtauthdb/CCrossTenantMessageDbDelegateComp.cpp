@@ -6,9 +6,8 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
-#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtdb.h>
+#include <imtdb/imtsql.h>
 
 
 namespace imtauthdb
@@ -65,9 +64,9 @@ istd::IChangeableUniquePtr CCrossTenantMessageDbDelegateComp::CreateObjectFromRe
 	if (record.contains("ErrorMessage")){
 		info.errorMessage = record.value("ErrorMessage").toString();
 	}
-	info.createdAt = authsql::RecordDateTimeToString(record, "CreatedAt");
-	info.updatedAt = authsql::RecordDateTimeToString(record, "UpdatedAt");
-	info.expiresAt = authsql::RecordDateTimeToString(record, "ExpiresAt");
+	info.createdAt = imtdb::sql::RecordDateTimeToString(record, "CreatedAt");
+	info.updatedAt = imtdb::sql::RecordDateTimeToString(record, "UpdatedAt");
+	info.expiresAt = imtdb::sql::RecordDateTimeToString(record, "ExpiresAt");
 
 	messagePtr->SetMessageInfo(info);
 

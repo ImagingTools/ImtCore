@@ -47,7 +47,7 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 	const QString endedStates = authsql::StateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
 
 	// The stored state is the one of the last change: the dates may have started or ended the contract since
-	const QString stateNow = authsql::ContractStateAt(QStringLiteral("contract."), authsql::TimeLiteral(QDateTime::currentDateTimeUtc()));
+	const QString stateNow = authsql::ContractStateAt(QStringLiteral("contract."), imtdb::sql::TimeLiteral(QDateTime::currentDateTimeUtc()));
 
 	QStringList conditions;
 	conditions.append(QStringLiteral(R"(own."TenantId" = %1)").arg(imtdb::SqlLiteral(QString::fromUtf8(request.tenantId))));
@@ -101,7 +101,7 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		return readCount();
 	}
 
-	const QString portion = authsql::Portion(request.offset, request.count, IsPostgres());
+	const QString portion = imtdb::sql::Portion(request.offset, request.count, IsPostgres());
 
 	const QString selectQueryText = QStringLiteral(
 				R"(SELECT tenant."Id" AS "Id", tenant."Name" AS "Name", tenant."IsActive" AS "IsActive", )"
@@ -111,7 +111,7 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 				R"(MIN(contract."SubmittedAt") AS "Since", MAX(contract."UpdatedAt") AS "LastChangedAt", )"
 				R"(COUNT(*) OVER () AS "TotalCount" )"
 				R"(%5 ORDER BY %6, tenant."Id"%7;)")
-				.arg(stateNow, activeStates, pendingStates, endedStates, grouped, authsql::NameSortKey(QStringLiteral(R"(tenant."Name")"), IsPostgres()), portion);
+				.arg(stateNow, activeStates, pendingStates, endedStates, grouped, imtdb::sql::NameSortKey(QStringLiteral(R"(tenant."Name")"), IsPostgres()), portion);
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(selectQueryText.toUtf8(), &sqlError, true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -132,8 +132,8 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		counterparty.activeContractCount = record.value(QStringLiteral("ActiveCount")).toInt();
 		counterparty.pendingContractCount = record.value(QStringLiteral("PendingCount")).toInt();
 		counterparty.endedContractCount = record.value(QStringLiteral("EndedCount")).toInt();
-		counterparty.since = authsql::ReadTime(record.value(QStringLiteral("Since")));
-		counterparty.lastChangedAt = authsql::ReadTime(record.value(QStringLiteral("LastChangedAt")));
+		counterparty.since = imtdb::sql::ReadTime(record.value(QStringLiteral("Since")));
+		counterparty.lastChangedAt = imtdb::sql::ReadTime(record.value(QStringLiteral("LastChangedAt")));
 		page.counterparties.append(counterparty);
 	}
 

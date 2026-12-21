@@ -83,7 +83,7 @@ bool CContractPartyCandidateProviderComp::ListPartyCandidates(
 		return true;
 	}
 
-	const QString portion = authsql::Portion(request.offset, request.count, IsPostgres());
+	const QString portion = imtdb::sql::Portion(request.offset, request.count, IsPostgres());
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "Id", "Name" FROM %1 WHERE %2 ORDER BY "Name", "Id"%3;)").arg(tenantsTableName, condition, portion).toUtf8(),
@@ -133,7 +133,7 @@ bool CContractPartyCandidateProviderComp::ReadPartners(const QByteArray& tenantI
 							QString::fromUtf8(*m_contractsTableNameAttrPtr),
 							tenantLiteral,
 							imtdb::SqlLiteral(QString::fromUtf8(productId)),
-							authsql::ContractStateAt(QStringLiteral("contract."), authsql::TimeLiteral(QDateTime::currentDateTimeUtc())),
+							authsql::ContractStateAt(QStringLiteral("contract."), imtdb::sql::TimeLiteral(QDateTime::currentDateTimeUtc())),
 							authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}));
 
 	const QList<std::pair<QString, bool>> queries = {{connectionsQuery, true}, {partiesQuery, false}};

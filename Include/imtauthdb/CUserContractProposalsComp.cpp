@@ -18,6 +18,7 @@ namespace imtauthdb
 
 
 using namespace authsql;
+using namespace imtdb::sql;
 
 
 namespace
