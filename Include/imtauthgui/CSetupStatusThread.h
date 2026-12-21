@@ -25,6 +25,9 @@ public:
 				const imtauth::IPasswordPolicy* policyPtr)
 	{
 		if (m_creating){
+			// A reconnect may precede the reply to CreateSuperuser. Check once after it completes.
+			m_checkAfterCreation = true;
+
 			return;
 		}
 
@@ -43,6 +46,7 @@ public:
 
 	void Cancel()
 	{
+		m_checkAfterCreation = false;
 		m_discard = true;
 		m_restart = false;
 		if (m_pending){
@@ -65,9 +69,14 @@ public:
 		return true;
 	}
 
-	void EndCreation()
+	// Returns whether the GUI should request fresh status before acting on the creation reply.
+	bool EndCreation()
 	{
 		m_creating = false;
+		const bool checkAfterCreation = m_checkAfterCreation;
+		m_checkAfterCreation = false;
+
+		return checkAfterCreation;
 	}
 
 	// Called on the GUI thread from the queued finished signal. Discard replies from a previous connection.
@@ -131,6 +140,7 @@ private:
 	Status m_status = Status::Error;
 	QString m_message;
 	bool m_creating = false;
+	bool m_checkAfterCreation = false;
 	bool m_pending = false;
 	bool m_discard = false;
 	bool m_restart = false;

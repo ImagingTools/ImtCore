@@ -2244,9 +2244,8 @@ void CUserControllerTest::testSetup_CancelStatusDuringCreation()
 	QVERIFY(stopped);
 	QVERIFY(!worker.BeginCreation());
 
-	// A reconnect during creation must not queue a fresh check behind the discarded reply.
-	worker.Check(provider.GetImpl(), &setup, nullptr);
-	worker.EndCreation();
+	// Without a reconnect, discard the cancelled reply without requesting another check.
+	QVERIFY(!worker.EndCreation());
 	imtauthgui::CSetupStatusThread::Status status;
 	QString message;
 	imtauth::IPasswordPolicy::StrengthRules rules;
@@ -2256,6 +2255,75 @@ void CUserControllerTest::testSetup_CancelStatusDuringCreation()
 	worker.wait();
 	QVERIFY(!applied);
 	QVERIFY(!restarted);
+}
+
+
+void CUserControllerTest::testSetup_ReconnectDuringCreation()
+{
+	class CSetup: public imtauth::ISuperuserSetupController
+	{
+	public:
+		SetupStatus GetSetupStatus(QString&) const override
+		{
+			++checks;
+
+			return exists ? SetupStatus::ExistingUser : SetupStatus::InputRequired;
+		}
+
+		bool CreateSuperuser(const QByteArray&, const QByteArray&, QString&) const override
+		{
+			// The server committed the account but the client lost the response.
+			exists = true;
+
+			return false;
+		}
+
+		mutable bool exists = false;
+		mutable int checks = 0;
+	};
+
+	icomp::TSimSharedComponentPtr<imtauthgql::CClientRequestRemoteSuperuserProviderComp> provider;
+	CSetup setup;
+	imtauthgui::CSetupStatusThread worker;
+	auto check = [&](){ worker.Check(provider.GetImpl(), &setup, nullptr); };
+	using Status = imtauthgui::CSetupStatusThread::Status;
+	Status status;
+	QString message;
+	imtauth::IPasswordPolicy::StrengthRules rules;
+
+	// Leave the old reply queued when creation starts.
+	check();
+	worker.wait();
+	QVERIFY(worker.BeginCreation());
+	worker.Cancel();
+	check();
+	check();
+	QVERIFY(!setup.CreateSuperuser({}, {}, message));
+	QVERIFY(worker.EndCreation());
+	check();
+	QVERIFY(!worker.TakeResult(status, message, rules));
+	worker.wait();
+	QVERIFY(worker.TakeResult(status, message, rules));
+	QCOMPARE(status, Status::ExistingUser);
+	QCOMPARE(setup.checks, 2);
+
+	// With no old reply pending, the new check can start immediately after creation.
+	QVERIFY(worker.BeginCreation());
+	check();
+	worker.wait();
+	QCOMPARE(setup.checks, 2);
+	QVERIFY(worker.EndCreation());
+	check();
+	worker.wait();
+	QVERIFY(worker.TakeResult(status, message, rules));
+	QCOMPARE(status, Status::ExistingUser);
+	QCOMPARE(setup.checks, 3);
+
+	// A second disconnect invalidates the deferred request.
+	QVERIFY(worker.BeginCreation());
+	check();
+	worker.Cancel();
+	QVERIFY(!worker.EndCreation());
 }
 
 

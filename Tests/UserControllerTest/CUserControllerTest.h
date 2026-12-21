@@ -92,6 +92,7 @@ private slots:
 	void testSetup_SetupTokenIsRequired();
 	void testSetup_WithoutSetupTokenStaysOpen();
 	void testSetup_CancelStatusDuringCreation();
+	void testSetup_ReconnectDuringCreation();
 	void testSetup_IssueFailureAndRetry();
 	void testSetup_TransportFailureAndRetry();
 	void testSetup_RemoteClientAsksForSetupToken();

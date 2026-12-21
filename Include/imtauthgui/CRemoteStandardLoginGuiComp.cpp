@@ -313,8 +313,14 @@ void CRemoteStandardLoginGuiComp::on_SetupTokenEdit_textEdited(const QString& /*
 
 void CRemoteStandardLoginGuiComp::OnSetSuPasswordFinished()
 {
-	m_setupStatusThread.EndCreation();
+	const bool checkAfterCreation = m_setupStatusThread.EndCreation();
 	if (!IsGuiCreated() || StackedWidget->currentIndex() == US_NO_CONNECTION_TO_SERVER){
+		return;
+	}
+
+	if (checkAfterCreation){
+		CheckSetupStatus();
+
 		return;
 	}
 
