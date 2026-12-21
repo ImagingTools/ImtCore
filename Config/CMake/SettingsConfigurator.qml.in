@@ -3,7 +3,8 @@
 //   @CONFIGURATOR_SETTINGS_ACC_NAME@ (element @CONFIGURATOR_SETTINGS_ELEMENT@) and
 //   @CONFIGURATOR_APPLICATION_ACC_NAME@ (element @CONFIGURATOR_APPLICATION_ELEMENT@).
 // Do not edit: change the ACC files instead.
-// The first line is the signature Agentino finds the file by in the resources of a service binary.
+// The file is in the settings resources of the application (<binary>.settingsResources.zip next to the binary).
+// The first line is the signature Agentino finds the file by in the resources of an older service binary.
 
 import QtQml 2.12
 @CONFIGURATOR_PLATFORM_IMPORT@

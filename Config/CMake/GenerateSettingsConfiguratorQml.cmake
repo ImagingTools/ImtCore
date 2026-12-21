@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Generates SettingsConfigurator.qml - the QML access to the settings file of an
 # application - from its ACC files. Runs in script mode (cmake -P) at build time,
-# see imt_add_settings_configurator_qml() in SettingsConfiguratorQml.cmake.
+# see imt_add_settings_resources() in SettingsResources.cmake.
 #
 # The location of the settings file is not duplicated anywhere: it is read from
 # the ACC files, where the settings persistence of the application is composed:
