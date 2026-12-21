@@ -27886,6 +27886,16 @@ ID входных данных: </translation>
         <source>Please enter the setup token</source>
         <translation>Пожалуйста, введите токен настройки</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Не удалось проверить статус суперпользователя</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -27918,6 +27928,21 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
         <source>Please enter the setup token</source>
         <translation>Пожалуйста, введите токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Нет соединения с сервером</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Не удалось проверить статус суперпользователя</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Повторить</translation>
     </message>
 </context>
 <context>

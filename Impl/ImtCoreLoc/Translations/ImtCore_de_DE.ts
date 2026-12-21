@@ -26920,6 +26920,16 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Please enter the setup token</source>
         <translation>Bitte das Setup-Token eingeben</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -26952,6 +26962,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
         <source>Please enter the setup token</source>
         <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
     </message>
 </context>
 <context>

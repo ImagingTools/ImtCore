@@ -308,7 +308,7 @@ void CStandardLoginGuiComp::OnConnectionStatusChanged(
 		if (connectionStatus == imtcom::IConnectionStatusProvider::CS_CONNECTED){
 			CheckSetupStatus();
 		}
-		else{
+		else if (connectionStatus == imtcom::IConnectionStatusProvider::CS_DISCONNECTED){
 			m_setupStatusThread.Cancel();
 			NoConnection->setText(tr("No connection to the server"));
 			StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
