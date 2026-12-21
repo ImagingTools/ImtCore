@@ -466,6 +466,40 @@ bool BindSystemDevices(const QStringList& documentIds)
 }
 
 
+// The filter of the list of a space: the organization of the session or the personal space of a user
+imtauth::CTenantFilterParam SpaceFilter(
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel minimumAccessLevel = imtauth::IDocumentShareInfo::DAL_VIEW)
+{
+	imtauth::CTenantFilterParam retVal;
+	retVal.SetTenantId(tenantId);
+	retVal.SetTenantType(tenantType);
+	retVal.SetSharingScope(sharingScope);
+	retVal.SetMinimumAccessLevel(minimumAccessLevel);
+
+	return retVal;
+}
+
+
+QStringList SortedDevices(const imtauth::ITenantFilterParam& tenantFilter)
+{
+	QStringList retVal = SelectDevices(tenantFilter);
+	retVal.sort();
+
+	return retVal;
+}
+
+
+// Documents of an organization, of another one, a system document and a document of a personal space
+bool AddSystemDevices()
+{
+	return AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_otherOwnerId}, {"device-3", s_otherOwnerId}, {"device-4", "user-1"}}, {"device-4"})
+				&& BindSystemDevices({"device-3"});
+}
+
+
 // Run the removal of the set that the delegate makes of the parameters; false if it makes none or the database fails it
 bool RemoveDeviceSet(const iprm::IParamsSet& selectionParams)
 {
@@ -1640,5 +1674,70 @@ void CDocumentShareSqlTest::testTransfer_ReadsTheSpaceOfTheSystemDocuments()
 	QCOMPARE(owners.value("device-2").tenantId, imtbase::s_systemTenantId.toByteArray());
 	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_USER);
 }
+
+// Every space lists the system documents with its own ones; the lists of the own and of the shared documents do not
+void CDocumentShareSqlTest::testSystemDocuments_EverySpaceListsThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ALL)), QStringList({"device-3", "device-4"}));
+	QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ACCESSIBLE)), QStringList({"device-3", "device-4"}));
+
+	// A session of no space: no organization owns the system documents
+	QCOMPARE(SortedDevices(SpaceFilter(QByteArray(), imtbase::TT_ORGANIZATION, imtauth::SS_ALL)), QStringList({"device-3"}));
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_OWN)), QStringList({"device-1"}));
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_INCOMING)), QStringList());
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_OUTGOING)), QStringList());
+
+	imtauth::CTenantFilterParam excludeFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	excludeFilter.SetFilterMode(imtauth::TFM_EXCLUDE);
+	QCOMPARE(SortedDevices(excludeFilter), QStringList({"device-2", "device-3", "device-4"}));
+}
+
+
+// Nobody but the superuser selects a system document to change or to remove it
+void CDocumentShareSqlTest::testSystemDocuments_OnlyTheSuperuserChangesThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	for (const imtauth::IDocumentShareInfo::AccessLevel accessLevel : {imtauth::IDocumentShareInfo::DAL_EDIT, imtauth::IDocumentShareInfo::DAL_OWNER}){
+		QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-1"}));
+		QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-4"}));
+
+		imtauth::CTenantFilterParam superuserFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel);
+		superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+		QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-1", "device-3"}));
+	}
+}
+
+
+// A removed system document is gone for everyone who may not change it, also from the list of the removed documents
+void CDocumentShareSqlTest::testSystemDocuments_TheRemovedOnesAreSeenByTheSuperuserOnly()
+{
+	QVERIFY(AddSystemDevices());
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "Devices" SET "State" = 'Disabled' WHERE "DocumentId" IN ('device-1', 'device-3'))")));
+
+	const imtauth::CTenantFilterParam userFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	QCOMPARE(SortedDevices(userFilter), QStringList({"device-1"}));
+
+	imtauth::CTenantFilterParam superuserFilter = userFilter;
+	superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-1", "device-3"}));
+}
+
+
+// The superuser outside of organizations lists every personal space and the system documents
+void CDocumentShareSqlTest::testSystemDocuments_TheSuperuserOutsideOfOrganizationsListsThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	imtauth::CTenantFilterParam filter = SpaceFilter(QByteArray(), imtbase::TT_USER, imtauth::SS_ALL);
+	filter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-3", "device-4"}));
+}
+
 
 I_ADD_TEST(CDocumentShareSqlTest);

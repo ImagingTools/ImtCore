@@ -1598,6 +1598,54 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareTableName() con
 
 QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
 {
+	const QString spaceFilterQuery = CreateSpaceFilterQuery(tenantFilter);
+	const QString systemFilterQuery = CreateSystemDocumentsFilterQuery(tenantFilter);
+	if (systemFilterQuery.isEmpty()){
+		return spaceFilterQuery;
+	}
+
+	return QStringLiteral("(%1) OR (%2)").arg(spaceFilterQuery, systemFilterQuery);
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSystemDocumentsFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (!useTenantBindings || tenantFilter.GetFilterMode() == imtauth::TFM_EXCLUDE){
+		return QString();
+	}
+
+	// The system documents are of no space: the lists of all documents show them, the own and the shared ones do not
+	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
+	if (sharingScope != imtauth::SS_ALL && sharingScope != imtauth::SS_ACCESSIBLE){
+		return QString();
+	}
+
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = tenantFilter.GetSystemDocumentsAccessLevel();
+	if (tenantFilter.GetMinimumAccessLevel() > accessLevel){
+		return QString();
+	}
+
+	EnsureTenantBindingTableExists();
+
+	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 systemBindings WHERE systemBindings."EntityType" = '%2' AND systemBindings."EntityId" = %3 AND systemBindings."TenantType" = %4))")
+				.arg(
+							CreateTenantBindingTableName(),
+							SqlEncode(GetTableName()),
+							GetDocumentIdTextExpression(),
+							QString::number(static_cast<int>(imtbase::TT_SYSTEM)));
+
+	// Who may not change the system documents does not see the removed ones either
+	if (accessLevel < imtauth::IDocumentShareInfo::DAL_EDIT){
+		retVal += QStringLiteral(R"( AND root."%1" = 'Active')").arg(s_stateColumn);
+	}
+
+	return retVal;
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
 	const imtbase::TenantType tenantType = tenantFilter.GetTenantType();
 	const imtauth::TenantFilterMode filterMode = tenantFilter.GetFilterMode();
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;

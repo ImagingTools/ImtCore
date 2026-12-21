@@ -1006,6 +1006,11 @@ inline imtauth::CTenantFilterParam* CreateTenantFilterParam(const imtgql::CGqlRe
 	const bool isPrivilegedUser = gqlContextPtr->IsTenantOwner() || isSuperuser;
 	tenantFilterPtr->SetUserGroupIds(userInfoPtr != nullptr ? userInfoPtr->GetGroups() : QByteArrayList(), !isPrivilegedUser);
 
+	// Only the superuser changes the system documents, in any space; a personal token of the superuser only reads them
+	if (isSuperuser && !gqlContextPtr->HasPermissionBoundary()){
+		tenantFilterPtr->SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	}
+
 	// The members distributing the received documents see the ones not given to any group yet
 	if (!isPrivilegedUser && tenantType == imtbase::TT_ORGANIZATION && !tenantId.isEmpty()){
 		tenantFilterPtr->SetShareDistributor(imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), s_distributeContractPermissionsPermission));
