@@ -206,18 +206,9 @@ class Loader extends Item {
     $asynchronousChanged(){
         if(!this.$v[Loader.ASYNCHRONOUS] && this.$loadPending){
             if(this.$incubator) return this.$incubator.forceCompletion()
-            if(this.$loadTimer) clearTimeout(this.$loadTimer)
-            this.$loadTimer = null
-            this.$loadPending = false
-            this.$loadGeneration++
-            let component = this.$sourceMode === 'component' ? this.$v[Loader.SOURCECOMPONENT] : null
-            if(this.$sourceMode !== 'component' && this.$v[Loader.SOURCE]) component = componentForSource(this.$v[Loader.SOURCE], this.$base)
-            if(component) this.$createItem(component)
-            else if(this.$v[Loader.SOURCE]){
-                console.warn('Loader: cannot load ' + this.$v[Loader.SOURCE])
-                this.$write(Loader.PROGRESS, 1)
-                this.$write(Loader.STATUS, 3)
-            }
+            // A pending file lookup without an incubator needs a synchronous retry.
+            // $load cancels its timer and invalidates the queued callback.
+            this.$load()
         }
     }
 

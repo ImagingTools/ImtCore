@@ -128,10 +128,24 @@ Item {
 					}
 				}
 				
+				// A popup opened at a button near the right edge stays in the window
+				function keepInside(){
+					if (!dialogLoader.item || dialogLoader.item.centered){
+						return;
+					}
+					let overflow = dialogLoader.x + dialogLoader.item.x + dialogLoader.item.width - container.width;
+					if (overflow > 0){
+						dialogLoader.item.x = Math.max(-dialogLoader.x, dialogLoader.item.x - overflow);
+					}
+				}
+
 				onItemWidthChanged: {
 					if (dialogLoader.item.centered){
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
+					}
+					else {
+						dialogLoader.keepInside();
 					}
 				}
 				onItemHeightChanged: {
@@ -184,6 +198,9 @@ Item {
 					if (dialogLoader.item.centered){
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
+					}
+					else {
+						dialogLoader.keepInside();
 					}
 					
 					if (dialogLoader.item.started){

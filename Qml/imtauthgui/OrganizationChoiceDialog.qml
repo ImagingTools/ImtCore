@@ -17,9 +17,9 @@ import imtcontrols 1.0
 Dialog {
 	id: choiceDialog
 
-	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintL))
+	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginM, Style.sizeHintL)
 
-	title: qsTr("Choose an organization")
+	title: qsTr("Where would you like to work?")
 
 	// [{ id, name, role, isDelegated }]: the active organizations of the user
 	property var organizations: []
@@ -33,19 +33,22 @@ Dialog {
 	// The search field is shown from this number of organizations
 	property int searchFromCount: 7
 	// The list scrolls beyond this number of rows
-	property int visibleRowCount: 7
+	property int visibleRowCount: 6
+	readonly property int availableHeight: ModalDialogManager.activeView ? ModalDialogManager.activeView.height - Style.sizeHintS : Style.sizeHintS
+	readonly property int rowsThatFit: Math.max(1, Math.floor(choiceDialog.availableHeight / choiceDialog.rowHeight))
+	readonly property int rowHeight: Style.controlHeightL + Style.marginL
 
-	// [{ id, name, details, icon }]: the personal space first
+	// [{ id, name, details }]: the personal space first
 	property var rows: []
 	// The rows that match the search
 	property var shownRows: []
 	property string searchText: ""
 
 	onStarted: {
-		let list = [{ id: "", name: qsTr("Personal space"), details: qsTr("Your own documents"), icon: "Icons/Account" }]
+		let list = [{ id: "" }]
 		for (let i = 0; i < choiceDialog.organizations.length; i++) {
 			let organization = choiceDialog.organizations[i]
-			list.push({ id: organization.id, name: organization.name, details: choiceDialog.roleText(organization.role, organization.isDelegated), icon: "Icons/Organization" })
+			list.push({ id: organization.id, name: organization.name, details: choiceDialog.roleText(organization.role, organization.isDelegated) })
 		}
 
 		choiceDialog.rows = list
@@ -134,7 +137,8 @@ Dialog {
 			}
 
 			function showRow(index) {
-				choiceList.positionViewAtIndex(index, ListView.Contain)
+				if (index > 0)
+					choiceList.positionViewAtIndex(index - 1, ListView.Contain)
 			}
 
 			Keys.onUpPressed: {
@@ -163,7 +167,7 @@ Dialog {
 				anchors.right: parent.right
 				anchors.rightMargin: Style.marginXL
 
-				spacing: Style.marginL
+				spacing: Style.marginS
 
 				BaseText {
 					width: parent.width
@@ -171,6 +175,37 @@ Dialog {
 					text: qsTr("The organization you chose to enter on sign-in is no longer available to you. Choose again.")
 					color: Style.textColor
 					wrapMode: Text.WordWrap
+				}
+
+				WorkspaceRow {
+					width: choiceColumn.width
+					name: qsTr("Personal space")
+					detail: qsTr("My documents and contracts")
+					selected: choiceDialog.chosenTenantId === ""
+					highlighted: personalArea.containsMouse
+
+					MouseArea {
+						id: personalArea
+						anchors.fill: parent
+						hoverEnabled: true
+						cursorShape: Qt.PointingHandCursor
+
+						onClicked: {
+							choiceDialog.chosenTenantId = ""
+						}
+
+						onDoubleClicked: {
+							choiceDialog.chosenTenantId = ""
+							choiceDialog.confirm()
+						}
+					}
+				}
+
+				BaseText {
+					width: choiceColumn.width
+					text: qsTr("Organizations")
+					color: Style.subtitleColor
+					font.pixelSize: Style.fontSizeS
 				}
 
 				CustomTextField {
@@ -203,7 +238,7 @@ Dialog {
 				Rectangle {
 					width: parent.width
 					// Sized by the whole list, not by the rows the search leaves: the dialog never changes its height
-					height: Math.min(choiceDialog.rows.length, choiceDialog.visibleRowCount) * Style.controlHeightL + 2
+					height: Math.min(choiceDialog.organizations.length, choiceDialog.visibleRowCount, choiceDialog.rowsThatFit) * choiceDialog.rowHeight + 2
 					radius: Style.radiusM
 					color: Style.baseColor
 					border.width: 1
@@ -217,18 +252,20 @@ Dialog {
 						anchors.margins: 1
 						clip: true
 						boundsBehavior: Flickable.StopAtBounds
-						model: choiceDialog.shownRows
+						model: choiceDialog.shownRows.slice(1)
 
-						delegate: Rectangle {
+						delegate: WorkspaceRow {
 							id: choiceRow
 
 							objectName: "OrganizationChoiceRow"
 
-							readonly property bool selected: modelData.id === choiceDialog.chosenTenantId
-
+							tenantId: modelData.id
+							name: modelData.name
+							detail: modelData.details
+							selected: modelData.id === choiceDialog.chosenTenantId
+							highlighted: choiceRowMouseArea.containsMouse
 							width: choiceList.width
-							height: Style.controlHeightL
-							color: choiceRow.selected ? Style.selectedColor : (choiceRowMouseArea.containsMouse ? Style.hover : "transparent")
+							height: choiceDialog.rowHeight
 
 							MouseArea {
 								id: choiceRowMouseArea
@@ -246,54 +283,6 @@ Dialog {
 									choiceDialog.confirm()
 								}
 							}
-
-							Rectangle {
-								anchors.left: parent.left
-								anchors.verticalCenter: parent.verticalCenter
-
-								width: 3
-								height: parent.height - 2 * Style.marginS
-
-								radius: 1
-								visible: choiceRow.selected
-								color: Style.imagingToolsAccentColor
-							}
-
-							Image {
-								id: choiceIcon
-
-								anchors.left: parent.left
-								anchors.leftMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-
-								width: Style.menuPanelIconSize
-								height: width
-								sourceSize.width: width
-								sourceSize.height: height
-								source: "qrc:/" + Style.getIconPath(modelData.icon, Icon.State.On, Icon.Mode.Normal)
-							}
-
-							BaseText {
-								anchors.left: choiceIcon.right
-								anchors.leftMargin: Style.marginM
-								anchors.right: detailsText.left
-								anchors.rightMargin: Style.marginM
-								anchors.verticalCenter: parent.verticalCenter
-								text: modelData.name
-								font.bold: choiceRow.selected
-								elide: Text.ElideRight
-							}
-
-							BaseText {
-								id: detailsText
-
-								anchors.right: parent.right
-								anchors.rightMargin: Style.marginM + (scrollbar.visible ? scrollbar.width : 0)
-								anchors.verticalCenter: parent.verticalCenter
-								text: modelData.details
-								color: Style.inactiveTextColor
-								font.pixelSize: Style.fontSizeS
-							}
 						}
 					}
 
@@ -306,14 +295,14 @@ Dialog {
 						anchors.bottom: parent.bottom
 						secondSize: Style.marginM
 						targetItem: choiceList
-						// Shown for every list longer than the view, also while the search leaves fewer rows
-						visible: choiceDialog.rows.length > choiceDialog.visibleRowCount
+						// Only the matching organizations scroll.
+						visible: choiceList.contentHeight > choiceList.height
 					}
 
 					// Inside the list: the message does not change the height of the dialog
 					BaseText {
 						anchors.top: parent.top
-						anchors.topMargin: Style.controlHeightL + Style.marginM
+						anchors.topMargin: Style.marginM
 						anchors.left: parent.left
 						anchors.leftMargin: Style.marginM
 						anchors.right: parent.right

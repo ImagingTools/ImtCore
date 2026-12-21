@@ -230,7 +230,7 @@ QtObject {
 			}
 		}
 		inputObjectComp: Component {
-			GetProfileInput {
+			GetUserOrganizationsInput {
 				m_id: root.__userId
 				m_productId: root.__productId
 			}

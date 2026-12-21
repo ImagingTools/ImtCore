@@ -28,6 +28,9 @@ public:
 	I_END_COMPONENT;
 
 protected:
+	// reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
+	virtual bool CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
+
 	// reimplemented (sdl::V1_0::imtbase::CDocumentSharesGqlHandlerCompBase)
 	virtual sdl::V1_0::imtbase::CGetOrganizationDocumentSharesPayload OnGetOrganizationDocumentShares(
 				const sdl::V1_0::imtbase::CGetOrganizationDocumentSharesGqlRequest& getOrganizationDocumentSharesRequest,

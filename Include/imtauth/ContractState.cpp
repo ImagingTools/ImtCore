@@ -24,7 +24,7 @@ namespace
 {
 
 
-static const int s_expiringWindowDays = 30;
+constexpr int s_expiringWindowDays = 30;
 
 
 QString TimeText(const QDateTime& time)
@@ -347,12 +347,44 @@ QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract)
 bool IsInternalContract(const IContractInfo& contract)
 {
 	for (const IContractInfo::Party& party : contract.GetParties()){
-		if (party.kind == IContractInfo::PK_GROUP){
+		if (party.kind == IContractInfo::PK_GROUP || party.kind == IContractInfo::PK_AUDIENCE){
 			return true;
 		}
 	}
 
 	return false;
+}
+
+
+QByteArray GetAudiencePartyId(const QByteArray& contractId)
+{
+	return QByteArrayLiteral("audience:") + contractId;
+}
+
+
+int FindAudienceParty(const IContractInfo& contract)
+{
+	const IContractInfo::Parties parties = contract.GetParties();
+	for (int i = 0; i < parties.size(); ++i){
+		if (parties[i].kind == IContractInfo::PK_AUDIENCE){
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+
+QByteArrayList GetContractPeoplePartyIds(const IContractInfo& contract)
+{
+	QByteArrayList retVal;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		if (party.kind == IContractInfo::PK_GROUP || party.kind == IContractInfo::PK_AUDIENCE){
+			retVal.append(party.tenantId);
+		}
+	}
+
+	return retVal;
 }
 
 
@@ -411,6 +443,26 @@ bool ReadMemberPermissions(
 	permissionIds = GetMemberPermissions(contract, userGroupIds, answer, now);
 
 	return true;
+}
+
+
+QByteArrayList GetAudiencePermissions(
+			const IContractInfo& contract,
+			bool isAcceptanceRequired,
+			ContractMemberAnswer answer,
+			const QDateTime& now)
+{
+	const int audienceIndex = FindAudienceParty(contract);
+	if (audienceIndex < 0 || answer == CMA_DECLINED || (isAcceptanceRequired && answer != CMA_ACCEPTED)){
+		return QByteArrayList();
+	}
+
+	const IContractInfo::Party audience = contract.GetParties()[audienceIndex];
+	if (!IsPartyBoundAt(contract, audience, now)){
+		return QByteArrayList();
+	}
+
+	return ToSortedList(GetGroupPermissionsAt(contract, {audience.tenantId}, now));
 }
 
 
@@ -474,6 +526,12 @@ void RemoveAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByt
 QByteArray GetOrganizationRecordId(const QByteArray& productId)
 {
 	return QByteArrayLiteral("@") + productId;
+}
+
+
+bool IsOrganizationRecordId(const QByteArray& contractId)
+{
+	return contractId.startsWith('@');
 }
 
 
@@ -635,6 +693,45 @@ ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDat
 }
 
 
+ContractStateSchedule GetContractStateSchedule(const IContractInfo& contract, const QDateTime& now)
+{
+	ContractStateSchedule retVal;
+	if (!contract.GetSignedAt().isValid()){
+		return retVal;
+	}
+
+	retVal.startsAt = GetContractEffectiveStart(contract);
+
+	// Without a notice the period of a renewing contract moves with the time: its end never comes
+	const bool isRenewing = IsContractRenewing(contract);
+	for (const ContractEnd& end : GetContractEnds(contract, now)){
+		if (isRenewing && end.state == CS_EXPIRED){
+			continue;
+		}
+
+		retVal.endsAt = end.time;
+		retVal.endState = end.state;
+
+		break;
+	}
+
+	return retVal;
+}
+
+
+bool IsContractRenewing(const IContractInfo& contract)
+{
+	bool hasNotice = false;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		hasNotice = hasNotice || party.nonRenewalNoticeAt.isValid();
+	}
+
+	const bool hasFirstEnd = contract.GetValidUntil().isValid() || contract.GetTermDays() > 0;
+
+	return hasFirstEnd && contract.IsAutoRenew() && contract.GetRenewalPeriodDays() > 0 && !hasNotice;
+}
+
+
 bool IsContractInForce(const IContractInfo& contract, const QDateTime& now)
 {
 	return ComputeContractState(contract, now).state == CS_ACTIVE;
@@ -663,17 +760,51 @@ bool IsLinkInForce(const IContractInfo& contract, const IContractInfo::Link& lin
 
 bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const QDateTime& now)
 {
+	QDateTime validFrom;
+	QDateTime validUntil;
+	if (!IsContractInForce(contract, now) || !GetAllocationWindow(contract, allocation, validFrom, validUntil)){
+		return false;
+	}
+
+	return !(validFrom.isValid() && now < validFrom) && !(validUntil.isValid() && now >= validUntil);
+}
+
+
+bool GetAllocationWindow(const IContractInfo& contract, const IContractInfo::Allocation& allocation, QDateTime& validFrom, QDateTime& validUntil)
+{
 	const IContractInfo::Links links = contract.GetLinks();
 	const int linkIndex = FindContractLink(links, allocation.linkId);
-	if (linkIndex < 0 || !links[linkIndex].Connects(allocation.grantorTenantId, allocation.granteeTenantId)){
+	if (linkIndex < 0 || !links[linkIndex].Connects(allocation.grantorTenantId, allocation.granteeTenantId) || !contract.GetSignedAt().isValid()){
 		return false;
 	}
 
-	if (!IsLinkInForce(contract, links[linkIndex], now)){
-		return false;
+	const IContractInfo::Link& link = links[linkIndex];
+	validFrom = link.validFrom;
+	if (allocation.validFrom.isValid() && (!validFrom.isValid() || allocation.validFrom > validFrom)){
+		validFrom = allocation.validFrom;
 	}
 
-	return !(allocation.validFrom.isValid() && now < allocation.validFrom) && !(allocation.validUntil.isValid() && now >= allocation.validUntil);
+	validUntil = EarlierOf(link.validUntil, allocation.validUntil);
+
+	// Both parties of the link bound it, until one of them leaves
+	const IContractInfo::Parties parties = contract.GetParties();
+	for (const QByteArray& tenantId : {link.tenantAId, link.tenantBId}){
+		const int partyIndex = FindContractParty(parties, tenantId);
+		if (partyIndex < 0){
+			return false;
+		}
+
+		const IContractInfo::Party& party = parties[partyIndex];
+		if (party.state != IContractInfo::PS_SIGNED && party.state != IContractInfo::PS_NOTICE_GIVEN && party.state != IContractInfo::PS_WITHDRAWN){
+			return false;
+		}
+
+		if ((party.state == IContractInfo::PS_WITHDRAWN || party.state == IContractInfo::PS_NOTICE_GIVEN) && party.withdrawAt.isValid()){
+			validUntil = EarlierOf(validUntil, party.withdrawAt);
+		}
+	}
+
+	return true;
 }
 
 

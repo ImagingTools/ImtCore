@@ -196,6 +196,19 @@ protected:
 	QString CreatePersonalSpacesFilterQuery() const;
 	virtual QByteArray CreateTenantBindingInsertQuery(const QByteArray& tenantId, const QByteArray& entityId, const imtbase::IOperationContext* operationContextPtr) const;
 	virtual QByteArray CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const;
+	/**
+		Inserts the binding of the entity to the tenant under \a entityType, whether the collection uses the bindings for its isolation
+		or not; the tenant type and the creating user come from the operation context. A binding that exists already stays.
+	*/
+	QByteArray CreateTenantBindingInsertQueryOfType(
+				const QByteArray& entityType,
+				const QByteArray& tenantId,
+				const QByteArray& entityId,
+				const imtbase::IOperationContext* operationContextPtr) const;
+	/**
+		Deletes every binding of the entities under \a entityType.
+	*/
+	QByteArray CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const;
 	virtual QString CreateDocumentShareTableName() const;
 	virtual bool EnsureDocumentShareTableExists() const;
 	virtual QString CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;

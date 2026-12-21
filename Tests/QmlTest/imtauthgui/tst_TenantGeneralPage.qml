@@ -1,0 +1,111 @@
+import QtQuick 2.12
+import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
+import imtgui 1.0
+import imtauthgui 1.0
+
+TestCase {
+	id: testCase
+
+	name: "TenantGeneralPage"
+	when: windowShown
+
+	// The rules of a new organization: everything may be filled in
+	Component {
+		id: stateManagerComp
+
+		QtObject {
+			property bool isNewTenant: true
+			property bool canChangeOrganizationName: true
+			property bool canChangeOrganizationDescription: true
+			property bool canEditOrganization: true
+		}
+	}
+
+	Component {
+		id: modelComp
+
+		QtObject {
+			property string m_id: ""
+			property string m_name: ""
+			property string m_description: ""
+			property bool m_isActive: true
+		}
+	}
+
+	Component {
+		id: pageComp
+
+		TenantGeneralPage {
+			width: 800
+			height: 600
+		}
+	}
+
+	function createPage(){
+		let page = createTemporaryObject(pageComp, testCase, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase),
+			"model": createTemporaryObject(modelComp, testCase)
+		})
+		page.updateGui()
+		return page
+	}
+
+	function input(page, objectName){
+		let item = findChild(page, objectName)
+		verify(item !== null, objectName + " is found")
+		return item
+	}
+
+	// After the save the focus goes back to the field, not on to the next button of the dialog
+	function test_theFocusComesBackToTheEditedFieldAfterTheSave(){
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase, {"isNewTenant": false}),
+			"model": createTemporaryObject(modelComp, testCase, {"m_id": "t1", "m_name": "Beta", "m_description": "Old"})
+		})
+		page.updateGui()
+		let descriptionInput = input(page, "DescriptionInput")
+		descriptionInput.text = "New"
+		verify(page.hasUnsavedChanges)
+		descriptionInput.editingFinished()
+
+		// The save button had the focus
+		page.forceActiveFocus()
+		page.setCommandInProgress(true)
+		page.model.m_description = "New"
+		page.setCommandInProgress(false)
+		verify(!page.hasUnsavedChanges)
+		tryVerify(function(){ return descriptionInput.controlItem.activeFocus }, 2000, "The edited field has the focus again")
+	}
+
+	// The name is written to the new organization when the user goes on to the description; the answer to it
+	// arrives while the description is typed and must not clear it
+	function test_theAnswerToTheNameKeepsTheTypedDescription(){
+		let page = createPage()
+		let nameInput = input(page, "NameInput")
+		let descriptionInput = input(page, "DescriptionInput")
+
+		nameInput.text = "Alpha Labs"
+		page.updateModel()
+		compare(page.model.m_name, "Alpha Labs")
+
+		descriptionInput.text = "Test organization"
+		page.updateGui()
+		compare(descriptionInput.text, "Test organization", "The typed description stays")
+		compare(nameInput.text, "Alpha Labs")
+
+		page.updateModel()
+		compare(page.model.m_description, "Test organization", "The description is saved with the organization")
+	}
+
+	// A field the user did not touch shows what the model has now
+	function test_anUntouchedFieldFollowsTheModel(){
+		let page = createPage()
+		let nameInput = input(page, "NameInput")
+
+		page.model.m_name = "Filled in elsewhere"
+		page.updateGui()
+		compare(nameInput.text, "Filled in elsewhere")
+	}
+}

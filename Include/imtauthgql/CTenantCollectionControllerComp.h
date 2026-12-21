@@ -2,6 +2,10 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QMutex>
+#include <QtCore/QVariantMap>
+
 // ImtCore includes
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -37,6 +41,7 @@ protected:
 
 	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
 	virtual bool OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
+	virtual void OnAfterRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest) const override;
 	virtual bool CheckObjectAccess(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,
@@ -47,6 +52,10 @@ private:
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
+
+	// The members of the organizations being removed, read before the database removes them; a failed removal keeps its entry until the next one
+	mutable QMutex m_membershipRemovalsMutex;
+	mutable QHash<QByteArray, QList<QVariantMap>> m_membershipRemovals;
 };
 
 

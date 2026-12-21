@@ -128,6 +128,23 @@ typedef QList<RelatedTenantInfo> RelatedTenantInfos;
 
 
 /**
+	A contract with people of an organization in force: the users it binds give the organization their personal
+	documents under it. The list of its users is not here, it can be long: its revision tells when it changed.
+*/
+struct AudienceSharingContract
+{
+	ContractTitle title;
+	bool isAcceptanceRequired = false;
+	/// Grows with every change of the list and every answer of its users (IContractAudience::GetAudienceRevisions)
+	qint64 audienceRevision = 0;
+	/// The decision of the organization about the documents it gets under the contract; the contract ID is empty without one
+	ContractShareDistribution distribution;
+};
+
+typedef QList<AudienceSharingContract> AudienceSharingContracts;
+
+
+/**
 	The organizations related to an organization: linked to it by a concluded contract that did not end yet.
 	\ingroup Tenant
 */
@@ -140,6 +157,34 @@ public:
 		\param isReadPtr Receives false if the relationships could not be read, e.g. for lack of permissions.
 	*/
 	virtual RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const = 0;
+
+	/**
+		Get the contracts with people of the organization in force, in the product: its users give it their personal documents under them.
+	*/
+	virtual AudienceSharingContracts GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
+
+	/**
+		Get the organizations the user may give its personal documents, each with the contracts with people in force that
+		bind the user now (\c sharingContractIds and \c sharingContracts).
+		\param contractId Only this contract, when given.
+	*/
+	virtual RelatedTenantInfos GetPersonalShareTargets(
+				const QByteArray& userId,
+				const QByteArray& productId,
+				const QByteArray& contractId = QByteArray(),
+				bool* isReadPtr = nullptr) const = 0;
+
+	/**
+		Get the users of \c userIds the contract with people of the organization binds now: listed, and accepted, or need
+		not answer and did not refuse. None if the contract is not in force or of another product.
+		\return false if it could not be read.
+	*/
+	virtual bool FilterBoundAudience(
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				QByteArrayList& boundUserIds) const = 0;
 };
 
 

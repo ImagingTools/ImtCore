@@ -49,6 +49,8 @@ public:
 	static QString s_accessToken;
 	static QString s_refreshToken;
 	static QString s_productId;
+	// The language the user sees: the server answers in it
+	static QString s_languageId;
 
 private:
 	void SetResponseContext(const QVariant& responseContext);

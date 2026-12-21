@@ -14,6 +14,14 @@
         <Element ComponentName="DatabaseDelegate" X="850" Y="300" Note=""/>
         <Element ComponentName="ContractInfo" X="575" Y="575" Note=""/>
         <Element ComponentName="Types" X="375" Y="300" Note=""/>
+        <Element ComponentName="PartyCandidateProvider" X="850" Y="150" Note=""/>
+        <Element ComponentName="CounterpartyProvider" X="850" Y="450" Note=""/>
+        <Element ComponentName="ContractAudience" X="850" Y="600" Note=""/>
+        <Element ComponentName="ContractGroupMembers" X="1050" Y="600" Note=""/>
+        <Element ComponentName="UserContractProvider" X="850" Y="750" Note=""/>
+        <Element ComponentName="UserTenantConnections" X="1050" Y="150" Note=""/>
+        <Element ComponentName="UserContractProposals" X="1050" Y="300" Note=""/>
+        <Element ComponentName="ContractGrantProvider" X="1050" Y="450" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
 </Acf>

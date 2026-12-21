@@ -50,23 +50,27 @@ SimpleCollectionPage {
 
 	property var __rows: []
 
+	// ViewBase asks it on every model change, a hidden page reads when it is shown
 	function updateGui() {
-		rolesPage.refresh()
+		if (rolesPage.visible)
+			Qt.callLater(rolesPage.refresh)
 	}
 
 	// The archived roles are listed too: they are restored in the role
 	function refresh() {
-		if (rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
+		if (rolesPage.visible && rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
 			rolesPage.contractsApiClient.fetchPartyRoles(rolesPage.__tenantId, true)
 	}
 
+	// A page made hidden reads when it is shown
 	Component.onCompleted: {
-		rolesPage.refresh()
+		if (rolesPage.visible)
+			Qt.callLater(rolesPage.refresh)
 	}
 
 	onVisibleChanged: {
 		if (rolesPage.visible)
-			rolesPage.refresh()
+			Qt.callLater(rolesPage.refresh)
 	}
 
 	function __roleById(roleId) {

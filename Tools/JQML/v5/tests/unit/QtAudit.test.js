@@ -66,6 +66,25 @@ for(let [name, load] of runtimes){
         assert.equal(failed.object, null)
     })
 
+    test(name + ': switching a pending missing file to synchronous loads reports one error', () => {
+        const states = []
+        const loader = jq.create(() => {
+            const item = new Loader()
+            item.asynchronous = true
+            item.statusChanged.connect(() => states.push(item.status))
+            return item
+        })
+        engine.batch(() => {
+            loader.source = 'missing/Async.qml'
+            assert.equal(loader.status, Loader.Loading)
+            loader.asynchronous = false
+        })
+        assert.equal(loader.status, Loader.Error)
+        assert.equal(loader.item, null)
+        engine.dispatchPostedEvents()
+        assert.deepEqual(states, [Loader.Loading, Loader.Error])
+    })
+
     test(name + ': asynchronous sourceComponent drops superseded work', () => {
         const created = []
         const factory = key => new Component(null, parent => {

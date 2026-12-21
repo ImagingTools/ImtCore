@@ -57,6 +57,13 @@ protected:
 		const QByteArray& data,
 		std::function<bool(const imtgql::CGqlRequest&)> predicate) const;
 
+	/**
+		The users of the subscriptions of the command the predicate accepts, each once. They are read under the lock of the
+		subscriptions and given after it: a check that reads the database is made on them without holding it, then the
+		data is published to the ones it leaves. The predicate must not read the database.
+	*/
+	QByteArrayList GetSubscriberUserIds(const QByteArray& commandId, std::function<bool(const imtgql::CGqlRequest&)> predicate) const;
+
 protected:
 	I_MULTIATTR(QByteArray, m_commandIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_readPermissionsAttrPtr);

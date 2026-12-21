@@ -4,46 +4,113 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
+import imtdocgui 1.0
 import imtauthgui 1.0
 
 /**
  * TenantPartnersPage
  *
- * The address book of the organization in one table: the requests waiting for an answer
- * and the connected organizations. A partner is invited by its code or found in the directory.
- * The roles and the terms of the cooperation are agreed in contracts, not here.
+ * The address book of the organization in one table: the requests waiting for an answer, the requests sent and the
+ * connected organizations. Read a portion at a time (AddressBookDataProvider): the server searches by the name of the
+ * other organization, orders and counts. A partner is invited by its code or found in the directory. The roles and the
+ * terms of the cooperation are agreed in contracts, not here.
  */
-ViewBase {
+SimpleCollectionPage {
 	id: partnersPage
 
-	anchors.fill: parent
-	commandsPanelVisible: false
-	contentColor: Style.baseColor
+	entityName: qsTr("Partner")
+	entityNamePlural: qsTr("Partners")
+	listHeaderTitle: qsTr("Address book")
+	descriptionText: qsTr("The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.")
+	filterPlaceholder: qsTr("Name of the organization")
+	emptyText: partnersPage.filterText.trim() === ""
+			   ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+			   : qsTr("No organization of the address book has this name.")
+	showCreateButton: false
+	canOpenItems: false
 
-	readonly property var tenantData: partnersPage.model
-	property var stateManager: null
-	property var apiClient: null
 	// The directory of the organizations can be searched: the page offers to find a partner there
 	property bool canFindInDirectory: false
 
 	signal findInDirectoryRequested()
 
-	readonly property string __tenantId: partnersPage.tenantData && partnersPage.tenantData.m_id ? String(partnersPage.tenantData.m_id) : ""
+	readonly property string listTenantId: partnersPage.model && partnersPage.model.m_id ? String(partnersPage.model.m_id) : ""
 	readonly property bool __canConnect: partnersPage.stateManager ? partnersPage.stateManager.canConnectOrganization : false
 	readonly property bool __canManage: partnersPage.stateManager ? partnersPage.stateManager.canManageOrganizationConnections : false
 
 	// One answer at a time: the row being answered
 	property string busyRowId: ""
 
-	function updateGui() {
-		if (!partnersPage.apiClient || partnersPage.__tenantId === "")
-			return
-		partnersPage.apiClient.fetchConnectionRequests(partnersPage.__tenantId)
-		partnersPage.apiClient.fetchConnections(partnersPage.__tenantId)
+	dataProvider: AddressBookDataProvider {
+		id: addressBookProvider
+		apiClient: partnersPage.apiClient
+		tenantId: partnersPage.listTenantId
+		rowBuilder: partnersPage
 	}
 
-	Component.onCompleted: {
-		partnersPage.updateGui()
+	columnIds: ["partner", "state", "message", "sinceText", "actions"]
+	columnNames: [qsTr("Partner"), qsTr("State"), qsTr("Message"), qsTr("Since"), ""]
+	columnDelegateIds: ["actions"]
+	columnDelegateComponents: [actionsCellComp]
+
+	headerButtonsComponent: partnerButtonsComp
+
+	onListTenantIdChanged: partnersPage.__reloadFromStart()
+	onApiClientChanged: partnersPage.__reloadFromStart()
+
+	// After the bindings of the provider took the new organization
+	function __reloadFromStart() {
+		if (partnersPage.selectionManager)
+			partnersPage.selectionManager.clear()
+		// One read with the one the page schedules for a new provider in the same step
+		partnersPage.scheduleRefresh()
+	}
+
+	// The loaded rows are read again and kept until the answer, so the list keeps its place
+	function __reloadKept() {
+		// A read from the start is coming: it reads the rows anyway
+		if (partnersPage.__refreshScheduled)
+			return
+		if (partnersPage.visible)
+			addressBookProvider.reload()
+		else
+			partnersPage.refresh()
+	}
+
+	function updateGui() {
+		partnersPage.__reloadKept()
+	}
+
+	// The table takes the rows as they are: the buttons of a row follow its kind, not a column
+	function createRow(item) {
+		return item
+	}
+
+	// Builds the row of one entry of a page; the provider calls it for every entry it receives
+	function rowOf(entry) {
+		var row = {}
+		row.id = entry.id
+		row.requestId = entry.requestId || ""
+		row.connectionId = entry.connectionId || ""
+		row.partnerId = entry.partnerId || ""
+		row.partner = entry.partnerName || qsTr("Unknown organization")
+		row.title = row.partner
+		row.message = entry.message || ""
+		row.since = entry.since || ""
+		row.sinceText = entry.since ? ContractTexts.dateText(entry.since) : ""
+		if (entry.kind === "IncomingRequest") {
+			row.kind = "incomingRequest"
+			row.state = qsTr("Waiting for your answer")
+		}
+		else if (entry.kind === "OutgoingRequest") {
+			row.kind = "outgoingRequest"
+			row.state = qsTr("Waiting for the partner")
+		}
+		else {
+			row.kind = "partner"
+			row.state = qsTr("In the address book")
+		}
+		return row
 	}
 
 	// Notifications come in bursts and while the page is hidden: one reading when it is shown serves them all
@@ -71,27 +138,15 @@ ViewBase {
 		}
 	}
 
-	// The rows are built once the reads of a refresh come in
-	Timer {
-		id: rebuildTimer
-		interval: 50
-		onTriggered: {
-			partnersTable.elements = partnersPage.buildRows()
-		}
-	}
-
 	function __done(message) {
 		partnersPage.busyRowId = ""
 		if (message !== "")
 			PopupManager.addSuccessMessage(message, true)
-		updateTimer.restart()
+		partnersPage.__updateWhenVisible()
 	}
 
 	Connections {
 		target: partnersPage.apiClient
-
-		function onConnectionRequestsReceived() { rebuildTimer.restart() }
-		function onConnectionsReceived() { rebuildTimer.restart() }
 
 		function onConnectionRequestCreated(requestId) { partnersPage.__done(qsTr("The request was sent to the partner")) }
 		function onConnectionRequestApproved(connectionId) { partnersPage.__done(qsTr("The partner was added to the address book")) }
@@ -113,82 +168,11 @@ ViewBase {
 			partnersPage.busyRowId = ""
 			if (message && message !== "")
 				PopupManager.addErrorMessage(message, true)
-			updateTimer.restart()
+			partnersPage.__updateWhenVisible()
 		}
 
 		function onSubscriptionConnectionCodesChanged(notification) { partnersPage.__updateWhenVisible() }
 		function onSubscriptionsResumed() { partnersPage.__updateWhenVisible() }
-	}
-
-	function __requestRow(request, isIncoming) {
-		var row = {}
-		row.id = "request:" + request.id
-		row.requestId = request.id
-		row.kind = isIncoming ? "incomingRequest" : "outgoingRequest"
-		row.partner = (isIncoming ? request.sourceTenantName : request.targetTenantName) || qsTr("Unknown organization")
-		row.since = request.createdAt || ""
-		row.state = isIncoming ? qsTr("Waiting for your answer") : qsTr("Waiting for the partner")
-		row.message = request.message || ""
-		return row
-	}
-
-	function __partnerRow(connection) {
-		var row = {}
-		row.id = "connection:" + connection.id
-		row.connectionId = connection.id
-		row.partnerId = connection.partnerId
-		row.partner = connection.partnerName || qsTr("Unknown organization")
-		row.since = connection.createdAt || ""
-		row.message = ""
-		row.kind = "partner"
-		row.state = qsTr("In the address book")
-		return row
-	}
-
-	// The answers wanted from this organization come first
-	function buildRows() {
-		var rows = []
-		if (!partnersPage.apiClient || partnersPage.__tenantId === "")
-			return rows
-
-		var requests = partnersPage.apiClient.connectionRequestsModel
-		var connections = partnersPage.apiClient.connectionsModel
-		var waiting = []
-		var others = []
-
-		if (requests) {
-			for (var i = 0; i < requests.count; ++i) {
-				var request = requests.get(i)
-				if (request.status !== "Pending")
-					continue
-				if (request.targetTenantId === partnersPage.__tenantId)
-					waiting.push(partnersPage.__requestRow(request, true))
-				else if (request.sourceTenantId === partnersPage.__tenantId)
-					others.push(partnersPage.__requestRow(request, false))
-			}
-		}
-
-		if (connections) {
-			for (var j = 0; j < connections.count; ++j) {
-				var connection = connections.get(j)
-				if (connection.status !== "Active")
-					continue
-				others.push(partnersPage.__partnerRow(connection))
-			}
-		}
-
-		return waiting.concat(others)
-	}
-
-	function __rowById(rowId) {
-		var rows = partnersTable.elements
-		if (!rows)
-			return null
-		for (var i = 0; i < rows.length; ++i) {
-			if (rows[i].id === rowId)
-				return rows[i]
-		}
-		return null
 	}
 
 	function invitePartner() {
@@ -196,133 +180,77 @@ ViewBase {
 	}
 
 	function answer(rowId, accept) {
-		var row = partnersPage.__rowById(rowId)
+		var row = partnersPage.__findItemById(rowId)
 		if (!row || !partnersPage.apiClient || row.kind !== "incomingRequest")
 			return
 		partnersPage.busyRowId = rowId
 		if (accept)
-			partnersPage.apiClient.approveConnectionRequest(row.requestId, partnersPage.__tenantId)
+			partnersPage.apiClient.approveConnectionRequest(row.requestId, partnersPage.listTenantId)
 		else
-			partnersPage.apiClient.rejectConnectionRequest(row.requestId, partnersPage.__tenantId)
+			partnersPage.apiClient.rejectConnectionRequest(row.requestId, partnersPage.listTenantId)
 	}
 
 	function withdraw(rowId) {
-		var row = partnersPage.__rowById(rowId)
+		var row = partnersPage.__findItemById(rowId)
 		if (!row || !partnersPage.apiClient || row.kind !== "outgoingRequest")
 			return
 		partnersPage.busyRowId = rowId
-		partnersPage.apiClient.cancelConnectionRequest(row.requestId, partnersPage.__tenantId)
+		partnersPage.apiClient.cancelConnectionRequest(row.requestId, partnersPage.listTenantId)
 	}
 
 	function removePartner(rowId) {
-		var row = partnersPage.__rowById(rowId)
-		if (!row)
+		var row = partnersPage.__findItemById(rowId)
+		if (!row || row.kind !== "partner")
 			return
-		ModalDialogManager.openDialog(removeDialogComp, {"rowId": rowId, "partnerName": row.partner})
+		ModalDialogManager.openDialog(removeDialogComp, {"rowId": rowId, "connectionId": row.connectionId, "partnerName": row.partner})
 	}
 
-	CustomScrollbar {
-		z: pageFlickable.z + 1
-		anchors.right: parent.right
-		anchors.top: pageFlickable.top
-		anchors.bottom: pageFlickable.bottom
-		secondSize: Style.marginM
-		targetItem: pageFlickable
-	}
+	Component {
+		id: partnerButtonsComp
 
-	Flickable {
-		id: pageFlickable
+		Flow {
+			id: partnerButtons
 
-		anchors.fill: parent
-		anchors.topMargin: Style.marginXL
-		contentHeight: mainColumn.height + Style.marginXL
-		clip: true
+			width: Math.min(partnersPage.commandsLineWidth(partnerButtons), partnersPage.contentWidth)
+			spacing: Style.marginL
 
-		Column {
-			id: mainColumn
-			anchors.horizontalCenter: parent.horizontalCenter
-			width: Math.min(parent.width - Style.marginXL * 2, Style.contentWidthMax)
-			spacing: Style.marginM
+			Text {
+				objectName: "PartnersInviteButton"
+				text: qsTr("Invite partner")
+				visible: partnersPage.__canConnect
+				width: Math.min(implicitWidth, partnersPage.contentWidth)
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				color: Style.linkColor
 
-			Item {
-				width: parent.width
-				height: Math.max(titleColumn.height, headerButtons.height)
-
-				Column {
-					id: titleColumn
-					anchors.left: parent.left
-					anchors.right: headerButtons.left
-					anchors.rightMargin: Style.marginL
-					spacing: Style.marginXS
-
-					GroupHeaderView {
-						width: parent.width
-						title: qsTr("Address book")
-					}
-
-					Text {
-						width: parent.width
-						text: qsTr("The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.")
-						font.pixelSize: Style.fontSizeS
-						color: Style.inactiveTextColor
-						wrapMode: Text.WordWrap
-					}
-				}
-
-				Row {
-					id: headerButtons
-					anchors.right: parent.right
-					anchors.verticalCenter: parent.verticalCenter
-					spacing: Style.marginS
-
-					Button {
-						text: qsTr("Find in the directory")
-						visible: partnersPage.__canConnect && partnersPage.canFindInDirectory
-						onClicked: {
-							partnersPage.findInDirectoryRequested()
-						}
-					}
-
-					Button {
-						id: inviteButton
-						variant: "primary"
-						text: qsTr("Invite partner")
-						visible: partnersPage.__canConnect
-						onClicked: {
-							partnersPage.invitePartner()
-						}
+				MouseArea {
+					anchors.fill: parent
+					cursorShape: Qt.PointingHandCursor
+					onClicked: {
+						partnersPage.invitePartner()
 					}
 				}
 			}
 
 			Text {
-				visible: partnersTable.elementsCount === 0
-				text: qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
-				font.pixelSize: Style.fontSizeS
-				color: Style.inactiveTextColor
+				objectName: "PartnersFindInDirectoryButton"
+				text: qsTr("Find in the directory")
+				visible: partnersPage.__canConnect && partnersPage.canFindInDirectory
+				width: Math.min(implicitWidth, partnersPage.contentWidth)
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				color: Style.linkColor
+
+				MouseArea {
+					anchors.fill: parent
+					cursorShape: Qt.PointingHandCursor
+					onClicked: {
+						partnersPage.findInDirectoryRequested()
+					}
+				}
 			}
-
-			Table {
-				id: partnersTable
-				visible: partnersTable.elementsCount > 0
-				width: parent.width
-				height: partnersTable.contentHeight + partnersTable.headerHeight
-				canMoveColumns: true
-				selectable: false
-			}
-		}
-	}
-
-	TableHeaders {
-		id: partnersHeaders
-
-		Component.onCompleted: {
-			addHeader("partner", qsTr("Partner"), false, false)
-			addHeader("message", qsTr("Message"), false, false)
-			addHeader("state", qsTr("State"), false, false)
-			addHeader("actions", "", false, false)
-			partnersTable.headers = partnersHeaders
-			partnersTable.setColumnContentById("actions", actionsCellComp)
 		}
 	}
 
@@ -391,7 +319,7 @@ ViewBase {
 			onFinished: {
 				if (buttonId == Enums.ok && partnersPage.apiClient && inviteDialog.contentItem) {
 					partnersPage.busyRowId = "invite"
-					partnersPage.apiClient.createConnectionRequest(partnersPage.__tenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
+					partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
 				}
 			}
 		}
@@ -403,15 +331,15 @@ ViewBase {
 		MessageDialog {
 			id: removeDialog
 			property string rowId: ""
+			property string connectionId: ""
 			property string partnerName: ""
 			width: Style.sizeHintM
 			title: qsTr("Remove partner")
 			message: qsTr("Remove \"%1\" from the address book? The contracts with this organization stay in force.").arg(removeDialog.partnerName)
 			onFinished: {
-				var row = partnersPage.__rowById(removeDialog.rowId)
-				if (buttonId == Enums.yes && row && partnersPage.apiClient) {
+				if (buttonId == Enums.yes && removeDialog.connectionId !== "" && partnersPage.apiClient) {
 					partnersPage.busyRowId = removeDialog.rowId
-					partnersPage.apiClient.removeConnection(row.connectionId, partnersPage.__tenantId)
+					partnersPage.apiClient.removeConnection(removeDialog.connectionId, partnersPage.listTenantId)
 				}
 			}
 		}

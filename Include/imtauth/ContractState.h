@@ -67,6 +67,18 @@ struct ContractStateInfo
 };
 
 
+/**
+	What time alone makes of a signed contract while nobody changes it: CS_SIGNED before \c startsAt, CS_ACTIVE until
+	\c endsAt and \c endState from then on. Invalid times do not come; nothing comes for a contract not signed.
+*/
+struct ContractStateSchedule
+{
+	QDateTime startsAt;
+	QDateTime endsAt;
+	ContractState endState = CS_ACTIVE;
+};
+
+
 int FindContractParty(const IContractInfo::Parties& parties, const QByteArray& tenantId);
 int FindContractLink(const IContractInfo::Links& links, const QByteArray& linkId);
 int FindContractLinkOfPair(const IContractInfo::Links& links, const QByteArray& tenantId, const QByteArray& otherTenantId);
@@ -92,9 +104,24 @@ QByteArrayList GetContractPartyTenantIds(const IContractInfo& contract);
 QByteArrayList GetContractPartyGroupIds(const IContractInfo& contract);
 
 /**
-	An internal contract: the initiator and groups of it.
+	A contract with people: the initiator, groups of it and the list of the users it addressed.
 */
 bool IsInternalContract(const IContractInfo& contract);
+
+/**
+	The ID of the party standing for the users a contract addresses: unique to the contract, never an organization.
+*/
+QByteArray GetAudiencePartyId(const QByteArray& contractId);
+
+/**
+	The party standing for the users the contract addresses, -1 when it has none.
+*/
+int FindAudienceParty(const IContractInfo& contract);
+
+/**
+	The parties of a contract with people that are no organization: its groups and the list of its users.
+*/
+QByteArrayList GetContractPeoplePartyIds(const IContractInfo& contract);
 
 /// The contract no longer needs or can receive a personal acceptance.
 bool ShouldWithdrawGroupContractOffers(const IContractInfo& contract, const QDateTime& now);
@@ -139,6 +166,17 @@ bool ReadMemberPermissions(
 			QByteArrayList& permissionIds);
 
 /**
+	The permissions a contract gives now a user it addresses, sorted.
+	\param isAcceptanceRequired The user must accept the contract: the requirement of the entry of the user, else of the contract.
+	\param answer A user who declined gets nothing, even when the contract needed no acceptance.
+*/
+QByteArrayList GetAudiencePermissions(
+			const IContractInfo& contract,
+			bool isAcceptanceRequired,
+			ContractMemberAnswer answer,
+			const QDateTime& now);
+
+/**
 	A file attached before the contract was concluded: a part of the terms the parties sign.
 */
 bool IsTermsAttachment(const IContractInfo& contract, const IContractInfo::Attachment& attachment);
@@ -161,6 +199,9 @@ void RemoveAllocationGroupIds(IContractPartyPrivateInfo& privateInfo, const QByt
 	its contract ID is no ID of a contract.
 */
 QByteArray GetOrganizationRecordId(const QByteArray& productId);
+
+/// The contract ID is the one of a record of an organization (GetOrganizationRecordId)
+bool IsOrganizationRecordId(const QByteArray& contractId);
 
 /**
 	The groups of the party getting the permissions of an allocation: the ones of the allocation, else of the contract,
@@ -191,6 +232,17 @@ bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& p
 ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDateTime& now);
 
 /**
+	The schedule of the states of the contract as it is at \c now: ComputeContractState at any later time, until the
+	contract changes. A period renewing without a notice is no end.
+*/
+ContractStateSchedule GetContractStateSchedule(const IContractInfo& contract, const QDateTime& now);
+
+/**
+	The period of the contract renews by itself: it has a first end, renews automatically and nobody refused the renewal.
+*/
+bool IsContractRenewing(const IContractInfo& contract);
+
+/**
 	The contract is in force: only then its links, allocations and exchanges work.
 */
 bool IsContractInForce(const IContractInfo& contract, const QDateTime& now);
@@ -198,6 +250,13 @@ bool IsContractInForce(const IContractInfo& contract, const QDateTime& now);
 bool IsLinkInForce(const IContractInfo& contract, const IContractInfo::Link& link, const QDateTime& now);
 
 bool IsAllocationInForce(const IContractInfo& contract, const IContractInfo::Allocation& allocation, const QDateTime& now);
+
+/**
+	The time an allocation works while its contract is in force: the dates of the allocation and of its link, ended when
+	one of the two parties leaves. An invalid time is an open bound.
+	\return False when the allocation never works: its link does not connect its parties or they are not bound.
+*/
+bool GetAllocationWindow(const IContractInfo& contract, const IContractInfo::Allocation& allocation, QDateTime& validFrom, QDateTime& validUntil);
 
 /**
 	A party gives and takes back its permissions until the contract ends, unless it declined or left it.

@@ -37,8 +37,13 @@ Column {
 		|| (profileSection.__saved.country || "") !== "" || (profileSection.__saved.website || "") !== ""
 		|| (profileSection.__saved.offeredRoleIds || []).length > 0
 
+	// The changes of one round give one read, of the shown section only
 	function updateGui() {
-		if (!profileSection.contractsApiClient || profileSection.tenantId === "")
+		Qt.callLater(profileSection.__read)
+	}
+
+	function __read() {
+		if (!profileSection.visible || !profileSection.contractsApiClient || profileSection.tenantId === "")
 			return
 		profileSection.contractsApiClient.fetchDirectoryProfile(profileSection.tenantId)
 		profileSection.contractsApiClient.fetchPartyRoles(profileSection.tenantId, false)
@@ -50,6 +55,15 @@ Column {
 
 	onTenantIdChanged: {
 		profileSection.updateGui()
+	}
+
+	onContractsApiClientChanged: {
+		profileSection.updateGui()
+	}
+
+	onVisibleChanged: {
+		if (profileSection.visible)
+			profileSection.updateGui()
 	}
 
 	function __fillProfile() {

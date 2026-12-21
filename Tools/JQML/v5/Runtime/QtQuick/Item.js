@@ -54,6 +54,8 @@ function injectStyle(){
             -webkit-text-fill-color: var(--jq2-input-color, currentColor) !important; box-shadow: none !important;
             animation-name: jq2-autofilled; animation-duration: 1ms;
         }
+        .jq2-input.jq2-autofill-hidden:autofill { -webkit-text-fill-color: transparent !important; }
+        .jq2-input.jq2-autofill-hidden:-webkit-autofill { -webkit-text-fill-color: transparent !important; }
         .jq2-input::selection { background: var(--jq2-selection); color: var(--jq2-selected-text); }
         .jq2-text { display: flex; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; }
         .jq2-text-inner { white-space: pre; line-height: normal; }

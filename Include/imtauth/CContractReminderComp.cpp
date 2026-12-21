@@ -17,6 +17,9 @@ namespace
 // The first check soon after the start, not during it
 const int s_firstCheckDelay = 60 * 1000;
 
+// The contracts read at once: every renewing contract is checked
+constexpr int s_contractPortionSize = 200;
+
 
 } // anonymous namespace
 
@@ -51,20 +54,34 @@ void CContractReminderComp::OnComponentDestroyed()
 
 void CContractReminderComp::RemindParties()
 {
-	bool isRead = false;
-	const ContractInfoList contracts = m_contractManagerCompPtr->GetOpenContracts(&isRead);
-	if (!isRead){
-		SendWarningMessage(0, QStringLiteral("The contracts could not be read completely: some parties are reminded with the next check"), "CContractReminderComp");
-	}
-
 	const QDateTime now = QDateTime::currentDateTimeUtc();
-	for (const IContractInfoSharedPtr& contractPtr : contracts){
-		for (const IContractInfo::Party& party : contractPtr->GetParties()){
-			// The users of a group are reminded to answer, not to sign
-			if (party.kind == IContractInfo::PK_ORGANIZATION){
-				RemindParty(*contractPtr, party, now);
+	bool isComplete = true;
+	QByteArray cursor;
+	do{
+		const QByteArray previousCursor = cursor;
+		bool isRead = false;
+		const ContractInfoList contracts = m_contractManagerCompPtr->GetContractsEndingWithin(*m_maxReminderDaysAttrPtr, cursor, s_contractPortionSize, &isRead);
+		isComplete = isComplete && isRead;
+
+		for (const IContractInfoSharedPtr& contractPtr : contracts){
+			for (const IContractInfo::Party& party : contractPtr->GetParties()){
+				// The users of a group are reminded to answer, not to sign
+				if (party.kind == IContractInfo::PK_ORGANIZATION){
+					RemindParty(*contractPtr, party, now);
+				}
 			}
 		}
+
+		// A selection that does not follow the cursor would give the same portion again
+		if (!cursor.isEmpty() && cursor <= previousCursor){
+			isComplete = false;
+
+			break;
+		}
+	} while (!cursor.isEmpty());
+
+	if (!isComplete){
+		SendWarningMessage(0, QStringLiteral("The contracts could not be read completely: some parties are reminded with the next check"), "CContractReminderComp");
 	}
 }
 

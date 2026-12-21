@@ -15,6 +15,7 @@
 #include <imtauth/CContractEventInfo.h>
 #include <imtauth/CContractTypeInfo.h>
 #include <imtauth/CContractPartyPrivateInfo.h>
+#include <imtauth/CContractMemberAcceptance.h>
 #include <imtauth/CProductPermissionSnapshot.h>
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
@@ -58,6 +59,13 @@ void CTestCollectionComp::ResetLoadCount()
 {
 	m_loadCount = 0;
 	m_unfilteredSelectionCount = 0;
+	m_selectionCount = 0;
+}
+
+
+int CTestCollectionComp::GetSelectionCount() const
+{
+	return m_selectionCount;
 }
 
 
@@ -178,6 +186,7 @@ imtbase::ICollectionInfo::Ids CTestCollectionComp::GetElementIds(
 			ilog::IMessageConsumer* logPtr) const
 {
 	const Ids allIds = imtbase::CObjectCollectionBase::GetElementIds(0, -1, nullptr, logPtr);
+	++m_selectionCount;
 
 	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterPtr(selectionParamsPtr, "ComplexFilter", false);
 	iprm::TParamsPtr<iprm::IIdParam> parentTenantIdParamPtr(selectionParamsPtr, "ParentTenantId", false);
@@ -234,6 +243,7 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	if (typeId == "ContractEvent"){ return new imtauth::CIdentifiableContractEventInfo; }
 	if (typeId == "ContractType"){ return new imtauth::CIdentifiableContractTypeInfo; }
 	if (typeId == "ContractPartyPrivateInfo"){ return new imtauth::CIdentifiableContractPartyPrivateInfo; }
+	if (typeId == "ContractMemberAcceptance"){ return new imtauth::CIdentifiableContractMemberAcceptance; }
 	if (typeId == "ProductPermissionSnapshot"){ return new imtauth::CIdentifiableProductPermissionSnapshot; }
 	if (typeId == "TenantMembership"){
 		return new imtauth::CIdentifiableTenantMembership;
@@ -423,6 +433,15 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 		isKnown = fieldId == "OwnerTenantId";
 		rawValue = contractTypePtr->GetOwnerTenantId();
 	}
+	// The columns of the journal as CContractEventDbDelegateComp writes them
+	else if (const imtauth::IContractEventInfo* eventPtr = dynamic_cast<const imtauth::IContractEventInfo*>(&object)){
+		isKnown = fieldId == "ContractId" || fieldId == "TenantId";
+		rawValue = fieldId == "ContractId" ? eventPtr->GetContractId() : eventPtr->GetTenantId();
+	}
+	else if (const imtauth::IContractMemberAcceptance* acceptancePtr = dynamic_cast<const imtauth::IContractMemberAcceptance*>(&object)){
+		isKnown = fieldId == "ContractId" || fieldId == "UserId";
+		rawValue = fieldId == "ContractId" ? acceptancePtr->GetContractId() : acceptancePtr->GetUserId();
+	}
 	else if (const imtauth::IPersonalAccessToken* tokenPtr = dynamic_cast<const imtauth::IPersonalAccessToken*>(&object)){
 		isKnown = fieldId == "UserId" || fieldId == "TokenHash";
 		rawValue = fieldId == "UserId" ? tokenPtr->GetUserId() : tokenPtr->GetTokenHash();
@@ -481,6 +500,34 @@ void CTestRelationshipProviderComp::SetReadable(bool isReadable)
 void CTestRelationshipProviderComp::SetPartialRead(bool isPartial)
 {
 	m_isPartialRead = isPartial;
+}
+
+
+void CTestRelationshipProviderComp::SetAudienceContract(const QByteArray& tenantId, const QByteArray& contractId, bool isInForce)
+{
+	AudienceContract& contract = m_audienceContracts[contractId];
+	contract.tenantId = tenantId;
+	contract.isInForce = isInForce;
+}
+
+
+void CTestRelationshipProviderComp::SetBoundUser(const QByteArray& contractId, const QByteArray& userId, bool isBound)
+{
+	AudienceContract& contract = m_audienceContracts[contractId];
+	if (isBound){
+		contract.boundUserIds.insert(userId);
+	}
+	else{
+		contract.boundUserIds.remove(userId);
+	}
+
+	++contract.revision;
+}
+
+
+int CTestRelationshipProviderComp::GetBoundAudienceReadCount() const
+{
+	return m_boundAudienceReadCount;
 }
 
 
@@ -550,6 +597,116 @@ imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetRelatedTenants(con
 	}
 
 	return retVal;
+}
+
+
+imtauth::AudienceSharingContracts CTestRelationshipProviderComp::GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr) const
+{
+	const bool isOfProduct = productId == s_productId;
+	if (isReadPtr != nullptr){
+		*isReadPtr = isOfProduct && m_isReadable;
+	}
+
+	imtauth::AudienceSharingContracts retVal;
+	if (!isOfProduct || !m_isReadable){
+		return retVal;
+	}
+
+	for (auto iter = m_audienceContracts.constBegin(); iter != m_audienceContracts.constEnd(); ++iter){
+		if (iter->tenantId != tenantId || !iter->isInForce){
+			continue;
+		}
+
+		imtauth::AudienceSharingContract contract;
+		contract.title.contractId = iter.key();
+		contract.title.name = QStringLiteral("People ") + QString::fromUtf8(iter.key());
+		contract.audienceRevision = iter->revision;
+		const auto distributionIter = m_distributions.constFind(tenantId + '/' + iter.key());
+		if (distributionIter != m_distributions.constEnd()){
+			contract.distribution = *distributionIter;
+		}
+
+		retVal.append(contract);
+	}
+
+	return retVal;
+}
+
+
+imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetPersonalShareTargets(
+			const QByteArray& userId,
+			const QByteArray& productId,
+			const QByteArray& contractId,
+			bool* isReadPtr) const
+{
+	const bool isOfProduct = productId == s_productId;
+	if (isReadPtr != nullptr){
+		*isReadPtr = isOfProduct && m_isReadable;
+	}
+
+	imtauth::RelatedTenantInfos retVal;
+	if (!isOfProduct || !m_isReadable){
+		return retVal;
+	}
+
+	for (auto iter = m_audienceContracts.constBegin(); iter != m_audienceContracts.constEnd(); ++iter){
+		if (!iter->isInForce || !iter->boundUserIds.contains(userId) || (!contractId.isEmpty() && iter.key() != contractId)){
+			continue;
+		}
+
+		int targetIndex = -1;
+		for (int i = 0; i < retVal.size(); ++i){
+			if (retVal[i].tenantId == iter->tenantId){
+				targetIndex = i;
+			}
+		}
+
+		if (targetIndex < 0){
+			imtauth::RelatedTenantInfo target;
+			target.tenantId = iter->tenantId;
+			target.tenantName = QStringLiteral("Organization ") + QString::fromUtf8(iter->tenantId);
+			retVal.append(target);
+			targetIndex = int(retVal.size()) - 1;
+		}
+
+		imtauth::ContractTitle title;
+		title.contractId = iter.key();
+		title.name = QStringLiteral("People ") + QString::fromUtf8(iter.key());
+		retVal[targetIndex].relatedContractIds.append(iter.key());
+		retVal[targetIndex].sharingContractIds.append(iter.key());
+		retVal[targetIndex].sharingContracts.append(title);
+	}
+
+	return retVal;
+}
+
+
+bool CTestRelationshipProviderComp::FilterBoundAudience(
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			const QByteArray& contractId,
+			const QByteArrayList& userIds,
+			QByteArrayList& boundUserIds) const
+{
+	++m_boundAudienceReadCount;
+	const QByteArrayList askedIds = userIds;
+	boundUserIds.clear();
+	if (productId != s_productId || !m_isReadable){
+		return false;
+	}
+
+	const auto iter = m_audienceContracts.constFind(contractId);
+	if (iter == m_audienceContracts.constEnd() || iter->tenantId != tenantId || !iter->isInForce){
+		return true;
+	}
+
+	for (const QByteArray& userId : askedIds){
+		if (iter->boundUserIds.contains(userId)){
+			boundUserIds.append(userId);
+		}
+	}
+
+	return true;
 }
 
 

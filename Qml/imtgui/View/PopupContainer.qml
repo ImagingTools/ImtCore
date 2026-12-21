@@ -12,6 +12,8 @@ Item {
 
 	property int autoCloseInterval: 5000
 	property int maxPopupCount: 5
+	// The height of the shown messages: they grow upwards from the bottom of the container
+	readonly property int messagesHeight: messageListView.height
 
 	property int __nextAutoId: 0
 	property var __customComponents: ({})

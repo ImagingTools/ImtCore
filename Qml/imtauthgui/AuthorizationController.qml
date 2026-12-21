@@ -64,7 +64,7 @@ QtObject {
 	signal externalProviderRequired(string providerId, string providerName);
 
 	// --- Tenant membership lifecycle events ---
-	// Emitted by membership-aware views (e.g. TenantCollectionView) so other
+	// Emitted by membership-aware views (e.g. the user panel) so other
 	// components anywhere in the app (e.g. an open TenantEditor) can react and
 	// reload without being directly coupled to the originating view.
 	signal tenantInvitationReceived(string tenantId, string tenantName, string role);
@@ -170,13 +170,11 @@ QtObject {
 		root.refreshPendingInvitations()
 		__membershipSubscription.registerSubscription()
 		__organizationMembersSubscription.registerSubscription()
-		tenantCollectionListener.registerSubscription()
 	}
 
 	function __stopTenantTracking() {
 		__membershipSubscription.unRegisterSubscription()
 		__organizationMembersSubscription.unRegisterSubscription()
-		tenantCollectionListener.unRegisterSubscription()
 	}
 
 	function __updatePendingInvitations(invitationsList) {
@@ -329,6 +327,7 @@ QtObject {
 				root.tenantMembershipRoleChanged(tenantId, userId, role)
 			} else if (notificationType === "MembershipRemoved" || notificationType === 5) {
 				root.tenantMembershipRemoved(tenantId, userId)
+				root.__leaveRemovedTenant(tenantId, userId)
 			} else if (notificationType === "InvitationRevoked" || notificationType === 6) {
 				root.tenantInvitationRevoked(tenantId, membershipId)
 			}
@@ -1360,31 +1359,19 @@ QtObject {
 		return currentTenantId
 	}
 
-	function _isCurrentTenantRemoved(changeInfo) {
-		if (!changeInfo || changeInfo.operation !== "removed")
-			return false
+	// The user left the organization of the session: the session goes on without an organization
+	function __leaveRemovedTenant(tenantId, userId) {
+		if (!tenantId || tenantId !== root.currentTenantId)
+			return
 
-		if (!root.currentTenantId || root.currentTenantId === "")
-			return false
-
-		var removedIds = changeInfo.itemIds || []
-		for (var i = 0; i < removedIds.length; i++) {
-			if (removedIds[i] === root.currentTenantId)
-				return true
-		}
-
-		return false
-	}
-
-	function _handleRemovedTenant(changeInfo) {
-		if (!_isCurrentTenantRemoved(changeInfo))
+		if (userId !== root.userTokenProvider.userId)
 			return
 
 		if (root.__tenantRemovalSwitchInProgress)
 			return
 
 		root.__tenantRemovalSwitchInProgress = true
-		PopupManager.addInfoMessage(qsTr("The current organization has been deleted. Switching to no organization."), true)
+		PopupManager.addInfoMessage(qsTr("You are no longer a member of the current organization. Switching to no organization."), true)
 		root.selectTenant("")
 	}
 
@@ -1457,21 +1444,6 @@ QtObject {
 		__hasPendingTenantSwitch = false
 		if (tenantId !== root.currentTenantId)
 			root.selectTenant(tenantId)
-	}
-
-	property RemoteCollectionChangeListener tenantCollectionListener: RemoteCollectionChangeListener {
-		collectionId: "Tenants"
-		currentUserId: root.userTokenProvider.userId
-		autoSubscribe: false
-
-		onRemoved: {
-			console.log("RemoteCollectionChangeListener onRemoved", changeInfo)
-			root._handleRemovedTenant(changeInfo)
-		}
-
-		function getHeaders() {
-			return {}
-		}
 	}
 
 	function isStrongUserManagement(){

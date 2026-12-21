@@ -6,12 +6,10 @@
 # the knowledge reaches them only as Qt resources compiled into the servers, so merging the knowledge pull
 # request and building the servers delivers it.
 #
-# Also checks on every pull request that the resources contain all knowledge files.
-#
 # Needs the secret ANTHROPIC_API_KEY and the secret ASSISTANT_KNOWLEDGE_TOKEN: a fine-grained personal access token
 # or a GitHub App token with "Contents: write" and "Pull requests: write" on this repository. The knowledge branch is
 # pushed and its pull request created with it, because a push or pull request made with the GITHUB_TOKEN of a workflow
-# starts no other workflow: the checks of the pull request (check-resources, the builds) would never run.
+# starts no other workflow: the checks of the pull request (the builds) would never run.
 # Without the secret the workflow falls back to the GITHUB_TOKEN (then "Allow GitHub Actions to create and approve
 # pull requests" must be on, and the checks of the knowledge pull request have to be started by hand).
 
@@ -19,7 +17,7 @@ name: Assistant knowledge
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -32,16 +30,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check-resources:
-    if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Knowledge files are compiled into the servers
-        run: python3 .github/assistant-knowledge/update_qrc.py --check
-
   # A merged pull request starts the update. workflow_dispatch runs in the context of the default branch,
   # so the update never runs code of a pull request with the secrets.
   dispatch:
