@@ -59,6 +59,14 @@ protected:
 	bool IsUuid(const QByteArray& data) const;
 
 	/**
+		The name of the object \a objectId in \a collectionPtr, read by \a nameGetter from the object
+		as \a Interface. Gives the ID itself when it is no UUID or the object is not found, so that
+		a deleted object stays traceable in the history.
+	*/
+	template <class Interface, typename NameGetter>
+	QString FindObjectName(const imtbase::IObjectCollection* collectionPtr, const QByteArray& objectId, NameGetter nameGetter) const;
+
+	/**
 		Read the text of the parameter \a paramId, or an empty string when it is not available.
 	*/
 	static QString GetTextParamValue(const iprm::IParamsSet* paramsPtr, const QByteArray& paramId);
@@ -187,6 +195,30 @@ protected:
 	I_REF(imtbase::IObjectCollection, m_objectCollectionCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
 };
+
+
+// protected template methods
+
+template <class Interface, typename NameGetter>
+QString CDocumentChangeGeneratorCompBase::FindObjectName(
+			const imtbase::IObjectCollection* collectionPtr,
+			const QByteArray& objectId,
+			NameGetter nameGetter) const
+{
+	if (!IsUuid(objectId) || (collectionPtr == nullptr)){
+		return objectId;
+	}
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	if (collectionPtr->GetObjectData(objectId, dataPtr)){
+		const Interface* objectPtr = dynamic_cast<const Interface*>(dataPtr.GetPtr());
+		if (objectPtr != nullptr){
+			return (objectPtr->*nameGetter)();
+		}
+	}
+
+	return objectId;
+}
 
 
 } // namespace imtbase

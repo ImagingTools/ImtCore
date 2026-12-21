@@ -14,21 +14,7 @@ namespace imtauth
 
 QString CRoleChangeGeneratorComp::GetRoleName(const QByteArray& roleId) const
 {
-	if (!IsUuid(roleId)){
-		return roleId;
-	}
-
-	if (m_objectCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(roleId, dataPtr)){
-			const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr());
-			if (roleInfoPtr != nullptr){
-				return roleInfoPtr->GetRoleName();
-			}
-		}
-	}
-
-	return roleId;
+	return FindObjectName<imtauth::IRole>(m_objectCollectionCompPtr.GetPtr(), roleId, &imtauth::IRole::GetRoleName);
 }
 
 

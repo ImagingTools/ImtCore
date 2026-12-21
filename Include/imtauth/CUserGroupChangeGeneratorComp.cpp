@@ -16,62 +16,19 @@ namespace imtauth
 
 QString CUserGroupChangeGeneratorComp::GetRoleName(const QByteArray& roleId) const
 {
-	if (!IsUuid(roleId)){
-		return roleId;
-	}
-
-	if (m_roleCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_roleCollectionCompPtr->GetObjectData(roleId, dataPtr)){
-			const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr());
-			if (roleInfoPtr != nullptr){
-				return roleInfoPtr->GetRoleName();
-			}
-		}
-	}
-
-	// Falling back to the raw ID keeps a deleted role traceable in the history.
-	return roleId;
+	return FindObjectName<imtauth::IRole>(m_roleCollectionCompPtr.GetPtr(), roleId, &imtauth::IRole::GetRoleName);
 }
 
 
 QString CUserGroupChangeGeneratorComp::GetUserName(const QByteArray& userId) const
 {
-	if (!IsUuid(userId)){
-		return userId;
-	}
-
-	if (m_userCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
-			const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
-			if (userInfoPtr != nullptr){
-				return userInfoPtr->GetName();
-			}
-		}
-	}
-
-	return userId;
+	return FindObjectName<imtauth::IUserInfo>(m_userCollectionCompPtr.GetPtr(), userId, &imtauth::IUserInfo::GetName);
 }
 
 
 QString CUserGroupChangeGeneratorComp::GetGroupName(const QByteArray& groupId) const
 {
-	if (!IsUuid(groupId)){
-		return groupId;
-	}
-
-	if (m_objectCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(groupId, dataPtr)){
-			const imtauth::IUserGroupInfo* groupInfoPtr = dynamic_cast<const imtauth::IUserGroupInfo*>(dataPtr.GetPtr());
-			if (groupInfoPtr != nullptr){
-				return groupInfoPtr->GetName();
-			}
-		}
-	}
-
-	return groupId;
+	return FindObjectName<imtauth::IUserGroupInfo>(m_objectCollectionCompPtr.GetPtr(), groupId, &imtauth::IUserGroupInfo::GetName);
 }
 
 
