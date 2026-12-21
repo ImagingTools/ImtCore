@@ -455,6 +455,22 @@ protected:
 				QString& reason) const;
 
 	/**
+		Check that the user may move documents from the space of the session to the target space, an organization or a
+		personal space, and the permissions it needs there.
+		\param mayBypassPermissions Set if the user moves the documents of any space: the superuser without a permission boundary.
+		\return False if the transfer is refused; the reason is in \a errorMessage, and in \a response if it is no failure to read.
+	*/
+	bool CheckTransferSpaces(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& sourceTenantId,
+				imtbase::TenantType sourceTenantType,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				bool& mayBypassPermissions,
+				sdl::V1_0::imtbase::CTransferDocumentsPayload& response,
+				QString& errorMessage) const;
+
+	/**
 		Translate a message of the document transfer to the language of the request.
 	*/
 	QString TranslateTransferText(const imtgql::CGqlRequest& gqlRequest, const QByteArray& text) const;
