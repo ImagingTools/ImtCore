@@ -102,6 +102,8 @@ QtObject {
 	property bool __tenantRemovalSwitchInProgress: false
 	// The refresh asked to leave the closed organization is under way: answered still in it, the server cannot continue without it
 	property bool __removalRefreshSent: false
+	// The organization the user leaves or removes now (setOrganizationClosedByUser)
+	property string organizationClosedByUser: ""
 	property bool __tenantSwitchInProgress: false
 	readonly property bool tenantSwitchInProgress: root.__tenantSwitchInProgress
 	property string __pendingTenantId: ""
@@ -1218,6 +1220,7 @@ QtObject {
 		root.__refreshRetryTimer.stop()
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
+		root.organizationClosedByUser = ""
 		root.__tenantSwitchInProgress = false
 		root.__switchAwaitingPermissions = false
 		root.__authFailedDuringSwitch = false
@@ -1374,7 +1377,15 @@ QtObject {
 		if (userId !== root.userTokenProvider.userId)
 			return
 
-		root.leaveClosedOrganization(tenantId, qsTr("You are no longer a member of the current organization. Switching to no organization."))
+		// Left or removed by the user: where they did it says so
+		let message = tenantId === root.organizationClosedByUser ? ""
+				: qsTr("You are no longer a member of the current organization. Switching to no organization.")
+		root.leaveClosedOrganization(tenantId, message)
+	}
+
+	// The user leaves or removes the organization (empty: no longer): its notification is not told again
+	function setOrganizationClosedByUser(tenantId) {
+		root.organizationClosedByUser = tenantId || ""
 	}
 
 	// The organization of the session was removed or left: the session goes on without an organization.
@@ -1391,6 +1402,13 @@ QtObject {
 		// A refresh under way is answered first: still in the organization, the refresh is asked again
 		if (!root.__refreshInProgress)
 			root.__sendRemovalRefresh()
+	}
+
+	// A selection made with the token of the closed organization is refused: the refresh opens the session without it
+	function __onTenantSelectionRefused(message) {
+		if (!root.__tenantRemovalSwitchInProgress)
+			root.__reportTenantSelectionFailure(message)
+		root.__completeTenantSwitch()
 	}
 
 	function __sendRemovalRefresh() {
@@ -1420,6 +1438,7 @@ QtObject {
 		root.userTokenProvider.permissions = []
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
+		root.organizationClosedByUser = ""
 		root.userTokenProvider.accessToken = userSession.m_accessToken;
 		root.userTokenProvider.refreshToken = userSession.m_refreshToken;
 		root.currentTenantId = userSession.m_tenantId || "";
@@ -1893,24 +1912,14 @@ QtObject {
 						root.__adoptTenantSession(m_userSession)
 					}
 					else{
-						if (root.__tenantRemovalSwitchInProgress && root.selectTenantInput.m_tenantId === "") {
-							// The server did not issue an unscoped session.
-							root.logoutForce(qsTr("The current organization was removed. Please sign in again."))
-							return
-						}
-
-						root.__tenantRemovalSwitchInProgress = false
-						root.__reportTenantSelectionFailure(m_errorMessage || "")
-						root.__completeTenantSwitch()
+						root.__onTenantSelectionRefused(m_errorMessage || "")
 					}
 				}
 			}
 		}
 
 		function onError(message, type) {
-			root.__tenantRemovalSwitchInProgress = false
-			root.__reportTenantSelectionFailure(message || "")
-			root.__completeTenantSwitch()
+			root.__onTenantSelectionRefused(message || "")
 		}
 
 		function onAuthorizationLost() {

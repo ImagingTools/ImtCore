@@ -714,6 +714,29 @@ TestCase {
 		compare(testCase.loggedOutCount, 0)
 	}
 
+	// A selection asked with the token of the closed organization is refused: not reported, the refresh still leaves it
+	function test_refusedSelectionWhileLeaving(){
+		enterOrganization()
+		let failures = createTemporaryObject(spyComp, testCase, {"target": AuthorizationController, "signalName": "tenantSelectionFailed"})
+		GqlTestTransport.queueResponse("SelectTenant", JSON.stringify({"errors": [{"message": "The organization of the token is not open to its user.", "extensions": {"type": "Warning"}}]}))
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(true, "personal-access", "")
+
+		AuthorizationController.selectTenant("")
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(AuthorizationController, "currentTenantId", "", 3000)
+		compare(failures.count, 0)
+		compare(testCase.loggedOutCount, 0)
+		tryCompare(AuthorizationController, "__tenantSwitchInProgress", false)
+	}
+
+	Component {
+		id: spyComp
+
+		SignalSpy {}
+	}
+
 	// A server that cannot continue the session without the organization: signed out, as before
 	function test_serverKeepingTheClosedOrganizationSignsOut(){
 		enterOrganization()

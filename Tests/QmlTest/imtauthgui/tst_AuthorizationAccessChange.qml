@@ -177,4 +177,20 @@ TestCase {
 		compare(requestCount("RefreshToken"), data.switches)
 		compare(requestCount("SelectTenant"), 0)
 	}
+
+	// Left or removed by the user: the session leaves it as well, only the notification is not told again
+	function test_organizationClosedByTheUser(){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		AuthorizationController.setOrganizationClosedByUser("org-1")
+
+		membershipRemoved("org-1", "user-id")
+
+		wait(50)
+		compare(requestCount("RefreshToken"), 1)
+		compare(AuthorizationController.organizationClosedByUser, "org-1")
+		AuthorizationController.logoutForce()
+		compare(AuthorizationController.organizationClosedByUser, "")
+	}
 }
