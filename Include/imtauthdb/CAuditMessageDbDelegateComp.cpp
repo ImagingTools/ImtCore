@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
@@ -133,7 +134,8 @@ bool CAuditMessageDbDelegateComp::CreateTextFilterQuery(const imtbase::IComplexC
 	pattern.replace('!', QStringLiteral("!!"));
 	pattern.replace('%', QStringLiteral("!%"));
 	pattern.replace('_', QStringLiteral("!_"));
-	pattern = SqlEncode(pattern);
+	// SqlEncode would turn ';' into the separator of the statements of a script, which a selection keeps
+	pattern = imtdb::EscapeSql(pattern);
 
 	QStringList conditions;
 	for (const imtbase::IComplexCollectionFilter::FieldInfo& info : collectionFilter.GetFields()){

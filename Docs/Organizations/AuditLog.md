@@ -57,11 +57,18 @@ Written after the action succeeded, by `TenantManagerController` and `TenantMemb
 | `ConnectionRequested`, `ConnectionApproved`, `ConnectionRejected`, `ConnectionRequestCancelled`, `ConnectionRemoved` | connections to other organizations |
 | `ConnectionCodeRenewed`, `ConnectionsByCodeChanged` | the connection code |
 
+An event is written as soon as its change is made: when a request changes several things and fails on a later step, the
+changes already made are in the log. `UpdateTenant`, for example, writes `OrganizationChanged` and `OwnershipTransferred`
+before it syncs the members, and each `MemberRemoved` and `MemberAdded` as the member is removed or added.
+
 ### Events of the log type `Security`
 
-Every event of the security trail is written, with its severity (info, warning, critical). An event has an organization
-when the reporter knows it: user rights changed in an organization, sign-out, ended and removed sessions, a reset second
-factor. Sign-in events have none and are seen in the file of the trail only.
+Every event of the security trail that has an organization is written, with its severity (info, warning, critical). An
+event has an organization when the reporter knows it: user rights changed in an organization, sign-out, ended and
+removed sessions, a reset second factor. Sign-in events have none: `SecurityAuditLog` does not write them to the
+database, they are seen in the file of the trail only. An event that `SecurityAuditLog` also sends to the application
+log (`ForwardToLog`) is a message without an organization there, so it is not stored a second time unless
+`StoreServerMessages` is on.
 
 ## Components
 
@@ -80,12 +87,20 @@ Attributes of `AuditLog` (`ImtAuthPck`):
 | `EnabledParam` | on | switches the log on or off |
 | `DefaultLogType` | `Application` | log type of a message given without one |
 | `MinConsumedCategory` | 1 (info) | messages of a logger (as `ilog::IMessageConsumer`) below this category are not stored |
+| `StoreServerMessages` | off | also store the messages without an organization |
 
-A message that a logger gives to the log as `ilog::IMessageConsumer` is stored with the default log type and without an
-organization. A failed write is reported to the log of the component; the write of that report is not stored again.
+A message without an organization (a message of the server) is not stored by default: no organization reads it, and as
+no message is ever deleted, such messages would only fill the table. With `StoreServerMessages` they are stored; a
+message that a logger gives to the log as `ilog::IMessageConsumer` is then stored with the default log type and without
+an organization.
 
-The references `AuditLog` of `TenantManagerController`, `TenantMembershipManagerController` and `SecurityAuditLog`
-are optional: without a log nothing is written, and `GetAuditMessages` answers with an error. The composition
+A message logged while the log writes, on the same thread, is not written. A failed write is reported to the log of the
+component once, until a write succeeds again. So a log whose messages also go to the audit log, at once or on another
+thread, does not make a loop of failed writes and their reports.
+
+The references `AuditLog` of `TenantManagerController`, `TenantMembershipManagerController`,
+`TenantCollectionDocumentService` (the organization editor: name, description, state, scope, excluded members and
+invitations) and `SecurityAuditLog` are optional: without a log nothing is written, and `GetAuditMessages` answers with an error. The composition
 `TenantController` exports the reference as `AuditLog`. In Puma, `PumaDatabasePostgres` and `PumaDatabaseSQLite` hold the
 log, and the servers set it in `PumaServerBase` (`AuditLog`).
 
@@ -130,8 +145,8 @@ page by page in a table: time, severity, event, user, subject, details.
 ## Tests
 
 `Tests/SecurityAuditTest`: the message serialization, the events of the security trail in the audit log, masking and
-default log type, the separation of organizations and log types on reading, a failed read, the switch, and the messages of
-a logger.
+default log type, the separation of organizations and log types on reading, a failed read, the switch, the messages of
+a logger, the messages of the server left out by default, and a failed write reported once.
 
 `Include/imtauthdb/Test` (`CAuditMessageDbDelegateTest`): the delegate inserts a message and makes no query that changes,
-removes or resets messages.
+removes or resets messages; a `;` in the search text is kept.

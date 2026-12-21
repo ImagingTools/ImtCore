@@ -34,6 +34,8 @@ private slots:
 	void testAuditLog_FailsOnReadError();
 	void testAuditLog_Disabled_WritesNothing();
 	void testAuditLog_TakesLoggerMessages();
+	void testAuditLog_ServerMessagesNotStoredByDefault();
+	void testAuditLog_WriteErrorReportedOnce();
 };
 
 

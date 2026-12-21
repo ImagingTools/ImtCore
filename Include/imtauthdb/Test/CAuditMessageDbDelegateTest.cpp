@@ -6,6 +6,9 @@
 #include <iprm/CParamsSet.h>
 #include <itest/CStandardTestExecutor.h>
 
+// ImtCore includes
+#include <imtbase/CComplexCollectionFilter.h>
+
 
 // private slots
 
@@ -74,6 +77,33 @@ void CAuditMessageDbDelegateTest::RenameAndDescriptionAreNotMadeTest()
 {
 	QVERIFY(m_delegatePtr->CreateRenameObjectQuery(m_collection, QByteArrayLiteral("Message1"), QStringLiteral("Name"), nullptr).isEmpty());
 	QVERIFY(m_delegatePtr->CreateDescriptionObjectQuery(m_collection, QByteArrayLiteral("Message1"), QStringLiteral("Text"), nullptr).isEmpty());
+}
+
+
+/**
+	A ';' in the search text stays a ';': the selection is not split into statements, so it is not encoded for that.
+*/
+void CAuditMessageDbDelegateTest::TextSearchKeepsSemicolonTest()
+{
+	typedef imtbase::IComplexCollectionFilter Filter;
+
+	Filter::FieldMetaInfo textInfo;
+	textInfo.flags = Filter::SO_TEXT_FILTER;
+
+	Filter::Fields fields;
+	fields << Filter::FieldInfo(imtauth::AuditMessageFields::s_text, textInfo);
+
+	imtbase::CComplexCollectionFilter filter;
+	filter.SetFields(fields);
+	filter.SetTextFilter(QStringLiteral("A;B'"));
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &filter);
+
+	const QString query = QString::fromUtf8(m_delegatePtr->GetSelectionQuery(QByteArray(), 0, -1, &params));
+
+	QVERIFY(query.contains(QStringLiteral(R"(LOWER("Text") LIKE '%a;b''%' ESCAPE '!')")));
+	QVERIFY(!query.contains(QChar('\b')));
 }
 
 

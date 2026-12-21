@@ -148,6 +148,9 @@
         <Element Id="TenantCollectionDocumentService" PackageId="ImtUserAdministrationVoce" ComponentId="TenantCollectionDocumentService">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AuditLog" Type="Reference" ExportId="AuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="InvitationManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TenantMembershipManager/TenantInvitationManager"/>
                     </AttributeInfo>

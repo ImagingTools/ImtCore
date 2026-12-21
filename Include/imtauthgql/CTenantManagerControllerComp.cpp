@@ -574,26 +574,44 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		}
 	}
 
+	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
+
 	// The scope goes first: a refused scope leaves the organization untouched
-	bool success = !hasPermissions || m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
+	const bool isScopeChanged = hasPermissions && m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
+	bool success = !hasPermissions || isScopeChanged;
 	if (success){
 		success = m_tenantManagerCompPtr->UpdateTenant(tenantId, name, description, ownerId, updateOwner);
+	}
+
+	// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log
+	if (success || isScopeChanged){
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, name);
+	}
+
+	if (success && updateOwner && ownerId != currentTenantPtr->GetOwnerId()){
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_ownershipTransferred, ownerId);
 	}
 
 	// Sync members with TenantMemberships
 	if (success && syncsMembers){
 		for (const QByteArray& uid : currentUserIds){
-			if (!keptUserIds.contains(uid) && !m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId[uid])){
+			if (keptUserIds.contains(uid)){
+				continue;
+			}
+
+			if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId[uid])){
 				response.errorMessage = QStringLiteral("A member could not be removed. Try again.");
 				response.success = false;
 				return response;
 			}
+
+			WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, uid);
 		}
 
 		// Add memberships for new users
 		for (const QByteArray& uid : newUserIds){
-			if (!currentUserIds.contains(uid)){
-				m_membershipManagerCompPtr->AddMembership(uid, tenantId);
+			if (!currentUserIds.contains(uid) && !m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
+				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, uid);
 			}
 		}
 	}
@@ -601,9 +619,6 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to update tenant");
-	}
-	else{
-		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, name);
 	}
 
 	return response;

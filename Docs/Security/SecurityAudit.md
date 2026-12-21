@@ -93,7 +93,7 @@ Control characters are replaced.
 | `EnabledParam` | on | Switch for the trail (opt-out). |
 | `ForwardToLog` | true | Also send each event to the application log (`Log`), source `SecurityAudit`. |
 | `UseSyslog` | false | Also send each event to syslog, facility `authpriv` (Unix only). |
-| `AuditLog` | (none) | Audit log of the database (`imtauth::IAuditLog`). Each event is also written there as log type `Security`, see [Organizations/AuditLog.md](../Organizations/AuditLog.md). |
+| `AuditLog` | (none) | Audit log of the database (`imtauth::IAuditLog`). Each event of an organization is also written there as log type `Security`; an event without one stays in the file. See [Organizations/AuditLog.md](../Organizations/AuditLog.md). |
 
 A new file is created readable and writable by its owner only, on Unix in one step with mode 0600; an existing file with a
 wider mode is restricted, and the line is not written if this fails. On Windows, the ACL of the folder applies, so the

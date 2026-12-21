@@ -34,8 +34,9 @@ class CAuditMessage;
 	  write error is reported, so the file does not grow without limit.
 	- Each event is also sent to the application log (Log) and, on Unix, optionally to syslog (facility authpriv).
 	- Tokens, JWTs and password hashes that slip into a text are masked; fields are cut to a fixed length.
-	- Each event is also written to the audit log of the database (AuditLog) as a message of the log type Security, so
-	  the events of an organization are shown in its audit log.
+	- Each event of an organization is also written to the audit log of the database (AuditLog) as a message of the log
+	  type Security, so that it is shown in the audit log of the organization. An event without an organization is
+	  kept in the file only.
 	- An administrator can switch the trail off (EnabledParam): the opt-out required by the CRA.
 
 	\ingroup Authentication

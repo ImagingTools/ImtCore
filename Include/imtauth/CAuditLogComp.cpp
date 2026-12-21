@@ -26,8 +26,8 @@ namespace
 
 
 /**
-	A message that fails to be written is reported to the log of the component, which may be this log itself:
-	the message of the failure is not written again.
+	A write may log, and the log may give its messages to this log on the same thread: such a nested write is not made.
+	A log that gives its messages on another thread is bounded by the report of a failed write, which is made once.
 */
 thread_local bool s_isWriting = false;
 
@@ -157,7 +157,7 @@ void CAuditLogComp::PrepareMessage(CAuditMessage& message)
 
 bool CAuditLogComp::AddAuditMessage(const IAuditMessage& message)
 {
-	if (!IsEnabled() || !m_messageCollectionCompPtr.IsValid()){
+	if (!IsEnabled() || !m_messageCollectionCompPtr.IsValid() || !IsStored(message.GetTenantId())){
 		return false;
 	}
 
@@ -185,10 +185,15 @@ bool CAuditLogComp::AddAuditMessage(const IAuditMessage& message)
 				&storedMessage,
 				messageId);
 	if (insertedId.isEmpty()){
-		SendErrorMessage(0, QStringLiteral("A message of the audit log '%1' could not be written").arg(QString::fromUtf8(storedMessage.GetLogTypeId())), "CAuditLogComp");
+		// Reported once until a write succeeds: the report may come back to this log as a message of a logger
+		if (!m_isWriteErrorReported.exchange(true)){
+			SendErrorMessage(0, QStringLiteral("A message of the audit log '%1' could not be written").arg(QString::fromUtf8(storedMessage.GetLogTypeId())), "CAuditLogComp");
+		}
 
 		return false;
 	}
+
+	m_isWriteErrorReported = false;
 
 	return true;
 }
@@ -265,8 +270,14 @@ bool CAuditLogComp::IsMessageSupported(int messageCategory, int /*messageId*/, c
 		return false;
 	}
 
-	if (dynamic_cast<const IAuditMessage*>(messagePtr) != nullptr){
-		return true;
+	const IAuditMessage* auditMessagePtr = dynamic_cast<const IAuditMessage*>(messagePtr);
+	if (auditMessagePtr != nullptr){
+		return IsStored(auditMessagePtr->GetTenantId());
+	}
+
+	// Any other message is a message of the server
+	if (!IsStored(QByteArray())){
+		return false;
 	}
 
 	return (messageCategory < 0) || (messageCategory >= *m_minConsumedCategoryAttrPtr);
@@ -286,7 +297,7 @@ void CAuditLogComp::AddMessage(const MessagePtr& messagePtr)
 		return;
 	}
 
-	if (messagePtr->GetInformationCategory() < *m_minConsumedCategoryAttrPtr){
+	if (!IsStored(QByteArray()) || messagePtr->GetInformationCategory() < *m_minConsumedCategoryAttrPtr){
 		return;
 	}
 
@@ -309,6 +320,12 @@ void CAuditLogComp::AddMessage(const MessagePtr& messagePtr)
 bool CAuditLogComp::IsEnabled() const
 {
 	return !m_enabledParamCompPtr.IsValid() || m_enabledParamCompPtr->IsEnabled();
+}
+
+
+bool CAuditLogComp::IsStored(const QByteArray& tenantId) const
+{
+	return !tenantId.isEmpty() || *m_storeServerMessagesAttrPtr;
 }
 
 

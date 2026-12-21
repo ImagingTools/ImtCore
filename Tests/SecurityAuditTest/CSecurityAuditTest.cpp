@@ -166,6 +166,24 @@ public:
 	I_END_COMPONENT;
 
 	bool m_isReadFailing = false;
+	bool m_isWriteFailing = false;
+
+	virtual Id InsertNewObject(
+				const QByteArray& typeId,
+				const QString& name,
+				const QString& description,
+				const istd::IChangeable* defaultValuePtr = nullptr,
+				const Id& proposedElementId = Id(),
+				const idoc::IDocumentMetaInfo* dataMetaInfoPtr = nullptr,
+				const idoc::IDocumentMetaInfo* elementMetaInfoPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) override
+	{
+		if (m_isWriteFailing){
+			return Id();
+		}
+
+		return imtbase::CObjectCollectionBase::InsertNewObject(typeId, name, description, defaultValuePtr, proposedElementId, dataMetaInfoPtr, elementMetaInfoPtr, operationContextPtr);
+	}
 
 	virtual Ids GetElementIds(
 				int offset = 0,
@@ -210,20 +228,72 @@ private:
 };
 
 
+/**
+	The log of the audit log: counts the errors and gives every message to a consumer, like an application log whose
+	messages also go to the audit log.
+*/
+class CForwardingLogComp:
+			public icomp::CComponentBase,
+			virtual public ilog::IMessageConsumer
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CForwardingLogComp);
+		I_REGISTER_INTERFACE(ilog::IMessageConsumer);
+	I_END_COMPONENT;
+
+	int m_errorCount = 0;
+	ilog::IMessageConsumer* m_forwardPtr = nullptr;
+
+	// reimplemented (ilog::IMessageConsumer)
+	virtual bool IsMessageSupported(int /*messageCategory*/ = -1, int /*messageId*/ = -1, const istd::IInformationProvider* /*messagePtr*/ = nullptr) const override
+	{
+		return true;
+	}
+
+	virtual void AddMessage(const MessagePtr& messagePtr) override
+	{
+		if (!messagePtr.IsValid()){
+			return;
+		}
+
+		if (messagePtr->GetInformationCategory() >= istd::IInformationProvider::IC_ERROR){
+			++m_errorCount;
+		}
+
+		if (m_forwardPtr != nullptr && m_forwardPtr->IsMessageSupported(messagePtr->GetInformationCategory(), messagePtr->GetInformationId(), messagePtr.GetPtr())){
+			m_forwardPtr->AddMessage(messagePtr);
+		}
+	}
+};
+
+
 class CAuditLogFixture
 {
 public:
-	CAuditLogFixture(bool isEnabled = true)
+	explicit CAuditLogFixture(bool isEnabled = true, bool storeServerMessages = false)
 	{
 		collection->InitComponent();
 		enabled->InitComponent();
 		static_cast<iprm::IEnableableParam&>(enabled.GetImpl()).SetEnabled(isEnabled);
+		log->InitComponent();
 
 		auditLog->SetRef("AuditMessageCollection", collection);
 		auditLog->SetRef("EnabledParam", enabled);
+		auditLog->SetRef("Log", log);
 		auditLog->SetIdAttr("DefaultLogType", "Application");
 		auditLog->SetIntAttr("MinConsumedCategory", 2);
+		auditLog->SetBoolAttr("StoreServerMessages", storeServerMessages);
 		auditLog->InitComponent();
+
+		// The messages of the log come back to the audit log
+		log->m_forwardPtr = &Consumer();
+	}
+
+	ilog::IMessageConsumer& Consumer()
+	{
+		return static_cast<ilog::IMessageConsumer&>(auditLog.GetImpl());
 	}
 
 	imtauth::IAuditLog& Log()
@@ -233,6 +303,7 @@ public:
 
 	icomp::TSimSharedComponentPtr<CTestAuditCollectionComp> collection;
 	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> enabled;
+	icomp::TSimSharedComponentPtr<CForwardingLogComp> log;
 	icomp::TSimSharedComponentPtr<imtauth::CAuditLogComp> auditLog;
 };
 
@@ -662,8 +733,9 @@ void CSecurityAuditTest::testSecurityEvent_WrittenToAuditLog()
 	criticalEvent.severity = Audit::S_CRITICAL;
 	audit.ReportSecurityEvent(criticalEvent);
 
+	// The event without an organization stays in the file: no organization reads it
 	const imtauth::IAuditLog::AuditMessages& messages = messageLog->m_messages;
-	QCOMPARE(messages.size(), 2);
+	QCOMPARE(messages.size(), 1);
 
 	QCOMPARE(messages[0]->GetLogTypeId(), imtauth::AuditLogTypes::s_security);
 	QCOMPARE(messages[0]->GetTenantId(), QByteArray("tenant-1"));
@@ -675,8 +747,10 @@ void CSecurityAuditTest::testSecurityEvent_WrittenToAuditLog()
 	QCOMPARE(int(messages[0]->GetInformationCategory()), int(istd::IInformationProvider::IC_WARNING));
 	QVERIFY(!messages[0]->GetInformationDescription().contains("abc.def"));
 
-	// The event of the server has no organization
-	QVERIFY(messages[1]->GetTenantId().isEmpty());
+	Audit::Event criticalTenantEvent = criticalEvent;
+	criticalTenantEvent.tenantId = "tenant-1";
+	audit.ReportSecurityEvent(criticalTenantEvent);
+	QCOMPARE(messages.size(), 2);
 	QVERIFY(!messages[1]->IsFailure());
 	QCOMPARE(int(messages[1]->GetInformationCategory()), int(istd::IInformationProvider::IC_CRITICAL));
 }
@@ -704,7 +778,7 @@ void CSecurityAuditTest::testAuditLog_WritesSanitizedMessage()
 
 void CSecurityAuditTest::testAuditLog_ReadsOnlyEntriesOfTenantAndType()
 {
-	CAuditLogFixture fixture;
+	CAuditLogFixture fixture(true, true);
 
 	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
 	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Security", "tenant-1", "UserRightsChanged")));
@@ -766,8 +840,8 @@ void CSecurityAuditTest::testAuditLog_Disabled_WritesNothing()
 
 void CSecurityAuditTest::testAuditLog_TakesLoggerMessages()
 {
-	CAuditLogFixture fixture;
-	ilog::IMessageConsumer& consumer = static_cast<ilog::IMessageConsumer&>(fixture.auditLog.GetImpl());
+	CAuditLogFixture fixture(true, true);
+	ilog::IMessageConsumer& consumer = fixture.Consumer();
 
 	// Below the minimal category (warning) of the composition
 	QVERIFY(!consumer.IsMessageSupported(istd::IInformationProvider::IC_INFO, 0, nullptr));
@@ -781,6 +855,50 @@ void CSecurityAuditTest::testAuditLog_TakesLoggerMessages()
 	QCOMPARE(stored[0]->GetLogTypeId(), QByteArray("Application"));
 	QVERIFY(stored[0]->GetTenantId().isEmpty());
 	QCOMPARE(stored[0]->GetInformationDescription(), QString("Disk almost full"));
+}
+
+
+void CSecurityAuditTest::testAuditLog_ServerMessagesNotStoredByDefault()
+{
+	CAuditLogFixture fixture;
+	ilog::IMessageConsumer& consumer = fixture.Consumer();
+
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", QByteArray(), "ServerStarted")));
+
+	QVERIFY(!consumer.IsMessageSupported(istd::IInformationProvider::IC_CRITICAL, 0, nullptr));
+	consumer.AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_CRITICAL, 0, QStringLiteral("Disk full"), "Server")));
+	QVERIFY(fixture.collection->GetMessages().isEmpty());
+
+	// A message of an organization is taken from a logger as well
+	imtauth::CAuditMessage* tenantMessagePtr = new imtauth::CAuditMessage;
+	ilog::IMessageConsumer::MessagePtr tenantMessage(tenantMessagePtr);
+	tenantMessagePtr->CopyFrom(MakeAuditMessage("Application", "tenant-1", "MemberAdded"));
+	QVERIFY(consumer.IsMessageSupported(istd::IInformationProvider::IC_INFO, 0, tenantMessagePtr));
+	consumer.AddMessage(tenantMessage);
+
+	const QList<const imtauth::IAuditMessage*> stored = fixture.collection->GetMessages();
+	QCOMPARE(stored.size(), 1);
+	QCOMPARE(stored[0]->GetTenantId(), QByteArray("tenant-1"));
+}
+
+
+void CSecurityAuditTest::testAuditLog_WriteErrorReportedOnce()
+{
+	// The report of a failed write comes back to the audit log through its log and fails again
+	CAuditLogFixture fixture(true, true);
+	fixture.collection->m_isWriteFailing = true;
+
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberRemoved")));
+	QCOMPARE(fixture.log->m_errorCount, 1);
+
+	// A write that succeeds lets the next failure be reported
+	fixture.collection->m_isWriteFailing = false;
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+
+	fixture.collection->m_isWriteFailing = true;
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberRemoved")));
+	QCOMPARE(fixture.log->m_errorCount, 2);
 }
 
 

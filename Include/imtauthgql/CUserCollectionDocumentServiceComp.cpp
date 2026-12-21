@@ -463,24 +463,30 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
 		m_auditDocumentUserIds[documentId].insert(workspaceId);
 
-		auto baselineIt = m_auditBaselines.find(documentId);
-		if (baselineIt == m_auditBaselines.end()){
+		// A change by another user, in another organization or product starts a run of its own, so that each change is
+		// reported for the organization it was made in
+		const QByteArray actorId = GetUserId(gqlRequest);
+		QList<AuditBaseline>& baselines = m_auditBaselines[documentId];
+		if (		baselines.isEmpty()
+					|| baselines.last().actorId != actorId
+					|| baselines.last().tenantId != tenantId
+					|| baselines.last().permissionsProductId != contextProductId){
 			AuditBaseline baseline;
 			baseline.userPtr = istd::IChangeableSharedPtr(previousPtr->CloneMe());
 			baseline.permissions = previousPermissions;
 			baseline.permissionsProductId = contextProductId;
 			baseline.isAdmin = previousUserPtr->IsAdmin();
-			baselineIt = m_auditBaselines.insert(documentId, baseline);
+			baseline.actorId = actorId;
+			baseline.tenantId = tenantId;
+			baselines.append(baseline);
 		}
 
 		if (userData.roles){
 			const QByteArray rolesProductId = userData.productId ? QByteArray(*userData.productId) : QByteArray();
-			if (!baselineIt->rolesProductIds.contains(rolesProductId)){
-				baselineIt->rolesProductIds.append(rolesProductId);
+			if (!baselines.last().rolesProductIds.contains(rolesProductId)){
+				baselines.last().rolesProductIds.append(rolesProductId);
 			}
 		}
-		baselineIt->actorId = GetUserId(gqlRequest);
-		baselineIt->tenantId = tenantId;
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -621,39 +627,51 @@ void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray
 		return;
 	}
 
-	AuditBaseline baseline;
+	QList<AuditBaseline> baselines;
 	{
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
-		auto baselineIt = m_auditBaselines.find(documentId);
-		if (baselineIt == m_auditBaselines.end()){
+		auto baselinesIt = m_auditBaselines.find(documentId);
+		if (baselinesIt == m_auditBaselines.end() || baselinesIt->isEmpty()){
 			return;
 		}
 
-		baseline = *baselineIt;
+		baselines = *baselinesIt;
 
 		// The saved user is the baseline of the next save; in single-copy mode the other users of the document see no change
-		baselineIt->userPtr = istd::IChangeableSharedPtr(savedUser.CloneMe());
-		baselineIt->permissions = savedUser.GetPermissions(baseline.permissionsProductId);
-		baselineIt->isAdmin = savedUser.IsAdmin();
-		baselineIt->rolesProductIds.clear();
+		const AuditBaseline& lastBaseline = baselines.last();
+		AuditBaseline nextBaseline;
+		nextBaseline.userPtr = istd::IChangeableSharedPtr(savedUser.CloneMe());
+		nextBaseline.permissions = savedUser.GetPermissions(lastBaseline.permissionsProductId);
+		nextBaseline.permissionsProductId = lastBaseline.permissionsProductId;
+		nextBaseline.isAdmin = savedUser.IsAdmin();
+		nextBaseline.actorId = lastBaseline.actorId;
+		nextBaseline.tenantId = lastBaseline.tenantId;
+		*baselinesIt = QList<AuditBaseline>{nextBaseline};
 	}
 
-	const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(baseline.userPtr.GetPtr());
-	if (previousUserPtr == nullptr){
-		return;
-	}
+	// A run ends where the next one starts; the last one ends at the saved user
+	for (int index = 0; index < baselines.size(); ++index){
+		const AuditBaseline& baseline = baselines[index];
+		const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(baseline.userPtr.GetPtr());
+		const imtauth::IUserInfo* currentUserPtr = (index + 1 < baselines.size())
+					? dynamic_cast<const imtauth::IUserInfo*>(baselines[index + 1].userPtr.GetPtr())
+					: &savedUser;
+		if (previousUserPtr == nullptr || currentUserPtr == nullptr){
+			continue;
+		}
 
-	const QList<imtauth::ISecurityAuditLog::Event> events = imtauth::CreateUserChangeAuditEvents(
-				*previousUserPtr,
-				baseline.permissions,
-				savedUser,
-				baseline.permissionsProductId,
-				baseline.rolesProductIds,
-				baseline.isAdmin,
-				baseline.actorId);
-	for (imtauth::ISecurityAuditLog::Event event : events){
-		event.tenantId = baseline.tenantId;
-		m_securityAuditLogCompPtr->ReportSecurityEvent(event);
+		const QList<imtauth::ISecurityAuditLog::Event> events = imtauth::CreateUserChangeAuditEvents(
+					*previousUserPtr,
+					baseline.permissions,
+					*currentUserPtr,
+					baseline.permissionsProductId,
+					baseline.rolesProductIds,
+					baseline.isAdmin,
+					baseline.actorId);
+		for (imtauth::ISecurityAuditLog::Event event : events){
+			event.tenantId = baseline.tenantId;
+			m_securityAuditLogCompPtr->ReportSecurityEvent(event);
+		}
 	}
 }
 

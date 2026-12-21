@@ -24,7 +24,8 @@ namespace imtauth
 
 	As an ilog::IMessageConsumer the log takes the messages of any logger: an IAuditMessage as it is, any other message
 	as a message of the server of a default log type. A consumer may leave out messages (\see IsMessageSupported); a
-	caller who must know whether a message was written uses AddAuditMessage.
+	caller who must know whether a message was written uses AddAuditMessage. An implementation may leave out the
+	messages of the server, which no organization reads.
 
 	\ingroup Authentication
 */
@@ -67,7 +68,8 @@ public:
 
 	/**
 		Write a message. A message of the server has no organization.
-		\return False when the message was not written, or the log is switched off.
+		\return False when the message was not written, the log is switched off, or it does not store the messages of
+				the server.
 	*/
 	virtual bool AddAuditMessage(const IAuditMessage& message) = 0;
 

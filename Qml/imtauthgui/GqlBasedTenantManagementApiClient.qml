@@ -1338,20 +1338,57 @@ QtObject {
 	// =========================================================================
 
 	property GetAuditMessagesInput __getAuditMessagesInput: GetAuditMessagesInput {}
-	// The log type of the request on the way; a page shows the answers for its own log type only
-	property string __pendingAuditLogType: ""
-	property GqlSdlRequestSender __getAuditMessagesSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAuditMessages
+	// logType -> the number of the last request of the log type. One sender a request, and only the answer of the last
+	// request of a log type reaches the pages: an older answer of the same page, which may come later, is dropped, and
+	// the answer of one log type never reaches the page of another
+	property var __lastAuditRequestNumbers: ({})
+	property int __auditRequestNumber: 0
+	property Component __auditMessagesRequestComp: Component {
+		GqlSdlRequestSender {
+			id: auditSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAuditMessages
 
-		sdlObjectComp: Component {
-			GetAuditMessagesPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.auditMessagesFailed(root.__pendingAuditLogType, m_errorMessage)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.auditMessagesReceived(root.__pendingAuditLogType, root.__auditMessageRows(m_messages), m_totalCount || 0)
+			property string logType: ""
+			property int requestNumber: 0
+			property bool isCompleted: false
+
+			// Once a request: the answer, a failure of the server or of the transport
+			function complete(messages, totalCount, errorText) {
+				if (auditSender.isCompleted)
+					return
+				auditSender.isCompleted = true
+				var completedLogType = auditSender.logType
+				var isLatest = root.__lastAuditRequestNumbers[completedLogType] === auditSender.requestNumber
+				auditSender.destroy()
+				if (!isLatest)
+					return
+				if (errorText !== "") {
+					root.auditMessagesFailed(completedLogType, errorText)
+					root.requestFailed(errorText)
+				}
+				else {
+					root.auditMessagesReceived(completedLogType, messages, totalCount)
+				}
+			}
+
+			// A transport error (server unreachable, 5xx, no data) creates no payload: the page must learn it too
+			function onError(message, type) {
+				auditSender.complete([], 0, message || qsTr("The audit log could not be read"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					auditSender.complete([], 0, qsTr("The audit log could not be read"))
+			}
+
+			sdlObjectComp: Component {
+				GetAuditMessagesPayload {
+					onFinished: {
+						if (m_errorMessage && m_errorMessage !== "")
+							auditSender.complete([], 0, m_errorMessage)
+						else
+							auditSender.complete(root.__auditMessageRows(m_messages), m_totalCount || 0, "")
 					}
 				}
 			}
@@ -1386,15 +1423,22 @@ QtObject {
 	}
 
 	function fetchAuditMessages(tenantId, logType, minCategory, text, period, offset, count) {
-		root.__pendingAuditLogType = logType || ""
+		var requestLogType = logType || ""
+		var requestNumber = ++root.__auditRequestNumber
+		root.__lastAuditRequestNumbers[requestLogType] = requestNumber
+		var sender = root.__auditMessagesRequestComp.createObject(root, {"logType": requestLogType, "requestNumber": requestNumber})
+		if (!sender) {
+			root.auditMessagesFailed(requestLogType, qsTr("The audit log could not be read"))
+			return
+		}
 		root.__getAuditMessagesInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getAuditMessagesInput.m_logType = logType || ""
+		root.__getAuditMessagesInput.m_logType = requestLogType
 		root.__getAuditMessagesInput.m_minCategory = minCategory || 0
 		root.__getAuditMessagesInput.m_text = text || ""
 		root.__getAuditMessagesInput.m_period = period || ""
 		root.__getAuditMessagesInput.m_offset = offset || 0
 		root.__getAuditMessagesInput.m_count = count || 50
-		root.__getAuditMessagesSender.send(root.__getAuditMessagesInput)
+		sender.send(root.__getAuditMessagesInput)
 	}
 
 	property FilterableSelectGqlDataProvider tenantsListDataProvider: FilterableSelectGqlDataProvider {

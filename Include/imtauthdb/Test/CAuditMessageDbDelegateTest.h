@@ -34,6 +34,7 @@ private slots:
 	void RemovalIsNotMadeTest();
 	void ResetIsNotMadeTest();
 	void RenameAndDescriptionAreNotMadeTest();
+	void TextSearchKeepsSemicolonTest();
 
 private:
 	using DelegateComp = icomp::TSimComponentWrap<imtauthdb::CAuditMessageDbDelegateComp>;

@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <atomic>
+
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
 #include <iprm/IEnableableParam.h>
@@ -22,8 +25,14 @@ class CAuditMessage;
 	Audit log in a collection of a database (\see imtauthdb::CAuditMessageDbDelegateComp).
 
 	- Each message is written as a new element; texts are cut and tokens, JWTs and hashes in them masked.
+	- A message without an organization (a message of the server) is stored only with StoreServerMessages: no
+	  organization reads it, and a message is never deleted, so by default the table holds the messages of the
+	  organizations only.
 	- As an ilog::IMessageConsumer (a base of IAuditLog) it takes the messages of any logger: an IAuditMessage as it is,
-	  any other message as a message of the server of the log type DefaultLogType.
+	  any other message as a message of the server of the log type DefaultLogType (with StoreServerMessages only).
+	- A write made while this log writes on the same thread (a message logged during the write) is not made, and a
+	  failed write is reported to the log of the component once, until a write succeeds again: a log that feeds this
+	  consumer, on the same or on another thread, does not make a loop of writes and their reports.
 	- An administrator can switch the log off (EnabledParam).
 	- The messages are read by organization, log type, category, time and text, newest first.
 
@@ -49,6 +58,7 @@ public:
 		I_ASSIGN(m_enabledParamCompPtr, "EnabledParam", "Switches the audit log on or off; on when not set", false, "EnabledParam");
 		I_ASSIGN(m_defaultLogTypeAttrPtr, "DefaultLogType", "Log type of a message given as an ilog message without a log type", true, "Application");
 		I_ASSIGN(m_minConsumedCategoryAttrPtr, "MinConsumedCategory", "Category from which the messages of a logger are taken (0 - none, 1 - info, 2 - warning, 3 - error, 4 - critical)", true, 1);
+		I_ASSIGN(m_storeServerMessagesAttrPtr, "StoreServerMessages", "Also store the messages without an organization, such as those of a logger; no organization reads them, and they are never deleted", true, false);
 	I_END_COMPONENT;
 
 	/**
@@ -74,11 +84,16 @@ public:
 
 private:
 	bool IsEnabled() const;
+	bool IsStored(const QByteArray& tenantId) const;
 
 	I_REF(imtbase::IObjectCollection, m_messageCollectionCompPtr);
 	I_REF(iprm::IEnableableParam, m_enabledParamCompPtr);
 	I_ATTR(QByteArray, m_defaultLogTypeAttrPtr);
 	I_ATTR(int, m_minConsumedCategoryAttrPtr);
+	I_ATTR(bool, m_storeServerMessagesAttrPtr);
+
+	// A failed write was reported, and no write succeeded since
+	std::atomic<bool> m_isWriteErrorReported{false};
 };
 
 

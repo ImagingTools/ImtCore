@@ -107,7 +107,8 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 
 	locker.unlock();
 
-	if (m_auditLogCompPtr.IsValid()){
+	// An event without an organization, such as a refused sign-in, is kept in the file: no organization reads it
+	if (m_auditLogCompPtr.IsValid() && !event.tenantId.isEmpty()){
 		CAuditMessage message;
 		CreateAuditMessage(event, time, message);
 		m_auditLogCompPtr->AddAuditMessage(message);
