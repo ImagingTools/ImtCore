@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QDateTime>
+#include <QtCore/QSet>
 #include <QtCore/QString>
 #include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
@@ -117,6 +118,22 @@ inline QString AsUuid(const QString& textColumn, bool isPostgres)
 inline QString TimeLiteral(const QDateTime& time)
 {
 	return imtdb::SqlLiteral(time.toUTC().toString(Qt::ISODateWithMs));
+}
+
+
+/// The IDs once each, in their order and without empty ones: a list can have tens of thousands of them
+inline QByteArrayList UniqueIds(const QByteArrayList& ids)
+{
+	QByteArrayList retVal;
+	QSet<QByteArray> seen;
+	for (const QByteArray& id : ids){
+		if (!id.isEmpty() && !seen.contains(id)){
+			seen.insert(id);
+			retVal.append(id);
+		}
+	}
+
+	return retVal;
 }
 
 

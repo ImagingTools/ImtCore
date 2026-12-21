@@ -83,15 +83,7 @@ bool CContractPartyCandidateProviderComp::ListPartyCandidates(
 		return true;
 	}
 
-	const int offset = qMax(0, request.offset);
-	QString portion;
-	if (request.count > 0){
-		portion = QStringLiteral(" LIMIT %1 OFFSET %2").arg(request.count).arg(offset);
-	}
-	else if (offset > 0){
-		// SQLite takes no OFFSET without a LIMIT
-		portion = IsPostgres() ? QStringLiteral(" OFFSET %1").arg(offset) : QStringLiteral(" LIMIT -1 OFFSET %1").arg(offset);
-	}
+	const QString portion = authsql::Portion(request.offset, request.count, IsPostgres());
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "Id", "Name" FROM %1 WHERE %2 ORDER BY "Name", "Id"%3;)").arg(tenantsTableName, condition, portion).toUtf8(),

@@ -4,7 +4,6 @@
 
 // Qt includes
 #include <QtCore/QSet>
-#include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
@@ -23,28 +22,6 @@ namespace imtauthdb
 
 namespace
 {
-
-
-QDateTime ReadTime(const QVariant& value)
-{
-	if (value.isNull()){
-		return QDateTime();
-	}
-
-	// PostgreSQL gives a time without a zone, SQLite the text it was written as: both are UTC
-	QDateTime retVal = (value.metaType().id() == QMetaType::QDateTime)
-				? value.toDateTime()
-				: QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-	if (!retVal.isValid()){
-		retVal = QDateTime::fromString(value.toString(), Qt::ISODate);
-	}
-
-	if (retVal.isValid() && retVal.timeSpec() == Qt::LocalTime){
-		retVal.setTimeZone(QTimeZone::UTC);
-	}
-
-	return retVal;
-}
 
 
 } // namespace
@@ -124,15 +101,7 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		return readCount();
 	}
 
-	const int offset = qMax(0, request.offset);
-	QString portion;
-	if (request.count > 0){
-		portion = QStringLiteral(" LIMIT %1 OFFSET %2").arg(request.count).arg(offset);
-	}
-	else if (offset > 0){
-		// SQLite takes no OFFSET without a LIMIT
-		portion = IsPostgres() ? QStringLiteral(" OFFSET %1").arg(offset) : QStringLiteral(" LIMIT -1 OFFSET %1").arg(offset);
-	}
+	const QString portion = authsql::Portion(request.offset, request.count, IsPostgres());
 
 	const QString selectQueryText = QStringLiteral(
 				R"(SELECT tenant."Id" AS "Id", tenant."Name" AS "Name", tenant."IsActive" AS "IsActive", )"
@@ -163,12 +132,12 @@ bool CCounterpartyProviderComp::ListCounterparties(const imtauth::CounterpartyLi
 		counterparty.activeContractCount = record.value(QStringLiteral("ActiveCount")).toInt();
 		counterparty.pendingContractCount = record.value(QStringLiteral("PendingCount")).toInt();
 		counterparty.endedContractCount = record.value(QStringLiteral("EndedCount")).toInt();
-		counterparty.since = ReadTime(record.value(QStringLiteral("Since")));
-		counterparty.lastChangedAt = ReadTime(record.value(QStringLiteral("LastChangedAt")));
+		counterparty.since = authsql::ReadTime(record.value(QStringLiteral("Since")));
+		counterparty.lastChangedAt = authsql::ReadTime(record.value(QStringLiteral("LastChangedAt")));
 		page.counterparties.append(counterparty);
 	}
 
-	if (page.counterparties.isEmpty() && offset > 0 && !readCount()){
+	if (page.counterparties.isEmpty() && request.offset > 0 && !readCount()){
 		return false;
 	}
 

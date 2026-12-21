@@ -111,11 +111,6 @@ private:
 	bool Exec(const QString& statement, int* affectedRowsPtr = nullptr) const;
 	void RefreshStatistics(int addedCount) const;
 
-	QString Table(const QByteArray& tableName) const;
-	QString AsText(const QString& column) const;
-	QString AsUserId(const QString& textColumn) const;
-	QString TimeLiteral(const QDateTime& time) const;
-	QString Portion(int offset, int count) const;
 	bool IsPostgres() const;
 
 private:

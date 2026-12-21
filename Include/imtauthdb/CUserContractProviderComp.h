@@ -46,7 +46,6 @@ private:
 		The UUID of an organization from a text column: a text that is no UUID gives none in PostgreSQL, where a cast of
 		it would fail the whole query.
 	*/
-	QString AsTenantId(const QString& textColumn) const;
 	bool IsPostgres() const;
 
 private:

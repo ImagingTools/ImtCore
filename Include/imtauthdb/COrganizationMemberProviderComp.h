@@ -53,8 +53,6 @@ private:
 		InvitedByUserId, InvitedByName, CreatedAt, ExpiresAt and SortKey, the key of the order inside the kind.
 	*/
 	QList<QStringList> CreateKindQueries(const QByteArray& tenantId, const QByteArray& ownerId, const QByteArray& creatorId, bool isMembersOnly) const;
-	QString AsText(const QString& column) const;
-	QString TableName(const QByteArray& tableName) const;
 	bool IsPostgres() const;
 
 private:

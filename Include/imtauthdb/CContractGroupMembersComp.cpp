@@ -27,22 +27,6 @@ namespace
 constexpr int s_idPortionSize = 500;
 
 
-/// The IDs once each, in their order
-QByteArrayList UniqueIds(const QByteArrayList& ids)
-{
-	QByteArrayList retVal;
-	QSet<QByteArray> seen;
-	for (const QByteArray& id : ids){
-		if (!id.isEmpty() && !seen.contains(id)){
-			seen.insert(id);
-			retVal.append(id);
-		}
-	}
-
-	return retVal;
-}
-
-
 QByteArrayList ReadGroupIds(const QVariant& value)
 {
 	QByteArrayList retVal;
@@ -124,7 +108,7 @@ bool CContractGroupMembersComp::ListMembers(const imtauth::ContractGroupMemberLi
 										rows,
 										condition,
 										authsql::Portion(request.offset, request.count, IsPostgres()),
-										Table(*m_acceptancesTableNameAttrPtr),
+										authsql::Table(*m_acceptancesTableNameAttrPtr),
 										authsql::Literal(request.scope.contractId)),
 				page.entries);
 }
@@ -146,7 +130,7 @@ bool CContractGroupMembersComp::GetMembers(const imtauth::ContractGroupMemberSco
 bool CContractGroupMembersComp::FilterMembers(const imtauth::ContractGroupMemberScope& scope, const QByteArrayList& userIds, QByteArrayList& memberIds) const
 {
 	// The result may be the list asked about
-	const QByteArrayList askedIds = UniqueIds(userIds);
+	const QByteArrayList askedIds = authsql::UniqueIds(userIds);
 	memberIds.clear();
 	if (!m_databaseEngineCompPtr.IsValid()){
 		return false;
@@ -256,10 +240,10 @@ QString CContractGroupMembersComp::CreateMemberRows(const imtauth::ContractGroup
 							authsql::UserName(QStringLiteral("u"), isPostgres),
 							groupsText,
 							authsql::UserNameKey(QStringLiteral("u"), isPostgres),
-							Table(*m_usersTableNameAttrPtr),
-							Table(*m_membershipsTableNameAttrPtr),
+							authsql::Table(*m_usersTableNameAttrPtr),
+							authsql::Table(*m_membershipsTableNameAttrPtr),
 							authsql::Literal(scope.tenantId),
-							Table(*m_acceptancesTableNameAttrPtr),
+							authsql::Table(*m_acceptancesTableNameAttrPtr),
 							authsql::Literal(scope.contractId),
 							groupCondition,
 							userCondition);
@@ -315,12 +299,6 @@ bool CContractGroupMembersComp::SelectIds(const QString& query, QByteArrayList& 
 	}
 
 	return true;
-}
-
-
-QString CContractGroupMembersComp::Table(const QByteArray& tableName) const
-{
-	return authsql::Table(tableName);
 }
 
 

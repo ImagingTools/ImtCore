@@ -5,8 +5,6 @@
 // Qt includes
 #include <QtCore/QHash>
 #include <QtCore/QSet>
-#include <QtCore/QTimeZone>
-#include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 #include <QtSql/QSqlRecord>
@@ -34,56 +32,6 @@ constexpr int s_analyzedAddedCount = 1000;
 
 /// Candidates up to which a portion sorts them alone instead of walking the index of the names of all users
 constexpr int s_sortedCandidateCount = 2000;
-
-
-bool IsUuid(const QByteArray& id)
-{
-	return !QUuid::fromString(QString::fromUtf8(id)).isNull();
-}
-
-
-QDateTime ReadTime(const QVariant& value)
-{
-	if (value.isNull()){
-		return QDateTime();
-	}
-
-	// PostgreSQL gives a time without a zone, SQLite the text it was written as: both are UTC
-	QDateTime retVal = (value.metaType().id() == QMetaType::QDateTime)
-				? value.toDateTime()
-				: QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-	if (!retVal.isValid()){
-		retVal = QDateTime::fromString(value.toString(), Qt::ISODate);
-	}
-
-	if (retVal.isValid() && retVal.timeSpec() == Qt::LocalTime){
-		retVal.setTimeZone(QTimeZone::UTC);
-	}
-
-	return retVal;
-}
-
-
-QString IdList(const QByteArrayList& ids)
-{
-	return imtdb::SqlValueList(ids);
-}
-
-
-/// The IDs once each, in their order: a list can have tens of thousands of them
-QByteArrayList UniqueIds(const QByteArrayList& ids)
-{
-	QByteArrayList retVal;
-	QSet<QByteArray> seen;
-	for (const QByteArray& id : ids){
-		if (!id.isEmpty() && !seen.contains(id)){
-			seen.insert(id);
-			retVal.append(id);
-		}
-	}
-
-	return retVal;
-}
 
 
 QList<QByteArrayList> SplitIds(const QByteArrayList& ids)
@@ -141,9 +89,9 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 		return false;
 	}
 
-	const QString audience = Table(*m_audienceTableNameAttrPtr);
+	const QString audience = authsql::Table(*m_audienceTableNameAttrPtr);
 	const QString contract = imtdb::SqlLiteral(QString::fromUtf8(request.contractId));
-	const QString now = TimeLiteral(QDateTime::currentDateTimeUtc());
+	const QString now = authsql::TimeLiteral(QDateTime::currentDateTimeUtc());
 	const QString addedBy = imtdb::SqlLiteral(QString::fromUtf8(request.addedByUserId));
 	const QString source = QString::number(int(request.source));
 	const QString acceptance = AcceptanceLiteral(request.acceptanceRequired);
@@ -157,13 +105,13 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 
 	if (request.source == imtauth::ContractAudienceEntry::S_CREATED_USERS){
 		// Every user the organization created, in one statement however many there are
-		const QString createdUserId = AsUserId(QStringLiteral(R"(cb."EntityId")"));
+		const QString createdUserId = authsql::AsUuid(QStringLiteral(R"(cb."EntityId")"), IsPostgres());
 		const QString createdUsers = QStringLiteral(
 					R"(FROM %1 cb JOIN %2 u ON u."DocumentId" = %3 AND u."State" = 'Active' )"
 					R"(WHERE cb."TenantId" = %4 AND cb."EntityType" = %5 )")
 					.arg(
-								Table(*m_bindingsTableNameAttrPtr),
-								Table(*m_usersTableNameAttrPtr),
+								authsql::Table(*m_bindingsTableNameAttrPtr),
+								authsql::Table(*m_usersTableNameAttrPtr),
 								createdUserId,
 								imtdb::SqlLiteral(QString::fromUtf8(request.tenantId)),
 								imtdb::SqlLiteral(QString::fromUtf8(*m_creatorBindingEntityTypeAttrPtr)));
@@ -229,10 +177,10 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 			}
 		}
 
-		requestedIds = UniqueIds(requestedIds);
+		requestedIds = authsql::UniqueIds(requestedIds);
 	}
 	else{
-		requestedIds = UniqueIds(request.userIds);
+		requestedIds = authsql::UniqueIds(request.userIds);
 	}
 
 	if (requestedIds.isEmpty()){
@@ -248,7 +196,7 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 		QSet<QByteArray> listedIds;
 		const bool isRead = SelectEligible(request.tenantId, portion, eligibleIds)
 					&& SelectIds(QStringLiteral(R"(SELECT "UserId" FROM %1 WHERE "ContractId" = %2 AND "RemovedAt" IS NULL AND "UserId" IN (%3))")
-										.arg(audience, contract, IdList(portion)), listedIds);
+										.arg(audience, contract, imtdb::SqlValueList(portion)), listedIds);
 		if (!isRead){
 			m_databaseEngineCompPtr->CancelTransaction();
 
@@ -317,14 +265,14 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 		return false;
 	}
 
-	const QByteArrayList ids = UniqueIds(userIds);
+	const QByteArrayList ids = authsql::UniqueIds(userIds);
 	if (ids.isEmpty()){
 		return true;
 	}
 
-	const QString audience = Table(*m_audienceTableNameAttrPtr);
+	const QString audience = authsql::Table(*m_audienceTableNameAttrPtr);
 	const QString contract = imtdb::SqlLiteral(QString::fromUtf8(contractId));
-	const QString now = TimeLiteral(QDateTime::currentDateTimeUtc());
+	const QString now = authsql::TimeLiteral(QDateTime::currentDateTimeUtc());
 
 	QMutexLocker locker(&m_changeMutex);
 
@@ -335,7 +283,7 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 	for (const QByteArrayList& portion : SplitIds(ids)){
 		QSet<QByteArray> listedIds;
 		if (!SelectIds(QStringLiteral(R"(SELECT "UserId" FROM %1 WHERE "ContractId" = %2 AND "RemovedAt" IS NULL AND "UserId" IN (%3))")
-										.arg(audience, contract, IdList(portion)), listedIds)){
+										.arg(audience, contract, imtdb::SqlValueList(portion)), listedIds)){
 			m_databaseEngineCompPtr->CancelTransaction();
 
 			return false;
@@ -348,7 +296,7 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 		// The row stays as the history of the list
 		const QByteArrayList removedIds(listedIds.begin(), listedIds.end());
 		if (!Exec(QStringLiteral(R"(UPDATE %1 SET "RemovedAt" = %2 WHERE "ContractId" = %3 AND "RemovedAt" IS NULL AND "UserId" IN (%4))")
-							.arg(audience, now, contract, IdList(removedIds)))){
+							.arg(audience, now, contract, imtdb::SqlValueList(removedIds)))){
 			m_databaseEngineCompPtr->CancelTransaction();
 
 			return false;
@@ -395,7 +343,7 @@ bool CContractAudienceComp::ListAudience(const imtauth::ContractAudienceListRequ
 	}
 
 	// From the users along the index of their names, each looked up by the key of the list
-	const QString userId = AsText(QStringLiteral(R"(u."DocumentId")"));
+	const QString userId = authsql::AsText(QStringLiteral(R"(u."DocumentId")"), IsPostgres());
 	const QString rows = QStringLiteral(
 				R"(SELECT %1 AS "UserId", %2 AS "UserName", a."Source" AS "Source", a."AddedAt" AS "AddedAt", )"
 				R"(a."AddedByUserId" AS "AddedByUserId", a."AcceptanceRequired" AS "AcceptanceRequired", )"
@@ -408,10 +356,10 @@ bool CContractAudienceComp::ListAudience(const imtauth::ContractAudienceListRequ
 							userId,
 							authsql::UserName(QStringLiteral("u"), IsPostgres()),
 							authsql::UserNameKey(QStringLiteral("u"), IsPostgres()),
-							Table(*m_usersTableNameAttrPtr),
-							Table(*m_audienceTableNameAttrPtr),
+							authsql::Table(*m_usersTableNameAttrPtr),
+							authsql::Table(*m_audienceTableNameAttrPtr),
 							imtdb::SqlLiteral(QString::fromUtf8(request.contractId)),
-							Table(*m_acceptancesTableNameAttrPtr));
+							authsql::Table(*m_acceptancesTableNameAttrPtr));
 
 	QStringList conditions;
 	const QString text = request.text.trimmed();
@@ -463,8 +411,8 @@ bool CContractAudienceComp::ListAudience(const imtauth::ContractAudienceListRequ
 										comment,
 										rows,
 										condition,
-										Portion(request.offset, request.count),
-										Table(*m_acceptancesTableNameAttrPtr),
+										authsql::Portion(request.offset, request.count, IsPostgres()),
+										authsql::Table(*m_acceptancesTableNameAttrPtr),
 										imtdb::SqlLiteral(QString::fromUtf8(request.contractId))).toUtf8(),
 				&sqlError,
 				true);
@@ -481,12 +429,12 @@ bool CContractAudienceComp::ListAudience(const imtauth::ContractAudienceListRequ
 		entry.userId = imtdb::VariantToByteArray(record.value(QStringLiteral("UserId")));
 		entry.userName = record.value(QStringLiteral("UserName")).toString();
 		entry.source = imtauth::ContractAudienceEntry::Source(qBound(0, record.value(QStringLiteral("Source")).toInt(), int(imtauth::ContractAudienceEntry::S_USER_REQUEST)));
-		entry.addedAt = ReadTime(record.value(QStringLiteral("AddedAt")));
+		entry.addedAt = authsql::ReadTime(record.value(QStringLiteral("AddedAt")));
 		entry.addedByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("AddedByUserId")));
 		const QVariant acceptance = record.value(QStringLiteral("AcceptanceRequired"));
 		entry.acceptanceRequired = acceptance.isNull() ? -1 : (acceptance.toInt() != 0 ? 1 : 0);
 		entry.answer = imtauth::ContractAudienceEntry::Answer(qBound(0, record.value(QStringLiteral("Answer")).toInt(), int(imtauth::ContractAudienceEntry::A_DECLINED)));
-		entry.answeredAt = ReadTime(record.value(QStringLiteral("AnsweredAt")));
+		entry.answeredAt = authsql::ReadTime(record.value(QStringLiteral("AnsweredAt")));
 		entry.comment = record.value(QStringLiteral("Comment")).toString();
 		page.entries.append(entry);
 	}
@@ -503,7 +451,7 @@ bool CContractAudienceComp::ListCandidates(const imtauth::ContractAudienceCandid
 	}
 
 	// From the users along the index of their names; the lists of the organization and the users already added are hashed once each
-	const QString userId = AsText(QStringLiteral(R"(u."DocumentId")"));
+	const QString userId = authsql::AsText(QStringLiteral(R"(u."DocumentId")"), IsPostgres());
 	QString memberJoin;
 	const QString isMember = CreateMemberCondition(request.tenantId, memberJoin);
 	QString rows = QStringLiteral(
@@ -518,13 +466,13 @@ bool CContractAudienceComp::ListCandidates(const imtauth::ContractAudienceCandid
 							authsql::UserName(QStringLiteral("u"), IsPostgres()),
 							isMember,
 							authsql::UserNameKey(QStringLiteral("u"), IsPostgres()),
-							Table(*m_usersTableNameAttrPtr),
-							Table(*m_bindingsTableNameAttrPtr),
+							authsql::Table(*m_usersTableNameAttrPtr),
+							authsql::Table(*m_bindingsTableNameAttrPtr),
 							imtdb::SqlLiteral(QString::fromUtf8(request.tenantId)),
 							imtdb::SqlLiteral(QString::fromUtf8(*m_creatorBindingEntityTypeAttrPtr)),
-							Table(*m_connectionsTableNameAttrPtr))
+							authsql::Table(*m_connectionsTableNameAttrPtr))
 				.arg(
-							Table(*m_audienceTableNameAttrPtr),
+							authsql::Table(*m_audienceTableNameAttrPtr),
 							imtdb::SqlLiteral(QString::fromUtf8(request.contractId)),
 							memberJoin);
 
@@ -554,7 +502,7 @@ bool CContractAudienceComp::ListCandidates(const imtauth::ContractAudienceCandid
 				? QStringLiteral(R"(WITH "CandidateRows" AS MATERIALIZED (%1) SELECT * FROM "CandidateRows" WHERE %2)").arg(rows, condition)
 				: QStringLiteral(R"(SELECT * FROM (%1) "CandidateRows" WHERE %2)").arg(rows, condition);
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
-				(portion + QStringLiteral(R"( ORDER BY "SortKey", "UserId")") + Portion(request.offset, request.count)).toUtf8(),
+				(portion + QStringLiteral(R"( ORDER BY "SortKey", "UserId")") + authsql::Portion(request.offset, request.count, IsPostgres())).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -585,7 +533,7 @@ bool CContractAudienceComp::GetUserAudiences(const QByteArray& userId, imtauth::
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "ContractId", "AcceptanceRequired" FROM %1 WHERE "UserId" = %2 AND "RemovedAt" IS NULL ORDER BY "ContractId")")
-							.arg(Table(*m_audienceTableNameAttrPtr), imtdb::SqlLiteral(QString::fromUtf8(userId))).toUtf8(),
+							.arg(authsql::Table(*m_audienceTableNameAttrPtr), imtdb::SqlLiteral(QString::fromUtf8(userId))).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -617,7 +565,7 @@ bool CContractAudienceComp::FindEntry(const QByteArray& contractId, const QByteA
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "AcceptanceRequired" FROM %1 WHERE "ContractId" = %2 AND "UserId" = %3 AND "RemovedAt" IS NULL)")
 							.arg(
-										Table(*m_audienceTableNameAttrPtr),
+										authsql::Table(*m_audienceTableNameAttrPtr),
 										imtdb::SqlLiteral(QString::fromUtf8(contractId)),
 										imtdb::SqlLiteral(QString::fromUtf8(userId))).toUtf8(),
 				&sqlError,
@@ -640,7 +588,7 @@ bool CContractAudienceComp::FindEntry(const QByteArray& contractId, const QByteA
 bool CContractAudienceComp::FilterAudience(const QByteArray& contractId, const QByteArrayList& userIds, QByteArrayList& audienceUserIds) const
 {
 	// The result may be the list asked about
-	const QByteArrayList askedIds = UniqueIds(userIds);
+	const QByteArrayList askedIds = authsql::UniqueIds(userIds);
 	audienceUserIds.clear();
 	if (contractId.isEmpty() || !EnsureTable()){
 		return false;
@@ -649,7 +597,7 @@ bool CContractAudienceComp::FilterAudience(const QByteArray& contractId, const Q
 	for (const QByteArrayList& portion : SplitIds(askedIds)){
 		QSet<QByteArray> listedIds;
 		if (!SelectIds(QStringLiteral(R"(SELECT "UserId" FROM %1 WHERE "ContractId" = %2 AND "RemovedAt" IS NULL AND "UserId" IN (%3))")
-										.arg(Table(*m_audienceTableNameAttrPtr), imtdb::SqlLiteral(QString::fromUtf8(contractId)), IdList(portion)), listedIds)){
+										.arg(authsql::Table(*m_audienceTableNameAttrPtr), imtdb::SqlLiteral(QString::fromUtf8(contractId)), imtdb::SqlValueList(portion)), listedIds)){
 			audienceUserIds.clear();
 
 			return false;
@@ -691,12 +639,12 @@ bool CContractAudienceComp::GetUnansweredUserIds(
 							R"(AND NOT EXISTS (SELECT 1 FROM %6 acc WHERE acc."Id" = a."ContractId" || '.' || a."UserId") )"
 							R"(ORDER BY a."UserId" LIMIT %7)")
 							.arg(
-										Table(*m_audienceTableNameAttrPtr),
-										Table(*m_usersTableNameAttrPtr),
-										AsUserId(QStringLiteral(R"(a."UserId")")),
+										authsql::Table(*m_audienceTableNameAttrPtr),
+										authsql::Table(*m_usersTableNameAttrPtr),
+										authsql::AsUuid(QStringLiteral(R"(a."UserId")"), IsPostgres()),
 										imtdb::SqlLiteral(QString::fromUtf8(contractId)),
 										imtdb::SqlLiteral(QString::fromUtf8(afterId)),
-										Table(*m_acceptancesTableNameAttrPtr),
+										authsql::Table(*m_acceptancesTableNameAttrPtr),
 										QString::number(count),
 										QString::number(isAcceptanceRequired ? 1 : 0),
 										isAsked ? QStringLiteral("<>") : QStringLiteral("=")).toUtf8(),
@@ -723,7 +671,7 @@ bool CContractAudienceComp::FilterBoundAudience(
 			QByteArrayList& boundUserIds) const
 {
 	// The result may be the list asked about
-	const QByteArrayList askedIds = UniqueIds(userIds);
+	const QByteArrayList askedIds = authsql::UniqueIds(userIds);
 	boundUserIds.clear();
 	if (contractId.isEmpty() || !EnsureTable()){
 		return false;
@@ -738,10 +686,10 @@ bool CContractAudienceComp::FilterBoundAudience(
 					R"(WHERE a."ContractId" = %3 AND a."RemovedAt" IS NULL AND a."UserId" IN (%4) )"
 					R"(AND (acc."IsAccepted" = 1 OR (COALESCE(a."AcceptanceRequired", %5) = 0 AND acc."Id" IS NULL)))")
 					.arg(
-								Table(*m_audienceTableNameAttrPtr),
-								Table(*m_acceptancesTableNameAttrPtr),
+								authsql::Table(*m_audienceTableNameAttrPtr),
+								authsql::Table(*m_acceptancesTableNameAttrPtr),
 								contract,
-								IdList(portion),
+								imtdb::SqlValueList(portion),
 								QString::number(isAcceptanceRequired ? 1 : 0));
 		if (!SelectIds(query, boundIds)){
 			boundUserIds.clear();
@@ -767,7 +715,7 @@ bool CContractAudienceComp::GetAudienceRevisions(const QByteArrayList& contractI
 		return false;
 	}
 
-	const QByteArrayList ids = UniqueIds(contractIds);
+	const QByteArrayList ids = authsql::UniqueIds(contractIds);
 	for (const QByteArray& contractId : ids){
 		revisions.insert(contractId, 0);
 	}
@@ -776,7 +724,7 @@ bool CContractAudienceComp::GetAudienceRevisions(const QByteArrayList& contractI
 		QSqlError sqlError;
 		QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 					QStringLiteral(R"(SELECT "ContractId", "Revision" FROM %1 WHERE "ContractId" IN (%2))")
-								.arg(Table(*m_revisionsTableNameAttrPtr), IdList(portion)).toUtf8(),
+								.arg(authsql::Table(*m_revisionsTableNameAttrPtr), imtdb::SqlValueList(portion)).toUtf8(),
 					&sqlError,
 					true);
 		if (sqlError.type() != QSqlError::NoError){
@@ -809,7 +757,7 @@ bool CContractAudienceComp::TouchAudience(const QByteArray& contractId)
 
 QString CContractAudienceComp::CreateRevisionStatement(const QByteArray& contractId) const
 {
-	const QString revisions = Table(*m_revisionsTableNameAttrPtr);
+	const QString revisions = authsql::Table(*m_revisionsTableNameAttrPtr);
 
 	return QStringLiteral(R"(INSERT INTO %1 ("ContractId", "Revision") VALUES (%2, 1) ON CONFLICT ("ContractId") DO UPDATE SET "Revision" = %1."Revision" + 1)")
 				.arg(revisions, imtdb::SqlLiteral(QString::fromUtf8(contractId)));
@@ -855,8 +803,8 @@ bool CContractAudienceComp::SelectEligible(const QByteArray& tenantId, const QBy
 				R"(SELECT %3 FROM (%1) e JOIN %2 u ON u."DocumentId" = e."UserId" AND u."State" = 'Active')")
 				.arg(
 							CreateEligibleQuery(tenantId, &userIds),
-							Table(*m_usersTableNameAttrPtr),
-							AsText(QStringLiteral(R"(e."UserId")"))),
+							authsql::Table(*m_usersTableNameAttrPtr),
+							authsql::AsText(QStringLiteral(R"(e."UserId")"), IsPostgres())),
 				eligibleIds);
 }
 
@@ -895,7 +843,7 @@ bool CContractAudienceComp::ResolveIdentifiers(const QStringList& identifiers, Q
 			QSqlError sqlError;
 			QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 						QStringLiteral(R"(SELECT %1, "%2" FROM %3 WHERE "State" = 'Active' AND "%2" IN (%4))")
-									.arg(AsText(QStringLiteral(R"("DocumentId")")), keyColumn, Table(*m_usersTableNameAttrPtr), IdList(portion)).toUtf8(),
+									.arg(authsql::AsText(QStringLiteral(R"("DocumentId")"), IsPostgres()), keyColumn, authsql::Table(*m_usersTableNameAttrPtr), imtdb::SqlValueList(portion)).toUtf8(),
 						&sqlError,
 						true);
 			if (sqlError.type() != QSqlError::NoError){
@@ -935,7 +883,7 @@ QString CContractAudienceComp::CreateEligibleQuery(const QByteArray& tenantId, c
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(tenantId));
 
 	// The chosen users are found by the stored ID in each table, along its index
-	const QString ids = (userIdsPtr == nullptr) ? QString() : (userIdsPtr->isEmpty() ? QStringLiteral("NULL") : IdList(*userIdsPtr));
+	const QString ids = (userIdsPtr == nullptr) ? QString() : (userIdsPtr->isEmpty() ? QStringLiteral("NULL") : imtdb::SqlValueList(*userIdsPtr));
 	auto chosen = [&ids](const QString& column) -> QString {
 		return ids.isEmpty() ? QString() : QStringLiteral(" AND %1 IN (%2)").arg(column, ids);
 	};
@@ -945,12 +893,12 @@ QString CContractAudienceComp::CreateEligibleQuery(const QByteArray& tenantId, c
 	if (userIdsPtr != nullptr && IsPostgres()){
 		QByteArrayList uuids;
 		for (const QByteArray& userId : *userIdsPtr){
-			if (IsUuid(userId)){
+			if (authsql::IsUuid(userId)){
 				uuids.append(userId);
 			}
 		}
 
-		memberIds = uuids.isEmpty() ? QStringLiteral("NULL") : IdList(uuids);
+		memberIds = uuids.isEmpty() ? QStringLiteral("NULL") : imtdb::SqlValueList(uuids);
 	}
 
 	// The users the organization created and the ones connected to it, by the key of the users: the members need no cast then
@@ -958,17 +906,17 @@ QString CContractAudienceComp::CreateEligibleQuery(const QByteArray& tenantId, c
 				R"(SELECT %5 AS "UserId", 0 AS "IsMember" FROM %1 cb WHERE cb."TenantId" = %2 AND cb."EntityType" = %3%7)"
 				R"( UNION ALL SELECT %6, 0 FROM %4 uc WHERE uc."TenantId" = %2%8)")
 				.arg(
-							Table(*m_bindingsTableNameAttrPtr),
+							authsql::Table(*m_bindingsTableNameAttrPtr),
 							tenant,
 							imtdb::SqlLiteral(QString::fromUtf8(*m_creatorBindingEntityTypeAttrPtr)),
-							Table(*m_connectionsTableNameAttrPtr),
-							AsUserId(QStringLiteral(R"(cb."EntityId")")),
-							AsUserId(QStringLiteral(R"(uc."UserId")")),
+							authsql::Table(*m_connectionsTableNameAttrPtr),
+							authsql::AsUuid(QStringLiteral(R"(cb."EntityId")"), IsPostgres()),
+							authsql::AsUuid(QStringLiteral(R"(uc."UserId")"), IsPostgres()),
 							chosen(QStringLiteral(R"(cb."EntityId")")),
 							chosen(QStringLiteral(R"(uc."UserId")")));
 
 	// The IDs of the organizations are UUIDs in PostgreSQL: another one has no members there
-	if (IsPostgres() && !IsUuid(tenantId)){
+	if (IsPostgres() && !authsql::IsUuid(tenantId)){
 		return retVal;
 	}
 
@@ -977,13 +925,13 @@ QString CContractAudienceComp::CreateEligibleQuery(const QByteArray& tenantId, c
 				R"( UNION ALL SELECT m."UserId", 1 FROM %1 m WHERE m."TenantId" = %2 AND m."IsActive" = TRUE%6)"
 				R"( UNION ALL SELECT %3, 1 FROM %4 t WHERE t."Id" = %2 AND t."OwnerId" IS NOT NULL AND %5 <> ''%7)")
 				.arg(
-							Table(*m_membershipsTableNameAttrPtr),
+							authsql::Table(*m_membershipsTableNameAttrPtr),
 							tenant,
-							AsUserId(AsText(QStringLiteral(R"(t."OwnerId")"))),
-							Table(*m_tenantsTableNameAttrPtr),
-							AsText(QStringLiteral(R"(t."OwnerId")")),
+							authsql::AsUuid(authsql::AsText(QStringLiteral(R"(t."OwnerId")"), IsPostgres()), IsPostgres()),
+							authsql::Table(*m_tenantsTableNameAttrPtr),
+							authsql::AsText(QStringLiteral(R"(t."OwnerId")"), IsPostgres()),
 							(userIdsPtr != nullptr) ? QStringLiteral(R"( AND m."UserId" IN (%1))").arg(memberIds) : QString(),
-							chosen(AsText(QStringLiteral(R"(t."OwnerId")"))));
+							chosen(authsql::AsText(QStringLiteral(R"(t."OwnerId")"), IsPostgres())));
 
 	return retVal;
 }
@@ -993,20 +941,20 @@ QString CContractAudienceComp::CreateMemberCondition(const QByteArray& tenantId,
 {
 	// The IDs of the organizations are UUIDs in PostgreSQL: another one has no members there
 	memberJoin.clear();
-	if (IsPostgres() && !IsUuid(tenantId)){
+	if (IsPostgres() && !authsql::IsUuid(tenantId)){
 		return QStringLiteral("1 = 0");
 	}
 
 	// Its active members, joined once, and its owner, who is a member even without a membership
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(tenantId));
 	memberJoin = QStringLiteral(R"( LEFT JOIN %1 m ON m."TenantId" = %2 AND m."IsActive" = TRUE AND m."UserId" = u."DocumentId")")
-				.arg(Table(*m_membershipsTableNameAttrPtr), tenant);
+				.arg(authsql::Table(*m_membershipsTableNameAttrPtr), tenant);
 
 	return QStringLiteral(R"((m."UserId" IS NOT NULL OR %1 IN (SELECT %2 FROM %3 t WHERE t."Id" = %4 AND t."OwnerId" IS NOT NULL)))")
 				.arg(
-							AsText(QStringLiteral(R"(u."DocumentId")")),
-							AsText(QStringLiteral(R"(t."OwnerId")")),
-							Table(*m_tenantsTableNameAttrPtr),
+							authsql::AsText(QStringLiteral(R"(u."DocumentId")"), IsPostgres()),
+							authsql::AsText(QStringLiteral(R"(t."OwnerId")"), IsPostgres()),
+							authsql::Table(*m_tenantsTableNameAttrPtr),
 							tenant);
 }
 
@@ -1051,55 +999,9 @@ bool CContractAudienceComp::Exec(const QString& statement, int* affectedRowsPtr)
 
 void CContractAudienceComp::RefreshStatistics(int addedCount) const
 {
-	if (addedCount >= s_analyzedAddedCount && !Exec(QStringLiteral("ANALYZE ") + Table(*m_audienceTableNameAttrPtr))){
+	if (addedCount >= s_analyzedAddedCount && !Exec(QStringLiteral("ANALYZE ") + authsql::Table(*m_audienceTableNameAttrPtr))){
 		SendWarningMessage(0, QStringLiteral("The statistics of the lists of the contracts could not be read again"), "Contract audience");
 	}
-}
-
-
-QString CContractAudienceComp::Table(const QByteArray& tableName) const
-{
-	return QStringLiteral(R"("%1")").arg(QString::fromUtf8(tableName));
-}
-
-
-QString CContractAudienceComp::AsText(const QString& column) const
-{
-	// The IDs are UUIDs in PostgreSQL and text in SQLite
-	return IsPostgres() ? column + QStringLiteral("::text") : column;
-}
-
-
-QString CContractAudienceComp::AsUserId(const QString& textColumn) const
-{
-	// A cast of a text that is no UUID would fail the whole query
-	if (!IsPostgres()){
-		return textColumn;
-	}
-
-	return QStringLiteral(R"((CASE WHEN %1 ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN CAST(%1 AS uuid) END))").arg(textColumn);
-}
-
-
-QString CContractAudienceComp::TimeLiteral(const QDateTime& time) const
-{
-	return imtdb::SqlLiteral(time.toUTC().toString(Qt::ISODateWithMs));
-}
-
-
-QString CContractAudienceComp::Portion(int offset, int count) const
-{
-	offset = qMax(0, offset);
-	if (count > 0){
-		return QStringLiteral(" LIMIT %1 OFFSET %2").arg(count).arg(offset);
-	}
-
-	if (offset > 0){
-		// SQLite takes no OFFSET without a LIMIT
-		return IsPostgres() ? QStringLiteral(" OFFSET %1").arg(offset) : QStringLiteral(" LIMIT -1 OFFSET %1").arg(offset);
-	}
-
-	return QString();
 }
 
 
