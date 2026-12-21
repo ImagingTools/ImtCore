@@ -1628,9 +1628,11 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateSystemDocumentsFilterQuery(c
 
 	EnsureTenantBindingTableExists();
 
-	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 systemBindings WHERE systemBindings."EntityType" = '%2' AND systemBindings."EntityId" = %3 AND systemBindings."TenantType" = %4))")
+	// The tenant ID leads the unique key of the bindings, so each document is one lookup in it, also where no other index is
+	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 systemBindings WHERE systemBindings."TenantId" = '%2' AND systemBindings."EntityType" = '%3' AND systemBindings."EntityId" = %4 AND systemBindings."TenantType" = %5))")
 				.arg(
 							CreateTenantBindingTableName(),
+							QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
 							SqlEncode(GetTableName()),
 							GetDocumentIdTextExpression(),
 							QString::number(static_cast<int>(imtbase::TT_SYSTEM)));
