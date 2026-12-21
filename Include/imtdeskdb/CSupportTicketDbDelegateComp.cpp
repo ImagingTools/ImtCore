@@ -458,6 +458,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 	QString combinedQuery;
 
 	// INSERT into Tickets table (without EntityReferences column — now in junction table)
+	// User text is appended, not passed to QString::arg(): a following arg() would replace a "%N" typed in it
 	combinedQuery += QString(
 		"INSERT INTO \"Tickets\" "
 		"(\"Id\", \"Title\", \"Description\", \"TicketType\", \"Status\", \"StateReason\", \"Priority\", "
