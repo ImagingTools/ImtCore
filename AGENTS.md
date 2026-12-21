@@ -54,19 +54,70 @@ These rules apply across the organization unless a repository-specific `AGENTS.m
 - State assumptions clearly when requirements are ambiguous.
 - Ask for clarification instead of guessing when needed.
 - Summarize what changed, why it changed, and how it was verified.
-## 9. QML 
-Правила написания QML
-При изменении QML-кода обязательно соблюдай следующие ограничения:
- 
-весь QML пиши по аналогии с уже существующими QML-файлами в репозитории;
-не использовать QML Quick Controls, только собственные controls проекта;
-не использовать конструкции вида prop: { ... };
-допускаются только максимально простые конструкции, максимум тернарные операторы;
-обращения к свойствам, сигналам и функциям других типов — строго через id;
-не использовать сложный синтаксис и сложные QML-конструкции;
-максимально упрощать код и сохранять стиль существующих экранов.
 
-## 9. Preferred output from the agent
+## 9. UI and UX design principles
+
+### Start with the user's task
+
+- Identify the user's goal, starting point, decisions, and observable signs of success. Review existing workflows, components, and constraints before proposing changes. Preserve familiar interactions where they help users complete the task.
+- Keep the current context visible. Users should know where they are, what they are working on, and what their actions will affect.
+- Group related information in the order users need it. Separate tasks with different goals, scopes, or consequences. Reveal details as needed, but show anything that could influence a decision before the user commits.
+- Use consistent names and placement. Distinguish similar items by the information users need to choose between them. Keep navigation as shallow as the task allows and provide a clear way back.
+
+### Establish a visual hierarchy
+
+- Use alignment, spacing, and typography to convey structure. Leave more space between groups than within each group.
+- Emphasize the primary action for the current task. Keep secondary actions discoverable without giving them equal visual weight.
+- Use a neutral base and a limited set of accents with consistent meanings. Pair meaningful color cues with text or shape. Use borders, backgrounds, and shadows only when they clarify grouping, depth, or state.
+- Match information density to the task. Preserve readability, easy comparison, and adequate interaction targets.
+- Make selection, hover, keyboard focus, and disabled states distinguishable, including when several states apply at once.
+
+### Use the shared design system
+
+- Derive all colors and dimensions from `Style` across all components and interaction states. Choose properties by their intended purpose. Equal values in one theme do not make properties interchangeable.
+- Bind directly to the active theme so open views respond to theme changes. Calculate adaptive dimensions from available space, measured content, and `Style` properties.
+- Verify property names and meanings in the source. If a necessary property is missing, propose an addition to the shared style system. Avoid hard-coded local substitutes.
+- Reuse shared components and established interactions. Check the impact on other consumers before changing a shared component.
+
+### Make actions and outcomes clear
+
+- Label actions in the user's language so the outcome is predictable. Keep routine, reversible actions quick. Explain the scope, consequences, and reversibility of high-impact actions before execution.
+- Distinguish pending edits from operations that take effect immediately. Show what has already changed and what the user can still undo. Give users a chance to resolve unsaved changes before leaving.
+- Respect actual permissions and constraints. When an expected action is temporarily unavailable, explain why and how it can become available.
+- Show progress and prevent accidental duplicate requests. Report success only after confirmation. On failure, explain what happened, what was retained, and how to continue. Preserve user input whenever permitted.
+
+### Keep data and context understandable
+
+- Arrange data for recognition and comparison. Keep the relationship between each value and the item it describes clear.
+- Show active filters and the scope of each operation. Distinguish selected items, matching results, and the complete data set.
+- Show totals only when supported by reliable data. Flag incomplete or stale information when it could affect a decision.
+- Distinguish loading, empty data, no matches, restricted access, and failure. Offer an appropriate next step for each state.
+- Explain dependencies before validation. Place actionable errors near their cause when the user can correct them.
+- Restore the user's working context on return if it remains valid and accessible. Prevent stale results from appearing after a context change.
+
+### Adapt to available space and input methods
+
+- Measure available space and actual content. Account for scaling, localization, and changes in data volume.
+- Prioritize content and actions before space becomes limited. Condense secondary details first. Keep hidden options reachable and signal their presence.
+- Keep the order of elements stable. Avoid layout shifts during small size changes and data updates. Preserve access to full text and meaningful distinctions when shortening labels.
+- Provide accessible names, logical focus order, and keyboard access. Restore focus to a meaningful location after navigation.
+
+### Verify the design
+
+- Walk through the primary task using only the keyboard. Check that the context, next action, consequences, and outcome are clear and that users can return without losing work.
+- Check readability, contrast, focus, and state distinctions across supported themes and input methods. Verify that color alone is never required to understand a state.
+- Check layouts across supported sizes, languages, and data volumes. Verify recovery from delays, failures, permission changes, and interruptions.
+- Report the rationale for design decisions, what you verified in the target environment, and any remaining assumptions or limitations.
+
+## 10. QML implementation rules
+
+- Follow the structure, conventions, and visual style of existing QML files and screens in this repository.
+- Use only the project's own controls. Do not use Qt Quick Controls.
+- Keep property bindings simple. Do not use block bindings of the form `prop: { ... }`. Use at most a simple ternary expression for conditional bindings.
+- Always reference another object's properties, signals, and functions through its explicit `id`.
+- Avoid complex syntax and advanced QML constructs. Keep the implementation as simple as possible.
+
+## 11. Preferred output from the agent
 
 When completing a task, the agent should provide:
 
@@ -75,7 +126,7 @@ When completing a task, the agent should provide:
 - Tests run or why tests were not run
 - Any remaining risks or follow-up work
 
-## 10. Compositions (`.acc` and `.accl`)
+## 12. Compositions (`.acc` and `.accl`)
 
 - Servers and applications are assembled from components in `.acc` composites, not in code. Prefer a configurable component over a subclass of one-line overrides.
 - Attributes, references and factories set in an `.acc` follow the declaration in the component header (the `I_ATTR`, `I_TEXTATTR`, `I_REF`, `I_FACT` macros), not the C++ type behind it. This applies to the `Type` of an attribute and to its multiplicity and interface. Check the component header, or a composition that already uses the same component, before writing an entry.
