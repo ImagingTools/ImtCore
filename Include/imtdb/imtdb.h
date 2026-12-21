@@ -7,6 +7,8 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtCore/QVariant>
+#include <QtSql/QSqlRecord>
 
 // ImtCore includes
 #include <imtbase/ITimeFilterParam.h>
@@ -174,6 +176,12 @@ QString QuoteIdentifier(const QString& identifier);
 
 
 /**
+ * \brief QuoteIdentifier() of a name given as UTF-8, e.g. a table name attribute.
+ */
+QString QuoteIdentifier(const QByteArray& identifier);
+
+
+/**
  * \brief Safely converts a QVariant to QByteArray, handling QUuid without braces.
  *
  * In Qt 6.11+, database drivers may return UUID columns as QUuid values. When
@@ -222,6 +230,18 @@ QString SqlValue(const QString& value, bool useDefaultIfEmpty = false);
  * Unlike SqlValue(), an empty value gives '' and not NULL, so it suits IDs in conditions: SqlLiteral("b'c") is "'b''c'".
  */
 QString SqlLiteral(const QString& value);
+
+
+/**
+ * \brief SqlLiteral() of a value given as UTF-8, e.g. an ID.
+ */
+QString SqlLiteral(const QByteArray& value);
+
+
+/**
+ * \brief A time as an SQL string literal: ISO 8601 in UTC with milliseconds, as the time columns hold it.
+ */
+QString SqlTimeLiteral(const QDateTime& time);
 
 
 /**
@@ -295,6 +315,56 @@ bool AddColumnIfMissing(
 			const QString& columnName,
 			const QString& columnType,
 			const QString& defaultValue = QString());
+
+
+
+/**
+ * \brief A UUID column as text, to compare it with the text IDs of other tables.
+ *
+ * The IDs are UUIDs in PostgreSQL and text in SQLite: in SQLite the column is returned as it is.
+ */
+QString UuidAsText(const QString& column, bool isPostgres);
+
+
+/**
+ * \brief A text column as a UUID; in PostgreSQL a text that is no UUID gives NULL instead of failing the whole query.
+ */
+QString TextAsUuid(const QString& textColumn, bool isPostgres);
+
+
+/**
+ * \brief The key a list is sorted by a text: its lower case.
+ *
+ * PostgreSQL compares it by its code points: the linguistic collation of the database costs several times more on a
+ * list of 100 000 names, and the order differs only in letters outside the alphabetic order of their code points,
+ * e.g. the Russian "ё".
+ */
+QString TextSortKey(const QString& textExpression, bool isPostgres);
+
+
+/**
+ * \brief LIMIT and OFFSET of a portion of a list, with a leading space; a count of 0 or below reads to the end.
+ */
+QString LimitOffsetClause(int offset, int count, bool isPostgres);
+
+
+/**
+ * \brief A time column as PostgreSQL gives it, without a zone, or as SQLite keeps the text it was written as: both are UTC.
+ */
+QDateTime ReadUtcTime(const QVariant& value);
+
+
+/**
+ * \brief ReadUtcTime() as ISO 8601 text with milliseconds, or the stored text if it is no time; empty for NULL.
+ */
+QString UtcTimeText(const QVariant& value);
+
+
+/**
+ * \brief The time of a column as ISO 8601 text with milliseconds, or the stored text if it is no time; empty if the
+ * record has no such column.
+ */
+QString RecordDateTimeToString(const QSqlRecord& record, const char* field);
 
 
 } // namespace imtdb

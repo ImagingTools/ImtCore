@@ -13,7 +13,7 @@
 #include <iser/ISerializable.h>
 
 // ImtCore includes
-#include <imtdb/imtsql.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
@@ -36,9 +36,9 @@ bool CContractJournalComp::ListEvents(const imtauth::ContractEventListRequest& r
 
 	// A record without the privacy written counts as private; a reader without an organization sees the common records only,
 	// not the private ones of records without one
-	const QString tenant = imtdb::sql::Literal(request.tenantId);
+	const QString tenant = imtdb::SqlLiteral(request.tenantId);
 	QStringList conditions = {
-				QStringLiteral(R"("ContractId" = %1)").arg(imtdb::sql::Literal(request.contractId)),
+				QStringLiteral(R"("ContractId" = %1)").arg(imtdb::SqlLiteral(request.contractId)),
 				request.tenantId.isEmpty()
 							? QStringLiteral(R"("IsPrivate" = 0)")
 							: QStringLiteral(R"(("IsPrivate" = 0 OR "TenantId" = %1 OR "PeerTenantId" = %1))").arg(tenant)};
@@ -76,7 +76,7 @@ bool CContractJournalComp::ListEvents(const imtauth::ContractEventListRequest& r
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE %2 ORDER BY "Time" DESC, "Id" DESC%3)")
-							.arg(Table(), condition, imtdb::sql::Portion(request.offset, request.count, IsPostgres()))
+							.arg(Table(), condition, imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres()))
 							.toUtf8(),
 				&sqlError,
 				true);
@@ -123,15 +123,15 @@ bool CContractJournalComp::FindEvent(
 
 	const QString subjectCondition = subjectId.isEmpty()
 				? QStringLiteral(R"(("SubjectId" IS NULL OR "SubjectId" = ''))")
-				: QStringLiteral(R"("SubjectId" = %1)").arg(imtdb::sql::Literal(subjectId));
+				: QStringLiteral(R"("SubjectId" = %1)").arg(imtdb::SqlLiteral(subjectId));
 	const QString tenantCondition = tenantId.isEmpty()
 				? QStringLiteral(R"(("TenantId" IS NULL OR "TenantId" = ''))")
-				: QStringLiteral(R"("TenantId" = %1)").arg(imtdb::sql::Literal(tenantId));
+				: QStringLiteral(R"("TenantId" = %1)").arg(imtdb::SqlLiteral(tenantId));
 
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT 1 FROM %1 WHERE "ContractId" = %2 AND "Type" = %3 AND %4 AND %5 LIMIT 1)")
-							.arg(Table(), imtdb::sql::Literal(contractId), QString::number(int(eventType)), tenantCondition, subjectCondition)
+							.arg(Table(), imtdb::SqlLiteral(contractId), QString::number(int(eventType)), tenantCondition, subjectCondition)
 							.toUtf8(),
 				&sqlError,
 				true);
@@ -151,7 +151,7 @@ bool CContractJournalComp::FindEvent(
 
 QString CContractJournalComp::Table() const
 {
-	return imtdb::sql::Table(*m_tableNameAttrPtr);
+	return imtdb::QuoteIdentifier(*m_tableNameAttrPtr);
 }
 
 

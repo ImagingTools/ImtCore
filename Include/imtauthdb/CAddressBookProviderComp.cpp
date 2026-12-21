@@ -4,7 +4,6 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
@@ -13,44 +12,11 @@
 // ImtCore includes
 #include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtdb/imtsql.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
 {
-
-
-namespace
-{
-
-
-// A time of the database as ISO 8601 in UTC: PostgreSQL gives it without a zone, SQLite as the text it was written as
-QString SinceText(const QVariant& value)
-{
-	if (value.isNull()){
-		return QString();
-	}
-
-	QDateTime dateTime = (value.metaType().id() == QMetaType::QDateTime)
-				? value.toDateTime()
-				: QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-	if (!dateTime.isValid()){
-		dateTime = QDateTime::fromString(value.toString(), Qt::ISODate);
-	}
-
-	if (!dateTime.isValid()){
-		return value.toString();
-	}
-
-	if (dateTime.timeSpec() == Qt::LocalTime){
-		dateTime.setTimeZone(QTimeZone::UTC);
-	}
-
-	return dateTime.toUTC().toString(Qt::ISODateWithMs);
-}
-
-
-} // anonymous namespace
 
 
 // reimplemented (imtauth::IAddressBookProvider)
@@ -69,7 +35,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 	}
 
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(request.tenantId));
-	const QString requests = imtdb::sql::Table(*m_requestsTableNameAttrPtr);
+	const QString requests = imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr);
 	const QString pending = QString::number(int(imtauth::ITenantConnectionRequestInfo::CRS_PENDING));
 
 	QSqlError sqlError;
@@ -119,7 +85,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 		return true;
 	}
 
-	const QString portion = imtdb::sql::Portion(request.offset, request.count, IsPostgres());
+	const QString portion = imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres());
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(WITH "AddressBookRows" AS (%1) SELECT * FROM "AddressBookRows" WHERE %2 ORDER BY "Kind", "PartnerName", "PartnerId", "RowId"%3;)")
@@ -150,7 +116,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 		entry.partnerId = imtdb::VariantToByteArray(record.value(QStringLiteral("PartnerId")));
 		entry.partnerName = record.value(QStringLiteral("PartnerName")).toString();
 		entry.message = record.value(QStringLiteral("Message")).toString();
-		entry.since = SinceText(record.value(QStringLiteral("Since")));
+		entry.since = imtdb::UtcTimeText(record.value(QStringLiteral("Since")));
 		page.entries.append(entry);
 	}
 
@@ -162,9 +128,9 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 
 QString CAddressBookProviderComp::CreateRowsQuery(const QByteArray& tenantId) const
 {
-	const QString requests = imtdb::sql::Table(*m_requestsTableNameAttrPtr);
-	const QString connections = imtdb::sql::Table(*m_connectionsTableNameAttrPtr);
-	const QString tenants = imtdb::sql::Table(*m_tenantsTableNameAttrPtr);
+	const QString requests = imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr);
+	const QString connections = imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr);
+	const QString tenants = imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr);
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(tenantId));
 	const QString pending = QString::number(int(imtauth::ITenantConnectionRequestInfo::CRS_PENDING));
 	const QString active = QString::number(int(imtauth::ITenantConnectionInfo::CS_ACTIVE));

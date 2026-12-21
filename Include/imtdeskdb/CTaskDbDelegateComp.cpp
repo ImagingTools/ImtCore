@@ -25,18 +25,6 @@ namespace
 {
 
 
-QString RecordValueToIsoString(const QVariant& value)
-{
-	if (value.isNull()){
-		return QString();
-	}
-
-	const QDateTime dateTime = value.toDateTime();
-
-	return dateTime.isValid() ? dateTime.toString(Qt::ISODateWithMs) : value.toString();
-}
-
-
 // Invalid input is stored as NULL so a malformed client value cannot break the statement.
 QString DateToSqlOrNull(const QString& isoValue)
 {
@@ -128,12 +116,12 @@ istd::IChangeableUniquePtr CTaskDbDelegateComp::CreateObjectFromRecord(
 	taskPtr->SetCreatorId(imtdb::VariantToByteArray(record.value("CreatorId")));
 	taskPtr->SetStatus(static_cast<imtdesk::ITask::TaskStatus>(record.value("Status").toInt()));
 	taskPtr->SetPriority(static_cast<imtdesk::ITask::TaskPriority>(record.value("Priority").toInt()));
-	taskPtr->SetStartDate(RecordValueToIsoString(record.value("StartDate")));
-	taskPtr->SetDueDate(RecordValueToIsoString(record.value("DueDate")));
+	taskPtr->SetStartDate(imtdb::RecordDateTimeToString(record, "StartDate"));
+	taskPtr->SetDueDate(imtdb::RecordDateTimeToString(record, "DueDate"));
 	taskPtr->SetPlannedEffort(record.value("PlannedEffort").toInt());
-	taskPtr->SetCreatedAt(RecordValueToIsoString(record.value("CreatedAt")));
-	taskPtr->SetUpdatedAt(RecordValueToIsoString(record.value("UpdatedAt")));
-	taskPtr->SetCompletedAt(RecordValueToIsoString(record.value("CompletedAt")));
+	taskPtr->SetCreatedAt(imtdb::RecordDateTimeToString(record, "CreatedAt"));
+	taskPtr->SetUpdatedAt(imtdb::RecordDateTimeToString(record, "UpdatedAt"));
+	taskPtr->SetCompletedAt(imtdb::RecordDateTimeToString(record, "CompletedAt"));
 
 	return taskPtr;
 }

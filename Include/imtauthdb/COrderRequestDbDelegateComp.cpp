@@ -7,7 +7,8 @@
 
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtsql.h>
+#include <imtdb/imtdb.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -64,8 +65,8 @@ istd::IChangeableUniquePtr COrderRequestDbDelegateComp::CreateObjectFromRecord(
 	if (record.contains("StatusNote")){
 		info.statusNote = record.value("StatusNote").toString();
 	}
-	info.createdAt = imtdb::sql::RecordDateTimeToString(record, "CreatedAt");
-	info.updatedAt = imtdb::sql::RecordDateTimeToString(record, "UpdatedAt");
+	info.createdAt = imtdb::RecordDateTimeToString(record, "CreatedAt");
+	info.updatedAt = imtdb::RecordDateTimeToString(record, "UpdatedAt");
 
 	orderRequestPtr->SetOrderRequestInfo(info);
 

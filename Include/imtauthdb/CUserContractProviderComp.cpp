@@ -10,7 +10,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
-#include <imtauthdb/AuthSql.h>
+#include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
 
 
@@ -62,9 +62,9 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 	}
 
 	// The stored state is the one of the last change: the dates may have ended the contract since
-	const QString stateNow = authsql::ContractStateAt(QStringLiteral("contract."), imtdb::sql::TimeLiteral(QDateTime::currentDateTimeUtc()));
-	const QString inForceStates = authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
-	const QString endedStates = authsql::StateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
+	const QString stateNow = imtauthdb::ContractStateAt(QStringLiteral("contract."), imtdb::SqlTimeLiteral(QDateTime::currentDateTimeUtc()));
+	const QString inForceStates = imtauthdb::ContractStateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
+	const QString endedStates = imtauthdb::ContractStateList({imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_SUPERSEDED});
 
 	QStringList conditions;
 	conditions.append(QStringLiteral(R"(%1 IN (%2, %3))").arg(stateNow, inForceStates, endedStates));
@@ -93,7 +93,7 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 							ownParts.join(QStringLiteral(" UNION ALL ")),
 							QString::fromUtf8(*m_contractsTableNameAttrPtr),
 							QString::fromUtf8(*m_tenantsTableNameAttrPtr),
-							imtdb::sql::AsUuid(QStringLiteral(R"(contract."InitiatorTenantId")"), IsPostgres()),
+							imtdb::TextAsUuid(QStringLiteral(R"(contract."InitiatorTenantId")"), IsPostgres()),
 							QString::fromUtf8(*m_acceptancesTableNameAttrPtr),
 							user,
 							conditions.join(QStringLiteral(" AND ")));
@@ -149,7 +149,7 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 		return true;
 	}
 
-	const QString portion = imtdb::sql::Portion(request.offset, request.count, IsPostgres());
+	const QString portion = imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres());
 
 	const QString selectQueryText = QStringLiteral(
 				R"(SELECT contract."Id" AS "Id", contract."InitiatorTenantId" AS "InitiatorTenantId", tenant."Name" AS "TenantName", )"
@@ -178,7 +178,7 @@ bool CUserContractProviderComp::ListUserContracts(const imtauth::UserContractLis
 			contract.answer = record.value(QStringLiteral("IsAccepted")).toInt() != 0
 						? imtauth::ContractAudienceEntry::A_ACCEPTED
 						: imtauth::ContractAudienceEntry::A_DECLINED;
-			contract.answeredAt = imtdb::sql::ReadTime(record.value(QStringLiteral("AnsweredAt")));
+			contract.answeredAt = imtdb::ReadUtcTime(record.value(QStringLiteral("AnsweredAt")));
 		}
 
 		page.contracts.append(contract);

@@ -7,7 +7,8 @@
 
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtsql.h>
+#include <imtdb/imtdb.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -45,8 +46,8 @@ istd::IChangeableUniquePtr CTenantConnectionRequestDbDelegateComp::CreateObjectF
 	if (record.contains("Status")){
 		requestPtr->SetStatus(static_cast<imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus>(record.value("Status").toInt()));
 	}
-	requestPtr->SetCreatedAt(imtdb::sql::RecordDateTimeToString(record, "CreatedAt"));
-	requestPtr->SetRespondedAt(imtdb::sql::RecordDateTimeToString(record, "RespondedAt"));
+	requestPtr->SetCreatedAt(imtdb::RecordDateTimeToString(record, "CreatedAt"));
+	requestPtr->SetRespondedAt(imtdb::RecordDateTimeToString(record, "RespondedAt"));
 
 	return requestPtr;
 }

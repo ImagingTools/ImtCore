@@ -18,7 +18,7 @@ namespace imtauthdb
 	The members of an organization read in SQL: the pending invitations, the active memberships, the owner and the users
 	the organization created without making them members (the bindings of the creator), joined with
 	the names of the users, searched, counted and cut into a portion by the database. Each kind is counted and read
-	alone, the members along the index of the names of the users (authsql::UserNameKey). The users must be in the database
+	alone, the members along the index of the names of the users (imtauthdb::UserNameKey). The users must be in the database
 	of the memberships, as the tenant filter of the users needs them too.
 */
 class COrganizationMemberProviderComp:

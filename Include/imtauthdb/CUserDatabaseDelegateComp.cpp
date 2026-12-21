@@ -12,7 +12,6 @@
 #include <imtauth/IUserGroupFilter.h>
 #include <imtauth/PasswordHashUtils.h>
 #include <imtauth/UserIdentifiers.h>
-#include <imtauthdb/AuthSql.h>
 #include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
@@ -518,7 +517,7 @@ void CUserDatabaseDelegateComp::EnsureLoginIndex() const
 
 void CUserDatabaseDelegateComp::EnsureNameIndex() const
 {
-	// The lists of users of an organization or a contract read their portion along it (authsql::UserNameKey)
+	// The lists of users of an organization or a contract read their portion along it (imtauthdb::UserNameKey)
 	if (IsDuckDbDriver()){
 		return;
 	}
@@ -528,8 +527,8 @@ void CUserDatabaseDelegateComp::EnsureNameIndex() const
 	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
 	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_ActiveNameKey"));
 	const QString columns = QStringLiteral("(%1), (%2)").arg(
-				authsql::UserNameKey(QString(), isPostgres),
-				imtdb::sql::AsText(QStringLiteral(R"("DocumentId")"), isPostgres));
+				imtauthdb::UserNameKey(QString(), isPostgres),
+				imtdb::UuidAsText(QStringLiteral(R"("DocumentId")"), isPostgres));
 	const QString statement = isPostgres
 				? OnOwnTable(QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1 ON %2%3 (%4) WHERE "State" <> 'InActive')").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), columns))
 				: QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1%2 ON %3 (%4) WHERE "State" <> 'InActive')").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), columns);

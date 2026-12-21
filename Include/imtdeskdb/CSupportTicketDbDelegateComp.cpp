@@ -28,14 +28,6 @@ namespace
 {
 
 
-QString RecordValueToIsoString(const QVariant& value)
-{
-	const QDateTime dateTime = value.toDateTime();
-
-	return dateTime.isValid() ? dateTime.toString(Qt::ISODateWithMs) : value.toString();
-}
-
-
 // Invalid input is stored as NULL so a malformed client value cannot break the statement.
 QString DateToSqlOrNull(const QString& isoValue)
 {
@@ -347,10 +339,10 @@ istd::IChangeableUniquePtr CSupportTicketDbDelegateComp::CreateObjectFromRecord(
 		ticketPtr->SetWorkflowStatus(static_cast<imtdesk::ISupportTicket::WorkflowStatus>(record.value("WorkflowStatus").toInt()));
 	}
 	if (record.contains("StartDate")){
-		ticketPtr->SetStartDate(RecordValueToIsoString(record.value("StartDate")));
+		ticketPtr->SetStartDate(imtdb::RecordDateTimeToString(record, "StartDate"));
 	}
 	if (record.contains("DueDate")){
-		ticketPtr->SetDueDate(RecordValueToIsoString(record.value("DueDate")));
+		ticketPtr->SetDueDate(imtdb::RecordDateTimeToString(record, "DueDate"));
 	}
 	if (record.contains("PlannedEffort")){
 		ticketPtr->SetPlannedEffort(record.value("PlannedEffort").toInt());

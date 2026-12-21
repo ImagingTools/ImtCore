@@ -7,7 +7,8 @@
 
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtsql.h>
+#include <imtdb/imtdb.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -64,9 +65,9 @@ istd::IChangeableUniquePtr CCrossTenantMessageDbDelegateComp::CreateObjectFromRe
 	if (record.contains("ErrorMessage")){
 		info.errorMessage = record.value("ErrorMessage").toString();
 	}
-	info.createdAt = imtdb::sql::RecordDateTimeToString(record, "CreatedAt");
-	info.updatedAt = imtdb::sql::RecordDateTimeToString(record, "UpdatedAt");
-	info.expiresAt = imtdb::sql::RecordDateTimeToString(record, "ExpiresAt");
+	info.createdAt = imtdb::RecordDateTimeToString(record, "CreatedAt");
+	info.updatedAt = imtdb::RecordDateTimeToString(record, "UpdatedAt");
+	info.expiresAt = imtdb::RecordDateTimeToString(record, "ExpiresAt");
 
 	messagePtr->SetMessageInfo(info);
 

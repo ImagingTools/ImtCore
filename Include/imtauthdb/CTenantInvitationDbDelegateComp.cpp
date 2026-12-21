@@ -7,7 +7,8 @@
 
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
-#include <imtdb/imtsql.h>
+#include <imtdb/imtdb.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -46,13 +47,13 @@ istd::IChangeableUniquePtr CTenantInvitationDbDelegateComp::CreateObjectFromReco
 		invitationPtr->SetRevokedByUserId(imtdb::VariantToByteArray(record.value("RevokedByUserId")));
 	}
 
-	invitationPtr->SetCreatedAt(imtdb::sql::RecordDateTimeToString(record, "CreatedAt"));
-	invitationPtr->SetUpdatedAt(imtdb::sql::RecordDateTimeToString(record, "UpdatedAt"));
-	invitationPtr->SetExpiresAt(imtdb::sql::RecordDateTimeToString(record, "ExpiresAt"));
-	invitationPtr->SetAcceptedAt(imtdb::sql::RecordDateTimeToString(record, "AcceptedAt"));
-	invitationPtr->SetRejectedAt(imtdb::sql::RecordDateTimeToString(record, "RejectedAt"));
-	invitationPtr->SetRevokedAt(imtdb::sql::RecordDateTimeToString(record, "RevokedAt"));
-	invitationPtr->SetLastSentAt(imtdb::sql::RecordDateTimeToString(record, "LastSentAt"));
+	invitationPtr->SetCreatedAt(imtdb::RecordDateTimeToString(record, "CreatedAt"));
+	invitationPtr->SetUpdatedAt(imtdb::RecordDateTimeToString(record, "UpdatedAt"));
+	invitationPtr->SetExpiresAt(imtdb::RecordDateTimeToString(record, "ExpiresAt"));
+	invitationPtr->SetAcceptedAt(imtdb::RecordDateTimeToString(record, "AcceptedAt"));
+	invitationPtr->SetRejectedAt(imtdb::RecordDateTimeToString(record, "RejectedAt"));
+	invitationPtr->SetRevokedAt(imtdb::RecordDateTimeToString(record, "RevokedAt"));
+	invitationPtr->SetLastSentAt(imtdb::RecordDateTimeToString(record, "LastSentAt"));
 
 	return invitationPtr;
 }

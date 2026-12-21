@@ -4,7 +4,6 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QTimeZone>
 #include <QtSql/QSqlRecord>
 
 // ACF includes
@@ -34,27 +33,6 @@ QVariant NullableText(const QString& value)
 QVariant NullableTime(const QDateTime& value)
 {
 	return value.isValid() ? QVariant(value.toUTC()) : QVariant(QMetaType(QMetaType::QDateTime));
-}
-
-
-QDateTime RecordDateTime(const QSqlRecord& record, const char* field)
-{
-	const QVariant value = record.value(field);
-	if (value.isNull()){
-		return QDateTime();
-	}
-
-	QDateTime dateTime = value.toDateTime();
-	if (!dateTime.isValid()){
-		dateTime = QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-	}
-
-	// The columns hold UTC times without a time zone
-	if (dateTime.isValid() && dateTime.timeSpec() == Qt::LocalTime){
-		dateTime.setTimeZone(QTimeZone::UTC);
-	}
-
-	return dateTime;
 }
 
 
@@ -104,11 +82,11 @@ istd::IChangeableUniquePtr CDocumentShareDbDelegateComp::CreateObjectFromRecord(
 	sharePtr->SetContractId(imtdb::VariantToByteArray(record.value("ContractId")));
 	sharePtr->SetAccessLevel(static_cast<imtauth::IDocumentShareInfo::AccessLevel>(record.value("AccessLevel").toInt()));
 	sharePtr->SetStatus(static_cast<imtauth::IDocumentShareInfo::ShareStatus>(record.value("Status").toInt()));
-	sharePtr->SetValidUntil(RecordDateTime(record, "ValidUntil"));
+	sharePtr->SetValidUntil(imtdb::ReadUtcTime(record.value("ValidUntil")));
 	sharePtr->SetMessage(record.value("Message").toString());
 	sharePtr->SetCreatedByUserId(imtdb::VariantToByteArray(record.value("CreatedByUserId")));
-	sharePtr->SetCreatedAt(RecordDateTime(record, "CreatedAt"));
-	sharePtr->SetUpdatedAt(RecordDateTime(record, "UpdatedAt"));
+	sharePtr->SetCreatedAt(imtdb::ReadUtcTime(record.value("CreatedAt")));
+	sharePtr->SetUpdatedAt(imtdb::ReadUtcTime(record.value("UpdatedAt")));
 
 	return sharePtr;
 }
