@@ -6,6 +6,7 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
@@ -13,28 +14,6 @@
 
 namespace imtauthdb
 {
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
-
-
-static QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
 
 
 istd::IChangeableUniquePtr COrderRequestDbDelegateComp::CreateObjectFromRecord(
@@ -87,8 +66,8 @@ istd::IChangeableUniquePtr COrderRequestDbDelegateComp::CreateObjectFromRecord(
 	if (record.contains("StatusNote")){
 		info.statusNote = record.value("StatusNote").toString();
 	}
-	info.createdAt = RecordDateTimeToString(record, "CreatedAt");
-	info.updatedAt = RecordDateTimeToString(record, "UpdatedAt");
+	info.createdAt = authsql::RecordDateTimeToString(record, "CreatedAt");
+	info.updatedAt = authsql::RecordDateTimeToString(record, "UpdatedAt");
 
 	orderRequestPtr->SetOrderRequestInfo(info);
 
@@ -114,17 +93,17 @@ COrderRequestDbDelegateComp::NewObjectQuery COrderRequestDbDelegateComp::CreateN
 	imtauth::OrderRequestInfo info = orderRequestPtr->GetOrderRequestInfo();
 
 	QString id = imtdb::EscapeSql(QString::fromUtf8(!proposedObjectId.isEmpty() ? proposedObjectId : info.orderRequestId));
-	QString messageId = NullableSqlText(QString::fromUtf8(info.messageId));
+	QString messageId = authsql::NullableSqlText(QString::fromUtf8(info.messageId));
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(info.sourceTenantId));
 	QString targetTenantId = imtdb::EscapeSql(QString::fromUtf8(info.targetTenantId));
 	QString linkId = imtdb::EscapeSql(QString::fromUtf8(info.linkId));
-	QString contractId = NullableSqlText(QString::fromUtf8(info.contractId));
-	QString sourceOrderId = NullableSqlText(QString::fromUtf8(info.sourceOrderId));
-	QString articleNumber = NullableSqlText(info.articleNumber);
+	QString contractId = authsql::NullableSqlText(QString::fromUtf8(info.contractId));
+	QString sourceOrderId = authsql::NullableSqlText(QString::fromUtf8(info.sourceOrderId));
+	QString articleNumber = authsql::NullableSqlText(info.articleNumber);
 	int quantity = info.quantity;
-	QString note = NullableSqlText(info.note);
+	QString note = authsql::NullableSqlText(info.note);
 	int status = static_cast<int>(info.status);
-	QString statusNote = NullableSqlText(info.statusNote);
+	QString statusNote = authsql::NullableSqlText(info.statusNote);
 	QString createdAt = !info.createdAt.isEmpty() ? imtdb::EscapeSql(info.createdAt) : imtdb::UtcNow();
 	QString updatedAt = !info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow();
 
@@ -173,7 +152,7 @@ QByteArray COrderRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"WHERE \"Id\"='%5';")
 		.arg(*m_tableNameAttrPtr)
 		.arg(QString::number(static_cast<int>(info.status)))
-		.arg(NullableSqlText(info.statusNote))
+		.arg(authsql::NullableSqlText(info.statusNote))
 		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }

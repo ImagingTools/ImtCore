@@ -6,6 +6,7 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
@@ -13,38 +14,6 @@
 
 namespace imtauthdb
 {
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
-
-
-static QString NullableSqlDateTime(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
-static QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
 
 
 istd::IChangeableUniquePtr CTenantInvitationDbDelegateComp::CreateObjectFromRecord(
@@ -79,13 +48,13 @@ istd::IChangeableUniquePtr CTenantInvitationDbDelegateComp::CreateObjectFromReco
 		invitationPtr->SetRevokedByUserId(imtdb::VariantToByteArray(record.value("RevokedByUserId")));
 	}
 
-	invitationPtr->SetCreatedAt(RecordDateTimeToString(record, "CreatedAt"));
-	invitationPtr->SetUpdatedAt(RecordDateTimeToString(record, "UpdatedAt"));
-	invitationPtr->SetExpiresAt(RecordDateTimeToString(record, "ExpiresAt"));
-	invitationPtr->SetAcceptedAt(RecordDateTimeToString(record, "AcceptedAt"));
-	invitationPtr->SetRejectedAt(RecordDateTimeToString(record, "RejectedAt"));
-	invitationPtr->SetRevokedAt(RecordDateTimeToString(record, "RevokedAt"));
-	invitationPtr->SetLastSentAt(RecordDateTimeToString(record, "LastSentAt"));
+	invitationPtr->SetCreatedAt(authsql::RecordDateTimeToString(record, "CreatedAt"));
+	invitationPtr->SetUpdatedAt(authsql::RecordDateTimeToString(record, "UpdatedAt"));
+	invitationPtr->SetExpiresAt(authsql::RecordDateTimeToString(record, "ExpiresAt"));
+	invitationPtr->SetAcceptedAt(authsql::RecordDateTimeToString(record, "AcceptedAt"));
+	invitationPtr->SetRejectedAt(authsql::RecordDateTimeToString(record, "RejectedAt"));
+	invitationPtr->SetRevokedAt(authsql::RecordDateTimeToString(record, "RevokedAt"));
+	invitationPtr->SetLastSentAt(authsql::RecordDateTimeToString(record, "LastSentAt"));
 
 	return invitationPtr;
 }
@@ -110,14 +79,14 @@ CTenantInvitationDbDelegateComp::NewObjectQuery CTenantInvitationDbDelegateComp:
 	QString userId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetUserId()));
 	QString tenantId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetTenantId()));
 	QString invitedByUserId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetInvitedByUserId()));
-	QString revokedByUserId = NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId()));
+	QString revokedByUserId = authsql::NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId()));
 	int status = static_cast<int>(invitationPtr->GetStatus());
 	QString createdAt = !invitationPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(invitationPtr->GetCreatedAt()) : imtdb::UtcNow();
 	QString updatedAt = !invitationPtr->GetUpdatedAt().isEmpty() ? imtdb::EscapeSql(invitationPtr->GetUpdatedAt()) : createdAt;
 	QString expiresAt = imtdb::EscapeSql(invitationPtr->GetExpiresAt());
-	QString acceptedAt = NullableSqlDateTime(invitationPtr->GetAcceptedAt());
-	QString rejectedAt = NullableSqlDateTime(invitationPtr->GetRejectedAt());
-	QString revokedAt = NullableSqlDateTime(invitationPtr->GetRevokedAt());
+	QString acceptedAt = authsql::NullableSqlText(invitationPtr->GetAcceptedAt());
+	QString rejectedAt = authsql::NullableSqlText(invitationPtr->GetRejectedAt());
+	QString revokedAt = authsql::NullableSqlText(invitationPtr->GetRevokedAt());
 	QString lastSentAt = imtdb::EscapeSql(invitationPtr->GetLastSentAt());
 
 	result.query = QString(
@@ -169,10 +138,10 @@ QByteArray CTenantInvitationDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(QString::number(static_cast<int>(invitationPtr->GetStatus())))
 		.arg(imtdb::EscapeSql(invitationPtr->GetUpdatedAt()))
 		.arg(imtdb::EscapeSql(invitationPtr->GetExpiresAt()))
-		.arg(NullableSqlDateTime(invitationPtr->GetAcceptedAt()))
-		.arg(NullableSqlDateTime(invitationPtr->GetRejectedAt()))
-		.arg(NullableSqlDateTime(invitationPtr->GetRevokedAt()))
-		.arg(NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
+		.arg(authsql::NullableSqlText(invitationPtr->GetAcceptedAt()))
+		.arg(authsql::NullableSqlText(invitationPtr->GetRejectedAt()))
+		.arg(authsql::NullableSqlText(invitationPtr->GetRevokedAt()))
+		.arg(authsql::NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
 		.arg(imtdb::EscapeSql(invitationPtr->GetLastSentAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }

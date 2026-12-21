@@ -6,6 +6,7 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
@@ -13,28 +14,6 @@
 
 namespace imtauthdb
 {
-
-
-static QString NullableSqlDateTime(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
 
 
 istd::IChangeableUniquePtr CTenantConnectionDbDelegateComp::CreateObjectFromRecord(
@@ -62,8 +41,8 @@ istd::IChangeableUniquePtr CTenantConnectionDbDelegateComp::CreateObjectFromReco
 	if (record.contains("Status")){
 		connPtr->SetStatus(static_cast<imtauth::ITenantConnectionInfo::ConnectionStatus>(record.value("Status").toInt()));
 	}
-	connPtr->SetCreatedAt(RecordDateTimeToString(record, "CreatedAt"));
-	connPtr->SetUpdatedAt(RecordDateTimeToString(record, "UpdatedAt"));
+	connPtr->SetCreatedAt(authsql::RecordDateTimeToString(record, "CreatedAt"));
+	connPtr->SetUpdatedAt(authsql::RecordDateTimeToString(record, "UpdatedAt"));
 
 	return connPtr;
 }
@@ -89,7 +68,7 @@ CTenantConnectionDbDelegateComp::NewObjectQuery CTenantConnectionDbDelegateComp:
 	QString tenantBId = imtdb::EscapeSql(QString::fromUtf8(connPtr->GetTenantBId()));
 	int status = static_cast<int>(connPtr->GetStatus());
 	QString createdAt = !connPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(connPtr->GetCreatedAt()) : imtdb::UtcNow();
-	QString updatedAt = NullableSqlDateTime(connPtr->GetUpdatedAt());
+	QString updatedAt = authsql::NullableSqlText(connPtr->GetUpdatedAt());
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"TenantAId\", \"TenantBId\", \"Status\", \"CreatedAt\", \"UpdatedAt\") "
@@ -125,7 +104,7 @@ QByteArray CTenantConnectionDbDelegateComp::CreateUpdateObjectQuery(
 		"WHERE \"Id\"='%4';")
 		.arg(*m_tableNameAttrPtr)
 		.arg(QString::number(static_cast<int>(connPtr->GetStatus())))
-		.arg(NullableSqlDateTime(connPtr->GetUpdatedAt()))
+		.arg(authsql::NullableSqlText(connPtr->GetUpdatedAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 

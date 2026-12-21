@@ -6,6 +6,7 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
@@ -13,38 +14,6 @@
 
 namespace imtauthdb
 {
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
-
-
-static QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
-static QString NullableSqlDateTime(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
 
 
 istd::IChangeableUniquePtr CCrossTenantMessageDbDelegateComp::CreateObjectFromRecord(
@@ -97,9 +66,9 @@ istd::IChangeableUniquePtr CCrossTenantMessageDbDelegateComp::CreateObjectFromRe
 	if (record.contains("ErrorMessage")){
 		info.errorMessage = record.value("ErrorMessage").toString();
 	}
-	info.createdAt = RecordDateTimeToString(record, "CreatedAt");
-	info.updatedAt = RecordDateTimeToString(record, "UpdatedAt");
-	info.expiresAt = RecordDateTimeToString(record, "ExpiresAt");
+	info.createdAt = authsql::RecordDateTimeToString(record, "CreatedAt");
+	info.updatedAt = authsql::RecordDateTimeToString(record, "UpdatedAt");
+	info.expiresAt = authsql::RecordDateTimeToString(record, "ExpiresAt");
 
 	messagePtr->SetMessageInfo(info);
 
@@ -128,17 +97,17 @@ CCrossTenantMessageDbDelegateComp::NewObjectQuery CCrossTenantMessageDbDelegateC
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(info.sourceTenantId));
 	QString targetTenantId = imtdb::EscapeSql(QString::fromUtf8(info.targetTenantId));
 	QString linkId = imtdb::EscapeSql(QString::fromUtf8(info.linkId));
-	QString contractId = NullableSqlText(QString::fromUtf8(info.contractId));
-	QString sourceObjectId = NullableSqlText(QString::fromUtf8(info.sourceObjectId));
-	QString targetObjectId = NullableSqlText(QString::fromUtf8(info.targetObjectId));
+	QString contractId = authsql::NullableSqlText(QString::fromUtf8(info.contractId));
+	QString sourceObjectId = authsql::NullableSqlText(QString::fromUtf8(info.sourceObjectId));
+	QString targetObjectId = authsql::NullableSqlText(QString::fromUtf8(info.targetObjectId));
 	int messageType = static_cast<int>(info.messageType);
-	QString customType = NullableSqlText(info.customType);
-	QString payload = NullableSqlText(QString::fromUtf8(info.payload));
+	QString customType = authsql::NullableSqlText(info.customType);
+	QString payload = authsql::NullableSqlText(QString::fromUtf8(info.payload));
 	int status = static_cast<int>(info.status);
-	QString errorMessage = NullableSqlText(info.errorMessage);
+	QString errorMessage = authsql::NullableSqlText(info.errorMessage);
 	QString createdAt = !info.createdAt.isEmpty() ? imtdb::EscapeSql(info.createdAt) : imtdb::UtcNow();
 	QString updatedAt = !info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow();
-	QString expiresAt = NullableSqlDateTime(info.expiresAt);
+	QString expiresAt = authsql::NullableSqlText(info.expiresAt);
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"LinkId\", \"ContractId\", \"SourceObjectId\", \"TargetObjectId\", \"MessageType\", \"CustomType\", \"Payload\", \"Status\", \"ErrorMessage\", \"CreatedAt\", \"UpdatedAt\", \"ExpiresAt\") "
@@ -187,11 +156,11 @@ QByteArray CCrossTenantMessageDbDelegateComp::CreateUpdateObjectQuery(
 		"\"ExpiresAt\"=%6 "
 		"WHERE \"Id\"='%7';")
 		.arg(*m_tableNameAttrPtr)
-		.arg(NullableSqlText(QString::fromUtf8(info.targetObjectId)))
+		.arg(authsql::NullableSqlText(QString::fromUtf8(info.targetObjectId)))
 		.arg(QString::number(static_cast<int>(info.status)))
-		.arg(NullableSqlText(info.errorMessage))
+		.arg(authsql::NullableSqlText(info.errorMessage))
 		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
-		.arg(NullableSqlDateTime(info.expiresAt))
+		.arg(authsql::NullableSqlText(info.expiresAt))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 

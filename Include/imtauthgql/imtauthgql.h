@@ -497,6 +497,24 @@ inline QByteArray GetRequestServerProductId(const imtgql::CGqlRequest& gqlReques
 /**
 	Remove the password hash and the hashes of the earlier passwords from a user copy that leaves the server.
 */
+/**
+	The visual status of a document of a collection: the translated name of the collection, then the name of the document.
+	\param context	Translation context of the collection name, the class that marks it with QT_TR_NOOP.
+*/
+inline QString CreateVisualStatusText(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const imtgql::IGqlContext* gqlContextPtr,
+			const char* collectionName,
+			const QByteArray& context,
+			const QString& documentName)
+{
+	const QByteArray languageId = (gqlContextPtr != nullptr) ? gqlContextPtr->GetLanguageId() : QByteArray();
+	const QString translation = iqt::GetTranslation(translationManagerPtr, QByteArray(collectionName), languageId, context);
+
+	return translation + QStringLiteral(" / ") + (documentName.isEmpty() ? QStringLiteral("<no name>") : documentName);
+}
+
+
 inline void RemovePasswordData(imtauth::IUserInfo& userInfo)
 {
 	userInfo.SetPasswordHash(QByteArray());

@@ -6,6 +6,7 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
+#include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
 #include <idoc/CStandardDocumentMetaInfo.h>
@@ -13,38 +14,6 @@
 
 namespace imtauthdb
 {
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
-
-
-static QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
-static QString NullableSqlDateTime(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
 
 
 istd::IChangeableUniquePtr CTenantConnectionRequestDbDelegateComp::CreateObjectFromRecord(
@@ -78,8 +47,8 @@ istd::IChangeableUniquePtr CTenantConnectionRequestDbDelegateComp::CreateObjectF
 	if (record.contains("Status")){
 		requestPtr->SetStatus(static_cast<imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus>(record.value("Status").toInt()));
 	}
-	requestPtr->SetCreatedAt(RecordDateTimeToString(record, "CreatedAt"));
-	requestPtr->SetRespondedAt(RecordDateTimeToString(record, "RespondedAt"));
+	requestPtr->SetCreatedAt(authsql::RecordDateTimeToString(record, "CreatedAt"));
+	requestPtr->SetRespondedAt(authsql::RecordDateTimeToString(record, "RespondedAt"));
 
 	return requestPtr;
 }
@@ -102,12 +71,12 @@ CTenantConnectionRequestDbDelegateComp::NewObjectQuery CTenantConnectionRequestD
 
 	QString id = imtdb::EscapeSql(QString::fromUtf8(!proposedObjectId.isEmpty() ? proposedObjectId : requestPtr->GetRequestId()));
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(requestPtr->GetSourceTenantId()));
-	QString targetTenantId = NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId()));
-	QString connectionCode = NullableSqlText(requestPtr->GetConnectionCode());
-	QString message = NullableSqlText(requestPtr->GetMessage());
+	QString targetTenantId = authsql::NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId()));
+	QString connectionCode = authsql::NullableSqlText(requestPtr->GetConnectionCode());
+	QString message = authsql::NullableSqlText(requestPtr->GetMessage());
 	int status = static_cast<int>(requestPtr->GetStatus());
 	QString createdAt = !requestPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(requestPtr->GetCreatedAt()) : imtdb::UtcNow();
-	QString respondedAt = NullableSqlDateTime(requestPtr->GetRespondedAt());
+	QString respondedAt = authsql::NullableSqlText(requestPtr->GetRespondedAt());
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"ConnectionCode\", \"Message\", \"Status\", \"CreatedAt\", \"RespondedAt\") "
@@ -147,10 +116,10 @@ QByteArray CTenantConnectionRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"\"RespondedAt\"=%5 "
 		"WHERE \"Id\"='%6';")
 		.arg(*m_tableNameAttrPtr)
-		.arg(NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId())))
+		.arg(authsql::NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId())))
 		.arg(QString::number(static_cast<int>(requestPtr->GetStatus())))
-		.arg(NullableSqlText(requestPtr->GetMessage()))
-		.arg(NullableSqlDateTime(requestPtr->GetRespondedAt()))
+		.arg(authsql::NullableSqlText(requestPtr->GetMessage()))
+		.arg(authsql::NullableSqlText(requestPtr->GetRespondedAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 

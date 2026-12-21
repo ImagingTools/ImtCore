@@ -9,6 +9,7 @@
 #include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtCore/QVariant>
+#include <QtSql/QSqlRecord>
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
@@ -21,6 +22,31 @@
 */
 namespace imtauthdb::authsql
 {
+
+
+/// The time of a column as ISO text with milliseconds, or the stored text when it is not a time
+inline QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
+{
+	if (!record.contains(field)){
+		return QString();
+	}
+
+	const QVariant value = record.value(field);
+	const QDateTime dateTime = value.toDateTime();
+
+	return dateTime.isValid() ? dateTime.toString(Qt::ISODateWithMs) : value.toString();
+}
+
+
+/// A quoted SQL literal, or NULL for an empty text
+inline QString NullableSqlText(const QString& value)
+{
+	if (value.isEmpty()){
+		return imtdb::NULL_DATA_LITERAL;
+	}
+
+	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
+}
 
 
 inline bool IsUuid(const QByteArray& id)
