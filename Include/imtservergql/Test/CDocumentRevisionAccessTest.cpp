@@ -127,8 +127,11 @@ struct CFixture
 };
 
 
-// The request of a member of the organization A; the superuser outside of organizations without one
-void CreateRequest(bool isSuperuser, imtgql::CGqlRequest& request)
+/**
+	The request of a member of the organization A; the superuser outside of organizations without one, unless \a tenantId
+	is given. A personal token of the user bounds its permissions.
+*/
+void CreateRequest(bool isSuperuser, imtgql::CGqlRequest& request, const QByteArray& tenantId = QByteArray(), bool hasPermissionBoundary = false)
 {
 	CTestUser user;
 	user.SetId(isSuperuser ? QByteArrayLiteral("su") : QByteArrayLiteral("carol"));
@@ -136,8 +139,11 @@ void CreateRequest(bool isSuperuser, imtgql::CGqlRequest& request)
 
 	imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
 	contextPtr->SetUserId(user.GetId());
-	contextPtr->SetTenantId(isSuperuser ? QByteArray() : QByteArrayLiteral("A"));
+	contextPtr->SetTenantId(isSuperuser ? tenantId : QByteArrayLiteral("A"));
 	contextPtr->SetUserInfo(&user);
+	if (hasPermissionBoundary){
+		contextPtr->SetPermissionBoundary(QByteArrayList());
+	}
 	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 }
 
@@ -208,6 +214,27 @@ void CDocumentRevisionAccessTest::CheckIsOffWithoutTheTenantFilterTest()
 
 	QString errorMessage;
 	QVERIFY(fixture.Check(request, QByteArrayLiteral("foreign-doc"), imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage));
+}
+
+
+// In an organization a personal token of the superuser only reads the revisions of a system document, a session changes them
+void CDocumentRevisionAccessTest::SuperuserTokenDoesNotChangeTheRevisionsOfSystemDocumentsTest()
+{
+	CFixture fixture;
+
+	imtgql::CGqlRequest tokenRequest;
+	CreateRequest(true, tokenRequest, QByteArrayLiteral("A"), true);
+
+	QString errorMessage;
+	QVERIFY(fixture.Check(tokenRequest, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_VIEW, errorMessage));
+	QVERIFY(!fixture.Check(tokenRequest, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage));
+	QVERIFY(errorMessage.contains(QStringLiteral("cannot be changed")));
+
+	imtgql::CGqlRequest sessionRequest;
+	CreateRequest(true, sessionRequest, QByteArrayLiteral("A"));
+
+	errorMessage.clear();
+	QVERIFY(fixture.Check(sessionRequest, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage));
 }
 
 

@@ -20,6 +20,7 @@ private slots:
 	void MemberDoesNotMakeSystemDocumentsTest();
 	void SuperuserTurnsSystemDocumentsBackTest();
 	void MemberDoesNotMoveSystemDocumentsTest();
+	void SuperuserTokenDoesNotMakeSystemDocumentsTest();
 };
 
 

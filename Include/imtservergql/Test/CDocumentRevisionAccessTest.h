@@ -21,6 +21,7 @@ private slots:
 	void SuperuserChangesTheRevisionsOfSystemDocumentsTest();
 	void DocumentOfAnotherSpaceIsMissingTest();
 	void CheckIsOffWithoutTheTenantFilterTest();
+	void SuperuserTokenDoesNotChangeTheRevisionsOfSystemDocumentsTest();
 };
 
 

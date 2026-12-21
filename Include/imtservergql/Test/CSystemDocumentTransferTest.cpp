@@ -192,13 +192,15 @@ struct CFixture
 
 	/**
 		Transfer a document as the superuser outside of organizations or as carol in the organization A.
+		A personal token of the user bounds its permissions.
 	*/
 	sdl::V1_0::imtbase::CTransferDocumentsPayload Transfer(
 				bool isSuperuser,
 				const QByteArray& objectId,
 				const QByteArray& targetTenantId,
 				const QString& targetTenantType,
-				QString& errorMessage)
+				QString& errorMessage,
+				bool hasPermissionBoundary = false)
 	{
 		sdl::V1_0::imtbase::TransferDocumentsRequestArguments arguments;
 		arguments.input.Emplace();
@@ -223,6 +225,9 @@ struct CFixture
 		contextPtr->SetUserId(user.GetId());
 		contextPtr->SetTenantId(isSuperuser ? QByteArray() : QByteArrayLiteral("A"));
 		contextPtr->SetUserInfo(&user);
+		if (hasPermissionBoundary){
+			contextPtr->SetPermissionBoundary(QByteArrayList());
+		}
 		request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 
 		const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest transferRequest(request, false);
@@ -301,6 +306,19 @@ void CSystemDocumentTransferTest::MemberDoesNotMoveSystemDocumentsTest()
 	QCOMPARE(GetItemStatus(payload), QStringLiteral("Skipped"));
 	QCOMPARE(fixture.transfer->transfersCount, 0);
 	QCOMPARE(fixture.transfer->owners.value(QByteArrayLiteral("system-doc")).tenantType, imtbase::TT_SYSTEM);
+}
+
+
+void CSystemDocumentTransferTest::SuperuserTokenDoesNotMakeSystemDocumentsTest()
+{
+	CFixture fixture;
+
+	QString errorMessage;
+	fixture.Transfer(true, QByteArrayLiteral("own-doc"), QByteArrayLiteral("any"), QStringLiteral("System"), errorMessage, true);
+
+	QVERIFY(errorMessage.contains(QStringLiteral("Only the superuser")));
+	QCOMPARE(fixture.transfer->transfersCount, 0);
+	QCOMPARE(fixture.transfer->owners.value(QByteArrayLiteral("own-doc")).tenantType, imtbase::TT_ORGANIZATION);
 }
 
 

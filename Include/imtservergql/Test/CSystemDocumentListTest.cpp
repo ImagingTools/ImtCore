@@ -171,8 +171,11 @@ struct CFixture
 };
 
 
-// The request of a user in the organization \a tenantId; the superuser outside of organizations with an empty one
-bool CreateRequest(const QByteArray& tenantId, bool isSuperuser, imtgql::CGqlRequest& request)
+/**
+	The request of a user in the organization \a tenantId; the superuser outside of organizations with an empty one.
+	A personal token of the user bounds its permissions.
+*/
+bool CreateRequest(const QByteArray& tenantId, bool isSuperuser, imtgql::CGqlRequest& request, bool hasPermissionBoundary = false)
 {
 	qsizetype errorPosition = -1;
 	if (!request.ParseQuery(QByteArrayLiteral("{\"query\": \"query AccountsList { AccountsList(input: { }) { items { id } } }\"}"), errorPosition)){
@@ -187,6 +190,9 @@ bool CreateRequest(const QByteArray& tenantId, bool isSuperuser, imtgql::CGqlReq
 	contextPtr->SetUserId(user.GetId());
 	contextPtr->SetTenantId(tenantId);
 	contextPtr->SetUserInfo(&user);
+	if (hasPermissionBoundary){
+		contextPtr->SetPermissionBoundary(QByteArrayList());
+	}
 	request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 
 	return true;
@@ -272,6 +278,26 @@ void CSystemDocumentListTest::CollectionWithoutTransfersMarksNothingTest()
 
 	QVERIFY(items[0].toObject().isEmpty());
 	QVERIFY(items[1].toObject().isEmpty());
+}
+
+
+// In an organization the superuser changes the system documents in a session of its own, a personal token only reads them
+void CSystemDocumentListTest::SuperuserTokenReadsTheSystemDocumentsTest()
+{
+	CFixture fixture;
+	const QString accessFieldId = QString::fromUtf8(imtservergql::s_sharingAccessFieldId);
+
+	imtgql::CGqlRequest sessionRequest;
+	QVERIFY(CreateRequest(QByteArrayLiteral("A"), true, sessionRequest));
+	QCOMPARE(
+				SetupItems(fixture, sessionRequest)[1].toObject().value(accessFieldId).toString(),
+				imtservergql::DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_OWNER));
+
+	imtgql::CGqlRequest tokenRequest;
+	QVERIFY(CreateRequest(QByteArrayLiteral("A"), true, tokenRequest, true));
+	QCOMPARE(
+				SetupItems(fixture, tokenRequest)[1].toObject().value(accessFieldId).toString(),
+				imtservergql::DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_VIEW));
 }
 
 

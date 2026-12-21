@@ -20,6 +20,7 @@ private slots:
 	void MemberReadsTheSystemDocumentsTest();
 	void SuperuserChangesTheSystemDocumentsTest();
 	void CollectionWithoutTransfersMarksNothingTest();
+	void SuperuserTokenReadsTheSystemDocumentsTest();
 };
 
 
