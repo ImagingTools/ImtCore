@@ -29,6 +29,13 @@ public:
 	I_END_COMPONENT
 
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
+	/**
+		A message whose data cannot be read, such as one written in another format or cut, is made of its columns: a
+		message is never deleted, so it must stay readable. The source, the product and the failure flag are then lost.
+	*/
+	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
+				const QSqlRecord& record,
+				const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
 	virtual NewObjectQuery CreateUpdateObjectQueryWithParameters(
 				const imtbase::IObjectCollection& collection,
 				const QByteArray& objectId,

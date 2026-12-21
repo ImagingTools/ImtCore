@@ -124,7 +124,8 @@ void CreateQueryFilter(const IAuditLog::Query& query, imtbase::CComplexCollectio
 	}
 	else{
 		const QDateTime begin = query.beginDate.isValid() ? QDateTime(query.beginDate, QTime(0, 0), QTimeZone::utc()) : QDateTime();
-		const QDateTime end = query.endDate.isValid() ? QDateTime(query.endDate, QTime(0, 0), QTimeZone::utc()) : QDateTime();
+		// The end of the range is exclusive: the last day of the query ends at the start of the next one
+		const QDateTime end = query.endDate.isValid() ? QDateTime(query.endDate.addDays(1), QTime(0, 0), QTimeZone::utc()) : QDateTime();
 		timeFilter.SetTimeRange(imtbase::CTimeRange(begin, end));
 	}
 
@@ -231,7 +232,9 @@ bool CAuditLogComp::GetAuditMessages(
 		return false;
 	}
 
-	bool retVal = true;
+	// A message that cannot be loaded is left out and reported: a message is never deleted, so failing the whole page for
+	// it would leave the page unreadable for good
+	int unreadCount = 0;
 	for (const QByteArray& messageId : messageIds){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const IAuditMessage* storedMessagePtr = nullptr;
@@ -239,12 +242,15 @@ bool CAuditLogComp::GetAuditMessages(
 			storedMessagePtr = dynamic_cast<const IAuditMessage*>(dataPtr.GetPtr());
 		}
 
-		// The collection does not know the filter when it selects every element: the loaded message is checked as well
-		if (		storedMessagePtr == nullptr
-					|| storedMessagePtr->GetTenantId() != query.tenantId
-					|| (!query.logTypeId.isEmpty() && storedMessagePtr->GetLogTypeId() != query.logTypeId)){
-			retVal = retVal && (storedMessagePtr != nullptr);
+		if (storedMessagePtr == nullptr){
+			++unreadCount;
 
+			continue;
+		}
+
+		// The collection does not know the filter when it selects every element: the loaded message is checked as well
+		if (		storedMessagePtr->GetTenantId() != query.tenantId
+					|| (!query.logTypeId.isEmpty() && storedMessagePtr->GetLogTypeId() != query.logTypeId)){
 			continue;
 		}
 
@@ -254,11 +260,15 @@ bool CAuditLogComp::GetAuditMessages(
 			messages.append(sharedMessagePtr);
 		}
 		else{
-			retVal = false;
+			++unreadCount;
 		}
 	}
 
-	return retVal;
+	if (unreadCount > 0){
+		SendWarningMessage(0, QStringLiteral("%1 message(s) of the audit log could not be read and are left out").arg(unreadCount), "CAuditLogComp");
+	}
+
+	return true;
 }
 
 

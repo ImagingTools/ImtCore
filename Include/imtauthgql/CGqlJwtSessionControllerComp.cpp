@@ -415,7 +415,9 @@ sdl::V1_0::imtauth::CRefreshTokenPayload CGqlJwtSessionControllerComp::OnRefresh
 						QByteArray(),
 						userSession.userId,
 						imtauth::SessionEndReasons::s_passwordExpired,
-						userSession.productId);
+						userSession.productId,
+						imtauth::ISecurityAuditLog::S_DEFAULT,
+						userSession.tenantId);
 		}
 		response.ok = false;
 

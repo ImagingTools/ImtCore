@@ -96,6 +96,15 @@ private:
 				const QByteArray& eventId,
 				const QByteArray& subjectId,
 				const QString& text = QString()) const;
+	/**
+		Revokes the pending invitations the member sent to the organization and writes each revoked one,
+		also if another one fails; true without the invitation manager.
+	*/
+	bool RevokeInvitationsSentBy(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				const QByteArray& invitedByUserId,
+				const QByteArray& revokedByUserId) const;
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);

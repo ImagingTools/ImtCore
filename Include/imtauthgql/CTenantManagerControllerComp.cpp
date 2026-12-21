@@ -536,6 +536,8 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		}
 	}
 
+	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
+
 	// The members to sync are read before anything changes
 	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
 	QSet<QByteArray> currentUserIds;
@@ -566,15 +568,24 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		const imtgql::IGqlContext* removalContextPtr = gqlRequest.GetRequestContext();
 		const QByteArray revokedByUserId = removalContextPtr != nullptr ? removalContextPtr->GetUserId() : QByteArray();
 		for (const QByteArray& uid : currentUserIds){
-			if (!keptUserIds.contains(uid) && m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, uid, revokedByUserId)){
+			if (keptUserIds.contains(uid) || !m_invitationManagerCompPtr.IsValid()){
+				continue;
+			}
+
+			// The invitations revoked are written also if another one fails: they stay revoked
+			QByteArrayList revokedUserIds;
+			const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, uid, revokedByUserId, &revokedUserIds);
+			for (const QByteArray& revokedUserId : revokedUserIds){
+				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
+			}
+
+			if (!areInvitationsRevoked){
 				response.errorMessage = QStringLiteral("The invitations a removed member sent could not be revoked. Try again.");
 				response.success = false;
 				return response;
 			}
 		}
 	}
-
-	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
 
 	// The scope goes first: a refused scope leaves the organization untouched
 	const bool isScopeChanged = hasPermissions && m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
@@ -583,9 +594,18 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		success = m_tenantManagerCompPtr->UpdateTenant(tenantId, name, description, ownerId, updateOwner);
 	}
 
-	// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log
-	if (success || isScopeChanged){
+	// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log. Only a real
+	// change is written, as a message is never deleted: a request that only syncs the members changes no organization.
+	const QByteArrayList currentPermissions = currentTenantPtr->GetTenantPermissions();
+	const bool isScopeDifferent = hasPermissions
+				&& (QSet<QByteArray>(newPermissions.begin(), newPermissions.end()) != QSet<QByteArray>(currentPermissions.begin(), currentPermissions.end()));
+	const bool arePropertiesDifferent = (name != currentTenantPtr->GetTenantName()) || (description != currentTenantPtr->GetTenantDescription());
+	if (success && (arePropertiesDifferent || isScopeDifferent)){
 		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, name);
+	}
+	else if (!success && isScopeChanged && isScopeDifferent){
+		// Only the scope was changed: the name is the stored one
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, currentTenantPtr->GetTenantName());
 	}
 
 	if (success && updateOwner && ownerId != currentTenantPtr->GetOwnerId()){

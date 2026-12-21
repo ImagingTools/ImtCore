@@ -21,7 +21,9 @@
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtgql/IGqlContext.h>
+#include <imtauth/AuditLog.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtservergql/imtservergql.h>
 #include <istd/IChangeable.h>
@@ -177,7 +179,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	{
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
 		if (!tenantId.isEmpty() && joinsOrganization && m_newDocumentIds.contains(documentId)){
-			m_pendingTenantIds.insert(documentId, tenantId);
+			m_pendingTenantIds.insert(documentId, PendingMembership{tenantId, GetAuditActorId(gqlRequest)});
 		}
 		else{
 			m_pendingTenantIds.remove(documentId);
@@ -576,12 +578,13 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 
 	// Only the first save of a new user adds him to the organization: a stored user saved again from an organization does not join it
-	QByteArray tenantId;
+	PendingMembership pendingMembership;
 	{
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
 		m_newDocumentIds.remove(documentId);
-		tenantId = m_pendingTenantIds.take(documentId);
+		pendingMembership = m_pendingTenantIds.take(documentId);
 	}
+	const QByteArray& tenantId = pendingMembership.tenantId;
 
 	if (userPtr == nullptr){
 		return true;
@@ -613,6 +616,15 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	QByteArray membershipId = m_membershipManagerCompPtr->AddMembership(objectId, tenantId);
 	if (membershipId.isEmpty()){
 		SendWarningMessage(0, QStringLiteral("Auto-membership creation failed for user '%1' in tenant '%2'").arg(QString::fromUtf8(objectId), QString::fromUtf8(tenantId)), "CUserCollectionDocumentServiceComp");
+	}
+	else{
+		imtauth::WriteAuditMessage(
+					m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr,
+					imtauth::AuditLogTypes::s_application,
+					tenantId,
+					imtauth::ApplicationAuditEvents::s_memberAdded,
+					pendingMembership.actorId,
+					objectId);
 	}
 
 	return true;

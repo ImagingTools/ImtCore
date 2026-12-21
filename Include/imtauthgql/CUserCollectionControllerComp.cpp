@@ -29,6 +29,8 @@
 #include <imtauth/IPersonalAccessTokenManager.h>
 #include <imtauth/ITenantInvitation.h>
 #include <imtauth/UserSessions.h>
+#include <imtauth/AuditLog.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/CAssignmentCollector.h>
 
 
@@ -936,6 +938,9 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 	QByteArray membershipId = m_membershipManagerCompPtr->AddMembership(newUserId, tenantId);
 	if (membershipId.isEmpty()){
 		SendWarningMessage(0, QStringLiteral("Auto-membership creation failed for user '%1' in tenant '%2'").arg(QString::fromUtf8(newUserId), QString::fromUtf8(tenantId)), "CUserCollectionControllerComp");
+	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, newUserId);
 	}
 
 	return result;

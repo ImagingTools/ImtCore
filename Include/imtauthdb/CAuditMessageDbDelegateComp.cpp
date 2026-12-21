@@ -2,7 +2,12 @@
 #include <imtauthdb/CAuditMessageDbDelegateComp.h>
 
 
+// Qt includes
+#include <QtCore/QTimeZone>
+#include <QtSql/QSqlRecord>
+
 // ImtCore includes
+#include <imtauth/CAuditMessage.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtdb/imtdb.h>
 
@@ -14,6 +19,49 @@ namespace imtauthdb
 // public methods
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
+
+istd::IChangeableUniquePtr CAuditMessageDbDelegateComp::CreateObjectFromRecord(
+			const QSqlRecord& record,
+			const iprm::IParamsSet* dataConfigurationPtr) const
+{
+	istd::IChangeableUniquePtr objectPtr = BaseClass::CreateObjectFromRecord(record, dataConfigurationPtr);
+	if (objectPtr.IsValid()){
+		return objectPtr;
+	}
+
+	const QString timeColumn = QString::fromUtf8(imtauth::AuditMessageFields::s_time);
+	const QString logTypeColumn = QString::fromUtf8(imtauth::AuditMessageFields::s_logType);
+	if (!record.contains(timeColumn) || !record.contains(logTypeColumn)){
+		return nullptr;
+	}
+
+	// A TIMESTAMP column without a zone gives the time as written: in UTC
+	QDateTime time = record.value(timeColumn).toDateTime();
+	if (!time.isValid()){
+		time = QDateTime::fromString(record.value(timeColumn).toString(), Qt::ISODateWithMs);
+	}
+	time = (time.timeSpec() == Qt::LocalTime) ? QDateTime(time.date(), time.time(), QTimeZone::utc()) : time.toUTC();
+
+	int category = record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_category)).toInt();
+	if (category < istd::IInformationProvider::IC_NONE || category > istd::IInformationProvider::IC_CRITICAL){
+		category = istd::IInformationProvider::IC_INFO;
+	}
+
+	imtauth::CAuditMessage* messagePtr = new imtauth::CAuditMessage(
+				record.value(logTypeColumn).toByteArray(),
+				istd::IInformationProvider::InformationCategory(category),
+				record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_eventId)).toByteArray(),
+				record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_text)).toString(),
+				QString(),
+				time.isValid() ? &time : nullptr);
+	objectPtr.SetPtr(messagePtr);
+	messagePtr->SetTenantId(record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_tenantId)).toByteArray());
+	messagePtr->SetActorId(record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_actorId)).toByteArray());
+	messagePtr->SetSubjectId(record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_subjectId)).toByteArray());
+
+	return objectPtr;
+}
+
 
 CAuditMessageDbDelegateComp::NewObjectQuery CAuditMessageDbDelegateComp::CreateUpdateObjectQueryWithParameters(
 			const imtbase::IObjectCollection& /*collection*/,

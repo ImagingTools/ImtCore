@@ -79,7 +79,8 @@ public:
 		\param count			Most messages returned; negative for all.
 		\param messages			[out] The messages read.
 		\param totalCountPtr	[optional, out] The number of the messages of the query.
-		\return False when the messages could not be read: then the result is not complete.
+		\return False when the messages could not be selected: then the result is not complete. A single message that
+				cannot be loaded is left out of the result, which is complete otherwise.
 	*/
 	virtual bool GetAuditMessages(
 				const Query& query,

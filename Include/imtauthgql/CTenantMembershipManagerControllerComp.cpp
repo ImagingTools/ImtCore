@@ -741,11 +741,20 @@ sdl::V1_0::imtauth::CRemoveMembershipPayload CTenantMembershipManagerControllerC
 		}
 	}
 
-	// The invitations go first: after the membership is gone a failed revocation could not be repeated
-	if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(membershipPtr->GetTenantId(), membershipPtr->GetUserId(), ContextUserId(gqlRequest))){
-		response.success = false;
-		response.errorMessage = QStringLiteral("The invitations the member sent could not be revoked. Try again.");
-		return response;
+	// The invitations go first: after the membership is gone a failed revocation could not be repeated.
+	// The invitations revoked are written also if another one fails: they stay revoked.
+	if (m_invitationManagerCompPtr.IsValid()){
+		QByteArrayList revokedUserIds;
+		const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(membershipPtr->GetTenantId(), membershipPtr->GetUserId(), ContextUserId(gqlRequest), &revokedUserIds);
+		for (const QByteArray& revokedUserId : revokedUserIds){
+			WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, membershipPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
+		}
+
+		if (!areInvitationsRevoked){
+			response.success = false;
+			response.errorMessage = QStringLiteral("The invitations the member sent could not be revoked. Try again.");
+			return response;
+		}
 	}
 
 	bool success = m_membershipManagerCompPtr->RemoveMembership(membershipId);

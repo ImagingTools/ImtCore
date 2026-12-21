@@ -167,6 +167,17 @@ public:
 
 	bool m_isReadFailing = false;
 	bool m_isWriteFailing = false;
+	// A message that cannot be loaded, like a row whose data is not read
+	QByteArray m_unreadableId;
+
+	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override
+	{
+		if (!m_unreadableId.isEmpty() && objectId == m_unreadableId){
+			return false;
+		}
+
+		return imtbase::CObjectCollectionBase::GetObjectData(objectId, dataPtr, dataConfigurationPtr);
+	}
 
 	virtual Id InsertNewObject(
 				const QByteArray& typeId,
@@ -826,6 +837,26 @@ void CSecurityAuditTest::testAuditLog_FailsOnReadError()
 	int totalCount = -1;
 	QVERIFY(!fixture.Log().GetAuditMessages(query, 0, 100, messages, &totalCount));
 	QVERIFY(messages.isEmpty());
+}
+
+
+void CSecurityAuditTest::testAuditLog_SkipsUnreadableMessage()
+{
+	CAuditLogFixture fixture;
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberRemoved")));
+
+	const QByteArrayList ids = fixture.collection->imtbase::CObjectCollectionBase::GetElementIds();
+	QCOMPARE(ids.size(), 2);
+	fixture.collection->m_unreadableId = ids.first();
+
+	// The message that cannot be loaded is left out; the page is read
+	imtauth::IAuditLog::Query query;
+	query.tenantId = "tenant-1";
+
+	imtauth::IAuditLog::AuditMessages messages;
+	QVERIFY(fixture.Log().GetAuditMessages(query, 0, 100, messages));
+	QCOMPARE(messages.size(), 1);
 }
 
 

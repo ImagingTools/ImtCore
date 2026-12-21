@@ -42,30 +42,33 @@ hashes) and cut: the text to 2048 characters, the other fields to 256.
 
 ### Events of the log type `Application`
 
-Written after the action succeeded, by `TenantManagerController` and `TenantMembershipManagerController`
-(`imtauth/AuditLog.h`):
+Written after the action succeeded, by `TenantManagerController`, `TenantMembershipManagerController`,
+`TenantCollectionDocumentService`, `UserCollectionController` and `UserCollectionDocumentService` (`imtauth/AuditLog.h`):
 
 | Event | When |
 | --- | --- |
-| `OrganizationChanged` | name, description or settings of the organization changed |
+| `OrganizationChanged` | name, description or permission scope of the organization changed; a save without a change writes nothing |
 | `OrganizationActivated`, `OrganizationDeactivated` | the organization was switched on or off |
-| `MemberAdded`, `MemberRemoved` | a member was added or removed |
+| `MemberAdded`, `MemberRemoved` | a member was added or removed; a user created in an organization is added as its member |
 | `MemberPermissionsChanged` | the permissions of a member changed (the new permissions are the text) |
 | `OwnershipTransferred` | the owner changed (the new owner is the subject) |
-| `InvitationCreated`, `InvitationResent`, `InvitationRevoked` | an invitation was sent, sent again or revoked |
+| `InvitationCreated`, `InvitationResent`, `InvitationRevoked` | an invitation was sent, sent again or revoked; the pending invitations of a removed member are revoked with him, each written (the invited user is the subject) |
 | `InvitationAccepted`, `InvitationRejected` | the invited user answered |
 | `ConnectionRequested`, `ConnectionApproved`, `ConnectionRejected`, `ConnectionRequestCancelled`, `ConnectionRemoved` | connections to other organizations |
 | `ConnectionCodeRenewed`, `ConnectionsByCodeChanged` | the connection code |
 
 An event is written as soon as its change is made: when a request changes several things and fails on a later step, the
 changes already made are in the log. `UpdateTenant`, for example, writes `OrganizationChanged` and `OwnershipTransferred`
-before it syncs the members, and each `MemberRemoved` and `MemberAdded` as the member is removed or added.
+before it syncs the members, and each `MemberRemoved` and `MemberAdded` as the member is removed or added. An invitation
+revoked before another one fails to be revoked stays revoked, and is written.
 
 ### Events of the log type `Security`
 
 Every event of the security trail that has an organization is written, with its severity (info, warning, critical). An
 event has an organization when the reporter knows it: user rights changed in an organization, sign-out, ended and
-removed sessions, a reset second factor. Sign-in events have none: `SecurityAuditLog` does not write them to the
+removed sessions (also a session ended on a token refresh because the password expired), a reset second factor. A reset
+second factor has the organization of the request only if the user is its member; that is checked with the reference
+`TenantMembershipManager` of `AuthorizationController`, and without it the event has no organization. Sign-in events have none: `SecurityAuditLog` does not write them to the
 database, they are seen in the file of the trail only. An event that `SecurityAuditLog` also sends to the application
 log (`ForwardToLog`) is a message without an organization there, so it is not stored a second time unless
 `StoreServerMessages` is on.
@@ -100,7 +103,8 @@ thread, does not make a loop of failed writes and their reports.
 
 The references `AuditLog` of `TenantManagerController`, `TenantMembershipManagerController`,
 `TenantCollectionDocumentService` (the organization editor: name, description, state, scope, excluded members and
-invitations) and `SecurityAuditLog` are optional: without a log nothing is written, and `GetAuditMessages` answers with an error. The composition
+invitations), `UserCollectionController` and `UserCollectionDocumentService` (a user created in an organization) and
+`SecurityAuditLog` are optional: without a log nothing is written, and `GetAuditMessages` answers with an error. The composition
 `TenantController` exports the reference as `AuditLog`. In Puma, `PumaDatabasePostgres` and `PumaDatabaseSQLite` hold the
 log, and the servers set it in `PumaServerBase` (`AuditLog`).
 
@@ -131,6 +135,12 @@ The owner, the creator and the superuser may read both. A caller sees only the m
 the collection is filtered by the organization, and each loaded message is checked again. A failed read gives an error,
 not an empty list.
 
+A custom range of `IAuditLog::Query` (`beginDate`, `endDate`) includes both days in UTC: it ends with the end of `endDate`. A single row that
+cannot be read does not hide the others: when its `Data` cannot be read, `AuditMessageDatabaseDelegate` builds the
+message from the columns of the row (log type, category, event, text, time, organization, actor, subject); a row that
+still cannot be read is left out, and the count of the rows left out is reported to the log of the component as a
+warning.
+
 ## User interface
 
 `TenantEditor` has the group "Audit" with the pages "Application log" and "Security log" (`TenantAuditLogPage`), each
@@ -146,7 +156,12 @@ page by page in a table: time, severity, event, user, subject, details.
 
 `Tests/SecurityAuditTest`: the message serialization, the events of the security trail in the audit log, masking and
 default log type, the separation of organizations and log types on reading, a failed read, the switch, the messages of
-a logger, the messages of the server left out by default, and a failed write reported once.
+a logger, the messages of the server left out by default, a failed write reported once, and an unreadable message left
+out while the others are read.
 
 `Include/imtauthdb/Test` (`CAuditMessageDbDelegateTest`): the delegate inserts a message and makes no query that changes,
-removes or resets messages; a `;` in the search text is kept.
+removes or resets messages; a `;` in the search text is kept; a row whose `Data` cannot be read is built from its
+columns.
+
+`Tests/OrganizationLookupTest`: the revocation of the invitations of a removed member returns the invited users of
+exactly the revoked invitations, for the audit log.

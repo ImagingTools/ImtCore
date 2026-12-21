@@ -515,7 +515,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 			// The invitations of the excluded members go first: after a membership is gone a failed revocation could not be repeated.
 			// A failure stops before the document and the members change; the invitations already revoked stay revoked.
 			for (const QByteArray& excludedUserId : excludedUserIds){
-				if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, excludedUserId, contextUserId)){
+				if (!RevokeInvitationsSentBy(gqlRequest, tenantId, excludedUserId, contextUserId)){
 					errorMessage = QStringLiteral("The invitations an excluded member sent could not be revoked. Try again.");
 					return response;
 				}
@@ -540,7 +540,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 			}
 		} else if (isSelfLeaving){
 			// Non-admin member can only remove themselves; the own invitations go first
-			if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, contextUserId, contextUserId)){
+			if (!RevokeInvitationsSentBy(gqlRequest, tenantId, contextUserId, contextUserId)){
 				errorMessage = QStringLiteral("The invitations you sent could not be revoked. Try again.");
 				return response;
 			}
@@ -1001,6 +1001,26 @@ void CTenantCollectionDocumentServiceComp::WriteAuditEvent(
 			const QString& text) const
 {
 	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, eventId, subjectId, text);
+}
+
+
+bool CTenantCollectionDocumentServiceComp::RevokeInvitationsSentBy(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QByteArray& invitedByUserId,
+			const QByteArray& revokedByUserId) const
+{
+	if (!m_invitationManagerCompPtr.IsValid()){
+		return true;
+	}
+
+	QByteArrayList revokedUserIds;
+	const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, invitedByUserId, revokedByUserId, &revokedUserIds);
+	for (const QByteArray& revokedUserId : revokedUserIds){
+		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
+	}
+
+	return areInvitationsRevoked;
 }
 
 

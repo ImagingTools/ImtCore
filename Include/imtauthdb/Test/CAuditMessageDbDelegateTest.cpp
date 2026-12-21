@@ -2,6 +2,11 @@
 #include "CAuditMessageDbDelegateTest.h"
 
 
+// Qt includes
+#include <QtCore/QTimeZone>
+#include <QtSql/QSqlField>
+#include <QtSql/QSqlRecord>
+
 // ACF includes
 #include <iprm/CParamsSet.h>
 #include <itest/CStandardTestExecutor.h>
@@ -104,6 +109,44 @@ void CAuditMessageDbDelegateTest::TextSearchKeepsSemicolonTest()
 
 	QVERIFY(query.contains(QStringLiteral(R"(LOWER("Text") LIKE '%a;b''%' ESCAPE '!')")));
 	QVERIFY(!query.contains(QChar('\b')));
+}
+
+
+/**
+	A message is never deleted, so one whose data cannot be read is made of its columns and stays readable.
+*/
+void CAuditMessageDbDelegateTest::UnreadableDataIsReadFromColumnsTest()
+{
+	QSqlRecord record;
+	const QList<QPair<QString, QVariant>> values = {
+		{QStringLiteral("Id"), QStringLiteral("Message1")},
+		{QStringLiteral("Data"), QStringLiteral("{\"broken")},
+		{QStringLiteral("LogType"), QStringLiteral("Security")},
+		{QStringLiteral("TenantId"), QStringLiteral("Tenant")},
+		{QStringLiteral("Category"), int(istd::IInformationProvider::IC_WARNING)},
+		{QStringLiteral("EventId"), QStringLiteral("SignOut")},
+		{QStringLiteral("ActorId"), QStringLiteral("alice")},
+		{QStringLiteral("SubjectId"), QStringLiteral("bob")},
+		{QStringLiteral("Text"), QStringLiteral("Signed out")},
+		{QStringLiteral("Time"), QStringLiteral("2026-12-21T10:20:30.400Z")}
+	};
+	for (const QPair<QString, QVariant>& value : values){
+		QSqlField field(value.first, value.second.metaType());
+		field.setValue(value.second);
+		record.append(field);
+	}
+
+	const istd::IChangeableUniquePtr objectPtr = m_delegatePtr->CreateObjectFromRecord(record);
+	const imtauth::IAuditMessage* messagePtr = dynamic_cast<const imtauth::IAuditMessage*>(objectPtr.GetPtr());
+	QVERIFY(messagePtr != nullptr);
+	QCOMPARE(messagePtr->GetLogTypeId(), QByteArray("Security"));
+	QCOMPARE(messagePtr->GetTenantId(), QByteArray("Tenant"));
+	QCOMPARE(int(messagePtr->GetInformationCategory()), int(istd::IInformationProvider::IC_WARNING));
+	QCOMPARE(messagePtr->GetEventId(), QByteArray("SignOut"));
+	QCOMPARE(messagePtr->GetActorId(), QByteArray("alice"));
+	QCOMPARE(messagePtr->GetSubjectId(), QByteArray("bob"));
+	QCOMPARE(messagePtr->GetInformationDescription(), QStringLiteral("Signed out"));
+	QCOMPARE(messagePtr->GetInformationTimeStamp(), QDateTime(QDate(2026, 12, 21), QTime(10, 20, 30, 400), QTimeZone::utc()));
 }
 
 

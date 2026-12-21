@@ -18,6 +18,7 @@
 #include <imtauth/IPasswordPolicy.h>
 #include <imtauth/IPasswordHashStore.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/IUserInfo.h>
 #include <imtbase/IObjectCollection.h>
@@ -60,6 +61,7 @@ public:
 		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Lockout after invalid sign-in attempts, shown in the user representation", false, "AccountLockoutController");
 		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: created users, passwords set by an administrator, changed rights", false, "SecurityAuditLog");
 		I_ASSIGN(m_sessionCollectionCompPtr, "SessionCollection", "Sessions of the users: a saved new password closes the other sessions of the user", false, "SessionCollection");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: a new user joining the organization on the first save is written as a new member", false, "AuditLog");
 	I_END_COMPONENT
 
 protected:
@@ -88,6 +90,14 @@ private:
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 	I_REF(imtbase::IObjectCollection, m_sessionCollectionCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
+
+	/// Organization a new user joins on the first save, and who created the user there
+	struct PendingMembership
+	{
+		QByteArray tenantId;
+		QByteArray actorId;
+	};
 
 	/**
 		The user of a document before a run of changes made by one user in one organization and product. The changes of a
@@ -111,7 +121,7 @@ private:
 	void ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const;
 
 	mutable QMutex m_pendingTenantIdsMutex;
-	mutable QMap<QByteArray, QByteArray> m_pendingTenantIds; ///< documentId -> organization the new user joins on his first save, stored during OnUpdateUserFromRepresentation
+	mutable QMap<QByteArray, PendingMembership> m_pendingTenantIds; ///< documentId -> organization the new user joins on his first save, stored during OnUpdateUserFromRepresentation
 	/// Documents of users not saved yet: only their first save adds a membership
 	mutable QSet<QByteArray> m_newDocumentIds;
 	/// documentId -> the runs of changes since the last save, the first starting at the user as last saved (or as opened)

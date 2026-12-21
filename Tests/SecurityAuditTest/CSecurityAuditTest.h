@@ -32,6 +32,7 @@ private slots:
 	void testAuditLog_WritesSanitizedMessage();
 	void testAuditLog_ReadsOnlyEntriesOfTenantAndType();
 	void testAuditLog_FailsOnReadError();
+	void testAuditLog_SkipsUnreadableMessage();
 	void testAuditLog_Disabled_WritesNothing();
 	void testAuditLog_TakesLoggerMessages();
 	void testAuditLog_ServerMessagesNotStoredByDefault();
