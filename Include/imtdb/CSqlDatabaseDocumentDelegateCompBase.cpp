@@ -1530,8 +1530,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQueryO
 		tenantType = operationContextPtr->GetTenantType();
 	}
 
-	const QByteArray databaseDriverId = m_databaseEngineCompPtr.IsValid() ? m_databaseEngineCompPtr->GetDatabaseDriverId() : QByteArray();
-	const bool isSqlite = databaseDriverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	const bool isSqlite = IsSqliteDriver();
 	const QString conflictClause = isSqlite
 			? QStringLiteral("INSERT OR IGNORE INTO")
 			: QStringLiteral("INSERT INTO");
@@ -2397,8 +2396,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTextFilterQuery(
 	const bool useDataMeta = m_useDataMetaInfoAttrPtr.IsValid() ? *m_useDataMetaInfoAttrPtr : false;
 	const QString jsonKey = useDataMeta ? s_dataMetaInfoColumn : s_documentColumn;
 
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId().toUpper();
-	const bool isSQLite = (driverId == "QSQLITE");
+	const bool isSQLite = IsSqliteDriver();
 
 	QString textFilter = collectionFilter.GetTextFilter();
 	if (textFilter.isEmpty()){
@@ -2725,12 +2723,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::IsArrayOperation(
 
 bool CSqlDatabaseDocumentDelegateCompBase::IsSQLite() const
 {
-	if (!m_databaseEngineCompPtr.IsValid()){
-		return false;
-	}
-
-	return m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	return IsSqliteDriver();
 }
 
 

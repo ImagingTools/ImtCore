@@ -43,11 +43,7 @@ QByteArray CParticipantDbDelegateComp::CreateAddParticipantQuery(
 		return QByteArray();
 	}
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid()
-		&& m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		const QString newId = QUuid::createUuid().toString(QUuid::WithoutBraces);
 		return QString(
 			"INSERT OR IGNORE INTO \"ConversationParticipants\" (\"Id\", \"ConversationId\", \"UserId\") "

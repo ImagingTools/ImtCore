@@ -428,10 +428,8 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 	}
 
 	QString baseQuery = QStringLiteral("SELECT * FROM (%1) AS _t").arg(GetTenantRelationScopeSubquery(userId, ExtractDelegatingTenantIds(paramsPtr)));
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId();
-	const bool isSQLite = (driverId == "QSQLITE");
 	QString retVal;
-	if (isSQLite){
+	if (IsSqliteDriver()){
 		// SQLite does not support parentheses around a top-level SELECT statement
 		retVal = baseQuery;
 		retVal += QStringLiteral(" ") + filterQuery;
@@ -591,8 +589,7 @@ bool CTenantDbDelegateComp::CreateAuxTableIfNeeded(bool autoCreate, const QStrin
 
 	QSqlError sqlError;
 	QByteArray executedQuery = createTableQuery;
-	const bool isSqlite = m_databaseEngineCompPtr->GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		sqlError = QSqlError();
 		const QList<QByteArray> statements = createTableQuery.split(';');
 		for (QByteArray statement : statements){

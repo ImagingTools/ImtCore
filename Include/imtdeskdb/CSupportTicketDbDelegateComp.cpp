@@ -76,7 +76,7 @@ void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
 		return;
 	}
 
-	const bool isSqlite = IsSqliteDatabase();
+	const bool isSqlite = IsSqliteDriver();
 	const QString timestampType = isSqlite ? QStringLiteral("TEXT") : QStringLiteral("TIMESTAMP WITHOUT TIME ZONE");
 
 	const QList<QPair<QString, QString>> columns = {
@@ -161,14 +161,6 @@ QString CSupportTicketDbDelegateComp::EscapeSqlLikePattern(const QString& value)
 	return escaped;
 }
 
-bool CSupportTicketDbDelegateComp::IsSqliteDatabase() const
-{
-	return m_databaseEngineCompPtr.IsValid()
-			&& m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"),
-				Qt::CaseInsensitive) == 0;
-}
-
 QString CSupportTicketDbDelegateComp::CreateVisibilityCondition(
 		const QByteArray& userId,
 		const QByteArrayList& currentUserGroups) const
@@ -192,7 +184,7 @@ QString CSupportTicketDbDelegateComp::CreateVisibilityCondition(
 	visibilityConditions << QStringLiteral(R"("ReporterId"='%1')").arg(escapedUserId);
 	visibilityConditions << QStringLiteral("(\"AssigneeIds\" IS NOT NULL AND (',' || \"AssigneeIds\" || ',') LIKE '%1' ESCAPE '\\')").arg(assigneeLikePattern);
 	if (!escapedCurrentUserGroups.isEmpty()){
-		if (IsSqliteDatabase()){
+		if (IsSqliteDriver()){
 			const QString groupsInClause = escapedCurrentUserGroups.join(", ");
 			visibilityConditions << QString(
 				"(EXISTS (SELECT 1 FROM \"Users\" AS \"ReporterUser\" "

@@ -87,7 +87,7 @@ CTagAssignmentDbDelegateComp::NewObjectQuery CTagAssignmentDbDelegateComp::Creat
 				? imtdb::NULL_DATA_LITERAL
 				: QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(createdByUserId)));
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid() && (m_databaseEngineCompPtr->GetDatabaseDriverId() == "QSQLITE");
+	const bool isSqlite = IsSqliteDriver();
 	const QString insertClause = isSqlite ? QStringLiteral("INSERT OR IGNORE INTO") : QStringLiteral("INSERT INTO");
 	const QString conflictClause = isSqlite ? QString() : QStringLiteral(R"( ON CONFLICT ("TagId", "EntityType", "EntityId") DO NOTHING)");
 
