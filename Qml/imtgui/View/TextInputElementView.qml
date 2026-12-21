@@ -6,7 +6,8 @@ import imtcontrols 1.0
 
 ElementView {
 	id: root;
-	bottomComp: !acceptableInput && showErrorWhenInvalid && (!deferErrorUntilEdited || errorRevealed) ? errorComp : undefined;
+	// A checked field keeps the row of its error, so the form does not move when the error appears
+	bottomComp: showErrorWhenInvalid ? errorComp : undefined;
 	
 	property string text;
 	property bool textInputFocus: false;
@@ -21,9 +22,10 @@ ElementView {
 	
 	property string errorText: qsTr("Enter the correct value");
 	property bool showErrorWhenInvalid: false;
-	// Holds the error back until the field is edited or revealError() is called, so an untouched form is not all red.
+	// Holds the error back until the field is edited or revealError() is called (on a save), so an untouched form is not all red.
 	property bool deferErrorUntilEdited: false;
 	property bool errorRevealed: false;
+	readonly property bool errorShown: showErrorWhenInvalid && !acceptableInput && (!deferErrorUntilEdited || errorRevealed);
 
 	function revealError(){
 		root.errorRevealed = true;
@@ -146,7 +148,10 @@ ElementView {
 		id: errorComp;
 		
 		Text {
+			objectName: "FieldErrorText";
 			text: root.errorText;
+			// Hidden, not removed: its row stays
+			opacity: root.errorShown ? 1 : 0;
 			color: Style.errorTextColor;
 			font.family: Style.fontFamily;
 			font.pixelSize: Style.fontSizeM;

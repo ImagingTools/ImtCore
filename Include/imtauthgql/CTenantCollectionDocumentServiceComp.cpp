@@ -153,7 +153,11 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 	const bool canViewMemberPermissions = isSystemAdmin || isCreator || isOwner
 				|| HasAnyOrganizationPermission(currentUserOrganizationPermissions, {s_viewOrganizationPermissionsPermission});
 
-	if (m_membershipManagerCompPtr.IsValid()){
+	// Every member and invitation is read only for a client that asks for them: the editor reads them a portion at a time
+	// (GetOrganizationMembers)
+	const sdl::V1_0::imtauth::GetTenantRepresentationRequestInfo requestInfo = getTenantRepresentationRequest.GetRequestInfo();
+
+	if (requestInfo.isMembersRequested && m_membershipManagerCompPtr.IsValid()){
 		QByteArrayList membershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId);
 		response.members.Emplace();
 
@@ -202,7 +206,7 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 		}
 	}
 
-	if (m_invitationManagerCompPtr.IsValid()){
+	if (requestInfo.isPendingInvitationsRequested && m_invitationManagerCompPtr.IsValid()){
 		imtauth::ITenantInvitationManager::Statuses statuses;
 		statuses.append(imtauth::ITenantInvitation::TIS_PENDING);
 		QByteArrayList invitationIds = m_invitationManagerCompPtr->GetInvitationsByTenant(tenantId, statuses);

@@ -2,6 +2,9 @@
 #include <imtservergql/CGqlPublisherCompBase.h>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include<istd/TDelPtr.h>
 
@@ -251,6 +254,30 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 	if (!retVal){
 		QString message = QStringLiteral("Unable to send response to subscriber. Data: '%1'").arg(data);
 		SendErrorMessage(0, message, "CGqlPublisherCompBase");
+	}
+
+	return retVal;
+}
+
+
+QByteArrayList CGqlPublisherCompBase::GetSubscriberUserIds(const QByteArray& commandId, std::function<bool(const imtgql::CGqlRequest&)> predicate) const
+{
+	QByteArrayList retVal;
+	QSet<QByteArray> seen;
+
+	QMutexLocker locker(&m_mutex);
+
+	for (const RequestNetworks& entry : std::as_const(m_registeredSubscribers)){
+		if (entry.gqlRequest.GetCommandId() != commandId || (predicate && !predicate(entry.gqlRequest))){
+			continue;
+		}
+
+		const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
+		const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+		if (!userId.isEmpty() && !seen.contains(userId)){
+			seen.insert(userId);
+			retVal.append(userId);
+		}
 	}
 
 	return retVal;

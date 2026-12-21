@@ -14,6 +14,9 @@ namespace imtnotify
 {
 
 
+class CNotification;
+
+
 /**
 	Stores a notification for every recipient through the inbox controller, which tells the sessions.
 	A message with a dedup key already sent to an inbox is not stored again there, also after its notification was
@@ -38,7 +41,7 @@ public:
 	virtual bool WithdrawExcept(const Audience& retained, const QByteArray& groupKey) override;
 
 private:
-	bool SendToInbox(const NotificationScope& scope, const Message& message);
+	void FillNotification(const NotificationScope& scope, const Message& message, CNotification& notification) const;
 
 private:
 	I_REF(INotificationInboxController, m_inboxControllerCompPtr);

@@ -1285,7 +1285,7 @@ documentManager.clearDocumentSaveNameResolver(documentId)
    `!isNew && !isLoading`, то есть `false`). Практически это значит, что вкладка/страница
    нового документа должна создаваться синхронно по сигналу `documentCreated`, либо
    редактор должен сам вызвать `representationController.updateRepresentationFromDocument()`
-   (как это делают `TenantEditor`, `TicketCollectionView`, `TenantCollectionView`).
+   (как это делают `TenantEditor`, `TicketCollectionView`).
 
 8. **`updateCounters` защищает от циклов.**
    Не вызывайте `representationModel.copyFrom(...)` вне обработчика ответа —

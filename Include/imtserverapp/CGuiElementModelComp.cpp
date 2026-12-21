@@ -23,7 +23,7 @@ QByteArray CGuiElementModelComp::GetElementId() const
 QString CGuiElementModelComp::GetElementName() const
 {
 	if (m_elementNameAttrPtr.IsValid()){
-		return *m_elementNameAttrPtr;
+		return m_elementNameAttrPtr.GetOriginalValue();
 	}
 
 	return QString();
@@ -33,7 +33,7 @@ QString CGuiElementModelComp::GetElementName() const
 QString CGuiElementModelComp::GetElementDescription() const
 {
 	if (m_elementDescriptionAttrPtr.IsValid()){
-		return *m_elementDescriptionAttrPtr;
+		return m_elementDescriptionAttrPtr.GetOriginalValue();
 	}
 
 	return QString();

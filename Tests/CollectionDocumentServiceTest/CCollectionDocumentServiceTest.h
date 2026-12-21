@@ -127,6 +127,10 @@ public:
 
 	bool WasStateStored() const { return m_storedState; }
 	void ResetStoredFlag() { m_storedState = false; }
+	/**
+		Names of the calls that store the document state and initialize the document context, in their order.
+	*/
+	const QByteArrayList& GetStateCalls() const { return m_stateCalls; }
 
 	// reimplemented (imod::IModel)
 	virtual bool AttachObserver(imod::IObserver* /*observerPtr*/) override { return true; }
@@ -144,13 +148,13 @@ public:
 	virtual void ResetUndo() override {}
 
 	// reimplemented (imtdoc::IPersistentUndoManager)
-	virtual void InitializeDocumentContext(const QByteArray& /*documentId*/, const QByteArray& /*documentTypeId*/) override {}
+	virtual void InitializeDocumentContext(const QByteArray& /*documentId*/, const QByteArray& /*documentTypeId*/) override { m_stateCalls.append("InitializeDocumentContext"); }
 	virtual void ResetHistory() override {}
 	virtual bool RemoveAllDocumentContexts() override { return true; }
 
 	// reimplemented (idoc::IDocumentStateComparator)
 	virtual bool HasStoredDocumentState() const override { return true; }
-	virtual bool StoreDocumentState() override { return true; }
+	virtual bool StoreDocumentState() override { m_stateCalls.append("StoreDocumentState"); return true; }
 	virtual bool RestoreDocumentState() override { return true; }
 	virtual DocumentChangeFlag GetDocumentChangeFlag() const override { return m_documentChangeFlag; }
 
@@ -159,6 +163,7 @@ public:
 private:
 	idoc::IDocumentStateComparator::DocumentChangeFlag m_documentChangeFlag;
 	bool m_storedState;
+	QByteArrayList m_stateCalls;
 };
 
 
@@ -700,6 +705,7 @@ private slots:
 	void CreateNewDocumentIsLoadingTest();
 	void CreateNewDocumentMultipleDocumentsTest();
 	void CreateNewDocumentProposedSourceDocumentIdUsedOnSaveTest();
+	void CreateNewDocumentsTogetherKeepTheirProposedIdsTest();
 
 	// OpenDocument tests
 	void OpenDocumentSuccessTest();
@@ -827,6 +833,7 @@ private slots:
 	// State file tests
 	void StateFileWorkspacesRoundTripTest();
 	void StateFileOfOlderFormatIsNotRestoredTest();
+	void DocumentStateIsStoredBeforeContextTest();
 
 private:
 	/**

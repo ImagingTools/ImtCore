@@ -33,6 +33,8 @@ private slots:
 	void ProductOfAnotherTypeMakesNoSelectionTest();
 	void PartyOfAnotherTypeMakesNoSelectionTest();
 	void StatesOfAnotherTypeMakesNoSelectionTest();
+	void ListAndGranteesOfAnotherTypeMakeNoSelectionTest_data();
+	void ListAndGranteesOfAnotherTypeMakeNoSelectionTest();
 
 private:
 	QString SelectionQuery(const iprm::IParamsSet* paramsPtr) const;

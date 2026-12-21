@@ -4,6 +4,7 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
+import imtcolgui 1.0
 import imtguigql 1.0
 import imtbaseImtCollectionSdl 1.0
 import imtbaseDocumentSharesSdl 1.0
@@ -18,6 +19,9 @@ import imtauthContractsSdl 1.0
  * Several shares are checked and handled at once: their terms changed or revoked by the owner,
  * declined, taken again or given to groups by the receiving organization.
  * Within a contract the organization also decides who of it sees the documents shared with it under the contract.
+ *
+ * An organization may share very many documents: both lists are read from the server a portion at a time, searched
+ * and counted there, never whole.
  */
 Item {
 	id: sharesPage
@@ -26,10 +30,11 @@ Item {
 	property string contractId: ""
 	// The records of the organization for the contract, for its decision about the received documents
 	property var privateInfo: null
+	// The personal space of the user: it gives documents and receives none
+	property bool isPersonal: false
+	// Shown above the page where nothing else names it
+	property string title: ""
 
-	property var incomingShares: []
-	property var outgoingShares: []
-	property var contractNames: ({})
 	property string errorText: ""
 
 	// The decision of the organization for the contract: a distribution mode, empty when the product decides
@@ -37,27 +42,136 @@ Item {
 	property var contractGroupIds: sharesPage.privateInfo && sharesPage.privateInfo.documentGroupIds ? sharesPage.privateInfo.documentGroupIds : []
 
 	Component.onCompleted: {
-		sharesPage.loadContracts()
-		sharesPage.updateModel()
+		Events.subscribeEvent("NotificationsReceived", sharesPage.__onNotificationsReceived)
+		if (!sharesPage.isPersonal)
+			incomingProvider.fetch("")
+		outgoingProvider.fetch("")
 	}
 
+	// After a change the loaded rows are read again, as many as were loaded
 	function updateModel(){
-		getIncomingInput.m_direction = "Incoming"
-		getIncomingInput.m_contractId = sharesPage.contractId
-		getIncomingSender.send(getIncomingInput)
-
-		getOutgoingInput.m_direction = "Outgoing"
-		getOutgoingInput.m_contractId = sharesPage.contractId
-		getOutgoingSender.send(getOutgoingInput)
+		if (!sharesPage.isPersonal)
+			incomingProvider.reload()
+		outgoingProvider.reload()
 	}
 
-	function loadContracts(){
-		getContractsInput.m_tenantId = AuthorizationController.getTenantId()
-		getContractsSender.send(getContractsInput)
+	// The states of the shares move also with the contracts and their lists of users, not only with the commands of
+	// this page: the lists are read again when the page is shown again and when a notification tells such a change
+	property bool __wasHidden: false
+	readonly property var __shareChangeTypeIds: ["imtauth.ContractDocumentsReceived", "imtauth.ContractDocumentSharesChanged",
+		"imtauth.ContractDocumentSharesDeclined", "imtauth.ContractDocumentSharesRevoked", "imtauth.ContractTermsAccepted",
+		"imtauth.ContractTermsRefused", "imtauth.ContractAudienceRemoved", "imtauth.UserContractEnded", "imtauth.ContractCancelled",
+		"imtauth.ContractSuperseded"]
+
+	onVisibleChanged: {
+		if (!sharesPage.visible){
+			sharesPage.__wasHidden = true
+		}
+		else if (sharesPage.__wasHidden){
+			sharesPage.__wasHidden = false
+			sharesPage.updateModel()
+		}
 	}
 
-	function contractName(contractId){
-		return sharesPage.contractNames[contractId] ? sharesPage.contractNames[contractId] : contractId
+	function __onNotificationsReceived(items){
+		for (let i = 0; i < items.length; i++){
+			if (sharesPage.__shareChangeTypeIds.indexOf(items[i].typeId) >= 0){
+				Qt.callLater(sharesPage.updateModel)
+				return
+			}
+		}
+	}
+
+	Component.onDestruction: Events.unSubscribeEvent("NotificationsReceived", sharesPage.__onNotificationsReceived)
+
+	// The shares the organization received or gave: a portion of them, with the number of all the text selects
+	FilterableSelectDataProvider {
+		id: incomingProvider
+
+		property int totalCount: 0
+
+		pageSize: 50
+
+		function executeRequest(requestId, count, offset, filter){
+			sharesPage.readShares("Incoming", count, offset, filter, function(data, errorText){
+				if (!data){
+					incomingProvider.onRequestError(requestId, errorText, "READ_FAILED")
+					return
+				}
+
+				// The answer of an outdated request is dropped by onRequestSuccess, its count here
+				if (requestId === incomingProvider.__internal.requestId){
+					incomingProvider.totalCount = data.totalCount ? data.totalCount : 0
+				}
+
+				incomingProvider.onRequestSuccess(requestId, sharesPage.createShareRows(data.shares))
+			})
+		}
+
+		// The list has no preselection to resolve
+		function executeFetchByIds(requestId, ids){
+			incomingProvider.onFetchByIdsSuccess(requestId, [])
+		}
+	}
+
+	FilterableSelectDataProvider {
+		id: outgoingProvider
+
+		property int totalCount: 0
+
+		pageSize: 50
+
+		function executeRequest(requestId, count, offset, filter){
+			sharesPage.readShares("Outgoing", count, offset, filter, function(data, errorText){
+				if (!data){
+					outgoingProvider.onRequestError(requestId, errorText, "READ_FAILED")
+					return
+				}
+
+				if (requestId === outgoingProvider.__internal.requestId){
+					outgoingProvider.totalCount = data.totalCount ? data.totalCount : 0
+				}
+
+				outgoingProvider.onRequestSuccess(requestId, sharesPage.createShareRows(data.shares))
+			})
+		}
+
+		function executeFetchByIds(requestId, ids){
+			outgoingProvider.onFetchByIdsSuccess(requestId, [])
+		}
+	}
+
+	// One portion of the shares of a direction; the callback gets the answer, or null and the error
+	function readShares(direction, count, offset, text, callback){
+		let request = shareRequestComp.createObject(sharesPage)
+		request.done = callback
+
+		let input = getSharesInputComp.createObject(sharesPage)
+		input.m_direction = direction
+		input.m_contractId = sharesPage.contractId
+		input.m_text = text || ""
+		input.m_offset = offset
+		input.m_count = count
+		request.send(input)
+		input.destroy()
+	}
+
+	// The number and the name of the contract, its ID when the contract no longer lets the organizations share
+	function contractTitle(share){
+		let contractId = share.contractId ? String(share.contractId) : ""
+		let number = share.contractNumber ? String(share.contractNumber) : ""
+		let name = share.contractName ? String(share.contractName) : ""
+		if (number !== "" && name !== ""){
+			return number + " " + name
+		}
+
+		if (number !== "" || name !== ""){
+			return number !== "" ? number : name
+		}
+
+		// The server tells the number and the name only of the contracts the space still shares under: a contract that ended
+		// or no longer lets the space share is not shown as an ID
+		return contractId !== "" ? qsTr("Ended or not available") : ""
 	}
 
 	function distributionText(mode, groupCount){
@@ -72,37 +186,40 @@ Item {
 		return qsTr("As the product decides")
 	}
 
+	// The rows of the shares of an answer
 	function createShareRows(shares){
 		let rows = []
 		if (shares){
-			for (let i = 0; i < shares.count; i++){
-				let share = shares.get(i).item
+			for (let i = 0; i < shares.length; i++){
+				let share = shares[i]
 				if (!share){
 					continue
 				}
 
 				let groupIds = []
-				if (share.m_targetGroupIds){
-					for (let j = 0; j < share.m_targetGroupIds.length; j++){
-						groupIds.push(String(share.m_targetGroupIds[j]))
+				if (share.targetGroupIds){
+					for (let j = 0; j < share.targetGroupIds.length; j++){
+						groupIds.push(String(share.targetGroupIds[j]))
 					}
 				}
 
 				let row = {}
-				row.id = String(share.m_id)
-				row.contractId = share.m_contractId ? String(share.m_contractId) : ""
-				row.contractName = sharesPage.contractName(row.contractId)
-				row.isEffective = share.m_isEffective === true
-				row.distributionMode = share.m_distributionMode ? String(share.m_distributionMode) : ""
+				row.id = String(share.id)
+				row.contractId = share.contractId ? String(share.contractId) : ""
+				row.contractName = sharesPage.contractTitle(share)
+				row.isEffective = share.isEffective === true
+				row.distributionMode = share.distributionMode ? String(share.distributionMode) : ""
 				row.distribution = row.distributionMode !== "" ? sharesPage.distributionText(row.distributionMode, groupIds.length) : ""
-				row.objectId = String(share.m_objectId)
-				row.objectName = share.m_objectName ? String(share.m_objectName) : String(share.m_objectId)
-				row.collectionId = share.m_collectionId ? String(share.m_collectionId) : ""
-				row.ownerTenantName = share.m_ownerTenantName ? String(share.m_ownerTenantName) : ""
-				row.targetTenantName = share.m_targetTenantName ? String(share.m_targetTenantName) : ""
-				row.accessLevel = String(share.m_accessLevel)
-				row.status = String(share.m_status)
-				row.validUntil = share.m_validUntil ? String(share.m_validUntil).substring(0, 10) : ""
+				row.objectId = String(share.objectId)
+				row.objectName = share.objectName ? String(share.objectName) : String(share.objectId)
+				row.collectionId = share.collectionId ? String(share.collectionId) : ""
+				row.ownerTenantName = share.ownerTenantName ? String(share.ownerTenantName) : ""
+				row.targetTenantName = share.targetTenantName ? String(share.targetTenantName) : ""
+				row.accessLevel = String(share.accessLevel)
+				row.status = String(share.status)
+				row.validUntil = share.validUntil ? String(share.validUntil).substring(0, 10) : ""
+				row.validUntilValue = share.validUntil ? String(share.validUntil) : ""
+				row.message = share.message ? String(share.message) : ""
 				row.groupIds = groupIds
 				row.access = row.accessLevel === "Edit" ? qsTr("Edit") : qsTr("View")
 				let stateText = row.status === "Active" && !row.isEffective ? qsTr("Not in force") : sharesPage.stateText(row.status)
@@ -119,6 +236,9 @@ Item {
 	function stateText(status){
 		if (status === "Declined")
 			return qsTr("Declined")
+		// A document of a user the contract with people does not bind now
+		if (status === "Suspended")
+			return qsTr("Suspended")
 		if (status === "Pending")
 			return qsTr("Pending")
 		return qsTr("Active")
@@ -191,8 +311,48 @@ Item {
 		ModalDialogManager.openDialog(distributionDialogComp, {"shareIds": shareIds, "isForContract": false, "mode": mode !== "" ? mode : "ContractDefault", "groupIds": groupIds})
 	}
 
-	function openTermsDialog(shareIds, accessLevel){
-		ModalDialogManager.openDialog(termsDialogComp, {"shareIds": shareIds, "accessLevel": accessLevel})
+	// The dialog shows the terms the given shares have in common: what it leaves as it is, each share keeps
+	function openTermsDialog(shareIds){
+		let rows = []
+		let items = outgoingProvider.items || []
+		for (let i = 0; i < items.length; i++){
+			if (shareIds.indexOf(items[i].id) >= 0)
+				rows.push(items[i])
+		}
+
+		let accessLevel = rows.length > 0 ? rows[0].accessLevel : "View"
+		let message = rows.length > 0 ? rows[0].message : ""
+		for (let i = 1; i < rows.length; i++){
+			if (rows[i].accessLevel !== accessLevel)
+				accessLevel = ""
+			if (rows[i].message !== message)
+				message = ""
+		}
+
+		ModalDialogManager.openDialog(termsDialogComp, {"shareRows": rows, "accessLevel": accessLevel, "message": message})
+	}
+
+	// The new terms of the shares, one request for the shares getting the same: an empty access level, a validity or
+	// a message not changed leave each share its own
+	function termsUpdates(rows, accessLevel, isValidityChanged, validUntil, isMessageChanged, message){
+		let updates = []
+		let keys = []
+		for (let i = 0; i < rows.length; i++){
+			let rowAccessLevel = accessLevel !== "" ? accessLevel : rows[i].accessLevel
+			let rowValidUntil = isValidityChanged ? validUntil : rows[i].validUntilValue
+			let rowMessage = isMessageChanged ? message : rows[i].message
+			let key = rowAccessLevel + "\n" + rowValidUntil + "\n" + rowMessage
+			let index = keys.indexOf(key)
+			if (index < 0){
+				keys.push(key)
+				updates.push({"shareIds": [], "accessLevel": rowAccessLevel, "validUntil": rowValidUntil, "message": rowMessage})
+				index = updates.length - 1
+			}
+
+			updates[index].shareIds.push(rows[i].id)
+		}
+
+		return updates
 	}
 
 	// The page of a collection has the ID of the collection; the type of the document completes the path
@@ -227,43 +387,38 @@ Item {
 		return item
 	}
 
-	// The rows whose shown texts contain the text of the filter
-	function filteredRows(rows, text){
-		let lowerText = text.trim().toLowerCase()
-		if (lowerText === ""){
-			return rows
-		}
+	property var menuRow: null
 
-		let fields = ["objectName", "ownerTenantName", "targetTenantName", "contractName", "access", "distribution", "state"]
-		let result = []
-		for (let i = 0; i < rows.length; i++){
-			for (let j = 0; j < fields.length; j++){
-				let value = rows[i][fields[j]]
-				if (value && String(value).toLowerCase().indexOf(lowerText) >= 0){
-					result.push(rows[i])
-					break
-				}
-			}
-		}
-
-		return result
+	// The actions of a share: the owner changes or revokes it, the receiver distributes, declines or accepts it
+	function shareActionIds(row, incoming){
+		if (!incoming)
+			return ["Terms", "Revoke"]
+		if (row.status === "Active")
+			return ["Distribution", "Decline"]
+		// A document of a user comes back by itself once the user is bound again; until then it can only be refused
+		if (row.status === "Suspended")
+			return ["Decline"]
+		return ["Accept"]
 	}
 
-	property var menuRow: null
+	function shareActionName(actionId){
+		if (actionId === "Terms")
+			return qsTr("Change access...")
+		if (actionId === "Revoke")
+			return qsTr("Revoke")
+		if (actionId === "Distribution")
+			return qsTr("Who sees it...")
+		if (actionId === "Decline")
+			return qsTr("Decline")
+		return qsTr("Accept")
+	}
 
 	function showShareActions(row, incoming, menuX, menuY){
 		sharesPage.menuRow = row
 		shareActionsModel.clear()
-		if (!incoming){
-			shareActionsModel.append({"id": "Terms", "name": qsTr("Change access..."), "icon": "", "isEnabled": true})
-			shareActionsModel.append({"id": "Revoke", "name": qsTr("Revoke"), "icon": "", "isEnabled": true})
-		}
-		else if (row.status === "Active"){
-			shareActionsModel.append({"id": "Distribution", "name": qsTr("Who sees it..."), "icon": "", "isEnabled": true})
-			shareActionsModel.append({"id": "Decline", "name": qsTr("Decline"), "icon": "", "isEnabled": true})
-		}
-		else {
-			shareActionsModel.append({"id": "Accept", "name": qsTr("Accept"), "icon": "", "isEnabled": true})
+		let actionIds = sharesPage.shareActionIds(row, incoming)
+		for (let i = 0; i < actionIds.length; i++){
+			shareActionsModel.append({"id": actionIds[i], "name": sharesPage.shareActionName(actionIds[i]), "icon": "", "isEnabled": true})
 		}
 
 		ModalDialogManager.openDialog(shareActionsPopupComp, {"x": menuX, "y": menuY, "model": shareActionsModel})
@@ -285,7 +440,7 @@ Item {
 			sharesPage.setStatus([row.id], "Active")
 		}
 		else if (commandId === "Terms"){
-			sharesPage.openTermsDialog([row.id], row.accessLevel)
+			sharesPage.openTermsDialog([row.id])
 		}
 		else if (commandId === "Revoke"){
 			sharesPage.confirmRemoveShares([row.id])
@@ -308,11 +463,27 @@ Item {
 
 	// The lists, the search box and the header share one centered column
 	readonly property int contentWidth: Math.min(sharesPage.width - 2 * Style.marginXL, Style.contentWidthMax)
-	property bool showIncoming: true
-	property string incomingFilterText: ""
-	property string outgoingFilterText: ""
+	property bool showIncoming: !sharesPage.isPersonal
 	readonly property var checkedIncomingIds: incomingList.selectionManager ? incomingList.selectionManager.selectedIds : []
 	readonly property var checkedOutgoingIds: outgoingList.selectionManager ? outgoingList.selectionManager.selectedIds : []
+
+	// The commands of the toolbar act on the checked rows whose state allows them, as the menu of a row does
+	readonly property var distributableIncomingIds: sharesPage.checkedIncomingIdsFor("Distribution", sharesPage.checkedIncomingIds, incomingProvider.items)
+	readonly property var acceptableIncomingIds: sharesPage.checkedIncomingIdsFor("Accept", sharesPage.checkedIncomingIds, incomingProvider.items)
+	readonly property var declinableIncomingIds: sharesPage.checkedIncomingIdsFor("Decline", sharesPage.checkedIncomingIds, incomingProvider.items)
+
+	function checkedIncomingIdsFor(actionId, checkedIds, rows){
+		let ids = []
+		if (!rows)
+			return ids
+
+		for (let i = 0; i < rows.length; i++){
+			if (checkedIds.indexOf(rows[i].id) >= 0 && sharesPage.shareActionIds(rows[i], true).indexOf(actionId) >= 0)
+				ids.push(rows[i].id)
+		}
+
+		return ids
+	}
 
 	Timer {
 		id: columnWidthsTimer
@@ -335,6 +506,15 @@ Item {
 		spacing: Style.marginM
 
 		BaseText {
+			objectName: "PageTitle"
+			visible: sharesPage.title !== ""
+			text: sharesPage.title
+			font.pixelSize: Style.fontSizeXL
+			font.bold: true
+			color: Style.textColor
+		}
+
+		BaseText {
 			width: parent.width
 			visible: sharesPage.errorText !== ""
 			text: sharesPage.errorText
@@ -344,12 +524,13 @@ Item {
 
 		SegmentedButton {
 			height: Style.controlHeightM
+			visible: !sharesPage.isPersonal
 			isExclusive: true
 
 			Button {
 				checkable: true
 				checked: true
-				text: qsTr("Received (%1)").arg(sharesPage.incomingShares.length)
+				text: qsTr("Received (%1)").arg(incomingProvider.totalCount)
 				widthFromDecorator: true
 				heightFromDecorator: true
 			}
@@ -357,7 +538,7 @@ Item {
 			Button {
 				checkable: true
 				checked: false
-				text: qsTr("Shared by us (%1)").arg(sharesPage.outgoingShares.length)
+				text: qsTr("Shared by us (%1)").arg(outgoingProvider.totalCount)
 				widthFromDecorator: true
 				heightFromDecorator: true
 			}
@@ -370,8 +551,10 @@ Item {
 		BaseText {
 			width: parent.width
 			text: sharesPage.showIncoming
-				? qsTr("Documents other organizations share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.")
-				: qsTr("Documents your organization shares with other organizations under contracts.")
+				? qsTr("Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.")
+				: sharesPage.isPersonal
+					? qsTr("Documents you share with organizations under your contracts with them.")
+					: qsTr("Documents your organization shares with other organizations under contracts.")
 			color: Style.inactiveTextColor
 			font.pixelSize: Style.fontSizeS
 			wrapMode: Text.WordWrap
@@ -412,6 +595,7 @@ Item {
 
 	SimpleCollectionTable {
 		id: incomingList
+		objectName: "IncomingSharesList"
 
 		anchors.top: headerColumn.bottom
 		anchors.left: parent.left
@@ -421,7 +605,10 @@ Item {
 		visible: sharesPage.showIncoming
 		canMoveColumns: true
 		actionHandler: sharesPage
-		model: sharesPage.filteredRows(sharesPage.incomingShares, sharesPage.incomingFilterText)
+		model: incomingProvider.items
+		initialLoading: incomingProvider.isInitialLoading
+		loadingMore: incomingProvider.isPageLoading
+		errorMessage: incomingProvider.error ? (incomingProvider.error.message || qsTr("Could not load the documents")) : ""
 		columnIds: sharesPage.contractId !== ""
 			? ["objectName", "ownerTenantName", "access", "distribution", "state", "actions"]
 			: ["objectName", "ownerTenantName", "contractName", "access", "distribution", "state", "actions"]
@@ -430,12 +617,20 @@ Item {
 			: [qsTr("Document"), qsTr("From"), qsTr("Contract"), qsTr("Access"), qsTr("Seen by"), qsTr("State"), ""]
 		columnDelegateIds: ["objectName", "actions"]
 		columnDelegateComponents: [incomingDocumentCellComp, incomingActionsCellComp]
-		emptyText: sharesPage.incomingFilterText !== "" ? qsTr("No documents match the filter") : qsTr("No documents are shared with this organization")
-		filterPlaceholder: qsTr("Filter documents...")
+		emptyText: incomingList.filterText !== "" ? qsTr("No documents match the filter") : qsTr("No documents are shared with this organization")
+		filterPlaceholder: qsTr("Search by document or organization...")
 		filterRightInset: incomingCommands.width + Style.marginL
 
-		onFilterChanged: {
-			sharesPage.incomingFilterText = text
+		onFilterRequested: {
+			incomingProvider.fetch(text)
+		}
+
+		onLoadMoreRequested: {
+			incomingProvider.fetchMore()
+		}
+
+		onRetryRequested: {
+			incomingProvider.retry()
 		}
 
 		Component.onCompleted: {
@@ -457,15 +652,15 @@ Item {
 			text: qsTr("Who sees them...")
 			font.pixelSize: Style.fontSizeM
 			font.bold: true
-			color: sharesPage.checkedIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedIncomingIds.length > 0 ? 1.0 : 0.5
+			color: sharesPage.distributableIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
+			opacity: sharesPage.distributableIncomingIds.length > 0 ? 1.0 : 0.5
 
 			MouseArea {
 				anchors.fill: parent
-				enabled: sharesPage.checkedIncomingIds.length > 0
+				enabled: sharesPage.distributableIncomingIds.length > 0
 				cursorShape: Qt.PointingHandCursor
 				onClicked: {
-					sharesPage.openDistributionDialog(sharesPage.checkedIncomingIds.slice(), "ContractDefault", [])
+					sharesPage.openDistributionDialog(sharesPage.distributableIncomingIds.slice(), "ContractDefault", [])
 				}
 			}
 		}
@@ -474,15 +669,15 @@ Item {
 			text: qsTr("Accept")
 			font.pixelSize: Style.fontSizeM
 			font.bold: true
-			color: sharesPage.checkedIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedIncomingIds.length > 0 ? 1.0 : 0.5
+			color: sharesPage.acceptableIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
+			opacity: sharesPage.acceptableIncomingIds.length > 0 ? 1.0 : 0.5
 
 			MouseArea {
 				anchors.fill: parent
-				enabled: sharesPage.checkedIncomingIds.length > 0
+				enabled: sharesPage.acceptableIncomingIds.length > 0
 				cursorShape: Qt.PointingHandCursor
 				onClicked: {
-					sharesPage.setStatus(sharesPage.checkedIncomingIds.slice(), "Active")
+					sharesPage.setStatus(sharesPage.acceptableIncomingIds.slice(), "Active")
 				}
 			}
 		}
@@ -491,15 +686,15 @@ Item {
 			text: qsTr("Decline")
 			font.pixelSize: Style.fontSizeM
 			font.bold: true
-			color: sharesPage.checkedIncomingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedIncomingIds.length > 0 ? 1.0 : 0.5
+			color: sharesPage.declinableIncomingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
+			opacity: sharesPage.declinableIncomingIds.length > 0 ? 1.0 : 0.5
 
 			MouseArea {
 				anchors.fill: parent
-				enabled: sharesPage.checkedIncomingIds.length > 0
+				enabled: sharesPage.declinableIncomingIds.length > 0
 				cursorShape: Qt.PointingHandCursor
 				onClicked: {
-					sharesPage.setStatus(sharesPage.checkedIncomingIds.slice(), "Declined")
+					sharesPage.setStatus(sharesPage.declinableIncomingIds.slice(), "Declined")
 				}
 			}
 		}
@@ -507,6 +702,7 @@ Item {
 
 	SimpleCollectionTable {
 		id: outgoingList
+		objectName: "OutgoingSharesList"
 
 		anchors.top: headerColumn.bottom
 		anchors.left: parent.left
@@ -516,7 +712,10 @@ Item {
 		visible: !sharesPage.showIncoming
 		canMoveColumns: true
 		actionHandler: sharesPage
-		model: sharesPage.filteredRows(sharesPage.outgoingShares, sharesPage.outgoingFilterText)
+		model: outgoingProvider.items
+		initialLoading: outgoingProvider.isInitialLoading
+		loadingMore: outgoingProvider.isPageLoading
+		errorMessage: outgoingProvider.error ? (outgoingProvider.error.message || qsTr("Could not load the documents")) : ""
 		columnIds: sharesPage.contractId !== ""
 			? ["objectName", "targetTenantName", "access", "state", "actions"]
 			: ["objectName", "targetTenantName", "contractName", "access", "state", "actions"]
@@ -525,12 +724,20 @@ Item {
 			: [qsTr("Document"), qsTr("To"), qsTr("Contract"), qsTr("Access"), qsTr("State"), ""]
 		columnDelegateIds: ["objectName", "actions"]
 		columnDelegateComponents: [outgoingDocumentCellComp, outgoingActionsCellComp]
-		emptyText: sharesPage.outgoingFilterText !== "" ? qsTr("No documents match the filter") : qsTr("This organization shares no documents")
-		filterPlaceholder: qsTr("Filter documents...")
+		emptyText: outgoingList.filterText !== "" ? qsTr("No documents match the filter") : sharesPage.isPersonal ? qsTr("You share no documents") : qsTr("This organization shares no documents")
+		filterPlaceholder: qsTr("Search by document or organization...")
 		filterRightInset: outgoingCommands.width + Style.marginL
 
-		onFilterChanged: {
-			sharesPage.outgoingFilterText = text
+		onFilterRequested: {
+			outgoingProvider.fetch(text)
+		}
+
+		onLoadMoreRequested: {
+			outgoingProvider.fetchMore()
+		}
+
+		onRetryRequested: {
+			outgoingProvider.retry()
 		}
 
 		Component.onCompleted: {
@@ -559,7 +766,7 @@ Item {
 				enabled: sharesPage.checkedOutgoingIds.length > 0
 				cursorShape: Qt.PointingHandCursor
 				onClicked: {
-					sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice(), "View")
+					sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice())
 				}
 			}
 		}
@@ -861,10 +1068,13 @@ Item {
 			width: Style.sizeHintM
 			title: qsTr("Access to the documents")
 
-			property var shareIds: []
+			property var shareRows: []
+			// Empty while the shares have different levels and none is chosen
 			property string accessLevel: "View"
-			property int expirationDays: 0
+			// Negative: the validity stays as it is
+			property int expirationDays: -1
 			property string message: ""
+			property bool isMessageChanged: false
 
 			Component.onCompleted: {
 				addButton(Enums.ok, qsTr("Save"), true)
@@ -883,7 +1093,11 @@ Item {
 					validUntil = date.toISOString()
 				}
 
-				sharesPage.updateShares(termsDialog.shareIds, termsDialog.accessLevel, validUntil, termsDialog.message.trim())
+				let updates = sharesPage.termsUpdates(termsDialog.shareRows, termsDialog.accessLevel, termsDialog.expirationDays >= 0, validUntil,
+							termsDialog.isMessageChanged, termsDialog.message.trim())
+				for (let i = 0; i < updates.length; i++){
+					sharesPage.updateShares(updates[i].shareIds, updates[i].accessLevel, updates[i].validUntil, updates[i].message)
+				}
 			}
 
 			contentComp: Component {
@@ -908,7 +1122,7 @@ Item {
 
 							Button {
 								checkable: true
-								checked: termsDialog.accessLevel !== "Edit"
+								checked: termsDialog.accessLevel === "View"
 								text: qsTr("Can view")
 								widthFromDecorator: true
 								heightFromDecorator: true
@@ -943,12 +1157,29 @@ Item {
 						CustomTextField {
 							id: termsMessageInput
 
+							objectName: "TermsMessageInput"
 							width: parent.width
 							height: Style.controlHeightM
 							placeHolderText: qsTr("Optional note for the organizations")
 
+							Component.onCompleted: {
+								termsMessageInput.text = termsDialog.message
+							}
+
 							onTextEdited: {
+								termsDialog.isMessageChanged = true
 								termsDialog.message = termsMessageInput.text
+							}
+
+							// The dialog manager gives the message of the shares after the field is created
+							Connections {
+								target: termsDialog
+
+								function onMessageChanged(){
+									if (!termsDialog.isMessageChanged){
+										termsMessageInput.text = termsDialog.message
+									}
+								}
 							}
 						}
 					}
@@ -962,6 +1193,10 @@ Item {
 
 		Component.onCompleted: {
 			let index = termsExpirationModel.insertNewItem()
+			termsExpirationModel.setData("id", "-1", index)
+			termsExpirationModel.setData("name", qsTr("Validity as it is"), index)
+
+			index = termsExpirationModel.insertNewItem()
 			termsExpirationModel.setData("id", "0", index)
 			termsExpirationModel.setData("name", qsTr("Never expires"), index)
 
@@ -979,27 +1214,53 @@ Item {
 		}
 	}
 
-	ContractTenantInput {
-		id: getContractsInput
+	Component {
+		id: getSharesInputComp
+
+		GetOrganizationDocumentSharesInput {
+		}
 	}
 
-	// The numbers and the names of the contracts, for the column of the contract
-	GqlSdlRequestSender {
-		id: getContractsSender
+	// One request for a portion of the shares: the answer goes to its own callback
+	Component {
+		id: shareRequestComp
 
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContracts
+		GqlSdlRequestSender {
+			id: shareRequest
 
-		function onResult(data){
-			let names = {}
-			let contracts = data && data.contracts ? data.contracts : []
-			for (let i = 0; i < contracts.length; i++){
-				let number = contracts[i].number ? String(contracts[i].number) : ""
-				let name = contracts[i].name ? String(contracts[i].name) : ""
-				names[String(contracts[i].id)] = number !== "" ? number + " " + name : name
+			property var done: null
+
+			gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_getOrganizationDocumentShares
+
+			function finish(data, errorText){
+				let callback = shareRequest.done
+				if (!callback){
+					return
+				}
+
+				shareRequest.done = null
+				shareRequest.destroy()
+				callback(data, errorText)
 			}
 
-			sharesPage.contractNames = names
-			sharesPage.updateModel()
+			function onResult(data){
+				if (!data || (data.errorMessage && data.errorMessage !== "")){
+					shareRequest.finish(null, data && data.errorMessage ? String(data.errorMessage) : qsTr("Could not load the documents"))
+					return
+				}
+
+				shareRequest.finish(data, "")
+			}
+
+			function onError(message, type){
+				shareRequest.finish(null, message || qsTr("Could not load the documents"))
+			}
+
+			onFinished: {
+				if (status < 0){
+					shareRequest.finish(null, qsTr("Could not load the documents"))
+				}
+			}
 		}
 	}
 
@@ -1079,10 +1340,6 @@ Item {
 		}
 	}
 
-	GetOrganizationDocumentSharesInput {
-		id: getIncomingInput
-	}
-
 	GetObjectTypeIdInput {
 		id: getObjectTypeIdInput
 	}
@@ -1110,42 +1367,6 @@ Item {
 		}
 	}
 
-	GqlSdlRequestSender {
-		id: getIncomingSender
-
-		gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_getOrganizationDocumentShares
-
-		sdlObjectComp: Component {
-			GetOrganizationDocumentSharesPayload {
-				onFinished: {
-					sharesPage.incomingShares = sharesPage.createShareRows(m_shares)
-				}
-			}
-		}
-
-		function onError(message, type){
-			sharesPage.errorText = message
-		}
-	}
-
-	GetOrganizationDocumentSharesInput {
-		id: getOutgoingInput
-	}
-
-	GqlSdlRequestSender {
-		id: getOutgoingSender
-
-		gqlCommandId: ImtbaseDocumentSharesSdlCommandIds.s_getOrganizationDocumentShares
-
-		sdlObjectComp: Component {
-			GetOrganizationDocumentSharesPayload {
-				onFinished: {
-					sharesPage.outgoingShares = sharesPage.createShareRows(m_shares)
-				}
-			}
-		}
-	}
-
 	SetDocumentSharesStatusInput {
 		id: setStatusInput
 	}
@@ -1162,6 +1383,10 @@ Item {
 					sharesPage.updateModel()
 				}
 			}
+		}
+
+		function onError(message, type){
+			sharesPage.errorText = message
 		}
 	}
 
@@ -1181,6 +1406,10 @@ Item {
 					sharesPage.updateModel()
 				}
 			}
+		}
+
+		function onError(message, type){
+			sharesPage.errorText = message
 		}
 	}
 }

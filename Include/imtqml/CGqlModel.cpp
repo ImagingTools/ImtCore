@@ -18,6 +18,7 @@ namespace imtqml
 QString CGqlModel::s_accessToken = QString();
 QString CGqlModel::s_refreshToken = QString();
 QString CGqlModel::s_productId = QString();
+QString CGqlModel::s_languageId = QString();
 
 
 CGqlModel::CGqlModel(QObject *parent)
@@ -62,6 +63,10 @@ bool CGqlModel::SetGqlQuery(QString query, QVariantMap headers, QVariant respons
 			if (!networkRequest.hasRawHeader(imtbase::s_authenticationTokenHeaderId)){
 				networkRequest.setRawHeader(imtbase::s_authenticationTokenHeaderId, s_accessToken.toUtf8());
 			}
+		}
+
+		if (!s_languageId.isEmpty() && !networkRequest.hasRawHeader(imtbase::s_languageIdHeaderId)){
+			networkRequest.setRawHeader(imtbase::s_languageIdHeaderId, s_languageId.toUtf8());
 		}
 
 		QNetworkReply* replyPtr = accessManager->post(networkRequest, query.toUtf8());

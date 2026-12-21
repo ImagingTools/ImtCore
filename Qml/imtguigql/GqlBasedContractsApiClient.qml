@@ -29,16 +29,26 @@ ContractsApiClient {
 	}
 
 	// --- Contracts ---
-	function fetchContracts(tenantId) {
-		root.__send(root.__getContractsRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
+	function fetchContractPage(tenantId, request, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContracts, function(data, errorText) {
+			callback(data ? {"contracts": data.contracts || [], "totalCount": data.totalCount || 0} : null, errorText)
+		}, qsTr("Could not load contracts"))
+		// Every field is sent: an optional number left out would go as 0
+		if (sender)
+			root.__send(sender, root.__getContractsInputComp, {"tenantId": tenantId, "text": request.text || "",
+						"myGroupsOnly": request.myGroupsOnly === true, "sentOnly": request.sentOnly === true,
+						"excludedContractId": request.excludedContractId || "", "counterpartyId": request.counterpartyId || "",
+						"offset": request.offset || 0, "count": request.count || 1})
 	}
 
-	function fetchContractList(tenantId, membersOnly, callback) {
-		var command = membersOnly ? ImtauthContractsSdlCommandIds.s_getMemberContracts : ImtauthContractsSdlCommandIds.s_getContracts
-		var sender = root.__createReadRequest(command, function(data, errorText) { callback(data ? (data.contracts || []) : null, errorText) },
-				qsTr("Could not load contracts"))
+	// A page of no contracts: the server sends the groups only
+	function fetchReceivedGroups(tenantId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContracts, function(data, errorText) {
+			callback(data ? (data.receivedGroupIds || []) : null, errorText)
+		}, qsTr("Could not load the groups"))
 		if (sender)
-			root.__send(sender, root.__contractTenantInputComp, {"tenantId": tenantId})
+			root.__send(sender, root.__getContractsInputComp, {"tenantId": tenantId, "text": "", "myGroupsOnly": false, "sentOnly": false,
+						"excludedContractId": "", "offset": 0, "count": 0})
 	}
 
 	function __createReadRequest(command, callback, failureText) {
@@ -89,14 +99,40 @@ ContractsApiClient {
 			root.__send(sender, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
 	}
 
-	function fetchEvents(tenantId, contractId, callback) {
-		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractEvents, callback, qsTr("Could not load contract journal"))
-		if (sender)
-			root.__send(sender, root.__contractIdInputComp, {"tenantId": tenantId, "contractId": contractId})
+	function fetchEvents(tenantId, contractId, request, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		var eventTypes = request.eventTypes || []
+		if (eventTypes.length > 0)
+			params.InsertField("eventTypes", eventTypes)
+		params.InsertField("offset", request.offset || 0)
+		params.InsertField("count", request.count || 50)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_getContractEvents, 0, params, function(data, errorText) {
+			callback(data ? {"events": data.events || [], "totalCount": data.totalCount || 0} : null, errorText)
+		}, qsTr("Could not load contract journal"))
 	}
 
-	function fetchPartyCandidates(tenantId) {
-		root.__send(root.__getCandidatesRequest, root.__contractTenantInputComp, {"tenantId": tenantId})
+	function fetchPartyCandidatePage(tenantId, request, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractPartyCandidates, function(data, errorText) {
+			callback(data ? {"candidates": data.candidates || [], "totalCount": data.totalCount || 0} : null, errorText)
+		}, qsTr("Could not load the organizations"))
+		// Every field is sent: an optional number left out would go as 0
+		if (sender)
+			root.__send(sender, root.__getCandidatesInputComp, {"tenantId": tenantId, "text": request.text || "",
+						"excludedTenantIds": request.excludedTenantIds || [], "offset": request.offset || 0,
+						"count": request.count >= 0 ? request.count : 1})
+	}
+
+	function fetchCounterpartyPage(tenantId, request, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getCounterparties, function(data, errorText) {
+			callback(data ? {"counterparties": data.counterparties || [], "totalCount": data.totalCount || 0} : null, errorText)
+		}, qsTr("Could not load the counterparties"))
+		// Every field is sent: an optional number left out would go as 0
+		if (sender)
+			root.__send(sender, root.__getCounterpartiesInputComp, {"tenantId": tenantId, "text": request.text || "",
+						"activeOnly": request.activeOnly === true, "offset": request.offset || 0,
+						"count": request.count >= 0 ? request.count : 1})
 	}
 
 	function createContract(tenantId, draft) {
@@ -171,6 +207,12 @@ ContractsApiClient {
 			root.__send(sender, root.__getAttachmentInputComp, {"tenantId": tenantId, "contractId": contractId, "attachmentId": attachmentId})
 	}
 
+	function fetchGrantablePermissions(tenantId, callback) {
+		var sender = root.__createReadRequest(ImtauthContractsSdlCommandIds.s_getContractGrantablePermissions, callback, qsTr("Could not load the permissions"))
+		if (sender)
+			root.__send(sender, root.__contractTenantInputComp, {"tenantId": tenantId})
+	}
+
 	function setPrivateInfo(tenantId, contractId, info) {
 		// Use explicit parameters so the generated SDL defaults do not overwrite omitted fields.
 		var params = Gql.GqlObject("input")
@@ -219,6 +261,128 @@ ContractsApiClient {
 	function answerContract(tenantId, contractId, revision, isAccepted, comment) {
 		root.__enqueue(ImtauthContractsSdlCommandIds.s_answerContract, "contract", root.__answerInputComp,
 					   {"tenantId": tenantId, "contractId": contractId, "revision": revision, "isAccepted": isAccepted === true, "comment": comment || ""})
+	}
+
+	// --- The users of the list of a contract with people ---
+	// The optional fields go only when they are given: an empty answer state is no state, an absent acceptance follows the contract
+	function fetchContractAudience(tenantId, contractId, request, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		params.InsertField("text", request.text || "")
+		if (request.state)
+			params.InsertField("state", request.state)
+		params.InsertField("offset", request.offset || 0)
+		params.InsertField("count", request.count || 50)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_getContractAudience, 0, params, function(data, errorText) {
+			callback(data ? {"users": data.users || [], "totalCount": data.totalCount || 0, "audienceCount": data.audienceCount || 0,
+							 "acceptedCount": data.acceptedCount || 0, "declinedCount": data.declinedCount || 0} : null, errorText)
+		}, qsTr("Could not load the users of the contract"))
+	}
+
+	function fetchContractAudienceCandidates(tenantId, contractId, request, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		params.InsertField("text", request.text || "")
+		params.InsertField("offset", request.offset || 0)
+		params.InsertField("count", request.count || 20)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_getContractAudienceCandidates, 0, params, function(data, errorText) {
+			callback(data ? {"candidates": data.candidates || [], "totalCount": data.totalCount || 0} : null, errorText)
+		}, qsTr("Could not load the users"))
+	}
+
+	function addContractAudience(tenantId, contractId, change, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		if (change.allCreatedUsers === true)
+			params.InsertField("allCreatedUsers", true)
+		else
+			params.InsertField("userIds", change.userIds || [])
+		if (change.acceptanceRequired === 0 || change.acceptanceRequired === 1)
+			params.InsertField("acceptanceRequired", change.acceptanceRequired === 1)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_addContractAudience, 1, params, root.__audienceChangeCallback(callback),
+						  qsTr("Could not add the users"))
+	}
+
+	function importContractAudience(tenantId, contractId, text, acceptanceRequired, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		params.InsertField("text", text || "")
+		if (acceptanceRequired === 0 || acceptanceRequired === 1)
+			params.InsertField("acceptanceRequired", acceptanceRequired === 1)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_importContractAudience, 1, params, root.__audienceChangeCallback(callback),
+						  qsTr("Could not add the users"))
+	}
+
+	function removeContractAudience(tenantId, contractId, userIds, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("tenantId", tenantId)
+		params.InsertField("contractId", contractId)
+		params.InsertField("userIds", userIds || [])
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_removeContractAudience, 1, params, root.__audienceChangeCallback(callback),
+						  qsTr("Could not remove the users"))
+	}
+
+	// --- The contracts of the signed in user, from every organization ---
+	function fetchMyContracts(request, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("text", request.text || "")
+		if (request.state)
+			params.InsertField("state", request.state)
+		params.InsertField("offset", request.offset || 0)
+		params.InsertField("count", request.count >= 0 ? request.count : 50)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_getMyContracts, 0, params, function(data, errorText) {
+			callback(data ? {"contracts": data.contracts || [], "totalCount": data.totalCount || 0,
+							 "unansweredCount": data.unansweredCount || 0} : null, errorText)
+		}, qsTr("Could not load your contracts"))
+	}
+
+	function fetchMyContract(contractId, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("contractId", contractId)
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_getMyContract, 0, params, function(data, errorText) {
+			callback(data && data.contract ? {"contract": data.contract, "myContract": data.myContract || null} : null,
+					 data && !data.contract ? qsTr("Could not load the contract") : errorText)
+		}, qsTr("Could not load the contract"))
+	}
+
+	function answerMyContract(contractId, revision, isAccepted, comment, callback) {
+		var params = Gql.GqlObject("input")
+		params.InsertField("contractId", contractId)
+		params.InsertField("revision", revision)
+		params.InsertField("isAccepted", isAccepted === true)
+		params.InsertField("comment", comment || "")
+		root.__sendParams(ImtauthContractsSdlCommandIds.s_answerMyContract, 1, params, function(data, errorText) {
+			if (data)
+				root.myContractAnswered(contractId, isAccepted === true)
+			callback(data ? {"revision": data.revision} : null, errorText)
+		}, qsTr("Could not send the answer"))
+	}
+
+	function __audienceChangeCallback(callback) {
+		return function(data, errorText) {
+			if (data && data.success === false) {
+				callback(null, data.errorMessage || errorText)
+				return
+			}
+			callback(data ? {"addedCount": data.addedCount || 0, "alreadyCount": data.alreadyCount || 0, "removedCount": data.removedCount || 0,
+							 "notFound": data.notFound || []} : null, errorText)
+		}
+	}
+
+	// One sender per request, a query (0) or a mutation (1): its answer goes to its own callback
+	function __sendParams(command, requestType, params, callback, failureText) {
+		var sender = root.__readRequestComp.createObject(root, {"gqlCommandId": command, "requestType": requestType, "callback": callback,
+																 "failureText": failureText})
+		if (!sender) {
+			callback(null, failureText)
+			return
+		}
+		sender.inputParams = params
+		sender.send()
 	}
 
 	// --- Catalogs ---
@@ -398,43 +562,6 @@ ContractsApiClient {
 			root.requestFailed(message)
 	}
 
-	property GqlSdlRequestSender __getContractsRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContracts
-
-		function onResult(data) {
-			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.receivedGroupIds = data.receivedGroupIds || []
-			root.contracts = data.contracts || []
-			root.contractsReceived()
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
-	property GqlSdlRequestSender __getCandidatesRequest: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractPartyCandidates
-
-		function onResult(data) {
-			if (!data || (data.errorMessage && data.errorMessage !== "")) {
-				root.__readFailed(data ? data.errorMessage : qsTr("The server returned no data. Please try again."))
-				return
-			}
-			root.partyCandidates = data.candidates || []
-			root.partyCandidatesReceived()
-		}
-
-		function onError(message, type) {
-			root.__readFailed(message)
-		}
-	}
-
 	property GqlSdlRequestSender __getAllocationTargetsRequest: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		gqlCommandId: ImtauthContractsSdlCommandIds.s_getContractAllocationTargets
@@ -567,6 +694,9 @@ ContractsApiClient {
 
 	// --- Inputs ---
 	property Component __contractTenantInputComp: Component { ContractTenantInput {} }
+	property Component __getContractsInputComp: Component { GetContractsInput {} }
+	property Component __getCandidatesInputComp: Component { GetContractPartyCandidatesInput {} }
+	property Component __getCounterpartiesInputComp: Component { GetCounterpartiesInput {} }
 	property Component __contractIdInputComp: Component { ContractIdInput {} }
 	property Component __createContractInputComp: Component { CreateContractInput {} }
 	property Component __updateContractInputComp: Component { UpdateContractInput {} }

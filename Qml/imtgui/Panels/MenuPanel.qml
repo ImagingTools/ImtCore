@@ -829,6 +829,34 @@ Rectangle {
 		}
 	}
 
+	// Where the user works, under the brand, apart from who the user is at the foot of the rail.
+	// Only with organizations: without them there is nothing to switch.
+	Item {
+		id: workspaceRow;
+
+		anchors.top: header.bottom;
+		anchors.left: parent.left;
+		anchors.right: parent.right;
+
+		height: workspaceSwitcher.visible ? workspaceSwitcher.height + Style.marginXS : 0;
+
+		WorkspaceSwitcher {
+			id: workspaceSwitcher;
+
+			anchors.top: parent.top;
+			anchors.left: parent.left;
+
+			width: menuPanel.rowWidth;
+
+			visible: menuPanel.railMode && menuPanel.loggedIn && menuPanel.userManagementAvailable
+				&& AuthorizationController.tenantsEnabled && workspaceSwitcher.userPanel !== null;
+
+			userPanel: footerLoader.item ? footerLoader.item.accountPanel : null;
+			collapsed: menuPanel.collapsed;
+			menuPanelRef: menuPanel;
+		}
+	}
+
 	// Account and settings live at the foot of the rail, where the top-right
 	// corner of the old bar used to put them. Loaded only in rail mode: a second
 	// UserPanel would otherwise sit here invisibly and repeat its organisation
@@ -877,8 +905,14 @@ Rectangle {
 
 			width: menuPanel.rowWidth;
 
+			// The WorkspaceSwitcher of the rail switches the spaces through it
+			readonly property Item accountPanel: userPanel;
+
 			UserPanel {
 				id: userPanel;
+
+				// The rail shows the spaces in its WorkspaceSwitcher: the menu of the account keeps the account
+				spacesInMenu: false;
 
 				width: parent.width;
 				height: menuPanel.userManagementAvailable ? menuPanel.rowHeight : 0;
@@ -926,7 +960,7 @@ Rectangle {
 	Item {
 		id: contentArea;
 
-		anchors.top: header.bottom;
+		anchors.top: workspaceRow.bottom;
 		anchors.bottom: footer.top;
 		anchors.left: parent.left;
 		anchors.right: parent.right;

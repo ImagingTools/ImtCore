@@ -151,6 +151,42 @@ type GetMyTenantInvitationsPayload {
 	errorMessage: String
 }
 
+# A row of the members of an organization: its pending invitations first, then its members and its owner, by name
+type OrganizationMemberRow {
+	# "Invitation", "Member" or "External" (a user the organization created who is no member of it)
+	kind: String!
+	userId: ID!
+	userName: String
+	# Of a member; given only to whom may view the permissions of the members
+	organizationPermissions: [ID]
+	# Of an invitation
+	invitationId: ID
+	invitedByUserId: ID
+	invitedByName: String
+	createdAt: String
+	expiresAt: String
+}
+
+input GetOrganizationMembersInput {
+	tenantId: ID!
+	# A part of the name, case ignored; empty for all
+	text: String
+	# Only the members, without the pending invitations and the external users
+	membersOnly: Boolean
+	# Only these users, as for the name of a chosen one
+	userIds: [ID]
+	offset: Int
+	# 0 for the count only; without it, and above 500, a portion of 500
+	count: Int
+}
+
+type GetOrganizationMembersPayload {
+	rows: [OrganizationMemberRow]
+	# The rows the search finds, of every portion
+	totalCount: Int
+	errorMessage: String
+}
+
 # --- Mutations ---
 
 input AddMembershipInput {
@@ -249,6 +285,7 @@ type Query {
 	GetTenantInvitations (input: GetTenantInvitationsInput): GetTenantInvitationsPayload!
 	GetMyTenantInvitations (input: GetMyTenantInvitationsInput): GetMyTenantInvitationsPayload!
 	GetOrganizationPermissions (input: GetOrganizationPermissionsInput): GetOrganizationPermissionsPayload!
+	GetOrganizationMembers (input: GetOrganizationMembersInput): GetOrganizationMembersPayload!
 }
 
 type Mutation {

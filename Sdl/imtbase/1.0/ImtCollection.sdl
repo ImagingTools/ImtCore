@@ -348,6 +348,9 @@ type DocumentShare {
 	distributionMode: String
 	# The contract the document is shared under
 	contractId: ID
+	# Its number and name, when the contract still lets the two organizations share documents
+	contractNumber: String
+	contractName: String
 	accessLevel: String! # View or Edit
 	status: String! # Pending, Active or Declined
 	# The share gives access now: its contract links the two and allows to share, it is active and not expired

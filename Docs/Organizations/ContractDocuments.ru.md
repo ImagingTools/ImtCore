@@ -170,7 +170,7 @@ AND s."OwnerTenantId" || '/' || s."ContractId" IN ('A/K', 'A/K2', ...)
 
 `imtbase/DocumentShares.sdl`:
 
-- `GetOrganizationDocumentSharesInput` + необязательный `contractId`.
+- `GetOrganizationDocumentSharesInput` + необязательный `contractId`; порция — `text` (имя документа или другой организации), `offset`, `count` (без него — весь список), в ответе `totalCount`. Номер и имя контракта строки приходят, пока контракт позволяет организациям делиться документами.
 - `SetDocumentSharesStatus` — только `Active`/`Declined`, только получатель.
 - `SetDocumentShareGroups` → `SetDocumentShareDistribution(shareIds, mode, groupIds)`.
 

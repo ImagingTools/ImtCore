@@ -176,7 +176,7 @@ bool CCommandsControllerComp::GetRepresentationFromGuiElement(
 	elementName = TranslateName(elementName, "Attribute", languageId);
 	
 	representation.elementName = elementName;
-	representation.elementDescription = guiElementModel.GetElementDescription();
+	representation.elementDescription = TranslateName(guiElementModel.GetElementDescription(), "Attribute", languageId);
 	representation.elementItemPath = guiElementModel.GetElementItemPath();
 	representation.elementStatus = guiElementModel.GetElementStatus();
 	representation.enabled = guiElementModel.IsEnabled();

@@ -329,6 +329,41 @@ void CCollectionDocumentServiceTest::CreateNewDocumentProposedSourceDocumentIdUs
 }
 
 
+void CCollectionDocumentServiceTest::CreateNewDocumentsTogetherKeepTheirProposedIdsTest()
+{
+	// Several new documents of one workspace still loading at once: each is saved with the ID asked for it
+	constexpr int s_documentCount = 8;
+
+	QByteArrayList taskIds;
+	for (int i = 0; i < s_documentCount; ++i){
+		imtdoc::IDocumentService::TaskParams createParams;
+		createParams.workspaceId = TEST_USER_ID;
+		createParams.documentTypeId = TEST_TYPE_ID;
+		createParams.proposedSourceDocumentId = "proposed-" + QByteArray::number(i);
+		taskIds.append(m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_NEW, createParams));
+	}
+
+	QByteArrayList documentIds;
+	for (const QByteArray& taskId : taskIds){
+		auto createResult = m_managerPtr->WaitForTaskFinished(taskId);
+		QCOMPARE(createResult.status, imtdoc::IDocumentService::OS_OK);
+		documentIds.append(createResult.documentId);
+	}
+
+	// Saved in the other order than made
+	for (int i = s_documentCount - 1; i >= 0; --i){
+		imtdoc::IDocumentService::TaskParams saveParams;
+		saveParams.workspaceId = TEST_USER_ID;
+		saveParams.documentId = documentIds[i];
+		saveParams.documentName = TEST_DOC_NAME;
+
+		auto saveResult = m_managerPtr->WaitForTaskFinished(m_managerPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams));
+		QCOMPARE(saveResult.status, imtdoc::IDocumentService::OS_OK);
+		QCOMPARE(m_managerPtr->GetMockCollection().GetLastInsertedId(), "proposed-" + QByteArray::number(i));
+	}
+}
+
+
 // ======================================================================
 // OpenDocument tests
 // ======================================================================
@@ -2029,6 +2064,26 @@ void CCollectionDocumentServiceTest::StateFileOfOlderFormatIsNotRestoredTest()
 	QVERIFY(CDocumentServiceStateFormat::ServiceStateFromJson(otherVersion, restored));
 	otherVersion.insert(QStringLiteral("FormatVersion"), 1);
 	QVERIFY(!CDocumentServiceStateFormat::ServiceStateFromJson(otherVersion, restored));
+}
+
+
+void CCollectionDocumentServiceTest::DocumentStateIsStoredBeforeContextTest()
+{
+	m_managerPtr->GetMockCollection().AddObject(
+		TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME,
+		istd::IChangeableSharedPtr(new CMockDocumentObject("savedData")));
+
+	// Opening and restoring after a restart initialize the document observers the same way
+	QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY2(!docId.isEmpty(), "Document should be opened");
+
+	idoc::IUndoManager* undoManagerPtr = nullptr;
+	QCOMPARE(m_managerPtr->GetDocumentUndoManager(TEST_USER_ID, docId, undoManagerPtr), imtdoc::IDocumentService::OS_OK);
+	const CMockUndoManager* mockUndoManagerPtr = dynamic_cast<const CMockUndoManager*>(undoManagerPtr);
+	QVERIFY(mockUndoManagerPtr != nullptr);
+
+	// The stored state is the document loaded from the collection: unsaved changes the context restores stay unsaved
+	QCOMPARE(mockUndoManagerPtr->GetStateCalls().join(','), QByteArray("StoreDocumentState,InitializeDocumentContext"));
 }
 
 

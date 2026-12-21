@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtauthgql/CTenantMembershipManagerControllerComp.h>
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
 #include <QtCore/QSet>
 
@@ -20,6 +23,10 @@
 
 namespace
 {
+
+
+// The most rows of the members one answer gives
+constexpr int s_maxMemberPageSize = 500;
 
 
 QByteArray ContextUserId(const imtgql::CGqlRequest& gqlRequest)
@@ -1100,6 +1107,79 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 }
 
 
+sdl::V1_0::imtauth::CGetOrganizationMembersPayload CTenantMembershipManagerControllerComp::OnGetOrganizationMembers(
+			const sdl::V1_0::imtauth::CGetOrganizationMembersGqlRequest& request,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetOrganizationMembersPayload response;
+
+	const sdl::V1_0::imtauth::GetOrganizationMembersRequestArguments arguments = request.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CGetOrganizationMembersInput input = arguments.input ? *arguments.input : sdl::V1_0::imtauth::CGetOrganizationMembersInput();
+
+	imtauth::OrganizationMemberListRequest listRequest;
+	listRequest.tenantId = input.tenantId.value_or(QByteArray());
+	listRequest.text = input.text.value_or(QString());
+	listRequest.isMembersOnly = input.membersOnly.value_or(false);
+	listRequest.userIds = imtsdl::FromElementList(input.userIds);
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.has_value() ? qBound(0, *input.count, s_maxMemberPageSize) : s_maxMemberPageSize;
+	if (listRequest.userIds.size() > s_maxMemberPageSize){
+		response.errorMessage = QStringLiteral("Too many users");
+
+		return response;
+	}
+
+	if (listRequest.tenantId.isEmpty() || !CanViewMembers(gqlRequest, listRequest.tenantId)){
+		response.errorMessage = QStringLiteral("Access denied");
+
+		return response;
+	}
+
+	imtauth::OrganizationMemberPage page;
+	const bool isRead = m_memberProviderCompPtr.IsValid()
+				? m_memberProviderCompPtr->ListOrganizationMembers(listRequest, page)
+				: CollectOrganizationMembers(listRequest, page);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The members could not be read");
+
+		return response;
+	}
+
+	// The permissions of the members are given to whom may view them
+	const bool canViewPermissions = CanViewOrganizationData(gqlRequest, listRequest.tenantId, s_viewOrganizationPermissionsPermission);
+
+	response.totalCount = page.totalCount;
+	response.rows.Emplace();
+	for (const imtauth::OrganizationMemberRow& row : std::as_const(page.rows)){
+		sdl::V1_0::imtauth::COrganizationMemberRow rowData;
+		rowData.userId = row.userId;
+		rowData.userName = row.userName;
+		if (row.kind == imtauth::OrganizationMemberRow::K_INVITATION){
+			rowData.kind = QStringLiteral("Invitation");
+			rowData.invitationId = row.invitationId;
+			rowData.invitedByUserId = row.invitedByUserId;
+			rowData.invitedByName = row.invitedByName;
+			rowData.createdAt = row.createdAt;
+			rowData.expiresAt = row.expiresAt;
+		}
+		else if (row.kind == imtauth::OrganizationMemberRow::K_EXTERNAL){
+			rowData.kind = QStringLiteral("External");
+		}
+		else{
+			rowData.kind = QStringLiteral("Member");
+			if (canViewPermissions){
+				rowData.organizationPermissions.Emplace().FromList(row.organizationPermissions);
+			}
+		}
+
+		response.rows->push_back(rowData);
+	}
+
+	return response;
+}
+
+
 // private methods
 
 bool CTenantMembershipManagerControllerComp::CanViewOrganizationData(
@@ -1138,6 +1218,133 @@ bool CTenantMembershipManagerControllerComp::CanViewMembers(const ::imtgql::CGql
 bool CTenantMembershipManagerControllerComp::CanViewMembership(const ::imtgql::CGqlRequest& gqlRequest, const imtauth::ITenantMembership& membership) const
 {
 	return membership.GetUserId() == ContextUserId(gqlRequest) || CanViewMembers(gqlRequest, membership.GetTenantId());
+}
+
+
+bool CTenantMembershipManagerControllerComp::CollectOrganizationMembers(
+			const imtauth::OrganizationMemberListRequest& request,
+			imtauth::OrganizationMemberPage& page) const
+{
+	page = imtauth::OrganizationMemberPage();
+
+	if (!m_tenantManagerCompPtr.IsValid() || !m_membershipManagerCompPtr.IsValid() || !m_invitationManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(request.tenantId);
+	if (!tenantPtr.IsValid()){
+		return true;
+	}
+
+	const QByteArray ownerId = tenantPtr->GetOwnerId();
+	const QByteArray creatorId = tenantPtr->GetCreatorId();
+	auto nameOf = [this](const QByteArray& userId){
+		const QString name = m_userCollectionCompPtr.IsValid() ? imtauth::GetUserName(*m_userCollectionCompPtr, userId) : QString();
+
+		return name.isEmpty() ? QString::fromUtf8(userId) : name;
+	};
+
+	// The owner, the creator and the members are in the organization: an invitation of one of them is stale
+	QSet<QByteArray> insiderIds;
+	insiderIds.insert(ownerId);
+	insiderIds.insert(creatorId);
+
+	QList<imtauth::OrganizationMemberRow> members;
+	bool isOwnerFound = false;
+	for (const QByteArray& membershipId : m_membershipManagerCompPtr->GetMembershipsByTenant(request.tenantId)){
+		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
+		if (!membershipPtr.IsValid() || !membershipPtr->IsActive()){
+			continue;
+		}
+
+		const QByteArray userId = membershipPtr->GetUserId();
+		insiderIds.insert(userId);
+
+		// The creator is no member unless it owns the organization
+		if (!creatorId.isEmpty() && userId == creatorId && userId != ownerId){
+			continue;
+		}
+
+		imtauth::OrganizationMemberRow row;
+		row.userId = userId;
+		row.userName = nameOf(userId);
+		row.organizationPermissions = membershipPtr->GetOrganizationPermissions();
+		members.append(row);
+		isOwnerFound = isOwnerFound || userId == ownerId;
+	}
+
+	if (!ownerId.isEmpty() && !isOwnerFound){
+		imtauth::OrganizationMemberRow row;
+		row.userId = ownerId;
+		row.userName = nameOf(ownerId);
+		members.append(row);
+	}
+
+	QList<imtauth::OrganizationMemberRow> invitations;
+	const imtauth::ITenantInvitationManager::Statuses statuses = {imtauth::ITenantInvitation::TIS_PENDING};
+	const QByteArrayList invitationIds = request.isMembersOnly
+				? QByteArrayList()
+				: m_invitationManagerCompPtr->GetInvitationsByTenant(request.tenantId, statuses);
+	for (const QByteArray& invitationId : invitationIds){
+		imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
+		if (!invitationPtr.IsValid() || insiderIds.contains(invitationPtr->GetUserId())){
+			continue;
+		}
+
+		imtauth::OrganizationMemberRow row;
+		row.kind = imtauth::OrganizationMemberRow::K_INVITATION;
+		row.userId = invitationPtr->GetUserId();
+		row.userName = nameOf(row.userId);
+		row.invitationId = invitationPtr->GetInvitationId();
+		row.invitedByUserId = invitationPtr->GetInvitedByUserId();
+		row.invitedByName = nameOf(row.invitedByUserId);
+		row.createdAt = invitationPtr->GetCreatedAt();
+		row.expiresAt = invitationPtr->GetExpiresAt();
+		invitations.append(row);
+	}
+
+	// The users the organization created, neither in it nor invited
+	QList<imtauth::OrganizationMemberRow> externals;
+	if (!request.isMembersOnly && m_bindingManagerCompPtr.IsValid()){
+		QSet<QByteArray> invitedIds;
+		for (const imtauth::OrganizationMemberRow& invitation : std::as_const(invitations)){
+			invitedIds.insert(invitation.userId);
+		}
+
+		for (const QByteArray& userId : m_bindingManagerCompPtr->GetEntityIds(request.tenantId, *m_creatorBindingEntityTypeAttrPtr)){
+			if (insiderIds.contains(userId) || invitedIds.contains(userId)
+						|| (m_userCollectionCompPtr.IsValid() && !m_userCollectionCompPtr->GetElementInfo(userId, imtbase::ICollectionInfo::EIT_NAME).isValid())){
+				continue;
+			}
+
+			imtauth::OrganizationMemberRow row;
+			row.kind = imtauth::OrganizationMemberRow::K_EXTERNAL;
+			row.userId = userId;
+			row.userName = nameOf(userId);
+			externals.append(row);
+		}
+	}
+
+	// The invitations first, then the members, then the external users, by name as the database sorts them
+	auto isBefore = [](const imtauth::OrganizationMemberRow& left, const imtauth::OrganizationMemberRow& right){
+		return left.userName != right.userName ? left.userName < right.userName : left.userId < right.userId;
+	};
+	std::sort(invitations.begin(), invitations.end(), isBefore);
+	std::sort(members.begin(), members.end(), isBefore);
+	std::sort(externals.begin(), externals.end(), isBefore);
+
+	const QString text = request.text.trimmed();
+	QList<imtauth::OrganizationMemberRow> rows;
+	for (const imtauth::OrganizationMemberRow& row : invitations + members + externals){
+		if ((text.isEmpty() || row.userName.contains(text, Qt::CaseInsensitive)) && (request.userIds.isEmpty() || request.userIds.contains(row.userId))){
+			rows.append(row);
+		}
+	}
+
+	page.totalCount = rows.size();
+	page.rows = rows.mid(qMax(0, request.offset), request.count);
+
+	return true;
 }
 
 
