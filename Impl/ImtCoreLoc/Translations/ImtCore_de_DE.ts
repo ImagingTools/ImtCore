@@ -25214,6 +25214,16 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the superuser can make system documents</source>
+        <translation>Nur der Superuser kann Dokumente zu Systemdokumenten machen</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>The document is already in the target space</source>
         <translation>Das Dokument befindet sich bereits im Zielbereich</translation>
     </message>
@@ -25299,6 +25309,11 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Personal space</source>
         <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>System documents</source>
+        <translation>Systemdokumente</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>

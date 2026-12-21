@@ -27,13 +27,15 @@ Dialog {
 	// Permission area of the revisions of the collection, e.g. "/SensorManagement/Revisions".
 	property string revisionsPermissionPath: ""
 	property int selectedRevision: -1;
+	// The user only reads the document, e.g. a system document: the revisions are shown, not changed
+	property bool isReadOnly: false
 
 	Component.onCompleted: {
-		if (PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Restore")){
+		if (!documentRevisionDialog.isReadOnly && PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Restore")){
 			addButton(Enums.save, qsTr("Set this revision"), false)
 		}
 
-		if (PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Delete")){
+		if (!documentRevisionDialog.isReadOnly && PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Delete")){
 			addButton(Enums.no, qsTr("Delete revision"), false)
 		}
 

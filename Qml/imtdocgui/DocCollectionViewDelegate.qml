@@ -195,7 +195,8 @@ CollectionViewCommandsDelegateBase{
 			let index = indexes[0];
 			if (elementsModel.containsKey("id", index)){
 				let documentId = elementsModel.getData("id", index);
-				ModalDialogManager.openDialog(documentRevisionDialogComp, {"documentId": documentId});
+				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
+				ModalDialogManager.openDialog(documentRevisionDialogComp, {"documentId": documentId, "isReadOnly": accessLevel === "View"});
 			}
 		}
 	}

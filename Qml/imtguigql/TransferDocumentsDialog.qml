@@ -96,10 +96,15 @@ Dialog {
 		organizationsSender.send(organizationsInput)
 	}
 
-	// The personal space and the own organizations, without the current space; a delegated access gives no space of the user
+	// The personal space and the own organizations, without the current space; a delegated access gives no space of the user.
+	// The superuser also makes documents system ones, which everyone reads and only the superuser changes
 	function readTargets(data){
 		let currentTenantId = AuthorizationController.currentTenantId || ""
 		let targets = []
+		if (AuthorizationController.userTokenProvider.isSuperuser){
+			targets.push({"id": "System", "name": qsTr("System documents"), "tenantType": "System", "detail": ""})
+		}
+
 		if (currentTenantId !== ""){
 			targets.push({"id": AuthorizationController.userTokenProvider.userId, "name": qsTr("Personal space"), "tenantType": "User", "detail": ""})
 		}

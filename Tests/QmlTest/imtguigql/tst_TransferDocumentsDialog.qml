@@ -4,6 +4,7 @@ import QtTest 1.12
 import Acf 1.0
 import imtcontrols 1.0
 import imtguigql 1.0
+import imtauthgui 1.0
 import imtqmltest 1.0
 
 TestCase {
@@ -97,5 +98,26 @@ TestCase {
 		dialog.filterTargets("")
 		compare(dialog.filteredTargets.length, count)
 		compare(reads().length, 1)
+	}
+
+	// Only the superuser makes documents system ones; the server refuses everyone else as well
+	function test_superuserGetsTheSystemTarget() {
+		const previousIsSuperuser = AuthorizationController.userTokenProvider.isSuperuser
+		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("Acme", 1)))
+		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		const dialog = openDialog(dialogView)
+		tryVerify(function() { return !dialog.isLoading }, 3000)
+
+		AuthorizationController.userTokenProvider.isSuperuser = true
+		let targets = dialog.readTargets({"organizations": organizations("Acme", 1)})
+		compare(targets[0].id, "System")
+		compare(targets[0].tenantType, "System")
+
+		AuthorizationController.userTokenProvider.isSuperuser = false
+		targets = dialog.readTargets({"organizations": organizations("Acme", 1)})
+		for (let i = 0; i < targets.length; i++)
+			verify(targets[i].tenantType !== "System")
+
+		AuthorizationController.userTokenProvider.isSuperuser = previousIsSuperuser
 	}
 }

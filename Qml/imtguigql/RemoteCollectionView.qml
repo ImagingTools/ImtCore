@@ -30,6 +30,8 @@ CollectionView {
 
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
+	// The documents can be transferred, also to the system documents, which the list marks
+	property bool transferEnabled: false
 
 	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
 	// With no tag ticked the filter is inactive.
@@ -83,6 +85,10 @@ CollectionView {
 	}
 
 	function updateSharing(){
+		if (!root.transferEnabled && root.commandsController && root.commandsController.commandExists("Transfer")){
+			root.transferEnabled = true
+		}
+
 		if (root.sharingEnabled || !root.commandsController || !root.commandsController.commandExists("Share")){
 			return
 		}
@@ -281,7 +287,7 @@ CollectionView {
 			requestedFields: root.requestedFields
 			permissionPaths: root.permissionPaths
 
-			additionalFieldIds: root.sharingEnabled ? root.additionalFieldIds.concat(["sharingAccess"]) : root.additionalFieldIds;
+			additionalFieldIds: root.sharingEnabled || root.transferEnabled ? root.additionalFieldIds.concat(["sharingAccess", "isSystem"]) : root.additionalFieldIds;
 
 			onRemoved: {
 				root.removed()
