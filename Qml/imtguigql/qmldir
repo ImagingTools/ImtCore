@@ -19,6 +19,7 @@ RemoteCollectionView 1.0 RemoteCollectionView.qml
 SharingScopeFilterDelegate 1.0 SharingScopeFilterDelegate.qml
 ContractFilterDelegate 1.0 ContractFilterDelegate.qml
 TransferDocumentsDialog 1.0 TransferDocumentsDialog.qml
+PublishDocumentsDialog 1.0 PublishDocumentsDialog.qml
 MetaInfoProvider 1.0 MetaInfoProvider.qml
 ComboBoxGqlSimpleElementView 1.0 ComboBoxGqlSimpleElementView.qml
 GqlRequestDocumentDataController 1.0 GqlRequestDocumentDataController.qml

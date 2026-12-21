@@ -493,8 +493,19 @@ protected:
 
 	/**
 		Add the sharing fields to a list item: the related organizations and the access level of the requesting one.
+		\return The access level the shares give the requesting organization, DAL_NONE for none.
 	*/
-	void SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
+	imtauth::IDocumentShareInfo::AccessLevel SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
+	/**
+		Add the publication fields to the items of a list page. A public document of another space gets the access level of its
+		publication in place of the owner level, unless its shares give more.
+		\param shareAccessLevels The access level the shares give for each item, as SetupSharingInfo returned it.
+	*/
+	void SetupPublicationInfo(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				const QList<imtauth::IDocumentShareInfo::AccessLevel>& shareAccessLevels,
+				QList<QJsonObject>& items) const;
 	void AppendSharingMetaInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QList<sdl::V1_0::imtbase::CParameter>& parameters) const;
 	QJsonObject CreateElementMetaInfoResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 

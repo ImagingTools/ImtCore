@@ -3224,7 +3224,12 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 
 	// The access the shares give is computed for the organization and the user of the request, once for the list
 	istd::TDelPtr<imtauth::CTenantFilterParam> sharingFilterPtr(m_documentShareManagerCompPtr.IsValid() ? imtauthgql::CreateTenantFilterParam(gqlRequest) : nullptr);
+	const bool hasAccessFields = m_documentShareManagerCompPtr.IsValid() || m_documentPublicationCompPtr.IsValid();
 
+	// The publications are read once for the page, after its items
+	QList<QJsonObject> items;
+	QByteArrayList itemIds;
+	QList<imtauth::IDocumentShareInfo::AccessLevel> shareAccessLevels;
 	while (objectCollectionIterator->Next()){
 		QJsonObject itemObj;
 		if (!SetupGqlItemWithContext(gqlRequest, setupContext, itemObj, objectCollectionIterator.GetPtr(), errorMessage)){
@@ -3234,10 +3239,21 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 			continue;
 		}
 
-		if (m_documentShareManagerCompPtr.IsValid()){
-			SetupSharingInfo(sharingFilterPtr.GetPtr(), objectCollectionIterator->GetObjectId(), itemObj);
+		imtauth::IDocumentShareInfo::AccessLevel shareAccessLevel = imtauth::IDocumentShareInfo::DAL_NONE;
+		if (hasAccessFields){
+			shareAccessLevel = SetupSharingInfo(sharingFilterPtr.GetPtr(), objectCollectionIterator->GetObjectId(), itemObj);
 		}
 
+		items.append(itemObj);
+		itemIds.append(objectCollectionIterator->GetObjectId());
+		shareAccessLevels.append(shareAccessLevel);
+	}
+
+	if (m_documentPublicationCompPtr.IsValid()){
+		SetupPublicationInfo(gqlRequest, itemIds, shareAccessLevels, items);
+	}
+
+	for (const QJsonObject& itemObj : std::as_const(items)){
 		itemsArray.append(itemObj);
 	}
 	dataObj.insert(QStringLiteral("items"), itemsArray);
@@ -4542,7 +4558,10 @@ bool CObjectCollectionControllerCompBase::DeSerializeObject(
 }
 
 
-void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const
+imtauth::IDocumentShareInfo::AccessLevel CObjectCollectionControllerCompBase::SetupSharingInfo(
+			const imtauth::ITenantFilterParam* tenantFilterPtr,
+			const QByteArray& objectId,
+			QJsonObject& itemObj) const
 {
 	imtauth::DocumentSharingInfo sharingInfo;
 	if (tenantFilterPtr != nullptr && tenantFilterPtr->GetTenantType() == imtbase::TT_ORGANIZATION && !tenantFilterPtr->GetTenantId().isEmpty()){
@@ -4562,6 +4581,47 @@ void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtauth::ITenan
 	itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(accessLevel));
 	itemObj.insert(QString::fromUtf8(s_sharingContractsFieldId), contractIds);
 	itemObj.insert(QString::fromUtf8(s_sharingOwnerFieldId), sharingInfo.ownerTenantName);
+
+	return sharingInfo.accessLevel;
+}
+
+
+void CObjectCollectionControllerCompBase::SetupPublicationInfo(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArrayList& objectIds,
+			const QList<imtauth::IDocumentShareInfo::AccessLevel>& shareAccessLevels,
+			QList<QJsonObject>& items) const
+{
+	imtauth::IDocumentPublication::Publications publications;
+	if (!objectIds.isEmpty()){
+		m_documentPublicationCompPtr->GetPublications(objectIds, publications);
+	}
+
+	// The publication limits the spaces other than the owner; the superuser has every right
+	const QByteArrayList publicIds = publications.keys();
+	const bool isAccessCheckBypassed = IsAccessCheckBypassed(gqlRequest);
+	const QByteArrayList ownPublicIds = publicIds.isEmpty() || isAccessCheckBypassed ? QByteArrayList() : GetOwnObjectIds(gqlRequest, publicIds);
+
+	for (int index = 0; index < items.count(); ++index){
+		const QByteArray& objectId = objectIds[index];
+		QJsonObject& itemObj = items[index];
+
+		const bool isPublic = publications.contains(objectId);
+		const imtauth::IDocumentPublication::PublicationInfo publicationInfo = publications.value(objectId);
+		itemObj.insert(QString::fromUtf8(s_publicFieldId), isPublic);
+		itemObj.insert(QString::fromUtf8(s_publicReadOnlyFieldId), isPublic && publicationInfo.isReadOnly);
+		itemObj.insert(QString::fromUtf8(s_publicRemovableFieldId), isPublic && publicationInfo.isRemovable);
+
+		if (!isPublic || isAccessCheckBypassed || ownPublicIds.contains(objectId)){
+			continue;
+		}
+
+		const imtauth::IDocumentShareInfo::AccessLevel publicAccessLevel = publicationInfo.isReadOnly
+					? imtauth::IDocumentShareInfo::DAL_VIEW
+					: imtauth::IDocumentShareInfo::DAL_EDIT;
+		const imtauth::IDocumentShareInfo::AccessLevel accessLevel = qMax(publicAccessLevel, shareAccessLevels[index]);
+		itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(accessLevel));
+	}
 }
 
 

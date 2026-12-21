@@ -31,6 +31,9 @@ CollectionView {
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
 
+	// Set when the server offers the Publish command: the documents can be published to all users and organizations
+	property bool publicationEnabled: false
+
 	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
 	// With no tag ticked the filter is inactive.
 	property bool showTagsFilter: false
@@ -72,6 +75,11 @@ CollectionView {
 			let transferIds = root.getSelectedIds()
 			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "permissionPaths": root.permissionPaths})
 		}
+		else if (commandId === "Publish" && root.commandsController && root.commandsController.commandIsEnabled("Publish")){
+			let publishIndexes = root.table.getSelectedIndexes()
+			let publishName = publishIndexes.length === 1 ? root.getElementDisplayName(publishIndexes[0]) : ""
+			ModalDialogManager.openDialog(publishDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": root.getSelectedIds(), "documentName": publishName, "permissionPaths": root.permissionPaths})
+		}
 	}
 
 	Connections {
@@ -79,6 +87,7 @@ CollectionView {
 
 		function onCommandsChanged(){
 			root.updateSharing()
+			root.updatePublication()
 		}
 	}
 
@@ -90,6 +99,14 @@ CollectionView {
 		root.sharingEnabled = true
 		root.registerFieldFilterDelegate("SharingScope", sharingScopeFilterComp)
 		root.registerFieldFilterDelegate("Contracts", contractFilterComp)
+	}
+
+	function updatePublication(){
+		if (root.publicationEnabled || !root.commandsController || !root.commandsController.commandExists("Publish")){
+			return
+		}
+
+		root.publicationEnabled = true
 	}
 
 	function updateTagsFilter(){
@@ -196,6 +213,49 @@ CollectionView {
 		}
 	}
 
+	function setDocumentPublication(objectIds, isPublic, isReadOnly, isRemovable){
+		publicationInput.m_collectionId = root.collectionId
+		publicationInput.m_objectIds = objectIds
+		publicationInput.m_isPublic = isPublic
+		publicationInput.m_isReadOnly = isReadOnly
+		publicationInput.m_isRemovable = isRemovable
+		publicationSender.isPublic = isPublic
+		publicationSender.send(publicationInput)
+	}
+
+	SetDocumentPublicationInput {
+		id: publicationInput
+	}
+
+	GqlSdlRequestSender {
+		id: publicationSender
+
+		// The request on its way publishes the documents, else it ends their publication
+		property bool isPublic: true
+
+		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_setDocumentPublication
+		permissionPath: root.permissionPaths[gqlCommandId] || ""
+		requestType: 1
+
+		sdlObjectComp: Component {
+			SetDocumentPublicationPayload {
+				onFinished: {
+					if (!m_success){
+						PopupManager.addErrorMessage(qsTr("The publication of the documents could not be changed"), true)
+						return
+					}
+
+					PopupManager.addSuccessMessage(publicationSender.isPublic ? qsTr("The documents have been published") : qsTr("The documents are no longer published"), true)
+					root.doUpdateGui()
+				}
+			}
+		}
+
+		function getHeaders(){
+			return root.getHeaders()
+		}
+	}
+
 	// The dialog is made by the dialog manager: its handler reaches this view by a name of its own, not by "root",
 	// which names another object where the dialog is created
 	QtObject {
@@ -203,6 +263,10 @@ CollectionView {
 
 		function share(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message){
 			root.shareDocuments(objectIds, targetTenantIds, targetContractIds, accessLevel, validUntil, message)
+		}
+
+		function setPublication(objectIds, isPublic, isReadOnly, isRemovable){
+			root.setDocumentPublication(objectIds, isPublic, isReadOnly, isRemovable)
 		}
 
 		function onDocumentsMoved(movedCount){
@@ -227,6 +291,16 @@ CollectionView {
 		TransferDocumentsDialog {
 			onDocumentsMoved: {
 				remoteCollectionViewSharing.onDocumentsMoved(movedCount)
+			}
+		}
+	}
+
+	Component {
+		id: publishDocumentsDialogComp
+
+		PublishDocumentsDialog {
+			onPublicationRequested: {
+				remoteCollectionViewSharing.setPublication(objectIds, isPublic, isReadOnly, isRemovable)
 			}
 		}
 	}
@@ -274,6 +348,19 @@ CollectionView {
 		return headers
 	}
 
+	// The fields of the access to the documents come with the list when the documents are shared or published
+	function getAdditionalFieldIds(){
+		if (root.publicationEnabled){
+			return root.additionalFieldIds.concat(["sharingAccess", "isPublic", "isPublicRemovable"])
+		}
+
+		if (root.sharingEnabled){
+			return root.additionalFieldIds.concat(["sharingAccess"])
+		}
+
+		return root.additionalFieldIds
+	}
+
 	dataControllerComp: Component {
 		CollectionRepresentation {
 			collectionId: root.collectionId;
@@ -281,7 +368,7 @@ CollectionView {
 			requestedFields: root.requestedFields
 			permissionPaths: root.permissionPaths
 
-			additionalFieldIds: root.sharingEnabled ? root.additionalFieldIds.concat(["sharingAccess"]) : root.additionalFieldIds;
+			additionalFieldIds: root.getAdditionalFieldIds()
 
 			onRemoved: {
 				root.removed()

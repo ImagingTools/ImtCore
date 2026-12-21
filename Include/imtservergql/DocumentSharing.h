@@ -41,6 +41,14 @@ static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAcces
 static const QByteArray s_sharingContractsFieldId = QByteArrayLiteral("sharingContractIds");
 static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerName");
 
+/**
+	List item fields of the collections with document publication: the document is public, and what its publication allows
+	the spaces other than the owner (only read it, remove it). The access level of these spaces is in s_sharingAccessFieldId.
+*/
+static const QByteArray s_publicFieldId = QByteArrayLiteral("isPublic");
+static const QByteArray s_publicReadOnlyFieldId = QByteArrayLiteral("isPublicReadOnly");
+static const QByteArray s_publicRemovableFieldId = QByteArrayLiteral("isPublicRemovable");
+
 
 /**
 	String values of the document sharing enums used in the GraphQL API.

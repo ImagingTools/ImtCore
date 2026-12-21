@@ -254,6 +254,9 @@ void COrganizationsPermissionsProviderComp::CreateOrganizationFeatures()
 	AddPermission(*documentsPtr, "Transfer",
 				QT_TRANSLATE_NOOP("Feature", "Transfer Own Documents"),
 				QT_TRANSLATE_NOOP("Feature", "Allows moving the documents the user created to another organization of the user or to the personal space."));
+	AddPermission(*documentsPtr, "Publish",
+				QT_TRANSLATE_NOOP("Feature", "Publish Own Documents"),
+				QT_TRANSLATE_NOOP("Feature", "Allows publishing the documents the user created to all users and organizations, and ending their publication."));
 
 	m_featureCollection.InsertNewObject("FeatureInfo", "", "", organizationPtr.GetPtr());
 }

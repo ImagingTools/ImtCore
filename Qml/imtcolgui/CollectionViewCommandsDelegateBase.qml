@@ -187,7 +187,7 @@ ViewCommandsDelegateBase {
 		}
 	}
 
-	// Number of selected rows shared with the organization by another one (collections with document sharing only)
+	// Number of selected rows shared with the organization by another one, or published by another one (collections with document sharing or publication only)
 	function receivedSelectionCount(selection, elementsModel){
 		let count = 0
 		for (let i = 0; i < selection.length; i++){
@@ -202,16 +202,35 @@ ViewCommandsDelegateBase {
 		return count
 	}
 
+	// Number of selected rows of others the organization may not remove: received ones, and public ones whose publication does not allow it
+	function notRemovableSelectionCount(selection, elementsModel){
+		let count = 0
+		for (let i = 0; i < selection.length; i++){
+			if (elementsModel && elementsModel.containsKey("sharingAccess", selection[i])){
+				let accessLevel = String(elementsModel.getData("sharingAccess", selection[i]))
+				let isRemovable = elementsModel.containsKey("isPublicRemovable", selection[i]) && String(elementsModel.getData("isPublicRemovable", selection[i])) === "true"
+				if ((accessLevel === "View" || accessLevel === "Edit") && !isRemovable){
+					count++
+				}
+			}
+		}
+
+		return count
+	}
+
 	function updateStateBaseCommands(selection, commandsController, elementsModel){
 		if(commandsController){
+			// A public document of others counts as received: only its owner shares, moves and publishes it
 			let hasReceived = receivedSelectionCount(selection, elementsModel) > 0
+			let hasNotRemovable = notRemovableSelectionCount(selection, elementsModel) > 0
 
 			// State commands
 			commandsController.setCommandIsEnabled("New", !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Import", !showingDisableObjects);
-			commandsController.setCommandIsEnabled("Remove", selection.length > 0 && !showingDisableObjects && !hasReceived);
+			commandsController.setCommandIsEnabled("Remove", selection.length > 0 && !showingDisableObjects && !hasNotRemovable);
 			commandsController.setCommandIsEnabled("Share", selection.length > 0 && !showingDisableObjects && !hasReceived);
 			commandsController.setCommandIsEnabled("Transfer", selection.length > 0 && !showingDisableObjects && !hasReceived);
+			commandsController.setCommandIsEnabled("Publish", selection.length > 0 && !showingDisableObjects && !hasReceived);
 			commandsController.setCommandIsEnabled("RemoveAll", !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Edit", selection.length > 0 && !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Export", selection.length === 1 && !showingDisableObjects);
