@@ -37,7 +37,7 @@ public:
 	virtual bool SetSuperuserPassword(const QByteArray& password) const override;
 
 	// reimplemented (ISuperuserSetupController)
-	virtual bool IsSetupTokenInputRequired() const override;
+	virtual SetupStatus GetSetupStatus(QString& errorMessage) const override;
 	virtual bool CreateSuperuser(const QByteArray& password, const QByteArray& setupToken, QString& errorMessage) const override;
 
 private:

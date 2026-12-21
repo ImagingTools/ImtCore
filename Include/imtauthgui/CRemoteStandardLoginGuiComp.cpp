@@ -64,12 +64,16 @@ bool CRemoteStandardLoginGuiComp::eventFilter(QObject* watched, QEvent* event)
 void CRemoteStandardLoginGuiComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
+	connect(&m_setupStatusThread, &QThread::finished, this, &CRemoteStandardLoginGuiComp::OnSetupStatusFinished, Qt::QueuedConnection);
 	connect(&m_setSuPasswordThread, &QThread::finished, this, &CRemoteStandardLoginGuiComp::OnSetSuPasswordFinished, Qt::QueuedConnection);
 }
 
 
 void CRemoteStandardLoginGuiComp::OnComponentDestroyed()
 {
+	m_setupStatusThread.Cancel();
+	m_setupStatusThread.wait();
+
 	if (m_setSuPasswordThread.isRunning()){
 		m_setSuPasswordThread.requestInterruption();
 		m_setSuPasswordThread.wait();
@@ -130,6 +134,8 @@ void CRemoteStandardLoginGuiComp::OnGuiCreated()
 {
 	BaseClass::OnGuiCreated();
 
+	connect(NoConnection, &QLabel::linkActivated, this, &CRemoteStandardLoginGuiComp::CheckSetupStatus);
+
 	if (m_loginCompPtr.IsValid()){
 		m_loginObserver.RegisterObject(m_loginCompPtr.GetPtr(), &CRemoteStandardLoginGuiComp::OnLoginUpdate);
 	}
@@ -139,9 +145,8 @@ void CRemoteStandardLoginGuiComp::OnGuiCreated()
 	}
 
 	if (m_loginStatusProviderCompPtr.IsValid()){
-		m_loginStatusProviderObserver.RegisterObject(m_loginStatusProviderCompPtr.GetPtr(), &CRemoteStandardLoginGuiComp::OnConnectionStatusUpdate);
-
 		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
+		m_loginStatusProviderObserver.RegisterObject(m_loginStatusProviderCompPtr.GetPtr(), &CRemoteStandardLoginGuiComp::OnConnectionStatusUpdate);
 	}
 	else{
 		OnConnectionStatusUpdate(istd::IChangeable::GetAnyChange(), nullptr);
@@ -151,6 +156,7 @@ void CRemoteStandardLoginGuiComp::OnGuiCreated()
 
 void CRemoteStandardLoginGuiComp::OnGuiDestroyed()
 {
+	m_setupStatusThread.Cancel();
 	if (LoadingLabel->movie() != nullptr) {
 		LoadingLabel->movie()->stop();
 	}
@@ -344,6 +350,7 @@ void CRemoteStandardLoginGuiComp::OnConnectionStatusUpdate(
 	switch (loginStatus){
 	case imtcom::IConnectionStatusProvider::CS_UNKNOWN:
 	case imtcom::IConnectionStatusProvider::CS_DISCONNECTED:
+		m_setupStatusThread.Cancel();
 		NoConnection->setText(tr("No connection to the server"));
 		StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
 		break;
@@ -356,22 +363,7 @@ void CRemoteStandardLoginGuiComp::OnConnectionStatusUpdate(
 			}
 		}
 
-		if (m_superuserProviderCompPtr.IsValid()){
-			QString errorMessage;
-			imtauth::ISuperuserProvider::ExistsStatus status = m_superuserProviderCompPtr->SuperuserExists(errorMessage);
-			if (status == imtauth::ISuperuserProvider::ES_EXISTS){
-				StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
-			}
-			else if (status == imtauth::ISuperuserProvider::ES_NOT_EXISTS){
-				UpdateSetupTokenInput();
-				LoadPasswordRules();
-				StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
-			}
-			else{
-				NoConnection->setText(errorMessage);
-				StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
-			}
-		}
+		CheckSetupStatus();
 		break;
 	}
 }
@@ -388,6 +380,7 @@ void CRemoteStandardLoginGuiComp::OnPumaConnectionStatusUpdate(
 			break;
 		case imtcom::IConnectionStatusProvider::CS_UNKNOWN:
 		case imtcom::IConnectionStatusProvider::CS_DISCONNECTED:
+			m_setupStatusThread.Cancel();
 			NoConnection->setText(tr("No connection to the authorization server"));
 			StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
 			break;
@@ -443,23 +436,49 @@ void CRemoteStandardLoginGuiComp::CheckSuPassword()
 }
 
 
-void CRemoteStandardLoginGuiComp::UpdateSetupTokenInput()
+void CRemoteStandardLoginGuiComp::CheckSetupStatus()
 {
-	// Asked when the page is shown: a server on this machine needs no input, its token is read from its file
-	m_isSetupTokenInputRequired = m_superuserSetupCompPtr.IsValid() && m_superuserSetupCompPtr->IsSetupTokenInputRequired();
-
-	SetupTokenLabel->setVisible(m_isSetupTokenInputRequired);
-	SetupTokenEdit->setVisible(m_isSetupTokenInputRequired);
+	if (m_superuserProviderCompPtr.IsValid()){
+		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
+		m_setupStatusThread.Check(
+					*m_superuserProviderCompPtr.GetPtr(),
+					m_superuserSetupCompPtr.IsValid() ? m_superuserSetupCompPtr.GetPtr() : nullptr,
+					m_passwordPolicyCompPtr.IsValid() ? m_passwordPolicyCompPtr.GetPtr() : nullptr);
+	}
 }
 
 
-void CRemoteStandardLoginGuiComp::LoadPasswordRules()
+void CRemoteStandardLoginGuiComp::OnSetupStatusFinished()
 {
-	if (m_passwordPolicyCompPtr.IsValid()){
-		m_passwordRules = m_passwordPolicyCompPtr->GetStrengthRules();
+	using Status = CSetupStatusThread::Status;
+	Status status;
+	QString message;
+	if (!m_setupStatusThread.TakeResult(status, message, m_passwordRules)){
+		return;
 	}
 
+	if (status == Status::Error){
+		if (message.isEmpty()){
+			message = tr("Cannot check the superuser status");
+		}
+
+		NoConnection->setText(message.toHtmlEscaped() + QStringLiteral("<br/><a href='retry'>") + tr("Retry").toHtmlEscaped() + QStringLiteral("</a>"));
+		StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
+
+		return;
+	}
+
+	if (status == Status::ExistingUser){
+		StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
+
+		return;
+	}
+
+	m_isSetupTokenInputRequired = status == Status::InputRequired;
+	SetupTokenLabel->setVisible(m_isSetupTokenInputRequired);
+	SetupTokenEdit->setVisible(m_isSetupTokenInputRequired);
 	CheckSuPassword();
+	StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 }
 
 

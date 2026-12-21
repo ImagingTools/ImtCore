@@ -25,32 +25,41 @@ bool CRemoteSuperuserControllerComp::SetSuperuserPassword(const QByteArray& pass
 
 // reimplemented (ISuperuserSetupController)
 
-bool CRemoteSuperuserControllerComp::IsSetupTokenInputRequired() const
+imtauth::ISuperuserSetupController::SetupStatus CRemoteSuperuserControllerComp::GetSetupStatus(QString& errorMessage) const
 {
 	namespace userssdl = sdl::V1_0::imtauth;
 
+	errorMessage.clear();
 	userssdl::CheckSuperuserExistsRequestArguments arguments;
 	arguments.input.emplace();
 
 	imtgql::CGqlRequest gqlRequest;
 	if (!userssdl::CCheckSuperuserExistsGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
-		return false;
+		errorMessage = QStringLiteral("Cannot prepare the superuser status request");
+
+		return SetupStatus::Error;
 	}
 
-	QString errorMessage;
 	const userssdl::CCheckSuperuserPayload response = SendModelRequest<userssdl::CCheckSuperuserPayload>(gqlRequest, errorMessage);
 	if (!errorMessage.isEmpty()){
-		return false;
+		return SetupStatus::Error;
 	}
 
-	const bool isSetupPending = response.status.has_value() && *response.status == userssdl::ExistsStatus::NOT_EXISTS;
-	const bool isTokenRequired = response.setupTokenRequired.has_value() && *response.setupTokenRequired;
-	if (!isSetupPending || !isTokenRequired){
-		return false;
+	if (response.status.has_value() && *response.status == userssdl::ExistsStatus::EXISTS){
+		return SetupStatus::ExistingUser;
 	}
 
-	// The check above issues the token, so a server on this machine has written its file by now
-	return ReadLocalSetupToken().isEmpty();
+	if (!response.status.has_value() || *response.status != userssdl::ExistsStatus::NOT_EXISTS){
+		errorMessage = response.message.has_value() ? *response.message : QString();
+
+		return SetupStatus::Error;
+	}
+
+	if (!response.setupTokenRequired.has_value() || !*response.setupTokenRequired){
+		return SetupStatus::NoTokenRequired;
+	}
+
+	return ReadLocalSetupToken().isEmpty() ? SetupStatus::InputRequired : SetupStatus::LocalToken;
 }
 
 

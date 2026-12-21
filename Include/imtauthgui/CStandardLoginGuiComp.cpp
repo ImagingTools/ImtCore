@@ -64,12 +64,16 @@ void CStandardLoginGuiComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	connect(&m_setupStatusThread, &QThread::finished, this, &CStandardLoginGuiComp::OnSetupStatusFinished, Qt::QueuedConnection);
 	connect(&m_setSuPasswordThread, &QThread::finished, this, &CStandardLoginGuiComp::OnSetSuPasswordFinished, Qt::QueuedConnection);
 }
 
 
 void CStandardLoginGuiComp::OnComponentDestroyed()
 {
+	m_setupStatusThread.Cancel();
+	m_setupStatusThread.wait();
+
 	if (m_setSuPasswordThread.isRunning()){
 		m_setSuPasswordThread.requestInterruption();
 		m_setSuPasswordThread.wait();
@@ -129,20 +133,22 @@ void CStandardLoginGuiComp::OnGuiCreated()
 {
 	BaseClass::OnGuiCreated();
 
+	connect(NoConnection, &QLabel::linkActivated, this, &CStandardLoginGuiComp::CheckSetupStatus);
+
 	if (m_loginCompPtr.IsValid()){
 		m_loginObserver.RegisterObject(m_loginCompPtr.GetPtr(), &CStandardLoginGuiComp::OnLoginUpdate);
 	}
 
+	StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
 	if (m_connectionStatusProviderCompPtr.IsValid()){
 		m_connectionObserver.RegisterObject(m_connectionStatusProviderCompPtr.GetPtr(), &CStandardLoginGuiComp::OnConnectionStatusChanged);
 	}
-
-	StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
 }
 
 
 void CStandardLoginGuiComp::OnGuiDestroyed()
 {
+	m_setupStatusThread.Cancel();
 	// fix memory leak & eventually freezing after closing the gui
 	if (LoadingLabel->movie() != nullptr) {
 		LoadingLabel->movie()->stop();
@@ -300,20 +306,11 @@ void CStandardLoginGuiComp::OnConnectionStatusChanged(
 	if (objectPtr != nullptr){
 		imtcom::IConnectionStatusProvider::ConnectionStatus connectionStatus = objectPtr->GetConnectionStatus();
 		if (connectionStatus == imtcom::IConnectionStatusProvider::CS_CONNECTED){
-			if (m_superuserProviderCompPtr.IsValid()){
-				QString errorMessage;
-				bool superuserExists = (m_superuserProviderCompPtr->SuperuserExists(errorMessage) == imtauth::ISuperuserProvider::ES_EXISTS);
-				if (superuserExists){
-					StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
-				}
-				else{
-					UpdateSetupTokenInput();
-					LoadPasswordRules();
-					StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
-				}
-			}
+			CheckSetupStatus();
 		}
-		else if (connectionStatus == imtcom::IConnectionStatusProvider::CS_DISCONNECTED){
+		else{
+			m_setupStatusThread.Cancel();
+			NoConnection->setText(tr("No connection to the server"));
 			StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
 		}
 	}
@@ -367,23 +364,49 @@ void CStandardLoginGuiComp::CheckSuPassword()
 }
 
 
-void CStandardLoginGuiComp::UpdateSetupTokenInput()
+void CStandardLoginGuiComp::CheckSetupStatus()
 {
-	// Asked when the page is shown: a server on this machine needs no input, its token is read from its file
-	m_isSetupTokenInputRequired = m_superuserSetupCompPtr.IsValid() && m_superuserSetupCompPtr->IsSetupTokenInputRequired();
-
-	SetupTokenLabel->setVisible(m_isSetupTokenInputRequired);
-	SetupTokenEdit->setVisible(m_isSetupTokenInputRequired);
+	if (m_superuserProviderCompPtr.IsValid()){
+		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
+		m_setupStatusThread.Check(
+					*m_superuserProviderCompPtr.GetPtr(),
+					m_superuserSetupCompPtr.IsValid() ? m_superuserSetupCompPtr.GetPtr() : nullptr,
+					m_passwordPolicyCompPtr.IsValid() ? m_passwordPolicyCompPtr.GetPtr() : nullptr);
+	}
 }
 
 
-void CStandardLoginGuiComp::LoadPasswordRules()
+void CStandardLoginGuiComp::OnSetupStatusFinished()
 {
-	if (m_passwordPolicyCompPtr.IsValid()){
-		m_passwordRules = m_passwordPolicyCompPtr->GetStrengthRules();
+	using Status = CSetupStatusThread::Status;
+	Status status;
+	QString message;
+	if (!m_setupStatusThread.TakeResult(status, message, m_passwordRules)){
+		return;
 	}
 
+	if (status == Status::Error){
+		if (message.isEmpty()){
+			message = tr("Cannot check the superuser status");
+		}
+
+		NoConnection->setText(message.toHtmlEscaped() + QStringLiteral("<br/><a href='retry'>") + tr("Retry").toHtmlEscaped() + QStringLiteral("</a>"));
+		StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
+
+		return;
+	}
+
+	if (status == Status::ExistingUser){
+		StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
+
+		return;
+	}
+
+	m_isSetupTokenInputRequired = status == Status::InputRequired;
+	SetupTokenLabel->setVisible(m_isSetupTokenInputRequired);
+	SetupTokenEdit->setVisible(m_isSetupTokenInputRequired);
 	CheckSuPassword();
+	StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 }
 
 

@@ -55,7 +55,7 @@ Rectangle {
 				m_password: userGeneralEditor.passwordInput.text;
 				m_mail: userGeneralEditor.mailInput.text;
 				m_name: userGeneralEditor.nameInput.text;
-				m_setupToken: setupTokenInput.text;
+				m_setupToken: setupTokenInput.text.trim();
 			}
 		}
 
@@ -330,7 +330,7 @@ Rectangle {
 						anchors.horizontalCenter: parent.horizontalCenter;
 
 						enabled: !root.isSubmitting &&
-								 (!root.setupTokenRequired || setupTokenInput.text !== "") &&
+								 (!root.setupTokenRequired || setupTokenInput.text.trim() !== "") &&
 								 userGeneralEditor.mailInput.acceptableInput &&
 								 userGeneralEditor.passwordAccepted();
 

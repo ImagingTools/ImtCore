@@ -662,7 +662,13 @@ sdl::V1_0::imtauth::CCheckSuperuserPayload CUserControllerComp::OnCheckSuperuser
 
 		// The client asks for the token only where the server requires one; it is issued now if there is none yet
 		if (m_setupTokenCompPtr.IsValid()){
-			m_setupTokenCompPtr->EnsureSetupToken();
+			if (!m_setupTokenCompPtr->EnsureSetupToken()){
+				response.status = sdl::V1_0::imtauth::ExistsStatus::UNKNOWN;
+				response.message = QStringLiteral("The setup token cannot be issued. See the log of the server");
+
+				return retVal;
+			}
+
 			response.setupTokenRequired = true;
 		}
 

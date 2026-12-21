@@ -11,6 +11,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QDir>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
@@ -2201,6 +2202,46 @@ void CUserControllerTest::testSetup_WithoutSetupTokenStaysOpen()
 }
 
 
+void CUserControllerTest::testSetup_IssueFailureAndRetry()
+{
+	CFixture fixture(false, true, false, true);
+	CRemoteSetupClient client(fixture, false);
+	QVERIFY(fixture.setupDirectory.isValid());
+	const QString path = fixture.setupDirectory.filePath("setup-token.txt");
+	QVERIFY(QFile::remove(path) || !QFile::exists(path));
+	QVERIFY(QDir().mkdir(path));
+
+	bool required = true;
+	QCOMPARE(fixture.CheckSuperuserExists(&required), sdl::V1_0::imtauth::ExistsStatus::UNKNOWN);
+	QVERIFY(!required);
+
+	QString message;
+	using Status = imtauth::ISuperuserSetupController::SetupStatus;
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::Error);
+	QVERIFY(message.contains(QStringLiteral("setup token")));
+
+	QVERIFY(QDir().rmdir(path));
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::InputRequired);
+	QVERIFY(message.isEmpty());
+}
+
+
+void CUserControllerTest::testSetup_TransportFailureAndRetry()
+{
+	CFixture fixture;
+	CRemoteSetupClient client(fixture, false);
+	client.network->handlerPtr = nullptr;
+
+	QString message;
+	using Status = imtauth::ISuperuserSetupController::SetupStatus;
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::Error);
+
+	client.network->handlerPtr = &*fixture.controller;
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::NoTokenRequired);
+	QVERIFY(message.isEmpty());
+}
+
+
 void CUserControllerTest::testSetup_RemoteClientAsksForSetupToken()
 {
 	// The server is on another machine: the user enters the token from the file of the server
@@ -2237,7 +2278,8 @@ void CUserControllerTest::testSetup_RemoteClientOnServerMachineReadsSetupToken()
 	CFixture fixture(false, true, false, true);
 	CRemoteSetupClient client(fixture, true);
 
-	QVERIFY(!client.Setup().IsSetupTokenInputRequired());
+	QString message;
+	QCOMPARE(client.Setup().GetSetupStatus(message), imtauth::ISuperuserSetupController::SetupStatus::LocalToken);
 	QVERIFY(!fixture.StoredSetupToken().isEmpty());
 
 	QVERIFY(client.Controller().SetSuperuserPassword("Super_Pass_1"));

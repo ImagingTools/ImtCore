@@ -25,11 +25,24 @@ namespace imtauth
 class ISuperuserSetupController: virtual public istd::IPolymorphic
 {
 public:
-	/**
-		Check whether the user must enter the setup token to create the superuser.
-		\return \c true if the server requires a token and the client cannot read it from the file of the server.
-	*/
-	virtual bool IsSetupTokenInputRequired() const = 0;
+	enum class SetupStatus
+	{
+		ExistingUser,
+		NoTokenRequired,
+		LocalToken,
+		InputRequired,
+		Error
+	};
+
+	/** Check the account and token requirement in a single request. */
+	virtual SetupStatus GetSetupStatus(QString& errorMessage) const = 0;
+
+	bool IsSetupTokenInputRequired() const
+	{
+		QString errorMessage;
+
+		return GetSetupStatus(errorMessage) == SetupStatus::InputRequired;
+	}
 
 	/**
 		Create the superuser.

@@ -52,9 +52,9 @@ Components with an optional reference `SetupToken`:
 `RemoteSuperuserController` also implements `imtauth::ISuperuserSetupController`, which the login windows
 `StandardLoginGui` and `RemoteStandardLoginGui` (`ImtAuthGuiPck`) use through their reference `SuperuserController`:
 
-- `IsSetupTokenInputRequired()` asks the server with `CheckSuperuserExists`. It is `true` if the server requires a token and
-  `RemoteSuperuserController` cannot read it, because it has no `SetupToken` or the file is not there (server on another
-  machine). The login window then shows the field *Setup token*.
+- `GetSetupStatus(errorMessage)` checks the account and token requirement in one background request.
+  The window asks for a token only when required and unavailable locally. If the check or token issuance
+  fails, it displays an error and offers a retry. The server reports `UNKNOWN` when issuance fails.
 - `CreateSuperuser(password, setupToken, errorMessage)` sends the entered token, or the token read from the file if none was
   entered. A refusal returns the message of the server, which the login window shows.
 

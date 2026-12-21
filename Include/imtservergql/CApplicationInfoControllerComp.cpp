@@ -220,7 +220,12 @@ void CApplicationInfoControllerComp::FillSuperuserStatus(ApplicationInfo& applic
 	case imtauth::ISuperuserProvider::ES_NOT_EXISTS:
 		sdlStatus = sdl::V1_0::imtapp::SuperuserExistsStatus::NOT_EXISTS;
 		if (m_setupTokenCompPtr.IsValid()){
-			m_setupTokenCompPtr->EnsureSetupToken();
+			if (!m_setupTokenCompPtr->EnsureSetupToken()){
+				sdlStatus = sdl::V1_0::imtapp::SuperuserExistsStatus::UNKNOWN;
+				errorMessage = QStringLiteral("The setup token cannot be issued. See the log of the server");
+				break;
+			}
+
 			superuser.setupTokenRequired = true;
 		}
 		break;

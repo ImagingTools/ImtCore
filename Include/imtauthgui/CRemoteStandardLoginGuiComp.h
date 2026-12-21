@@ -19,6 +19,7 @@
 #include <imtauth/ISuperuserProvider.h>
 #include <imtauth/ISuperuserSetupController.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauthgui/CSetupStatusThread.h>
 #include <imtauth/ISecondFactorLogin.h>
 #include <GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h>
 
@@ -91,8 +92,8 @@ private:
 	void OnPumaConnectionStatusUpdate(const istd::IChangeable::ChangeSet& changeSet, const imtcom::IConnectionStatusProvider* objectPtr);
 	void UpdateLoginButtonsState();
 	void CheckSuPassword();
-	void UpdateSetupTokenInput();
-	void LoadPasswordRules();
+	void CheckSetupStatus();
+	void OnSetupStatusFinished();
 	
 	// Helper methods for refresh token management
 	bool TryRestoreSessionWithRefreshToken(const QString& userName, const QByteArray& refreshToken);
@@ -164,6 +165,7 @@ private:
 
 	LoginLog m_loginLog;
 	SetSuPasswordThread m_setSuPasswordThread;
+	CSetupStatusThread m_setupStatusThread;
 
 	// Rules of the password policy for the superuser password, requested when the page is shown
 	imtauth::IPasswordPolicy::StrengthRules m_passwordRules;
