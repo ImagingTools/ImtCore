@@ -141,6 +141,10 @@ public:
 protected:
 	virtual bool IsSqliteDriver() const;
 	virtual bool IsDuckDbDriver() const;
+	/**
+		The schema of the table followed by a dot, or an empty string if no schema is set: to be put in front of the quoted table name.
+	*/
+	QString GetSchemaPrefix() const;
 	virtual QString GetBaseSelectionQuery() const;
 	/**
 		The select that GetSelectionQuery filters, sorts and pages: GetBaseSelectionQuery() by default. A delegate whose

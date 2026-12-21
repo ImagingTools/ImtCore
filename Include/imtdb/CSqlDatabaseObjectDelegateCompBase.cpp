@@ -770,6 +770,12 @@ bool CSqlDatabaseObjectDelegateCompBase::IsDuckDbDriver() const
 }
 
 
+QString CSqlDatabaseObjectDelegateCompBase::GetSchemaPrefix() const
+{
+	return m_tableSchemaAttrPtr.IsValid() ? QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr) : QString();
+}
+
+
 bool CSqlDatabaseObjectDelegateCompBase::TableExists(const QString& tableName) const
 {
 	if (!m_databaseEngineCompPtr.IsValid()){

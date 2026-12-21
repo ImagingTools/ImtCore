@@ -281,10 +281,7 @@ bool CUserDatabaseDelegateComp::ReplacePasswordHash(const QByteArray& userObject
 		return false;
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// One statement over the current state and all retained revisions of the user, without a new revision. Only whole
 	// JSON string values equal to the old hash are replaced: the stored hash and its remembered copies, which all verify
