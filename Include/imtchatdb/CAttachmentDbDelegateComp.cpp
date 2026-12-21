@@ -16,18 +16,6 @@ namespace imtchatdb
 {
 
 
-namespace
-{
-
-// Helper: return current UTC timestamp in ISO 8601 with milliseconds
-QString utcNow()
-{
-	return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-}
-
-} // anonymous namespace
-
-
 istd::IChangeableUniquePtr CAttachmentDbDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -99,7 +87,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAttachmentDbDelegateComp::Create
 		{QStringLiteral(":MimeType"), attachPtr->GetMimeType()},
 		{QStringLiteral(":Data"), attachPtr->GetData()},
 		{QStringLiteral(":FileSize"), attachPtr->GetFileSize()},
-		{QStringLiteral(":CreatedAt"), utcNow()}};
+		{QStringLiteral(":CreatedAt"), imtdb::UtcNow()}};
 
 	return retVal;
 }

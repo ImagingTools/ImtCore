@@ -23,18 +23,6 @@ namespace imtchatdb
 {
 
 
-namespace
-{
-
-// Helper: return current UTC timestamp in ISO 8601 with milliseconds
-QString utcNow()
-{
-	return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-}
-
-} // anonymous namespace
-
-
 istd::IChangeableUniquePtr CMessageDbDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -134,7 +122,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 	const QString replyToIdSql = replyToId.isEmpty() ? "NULL" : imtdb::SqlLiteral(QString::fromUtf8(replyToId));
 	const QString escapedMsgId = imtdb::EscapeSql(QString::fromUtf8(msgId));
 
-	const QString nowUtc = utcNow();
+	const QString nowUtc = imtdb::UtcNow();
 
 	QString combinedQuery;
 
@@ -190,7 +178,7 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 		return QByteArray();
 	}
 
-	const QString nowUtc = utcNow();
+	const QString nowUtc = imtdb::UtcNow();
 	QString escapedId = QString::fromUtf8(objectId);
 	escapedId.replace('\'', "''");
 

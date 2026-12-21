@@ -68,7 +68,7 @@ CTenantConnectionDbDelegateComp::NewObjectQuery CTenantConnectionDbDelegateComp:
 	QString tenantBId = imtdb::EscapeSql(QString::fromUtf8(connPtr->GetTenantBId()));
 	int status = static_cast<int>(connPtr->GetStatus());
 	QString createdAt = !connPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(connPtr->GetCreatedAt()) : imtdb::UtcNow();
-	QString updatedAt = authsql::NullableSqlText(connPtr->GetUpdatedAt());
+	QString updatedAt = imtdb::SqlLiteralOrNull(connPtr->GetUpdatedAt());
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"TenantAId\", \"TenantBId\", \"Status\", \"CreatedAt\", \"UpdatedAt\") "
@@ -104,7 +104,7 @@ QByteArray CTenantConnectionDbDelegateComp::CreateUpdateObjectQuery(
 		"WHERE \"Id\"='%4';")
 		.arg(*m_tableNameAttrPtr)
 		.arg(QString::number(static_cast<int>(connPtr->GetStatus())))
-		.arg(authsql::NullableSqlText(connPtr->GetUpdatedAt()))
+		.arg(imtdb::SqlLiteralOrNull(connPtr->GetUpdatedAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 

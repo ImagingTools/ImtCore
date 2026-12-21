@@ -258,6 +258,12 @@ QString SqlLiteral(const QString& value)
 }
 
 
+QString SqlLiteralOrNull(const QString& value)
+{
+	return value.isEmpty() ? NULL_DATA_LITERAL : SqlLiteral(value);
+}
+
+
 QString SqlValueList(const QByteArrayList& values)
 {
 	QStringList literals;

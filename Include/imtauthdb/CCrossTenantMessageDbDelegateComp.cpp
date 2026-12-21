@@ -97,17 +97,17 @@ CCrossTenantMessageDbDelegateComp::NewObjectQuery CCrossTenantMessageDbDelegateC
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(info.sourceTenantId));
 	QString targetTenantId = imtdb::EscapeSql(QString::fromUtf8(info.targetTenantId));
 	QString linkId = imtdb::EscapeSql(QString::fromUtf8(info.linkId));
-	QString contractId = authsql::NullableSqlText(QString::fromUtf8(info.contractId));
-	QString sourceObjectId = authsql::NullableSqlText(QString::fromUtf8(info.sourceObjectId));
-	QString targetObjectId = authsql::NullableSqlText(QString::fromUtf8(info.targetObjectId));
+	QString contractId = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.contractId));
+	QString sourceObjectId = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.sourceObjectId));
+	QString targetObjectId = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.targetObjectId));
 	int messageType = static_cast<int>(info.messageType);
-	QString customType = authsql::NullableSqlText(info.customType);
-	QString payload = authsql::NullableSqlText(QString::fromUtf8(info.payload));
+	QString customType = imtdb::SqlLiteralOrNull(info.customType);
+	QString payload = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.payload));
 	int status = static_cast<int>(info.status);
-	QString errorMessage = authsql::NullableSqlText(info.errorMessage);
+	QString errorMessage = imtdb::SqlLiteralOrNull(info.errorMessage);
 	QString createdAt = !info.createdAt.isEmpty() ? imtdb::EscapeSql(info.createdAt) : imtdb::UtcNow();
 	QString updatedAt = !info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow();
-	QString expiresAt = authsql::NullableSqlText(info.expiresAt);
+	QString expiresAt = imtdb::SqlLiteralOrNull(info.expiresAt);
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"LinkId\", \"ContractId\", \"SourceObjectId\", \"TargetObjectId\", \"MessageType\", \"CustomType\", \"Payload\", \"Status\", \"ErrorMessage\", \"CreatedAt\", \"UpdatedAt\", \"ExpiresAt\") "
@@ -156,11 +156,11 @@ QByteArray CCrossTenantMessageDbDelegateComp::CreateUpdateObjectQuery(
 		"\"ExpiresAt\"=%6 "
 		"WHERE \"Id\"='%7';")
 		.arg(*m_tableNameAttrPtr)
-		.arg(authsql::NullableSqlText(QString::fromUtf8(info.targetObjectId)))
+		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(info.targetObjectId)))
 		.arg(QString::number(static_cast<int>(info.status)))
-		.arg(authsql::NullableSqlText(info.errorMessage))
+		.arg(imtdb::SqlLiteralOrNull(info.errorMessage))
 		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
-		.arg(authsql::NullableSqlText(info.expiresAt))
+		.arg(imtdb::SqlLiteralOrNull(info.expiresAt))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 

@@ -49,11 +49,6 @@ QString DateToSqlOrNull(const QString& isoValue)
 }
 
 
-QString TextToSqlOrNull(const QString& value)
-{
-	return value.isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
 
 } // namespace
 
@@ -372,7 +367,7 @@ QString CTaskDbDelegateComp::CreateTaskValuesQuery(const imtdesk::ITask& task, c
 	assignments << QStringLiteral(R"("Title"='%1')").arg(imtdb::EscapeSql(task.GetTitle()));
 	assignments << QStringLiteral(R"("Description"='%1')").arg(imtdb::EscapeSql(task.GetDescription()));
 	assignments << QStringLiteral(R"("TicketId"=%1)").arg(ticketIdSql);
-	assignments << QStringLiteral(R"("ProjectId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(task.GetProjectId())));
+	assignments << QStringLiteral(R"("ProjectId"=%1)").arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(task.GetProjectId())));
 	assignments << QStringLiteral(R"("AssigneeId"=%1)").arg(assigneeIdSql);
 	assignments << QStringLiteral(R"("CreatorId"=%1)").arg(creatorIdSql);
 	assignments << QStringLiteral(R"("Status"=%1)").arg(int(task.GetStatus()));

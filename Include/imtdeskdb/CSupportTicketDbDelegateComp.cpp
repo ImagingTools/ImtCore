@@ -36,12 +36,6 @@ QString RecordValueToIsoString(const QVariant& value)
 }
 
 
-QString TextToSqlOrNull(const QString& value)
-{
-	return value.isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
 // Invalid input is stored as NULL so a malformed client value cannot break the statement.
 QString DateToSqlOrNull(const QString& isoValue)
 {
@@ -67,9 +61,9 @@ QString CSupportTicketDbDelegateComp::CreateExtendedFieldsUpdateQuery(
 	assignments << QStringLiteral(R"("DueDate"=%1)").arg(DateToSqlOrNull(ticket.GetDueDate()));
 	assignments << QStringLiteral(R"("PlannedEffort"=%1)").arg(qMax(0, ticket.GetPlannedEffort()));
 	assignments << QStringLiteral(R"("SourceKind"=%1)").arg(int(ticket.GetSourceKind()));
-	assignments << QStringLiteral(R"("ConnectorId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetConnectorId())));
-	assignments << QStringLiteral(R"("ProjectId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetProjectId())));
-	assignments << QStringLiteral(R"("InstalledProductId"=%1)").arg(TextToSqlOrNull(QString::fromUtf8(ticket.GetInstalledProductId())));
+	assignments << QStringLiteral(R"("ConnectorId"=%1)").arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(ticket.GetConnectorId())));
+	assignments << QStringLiteral(R"("ProjectId"=%1)").arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(ticket.GetProjectId())));
+	assignments << QStringLiteral(R"("InstalledProductId"=%1)").arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(ticket.GetInstalledProductId())));
 
 	return QStringLiteral(R"(UPDATE "Tickets" SET %1 WHERE "Id"='%2';)")
 			.arg(assignments.join(QStringLiteral(", ")), imtdb::EscapeSql(ticketId));
@@ -154,13 +148,6 @@ void CSupportTicketDbDelegateComp::EnsureExtendedColumns() const
 			SendErrorMessage(0, QStringLiteral("Tickets index could not be created: %1").arg(indexError.text()));
 		}
 	}
-}
-
-
-// User text is appended, not passed to QString::arg(): a following arg() would replace a "%N" typed in it
-static QString QuoteText(const QString& text)
-{
-	return QLatin1Char('\'') + imtdb::EscapeSql(text) + QLatin1Char('\'');
 }
 
 
@@ -460,19 +447,19 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 			reporterId = QString::fromUtf8(gqlContextPtr->GetUserId());
 		}
 	}
-	const QString reporterSql = reporterId.isEmpty() ? QStringLiteral("NULL") : QuoteText(reporterId);
+	const QString reporterSql = imtdb::SqlLiteralOrNull(reporterId);
 	const QString conversationId = QString::fromUtf8(ticketPtr->GetConversationId());
 	const QString messageId = QString::fromUtf8(ticketPtr->GetMessageId());
 	const QString resolvedAt = ticketPtr->GetResolvedAt();
 	const QString closedAt = ticketPtr->GetClosedAt();
 
-	const QString assigneesSql = QuoteText(assigneeIdsStr);
-	const QString convSql = conversationId.isEmpty() ? "NULL" : QuoteText(conversationId);
-	const QString msgSql = messageId.isEmpty() ? "NULL" : QuoteText(messageId);
-	const QString resolvedSql = resolvedAt.isEmpty() ? "NULL" : QuoteText(resolvedAt);
-	const QString closedSql = closedAt.isEmpty() ? "NULL" : QuoteText(closedAt);
+	const QString assigneesSql = imtdb::SqlLiteral(assigneeIdsStr);
+	const QString convSql = imtdb::SqlLiteralOrNull(conversationId);
+	const QString msgSql = imtdb::SqlLiteralOrNull(messageId);
+	const QString resolvedSql = imtdb::SqlLiteralOrNull(resolvedAt);
+	const QString closedSql = imtdb::SqlLiteralOrNull(closedAt);
 
-	const QString lockReasonSql = ticketPtr->GetLockReason().isEmpty() ? QStringLiteral("NULL") : QuoteText(ticketPtr->GetLockReason());
+	const QString lockReasonSql = imtdb::SqlLiteralOrNull(ticketPtr->GetLockReason());
 
 	const QString nowUtc = imtdb::UtcNow();
 
@@ -486,8 +473,8 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 		"\"Locked\", \"LockReason\", "
 		"\"ResolvedAt\", \"ClosedAt\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES('%1', ").arg(imtdb::EscapeSql(QString::fromUtf8(ticketId)))
-		+ QuoteText(title) + QStringLiteral(", ")
-		+ QuoteText(ticketPtr->GetDescription()) + QStringLiteral(", ")
+		+ imtdb::SqlLiteral(title) + QStringLiteral(", ")
+		+ imtdb::SqlLiteral(ticketPtr->GetDescription()) + QStringLiteral(", ")
 		+ QString("%1, %2, %3, %4, %5, ")
 			.arg(ticketPtr->GetTicketType())
 			.arg(ticketPtr->GetStatus())
@@ -552,20 +539,20 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 	const QString messageId = QString::fromUtf8(ticketPtr->GetMessageId());
 	const QString resolvedAt = ticketPtr->GetResolvedAt();
 	const QString closedAt = ticketPtr->GetClosedAt();
-	const QString assigneesSql = QuoteText(assigneeIdsStr);
-	const QString convSql = conversationId.isEmpty() ? "NULL" : QuoteText(conversationId);
-	const QString msgSql = messageId.isEmpty() ? "NULL" : QuoteText(messageId);
-	const QString resolvedSql = resolvedAt.isEmpty() ? "NULL" : QuoteText(resolvedAt);
-	const QString closedSql = closedAt.isEmpty() ? "NULL" : QuoteText(closedAt);
+	const QString assigneesSql = imtdb::SqlLiteral(assigneeIdsStr);
+	const QString convSql = imtdb::SqlLiteralOrNull(conversationId);
+	const QString msgSql = imtdb::SqlLiteralOrNull(messageId);
+	const QString resolvedSql = imtdb::SqlLiteralOrNull(resolvedAt);
+	const QString closedSql = imtdb::SqlLiteralOrNull(closedAt);
 
-	const QString lockReasonSql = ticketPtr->GetLockReason().isEmpty() ? QStringLiteral("NULL") : QuoteText(ticketPtr->GetLockReason());
+	const QString lockReasonSql = imtdb::SqlLiteralOrNull(ticketPtr->GetLockReason());
 
 	const QString nowUtc = imtdb::UtcNow();
 
 	QString combinedQuery;
 
-	combinedQuery += QStringLiteral("UPDATE \"Tickets\" SET \"Title\"=") + QuoteText(ticketPtr->GetTitle())
-		+ QStringLiteral(", \"Description\"=") + QuoteText(ticketPtr->GetDescription())
+	combinedQuery += QStringLiteral("UPDATE \"Tickets\" SET \"Title\"=") + imtdb::SqlLiteral(ticketPtr->GetTitle())
+		+ QStringLiteral(", \"Description\"=") + imtdb::SqlLiteral(ticketPtr->GetDescription())
 		+ QString(
 			", \"TicketType\"=%1, "
 			"\"Status\"=%2, "
@@ -646,7 +633,7 @@ QByteArray CSupportTicketDbDelegateComp::CreateRenameObjectQuery(
 		return QByteArray();
 	}
 
-	return (QStringLiteral(R"(UPDATE "Tickets" SET "Title"=)") + QuoteText(newObjectName)
+	return (QStringLiteral(R"(UPDATE "Tickets" SET "Title"=)") + imtdb::SqlLiteral(newObjectName)
 		+ QStringLiteral(R"(, "UpdatedAt"='%1' WHERE "Id"='%2';)").arg(imtdb::UtcNow(), QString::fromUtf8(objectId)))
 		.toUtf8();
 }
@@ -662,7 +649,7 @@ QByteArray CSupportTicketDbDelegateComp::CreateDescriptionObjectQuery(
 		return QByteArray();
 	}
 
-	return (QStringLiteral(R"(UPDATE "Tickets" SET "Description"=)") + QuoteText(description)
+	return (QStringLiteral(R"(UPDATE "Tickets" SET "Description"=)") + imtdb::SqlLiteral(description)
 		+ QStringLiteral(R"(, "UpdatedAt"='%1' WHERE "Id"='%2';)").arg(imtdb::UtcNow(), QString::fromUtf8(objectId)))
 		.toUtf8();
 }

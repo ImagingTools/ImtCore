@@ -79,14 +79,14 @@ CTenantInvitationDbDelegateComp::NewObjectQuery CTenantInvitationDbDelegateComp:
 	QString userId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetUserId()));
 	QString tenantId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetTenantId()));
 	QString invitedByUserId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetInvitedByUserId()));
-	QString revokedByUserId = authsql::NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId()));
+	QString revokedByUserId = imtdb::SqlLiteralOrNull(QString::fromUtf8(invitationPtr->GetRevokedByUserId()));
 	int status = static_cast<int>(invitationPtr->GetStatus());
 	QString createdAt = !invitationPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(invitationPtr->GetCreatedAt()) : imtdb::UtcNow();
 	QString updatedAt = !invitationPtr->GetUpdatedAt().isEmpty() ? imtdb::EscapeSql(invitationPtr->GetUpdatedAt()) : createdAt;
 	QString expiresAt = imtdb::EscapeSql(invitationPtr->GetExpiresAt());
-	QString acceptedAt = authsql::NullableSqlText(invitationPtr->GetAcceptedAt());
-	QString rejectedAt = authsql::NullableSqlText(invitationPtr->GetRejectedAt());
-	QString revokedAt = authsql::NullableSqlText(invitationPtr->GetRevokedAt());
+	QString acceptedAt = imtdb::SqlLiteralOrNull(invitationPtr->GetAcceptedAt());
+	QString rejectedAt = imtdb::SqlLiteralOrNull(invitationPtr->GetRejectedAt());
+	QString revokedAt = imtdb::SqlLiteralOrNull(invitationPtr->GetRevokedAt());
 	QString lastSentAt = imtdb::EscapeSql(invitationPtr->GetLastSentAt());
 
 	result.query = QString(
@@ -138,10 +138,10 @@ QByteArray CTenantInvitationDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(QString::number(static_cast<int>(invitationPtr->GetStatus())))
 		.arg(imtdb::EscapeSql(invitationPtr->GetUpdatedAt()))
 		.arg(imtdb::EscapeSql(invitationPtr->GetExpiresAt()))
-		.arg(authsql::NullableSqlText(invitationPtr->GetAcceptedAt()))
-		.arg(authsql::NullableSqlText(invitationPtr->GetRejectedAt()))
-		.arg(authsql::NullableSqlText(invitationPtr->GetRevokedAt()))
-		.arg(authsql::NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
+		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetAcceptedAt()))
+		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetRejectedAt()))
+		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetRevokedAt()))
+		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
 		.arg(imtdb::EscapeSql(invitationPtr->GetLastSentAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }

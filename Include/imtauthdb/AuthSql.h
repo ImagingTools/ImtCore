@@ -39,17 +39,6 @@ inline QString RecordDateTimeToString(const QSqlRecord& record, const char* fiel
 }
 
 
-/// A quoted SQL literal, or NULL for an empty text
-inline QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
 inline bool IsUuid(const QByteArray& id)
 {
 	return !QUuid::fromString(QString::fromUtf8(id)).isNull();

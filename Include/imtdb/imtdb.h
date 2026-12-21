@@ -225,6 +225,15 @@ QString SqlLiteral(const QString& value);
 
 
 /**
+ * \brief Returns NULL for an empty value, else the value as SqlLiteral() makes it.
+ *
+ * For optional columns: SqlLiteralOrNull("") is "NULL", SqlLiteralOrNull("b'c") is "'b''c'". Unlike SqlValue(), the
+ * value is escaped with EscapeSql() only.
+ */
+QString SqlLiteralOrNull(const QString& value);
+
+
+/**
  * \brief Returns the values as a comma-separated list of SQL string literals, each made with SqlLiteral().
  *
  * For the right side of an IN clause: SqlValueList({"a", "b'c"}) is "'a','b''c'". Use it for every list of IDs that

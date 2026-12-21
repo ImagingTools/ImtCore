@@ -93,17 +93,17 @@ COrderRequestDbDelegateComp::NewObjectQuery COrderRequestDbDelegateComp::CreateN
 	imtauth::OrderRequestInfo info = orderRequestPtr->GetOrderRequestInfo();
 
 	QString id = imtdb::EscapeSql(QString::fromUtf8(!proposedObjectId.isEmpty() ? proposedObjectId : info.orderRequestId));
-	QString messageId = authsql::NullableSqlText(QString::fromUtf8(info.messageId));
+	QString messageId = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.messageId));
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(info.sourceTenantId));
 	QString targetTenantId = imtdb::EscapeSql(QString::fromUtf8(info.targetTenantId));
 	QString linkId = imtdb::EscapeSql(QString::fromUtf8(info.linkId));
-	QString contractId = authsql::NullableSqlText(QString::fromUtf8(info.contractId));
-	QString sourceOrderId = authsql::NullableSqlText(QString::fromUtf8(info.sourceOrderId));
-	QString articleNumber = authsql::NullableSqlText(info.articleNumber);
+	QString contractId = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.contractId));
+	QString sourceOrderId = imtdb::SqlLiteralOrNull(QString::fromUtf8(info.sourceOrderId));
+	QString articleNumber = imtdb::SqlLiteralOrNull(info.articleNumber);
 	int quantity = info.quantity;
-	QString note = authsql::NullableSqlText(info.note);
+	QString note = imtdb::SqlLiteralOrNull(info.note);
 	int status = static_cast<int>(info.status);
-	QString statusNote = authsql::NullableSqlText(info.statusNote);
+	QString statusNote = imtdb::SqlLiteralOrNull(info.statusNote);
 	QString createdAt = !info.createdAt.isEmpty() ? imtdb::EscapeSql(info.createdAt) : imtdb::UtcNow();
 	QString updatedAt = !info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow();
 
@@ -152,7 +152,7 @@ QByteArray COrderRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"WHERE \"Id\"='%5';")
 		.arg(*m_tableNameAttrPtr)
 		.arg(QString::number(static_cast<int>(info.status)))
-		.arg(authsql::NullableSqlText(info.statusNote))
+		.arg(imtdb::SqlLiteralOrNull(info.statusNote))
 		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }

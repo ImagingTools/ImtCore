@@ -71,12 +71,12 @@ CTenantConnectionRequestDbDelegateComp::NewObjectQuery CTenantConnectionRequestD
 
 	QString id = imtdb::EscapeSql(QString::fromUtf8(!proposedObjectId.isEmpty() ? proposedObjectId : requestPtr->GetRequestId()));
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(requestPtr->GetSourceTenantId()));
-	QString targetTenantId = authsql::NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId()));
-	QString connectionCode = authsql::NullableSqlText(requestPtr->GetConnectionCode());
-	QString message = authsql::NullableSqlText(requestPtr->GetMessage());
+	QString targetTenantId = imtdb::SqlLiteralOrNull(QString::fromUtf8(requestPtr->GetTargetTenantId()));
+	QString connectionCode = imtdb::SqlLiteralOrNull(requestPtr->GetConnectionCode());
+	QString message = imtdb::SqlLiteralOrNull(requestPtr->GetMessage());
 	int status = static_cast<int>(requestPtr->GetStatus());
 	QString createdAt = !requestPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(requestPtr->GetCreatedAt()) : imtdb::UtcNow();
-	QString respondedAt = authsql::NullableSqlText(requestPtr->GetRespondedAt());
+	QString respondedAt = imtdb::SqlLiteralOrNull(requestPtr->GetRespondedAt());
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"ConnectionCode\", \"Message\", \"Status\", \"CreatedAt\", \"RespondedAt\") "
@@ -116,10 +116,10 @@ QByteArray CTenantConnectionRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"\"RespondedAt\"=%5 "
 		"WHERE \"Id\"='%6';")
 		.arg(*m_tableNameAttrPtr)
-		.arg(authsql::NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId())))
+		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(requestPtr->GetTargetTenantId())))
 		.arg(QString::number(static_cast<int>(requestPtr->GetStatus())))
-		.arg(authsql::NullableSqlText(requestPtr->GetMessage()))
-		.arg(authsql::NullableSqlText(requestPtr->GetRespondedAt()))
+		.arg(imtdb::SqlLiteralOrNull(requestPtr->GetMessage()))
+		.arg(imtdb::SqlLiteralOrNull(requestPtr->GetRespondedAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
