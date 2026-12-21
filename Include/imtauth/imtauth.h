@@ -568,7 +568,6 @@ inline QByteArrayList CollectHeldPermissions(
 }
 
 
-
 /**
 	Tell whether the two organizations are linked by an active connection.
 */
