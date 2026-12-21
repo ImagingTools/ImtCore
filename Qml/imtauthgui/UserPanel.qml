@@ -162,6 +162,9 @@ Item {
 		}
 
 		function onTenantMembershipRemoved(tenantId, userId){
+			// Out of the current organization the session goes on without it, and its selection reads them
+			if (tenantId === AuthorizationController.currentTenantId && userId === AuthorizationController.getLoggedUserId())
+				return;
 			userPanel.__loadOrganizations();
 		}
 
@@ -570,11 +573,13 @@ Item {
 		userPanel.switchOrganization(tenantId);
 	}
 
-	// The user left or removed the current organization: they work in the personal space
+	// The user left or removed the current organization: they work in the personal space, whose selection reads the
+	// organizations again. Read now, they would be asked with the token of the closed organization.
 	function __organizationLeft(tenantId){
-		AuthorizationController.notifyOrganizationsChanged();
 		if (tenantId === AuthorizationController.currentTenantId)
-			AuthorizationController.selectTenant("");
+			AuthorizationController.leaveClosedOrganization(tenantId, "");
+		else
+			AuthorizationController.notifyOrganizationsChanged();
 	}
 
 	Component {

@@ -628,6 +628,103 @@ TestCase {
 		compare(requestsOf("DevicesList").length, 1)
 	}
 
+	// Working in an organization that is closed meanwhile (removed, deactivated, left)
+	function enterOrganization(){
+		AuthorizationController.currentTenantId = "org"
+		AuthorizationController.currentTenantName = "Org"
+		GqlTestTransport.queueResponse("GetPermissions", JSON.stringify({"data": {"GetPermissions": {"permissions": "/Personal"}}}))
+	}
+
+	// The server continues the session without the closed organization: the user works on, outside of it
+	function test_refreshWithoutTheClosedOrganization(){
+		enterOrganization()
+		GqlTestTransport.queueStatus("DevicesList", 401)
+		answerRefresh(true, "personal-access", "")
+		let sender = createTemporaryObject(endingSenderComp, testCase)
+
+		sender.send()
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		tryCompare(AuthorizationController, "__tenantSwitchInProgress", false)
+		compare(AuthorizationController.getAccessToken(), "personal-access")
+		compare(AuthorizationController.getPermissions(), ["/Personal"])
+		compare(testCase.loggedOutCount, 0)
+		tryCompare(sender, "statuses", [-1])
+		compare(requestsOf("DevicesList").length, 1, "The work of the closed organization is not repeated outside of it")
+	}
+
+	// Removed or left by the user: the session goes on without it through a refresh, not a selection its token cannot make
+	function test_leavingTheClosedOrganization(){
+		enterOrganization()
+		answerRefresh(true, "personal-access", "")
+
+		AuthorizationController.leaveClosedOrganization("org", "")
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		tryCompare(AuthorizationController, "__tenantSwitchInProgress", false)
+		compare(requestsOf("RefreshToken").length, 1)
+		compare(requestsOf("SelectTenant").length, 0)
+		compare(testCase.loggedOutCount, 0)
+		verify(!AuthorizationController.__tenantRemovalSwitchInProgress)
+	}
+
+	function test_leavingAnotherOrganizationChangesNothing(){
+		enterOrganization()
+
+		AuthorizationController.leaveClosedOrganization("other", "")
+
+		compare(requestsOf("RefreshToken").length, 0)
+		compare(AuthorizationController.currentTenantId, "org")
+	}
+
+	// Refused with the token of the closed organization meanwhile: the request ends, the user is not signed out
+	function test_refusalWhileLeavingDoesNotSignOut(){
+		enterOrganization()
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(true, "personal-access", "")
+		GqlTestTransport.queueStatus("DevicesList", 403)
+		let sender = createTemporaryObject(endingSenderComp, testCase)
+
+		AuthorizationController.leaveClosedOrganization("org", "")
+		sender.send()
+		tryCompare(sender, "statuses", [-1])
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+		compare(testCase.loggedOutCount, 0)
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// A refresh asked before the organization was closed is answered in it: asked again to leave it
+	function test_refreshUnderWayIsAskedAgain(){
+		enterOrganization()
+		GqlTestTransport.queueStatus("DevicesList", 401)
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(true, "org-access", "org")
+		answerRefresh(true, "personal-access", "")
+		let sender = createTemporaryObject(devicesSenderComp, testCase)
+
+		sender.send()
+		tryVerify(function(){ return requestsOf("RefreshToken").length === 1 })
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(AuthorizationController, "currentTenantId", "", 3000)
+		compare(requestsOf("RefreshToken").length, 2)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// A server that cannot continue the session without the organization: signed out, as before
+	function test_serverKeepingTheClosedOrganizationSignsOut(){
+		enterOrganization()
+		answerRefresh(true, "org-access", "org")
+
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(testCase, "loggedOutCount", 1)
+		compare(requestsOf("RefreshToken").length, 1)
+	}
+
 	// A token holding its lifetime: issued now, expiring in lifetimeSecs
 	function lifetimeToken(lifetimeSecs, issuedAgoSecs){
 		let now = Math.floor(Date.now() / 1000) - (issuedAgoSecs ? issuedAgoSecs : 0)
