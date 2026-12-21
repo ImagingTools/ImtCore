@@ -8,7 +8,7 @@
 #include <QtCore/QPair>
 
 // ImtCore includes
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
@@ -20,10 +20,10 @@ namespace imtauthdb
 	A subclass gives the object, its columns and the statements of the tables that depend on it, written in the same query.
 	The texts are encoded for the split of the query at ';'.
 */
-class CSerializedObjectDbDelegateCompBase: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CSerializedObjectDbDelegateCompBase: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CSerializedObjectDbDelegateCompBase)
 	I_END_COMPONENT
@@ -81,8 +81,6 @@ protected:
 
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual bool SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	QString CreateDataLiteral(const istd::IChangeable& object) const;

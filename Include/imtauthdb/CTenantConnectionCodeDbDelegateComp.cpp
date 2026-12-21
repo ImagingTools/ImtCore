@@ -8,7 +8,6 @@
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -101,28 +100,6 @@ QByteArray CTenantConnectionCodeDbDelegateComp::CreateUpdateObjectQuery(
 	.arg(imtdb::EscapeSql(codePtr->GetConnectionCode()))
 	.arg(codePtr->GetAllowConnectionsByCode() ? "TRUE" : "FALSE")
 	.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
-}
-
-
-bool CTenantConnectionCodeDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (record.contains("CreatedAt")){
-		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value("CreatedAt").toDateTime());
-	}
-	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantConnectionCodeDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantConnectionCodeDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

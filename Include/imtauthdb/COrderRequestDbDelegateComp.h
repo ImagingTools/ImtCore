@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/IOrderRequestData.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class COrderRequestDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class COrderRequestDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(COrderRequestDbDelegateComp)
 		I_ASSIGN(m_orderRequestFactCompPtr, "OrderRequestFactory", "Factory used for creation of order request instances", true, "OrderRequestFactory");
@@ -36,13 +36,6 @@ public:
 				const istd::IChangeable& object,
 				const imtbase::IOperationContext* operationContextPtr,
 				bool useExternDelegate = true) const override;
-	virtual bool SetCollectionItemMetaInfoFromRecord(
-				const QSqlRecord& record,
-				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::IOrderRequestData, m_orderRequestFactCompPtr);

@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantConnectionCodeInfo.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantConnectionCodeDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CTenantConnectionCodeDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantConnectionCodeDbDelegateComp)
 		I_ASSIGN(m_codeFactCompPtr, "CodeFactory", "Factory used for creation of connection code instances", true, "CodeFactory");
@@ -36,13 +36,6 @@ public:
 				const istd::IChangeable& object,
 				const imtbase::IOperationContext* operationContextPtr,
 				bool useExternDelegate = true) const override;
-	virtual bool SetCollectionItemMetaInfoFromRecord(
-				const QSqlRecord& record,
-				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::ITenantConnectionCodeInfo, m_codeFactCompPtr);

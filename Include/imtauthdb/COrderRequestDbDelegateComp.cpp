@@ -9,7 +9,6 @@
 #include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -155,28 +154,6 @@ QByteArray COrderRequestDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(imtdb::SqlLiteralOrNull(info.statusNote))
 		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
-}
-
-
-bool COrderRequestDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (record.contains("CreatedAt")){
-		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value("CreatedAt").toDateTime());
-	}
-	return true;
-}
-
-
-idoc::MetaInfoPtr COrderRequestDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool COrderRequestDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

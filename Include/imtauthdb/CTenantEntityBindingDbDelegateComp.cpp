@@ -12,7 +12,6 @@
 #include <imtdb/imtdb.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <iprm/TParamsPtr.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -164,19 +163,6 @@ void CTenantEntityBindingDbDelegateComp::OnComponentCreated()
 				!imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, QStringLiteral(R"("%1")").arg(tableName), QStringLiteral("TenantType"), QStringLiteral("INTEGER"), QStringLiteral("0"))){
 		SendErrorMessage(0, QStringLiteral("The column 'TenantType' could not be added to the table '%1'").arg(tableName));
 	}
-}
-
-
-idoc::MetaInfoPtr CTenantEntityBindingDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantEntityBindingDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

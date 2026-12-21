@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantEntityBinding.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantEntityBindingDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CTenantEntityBindingDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantEntityBindingDbDelegateComp)
 		I_ASSIGN(m_bindingFactCompPtr, "BindingFactory", "Factory used for creation of tenant entity binding instances", true, "BindingFactory");
@@ -41,10 +41,6 @@ public:
 	virtual bool SetCollectionItemMetaInfoFromRecord(
 				const QSqlRecord& record,
 				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::ITenantEntityBinding, m_bindingFactCompPtr);

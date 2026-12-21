@@ -10,7 +10,6 @@
 #include <imtauth/ITenantMembership.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -162,19 +161,6 @@ bool CTenantMembershipDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 	}
 
 	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantMembershipDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantMembershipDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

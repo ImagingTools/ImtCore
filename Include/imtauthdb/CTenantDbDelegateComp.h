@@ -3,17 +3,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantInfo.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CTenantDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantDbDelegateComp)
 		I_ASSIGN(m_tenantFactCompPtr, "TenantFactory", "Factory used for creation of new tenant instances", true, "TenantFactory");
@@ -79,8 +79,6 @@ public:
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual QString GetCreationTimeColumn() const override;
 	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 	virtual bool CreateObjectIdFilterQuery(

@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ITenantInvitation.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CTenantInvitationDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CTenantInvitationDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantInvitationDbDelegateComp)
 		I_ASSIGN(m_invitationFactCompPtr, "InvitationFactory", "Factory used for creation of tenant invitation instances", true, "InvitationFactory");
@@ -39,10 +39,6 @@ public:
 	virtual bool SetCollectionItemMetaInfoFromRecord(
 				const QSqlRecord& record,
 				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::ITenantInvitation, m_invitationFactCompPtr);

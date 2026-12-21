@@ -4,17 +4,17 @@
 
 // ImtCore includes
 #include <imtauth/ICrossTenantMessageData.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CCrossTenantMessageDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CCrossTenantMessageDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CCrossTenantMessageDbDelegateComp)
 		I_ASSIGN(m_messageFactCompPtr, "MessageFactory", "Factory used for creation of cross-tenant message instances", true, "MessageFactory");
@@ -36,13 +36,6 @@ public:
 				const istd::IChangeable& object,
 				const imtbase::IOperationContext* operationContextPtr,
 				bool useExternDelegate = true) const override;
-	virtual bool SetCollectionItemMetaInfoFromRecord(
-				const QSqlRecord& record,
-				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::ICrossTenantMessageData, m_messageFactCompPtr);

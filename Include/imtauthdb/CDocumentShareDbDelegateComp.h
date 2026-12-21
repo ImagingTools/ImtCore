@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtauth/IDocumentShareInfo.h>
-#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
+#include <imtauthdb/CPlainTableDbDelegateCompBase.h>
 
 
 namespace imtauthdb
@@ -15,10 +15,10 @@ namespace imtauthdb
 	SQL delegate of the DocumentShares table.
 	The table lives next to the shared documents, the document delegates read it to select shared documents.
 */
-class CDocumentShareDbDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
+class CDocumentShareDbDelegateComp: public CPlainTableDbDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseObjectDelegateCompBase BaseClass;
+	typedef CPlainTableDbDelegateCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CDocumentShareDbDelegateComp)
 		I_ASSIGN(m_shareFactCompPtr, "ShareFactory", "Factory used for creation of document share instances", true, "ShareFactory");
@@ -53,8 +53,6 @@ public:
 				idoc::IDocumentMetaInfo& metaInfo) const override;
 
 protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 	/**
 		The shares a list shows: "ShareListTenantId" with "ShareListDirection" = "Incoming" the shares the tenant received,

@@ -9,7 +9,6 @@
 #include <imtauthdb/AuthSql.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -162,28 +161,6 @@ QByteArray CCrossTenantMessageDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
 		.arg(imtdb::SqlLiteralOrNull(info.expiresAt))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
-}
-
-
-bool CCrossTenantMessageDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (record.contains("CreatedAt")){
-		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value("CreatedAt").toDateTime());
-	}
-	return true;
-}
-
-
-idoc::MetaInfoPtr CCrossTenantMessageDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CCrossTenantMessageDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

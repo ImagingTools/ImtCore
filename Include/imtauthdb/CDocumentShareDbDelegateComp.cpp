@@ -8,7 +8,6 @@
 #include <QtSql/QSqlRecord>
 
 // ACF includes
-#include <idoc/CStandardDocumentMetaInfo.h>
 #include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
@@ -221,18 +220,6 @@ bool CDocumentShareDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 
 
 // protected methods
-
-idoc::MetaInfoPtr CDocumentShareDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-}
-
-
-bool CDocumentShareDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
-}
-
 
 bool CDocumentShareDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
