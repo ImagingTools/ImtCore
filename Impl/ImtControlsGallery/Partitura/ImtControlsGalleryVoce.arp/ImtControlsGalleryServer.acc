@@ -49,6 +49,9 @@
                     <AttributeInfo Id="ContactInfoCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="Repositories/ContactsCollection"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ContactInfoPublication" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="Repositories/ContactPublication"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DatabaseConnectionChecker" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="DatabaseEngine/PgSqlDatabaseEngine"/>
                     </AttributeInfo>
@@ -582,6 +585,7 @@
                 <ExportedInterfaces/>
                 <ExportedComponents>
                     <Component ExportedId="ContactDatabaseDelegate" ComponentId="ContactInfoSqlRepository/ContactDatabaseDelegate"/>
+                    <Component ExportedId="ContactPublication" ComponentId="ContactInfoSqlRepository/ContactPublication"/>
                     <Component ExportedId="ContactsCollection" ComponentId="ContactInfoSqlRepository/ContactsCollection"/>
                 </ExportedComponents>
             </Data>

@@ -18,6 +18,7 @@
         <Element ComponentName="ContactInfoEditro" X="1050" Y="325" Note=""/>
         <Element ComponentName="Demultiplexer" X="575" Y="125" Note=""/>
         <Element ComponentName="EmailEditor" X="1050" Y="425" Note=""/>
+        <Element ComponentName="Publish" X="50" Y="625" Note=""/>
         <Element ComponentName="Revision" X="225" Y="500" Note=""/>
         <Element ComponentName="StandardCollectionCommands" X="50" Y="250" Note=""/>
         <Element ComponentName="StandardDocumentCommands" X="775" Y="325" Note=""/>

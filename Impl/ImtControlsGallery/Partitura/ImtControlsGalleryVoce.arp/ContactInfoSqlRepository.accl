@@ -11,6 +11,7 @@
         <Element ComponentName="ContactDatabaseDelegate" X="575" Y="300" Note=""/>
         <Element ComponentName="ContactInfo" X="975" Y="300" Note=""/>
         <Element ComponentName="ContactInfoMetaInfoCreator" X="975" Y="550" Note=""/>
+        <Element ComponentName="ContactPublication" X="575" Y="675" Note=""/>
         <Element ComponentName="ContactInfoMetaInfoDelegate" X="300" Y="450" Note=""/>
         <Element ComponentName="ContactsCollection" X="575" Y="550" Note=""/>
         <Element ComponentName="PostgresXPathExtractor" X="225" Y="300" Note=""/>

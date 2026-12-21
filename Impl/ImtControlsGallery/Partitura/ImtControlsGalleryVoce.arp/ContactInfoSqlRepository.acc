@@ -91,6 +91,21 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
+        <Element Id="ContactPublication" PackageId="ImtAuthDbPck" ComponentId="DocumentPublication">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Collection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ContactsCollection"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ObjectDelegate" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ContactDatabaseDelegate"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ContactsCollection" PackageId="ImtDatabasePck" ComponentId="SqlDatabaseCollection">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -141,6 +156,7 @@
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
         <Interface InterfaceId="imod::IModel" ComponentId="ContactsCollection"/>
+        <Interface InterfaceId="imtauth::IDocumentPublication" ComponentId="ContactPublication"/>
         <Interface InterfaceId="imtbase::ICollectionInfo" ComponentId="ContactsCollection"/>
         <Interface InterfaceId="imtbase::IObjectCollection" ComponentId="ContactsCollection"/>
         <Interface InterfaceId="imtbase::IObjectCollectionInfo" ComponentId="ContactsCollection"/>
@@ -152,6 +168,7 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="ContactDatabaseDelegate" ComponentId="ContactDatabaseDelegate"/>
+        <Component ExportedId="ContactPublication" ComponentId="ContactPublication"/>
         <Component ExportedId="ContactsCollection" ComponentId="ContactsCollection"/>
     </ExportedComponents>
 </Acf>
