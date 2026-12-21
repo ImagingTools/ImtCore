@@ -38,7 +38,8 @@ public:
 	typedef QMap<QByteArray, DocumentOwner> DocumentOwners;
 
 	/**
-		Get the space of each document. A document bound to no space, or to more than one, is not in the result.
+		Get the space of each document. A document bound to no space, to more than one, or to a kind of space
+		that is not known, is not in the result.
 		\return False if the spaces could not be read.
 	*/
 	virtual bool GetDocumentOwners(const QByteArrayList& documentIds, DocumentOwners& owners) const = 0;

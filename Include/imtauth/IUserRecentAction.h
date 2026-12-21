@@ -102,11 +102,12 @@ public:
 	// Opaque key for the authenticated product and exact data space. Empty means unknown.
 	static QByteArray MakeScope(const QByteArray& productId, imtbase::TenantType type, const QByteArray& id)
 	{
-		if (id.isEmpty()){
+		QString typeName;
+		if (id.isEmpty() || !imtbase::TenantTypeToString(type, typeName)){
 			return {};
 		}
 
-		return productId.toBase64() + ':' + imtbase::TenantTypeToString(type).toUtf8() + ':' + id.toBase64();
+		return productId.toBase64() + ':' + typeName.toUtf8() + ':' + id.toBase64();
 	}
 
 	struct UserInfo

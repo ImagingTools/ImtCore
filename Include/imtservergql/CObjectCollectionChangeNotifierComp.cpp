@@ -214,9 +214,12 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 				return imtgql::GetDataTenantId(*contextPtr, targetType) == sourceId && targetType == sourceType;
 			});
 
-			dataObject.insert(QStringLiteral("dataSpace"), QJsonObject{
-				{QStringLiteral("id"), QString::fromUtf8(sourceId)},
-				{QStringLiteral("type"), imtbase::TenantTypeToString(sourceType)}});
+			QString sourceTypeName;
+			if (imtbase::TenantTypeToString(sourceType, sourceTypeName)){
+				dataObject.insert(QStringLiteral("dataSpace"), QJsonObject{
+					{QStringLiteral("id"), QString::fromUtf8(sourceId)},
+					{QStringLiteral("type"), sourceTypeName}});
+			}
 		}
 
 		// Keep backend cache invalidation even if a background write has no source

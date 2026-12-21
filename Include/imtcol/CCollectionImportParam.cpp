@@ -181,8 +181,7 @@ bool CCollectionImportParam::Serialize(iser::IArchive& archive)
 
 		// Documents are not imported into the space of the system documents: the superuser transfers them there
 		if (!archive.IsStoring()){
-			m_tenantType = imtbase::TenantTypeFromInt(tenantType);
-			retVal = retVal && (m_tenantType != imtbase::TT_SYSTEM);
+			retVal = retVal && imtbase::TenantTypeFromInt(tenantType, m_tenantType) && (m_tenantType != imtbase::TT_SYSTEM);
 		}
 	}
 	else if (!archive.IsStoring()){

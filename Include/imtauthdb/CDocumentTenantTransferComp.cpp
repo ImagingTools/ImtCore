@@ -50,7 +50,7 @@ bool CDocumentTenantTransferComp::GetDocumentOwners(const QByteArrayList& docume
 		return false;
 	}
 
-	// A document of more than one space cannot be told where it is
+	// A document of more than one space, or of a kind of space this version does not know, cannot be told where it is
 	QSet<QByteArray> ambiguousIds;
 	while (sqlQuery.next()){
 		const QSqlRecord record = sqlQuery.record();
@@ -66,9 +66,14 @@ bool CDocumentTenantTransferComp::GetDocumentOwners(const QByteArrayList& docume
 			continue;
 		}
 
+		// A binding to a kind of space this version does not know tells no space
 		DocumentOwner owner;
 		owner.tenantId = tenantId;
-		owner.tenantType = imtbase::TenantTypeFromInt(record.value(QStringLiteral("TenantType")).toInt());
+		if (!imtbase::TenantTypeFromInt(record.value(QStringLiteral("TenantType")).toInt(), owner.tenantType)){
+			ambiguousIds.insert(documentId);
+
+			continue;
+		}
 		owner.createdByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("CreatedByUserId")));
 		owners.insert(documentId, owner);
 	}

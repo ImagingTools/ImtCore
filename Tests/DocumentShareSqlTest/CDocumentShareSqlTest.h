@@ -52,6 +52,7 @@ private slots:
 	void testShareList_SearchesTheDocumentAndTheOtherOrganization();
 	void testShareList_GivesNothingOfAllOrganizations();
 	void testTransfer_ReadsTheSpaceOfTheSystemDocuments();
+	void testTransfer_UnknownKindOfSpaceTellsNoSpace();
 	void testSystemDocuments_EverySpaceListsThem();
 	void testSystemDocuments_OnlyTheSuperuserChangesThem();
 	void testSystemDocuments_TheRemovedOnesAreSeenByTheSuperuserOnly();

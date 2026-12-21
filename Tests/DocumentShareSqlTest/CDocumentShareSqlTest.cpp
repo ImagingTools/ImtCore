@@ -1675,6 +1675,20 @@ void CDocumentShareSqlTest::testTransfer_ReadsTheSpaceOfTheSystemDocuments()
 	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_USER);
 }
 
+
+// A binding to a kind of space this version does not know tells no space: the document is not read as an organization's
+void CDocumentShareSqlTest::testTransfer_UnknownKindOfSpaceTellsNoSpace()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}, {}));
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantEntityBindings" SET "TenantType" = 7 WHERE "EntityType" = 'Devices' AND "EntityId" = 'device-2')")));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-1", "device-2"}, owners));
+
+	QCOMPARE(owners.value("device-1").tenantType, imtbase::TT_ORGANIZATION);
+	QVERIFY(!owners.contains("device-2"));
+}
+
 // Every space lists the system documents with its own ones; the lists of the own and of the shared documents do not
 void CDocumentShareSqlTest::testSystemDocuments_EverySpaceListsThem()
 {

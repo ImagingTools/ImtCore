@@ -33,38 +33,54 @@ inline constexpr QByteArrayView s_systemTenantId("#System");
 
 
 /**
-	Kind of tenant of its stored value, as in the column "TenantType" of the tenant bindings; an unknown value is an organization.
+	Kind of tenant of its stored value, as in the column "TenantType" of the tenant bindings.
+	\return False for an unknown value; \a tenantType is then left as it is.
 */
-inline TenantType TenantTypeFromInt(int value)
+inline bool TenantTypeFromInt(int value, TenantType& tenantType)
 {
 	switch (value){
+	case TT_ORGANIZATION:
+		tenantType = TT_ORGANIZATION;
+
+		return true;
 	case TT_USER:
-		return TT_USER;
+		tenantType = TT_USER;
+
+		return true;
 	case TT_SYSTEM:
-		return TT_SYSTEM;
+		tenantType = TT_SYSTEM;
+
+		return true;
 	default:
 		break;
 	}
 
-	return TT_ORGANIZATION;
+	return false;
 }
 
 
 /**
 	Name of the kind of tenant in the GraphQL schemas: "Organization", "User" or "System".
+	\return False for an unknown kind; \a name is then left as it is.
 */
-inline QString TenantTypeToString(TenantType tenantType)
+inline bool TenantTypeToString(TenantType tenantType, QString& name)
 {
 	switch (tenantType){
-	case TT_USER:
-		return QStringLiteral("User");
-	case TT_SYSTEM:
-		return QStringLiteral("System");
 	case TT_ORGANIZATION:
-		break;
+		name = QStringLiteral("Organization");
+
+		return true;
+	case TT_USER:
+		name = QStringLiteral("User");
+
+		return true;
+	case TT_SYSTEM:
+		name = QStringLiteral("System");
+
+		return true;
 	}
 
-	return QStringLiteral("Organization");
+	return false;
 }
 
 
