@@ -131,7 +131,8 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 	}
 
 	const QByteArray replyToId = msgPtr->GetReplyToId();
-	const QString replyToIdSql = replyToId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(replyToId);
+	const QString replyToIdSql = replyToId.isEmpty() ? "NULL" : imtdb::SqlLiteral(QString::fromUtf8(replyToId));
+	const QString escapedMsgId = imtdb::EscapeSql(QString::fromUtf8(msgId));
 
 	const QString nowUtc = utcNow();
 
@@ -143,9 +144,9 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 		"INSERT INTO \"Messages\" "
 		"(\"Id\", \"ConversationId\", \"SenderId\", \"Content\", \"Status\", \"ReplyToId\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES('%1', '%2', '%3', '")
-		.arg(msgId)
-		.arg(msgPtr->GetConversationId())
-		.arg(msgPtr->GetSenderId())
+		.arg(escapedMsgId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetConversationId())))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetSenderId())))
 		+ imtdb::SqlEncode(msgPtr->GetContent())
 		+ QString("', %1, %2, '%3', '%4');")
 		.arg(msgPtr->GetStatus())
@@ -165,7 +166,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 			"\nINSERT INTO \"MessageAttachments\" "
 			"(\"MessageId\", \"AttachmentId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(msgId)
+			.arg(escapedMsgId)
 			.arg(escapedAttachId)
 			.arg(nowUtc);
 	}
@@ -240,16 +241,10 @@ QByteArray CMessageDbDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		idsStr += QStringLiteral("'%1'").arg(objectIds[i]);
-	}
-
 	// Delete junction records first, then the messages
 	return QStringLiteral("DELETE FROM \"MessageAttachments\" WHERE \"MessageId\" IN (%1);\n"
 		"DELETE FROM \"Messages\" WHERE \"Id\" IN (%1);")
-		.arg(idsStr)
+		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
 }
 

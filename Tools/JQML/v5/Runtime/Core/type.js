@@ -12,6 +12,7 @@ class TypeInfo {
         this.handlers = base ? base.handlers.slice() : []
         this.signalArgs = base ? base.signalArgs.slice() : []
         this.initial = base ? base.initial.slice() : []
+        this.initialFactories = base ? base.initialFactories.slice() : []
         this.groups = base ? base.groups.slice() : []   // ids of the grouped properties
         this.varIds = base ? base.varIds.slice() : []   // ids of the guarded properties (QtObject guards)
     }
@@ -33,6 +34,53 @@ function ownerOf(fn, thisObject){
     return thisObject && thisObject.$f !== undefined ? thisObject : null
 }
 
+// A method of a type of the runtime read from its object as a value (let f = timer.start): bound to the object as a
+// QObjectMethod is (QV4::QObjectMethod keeps the object and the method). The bound function is made once for the object
+// and the method, so it is the same value each time (Qt.callLater takes the calls of it as one); its object is the
+// receiver of a connection to it and the guard of Qt.callLater. A function that is a value of a property, a QML method
+// (bound already) or a signal (its facade) is returned as it is
+function isObjectMethod(obj, key, fn){
+    if(!obj || typeof obj !== 'object' || obj.$f === undefined || typeof key !== 'string') return false
+    if(fn.$receiver || fn.$scopeObject || Object.prototype.hasOwnProperty.call(obj, key)) return false
+    let Class = obj.constructor
+    if(Class.$type && Class.$type.propByName.has(key)) return false
+    return !(Class.$qmlAliases && Class.$qmlAliases.includes(key))
+}
+
+function methodValue(obj, key){
+    let value = obj[key]
+    if(typeof value !== 'function' || !isObjectMethod(obj, key, value)) return value
+    let methods = obj.$methods
+    if(!methods) methods = obj.$methods = new Map()
+    let bound = methods.get(value)
+    if(!bound){
+        bound = value.bind(obj)
+        bound.$receiver = obj
+        methods.set(value, bound)
+    }
+    return bound
+}
+
+// the names of the methods of the types of the runtime (their prototypes), for the compiler: a member read with one of
+// these names, not called, becomes JQ.methodValue(obj, name)
+function methodNames(types){
+    let names = new Set()
+    let seen = new Set()
+    for(let key of Object.keys(types)){
+        let Class = types[key]
+        if(typeof Class !== 'function') continue
+        for(let proto = Class.prototype; proto && proto !== Object.prototype && !seen.has(proto); proto = Object.getPrototypeOf(proto)){
+            seen.add(proto)
+            for(let name of Object.getOwnPropertyNames(proto)){
+                if(name === 'constructor' || name[0] === '$' || name[0] === '_') continue
+                let descriptor = Object.getOwnPropertyDescriptor(proto, name)
+                if(typeof descriptor.value === 'function') names.add(name)
+            }
+        }
+    }
+    return names
+}
+
 // spec.props: { name: kindName | { kind, initial, effect, get, set, group } }
 // spec.signals: [names]; spec.handlers: { signalName: (obj, a, b) => {} } — chained after the base handler
 // obj.done(1, 'x') emits, obj.done.connect(fn) / disconnect(fn) subscribe; the callable is made on first use
@@ -40,8 +88,13 @@ function defineSignalAccessor(Class, name, id){
     if(Object.getOwnPropertyDescriptor(Class.prototype, name)) return
     Object.defineProperty(Class.prototype, name, {
         get(){
-            let facades = this.$facades || (this.$facades = new Map())
-            let facade = facades.get(id)
+            // Keep a single exported signal inline until a second one is used.
+            let facades = this.$facades
+            let facade
+            if(typeof facades === 'function'){
+                if(facades.$signal === id) return facades
+                this.$facades = facades = new Map([[facades.$signal, facades]])
+            } else if(facades) facade = facades.get(id)
             if(!facade){
                 let obj = this
                 facade = function(...args){ engine.emitArgs(obj, id, args) }
@@ -52,11 +105,15 @@ function defineSignalAccessor(Class, name, id){
                     return engine.connect(obj, id, fn, receiver, undefined, ownerOf(fn, receiver))
                 }
                 facade.disconnect = (receiver, fn) => {
-                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver, null, ownerOf(receiver, null))
+                    if(typeof receiver === 'function') return engine.disconnect(obj, id, receiver)
                     fn = typeof fn === 'string' ? receiver[fn] : fn
-                    return engine.disconnect(obj, id, fn, receiver, ownerOf(fn, receiver))
+                    return engine.disconnect(obj, id, fn, receiver)
                 }
-                facades.set(id, facade)
+                if(facades) facades.set(id, facade)
+                else {
+                    facade.$signal = id
+                    this.$facades = facade
+                }
             }
             return facade
         },
@@ -103,6 +160,11 @@ function listOf(owner, array, signal){
             if(!inMethod) changed()
             return true
         },
+        deleteProperty(target, key){
+            // QQmlListProperty does not expose array slots as deletable properties.
+            if(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key)) return true
+            return Reflect.deleteProperty(target, key)
+        },
     })
     listViews.set(array, view)
     return view
@@ -139,6 +201,7 @@ function defineType(Class, spec = {}){
         type.props.push(prop)
         type.propByName.set(name, prop)
         type.initial.push(isGroup ? null : ('initial' in def ? def.initial : kind.initial))
+        if(kind && kind.create) type.initialFactories.push([id, kind.create])
         if(isGroup) type.groups.push(id)
         if(prop.guarded) type.varIds.push(id)
 
@@ -154,7 +217,37 @@ function defineType(Class, spec = {}){
             })
         } else {
             Object.defineProperty(Class.prototype, name, {
-                get: def.get || (def.kind === 'list' ? function(){
+                get: def.get || (['point', 'size', 'rect'].includes(def.kind) ? function(){
+                    if(this.$pending) engine.flushPending(this, id)
+                    engine.track(this, signal)
+                    if(!this.$geometryViews) this.$geometryViews = new Map()
+                    if(!this.$geometryViews.has(id)){
+                        let owner = this
+                        let fields = def.kind === 'point' ? ['x', 'y'] : def.kind === 'size' ? ['width', 'height'] : ['x', 'y', 'width', 'height']
+                        this.$geometryViews.set(id, new Proxy({}, {
+                            get(target, key){
+                                let value = owner.$v[id]
+                                let result = value && value[key]
+                                return typeof result === 'function' ? result.bind(value) : result
+                            },
+                            set(target, key, value){
+                                if(!fields.includes(key)) return false
+                                let current = owner.$v[id]
+                                let copy = Object.assign(Object.create(Object.getPrototypeOf(current)), current)
+                                copy[key] = Number(value)
+                                owner.$assign(id, copy)
+                                return true
+                            },
+                            has(target, key){ return key in (owner.$v[id] || {}) },
+                            ownKeys(){ return Reflect.ownKeys(owner.$v[id] || {}) },
+                            getOwnPropertyDescriptor(target, key){
+                                let value = owner.$v[id]
+                                if(value && Object.prototype.hasOwnProperty.call(value, key)) return { configurable: true, enumerable: true, value: value[key], writable: true }
+                            },
+                        }))
+                    }
+                    return this.$geometryViews.get(id)
+                } : def.kind === 'list' ? function(){
                     if(this.$pending) engine.flushPending(this, id)
                     engine.track(this, signal)
                     // each object its own empty list
@@ -274,4 +367,4 @@ function contextType(owner, target){
     return (owner.$ctxType && owner.$ctxRoot === target ? owner.$ctxType : target.constructor).$type
 }
 
-module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType }
+module.exports = { defineType, TypeInfo, isDefined, makeReadonly, scopedView, contextType, isObjectMethod, methodValue, methodNames }

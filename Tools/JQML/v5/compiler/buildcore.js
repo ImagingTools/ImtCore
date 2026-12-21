@@ -7,8 +7,8 @@ const path = require('path')
 const uglify = require('uglify-js')
 const { sourcesBundle } = require('./runtimeBundle')
 
-function buildCore(){
-    let result = uglify.minify(sourcesBundle(), { compress: { passes: 2 }, mangle: true })
+function buildCore(source = sourcesBundle()){
+    let result = uglify.minify(source, { compress: { passes: 2 }, mangle: true })
     if(result.error) throw result.error
     return result.code + '\n'
 }

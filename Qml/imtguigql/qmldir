@@ -26,6 +26,8 @@ TableViewParamController 1.0 TableViewParamController.qml
 GqlRequestSender 1.0 GqlRequestSender.qml
 WebSocketConnectionChecker 1.0 WebSocketConnectionChecker.qml
 GqlSdlRequestSender 1.0 GqlSdlRequestSender.qml
+GqlImageTileLoader 1.0 GqlImageTileLoader.qml
+GqlCalibrationService 1.0 GqlCalibrationService.qml
 GqlBasedPasswordPolicyProvider 1.0 GqlBasedPasswordPolicyProvider.qml
 GqlBasedPermissionsProvider 1.0 GqlBasedPermissionsProvider.qml
 GqlBasedServerInstanceApiClient 1.0 GqlBasedServerInstanceApiClient.qml
@@ -33,6 +35,8 @@ GqlBasedServerSettingsController 1.0 GqlBasedServerSettingsController.qml
 ServerInstanceCollectionView 1.0 ServerInstanceCollectionView.qml
 GqlBasedMfaApiClient 1.0 GqlBasedMfaApiClient.qml
 GqlBasedContractsApiClient 1.0 GqlBasedContractsApiClient.qml
+GqlBasedUserConnectionsApiClient 1.0 GqlBasedUserConnectionsApiClient.qml
+GqlBasedContractProposalsApiClient 1.0 GqlBasedContractProposalsApiClient.qml
 GqlBasedDirectoryDataProvider 1.0 GqlBasedDirectoryDataProvider.qml
 ConnectedProductCollectionView 1.0 ConnectedProductCollectionView.qml
 ConnectedProductDocumentController 1.0 ConnectedProductDocumentController.qml

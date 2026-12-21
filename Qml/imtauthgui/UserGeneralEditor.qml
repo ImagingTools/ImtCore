@@ -44,8 +44,8 @@ Column {
 
 	property bool updatingGui: false;
 
-	// Validation messages appear only once a field is edited or revealValidationErrors() is called (sign-up form).
-	property bool deferValidationErrors: false;
+	// Validation messages appear only once a field is edited or revealValidationErrors() is called (on a save).
+	property bool deferValidationErrors: true;
 
 	function revealValidationErrors(){
 		usernameInput_.revealError();
@@ -91,7 +91,7 @@ Column {
 
 		let violatedRules = container.passwordPolicy ? container.passwordPolicy.validate(usernameInput_.text, passwordInput_.text) : [];
 
-		return violatedRules.length === 0;
+		return (!container.passwordPolicy || container.passwordPolicy.loaded) && violatedRules.length === 0;
 	}
 
 	function updateModel(){
@@ -238,6 +238,16 @@ Column {
 
 		property string policyErrorText: "";
 
+		Connections {
+			target: container.passwordPolicy;
+
+			function onPolicyReceived(){
+				if (passwordInput_.visible && container.userData && passwordInput_.text !== ""){
+					passwordGroup.checkPassword();
+				}
+			}
+		}
+
 		Component.onCompleted: {
 			if (container.passwordPolicy){
 				container.passwordPolicy.load();
@@ -286,8 +296,9 @@ Column {
 		}
 
 		function checkPassword(){
+			// No password yet: told after an edit of the confirmation or a save
 			if (passwordInput_.text === ""){
-				confirmPassword.bottomComp = emptyPasswordErrorComp;
+				confirmPassword.bottomComp = container.deferValidationErrors && !confirmPassword.errorRevealed ? emptyComp : emptyPasswordErrorComp;
 				return;
 			}
 
@@ -327,7 +338,14 @@ Column {
 			name: qsTr("Password");
 			isRequired: true;
 			placeHolderText: qsTr("Enter the password");
-			description: container.passwordPolicy ? container.passwordPolicy.requirementsText(false) : "";
+			bottomComp: Component {
+				PasswordRequirementsView {
+					width: parent.width;
+					policy: container.passwordPolicy;
+					login: usernameInput_.text;
+					password: passwordInput_.text;
+				}
+			}
 			echoMode: TextInput.Password;
 			readOnly: container.readOnly;
 			visible: passwordGroup.visible;
@@ -364,7 +382,8 @@ Column {
 				Button {
 					width: Style.buttonWidthXXL;
 					height: Style.controlHeightM;
-					text: qsTr("Change");
+					objectName: "ChangePasswordCommand";
+					text: AuthorizationController.loggedUserIsSuperuser() ? qsTr("Reset password") : qsTr("Change password");
 					onClicked: {
 						ModalDialogManager.openDialog(changePasswordComp, {});
 					}
@@ -374,7 +393,7 @@ Column {
 			Component {
 				id: changePasswordComp;
 				ChangePasswordDialog {
-					title: qsTr("Change Password");
+					title: currentPasswordInputVisible ? qsTr("Change Password") : qsTr("Reset Password");
 					currentPasswordInputVisible: !AuthorizationController.loggedUserIsSuperuser();
 					login: container.userData ? container.userData.m_username : "";
 					policy: container.passwordPolicy;
@@ -396,6 +415,10 @@ Column {
 					passwordChangeConnections.enabled = false;
 
 					let fallback = qsTr("Unable to change the password.");
+					if (AuthorizationController.loggedUserIsSuperuser() && violatedRules && violatedRules.indexOf("InvalidCredentials") >= 0){
+						PopupManager.addErrorMessage(qsTr("The password reset could not be authorized."), true);
+						return;
+					}
 					PopupManager.addErrorMessage(
 								container.passwordPolicy
 									? container.passwordPolicy.describeFailure(violatedRules, fallback)

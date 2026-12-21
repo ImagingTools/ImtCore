@@ -1,5 +1,8 @@
 import QtQuick 2.12
 import QtTest 1.12
+import imtgui 1.0
+import imtcontrols 1.0
+import imtguigql 1.0
 import imtauthgui 1.0
 import imtqmltest 1.0
 
@@ -21,6 +24,29 @@ TestCase {
 		id: spyComp
 
 		SignalSpy {
+		}
+	}
+
+	Component {
+		id: serviceComp
+
+		GqlBasedCollectionDocumentService {
+			property var calls: []
+
+			saveDocumentOverride: function(documentId, documentName){
+				calls.push(["save", documentId])
+			}
+		}
+	}
+
+	Component {
+		id: viewComp
+
+		ViewBase {
+			width: 10
+			height: 10
+
+			commandsController: CommandsController {}
 		}
 	}
 
@@ -131,5 +157,72 @@ TestCase {
 		compare(GqlTestTransport.requestedCommands().indexOf("GetTenantRepresentation"), -1, "A saved organization is not read again")
 		compare(requestCount("UpdateTenantFromRepresentation"), 1, "The change is sent once")
 		compare(controller.representationModel.m_name, "Typed")
+	}
+
+	// The organization is saved only after the server has taken the last change: a change still on its way when a new
+	// organization is saved reaches the server after the save, which refuses it, and the change is lost
+	function test_theSaveWaitsForTheChangeOnItsWay(){
+		let service = createTemporaryObject(serviceComp, testCase)
+		service.registerDocumentViewData("Tenant", "TenantView", viewComp, controllerComp)
+		service.handleDocumentOpened("doc", "", "Tenant", "", true, true)
+
+		GqlTestTransport.queueResponse("GetTenantRepresentation", storedRepresentation())
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		service.onViewInstanceCreated("doc", view, "TenantView")
+		service.setDocumentIsLoading("doc", false)
+
+		let index = service.getDocumentIndexByDocumentId("doc")
+		let controller = service.__internal.openedDocuments[index].documentDecorator.registeredRepresentation[0]
+		tryVerify(function(){ return controller.representationModel.m_name === "Stored" }, 5000)
+
+		let updatedSpy = createTemporaryObject(spyComp, testCase, {target: controller, signalName: "documentUpdated"})
+		// The save commits the form once more: both changes are answered
+		let saved = JSON.stringify({"data": {"UpdateTenantFromRepresentation": {"status": "Success"}}})
+		GqlTestTransport.queueResponse("UpdateTenantFromRepresentation", saved)
+		GqlTestTransport.queueResponse("UpdateTenantFromRepresentation", saved)
+		controller.representationModel.m_description = "Typed description"
+		controller.updateDocumentFromRepresentation()
+		service.saveDocument("doc", "")
+
+		compare(service.calls, [], "The save is not sent while the change is on its way")
+		tryCompare(updatedSpy, "count", requestCount("UpdateTenantFromRepresentation"), 5000)
+		tryCompare(service.calls, "length", 1, 5000)
+		compare(service.calls[0], ["save", "doc"])
+	}
+
+	// The organization is read without its members and invitations, which the members page reads a portion at a time
+	function test_theOrganizationIsReadWithoutItsMembers(){
+		let controller = createController()
+		GqlTestTransport.queueResponse("GetTenantRepresentation", storedRepresentation())
+
+		controller.updateRepresentationFromDocument()
+
+		tryVerify(function(){ return controller.representationModel.m_name === "Stored" }, 5000)
+		let request = GqlTestTransport.parseRequest(GqlTestTransport.requests()[0].body)
+		verify(request.parsed, "server-side parser rejected the request")
+		compare(request.commandId, "GetTenantRepresentation")
+		verify(request.fields.members === undefined, "No members are asked")
+		verify(request.fields.pendingInvitations === undefined, "No invitations are asked")
+		verify(request.fields.name === true)
+		verify(request.fields.ownerId === true)
+		verify(request.fields.currentUserOrganizationPermissions === true)
+		verify(request.fields.parentTenantPermissions === true)
+		compare(Object.keys(request.fields).length, controller.tenantFieldIds.length)
+	}
+
+	// A save of the organization carries no members, so the server leaves them as they are
+	function test_theSavedOrganizationCarriesNoMembers(){
+		let controller = createController()
+		GqlTestTransport.queueResponse("UpdateTenantFromRepresentation", JSON.stringify({"data": {"UpdateTenantFromRepresentation": {"status": "Success"}}}))
+
+		controller.updateDocumentFromRepresentation()
+
+		tryCompare(GqlTestTransport, "requestCount", 1, 5000)
+		let request = GqlTestTransport.parseLastRequest()
+		verify(request.parsed, "server-side parser rejected the request")
+		verify(request.params.input.tenant !== undefined)
+		compare(request.params.input.tenant.name, "Typed")
+		verify(request.params.input.tenant.members === undefined, "No members are sent")
+		verify(request.params.input.tenant.pendingInvitations === undefined, "No invitations are sent")
 	}
 }

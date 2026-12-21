@@ -84,6 +84,8 @@ function emitScript(ref, fileName, url, env){
     let accessors = script.names.map(name => 'get ' + name + '(){return ' + name + '},set ' + name + '($v){' + name + '=$v}').join(',')
     let ast = U.parse('(function(' + params.join(',') + '){' + script.source + '\nreturn{' + accessors + '}})')
     ast.figure_out_scope()
+    // Both library and per-document scripts share QML's promise queue. A local Promise stays local.
+    let usesPromise = ast.globals.has('Promise')
     if(!script.library){
         // a free name is looked up in the importing context, then in the global object (JQ.sctx)
         ast = ast.transform(new U.TreeTransformer(function(node){
@@ -102,6 +104,7 @@ function emitScript(ref, fileName, url, env){
     }
     ast = colorWrites(ast)
     let factory = ast.print_to_string({ beautify: false, comments: false, ascii_only: false }).replace(/;$/, '')
+    if(usesPromise) factory = '(function(Promise){return ' + factory + '})(JQ.Promise)'
     let imports = '[' + script.imports.map(imp => env.importRef(imp, fileName)).join(',') + ']'
     let key = JSON.stringify(url || '')
     let pure = isPure(script.ast, env.isGlobal)

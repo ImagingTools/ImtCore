@@ -1020,10 +1020,15 @@ class TextEdit extends TextField {
         let s = input.style
         // the control only takes the keys and the input methods; the document is drawn by the view
         s.color = 'transparent'
+        s.setProperty('--jq2-input-color', 'transparent')
         s.caretColor = 'transparent'
         s.setProperty('--jq2-selection', 'transparent')
         s.setProperty('--jq2-selected-text', 'transparent')
         s.whiteSpace = 'pre'
+        // This textarea only receives keys and selection input; the rich document is drawn by $view. Its raw text uses
+        // Unicode paragraph separators which a textarea treats as ordinary characters, so `white-space: pre` can make
+        // the backing element much wider than the rendered document and expose native scrollbars over the QML view.
+        s.overflow = 'hidden'
         if(!(dirty & (TEXT | STYLE | bits.GEOMETRY)) && this.$view) return
         if(!this.$view && typeof document !== 'undefined'){
             let view = document.createElement('div')

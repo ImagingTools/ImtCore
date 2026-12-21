@@ -8,6 +8,7 @@
 #include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CObjectCollection.h>
+#include <imtcol/imtcol.h>
 
 
 namespace
@@ -204,7 +205,7 @@ sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevi
 		revisionItem.revision = revisionInfo.revision;
 		revisionItem.user = revisionInfo.user;
 		revisionItem.isActive = (revisionInfo.isRevisionAvailable);
-		revisionItem.timestamp = revisionInfo.timestamp.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		revisionItem.timestamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::FromStoredTime(revisionInfo.timestamp));
 
 		if (documentChangeGeneratorPtr != nullptr){
 			imtbase::CObjectCollection changeCollection;

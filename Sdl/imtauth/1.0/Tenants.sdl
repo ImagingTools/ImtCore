@@ -296,6 +296,51 @@ type GetConnectionsPayload {
 	errorMessage: String
 }
 
+# --- Address book, a portion at a time ---
+
+enum AddressBookEntryKind {
+	IncomingRequest
+	OutgoingRequest
+	Partner
+}
+
+# A row of the address book: a pending request to or from another organization, or a connected partner
+type AddressBookEntry {
+	id: ID!
+	kind: AddressBookEntryKind!
+	# Of a request
+	requestId: ID
+	# Of a partner
+	connectionId: ID
+	partnerId: ID!
+	# The name of the other organization, its ID when it is not found
+	partnerName: String
+	message: String
+	# When the request was sent or the partner connected
+	since: String
+}
+
+input GetAddressBookInput {
+	tenantId: ID!
+	# A part of the name of the other organization, case ignored; empty for all
+	text: String
+	# Only the rows of these organizations, as for the organizations a search found
+	partnerIds: [ID]
+	offset: Int
+	# 0 for the count only; without it, and above 500, a portion of 500
+	count: Int
+}
+
+# The answers wanted first, then the requests sent, then the partners; each by name
+type GetAddressBookPayload {
+	entries: [AddressBookEntry]
+	# The rows the search finds, of every portion
+	totalCount: Int
+	# The pending requests to the organization, whatever the search
+	incomingRequestCount: Int
+	errorMessage: String
+}
+
 input RemoveConnectionInput {
 	connectionId: ID!
 	tenantId: ID!
@@ -589,6 +634,7 @@ type Query {
 	GetConnectionCode (input: GetConnectionCodeInput): GetConnectionCodePayload!
 	GetConnectionRequests (input: GetConnectionRequestsInput): GetConnectionRequestsPayload!
 	GetConnections (input: GetConnectionsInput): GetConnectionsPayload!
+	GetAddressBook (input: GetAddressBookInput): GetAddressBookPayload!
 	GetCrossTenantMessage (input: GetCrossTenantMessageInput): GetCrossTenantMessagePayload!
 	GetCrossTenantMessages (input: GetCrossTenantMessagesInput): GetCrossTenantMessagesPayload!
 	GetOrderRequest (input: GetOrderRequestInput): GetOrderRequestPayload!

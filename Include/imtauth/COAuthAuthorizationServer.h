@@ -33,11 +33,14 @@ namespace imtauth
 	  loopback addresses or on an allowed host; clients registered with the token of an administrator may use
 	  any redirect URI.
 	- The access token is a personal access token of the user, bound to the product of the requested resource
-	  (RFC 8707) and limited to the permissions the user had at the sign-in. Every server that checks personal
-	  access tokens accepts it, and the user sees and revokes it with the other tokens.
+	  (RFC 8707) and to one organization the user chooses at the sign-in (or to none), and limited to the permissions
+	  the user had there at the sign-in. Every server that checks personal access tokens accepts it, and the user
+	  sees and revokes it with the other tokens.
 	- Refresh tokens rotate; a refresh token used twice ends the grant (RFC 9700). A grant ends as well when the
 	  user revokes its access token.
 	- Revocation (RFC 7009) and the metadata of the server (RFC 8414).
+	- OpenID Connect once a signing key is set: an ID token for the scope \c openid, the keys of the server
+	  (\c jwks_uri) and the user info endpoint; the claims are those of the sign-in.
 
 	The class knows HTTP only as data: the servlet passes the request and sends the answer.
 	Secrets (codes, tokens, client secrets, passwords) are never logged and never stored in clear text.
@@ -94,6 +97,9 @@ public:
 		/// Hosts of the HTTPS redirect URIs of dynamically registered clients; loopback addresses are always allowed
 		QStringList allowedRedirectHosts = {QStringLiteral("claude.ai"), QStringLiteral("claude.com")};
 		int maxRegistrationsPerHour = 100;
+		/// Private key in PEM signing the ID tokens (RSA, P-256 or Ed25519); empty: no OpenID Connect
+		QByteArray idTokenSigningKey;
+		int idTokenLifetime = 600;
 	};
 
 	struct HttpRequest
@@ -130,6 +136,12 @@ public:
 	HttpResponse HandleAuthorize(const HttpRequest& request);
 	HttpResponse HandleToken(const HttpRequest& request);
 	HttpResponse HandleRevoke(const HttpRequest& request);
+	/// Public keys of the ID tokens (JSON Web Key Set)
+	HttpResponse HandleJwks() const;
+	/// Claims of the user of an access token issued with the scope openid
+	HttpResponse HandleUserInfo(const HttpRequest& request) const;
+	/// OpenID Connect is offered: the signing key could be read
+	bool IsOpenIdConnectEnabled() const;
 
 	/**
 		Product of a resource: the default product for an empty resource, empty for an unknown one.
@@ -157,6 +169,20 @@ protected:
 		QByteArray productId;
 		QDateTime expiresAt;
 		int attemptCount = 0;
+		/// Requested scopes and the nonce of OpenID Connect
+		QStringList scopes;
+		QByteArray nonce;
+		/// Set once the user signed in, while the user chooses the organization
+		QByteArray userId;
+		QList<IOAuthUserAuthenticator::Organization> organizations;
+		/// Sign-in with an external provider started on the page
+		QByteArray externalLoginId;
+		QString externalProviderName;
+		QString externalAuthorizationUrl;
+		QDateTime authTime;
+		QString login;
+		QString name;
+		QString email;
 	};
 
 	struct IssuedCode
@@ -168,7 +194,16 @@ protected:
 		QByteArray productId;
 		QByteArray userId;
 		QByteArrayList permissions;
+		/// Organization of the tokens, empty outside of any organization
+		QByteArray tenantId;
+		QString tenantName;
 		QDateTime expiresAt;
+		QStringList scopes;
+		QByteArray nonce;
+		QDateTime authTime;
+		QString login;
+		QString name;
+		QString email;
 	};
 
 	enum ClientAuthentication
@@ -189,14 +224,46 @@ protected:
 	bool IsRedirectUriAllowed(const QString& redirectUri, bool isManual) const;
 
 	HttpResponse ShowAuthorizationPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
+	/**
+		Page of the second step: the signed-in user chooses the organization the tokens work in.
+	*/
+	HttpResponse ShowOrganizationPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
+	/**
+		Finish the sign-in with the chosen organization: the code goes back to the client and the request ends.
+	*/
+	HttpResponse IssueCode(const QByteArray& requestId, const PendingRequest& pending, const QByteArray& userId, const IOAuthUserAuthenticator::Organization& organization);
 	HttpResponse CompleteAuthorization(const HttpRequest& request);
+	/**
+		Page of an external sign-in: the link to the provider and the button that continues after it.
+	*/
+	HttpResponse ShowExternalSignInPage(const QByteArray& requestId, const PendingRequest& pending, const QString& message) const;
+	HttpResponse BeginExternalSignIn(const QByteArray& requestId, PendingRequest pending, const QMap<QByteArray, QByteArray>& params);
+	HttpResponse ContinueExternalSignIn(const QByteArray& requestId, PendingRequest pending, const QMap<QByteArray, QByteArray>& params, const QByteArray& browserKey);
+	/**
+		A signed-in user: the code goes back, or the user chooses the organization; the same after a password or an external sign-in.
+	*/
+	HttpResponse FinishSignIn(const QByteArray& requestId, PendingRequest pending, const IOAuthUserAuthenticator::AuthenticationResult& result, const QString& login);
+	/**
+		Count a refused sign-in; the request ends after MAX_SIGN_IN_ATTEMPTS.
+		\return true if the request ended
+	*/
+	bool CountFailedAttempt(const QByteArray& requestId);
 	HttpResponse ExchangeCode(const QMap<QByteArray, QByteArray>& params, const QJsonObject& client);
 	HttpResponse RefreshGrant(const QMap<QByteArray, QByteArray>& params, const QJsonObject& client);
 
 	/**
 		Issue an access token of the user and store the grant: a new one, or the given one with a rotated refresh token.
 	*/
-	HttpResponse IssueTokens(const QJsonObject& client, QJsonObject grant, const QByteArrayList& permissions, bool isNewGrant);
+	HttpResponse IssueTokens(const QJsonObject& client, QJsonObject grant, const QByteArrayList& permissions, bool isNewGrant, const QByteArray& idToken = QByteArray());
+
+	/**
+		ID token of an exchanged code (OpenID Connect Core 3.1.3.6), empty without the scope openid or a signing key.
+	*/
+	QByteArray CreateIdToken(const QByteArray& clientId, const IssuedCode& issuedCode) const;
+	/**
+		Claims of the scopes \c profile and \c email of a grant or code.
+	*/
+	static void AddUserClaims(QJsonObject& claims, const QStringList& scopes, const QString& login, const QString& name, const QString& email);
 
 	/**
 		End a grant: revoke its access token, then mark the grant revoked.
@@ -221,6 +288,8 @@ private:
 	imtbase::IObjectCollection* m_grantCollectionPtr;
 	const IOAuthUserAuthenticator* m_authenticatorPtr;
 	std::function<QDateTime()> m_clock;
+	/// Public key of idTokenSigningKey with kid and alg; empty without OpenID Connect
+	QJsonObject m_signingPublicKey;
 
 	mutable QMutex m_mutex;
 	/// Serializes the changes of grants and the exchange of codes, so a refresh token is rotated and a code used once; taken before m_mutex

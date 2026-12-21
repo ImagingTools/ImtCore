@@ -6,6 +6,9 @@
 #include <istd/IPolymorphic.h>
 #include <iprm/IParamsSet.h>
 
+// ImtCore includes
+#include <imtbase/TenantType.h>
+
 
 namespace imtservergql
 {
@@ -29,6 +32,8 @@ public:
 		QByteArray sessionId;
 		QByteArray collectionId;
 		QByteArray userId;
+		QByteArray tenantId; ///< Organization or personal space of the request, the imported documents belong to it
+		imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
 		std::vector<FileInfo> files;
 		iprm::IParamsSetSharedPtr additionalParams;
 	};

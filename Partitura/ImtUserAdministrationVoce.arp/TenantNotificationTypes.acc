@@ -362,6 +362,7 @@
                                 <Value>ObjectTenantConnectionRequest</Value>
                                 <Value>ObjectTenantConnection</Value>
                                 <Value>ObjectTenantContract</Value>
+                                <Value>ObjectUserContract</Value>
                                 <Value>ObjectCrossTenantMessage</Value>
                             </Values>
                         </Data>
@@ -404,6 +405,7 @@
                                 <Value>ContractPartyRemoved</Value>
                                 <Value>ContractNoticeRevoked</Value>
                                 <Value>ContractRenewalStopped</Value>
+                                <Value>ContractTermsOffered</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -921,6 +923,31 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="ContractTermsOffered" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="IconPath" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Icons/Assignment"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Message" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Name" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Contract terms to accept"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ParameterIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>partner</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="imtauth.ContractTermsOffered"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ObjectTenantContract" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -929,6 +956,18 @@
                     </AttributeInfo>
                     <AttributeInfo Id="TypeId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="TenantContract"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="ObjectUserContract" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Name" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="My contract"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TypeId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="UserContract"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>

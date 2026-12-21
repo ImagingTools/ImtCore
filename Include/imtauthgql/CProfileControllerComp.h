@@ -2,10 +2,6 @@
 #pragma once
 
 
-// Qt includes
-#include <QtCore/QHash>
-#include <QtCore/QMutex>
-
 // ACF includes
 #include <iqt/ITranslationManager.h>
 
@@ -20,6 +16,8 @@
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IRoleInfoProvider.h>
+#include <imtauth/CPendingConfirmationStore.h>
+#include <imtauth/IPendingConfirmationStore.h>
 #include <imtauth/IUserVerificationController.h>
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtsdl/TElementList.h>
@@ -49,9 +47,13 @@ public:
 		I_ASSIGN(m_userVerificationControllerCompPtr, "UserVerificationController", "Codes that confirm a new e-mail of the profile", false, "UserVerificationController");
 		I_ASSIGN(m_emailChangeCodeSenderCompPtr, "EmailChangeCodeSender", "Sends the code that confirms a new e-mail of the profile", false, "EmailChangeCodeSender");
 		I_ASSIGN(m_isEmailChangeConfirmationRequiredAttrPtr, "RequireEmailChangeConfirmation", "A user's new e-mail is set only after the code sent to it is confirmed", false, true);
+		I_ASSIGN(m_pendingConfirmationStoreCompPtr, "PendingConfirmationStore", "Keeps the new e-mails that wait for their code. It must be shared by all the request handlers of a server: a request is served by any worker, and without it an e-mail is confirmed only by the worker that took it", false, "PendingConfirmationStore");
 	I_END_COMPONENT;
 
 protected:
+	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
+
 	// reimplemented (sdl::V1_0::imtauth::CProfileGqlHandlerCompBase)
 	virtual sdl::V1_0::imtauth::CProfileData OnGetProfile(
 				const sdl::V1_0::imtauth::CGetProfileGqlRequest& getProfileRequest,
@@ -69,6 +71,20 @@ protected:
 				const sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest& getUserOrganizationsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+
+public:
+	/**
+		Keeps the organizations whose name contains \a text (case ignored), the current one first and the rest by name,
+		then the \a count of them from \a offset; a \a count below 1 keeps all to the end.
+		\return the number of organizations matching the text, whatever the page
+	*/
+	static int SelectOrganizations(
+				imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo>& organizations,
+				const QString& text,
+				const QByteArray& currentTenantId,
+				int offset,
+				int count);
+
 private:
 	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CreateOrganizationList(
 				const QByteArray& userId, const QByteArray& productId) const;
@@ -89,10 +105,12 @@ protected:
 	I_REF(imtauth::IUserVerificationController, m_userVerificationControllerCompPtr);
 	I_REF(imtauth::IUserVerificationCodeSender, m_emailChangeCodeSenderCompPtr);
 	I_ATTR(bool, m_isEmailChangeConfirmationRequiredAttrPtr);
+	I_REF(imtauth::IPendingConfirmationStore, m_pendingConfirmationStoreCompPtr);
 
-	/// userId -> the new e-mail waiting for its code
-	mutable QMutex m_pendingMailsMutex;
-	mutable QHash<QByteArray, QString> m_pendingMails;
+	/// "EmailChange:" + userId -> the new e-mail waiting for its code
+	imtauth::IPendingConfirmationStore* m_pendingMailsPtr = nullptr;
+	/// Used when no shared store is set: the e-mails are then confirmed by the worker that took them only
+	imtauth::CPendingConfirmationStore m_localPendingMails;
 };
 
 

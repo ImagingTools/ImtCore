@@ -8,6 +8,9 @@
 #include <iser/CArchiveTag.h>
 #include <iser/CPrimitiveTypesSerializer.h>
 
+// ImtCore includes
+#include <imtcore/Version.h>
+
 
 namespace imtauth
 {
@@ -77,6 +80,22 @@ void CPersonalAccessToken::SetClientProductId(const QByteArray& clientProductId)
 		istd::CChangeNotifier changeNotifier(this);
 
 		m_clientProductId = clientProductId;
+	}
+}
+
+
+QByteArray CPersonalAccessToken::GetTenantId() const
+{
+	return m_tenantId;
+}
+
+
+void CPersonalAccessToken::SetTenantId(const QByteArray& tenantId)
+{
+	if (m_tenantId != tenantId){
+		istd::CChangeNotifier changeNotifier(this);
+
+		m_tenantId = tenantId;
 	}
 }
 
@@ -232,6 +251,8 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	istd::CChangeNotifier changeNotifier(archive.IsStoring() ? nullptr : this);
 
 	bool retVal = true;
+	quint32 imtCoreVersion = 0;
+	archive.GetVersionInfo().GetVersionNumber(imtcore::VI_IMTCORE, imtCoreVersion);
 
 	static iser::CArchiveTag idTag("Id", "Token identifier");
 	retVal = retVal && archive.BeginTag(idTag);
@@ -290,6 +311,16 @@ bool CPersonalAccessToken::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_revoked);
 	retVal = retVal && archive.EndTag(revokedTag);
 
+	if (imtCoreVersion >= 23951){
+		static iser::CArchiveTag tenantIdTag("TenantId", "Organization the token works in");
+		retVal = retVal && archive.BeginTag(tenantIdTag);
+		retVal = retVal && archive.Process(m_tenantId);
+		retVal = retVal && archive.EndTag(tenantIdTag);
+	}
+	else if (!archive.IsStoring()){
+		m_tenantId.clear();
+	}
+
 	return retVal;
 }
 
@@ -307,6 +338,7 @@ bool CPersonalAccessToken::CopyFrom(const istd::IChangeable& object, Compatibili
 	m_userId = tokenPtr->m_userId;
 	m_productId = tokenPtr->m_productId;
 	m_clientProductId = tokenPtr->m_clientProductId;
+	m_tenantId = tokenPtr->m_tenantId;
 	m_name = tokenPtr->m_name;
 	m_description = tokenPtr->m_description;
 	m_tokenHash = tokenPtr->m_tokenHash;
@@ -330,6 +362,7 @@ bool CPersonalAccessToken::IsEqual(const IChangeable& object) const
 		retVal = retVal && (m_userId == sourcePtr->m_userId);
 		retVal = retVal && (m_productId == sourcePtr->m_productId);
 		retVal = retVal && (m_clientProductId == sourcePtr->m_clientProductId);
+		retVal = retVal && (m_tenantId == sourcePtr->m_tenantId);
 		retVal = retVal && (m_name == sourcePtr->m_name);
 		retVal = retVal && (m_description == sourcePtr->m_description);
 		retVal = retVal && (m_tokenHash == sourcePtr->m_tokenHash);
@@ -363,6 +396,7 @@ bool CPersonalAccessToken::ResetData(CompatibilityMode /*mode*/)
 	m_userId.clear();
 	m_productId.clear();
 	m_clientProductId.clear();
+	m_tenantId.clear();
 	m_name.clear();
 	m_description.clear();
 	m_tokenHash.clear();
@@ -377,5 +411,4 @@ bool CPersonalAccessToken::ResetData(CompatibilityMode /*mode*/)
 
 
 } // namespace imtauth
-
 

@@ -4,6 +4,7 @@
 
 // STL includes
 #include <algorithm>
+#include <functional>
 
 // Qt includes
 #include <QtCore/QJsonArray>
@@ -21,6 +22,8 @@
 // ImtCore includes
 #include <imtauth/CContractEventInfo.h>
 #include <imtauth/CContractInfo.h>
+#include <imtauth/CContractManagerComp.h>
+#include <imtauth/CContractMemberAcceptance.h>
 #include <imtauth/CContractTypeInfo.h>
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/ContractState.h>
@@ -151,6 +154,46 @@ void SetPartyState(imtauth::IContractInfo& contract, const QByteArray& tenantId,
 }
 
 
+/**
+	An internal contract of the organization X with its groups G1 and G2: X gives G1 the permissions, signed at day \c signedDay.
+*/
+void FillInternalContract(imtauth::IContractInfo& contract, const QByteArray& contractId, const QByteArrayList& permissionIds, int signedDay, int effectiveDay)
+{
+	imtauth::IContractInfo::Party organization = MakeParty("X", imtauth::IContractInfo::PS_SIGNED);
+	organization.roleId.clear();
+	imtauth::IContractInfo::Parties parties = {organization};
+	imtauth::IContractInfo::Links links;
+	for (const QByteArray& groupId : {QByteArray("G1"), QByteArray("G2")}){
+		imtauth::IContractInfo::Party group = MakeParty(groupId, imtauth::IContractInfo::PS_SIGNED);
+		group.kind = imtauth::IContractInfo::PK_GROUP;
+		group.roleId.clear();
+		parties.append(group);
+
+		imtauth::IContractInfo::Link link = MakeLink("X" + groupId, "X", groupId);
+		link.roleAId.clear();
+		link.roleBId.clear();
+		links.append(link);
+	}
+
+	imtauth::IContractInfo::Allocation allocation;
+	allocation.allocationId = contractId + "-G1";
+	allocation.linkId = "XG1";
+	allocation.grantorTenantId = "X";
+	allocation.granteeTenantId = "G1";
+	allocation.permissionIds = permissionIds;
+
+	contract.SetContractId(contractId);
+	contract.SetName("Rules");
+	contract.SetInitiatorTenantId("X");
+	contract.SetParties(parties);
+	contract.SetLinks(links);
+	contract.SetAllocations({allocation});
+	contract.SetSubmittedAt(Day(signedDay));
+	contract.SetSignedAt(Day(signedDay));
+	contract.SetEffectiveFrom(Day(effectiveDay));
+}
+
+
 } // anonymous namespace
 
 
@@ -266,6 +309,91 @@ void CContractTest::testState_PeriodEndOfARenewingContract()
 	contract.SetParties(parties);
 	QCOMPARE(imtauth::ComputeContractState(contract, Day(31)).periodEnd, Day(60));
 	QCOMPARE(int(imtauth::ComputeContractState(contract, Day(61)).state), int(imtauth::CS_EXPIRED));
+}
+
+
+namespace
+{
+
+
+/**
+	The state the schedule of the contract saved at \c savedAt gives at \c time.
+*/
+imtauth::ContractState ScheduledState(const imtauth::IContractInfo& contract, const QDateTime& savedAt, const QDateTime& time)
+{
+	const imtauth::ContractState savedState = imtauth::ComputeContractState(contract, savedAt).state;
+	if (savedState != imtauth::CS_SIGNED && savedState != imtauth::CS_ACTIVE){
+		return savedState;
+	}
+
+	const imtauth::ContractStateSchedule schedule = imtauth::GetContractStateSchedule(contract, savedAt);
+	if (schedule.endsAt.isValid() && schedule.endsAt <= time){
+		return schedule.endState;
+	}
+
+	return (schedule.startsAt.isValid() && schedule.startsAt > time) ? imtauth::CS_SIGNED : imtauth::CS_ACTIVE;
+}
+
+
+} // anonymous namespace
+
+
+void CContractTest::testStateSchedule_TheStateOfLaterTimes()
+{
+	QList<QPair<QString, imtauth::CContractInfo>> contracts;
+	auto add = [&contracts](const QString& name, const std::function<void(imtauth::CContractInfo&)>& setup){
+		imtauth::CContractInfo contract;
+		FillContract(contract, true);
+		setup(contract);
+		contracts.append({name, contract});
+	};
+
+	add(QStringLiteral("without an end"), [](imtauth::CContractInfo&){});
+	add(QStringLiteral("starts later"), [](imtauth::CContractInfo& contract){ contract.SetEffectiveFrom(Day(20)); });
+	add(QStringLiteral("a term"), [](imtauth::CContractInfo& contract){ contract.SetTermDays(30); });
+	add(QStringLiteral("starts later with an end"), [](imtauth::CContractInfo& contract){ contract.SetEffectiveFrom(Day(10)); contract.SetValidUntil(Day(40)); });
+	add(QStringLiteral("renews"), [](imtauth::CContractInfo& contract){
+		contract.SetTermDays(30);
+		contract.SetAutoRenew(true);
+		contract.SetRenewalPeriodDays(30);
+	});
+	add(QStringLiteral("renewal refused"), [](imtauth::CContractInfo& contract){
+		contract.SetTermDays(30);
+		contract.SetAutoRenew(true);
+		contract.SetRenewalPeriodDays(30);
+		contract.SetRenewalNoticeDays(10);
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		parties[1].nonRenewalNoticeAt = Day(25);
+		contract.SetParties(parties);
+	});
+	add(QStringLiteral("terminated later"), [](imtauth::CContractInfo& contract){ contract.SetTerminatedAt(Day(15)); });
+	add(QStringLiteral("a party of two leaves"), [](imtauth::CContractInfo& contract){
+		FillContract(contract, true, 2);
+		SetPartyState(contract, "B", imtauth::IContractInfo::PS_NOTICE_GIVEN, Day(20));
+	});
+
+	// Saved at one time, the schedule tells the state ComputeContractState gives at every later time
+	for (const QPair<QString, imtauth::CContractInfo>& item : std::as_const(contracts)){
+		for (int savedDay : {-5, 0, 12, 50}){
+			for (int day : {0, 9, 10, 11, 15, 19, 20, 21, 29, 30, 31, 39, 40, 41, 59, 60, 61, 90, 400}){
+				if (day < savedDay){
+					continue;
+				}
+
+				QCOMPARE(QStringLiteral("%1 saved %2 at %3: %4").arg(item.first).arg(savedDay).arg(day)
+										.arg(int(ScheduledState(item.second, Day(savedDay), Day(day)))),
+							QStringLiteral("%1 saved %2 at %3: %4").arg(item.first).arg(savedDay).arg(day)
+										.arg(int(imtauth::ComputeContractState(item.second, Day(day)).state)));
+			}
+		}
+	}
+
+	// A contract not signed has no schedule
+	imtauth::CContractInfo draft;
+	FillContract(draft, false);
+	const imtauth::ContractStateSchedule none = imtauth::GetContractStateSchedule(draft, Day(0));
+	QVERIFY(!none.startsAt.isValid());
+	QVERIFY(!none.endsAt.isValid());
 }
 
 
@@ -408,6 +536,222 @@ void CContractTest::testLinkedPartyRoles_TheLinkRoleThenThePartyRole()
 
 	// An organization outside the link sees no roles
 	QVERIFY(imtauth::GetLinkedPartyRoleIds(parties, link, "C").isEmpty());
+}
+
+
+// Internal contracts with the groups of an organization
+
+void CContractTest::testMemberPermissions_data()
+{
+	QTest::addColumn<QByteArray>("userGroup");
+	QTest::addColumn<int>("answer");
+	QTest::addColumn<bool>("isAcceptanceRequired");
+	QTest::addColumn<bool>("groupLeft");
+	QTest::addColumn<int>("now");
+	QTest::addColumn<QByteArrayList>("previousPermissions");
+	QTest::addColumn<QByteArrayList>("permissions");
+
+	const QByteArray group("G1");
+	const int pending = int(imtauth::CMA_PENDING);
+	const int accepted = int(imtauth::CMA_ACCEPTED);
+	const int declined = int(imtauth::CMA_DECLINED);
+	const QByteArrayList none;
+	const QByteArrayList oldPermissions{"A", "B"};
+	const QByteArrayList newPermissions{"B", "C"};
+
+	QTest::newRow("before replacement starts: old contract only") << group << pending << true << false << 9 << oldPermissions << none;
+	QTest::newRow("replacement starts: no rights until accepted") << group << pending << true << false << 10 << none << none;
+	QTest::newRow("legacy transition days do not carry permissions") << group << pending << true << false << 12 << none << none;
+	QTest::newRow("accepted replacement: new contract only") << group << accepted << true << false << 12 << none << newPermissions;
+	QTest::newRow("declined replacement: no rights") << group << declined << true << false << 12 << none << none;
+	QTest::newRow("no acceptance required: new contract applies") << group << pending << false << false << 10 << none << newPermissions;
+	QTest::newRow("another group: no rights") << QByteArray("G2") << accepted << true << false << 12 << none << none;
+	QTest::newRow("withdrawn group: no rights") << group << accepted << true << true << 21 << none << none;
+}
+
+
+void CContractTest::testMemberPermissions()
+{
+	QFETCH(QByteArray, userGroup);
+	QFETCH(int, answer);
+	QFETCH(bool, isAcceptanceRequired);
+	QFETCH(bool, groupLeft);
+	QFETCH(int, now);
+	QFETCH(QByteArrayList, previousPermissions);
+	QFETCH(QByteArrayList, permissions);
+
+	imtauth::CContractInfo previous;
+	FillInternalContract(previous, "old", {"A", "B"}, 0, 0);
+	previous.SetPersonalAcceptanceRequired(true);
+	previous.SetSupersededBy("new");
+	previous.SetSupersededAt(Day(10));
+
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "new", {"C", "B"}, 5, 10);
+	contract.SetPersonalAcceptanceRequired(isAcceptanceRequired);
+	contract.SetTransitionPeriodDays(30);
+
+	imtauth::IContractInfo::Reference reference;
+	reference.contractId = "old";
+	reference.type = imtauth::IContractInfo::RT_SUPERSEDES;
+	contract.SetReferences({reference});
+
+	if (groupLeft){
+		SetPartyState(contract, "G1", imtauth::IContractInfo::PS_WITHDRAWN, Day(20));
+	}
+
+	QCOMPARE(imtauth::GetMemberPermissions(previous, {userGroup}, imtauth::CMA_ACCEPTED, Day(now)), previousPermissions);
+	QCOMPARE(imtauth::GetMemberPermissions(contract, {userGroup}, imtauth::ContractMemberAnswer(answer), Day(now)), permissions);
+}
+
+
+void CContractTest::testMemberPermissions_OnlyReadRequiredAnswers()
+{
+	class TestContractProvider: public imtauth::CContractManagerComp
+	{
+	public:
+		imtauth::IContractMemberAcceptanceUniquePtr GetMemberAcceptance(
+					const QByteArray& contractId, const QByteArray& userId, bool* isReadPtr) const override
+		{
+			++readCount;
+			*isReadPtr = isStoreAvailable;
+			if (!isStoreAvailable || answer == imtauth::CMA_PENDING){
+				return nullptr;
+			}
+
+			imtauth::IContractMemberAcceptanceUniquePtr acceptancePtr(new imtauth::CContractMemberAcceptance);
+			acceptancePtr->SetContractId(contractId);
+			acceptancePtr->SetUserId(userId);
+			acceptancePtr->SetAccepted(answer == imtauth::CMA_ACCEPTED);
+
+			return acceptancePtr;
+		}
+
+		mutable int readCount = 0;
+		bool isStoreAvailable = false;
+		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+	};
+
+	TestContractProvider provider;
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "contract", {"A", "B"}, 0, 0);
+	const QSet<QByteArray> groups{"G1"};
+	QByteArrayList permissions;
+
+	contract.SetPersonalAcceptanceRequired(false);
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QCOMPARE(permissions, (QByteArrayList{"A", "B"}));
+	QCOMPARE(provider.readCount, 0);
+
+	contract.SetPersonalAcceptanceRequired(true);
+	QVERIFY(!imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QVERIFY(permissions.isEmpty());
+	QCOMPARE(provider.readCount, 1);
+
+	provider.isStoreAvailable = true;
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QVERIFY(permissions.isEmpty());
+	QCOMPARE(provider.readCount, 2);
+
+	provider.answer = imtauth::CMA_ACCEPTED;
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QCOMPARE(permissions, (QByteArrayList{"A", "B"}));
+
+	provider.answer = imtauth::CMA_DECLINED;
+	QVERIFY(imtauth::ReadMemberPermissions(provider, contract, "member", groups, Day(1), permissions));
+	QVERIFY(permissions.isEmpty());
+	QCOMPARE(provider.readCount, 4);
+}
+
+
+void CContractTest::testGroupPermissionTimeWindows()
+{
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "timed", {"A", "B"}, 0, 2);
+	contract.SetPersonalAcceptanceRequired(false);
+	contract.SetValidUntil(Day(8));
+
+	auto first = contract.GetAllocations().first();
+	first.validUntil = Day(5);
+	auto second = first;
+	second.allocationId = "timed-G2";
+	second.linkId = "XG2";
+	second.granteeTenantId = "G2";
+	second.permissionIds = {"B", "C", "B"};
+	second.validFrom = Day(3);
+	second.validUntil = Day(9);
+	contract.SetAllocations({first, second});
+
+	const QSet<QByteArray> bothGroups{"G1", "G2"};
+	const auto at = [&](const QSet<QByteArray>& groups, const QDateTime& time) {
+		return imtauth::GetMemberPermissions(contract, groups, imtauth::CMA_PENDING, time);
+	};
+
+	QVERIFY(at(bothGroups, Day(2).addMSecs(-1)).isEmpty());
+	QCOMPARE(at(bothGroups, Day(2)), QByteArrayList({"A", "B"}));
+	QCOMPARE(at(bothGroups, Day(3).addMSecs(-1)), QByteArrayList({"A", "B"}));
+	QCOMPARE(at(bothGroups, Day(3)), QByteArrayList({"A", "B", "C"}));
+	QCOMPARE(at({"G1"}, Day(3)), QByteArrayList({"A", "B"}));
+	QCOMPARE(at({"G2"}, Day(3)), QByteArrayList({"B", "C"}));
+	QVERIFY(at({"G3"}, Day(3)).isEmpty());
+	QCOMPARE(at(bothGroups, Day(5).addMSecs(-1)), QByteArrayList({"A", "B", "C"}));
+	QCOMPARE(at(bothGroups, Day(5)), QByteArrayList({"B", "C"}));
+	QCOMPARE(at(bothGroups, Day(8).addMSecs(-1)), QByteArrayList({"B", "C"}));
+	QVERIFY(at(bothGroups, Day(8)).isEmpty());
+}
+
+
+void CContractTest::testGroupOfferRetirement()
+{
+	imtauth::CContractInfo expires;
+	FillInternalContract(expires, "expires", {"A"}, 0, 0);
+	expires.SetPersonalAcceptanceRequired(true);
+	expires.SetValidUntil(Day(10));
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(expires, Day(10).addMSecs(-1)));
+	QVERIFY(imtauth::ShouldWithdrawGroupContractOffers(expires, Day(10)));
+
+	imtauth::CContractInfo ends;
+	FillInternalContract(ends, "ends", {"A"}, 0, 0);
+	ends.SetPersonalAcceptanceRequired(true);
+	SetPartyState(ends, "X", imtauth::IContractInfo::PS_NOTICE_GIVEN, Day(6));
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(ends, Day(6).addMSecs(-1)));
+	QVERIFY(imtauth::ShouldWithdrawGroupContractOffers(ends, Day(6)));
+
+	imtauth::CContractInfo replaces;
+	FillInternalContract(replaces, "old", {"A"}, 0, 0);
+	replaces.SetPersonalAcceptanceRequired(true);
+	replaces.SetSupersededBy("replacement");
+	replaces.SetSupersededAt(Day(4));
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(replaces, Day(4).addMSecs(-1)));
+	QVERIFY(imtauth::ShouldWithdrawGroupContractOffers(replaces, Day(4)));
+
+	expires.SetPersonalAcceptanceRequired(false);
+	QVERIFY(!imtauth::ShouldWithdrawGroupContractOffers(expires, Day(10)));
+}
+
+
+void CContractTest::testInternalContract_PartiesOfTheOrganizationOnly()
+{
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "rules", {"A"}, 0, 0);
+
+	QVERIFY(imtauth::IsInternalContract(contract));
+	QCOMPARE(imtauth::GetContractPartyTenantIds(contract), QByteArrayList({"X"}));
+	QCOMPARE(imtauth::GetContractPartyGroupIds(contract), QByteArrayList({"G1", "G2"}));
+
+	// The groups agree by the answers of their users: X alone concludes it
+	QCOMPARE(int(imtauth::ComputeContractState(contract, Day(1)).state), int(imtauth::CS_ACTIVE));
+
+	// An organization contract keeps its hash; the terms of an internal one are in its hash
+	imtauth::CContractInfo organizationContract;
+	FillContract(organizationContract, true);
+	const QByteArray organizationHash = imtauth::ComputeContractContentHash(organizationContract);
+	organizationContract.SetPersonalAcceptanceRequired(false);
+	QCOMPARE(imtauth::ComputeContractContentHash(organizationContract), organizationHash);
+
+	const QByteArray internalHash = imtauth::ComputeContractContentHash(contract);
+	contract.SetPersonalAcceptanceRequired(false);
+	QVERIFY(imtauth::ComputeContractContentHash(contract) != internalHash);
 }
 
 
@@ -629,6 +973,33 @@ void CContractTest::testStoredJson_WithoutTheNewFieldsIsRead()
 	// Stored with the fields they are read back
 	QVERIFY(ReadWithoutKey(role, QString(), readRole));
 	QVERIFY(readRole.IsEqual(role));
+}
+
+
+void CContractTest::testStoredJson_PartyWithoutKindIsAnOrganization()
+{
+	imtauth::CContractInfo contract;
+	FillInternalContract(contract, "rules", {"A"}, 0, 0);
+	contract.SetPersonalAcceptanceRequired(false);
+	contract.SetTransitionPeriodDays(7);
+
+	// Stored with the fields they are read back
+	imtauth::CContractInfo readContract;
+	QVERIFY(ReadWithoutKey(contract, QString(), readContract));
+	QVERIFY(readContract.IsEqual(contract));
+
+	// A contract stored before the internal contracts has organizations only
+	QVERIFY(ReadWithoutKey(contract, "Kind", readContract));
+	QCOMPARE(readContract.GetParties().size(), 3);
+	QVERIFY(!imtauth::IsInternalContract(readContract));
+
+	QVERIFY(ReadWithoutKey(contract, "PersonalAcceptanceRequired", readContract));
+	QVERIFY(readContract.IsPersonalAcceptanceRequired());
+	QCOMPARE(readContract.GetTransitionPeriodDays(), 7);
+
+	QVERIFY(ReadWithoutKey(contract, "TransitionPeriodDays", readContract));
+	QCOMPARE(readContract.GetTransitionPeriodDays(), 30);
+	QVERIFY(!readContract.IsPersonalAcceptanceRequired());
 }
 
 

@@ -73,7 +73,10 @@ public:
 		Q_INIT_RESOURCE(imtbaseCollectionImportSdl);
 		Q_INIT_RESOURCE(imt2dGeometrySdl);
 		Q_INIT_RESOURCE(imt2dPaintPrimitivesSdl);
+		Q_INIT_RESOURCE(imt2dCalibrationSdl);
 		Q_INIT_RESOURCE(imt2dPaintSystemSdl);
+		Q_INIT_RESOURCE(imt2dImageTilesSdl);
+		Q_INIT_RESOURCE(imt2dCalibrationMeasurementSdl);
 		Q_INIT_RESOURCE(imtauthPersonalAccessTokensSdl);
 		Q_INIT_RESOURCE(imtbaseFilterableSelectSdl);
 		Q_INIT_RESOURCE(imtauthTenantsSdl);
@@ -85,6 +88,8 @@ public:
 		Q_INIT_RESOURCE(imtauthContractsSdl);
 		Q_INIT_RESOURCE(imtauthContractCatalogsSdl);
 		Q_INIT_RESOURCE(imtauthTenantDirectorySdl);
+		Q_INIT_RESOURCE(imtauthUserConnectionsSdl);
+		Q_INIT_RESOURCE(imtauthContractProposalsSdl);
 		Q_INIT_RESOURCE(imttagTagsSdl);
 	}
 
@@ -98,6 +103,25 @@ public:
 		Q_INIT_RESOURCE(imttagguiqml);
 		Q_INIT_RESOURCE(imtauthguiqml);
 		Q_INIT_RESOURCE(imtlicguiqml);
+	}
+
+	// For applications that use the AI assistant panel (imtassistgui)
+	static void InitAssistantQml()
+	{
+		Q_INIT_RESOURCE(imtassistguiqml);
+	}
+
+	// For servers that store the assistant configuration of the tenants in a database (imtassistdb)
+	static void InitAssistantDb()
+	{
+		Q_INIT_RESOURCE(imtassistdb);
+	}
+
+	// For servers with the assistant: SDL catalog (:/AssistantApi) and knowledge (:/AssistantKnowledge/ImtCore) of imtassistgql
+	static void InitAssistantServer()
+	{
+		Q_INIT_RESOURCE(imtassistdb);
+		Q_INIT_RESOURCE(imtassistgql);
 	}
 
 	static void InitGeoQml()

@@ -35,6 +35,21 @@ I_EXPORT_COMPONENT(
 		"ParamsSet Test Controller");
 
 I_EXPORT_COMPONENT(
+		DemoTaskStore,
+		"In-memory tasks of the assistant example",
+		"Assistant Demo Task Store");
+
+I_EXPORT_COMPONENT(
+		DemoSearchTasksAction,
+		"Reading assistant action of the example: search tasks",
+		"Assistant Demo Action Search Tasks");
+
+I_EXPORT_COMPONENT(
+		DemoSetTaskStatusAction,
+		"Changing assistant action of the example: change the status of a task",
+		"Assistant Demo Action Task Status");
+
+I_EXPORT_COMPONENT(
 		GalleryGqlContextCreator,
 		"GraphQL context creator of the gallery, every request is made by the built-in administrator",
 		"Gallery GraphQL Context Creator");

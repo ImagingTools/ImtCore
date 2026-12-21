@@ -162,21 +162,26 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
-	// Resolve tenantId: prefer explicit input field, fallback to JWT context
-	QByteArray tenantId;
-	if (arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-	if (tenantId.isEmpty()){
-		const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-		if (gqlContextPtr != nullptr){
-			tenantId = gqlContextPtr->GetTenantId();
-		}
+	// The user is saved in the organization of the session (empty outside organizations); the input may only repeat it
+	const imtgql::IGqlContext* sessionContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray tenantId = sessionContextPtr != nullptr ? sessionContextPtr->GetTenantId() : QByteArray();
+	if (arguments.input->tenantId && !(*arguments.input->tenantId).isEmpty() && *arguments.input->tenantId != tenantId){
+		errorMessage = QStringLiteral("The user can be saved only in the organization of the session");
+		response.message = errorMessage;
+
+		return response;
 	}
 
-	if (!tenantId.isEmpty()){
+	// A new user created by an organization joins it unless he is created as an external user; the last request before the save decides
+	const bool joinsOrganization = !arguments.input->membership || *arguments.input->membership;
+	{
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
-		m_pendingTenantIds.insert(documentId, tenantId);
+		if (!tenantId.isEmpty() && joinsOrganization && m_newDocumentIds.contains(documentId)){
+			m_pendingTenantIds.insert(documentId, tenantId);
+		}
+		else{
+			m_pendingTenantIds.remove(documentId);
+		}
 	}
 
 	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
@@ -489,8 +494,12 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventPtr)
 {
 	if (dynamic_cast<imtdoc::CDocumentOpenedEvent*>(eventPtr) != nullptr || dynamic_cast<imtdoc::CDocumentCreatedEvent*>(eventPtr) != nullptr){
+		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		if (dynamic_cast<imtdoc::CDocumentCreatedEvent*>(eventPtr) != nullptr){
+			m_newDocumentIds.insert(eventPtr->GetDocumentId());
+		}
+
 		if (m_securityAuditLogCompPtr.IsValid()){
-			QMutexLocker locker(&m_pendingTenantIdsMutex);
 			m_auditDocumentUserIds[eventPtr->GetDocumentId()].insert(eventPtr->GetWorkspaceId());
 		}
 
@@ -501,6 +510,11 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 		// Changes that were never saved are dropped with the document; a document still open elsewhere keeps them
 		const QByteArray documentId = eventPtr->GetDocumentId();
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
+
+		// A new document is held by the workspace that created it only
+		m_newDocumentIds.remove(documentId);
+		m_pendingTenantIds.remove(documentId);
+
 		auto userIdsIt = m_auditDocumentUserIds.find(documentId);
 		if (userIdsIt != m_auditDocumentUserIds.end()){
 			userIdsIt->remove(eventPtr->GetWorkspaceId());
@@ -555,10 +569,11 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	imtauth::CIdentifiableUserInfo* userPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(documentPtr.GetPtr());
 
-	// Retrieve the tenantId that was stored during OnUpdateUserFromRepresentation
+	// Only the first save of a new user adds him to the organization: a stored user saved again from an organization does not join it
 	QByteArray tenantId;
 	{
 		QMutexLocker locker(&m_pendingTenantIdsMutex);
+		m_newDocumentIds.remove(documentId);
 		tenantId = m_pendingTenantIds.take(documentId);
 	}
 

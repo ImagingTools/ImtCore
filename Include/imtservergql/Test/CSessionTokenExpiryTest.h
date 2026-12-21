@@ -17,6 +17,7 @@ private slots:
 	void LifetimesComeFromSettings_data();
 	void LifetimesComeFromSettings();
 	void ExpiredTokenIsRefusedAsUnauthorized();
+	void IssuedAccessTokenUsesHs256();
 	void RefreshKeepsTheSession();
 	void RotatedRefreshTokenIsRefused();
 	void ReusedRefreshTokenClosesTheSession();

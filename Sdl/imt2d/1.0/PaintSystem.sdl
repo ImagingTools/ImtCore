@@ -6,6 +6,7 @@ schema {
 import {
 	"Geometry.sdl"
 	"PaintPrimitives.sdl"
+	"Calibration.sdl"
 }
 
 type Painter {
@@ -15,55 +16,125 @@ type Painter {
 
 ## Union of all shape types that can be drawn on a canvas.
 ## The client must implement a rendering procedure for every member of this union.
-union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | ShapeGroup
+union GraphicsShape = Point2dShape | TextLabelShape | ImageShape | Rectangle2dShape | Polygon2dShape | Polyline2dShape | Line2dShape | CircleShape | AnnulusShape | AnnulusSegmentShape | TiledImageShape | ShapeGroup | OrientedCircleShape | StarShape | Parallelogram2dShape | AffineTransformation2dShape | Spline2dShape | TubePolyline2dShape
+
+## Attributes common to all shapes (all optional).
+## The editing flags are named and act as in ACF iview (CInteractiveShapeBase, CRectControlledShapeBase,
+## CParallelogramShape); a flag the iview class of the shape type does not know is ignored.
+type ShapeAttributes {
+	id: ID                      ## Stable identifier, e.g. for selection and feedback
+	layer: String               ## Layer of the view: "background" | "inactive" | "active" | "calibration" | "tools"
+	calibrationId: ID           ## Calibration of the object (i2d::IObject2d::GetCalibration)
+	isEditablePosition: Bool
+	isEditableRotation: Bool    ## Only shape types that can be rotated in iview
+	isEditableWidth: Bool
+	isEditableHeight: Bool
+	isEditableAngle: Bool       ## Parallelogram
+	isProportionalScaled: Bool
+}
 
 type ShapeGroup{
 	origin: Point2d!
 	shapes: [GraphicsShape]!
+	attributes: ShapeAttributes
 }
 
 type GraphicsModel{
 	shapes: [GraphicsShape]!
+	calibrations: [Calibration2d]          ## Calibrations referenced by ShapeAttributes.calibrationId
+	displayCalibrationId: ID               ## Calibration of the view (iview::CCalibratedViewBase::SetDisplayCalibration)
 }
 
 type Point2dShape {
 	point: Point2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Line2dShape {
 	line: Line2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Polyline2dShape {
 	polyline2d: Polyline2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Polygon2dShape {
 	polygon2d: Polygon2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type Rectangle2dShape {
 	rectangle2d: Rectangle2d!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type CircleShape {
 	circle: Circle!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type AnnulusShape {
 	annulus: Annulus!
 	painter: Painter
+	attributes: ShapeAttributes
 }
 
 type AnnulusSegmentShape {
 	annulusSegment: AnnulusSegment!
 	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::COrientedCircleShape: a circle with eight orientation markers
+type OrientedCircleShape {
+	orientedCircle: OrientedCircle!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CStarShape: a position drawn as a cross (Point2dShape is the pin, iview::CPinShape)
+type StarShape {
+	point: Point2d!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CParallelogramShape (isEditableAngle, isProportionalScaled of the attributes as there)
+type Parallelogram2dShape {
+	parallelogram: Affine2d!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CAffineTransformation2dShape: the base and the transformed coordinate system with five control points.
+## activeControlPoints: the points the user can move (bits 1 origin, 2 end of X, 4 end of Y, 8 corner, 16 rotation;
+## default all = 31)
+type AffineTransformation2dShape {
+	transformation: Affine2d!
+	activeControlPoints: Int
+	attributes: ShapeAttributes
+}
+
+## iview::CSplineShape
+type Spline2dShape {
+	spline2d: Spline2d!
+	painter: Painter
+	attributes: ShapeAttributes
+}
+
+## iview::CTubePolylineShape
+type TubePolyline2dShape {
+	tubePolyline2d: TubePolyline2d!
+	painter: Painter
+	attributes: ShapeAttributes
 }
 
 ## Shape: a raster or vector image placed in a rectangle on the page.
@@ -73,6 +144,7 @@ type ImageShape {
 	imageFormat: ImageFormat!  ## Format of the encoded image data
 	imageData: String!         ## Base64-encoded image content
 	painter: Painter           ## Optional border stroke / fill tint
+	attributes: ShapeAttributes ## Common attributes (id, layer, calibration, editing flags)
 }
 
 ## Shape: a text string rendered at an anchor point.
@@ -83,4 +155,24 @@ type TextLabelShape {
 	fontName: String                   ## Font family name (e.g. "Arial")
 	fontSize: Float                    ## Font size in points
 	painter: Painter                   ## Fill colour = text colour; stroke = optional outline
+	attributes: ShapeAttributes        ## Common attributes (id, layer, calibration, editing flags)
+}
+
+## Source of a large image as a tile pyramid: level 0 is the original resolution, every further level is half as large.
+## The tiles are created by the server (window/LUT applied there); the client loads only the visible tiles.
+type TiledImageSource {
+	imageId: ID!
+	imageSize: Point2d!                ## Size of level 0 in pixels (x = width, y = height)
+	tileSize: Int!                     ## Edge length of a tile in pixels
+	levelCount: Int!                   ## Number of levels; 0 = computed from imageSize and tileSize
+	urlTemplate: String!               ## Tile URL with {imageId}, {level}, {x}, {y}, {window}, {lut}
+	window: String                     ## Window "lower,upper" applied to the gray values of the tiles
+	lut: ID                            ## Lookup table that colors gray tiles after the window (icmm::IColorTransformation)
+}
+
+## Shape: a large image (e.g. 10000 x 10000 pixels) shown as a tile pyramid.
+type TiledImageShape {
+	rect: Rectangle2d!                 ## Position and size on the page; the image is stretched to it
+	source: TiledImageSource!
+	attributes: ShapeAttributes        ## Common attributes (id, layer, calibration, editing flags)
 }

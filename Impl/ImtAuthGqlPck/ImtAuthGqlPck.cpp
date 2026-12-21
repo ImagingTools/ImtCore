@@ -56,6 +56,11 @@ I_EXPORT_COMPONENT(
 		"Puma Superuser Controller");
 
 I_EXPORT_COMPONENT(
+		RemotePasswordPolicy,
+		"Password policy rules requested from the authorization server, to show them and check a password before it is sent",
+		"Remote Password Policy Client");
+
+I_EXPORT_COMPONENT(
 			SimpleLoginWrap,
 			"Simple login wrap",
 			"Simple Login Wrap");
@@ -241,6 +246,16 @@ I_EXPORT_COMPONENT(
 			"External Login Callback Servlet OIDC");
 
 I_EXPORT_COMPONENT(
+			ExternalBackchannelLogoutServlet,
+			"Back-channel logout URI of the external identity providers, ends the sessions of an account signed out there",
+			"External Login Backchannel Logout Servlet OIDC");
+
+I_EXPORT_COMPONENT(
+			ExternalFrontchannelLogoutServlet,
+			"Front-channel logout URI of the external identity providers (Microsoft Entra ID), ends the sessions of the browser signed out there",
+			"External Login Frontchannel Logout Servlet OIDC Entra");
+
+I_EXPORT_COMPONENT(
 			OAuthServlet,
 			"OAuth 2.1 authorization server: metadata, client registration, sign-in, tokens, revocation",
 			"OAuth Authorization Server MCP Claude");
@@ -357,6 +372,16 @@ I_EXPORT_COMPONENT(
 			"Tenant Directory Controller Organization");
 
 I_EXPORT_COMPONENT(
+			UserConnectionController,
+			"Connections of the users to the organizations: requests, invitations and lists",
+			"User Connection Controller Organization");
+
+I_EXPORT_COMPONENT(
+			ContractProposalController,
+			"Contracts the users propose to the organizations: proposals, answers and lists",
+			"Contract Proposal Controller Organization");
+
+I_EXPORT_COMPONENT(
 			ContractNotificationPublisher,
 			"Publisher of the contract events to the parties and to the notification center",
 			"Contract Notification Publisher");
@@ -380,6 +405,16 @@ I_EXPORT_COMPONENT(
 			RemoteTenantDirectoryController,
 			"Directory of the organizations on the server of a product",
 			"Remote Tenant Directory Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteUserConnectionController,
+			"Connections of the users to the organizations on the server of a product",
+			"Remote User Connection Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteContractProposalController,
+			"Contracts the users propose to the organizations on the server of a product",
+			"Remote Contract Proposal Controller");
 
 I_EXPORT_COMPONENT(
 			PermissionsProvider,

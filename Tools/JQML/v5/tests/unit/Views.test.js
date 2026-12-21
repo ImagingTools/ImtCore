@@ -12,6 +12,7 @@ const LeftButton = 1
 function cases(name, runtime){
     const { engine, Item, MouseArea, delivery, types, flickable } = runtime
     const { ListView, GridView, Flickable, Component } = types
+    test.after(() => engine.stop())
 
     // a manual clock: frames run when the time is advanced
     let time = 0

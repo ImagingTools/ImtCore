@@ -63,6 +63,7 @@ int main(int argc, char *argv[])
 	Q_INIT_RESOURCE(controlsgalleryContactInfoCollectionDocumentServiceSdl);
 	Q_INIT_RESOURCE(controlsgalleryParamsSetTestSdl);
 	Q_INIT_RESOURCE(imtguivars);
+	DefaultImtCoreQmlInitializer::InitAssistantQml();
 	ImtCoreInitTagSqlResources();
 
 #ifdef Q_OS_WIN

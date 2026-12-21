@@ -21,6 +21,7 @@ class QtBinding {
 class QtObject {
     constructor(parent = null){
         this.$v = this.constructor.$type.initial.slice()
+        for(let [id, create] of this.constructor.$type.initialFactories) this.$v[id] = create()
         this.$f = 0
         this.$subs = null
         this.$bindings = null
@@ -44,7 +45,7 @@ class QtObject {
     }
 
     // Write without touching the binding (used by bindings and the runtime).
-    $write(id, value){
+    $write(id, value, allowTail){
         // a Behavior on the property gets the write instead (QQmlPropertyValueInterceptor)
         let skip = bypassInterceptor
         bypassInterceptor = false
@@ -57,7 +58,8 @@ class QtObject {
             this.$setParent(value === undefined ? null : value)
             return
         }
-        let prop = this.constructor.$type.props[id]
+        const type = this.constructor.$type
+        let prop = type.props[id]
         // the group of another object (font: control.font): shown by this one, which is told of its changes (a group
         // keeps its $users: Font.js lays them out again) and follows it now
         if(prop.group && value instanceof prop.group && value.$owner !== this){
@@ -94,7 +96,7 @@ class QtObject {
             if(this.$effects) this.$effects.add(prop.effect)
             else prop.effect(this, value, old)
         }
-        engine.emit(this, prop.signal, old, value)
+        if(this.$subs || type.handlers[prop.signal]) return engine.emitArgs(this, prop.signal, null, old, value, allowTail)
     }
 
     $bind(id, fn, scope, self = this){
@@ -192,7 +194,7 @@ class QtObject {
         return this.$children ? this.$children.slice() : []
     }
 
-    $setParent(parent){
+    $setParent(parent, initial = false){
         let old = this.$parent
         if(old === parent) return
         if(old && old.$children){
@@ -200,7 +202,11 @@ class QtObject {
             let children = old.$children
             let last = children.length - 1
             if(children[last] === this) children.length = last
-            else {
+            else if(children[last - 1] === this){
+                // Repeater is the last sibling after its delegates.
+                children[last - 1] = children[last]
+                children.length = last
+            } else {
                 let index = children.indexOf(this)
                 if(index >= 0) children.splice(index, 1)
             }
@@ -213,7 +219,13 @@ class QtObject {
             else if(children.length < 8) parent.$children = [...children, this]
             else children.push(this)
         }
-        this.$parentChanged(old, parent)
+        let previousInitial = this.$initialParentChange
+        this.$initialParentChange = initial
+        try {
+            this.$parentChanged(old, parent)
+        } finally {
+            this.$initialParentChange = previousInitial
+        }
         // an object that is not an item (an Action in a Menu): a parent that takes such children
         if(parent && !this.$isItem && parent.$childObjectAdded) parent.$childObjectAdded(this)
         engine.emit(this, QtObject.SIGNAL_parentChanged, old, parent)

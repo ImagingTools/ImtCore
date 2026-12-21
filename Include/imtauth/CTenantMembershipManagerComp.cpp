@@ -27,23 +27,36 @@ namespace imtauth
 
 // reimplemented (imtauth::ITenantMembershipManager)
 
-ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembershipsByTenant(const QByteArray& tenantId) const
+ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembershipsByTenant(const QByteArray& tenantId, bool* isReadPtr) const
 {
 	MembershipIds result;
 
+	if (isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
 	if (!m_membershipCollectionCompPtr.IsValid()){
 		SendErrorMessage(0, "Membership collection not configured", "CTenantMembershipManagerComp");
 		return result;
 	}
 
-	for (const QByteArray& id : GetCandidateMembershipIds(QByteArray(), tenantId)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_membershipCollectionCompPtr->GetObjectData(id, dataPtr)){
-			const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
-			if (membershipPtr != nullptr && membershipPtr->GetTenantId() == tenantId){
-				result.append(id);
-			}
+	const bool isRead = tenantId.isEmpty() || CollectionSelection::ReadObjects(
+				*m_membershipCollectionCompPtr,
+				CollectionSelection::ColumnEquals("TenantId", tenantId),
+				[&tenantId, &result](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
+		if (membershipPtr == nullptr){
+			return false;
 		}
+
+		if (membershipPtr->GetTenantId() == tenantId){
+			result.append(id);
+		}
+
+		return true;
+	});
+
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead;
 	}
 
 	return result;
@@ -62,19 +75,21 @@ ITenantMembershipManager::MembershipIds CTenantMembershipManagerComp::GetMembers
 		return result;
 	}
 
-	bool isRead = true;
-	for (const QByteArray& id : GetCandidateMembershipIds(userId, QByteArray(), &isRead)){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (!m_membershipCollectionCompPtr->GetObjectData(id, dataPtr)){
-			isRead = false;
-			continue;
+	const bool isRead = userId.isEmpty() || CollectionSelection::ReadObjects(
+				*m_membershipCollectionCompPtr,
+				CollectionSelection::ColumnEquals("UserId", userId),
+				[&userId, &result](const QByteArray& id, const imtbase::IObjectCollection::DataPtr& dataPtr){
+		const auto* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
+		if (membershipPtr == nullptr){
+			return false;
 		}
 
-		const ITenantMembership* membershipPtr = dynamic_cast<const ITenantMembership*>(dataPtr.GetPtr());
-		if (membershipPtr != nullptr && membershipPtr->GetUserId() == userId){
+		if (membershipPtr->GetUserId() == userId){
 			result.append(id);
 		}
-	}
+
+		return true;
+	});
 
 	if (isReadPtr != nullptr){
 		*isReadPtr = isRead;
@@ -198,12 +213,7 @@ QByteArray CTenantMembershipManagerComp::AddMembership(const QByteArray& userId,
 		return QByteArray();
 	}
 
-	// Create TenantEntityBinding for the new member
-	if (m_bindingManagerCompPtr.IsValid()){
-		QByteArray entityType = m_bindingEntityTypeAttrPtr.IsValid() ? *m_bindingEntityTypeAttrPtr : QByteArrayLiteral("Users");
-		m_bindingManagerCompPtr->AddBinding(tenantId, entityType, userId);
-	}
-
+	// The membership itself makes the user visible in the organization; no binding is written for it
 	TenantEvent::Publish(this, {
 				{TenantEvent::s_type, TenantEvent::s_membershipAdded},
 				{TenantEvent::s_membershipId, membershipId},
@@ -260,15 +270,6 @@ bool CTenantMembershipManagerComp::RemoveMembership(const QByteArray& membership
 	if (!m_membershipCollectionCompPtr->RemoveElements({membershipId})){
 		SendErrorMessage(0, QStringLiteral("Failed to remove membership '%1'").arg(membershipId), "CTenantMembershipManagerComp");
 		return false;
-	}
-
-	// Clean up TenantEntityBindings for the removed user
-	if (m_bindingManagerCompPtr.IsValid() && !userId.isEmpty() && !tenantId.isEmpty()){
-		QByteArray entityType = m_bindingEntityTypeAttrPtr.IsValid() ? *m_bindingEntityTypeAttrPtr : QByteArrayLiteral("Users");
-		if (!m_bindingManagerCompPtr->RemoveBinding(tenantId, entityType, userId)){
-			SendWarningMessage(0, QStringLiteral("Failed to clean up TenantEntityBindings for user '%1' in tenant '%2'")
-				.arg(QString::fromUtf8(userId), QString::fromUtf8(tenantId)), "CTenantMembershipManagerComp");
-		}
 	}
 
 	if (!CleanupTenantAssignedUserData(userId, tenantId)) {

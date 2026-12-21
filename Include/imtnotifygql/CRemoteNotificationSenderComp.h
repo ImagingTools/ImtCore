@@ -2,6 +2,8 @@
 #pragma once
 
 
+#include <memory>
+
 // Qt includes
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
@@ -23,7 +25,7 @@ namespace imtnotifygql
 /**
 	Sender of a product server: hands the notifications to the notification center of the authorization server.
 	It sends with the token of this server, so a change made outside of a user request is sent as well.
-	Sending is queued: Send and Withdraw return at once and an own thread delivers the requests one by one in their order.
+	An own thread delivers requests in order. Send and Withdraw normally return at once; a sender may opt into a bounded wait for the first attempt.
 	A request the authorization server did not answer is repeated a few times, then dropped; a refused one is dropped
 	at once. A notification without a dedup key gets one, so a repeated request does not deliver it twice.
 */
@@ -54,6 +56,8 @@ private:
 		bool isWithdraw = false;
 		Audience audience;
 		Message message;
+		// Optional first-attempt completion bit; accessed under m_queueMutex.
+		std::shared_ptr<bool> initialDeliveryFinished;
 	};
 
 	enum DeliveryResult

@@ -18,6 +18,9 @@ QtObject {
 	property var doRedoOverride: null
 	property var getUndoInfoOverride: null
 
+	// Closed here, not yet closed on the server: documentId -> objectId. Lists and notifications do not bring them back.
+	property var __serverClosingDocuments: ({})
+
 	signal startGetOpenedDocumentList()
 	signal openedDocumentListReceived(var documentListInfo)
 	signal openedDocumentListReceiveFailed(string message)
@@ -420,6 +423,10 @@ QtObject {
 		return index >= 0
 	}
 
+	function documentIsClosingOnServer(documentId){
+		return root.__serverClosingDocuments[documentId] !== undefined
+	}
+
 	function updateDocumentRepresentation(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index >= 0){
@@ -511,6 +518,12 @@ QtObject {
 		}
 
 		return __internal.openedDocuments[index].name
+	}
+
+	function documentHasPendingUpdates(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+		return decorator ? decorator.hasPendingDocumentUpdates() : false
 	}
 
 	function documentIsDirty(documentId){
@@ -776,7 +789,7 @@ QtObject {
 			return
 		}
 
-		if (documentIsOpened(documentId)){
+		if (documentIsOpened(documentId) || documentIsClosingOnServer(documentId)){
 			return
 		}
 
@@ -792,7 +805,7 @@ QtObject {
 			return
 		}
 
-		if (documentIsOpened(documentId)){
+		if (documentIsOpened(documentId) || documentIsClosingOnServer(documentId)){
 			return
 		}
 

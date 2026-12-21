@@ -89,7 +89,7 @@ PopupView {
 		Background of a row, by the same priority the table rows use: selected, then
 		hovered or keyboard-focused, then the zebra stripe. Call it from an overriding
 		\c delegate that paints its own background.
-		\param index The index in the dataProvider.items array.
+		\param index The index in the displayed list.
 		\param hovered Whether the pointer is over the row.
 		\param selected Whether the row is the selected one.
 	*/
@@ -122,6 +122,39 @@ PopupView {
 
 	// --- Selected items group at top ---
 	property bool showSelectedGroup: false
+
+	// Review the local selection in place of remote results, including items from other pages.
+	property bool selectionOnly: false
+	property string selectionCaption: ""
+	readonly property var displayItems: !root.dataProvider ? [] : root.selectionOnly ? root.dataProvider.getSelectedItems() : root.dataProvider.items
+
+	onSelectionOnlyChanged: {
+		root.__clearAllFocusIndicators()
+		if (!root.dataProvider){
+			root.__setRowCount(0)
+			return
+		}
+		if (root.selectionOnly){
+			root.__internal.resultsY = popupListView.contentY
+			loadingOverlay.stop()
+		}
+		else if (root.dataProvider.isInitialLoading){
+			loadingOverlay.start()
+		}
+		root.__showFromTop()
+		// JQML may update the displayItems binding after this handler.
+		root.__setRowCount(root.selectionOnly ? root.dataProvider.getSelectedItems().length : root.dataProvider.items.length)
+		if (root.selectionOnly){
+			filterField.setFocus(false)
+			root.forceActiveFocus()
+			root.focusedIndex = popupListView.itemCount > 0 ? 0 : -1
+		}
+		else {
+			root.__internal.restoredContentY = root.__internal.resultsY
+			__restoreScrollTimer.restart()
+			root.__focusFilter()
+		}
+	}
 
 	// --- Max height for selected group (in items) before scrolling ---
 	property int maxSelectedGroupItems: 4
@@ -193,6 +226,7 @@ PopupView {
 
 	onDataProviderChanged: {
 		if (root.__started && root.dataProvider) {
+			root.selectionOnly = false
 			for (var i = 0; i < root.knownItems.length; i++) {
 				var item = root.knownItems[i]
 				root.dataProvider.addKnownItem(item.id, item)
@@ -239,6 +273,7 @@ PopupView {
 			// below sits above the delegate decorator, whose hover never fires then.
 			Rectangle {
 				anchors.fill: parent
+				radius: Style.radiusM
 				color: root.rowBackgroundColor(model.index,
 					defaultRowMouseArea.containsMouse,
 					root.dataProvider ? root.dataProvider.isItemSelected(root.getItemId(model.index)) : false)
@@ -266,6 +301,8 @@ PopupView {
 				anchors.verticalCenter: parent.verticalCenter
 				anchors.left: parent.left
 				anchors.leftMargin: Style.marginM
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginL
 				spacing: Style.marginS
 				visible: root.showCheckBox
 
@@ -290,6 +327,9 @@ PopupView {
 					anchors.verticalCenter: parent.verticalCenter
 					font.pixelSize: root.textSize
 					color: root.fontColor
+					width: Math.max(0, parent.width - delegateCheckBox.width - parent.spacing)
+					textFormat: Text.PlainText
+					elide: Text.ElideRight
 					text: root.getItemText(model.index)
 				}
 			}
@@ -314,35 +354,35 @@ PopupView {
 
 	/*!
 		Returns the id of the item at the given index using the configured \c idRole.
-		\param index The index in the dataProvider.items array.
+		\param index The index in the displayed list.
 	*/
 	function getItemId(index){
-		if (!root.dataProvider || index < 0 || index >= root.dataProvider.items.length){
+		if (!root.dataProvider || index < 0 || index >= root.displayItems.length){
 			return ""
 		}
-		return String(root.dataProvider.items[index][root.idRole] || "")
+		return String(root.displayItems[index][root.idRole] || "")
 	}
 
 	/*!
 		Returns the display text of the item at the given index using the configured \c textRole.
-		\param index The index in the dataProvider.items array.
+		\param index The index in the displayed list.
 	*/
 	function getItemText(index){
-		if (!root.dataProvider || index < 0 || index >= root.dataProvider.items.length){
+		if (!root.dataProvider || index < 0 || index >= root.displayItems.length){
 			return ""
 		}
-		return String(root.dataProvider.items[index][root.textRole] || "")
+		return String(root.displayItems[index][root.textRole] || "")
 	}
 
 	/*!
 		Returns the full item object at the given index (for custom delegates needing extra fields).
-		\param index The index in the dataProvider.items array.
+		\param index The index in the displayed list.
 	*/
 	function getItem(index){
-		if (!root.dataProvider || index < 0 || index >= root.dataProvider.items.length){
+		if (!root.dataProvider || index < 0 || index >= root.displayItems.length){
 			return null
 		}
-		return root.dataProvider.items[index]
+		return root.displayItems[index]
 	}
 
 	//! Row the keyboard/hover focus is on. Read it from an overriding \c delegate.
@@ -350,7 +390,7 @@ PopupView {
 
 	/*!
 		Moves the focus to the given row. Call it from an overriding \c delegate.
-		\param index The index in the dataProvider.items array.
+		\param index The index in the displayed list.
 	*/
 	function focusItem(index){
 		root.__leaveFooter()
@@ -367,8 +407,8 @@ PopupView {
 		property bool hoverBlocked: true
 		property var selectedItemsList: []
 		property int selectedItemsCount: 0
-		property int rowCount: 0
 		property real restoredContentY: 0
+		property real resultsY: 0
 		property bool restoreAfterFetch: false
 		property bool selectionRevealed: false
 	}
@@ -392,7 +432,7 @@ PopupView {
 		popup arrives. Rows loaded later are left alone - the reader is scrolling then.
 	*/
 	function __revealSelectedItem(){
-		if (root.__internal.selectionRevealed || !root.dataProvider){
+		if (root.__internal.selectionRevealed || !root.dataProvider || root.selectionOnly){
 			return
 		}
 
@@ -401,7 +441,7 @@ PopupView {
 			return
 		}
 
-		var items = root.dataProvider.items
+		var items = root.displayItems
 		for (var i = 0; i < items.length; i++){
 			if (String(items[i][root.idRole] || "") === String(selectedIds[0])){
 				root.__internal.selectionRevealed = true
@@ -437,12 +477,12 @@ PopupView {
 	function started(){
 		root.__initializing = true
 		root.__started = true
+		root.selectionOnly = false
 
 		root.focusedIndex = -1
 		root.__internal.selectedFocusedIndex = -1
 		root.__internal.hoverBlocked = true
 		root.__internal.clearAllFocused = false
-		root.__internal.rowCount = 0
 		root.__internal.restoreAfterFetch = false
 		root.__internal.selectionRevealed = false
 		popupListView.itemCount = 0
@@ -529,6 +569,10 @@ PopupView {
 	}
 
 	function __focusFilter(){
+		if (root.selectionOnly){
+			root.selectionOnly = false
+			return
+		}
 		root.__internal.selectedFocusedIndex = -1
 		root.__internal.clearAllFocused = false
 		root.__internal.footerFocused = false
@@ -546,22 +590,26 @@ PopupView {
 		}
 	}
 
+	function __setRowCount(count){
+		popupListView.itemCount = count
+		if (root.focusedIndex >= count){
+			root.focusedIndex = count - 1
+		}
+	}
+
 	// --- Data provider connection ---
 	Connections {
 		target: root.dataProvider
 		enabled: root.dataProvider !== null
 
 		function onDataChanged() {
-			var count = root.dataProvider ? root.dataProvider.items.length : 0
-			var previousCount = root.__internal.rowCount
-			var previousContentY = popupListView.contentY
-
-			popupListView.itemCount = count
-			root.__internal.rowCount = count
-
-			if (root.focusedIndex >= count){
-				root.focusedIndex = count > 0 ? count - 1 : -1
+			if (root.selectionOnly){
+				return
 			}
+			var count = root.dataProvider ? root.dataProvider.items.length : 0
+			var previousCount = popupListView.itemCount
+			var previousContentY = popupListView.contentY
+			root.__setRowCount(count)
 
 			// A page appended to an existing list must not scroll the reader back to the
 			// top: rebuilding the model resets contentY, so it is put back afterwards.
@@ -587,6 +635,11 @@ PopupView {
 				return
 			}
 			root.selectionChanged(root.dataProvider.getSelectedIds())
+			if (root.selectionOnly){
+				root.__internal.restoredContentY = popupListView.contentY
+				root.__setRowCount(root.dataProvider.getSelectedItems().length)
+				__restoreScrollTimer.restart()
+			}
 			root.__rebuildSelectedGroup()
 
 			// Re-fetch to apply server-side excludeIds filtering after selection change.
@@ -600,7 +653,7 @@ PopupView {
 		}
 
 		function onIsInitialLoadingChanged(){
-			if (root.dataProvider && root.dataProvider.isInitialLoading){
+			if (!root.selectionOnly && root.dataProvider && root.dataProvider.isInitialLoading){
 				loadingOverlay.start()
 			} else {
 				loadingOverlay.stop()
@@ -637,12 +690,9 @@ PopupView {
 	MouseArea {
 		anchors.fill: background
 		visible: !root.embedded
-		onWheel: {
-			wheel.accepted = true
-		}
-		onClicked: {
-			mouse.accepted = true
-		}
+		// The background takes the pointer, so nothing under the popup gets it: a connected handler accepts the event
+		onWheel: {}
+		onClicked: {}
 		onReleased: {}
 		onPressAndHold: {}
 		onPressed: {}
@@ -674,6 +724,11 @@ PopupView {
 			// --- Search Field ---
 			CustomTextField {
 				id: filterField
+
+				visible: !root.selectionOnly
+
+				// Web text inputs consume arrows before window shortcuts.
+				Keys.onDownPressed: downShortcut.activated()
 
 				width: parent.width
 				height: Style.controlHeightM
@@ -727,6 +782,16 @@ PopupView {
 						filterField.text = ""
 					}
 				}
+			}
+
+			Text {
+				visible: root.selectionOnly
+				width: contentColumn.width
+				height: filterField.height
+				verticalAlignment: Text.AlignVCenter
+				font.pixelSize: root.textSize
+				color: root.fontColor
+				text: root.selectionCaption
 			}
 
 			// --- Selected items group ---
@@ -933,10 +998,10 @@ PopupView {
 
 					width: parent.width
 					height: parent.height
-					visible: root.dataProvider
+					visible: !root.selectionOnly && root.dataProvider
 							&& !root.dataProvider.isInitialLoading
 							&& !root.dataProvider.error
-							&& root.dataProvider.items.length === 0
+							&& root.displayItems.length === 0
 
 					Text {
 						anchors.centerIn: parent
@@ -954,11 +1019,11 @@ PopupView {
 
 					width: parent.width
 					height: parent.height
-					visible: root.dataProvider
+					visible: !root.selectionOnly && root.dataProvider
 							&& root.dataProvider.error !== null
 							&& !root.dataProvider.isInitialLoading
 							&& !root.dataProvider.isPageLoading
-							&& root.dataProvider.items.length === 0
+							&& root.displayItems.length === 0
 
 					Text {
 						anchors.centerIn: parent
@@ -1023,7 +1088,7 @@ PopupView {
 					delegate: root.delegate
 
 					onContentYChanged: {
-						if (contentHeight > 0 && contentHeight - contentY - popupListView.height <= root.itemHeight){
+						if (!root.selectionOnly && contentHeight > 0 && contentHeight - contentY - popupListView.height <= root.itemHeight){
 							if (root.dataProvider){
 								root.dataProvider.fetchMore()
 							}
@@ -1046,8 +1111,8 @@ PopupView {
 
 					height: root.itemHeight
 					color: Style.baseColor
-					visible: root.dataProvider
-							&& root.dataProvider.items.length > 0
+					visible: !root.selectionOnly && root.dataProvider
+							&& root.displayItems.length > 0
 							&& !root.dataProvider.isInitialLoading
 							&& (root.dataProvider.isPageLoading || root.dataProvider.error !== null)
 
@@ -1183,7 +1248,7 @@ PopupView {
 		root.__internal.footerFocused = false
 		root.forceActiveFocus()
 		root.__internal.hoverBlocked = true
-		let itemCount = root.dataProvider ? root.dataProvider.items.length : 0
+		let itemCount = root.displayItems.length
 		if (itemCount > 0){
 			root.focusedIndex = itemCount - 1
 			root.__scrollToRow(itemCount - 1)
@@ -1298,6 +1363,7 @@ PopupView {
 				root.__clearAllFocusIndicators()
 			} else if (filterField.textInputFocus){
 				filterField.setFocus(false)
+				root.forceActiveFocus()
 				root.__internal.hoverBlocked = true
 				// If selected group visible, tab to "Clear all" first
 				if (root.showSelectedGroup && root.__internal.selectedItemsCount > 0){
@@ -1305,7 +1371,7 @@ PopupView {
 					root.__internal.selectedFocusedIndex = -1
 					root.focusedIndex = -1
 				} else {
-					var count = root.dataProvider ? root.dataProvider.items.length : 0
+					var count = root.displayItems.length
 					if (root.focusedIndex < 0 && count > 0){
 						root.focusedIndex = 0
 					}
@@ -1316,13 +1382,13 @@ PopupView {
 				if (root.__internal.selectedItemsCount > 0){
 					root.__internal.selectedFocusedIndex = 0
 				} else {
-					var cnt = root.dataProvider ? root.dataProvider.items.length : 0
+					var cnt = root.displayItems.length
 					root.focusedIndex = cnt > 0 ? 0 : -1
 				}
 			} else if (root.__internal.selectedFocusedIndex >= 0){
 				// Tab from selected group → main list, or the footer when the list is empty
 				root.__internal.selectedFocusedIndex = -1
-				var mainCount = root.dataProvider ? root.dataProvider.items.length : 0
+				var mainCount = root.displayItems.length
 				if (mainCount > 0){
 					root.focusedIndex = 0
 				} else {
@@ -1376,6 +1442,7 @@ PopupView {
 			}
 			if (filterField.textInputFocus){
 				filterField.setFocus(false)
+				root.forceActiveFocus()
 			}
 			root.__internal.hoverBlocked = true
 
@@ -1416,6 +1483,7 @@ PopupView {
 	}
 
 	Shortcut {
+		id: downShortcut
 		sequence: "Down"
 		onActivated: {
 			if (root.__leaveFooter()){
@@ -1424,6 +1492,7 @@ PopupView {
 			}
 			if (filterField.textInputFocus){
 				filterField.setFocus(false)
+				root.forceActiveFocus()
 			}
 			root.__internal.hoverBlocked = true
 
@@ -1434,7 +1503,7 @@ PopupView {
 					root.__internal.selectedFocusedIndex = 0
 					root.__selectedContentYCorrection(true)
 				} else {
-					var mc = root.dataProvider ? root.dataProvider.items.length : 0
+					var mc = root.displayItems.length
 					root.focusedIndex = mc > 0 ? 0 : -1
 				}
 				return
@@ -1448,14 +1517,14 @@ PopupView {
 				} else {
 					// Down from last selected item → first main list item
 					root.__internal.selectedFocusedIndex = -1
-					var mainCount = root.dataProvider ? root.dataProvider.items.length : 0
+					var mainCount = root.displayItems.length
 					root.focusedIndex = mainCount > 0 ? 0 : -1
 				}
 				return
 			}
 
 			// Navigate within main list
-			var itemCount = root.dataProvider ? root.dataProvider.items.length : 0
+			var itemCount = root.displayItems.length
 			if (root.focusedIndex < 0){
 				// Down from filter → "Clear all" if selected group visible, else first main item
 				if (root.showSelectedGroup && root.__internal.selectedItemsCount > 0){
@@ -1469,7 +1538,7 @@ PopupView {
 				root.focusedIndex++
 				root.contentYCorrection(true)
 			}
-			else if (root.focusedIndex === itemCount - 1 && root.dataProvider){
+			else if (!root.selectionOnly && root.focusedIndex === itemCount - 1 && root.dataProvider){
 				root.dataProvider.fetchMore()
 			}
 		}

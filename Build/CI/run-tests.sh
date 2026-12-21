@@ -9,6 +9,7 @@ set -uo pipefail
 bin_dir=$1
 log_dir=$2
 parallel=${3:-$(nproc)}
+temp_root=${TMPDIR:-/tmp}/imtcore-tests
 stop_message='<stop-collector>'
 
 export QT_QPA_PLATFORM=offscreen
@@ -47,7 +48,9 @@ run_test() {
 	collect "$xml_fifo" "$log_dir/$name.%03d.xml" &
 	xml_pid=$!
 
-	"$test_exe" -o "$text_fifo,txt" -o "$xml_fifo,junitxml" -maxwarnings 0 > "$parts_dir/console.out" 2>&1
+	# Each executable gets its own temp folder: components clean up shared subfolders of the temp folder
+	mkdir -p "$temp_root/$name"
+	TMPDIR="$temp_root/$name" "$test_exe" -o "$text_fifo,txt" -o "$xml_fifo,junitxml" -maxwarnings 0 > "$parts_dir/console.out" 2>&1
 	code=$?
 
 	printf '%s' "$stop_message" > "$text_fifo"

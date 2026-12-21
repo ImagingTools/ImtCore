@@ -3,6 +3,8 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QSet>
 #include <QtSql/QSqlQuery>
 
 // ACF includes
@@ -40,12 +42,18 @@ public:
 
 	// reimplemented (imtnotify::INotificationInboxController)
 	virtual bool Store(const imtnotify::INotification& notification, const QByteArray& dedupKey, bool& isStored) override;
+	virtual bool StoreForRecipients(
+				const imtnotify::INotification& notification,
+				const QByteArrayList& recipientIds,
+				const QByteArray& dedupKey,
+				QByteArrayList& storedRecipientIds) override;
 	virtual bool MarkRead(const imtnotify::NotificationScope& scope, const QByteArrayList& ids, QByteArrayList& changedIds) override;
 	virtual bool MarkAllRead(const imtnotify::NotificationScope& scope, const QDateTime& createdUntil, QByteArrayList& changedIds) override;
 	virtual bool MarkDelivered(const imtnotify::NotificationScope& scope, const QByteArrayList& ids, QByteArrayList& changedIds) override;
 	virtual bool MarkAllDelivered(const imtnotify::NotificationScope& scope, const QDateTime& createdUntil, QByteArrayList& changedIds) override;
 	virtual bool Remove(const imtnotify::NotificationScope& scope, const QByteArrayList& ids, QByteArrayList& removedIds) override;
 	virtual bool RemoveGroup(const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey, const QByteArrayList& userIds) override;
+	virtual bool RemoveGroupExcept(const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey, const QByteArrayList& retainedUserIds) override;
 	virtual bool RemoveUserNotifications(const QByteArray& tenantId, const QByteArray& userId) override;
 	virtual bool RemoveExpired(const QDateTime& createdBefore, int maxCount, bool& isComplete) override;
 
@@ -70,6 +78,34 @@ private:
 	bool UpdateGroup(const imtnotify::INotification& notification, QByteArray& notificationId);
 
 	bool ClaimDedupKey(const imtnotify::NotificationScope& scope, const QByteArray& dedupKey, bool& isNew);
+
+	/**
+		The dedup key claimed in the inboxes of several recipients of one tenant and product.
+		\param newRecipientIds	the recipients whose inbox did not have the key.
+	*/
+	bool ClaimDedupKeys(
+				const imtnotify::NotificationScope& scope,
+				const QByteArrayList& recipientIds,
+				const QByteArray& dedupKey,
+				QByteArrayList& newRecipientIds);
+
+	/**
+		The recipients whose inbox has an open notification of the group.
+	*/
+	bool SelectOpenGroups(
+				const imtnotify::NotificationScope& scope,
+				const QByteArray& groupKey,
+				const QByteArrayList& recipientIds,
+				QSet<QByteArray>& groupRecipientIds);
+
+	/**
+		A new notification for each recipient in one statement, by recipient; a recipient whose inbox has an open
+		notification of the group gets none.
+	*/
+	bool InsertNotifications(
+				const imtnotify::INotification& notification,
+				const QByteArrayList& recipientIds,
+				QHash<QByteArray, QByteArray>& notificationIds);
 	bool ExecQuery(const QString& query, const QVariantMap& bindValues, QSqlQuery& sqlQuery) const;
 	bool ReadIds(QSqlQuery& sqlQuery, QByteArrayList& ids) const;
 

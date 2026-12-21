@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import QtTest 1.12
 import imtauthgui 1.0
@@ -8,30 +9,35 @@ TestCase {
 	name: "TenantPartnersPage"
 	when: windowShown
 
-	// Counts what the page reads; the models are plain lists with count and get
+	// Keeps every read of the address book to be answered later, and every command
 	Component {
-		id: apiClientComp
+		id: clientComp
 
-		QtObject {
-			property int requestReads: 0
-			property int connectionReads: 0
-			property var connectionRequestsModel: null
-			property var connectionsModel: null
+		TenantManagementApiClient {
+			property var reads: []
+			property var commands: []
 
-			signal connectionRequestCreated(string requestId)
-			signal connectionRequestError(string errorMessage)
-			signal requestFailed(string message)
-			signal connectionRequestsReceived()
-			signal connectionRequestApproved(string connectionId)
-			signal connectionRequestRejected()
-			signal connectionRequestCanceled()
-			signal connectionsReceived()
 			signal subscriptionConnectionCodesChanged(var notification)
 			signal subscriptionsResumed()
-			signal connectionRemoved(string connectionId)
 
-			function fetchConnectionRequests(tenantId){ requestReads++ }
-			function fetchConnections(tenantId){ connectionReads++ }
+			function fetchAddressBookPage(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+			function approveConnectionRequest(requestId, tenantId) { commands.push("approve " + requestId + " " + tenantId) }
+			function rejectConnectionRequest(requestId, tenantId) { commands.push("reject " + requestId + " " + tenantId) }
+			function cancelConnectionRequest(requestId, tenantId) { commands.push("cancel " + requestId + " " + tenantId) }
+			function removeConnection(connectionId, tenantId) { commands.push("remove " + connectionId + " " + tenantId) }
+		}
+	}
+
+	Component {
+		id: stateComp
+
+		QtObject {
+			property bool canConnectOrganization: true
+			property bool canManageOrganizationConnections: true
+			function hasAnyPermission(ids) { return true }
+			function hasPermission(id) { return true }
 		}
 	}
 
@@ -39,113 +45,206 @@ TestCase {
 		id: pageComp
 
 		TenantPartnersPage {
-			width: 800
+			width: 900
 			height: 600
 		}
 	}
 
-	function listOf(rows){
-		return {"count": rows.length, "get": function(index){ return rows[index] }}
-	}
-
-	function createPage(apiClient){
-		let page = createTemporaryObject(pageComp, testCase.parent, {"apiClient": apiClient, "model": {"m_id": "tenant-id"}})
+	function build() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {apiClient: client, stateManager: state, model: {m_id: "org"}})
+		verify(page !== null)
 		verify(page.visible, "The page is shown")
-		wait(300)
-		apiClient.requestReads = 0
-		apiClient.connectionReads = 0
-
-		return page
+		// The page reads the list after its bindings settled
+		tryVerify(function() { return client.reads.length > 0 }, 1000)
+		// The reads of the creation are done; the last one is answered
+		wait(50)
+		return {client: client, page: page}
 	}
 
-	function createFilledClient(){
-		let apiClient = createTemporaryObject(apiClientComp, testCase)
-		apiClient.connectionRequestsModel = listOf([
-			{"id": "out", "status": "Pending", "sourceTenantId": "tenant-id", "sourceTenantName": "Me", "targetTenantId": "y", "targetTenantName": "Y",
-				"message": "", "createdAt": ""},
-			{"id": "in", "status": "Pending", "sourceTenantId": "x", "sourceTenantName": "X", "targetTenantId": "tenant-id", "targetTenantName": "Me",
-				"message": "Let us work together", "createdAt": ""},
-			{"id": "old", "status": "Rejected", "sourceTenantId": "z", "sourceTenantName": "Z", "targetTenantId": "tenant-id", "targetTenantName": "Me",
-				"message": "", "createdAt": ""}
-		])
-		apiClient.connectionsModel = listOf([
-			{"id": "c1", "status": "Active", "partnerId": "p1", "partnerName": "P1"},
-			{"id": "c3", "status": "Removed", "partnerId": "p3", "partnerName": "P3"}
-		])
-		return apiClient
+	// A page made and shown in one step reads its list once: its own reload goes with the one of the new provider
+	function test_pageMadeAndShownInOneStepReadsOnce() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const state = createTemporaryObject(stateComp, testCase)
+		const page = createTemporaryObject(pageComp, testCase.parent, {visible: false, apiClient: client, stateManager: state, model: {m_id: "org"}})
+		verify(page !== null)
+		page.visible = true
+		wait(0)
+		compare(client.reads.length, 1)
+		wait(50)
+		compare(client.reads.length, 1)
 	}
 
-	function rowById(rows, rowId){
-		for (let i = 0; i < rows.length; ++i){
-			if (rows[i].id === rowId)
-				return rows[i]
-		}
-		return null
+	function lastRead(ctx) {
+		return ctx.client.reads[ctx.client.reads.length - 1]
 	}
 
-	// The answers wanted from this organization come first; answered requests and removed partners are not rows
-	function test_theAnswersWantedComeFirst(){
-		let page = createPage(createFilledClient())
-		let rows = page.buildRows()
+	function partners(prefix, count) {
+		const result = []
+		for (let i = 0; i < count; i++)
+			result.push({id: "connection:" + prefix + i, kind: "Partner", connectionId: prefix + i, partnerId: "p" + prefix + i, partnerName: prefix + i})
+		return result
+	}
 
-		compare(rows.length, 3, "Only the pending requests and the active connections are rows")
+	function answerFirstRead(ctx) {
+		lastRead(ctx).respond({entries: [
+			{id: "request:in", kind: "IncomingRequest", requestId: "in", partnerId: "x", partnerName: "X", message: "Let us work together",
+				since: "2026-01-02T12:00:00.000Z"},
+			{id: "request:out", kind: "OutgoingRequest", requestId: "out", partnerId: "y", partnerName: "Y"},
+			{id: "connection:c1", kind: "Partner", connectionId: "c1", partnerId: "p1", partnerName: ""}
+		], totalCount: 3, incomingRequestCount: 1}, "")
+	}
+
+	// A portion in the order of the server: the answers wanted from this organization first, then the requests sent, then the partners
+	function test_rowsInTheOrderOfTheServer() {
+		const ctx = build()
+		const read = lastRead(ctx)
+		compare(read.tenant, "org")
+		compare(read.request.text, "")
+		compare(read.request.offset, 0)
+		compare(read.request.count, 50)
+		compare(read.request.partnerIds.length, 0)
+		answerFirstRead(ctx)
+
+		const rows = ctx.page.effectiveModel
+		compare(rows.length, 3)
+		compare(rows[0].id, "request:in")
 		compare(rows[0].kind, "incomingRequest")
+		compare(rows[0].requestId, "in")
 		compare(rows[0].partner, "X")
 		compare(rows[0].message, "Let us work together")
-		verify(rowById(rows, "request:old") === null, "An answered request is not a row")
-		verify(rowById(rows, "connection:c3") === null, "A removed connection is not a row")
-
-		let outgoing = rowById(rows, "request:out")
-		compare(outgoing.kind, "outgoingRequest")
-		compare(outgoing.partner, "Y")
-
-		let partner = rowById(rows, "connection:c1")
-		compare(partner.kind, "partner")
-		compare(partner.partnerId, "p1")
+		compare(rows[0].state, "Waiting for your answer")
+		compare(rows[0].sinceText, ContractTexts.dateText("2026-01-02T12:00:00.000Z"))
+		compare(rows[1].kind, "outgoingRequest")
+		compare(rows[1].state, "Waiting for the partner")
+		compare(rows[1].sinceText, "")
+		compare(rows[2].kind, "partner")
+		compare(rows[2].connectionId, "c1")
+		compare(rows[2].partnerId, "p1")
+		compare(rows[2].partner, "Unknown organization")
+		compare(rows[2].state, "In the address book")
+		compare(ctx.page.dataProvider.totalCount, 3)
+		compare(ctx.page.dataProvider.incomingRequestCount, 1)
+		verify(!ctx.page.dataProvider.hasMore)
 	}
 
-	// Notifications of the partner, e.g. an incoming request, show without a reload; a burst reads once
-	function test_aBurstOfNotificationsReadsOnce(){
-		let apiClient = createTemporaryObject(apiClientComp, testCase)
-		let page = createPage(apiClient)
-
-		apiClient.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestReceived"})
-		apiClient.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestReceived"})
-		apiClient.subscriptionsResumed()
-
-		tryCompare(apiClient, "requestReads", 1, 3000)
-		wait(300)
-		compare(apiClient.requestReads, 1)
-		compare(apiClient.connectionReads, 1)
+	function test_nextPortionStartsAfterTheLoadedRows() {
+		const ctx = build()
+		lastRead(ctx).respond({entries: partners("a", 50), totalCount: 70, incomingRequestCount: 0}, "")
+		verify(ctx.page.dataProvider.hasMore)
+		ctx.page.dataProvider.fetchMore()
+		const next = lastRead(ctx)
+		compare(next.request.offset, 50)
+		compare(next.request.count, 50)
+		next.respond({entries: partners("b", 20), totalCount: 70, incomingRequestCount: 0}, "")
+		compare(ctx.page.effectiveModel.length, 70)
+		verify(!ctx.page.dataProvider.hasMore)
 	}
 
-	// An own action and the notification it causes read once
-	function test_anOwnActionAndItsNotificationReadOnce(){
-		let apiClient = createTemporaryObject(apiClientComp, testCase)
-		let page = createPage(apiClient)
+	// The search is the server's and starts the list again
+	function test_theSearchIsAskedFromTheServer() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		ctx.page.dataProvider.fetch("bet")
+		const read = lastRead(ctx)
+		compare(read.request.text, "bet")
+		compare(read.request.offset, 0)
+		read.respond({entries: partners("bet", 1), totalCount: 1, incomingRequestCount: 1}, "")
+		compare(ctx.page.effectiveModel.length, 1)
+		compare(ctx.page.dataProvider.incomingRequestCount, 1)
+	}
 
-		apiClient.connectionRemoved("connection-id")
-		apiClient.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRemoved"})
+	// A command takes the IDs of its row; a row answers only the commands of its kind, one at a time
+	function test_theCommandsTakeTheIdsOfTheRow() {
+		const ctx = build()
+		answerFirstRead(ctx)
 
-		tryCompare(apiClient, "connectionReads", 1, 3000)
+		ctx.page.answer("request:in", true)
+		compare(ctx.page.busyRowId, "request:in")
+		ctx.page.busyRowId = ""
+		ctx.page.answer("request:in", false)
+		ctx.page.busyRowId = ""
+		ctx.page.withdraw("request:out")
+		ctx.page.busyRowId = ""
+		ctx.page.answer("request:out", true)
+		ctx.page.withdraw("connection:c1")
+		ctx.page.answer("connection:c1", false)
+		ctx.page.answer("unknown", true)
+		compare(ctx.client.commands, ["approve in org", "reject in org", "cancel out org"])
+
+		ctx.client.connectionRequestApproved("new")
+		compare(ctx.page.busyRowId, "")
+	}
+
+	function findButtons(item, text, result) {
+		// The decorators that give the buttons their size are not loaded here: shown is enough
+		if (item.text === text && item.visible && item.clicked !== undefined)
+			result.push(item)
+		for (let i = 0; i < item.children.length; ++i)
+			findButtons(item.children[i], text, result)
+		return result
+	}
+
+	// The answer to a request and the withdrawal of an own one are buttons on their rows
+	function test_theRowsShowTheirButtons() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		tryVerify(function() { return findButtons(ctx.page, "Accept", []).length === 1 }, 2000, "Accept on the incoming request")
+		compare(findButtons(ctx.page, "Decline", []).length, 1)
+		compare(findButtons(ctx.page, "Withdraw", []).length, 1)
+	}
+
+	// Notifications of the partner, e.g. an incoming request, show without a reload; a burst reads the loaded rows once
+	function test_aBurstOfNotificationsReadsOnce() {
+		const ctx = build()
+		lastRead(ctx).respond({entries: partners("a", 50), totalCount: 60, incomingRequestCount: 0}, "")
+		ctx.page.dataProvider.fetchMore()
+		lastRead(ctx).respond({entries: partners("b", 10), totalCount: 60, incomingRequestCount: 0}, "")
+		compare(ctx.page.effectiveModel.length, 60)
+		const readsBefore = ctx.client.reads.length
+
+		ctx.client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestReceived"})
+		ctx.client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestReceived"})
+		ctx.client.subscriptionsResumed()
+
+		tryCompare(ctx.client.reads, "length", readsBefore + 1, 3000)
 		wait(300)
-		compare(apiClient.connectionReads, 1)
+		compare(ctx.client.reads.length, readsBefore + 1)
+		// The loaded rows are read again, so the list keeps its place
+		compare(lastRead(ctx).request.offset, 0)
+		compare(lastRead(ctx).request.count, 60)
+	}
+
+	// An own command and the notification it causes read once
+	function test_anOwnCommandAndItsNotificationReadOnce() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		const readsBefore = ctx.client.reads.length
+
+		ctx.client.connectionRemoved("c1")
+		ctx.client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRemoved"})
+
+		tryCompare(ctx.client.reads, "length", readsBefore + 1, 3000)
+		wait(300)
+		compare(ctx.client.reads.length, readsBefore + 1)
 	}
 
 	// A hidden page reads when it is shown, once for every notification it missed
-	function test_aHiddenPageReadsWhenShown(){
-		let apiClient = createTemporaryObject(apiClientComp, testCase)
-		let page = createPage(apiClient)
+	function test_aHiddenPageReadsWhenShown() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		const readsBefore = ctx.client.reads.length
 
-		page.visible = false
-		apiClient.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestApproved"})
-		apiClient.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRemoved"})
+		ctx.page.visible = false
+		ctx.client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestApproved"})
+		ctx.client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRemoved"})
 		wait(300)
-		compare(apiClient.requestReads, 0)
+		compare(ctx.client.reads.length, readsBefore)
 
-		page.visible = true
-		tryCompare(apiClient, "requestReads", 1, 3000)
+		ctx.page.visible = true
+		tryVerify(function() { return ctx.client.reads.length > readsBefore }, 3000)
 		wait(300)
-		compare(apiClient.requestReads, 1)
+		compare(ctx.client.reads.length, readsBefore + 1)
 	}
 }

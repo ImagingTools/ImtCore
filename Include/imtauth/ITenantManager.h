@@ -20,6 +20,7 @@ public:
 	/**
 		The organization, or an invalid pointer when there is none or it could not be read.
 		\param isReadPtr [optional] False when the storage could not be read: an invalid pointer then says nothing.
+			A remote storage that refuses the request (HTTP 403) has answered: there is no organization for its caller.
 	*/
 	virtual ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const = 0;
 	/**

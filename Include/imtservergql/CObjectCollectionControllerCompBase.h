@@ -288,6 +288,33 @@ protected:
 		The default implementation accepts the object unchanged.
 	*/
 	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const;
+
+	struct PreparedObjectImport
+	{
+		QByteArray objectId;
+		QByteArray typeId;
+		QString name;
+		QString description;
+		istd::IChangeableUniquePtr objectPtr;
+	};
+
+	enum class ImportIdCheck
+	{
+		RequireUnused,
+		DeferToCaller // For a read-only plan with a caller-specific scope check.
+	};
+
+	bool PrepareObjectImport(
+				const sdl::V1_0::imtbase::CImportObjectInput& input,
+				const QByteArray& data,
+				const imtgql::CGqlRequest& gqlRequest,
+				ImportIdCheck idCheck,
+				PreparedObjectImport& prepared,
+				QString& errorMessage) const;
+	bool InsertPreparedObjectImport(
+				const PreparedObjectImport& prepared,
+				const imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
 	virtual int GetObjectTypeIdIndex(const QByteArray& typeId) const;
 	virtual int GetMimeTypeIndex(const QString& mimeType) const;
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const;
@@ -393,6 +420,17 @@ protected:
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& objectId,
 				const istd::IChangeable& object,
+				QString& errorMessage) const;
+	/**
+		Adapt an object received as raw data by \c SetObjectData to the stored object it overwrites, after \ref CheckObjectData
+		and before it is stored. A controller whose \ref CreateAdaptedObjectData hands out a part of the object keeps the rest of
+		the stored object here. The default implementation changes nothing.
+		\param objectId ID of the object to overwrite.
+	*/
+	virtual bool AdaptObjectToStore(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				istd::IChangeable& object,
 				QString& errorMessage) const;
 	virtual bool CheckObjectAccess(
 				const imtgql::CGqlRequest& gqlRequest,

@@ -100,6 +100,7 @@
         <Component ExportedId="ApplicationInfo" ComponentId="ConsoleApplicationFramework/ApplicationInfo"/>
         <Component ExportedId="DatabaseFilePath" ComponentId="LogDatabase/DatabaseFilePath"/>
         <Component ExportedId="Log" ComponentId="ConsoleApplicationFramework/Log"/>
+        <Component ExportedId="LogCleanupParams" ComponentId="LogDatabase/LogCleanupParams"/>
         <Component ExportedId="LogDatabase" ComponentId="LogDatabase/LogDatabase"/>
         <Component ExportedId="LogFilePath" ComponentId="ConsoleApplicationFramework/LogFilePath"/>
         <Component ExportedId="LogSystemLocation" ComponentId="ConsoleApplicationFramework/LogSystemLocation"/>

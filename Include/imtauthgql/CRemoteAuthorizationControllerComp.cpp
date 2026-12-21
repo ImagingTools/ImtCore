@@ -19,8 +19,11 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 			const QByteArray& state,
 			const QByteArray& code,
 			const QString& providerError,
-			QString& message) const
+			QString& message,
+			QByteArray& browserKey) const
 {
+	browserKey.clear();
+
 	namespace authsdl = sdl::V1_0::imtauth;
 
 	authsdl::HandleExternalLoginCallbackRequestArguments arguments;
@@ -49,6 +52,9 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 	}
 
 	message = payload.message.HasValue() ? *payload.message : QString();
+	if (payload.browserKey.HasValue()){
+		browserKey = payload.browserKey->toLatin1();
+	}
 
 	return *payload.ok;
 }
@@ -179,8 +185,8 @@ sdl::V1_0::imtauth::CPermissionList CRemoteAuthorizationControllerComp::OnGetPer
 
 	QByteArrayList permissions = response.permissions->ToList();
 	permissions += imtgql::CollectImpliedPermissions(*gqlContextPtr, permissions);
-	const imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr)
-				+ imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, gqlContextPtr->GetUserId());
+	// Puma has already applied ownership and token limits. The local context may predate a transfer.
+	const imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, gqlContextPtr->GetUserId());
 	for (const QByteArray& permission : grantedPermissions){
 		if (!permissions.contains(permission)){
 			permissions.append(permission);
@@ -224,6 +230,15 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CRemoteAuthorizationControllerCom
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CExternalLoginProviderList>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CFindExternalLoginProviderPayload CRemoteAuthorizationControllerComp::OnFindExternalLoginProvider(
+			const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& /*findExternalLoginProviderRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CFindExternalLoginProviderPayload>(gqlRequest, errorMessage);
 }
 
 

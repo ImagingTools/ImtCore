@@ -20,6 +20,10 @@ private slots:
 	void testContracts_ProductIsFixedByActor();
 	void testContracts_ForeignProductCommandsAreUnavailable();
 	void testContracts_SelectionAndCacheAreProductScoped();
+	void testContracts_ListShowsOnlyTheContractsOfTheOrganization();
+	void testContracts_TheCachesKeepTheirSize();
+	void testContracts_TheCachesAreBounded();
+	void testContracts_AnAnswerIsLookedForByItsUser();
 	void testContracts_PermissionsMustBelongToProduct();
 	void testContracts_DocumentDistributionOfAParty();
 	void testContracts_TemplateGivenToManyFollowsTheRole();
@@ -30,13 +34,31 @@ private slots:
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
 	void testContracts_SystemRoleHasTheTemplateOfEachOrganization();
 	void testContracts_SystemTypeTakesTheRolesOfTheOrganization();
+	// Contracts with people
+	void testContracts_UserListIsAPartyOfTheInitiator();
+	void testContracts_UserListChangesAreJournaled();
+	void testContracts_UserListIsOfferedTheTerms();
+	void testContracts_EntryOfTheListNeedsItsOwnAcceptance();
+	void testContracts_UserOfTheListAnswersFromAnywhere();
+	void testContracts_UserAddedAgainAnswersAgain();
+	void testContracts_RemovingFromTheListKeepsTheAnswersOfOthers();
+	void testContracts_AUserOfTheListWhoAcceptsIsConnected();
+	void testProposals_AUserProposesToAnOrganizationThatKnowsIt();
+	void testProposals_TheOrganizationAcceptsADraftOfAContractWithPeople();
+	void testProposals_DeclinedByTheOrganizationOrWithdrawnByTheUser();
+	void testDelegatedAccess_TheListGivesThePermissionsOfTheContract();
+	void testNotifications_TheListReceivesTheOffers();
+	void testNotifications_TheListLearnsTheNoticeAndItsRevocation();
+	void testContracts_UserContractsComeWithTheGroupsOfTheUser();
 	// Memberships
 	void testFindMembership_LoadsOnlyTheCandidate();
 	void testFindMembership_CollectionWithoutFilters_FindsTheRightOne();
 	void testFindMembership_NonUuidIds_MatchNothing();
 	void testGetMembershipsByUser_ReturnsOnlyTheUsers();
+	void testGetMembershipsByUser_WrongCandidateTypeIsReadFailure();
 	void testGetMembershipsByTenant_ReturnsOnlyTheTenants();
 	void testIsMember_InactiveMembershipIsNoMember();
+	void testContractGroups_ReadSharedAncestorsOnce();
 
 	// Organizations
 	void testOwnedOrCreated_ReturnsOwnedAndCreatedOnly();
@@ -48,6 +70,7 @@ private slots:
 	void testChildTenantIds_ReportsAFailedRead();
 	void testOwnedOrCreated_ReportsAFailedRead();
 	void testRemoveMembership_RefusedWhenItCannotBeRead();
+	void testRemoveTenant_TheMembersAreToldTheirMembershipEnded();
 	void testRemoveVerificationData_UnreadableCodeIsRemovedAnyway();
 	void testConsumeVerification_OnlyOneConcurrentCallerSucceeds();
 	void testRevokeInvitationsSentBy_ReportsAnUnreadInvitation();
@@ -79,7 +102,8 @@ private slots:
 	void testShareDocument_SharesUnderEachContract();
 	void testRemoveUnrelatedShares_KeepsTheSharesOfARelationshipOutsideItsValidity();
 	void testShareDocument_RefusesAPartnerWithoutAContractInForce();
-	void testRemoveUnrelatedShares_ReadsTheRelationshipsOncePerCachePeriod();
+	void testRemoveUnrelatedShares_ReadsTheRelationshipsEachTime();
+	void testRemoveUnrelatedShares_ReadsTheRelationshipsAgainAfterThePeriod();
 
 	// Connections
 	void testGetConnectionIds_LoadsOnlyTheTenants();
@@ -97,6 +121,23 @@ private slots:
 	void testRemoveVerificationData_EndsTheVerification();
 	void testVerifyUser_CodeThatCannotBeRemovedStaysBlocked();
 	void testGenerateVerificationData_FailsWhileTheOldCodeStays();
+
+	// Documents of the personal spaces given under contracts with people
+	void testPersonalShare_GivesTheDocumentToTheOrganizationBindingTheUser();
+	void testPersonalShare_RefusesAUserTheContractDoesNotBind();
+	void testPersonalShare_SuspendedAndResumedWhenThePeopleChange();
+	void testPersonalShare_FailedCheckOfThePeopleIsTriedAgain();
+	void testPersonalShare_AcceptedAsSuspendedWhileTheUserIsNotBound();
+	void testPersonalShare_GivingItAgainEndsTheSuspension();
+	void testPersonalShare_FollowsTheDistributionOfTheContract();
+	void testPersonalShare_TheOrganizationKnowsTheTitlesOfItsContractsWithPeople();
+	void testPersonalShare_TheListOfSharesFollowsThePeopleAtOnce();
+	void testGrantCache_KeptByAnswersAndRecordsDroppedByAContract();
+	void testGroupMembers_ReadInTheDatabaseWithTheNestedGroups();
+	void testMemberAcceptances_OnlyOfTheUsersAskedAbout();
+	void testJournal_PagesAndTheReminderLookupInTheDatabase();
+	void testReceivedGroups_TellTheContractsGivingPermissions();
+	void testUnendedContracts_WithoutTheEndedOnesAndTheDraftsOfOthers();
 };
 
 

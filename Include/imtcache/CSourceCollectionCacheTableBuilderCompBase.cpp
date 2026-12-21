@@ -463,10 +463,13 @@ bool CSourceCollectionCacheTableBuilderCompBase::DeleteRowsById(
 			const QStringList& documentIds,
 			BuildResult& result) const
 {
-	/**
-		Ids are UUID text produced by QUuid or read back from a UUID column, so quoting them is enough.
-	*/
-	const QString quotedIds = QStringLiteral("'%1'").arg(documentIds.join(QStringLiteral("','")));
+	QByteArrayList ids;
+	ids.reserve(documentIds.size());
+	for (const QString& documentId : documentIds){
+		ids.append(documentId.toUtf8());
+	}
+
+	const QString quotedIds = imtdb::SqlValueList(ids);
 	const QString removedCondition = QStringLiteral(R"(%1 IN (%2))")
 										 .arg(imtdb::QuoteIdentifier(GetObjectIdColumn()), quotedIds);
 	QString logError;

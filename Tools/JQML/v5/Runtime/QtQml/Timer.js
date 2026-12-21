@@ -8,6 +8,14 @@ class Timer extends QtObject {
     constructor(parent = null){
         super(parent)
         this.$handle = null
+        this.$zeroPosted = false
+        engine.scheduleComponentComplete(this)
+    }
+
+    // Declarative running, interval and triggeredOnStart can be set in any order.
+    $componentComplete(){
+        super.$componentComplete()
+        if(this.$v[Timer.RUNNING]) this.$schedule(true)
     }
 
     start(){ this.running = true }
@@ -17,15 +25,42 @@ class Timer extends QtObject {
         this.running = true
     }
 
-    $schedule(){
+    $schedule(starting = false){
+        if(!(this.$f & engine.COMPLETED)) return
         this.$cancel()
         if(!this.$v[Timer.RUNNING] || this.$f & engine.DESTROYED) return
-        this.$start(Math.max(0, this.$v[Timer.INTERVAL]))
+        let interval = Math.max(0, this.$v[Timer.INTERVAL])
+        this.$start(interval)
+        // At interval zero the first timeout already supplies this trigger.
+        if(starting && this.$v[Timer.TRIGGEREDONSTART] && interval > 0){
+            let handle = this.$handle
+            engine.postFunction(() => {
+                if(this.$handle === handle) engine.emitArgs(this, Timer.SIGNAL_triggered, [])
+            })
+        }
     }
 
     // the timer expires after interval; a frame that comes first fires it when it is due (engine.runDueTimers)
     $start(interval){
-        this.$handle = setTimeout(() => this.$fire(), interval)
+        // A zero timer keeps one place in the posted queue, even across a synchronous
+        // stop and restart. A stop or a switch to a positive interval disarms it.
+        if(interval === 0){
+            this.$handle = this
+            if(!this.$zeroPosted){
+                this.$zeroPosted = true
+                engine.postFunction(() => {
+                    this.$zeroPosted = false
+                    if(this.$handle === this) this.$fire()
+                })
+            }
+            engine.timerScheduled(this, interval)
+            return
+        }
+        let handle = this.$handle = setTimeout(() => {
+            engine.dispatchPostedEvents()
+            // A posted call can cancel or restart this timer.
+            if(this.$handle === handle) this.$fire()
+        }, interval)
         engine.timerScheduled(this, interval)
     }
 
@@ -35,6 +70,9 @@ class Timer extends QtObject {
         if(engine.isStopped()) return
         if(!this.$v[Timer.RUNNING]) return
         if(!this.$v[Timer.REPEAT]) this.$write(Timer.RUNNING, false)
+        // QQuickWindow polishes items before it delivers the next frame's timer callbacks.
+        // Apply pending positioner/layout work before exposing the timer's triggered signal.
+        if(!engine.inUpdate()) engine.flushFrame()
         engine.batch(() => engine.emitArgs(this, Timer.SIGNAL_triggered, []))
         if(this.$v[Timer.REPEAT] && this.$v[Timer.RUNNING] && this.$handle === null && !(this.$f & engine.DESTROYED)){
             this.$start(Math.max(0, this.$v[Timer.INTERVAL]))
@@ -42,16 +80,13 @@ class Timer extends QtObject {
     }
 
     $fireNow(){
-        if(this.$handle !== null){
-            clearTimeout(this.$handle)
-            this.$handle = null
-        }
+        this.$cancel()
         this.$fire()
     }
 
     $cancel(){
         if(this.$handle !== null){
-            clearTimeout(this.$handle)
+            if(this.$handle !== this) clearTimeout(this.$handle)
             this.$handle = null
         }
         engine.timerDone(this)
@@ -68,9 +103,7 @@ defineType(Timer, {
         running: {
             kind: 'bool',
             effect(timer, running){
-                // A Timer that runs from the start fires after the component is complete
-                if(running && timer.$v[Timer.TRIGGEREDONSTART]) engine.queueCall(() => engine.emitArgs(timer, Timer.SIGNAL_triggered, []))
-                if(running) timer.$schedule()
+                if(running) timer.$schedule(true)
                 else timer.$cancel()
             },
         },

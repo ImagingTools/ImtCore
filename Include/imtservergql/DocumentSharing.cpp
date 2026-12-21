@@ -11,6 +11,7 @@
 #include <imtbase/COperationContext.h>
 #include <imtcol/CDocumentIdFilter.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 
 
@@ -56,6 +57,8 @@ QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus sta
 		return QStringLiteral("Active");
 	case imtauth::IDocumentShareInfo::DSS_DECLINED:
 		return QStringLiteral("Declined");
+	case imtauth::IDocumentShareInfo::DSS_SUSPENDED:
+		return QStringLiteral("Suspended");
 	case imtauth::IDocumentShareInfo::DSS_PENDING:
 		break;
 	}
@@ -153,7 +156,8 @@ imtauth::SharingScope SharingScopeFromString(const QString& sharingScope)
 sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 			const imtauth::IDocumentShareInfo& shareInfo,
 			const imtauth::IDocumentShareManager* shareManagerPtr,
-			const QByteArray& tenantId)
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType)
 {
 	sdl::V1_0::imtbase::CDocumentShare retVal;
 	retVal.id = shareInfo.GetShareId();
@@ -175,7 +179,7 @@ sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 	retVal.contractId = shareInfo.GetContractId();
 	retVal.accessLevel = DocumentAccessLevelToString(shareInfo.GetAccessLevel());
 	retVal.status = DocumentShareStatusToString(shareInfo.GetStatus());
-	retVal.isEffective = shareManagerPtr != nullptr && shareManagerPtr->IsShareEffective(shareInfo, tenantId);
+	retVal.isEffective = shareManagerPtr != nullptr && shareManagerPtr->IsShareEffective(shareInfo, tenantId, tenantType);
 	retVal.validUntil = shareInfo.GetValidUntil().toString(Qt::ISODateWithMs);
 	retVal.message = shareInfo.GetMessage();
 	retVal.createdAt = shareInfo.GetCreatedAt().toString(Qt::ISODateWithMs);
@@ -190,6 +194,24 @@ bool IsAccessCheckBypassed(const imtgql::CGqlRequest& gqlRequest)
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 
 	return imtauthgql::IsSuperuserRequest(gqlRequest) && gqlContextPtr != nullptr && gqlContextPtr->GetTenantId().isEmpty();
+}
+
+
+QByteArray GetShareOwnerId(const imtgql::CGqlRequest& gqlRequest, imtbase::TenantType& tenantType)
+{
+	tenantType = imtbase::TT_ORGANIZATION;
+
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return QByteArray();
+	}
+
+	const QByteArray retVal = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+	if (tenantType == imtbase::TT_USER && imtauthgql::IsSuperuserRequest(gqlRequest)){
+		return QByteArray();
+	}
+
+	return retVal;
 }
 
 

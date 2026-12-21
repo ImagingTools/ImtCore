@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtTest 1.12
+import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
@@ -103,6 +104,12 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: contextModelComp
+
+		GqlModel {}
+	}
+
 	function init(){
 		GqlTestTransport.reset()
 		AuthorizationController.refreshRetryInterval = 100
@@ -152,6 +159,7 @@ TestCase {
 		sender.send()
 
 		tryVerify(function(){ return requestsOf("DevicesList").length === 2 }, 5000, "The refused request is sent again")
+
 		let refused = requestsOf("DevicesList")[0]
 		let repeated = requestsOf("DevicesList")[1]
 		compare(refused.headers["x-authentication-token"], "expired-token")
@@ -166,6 +174,23 @@ TestCase {
 		let commands = GqlTestTransport.requestedCommands()
 		verify(commands.indexOf("RefreshToken") < commands.lastIndexOf("DevicesList"), "Sent again after the refresh: " + commands)
 		compare(testCase.loggedOutCount, 0)
+	}
+
+	function test_responseContextSurvivesAuthenticationRetry(){
+		GqlTestTransport.queueStatus("DevicesList", 401)
+		GqlTestTransport.queueResponse("DevicesList", JSON.stringify({"data": {"DevicesList": {}}}))
+		answerRefresh(true)
+
+		let model = createTemporaryObject(contextModelComp, testCase)
+		let context = {"requestGeneration": 7}
+		// Built as the senders build it, so the test transport recognizes the command
+		let query = Gql.GqlRequest("query", "DevicesList")
+		query.AddField(Gql.GqlObject("id"))
+		model.setGqlQuery(query.GetQuery(), {}, context)
+
+		tryVerify(function(){ return requestsOf("DevicesList").length === 2 }, 5000)
+		tryCompare(model, "state", "Ready", 5000)
+		compare(model.responseContext.requestGeneration, 7)
 	}
 
 	function test_requestsRefusedTogetherShareOneRefresh(){

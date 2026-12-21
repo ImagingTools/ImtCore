@@ -95,6 +95,33 @@ void CContractDbDelegateTest::StatesOfAnotherTypeMakesNoSelectionTest()
 }
 
 
+void CContractDbDelegateTest::ListAndGranteesOfAnotherTypeMakeNoSelectionTest_data()
+{
+	QTest::addColumn<QByteArray>("paramId");
+
+	for (const QByteArray& paramId : {"ListTenantId", "ListOrganization", "ListGroupIds", "ListText", "ListSentOnly", "ListExcludedId", "ListPartyId", "GranteeTenantIds", "GrantorTenantId"}){
+		QTest::newRow(paramId.constData()) << paramId;
+	}
+}
+
+
+/**
+	Without its condition a list would show the contracts of all organizations, a grant would come from any contract.
+*/
+void CContractDbDelegateTest::ListAndGranteesOfAnotherTypeMakeNoSelectionTest()
+{
+	QFETCH(QByteArray, paramId);
+
+	iprm::CIdParam param;
+	param.SetId(QByteArrayLiteral("Tenant"));
+
+	iprm::CParamsSet params;
+	params.SetEditableParameter(paramId, &param);
+
+	QVERIFY(SelectionQuery(&params).isEmpty());
+}
+
+
 // private methods
 
 QString CContractDbDelegateTest::SelectionQuery(const iprm::IParamsSet* paramsPtr) const

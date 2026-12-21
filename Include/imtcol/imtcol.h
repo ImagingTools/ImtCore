@@ -26,6 +26,15 @@ public:
 	/// extracts a creation date from standard objectCollectionIterator's element info
 	[[nodiscard]] static QDateTime GetCreationDate(const imtbase::IObjectCollectionIterator& objectCollectionIterator);
 
+	/// a time read from the database: one without a time zone is stored in UTC
+	[[nodiscard]] static QDateTime FromStoredTime(const QDateTime& time);
+
+	/// a time of an element info, see FromStoredTime()
+	[[nodiscard]] static QDateTime GetElementTime(const imtbase::IObjectCollectionIterator& objectCollectionIterator, const QByteArray& infoId);
+
+	/// a time as a representation carries it: ISO 8601 in UTC, empty for an invalid time; the client shows it in its own zone
+	[[nodiscard]] static QString ToIsoUtcText(const QDateTime& time);
+
 	template<typename RequestInfo, typename Representation>
 	static bool FillId(
 				const imtbase::IObjectCollectionIterator& objectCollectionIterator,
@@ -95,6 +104,29 @@ inline QDateTime CCollectionRepresentationConverter::GetCreationDate(const imtba
 }
 
 
+inline QDateTime CCollectionRepresentationConverter::FromStoredTime(const QDateTime& time)
+{
+	QDateTime retVal = time;
+	if (retVal.isValid() && retVal.timeSpec() == Qt::LocalTime){
+		retVal.setTimeSpec(Qt::UTC);
+	}
+
+	return retVal;
+}
+
+
+inline QDateTime CCollectionRepresentationConverter::GetElementTime(const imtbase::IObjectCollectionIterator& objectCollectionIterator, const QByteArray& infoId)
+{
+	return FromStoredTime(objectCollectionIterator.GetElementInfo(infoId).toDateTime());
+}
+
+
+inline QString CCollectionRepresentationConverter::ToIsoUtcText(const QDateTime& time)
+{
+	return time.isValid() ? time.toUTC().toString(Qt::ISODate) : QString();
+}
+
+
 template<typename RequestInfo, typename Representation>
 inline bool CCollectionRepresentationConverter::FillTypeId(
 	const imtbase::IObjectCollectionIterator& objectCollectionIterator,
@@ -148,11 +180,7 @@ inline bool CCollectionRepresentationConverter::FillAddedTime(
 			QString& /* errorMessage */)
 {
 	if (requestInfo.items.isAddedRequested) {
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeSpec(Qt::UTC);
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = added;
+		representationObject.added = ToIsoUtcText(GetCreationDate(objectCollectionIterator));
 	}
 
 	return true;
@@ -167,11 +195,7 @@ inline bool CCollectionRepresentationConverter::FillLastModifiedTime(
 			QString& /* errorMessage */)
 {
 	if (requestInfo.items.isLastModifiedRequested) {
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("TimeStamp").toDateTime();
-		lastModifiedTime.setTimeSpec(Qt::UTC);
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = lastModified;
+		representationObject.lastModified = ToIsoUtcText(GetLastModiffcationDate(objectCollectionIterator));
 	}
 
 	return true;

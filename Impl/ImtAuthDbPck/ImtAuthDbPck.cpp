@@ -96,6 +96,11 @@ I_EXPORT_COMPONENT(
 			"External Identity Database Delegate OIDC");
 
 I_EXPORT_COMPONENT(
+			ExternalLoginRecordDatabaseDelegate,
+			"Pending external logins and external sessions shared by the instances of a server",
+			"External Login Record Database Delegate OIDC Cluster");
+
+I_EXPORT_COMPONENT(
 			TenantDatabaseDelegate,
 			"Tenant database delegate",
 			"Tenant Database Delegate");
@@ -105,6 +110,26 @@ I_EXPORT_COMPONENT(
 			TenantMembershipDatabaseDelegate,
 			"SQL delegate for tenant memberships (hydration, INSERT/UPDATE/DELETE)",
 			"Tenant Membership Database Delegate");
+
+I_EXPORT_COMPONENT(
+			OrganizationMemberProvider,
+			"Members and pending invitations of an organization, searched by name in the database of the memberships",
+			"Organization Member Provider");
+
+I_EXPORT_COMPONENT(
+			ContractAudience,
+			"The users the contracts with people address, a page at a time in the database of the users and the answers",
+			"Contract Audience Users People");
+
+I_EXPORT_COMPONENT(
+			ContractGroupMembers,
+			"The users of the groups of the internal contracts with their answers, a page at a time in the database of the users",
+			"Contract Group Members Users");
+
+I_EXPORT_COMPONENT(
+			ContractJournal,
+			"The journals of the contracts, a page at a time in the database, with the privacy of the records",
+			"Contract Journal Events");
 
 I_EXPORT_COMPONENT(
 			TenantEntityBindingDatabaseDelegate,
@@ -133,9 +158,49 @@ I_EXPORT_COMPONENT(
 			"Contract Database Delegate");
 
 I_EXPORT_COMPONENT(
+			ContractPartyCandidateProvider,
+			"Candidates for the parties of a contract, searched by name in the database of the contracts",
+			"Contract Party Candidate Provider");
+
+I_EXPORT_COMPONENT(
+			CounterpartyProvider,
+			"Counterparties of an organization, counted in the database of the contracts",
+			"Counterparty Provider");
+
+I_EXPORT_COMPONENT(
+			ContractGrantProvider,
+			"Permissions the contracts give to the groups of a user, selected in the database of the contracts",
+			"Contract Grant Provider");
+
+I_EXPORT_COMPONENT(
+			UserContractProvider,
+			"Contracts of a user from every organization, read in the database of the contracts",
+			"User Contract Provider");
+
+I_EXPORT_COMPONENT(
+			UserTenantConnections,
+			"Connections of the users to the organizations and their requests, in the database of the users and the organizations",
+			"User Tenant Connections");
+
+I_EXPORT_COMPONENT(
+			UserContractProposals,
+			"Contracts the users propose to the organizations, in the database of the users and the organizations",
+			"User Contract Proposals");
+
+I_EXPORT_COMPONENT(
+			AddressBookProvider,
+			"Address book of an organization, its pending requests and its partners read a portion at a time in the database",
+			"Address Book Provider");
+
+I_EXPORT_COMPONENT(
 			ContractPartyPrivateDatabaseDelegate,
 			"SQL delegate of the records the parties of the contracts keep for themselves",
 			"Contract Party Private Database Delegate");
+
+I_EXPORT_COMPONENT(
+			ContractMemberAcceptanceDatabaseDelegate,
+			"SQL delegate of the answers of the users of the groups to the internal contracts",
+			"Contract Member Acceptance Database Delegate");
 
 I_EXPORT_COMPONENT(
 			ContractEventDatabaseDelegate,

@@ -6,6 +6,7 @@
 #include <istd/TNullableValue.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IContractProvider.h>
 
@@ -149,6 +150,53 @@ public:
 				const ContractSignatureRequest& signature,
 				QString& errorMessage) = 0;
 	virtual bool DeclineContract(const ContractActor& actor, const QByteArray& contractId, const QString& comment, QString& errorMessage) = 0;
+	/**
+		The user of the actor, in a group party of an internal contract signed by the organization, accepts its terms
+		or declines them for itself. A later answer replaces an earlier one; a decline gives a reason.
+	*/
+	virtual bool AnswerContract(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				int expectedRevision,
+				bool isAccepted,
+				const QString& comment,
+				QString& errorMessage) = 0;
+	/**
+		Remind the users of the groups who did not answer an internal contract of the organization of the actor.
+	*/
+	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) = 0;
+
+	/**
+		Put users into the list of a contract with people of the organization of the actor: its members and the users it
+		created only. The list is no part of the terms: the revision and the signatures stay. A contract in force offers
+		its terms to the users added who must accept it.
+		\param request The contract, the source and the users; the organization and the user who adds are the actor's.
+	*/
+	virtual bool AddContractAudience(const ContractActor& actor, const ContractAudienceAddRequest& request, ContractAudienceChange& change, QString& errorMessage) = 0;
+
+	/**
+		Take users out of the list of a contract of the organization of the actor: the contract gives them nothing more.
+	*/
+	virtual bool RemoveContractAudience(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				ContractAudienceChange& change,
+				QString& errorMessage) = 0;
+
+	/**
+		Offer the terms of the internal contracts in force to the user, who became bound by them through the groups and
+		did not answer; a user asked already is not asked again.
+		\return False when the contracts or the memberships of the user could not be read completely.
+	*/
+	virtual bool OfferTermsToMember(const QByteArray& userId) = 0;
+
+	/**
+		Offer the terms of the internal contracts in force binding the group or a group including it to the users who
+		became bound by them and did not answer, e.g. after the group was put into another one.
+	*/
+	virtual bool OfferTermsOfGroup(const QByteArray& groupId) = 0;
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray()) = 0;
 
 	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.
@@ -198,6 +246,12 @@ public:
 				ContractGrantableRoles& roles,
 				QString& errorMessage,
 				const QByteArrayList* roleIdsPtr = nullptr) const = 0;
+
+	/**
+		The permissions the organization of the actor may give to the parties of its contracts: of its product and held by it.
+		A framework contract may bound them further for its parties.
+	*/
+	virtual bool GetGrantablePermissions(const ContractActor& actor, QByteArrayList& permissionIds, QString& errorMessage) const = 0;
 
 	/**
 		The organization of the actor takes back permissions it gave.

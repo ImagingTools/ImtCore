@@ -106,8 +106,19 @@ function Start-TestRun($Exe) {
         Process = $null
     }
     $arguments = "-o \\.\pipe\$textPipe,txt -o \\.\pipe\$xmlPipe,junitxml -maxwarnings 0"
-    $run.Process = Start-Process -FilePath $Exe.FullName -ArgumentList $arguments -NoNewWindow -PassThru `
-        -RedirectStandardOutput $run.Console -RedirectStandardError $run.ConsoleErrors
+    # Each executable gets its own temp folder: components clean up shared subfolders of the temp folder
+    $tempDir = Join-Path $tempRoot $name
+    New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+    $env:TEMP = $tempDir
+    $env:TMP = $tempDir
+    try {
+        $run.Process = Start-Process -FilePath $Exe.FullName -ArgumentList $arguments -NoNewWindow -PassThru `
+            -RedirectStandardOutput $run.Console -RedirectStandardError $run.ConsoleErrors
+    }
+    finally {
+        $env:TEMP = $systemTemp
+        $env:TMP = $systemTmp
+    }
     # The exit code is only kept when the handle is taken before the process ends
     $null = $run.Process.Handle
     return $run
@@ -150,6 +161,10 @@ function Complete-TestRun($Run) {
     }
     return $true
 }
+
+$systemTemp = $env:TEMP
+$systemTmp = $env:TMP
+$tempRoot = Join-Path $systemTemp 'imtcore-tests'
 
 $failed = @()
 $queue = New-Object System.Collections.Queue

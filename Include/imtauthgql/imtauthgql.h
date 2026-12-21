@@ -1143,6 +1143,59 @@ inline bool ShouldKeepEntityForTenant(
 
 
 /**
+	Whether a request in the tenant shows and edits the role or the group: every one outside of organizations, those bound to
+	the organization in it. The editors of an organization show only these.
+*/
+inline bool IsEditableInTenant(
+				imtauth::ITenantEntityBindingManager* bindingManager,
+				const QByteArray& tenantId,
+				const QByteArray& entityType,
+				const QByteArray& entityId)
+{
+	return tenantId.isEmpty() || ShouldKeepEntityForTenant(bindingManager, tenantId, entityType, entityId);
+}
+
+
+/**
+	Set the roles of the principal for the product as a request in the tenant gives them: the roles it does not edit there
+	(\see IsEditableInTenant) stay. Without roles the principal keeps its direct permissions of the product.
+*/
+inline void SetRolesInTenant(
+				imtauth::IPrincipal& principal,
+				const QByteArray& productId,
+				const imtauth::IPrincipal::RoleIds& roleIds,
+				const QByteArray& tenantId,
+				imtauth::ITenantEntityBindingManager* bindingManager)
+{
+	const QByteArray rolesEntity = QByteArrayLiteral("Roles");
+	const imtauth::IPrincipal::RoleIds currentRoleIds = principal.GetRoles(productId);
+
+	imtauth::IPrincipal::RoleIds newRoleIds;
+	for (const QByteArray& roleId : currentRoleIds){
+		if (!roleId.isEmpty() && !IsEditableInTenant(bindingManager, tenantId, rolesEntity, roleId)){
+			newRoleIds.append(roleId);
+		}
+	}
+
+	for (const QByteArray& roleId : roleIds){
+		if (!roleId.isEmpty() && !newRoleIds.contains(roleId)){
+			newRoleIds.append(roleId);
+		}
+	}
+
+	if (!newRoleIds.isEmpty()){
+		principal.SetRoles(productId, newRoleIds);
+
+		return;
+	}
+
+	for (const QByteArray& roleId : currentRoleIds){
+		principal.RemoveRole(productId, roleId);
+	}
+}
+
+
+/**
 	Get the roles a user holds for the product: the directly assigned ones plus
 	the roles of all groups of the user, including their parent groups.
 	With a tenant, roles and parent groups of the groups count only when they are
@@ -1268,7 +1321,11 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 		}
 	}
 
-	if (!anyFilterChange && delegatedPermissions.isEmpty()){
+	// Direct grants belong to the personal space. A contract is scoped to the
+	// organization and must be applied after removing those grants.
+	const bool hasPersonalPermissions = !tenantId.isEmpty() &&
+			(productId.isEmpty() ? !userInfoPtr->GetProducts().isEmpty() : !userInfoPtr->GetLocalPermissions(productId).isEmpty());
+	if (!anyFilterChange && !hasPersonalPermissions && delegatedPermissions.isEmpty()){
 		return istd::IChangeableUniquePtr();
 	}
 
@@ -1277,7 +1334,9 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 
 	imtauth::IUserInfo* adaptedUserInfoPtr = dynamic_cast<imtauth::IUserInfo*>(adaptedObjectPtr.GetPtr());
 	if (adaptedUserInfoPtr == nullptr){
-		// Should not happen, but fall back gracefully.
+		if (isCompletePtr != nullptr){
+			*isCompletePtr = false;
+		}
 		return istd::IChangeableUniquePtr();
 	}
 
@@ -1297,15 +1356,14 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 		}
 	}
 
-	if (!delegatedPermissions.isEmpty()){
-		QByteArrayList localPermissions = adaptedUserInfoPtr->GetLocalPermissions(productId);
-		for (const QByteArray& permissionId : std::as_const(delegatedPermissions)){
-			if (!localPermissions.contains(permissionId)){
-				localPermissions.append(permissionId);
-			}
+	if (!tenantId.isEmpty() && productId.isEmpty()){
+		// GetPermissions({}) aggregates all products. None is scoped for this request.
+		for (const QByteArray& id : userInfoPtr->GetProducts()){
+			adaptedUserInfoPtr->RemoveProduct(id);
 		}
-
-		adaptedUserInfoPtr->SetLocalPermissions(productId, localPermissions);
+	}
+	else if (!tenantId.isEmpty()){
+		adaptedUserInfoPtr->SetLocalPermissions(productId, delegatedPermissions);
 	}
 
 	return adaptedObjectPtr;
@@ -1384,6 +1442,7 @@ struct TenantUserSources
 
 /**
 	Compute the user for a product and an organization on what is read now.
+	\param delegatedOnly A non-member must have a current contract and cannot use assignments of the target organization.
 	\param userPtr	On RS_READ the user with permissions[productId] final, an empty set too, pointing to no provider.
 	\return RS_FAILED when anything could not be read: no part of an incomplete computation is given.
 */
@@ -1393,7 +1452,8 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 			const QByteArray& tenantId,
 			const QByteArray& productId,
 			istd::IChangeableUniquePtr& userPtr,
-			QString& errorMessage)
+			QString& errorMessage,
+			bool delegatedOnly = false)
 {
 	userPtr.Reset();
 
@@ -1402,6 +1462,18 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 	const imtservergql::CAuthorizationSnapshot::ReadStatus status = snapshot.ReadUser(userId, readUserPtr, errorMessage);
 	if (status != imtservergql::CAuthorizationSnapshot::RS_READ){
 		return status;
+	}
+
+	// ReadUser returns a private copy. Remove former assignments before resolving
+	// roles and groups; the contract provider reads the user's home groups itself.
+	if (delegatedOnly){
+		imtauth::IUserInfo& user = dynamic_cast<imtauth::IUserInfo&>(*readUserPtr);
+		for (const QByteArray& id : user.GetProducts()){
+			user.RemoveProduct(id);
+		}
+		for (const QByteArray& id : user.GetGroups()){
+			user.RemoveFromGroup(id);
+		}
 	}
 
 	bool isComplete = true;
@@ -1426,6 +1498,12 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 		errorMessage = QStringLiteral("The organization data of the user '%1' could not be read.").arg(QString::fromUtf8(userId));
 
 		return imtservergql::CAuthorizationSnapshot::RS_FAILED;
+	}
+
+	if (delegatedOnly && permissions.isEmpty()){
+		errorMessage = QStringLiteral("The organization is not open to this user.");
+
+		return imtservergql::CAuthorizationSnapshot::RS_DENIED;
 	}
 
 	// The final set, an empty one too; the copy outlives the snapshot
@@ -1492,11 +1570,20 @@ inline imtauth::IPrincipal::FeatureIds GetEffectiveUserPermissions(
 				imtauth::IRoleInfoProvider* roleInfoProvider,
 				bool* isCompletePtr = nullptr)
 {
+	bool isComplete = true;
 	istd::IChangeableUniquePtr adaptedPtr;
 	const imtauth::IUserInfo& effectiveUser = GetTenantAdaptedUser(
-				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, adaptedPtr, isCompletePtr);
+				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, adaptedPtr, &isComplete);
+	const QByteArrayList permissions = GetTenantUserPermissions(effectiveUser, tenantId, productId, bindingManager, roleInfoProvider, &isComplete);
+	if (!isComplete){
+		if (isCompletePtr != nullptr){
+			*isCompletePtr = false;
+		}
 
-	return GetTenantUserPermissions(effectiveUser, tenantId, productId, bindingManager, roleInfoProvider, isCompletePtr);
+		return {};
+	}
+
+	return permissions;
 }
 
 

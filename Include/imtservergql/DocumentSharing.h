@@ -71,7 +71,8 @@ imtauth::SharingScope SharingScopeFromString(const QString& sharingScope);
 sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 			const imtauth::IDocumentShareInfo& shareInfo,
 			const imtauth::IDocumentShareManager* shareManagerPtr,
-			const QByteArray& tenantId);
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION);
 
 /**
 	Restrict the received documents of the filter to the shares effective now: the pairs of an owner organization and a contract
@@ -99,6 +100,13 @@ void RecordShareEvents(
 	Inside an organization the superuser is bound by the same document shares as its members.
 */
 bool IsAccessCheckBypassed(const imtgql::CGqlRequest& gqlRequest);
+
+/**
+	The owner of the documents the request gives: the organization of the session, otherwise the user in its personal space
+	(\see imtgql::GetDataTenantId), who gives them to the organizations whose contracts with people bind it.
+	Empty for the superuser outside of organizations, who sees every personal space, and without a user.
+*/
+QByteArray GetShareOwnerId(const imtgql::CGqlRequest& gqlRequest, imtbase::TenantType& tenantType);
 
 /**
 	Check that all objects are selected by the tenant filter with the given sharing scope and access level.

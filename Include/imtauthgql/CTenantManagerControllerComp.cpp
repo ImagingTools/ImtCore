@@ -6,6 +6,9 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
 #include <QtCore/QSet>
 #include <QtCore/QMap>
@@ -18,10 +21,15 @@
 #include <iqt/iqt.h>
 #include <imtgql/IGqlContext.h>
 #include <imtbase/imtbase.h>
+#include <imtsdl/TElementList.h>
 
 
 namespace
 {
+
+
+// The most rows of the address book one request gets
+constexpr int s_maxAddressBookPageSize = 500;
 
 
 QString NormalizeTenantName(const QString& tenantName)
@@ -396,11 +404,19 @@ sdl::V1_0::imtauth::CRemoveTenantPayload CTenantManagerControllerComp::OnRemoveT
 		return response;
 	}
 
+	const QList<QVariantMap> membershipRemovals = CollectMembershipRemovals(
+				*m_membershipManagerCompPtr,
+				tenantId,
+				removedTenantPtr.IsValid() ? removedTenantPtr->GetTenantName() : QString());
+
 	bool success = m_tenantManagerCompPtr->RemoveTenant(tenantId);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to remove tenant");
+	}
+	else{
+		PublishMembershipRemovals(*m_membershipManagerCompPtr, membershipRemovals);
 	}
 
 	return response;
@@ -1261,6 +1277,107 @@ sdl::V1_0::imtauth::CGetConnectionsPayload CTenantManagerControllerComp::OnGetCo
 }
 
 
+sdl::V1_0::imtauth::CGetAddressBookPayload CTenantManagerControllerComp::OnGetAddressBook(
+			const sdl::V1_0::imtauth::CGetAddressBookGqlRequest& request,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetAddressBookPayload response;
+
+	const sdl::V1_0::imtauth::GetAddressBookRequestArguments arguments = request.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CGetAddressBookInput input = arguments.input ? *arguments.input : sdl::V1_0::imtauth::CGetAddressBookInput();
+
+	imtauth::AddressBookListRequest listRequest;
+	listRequest.tenantId = input.tenantId.value_or(QByteArray());
+	listRequest.text = input.text.value_or(QString());
+	listRequest.partnerIds = imtsdl::FromElementList(input.partnerIds);
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.has_value() ? qBound(0, *input.count, s_maxAddressBookPageSize) : s_maxAddressBookPageSize;
+
+	if (listRequest.tenantId.isEmpty()){
+		response.errorMessage = QStringLiteral("Tenant ID is required");
+
+		return response;
+	}
+
+	if (!imtbase::isValidUuid(listRequest.tenantId)){
+		response.errorMessage = QStringLiteral("Invalid tenant ID format");
+
+		return response;
+	}
+
+	if (listRequest.partnerIds.size() > s_maxAddressBookPageSize){
+		response.errorMessage = QStringLiteral("Too many organizations");
+
+		return response;
+	}
+
+	if (!m_tenantManagerCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Tenant manager is not configured");
+
+		return response;
+	}
+
+	QString accessError;
+	if (!HasTenantManageAccess(
+				*m_tenantManagerCompPtr.GetPtr(),
+				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
+				gqlRequest,
+				listRequest.tenantId,
+				{s_viewOrganizationConnectionsPermission},
+				accessError)){
+		response.errorMessage = accessError;
+
+		return response;
+	}
+
+	imtauth::AddressBookPage page;
+	const bool isRead = m_addressBookProviderCompPtr.IsValid()
+				? m_addressBookProviderCompPtr->ListAddressBook(listRequest, page)
+				: CollectAddressBook(listRequest, page);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The address book could not be read");
+
+		return response;
+	}
+
+	response.totalCount = page.totalCount;
+	response.incomingRequestCount = page.incomingRequestCount;
+	response.entries.Emplace();
+	for (const imtauth::AddressBookEntry& entry : std::as_const(page.entries)){
+		sdl::V1_0::imtauth::CAddressBookEntry entryData;
+		switch (entry.kind){
+		case imtauth::AddressBookEntry::K_INCOMING_REQUEST:
+			entryData.kind = sdl::V1_0::imtauth::AddressBookEntryKind::IncomingRequest;
+			break;
+		case imtauth::AddressBookEntry::K_OUTGOING_REQUEST:
+			entryData.kind = sdl::V1_0::imtauth::AddressBookEntryKind::OutgoingRequest;
+			break;
+		default:
+			entryData.kind = sdl::V1_0::imtauth::AddressBookEntryKind::Partner;
+			break;
+		}
+
+		const bool isPartner = entry.kind == imtauth::AddressBookEntry::K_PARTNER;
+		entryData.id = isPartner ? QByteArrayLiteral("connection:") + entry.connectionId : QByteArrayLiteral("request:") + entry.requestId;
+		if (isPartner){
+			entryData.connectionId = entry.connectionId;
+		}
+		else{
+			entryData.requestId = entry.requestId;
+		}
+		entryData.partnerId = entry.partnerId;
+		entryData.partnerName = entry.partnerName;
+		entryData.message = entry.message;
+		entryData.since = entry.since;
+
+		response.entries->push_back(entryData);
+	}
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CRemoveConnectionPayload CTenantManagerControllerComp::OnRemoveConnection(
 		const sdl::V1_0::imtauth::CRemoveConnectionGqlRequest& request,
 		const ::imtgql::CGqlRequest& gqlRequest,
@@ -1955,6 +2072,112 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGet
 
 
 // private methods
+
+bool CTenantManagerControllerComp::CollectAddressBook(const imtauth::AddressBookListRequest& request, imtauth::AddressBookPage& page) const
+{
+	page = imtauth::AddressBookPage();
+
+	if (!m_connectionRequestManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	auto nameOf = [this](const QByteArray& tenantId, const QString& knownName){
+		if (!knownName.isEmpty()){
+			return knownName;
+		}
+
+		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr.IsValid() ? m_tenantManagerCompPtr->GetTenant(tenantId) : imtauth::ITenantInfoUniquePtr();
+		const QString name = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
+
+		return name.isEmpty() ? QString::fromUtf8(tenantId) : name;
+	};
+
+	const QSet<QByteArray> partnerIds(request.partnerIds.cbegin(), request.partnerIds.cend());
+	const QString text = request.text.trimmed();
+	auto isSelected = [&partnerIds, &text](const imtauth::AddressBookEntry& entry){
+		return (partnerIds.isEmpty() || partnerIds.contains(entry.partnerId))
+					&& (text.isEmpty() || entry.partnerName.contains(text, Qt::CaseInsensitive));
+	};
+
+	QList<imtauth::AddressBookEntry> entries;
+	for (const QByteArray& requestId : m_connectionRequestManagerCompPtr->GetConnectionRequestIds(request.tenantId)){
+		imtauth::ITenantConnectionRequestInfoUniquePtr requestPtr = m_connectionRequestManagerCompPtr->GetConnectionRequest(requestId);
+		if (!requestPtr.IsValid() || requestPtr->GetStatus() != imtauth::ITenantConnectionRequestInfo::CRS_PENDING){
+			continue;
+		}
+
+		const bool isIncoming = requestPtr->GetTargetTenantId() == request.tenantId;
+		if (isIncoming){
+			++page.incomingRequestCount;
+		}
+		else if (requestPtr->GetSourceTenantId() != request.tenantId){
+			continue;
+		}
+
+		imtauth::AddressBookEntry entry;
+		entry.kind = isIncoming ? imtauth::AddressBookEntry::K_INCOMING_REQUEST : imtauth::AddressBookEntry::K_OUTGOING_REQUEST;
+		entry.requestId = requestPtr->GetRequestId();
+		entry.partnerId = isIncoming ? requestPtr->GetSourceTenantId() : requestPtr->GetTargetTenantId();
+		if (!partnerIds.isEmpty() && !partnerIds.contains(entry.partnerId)){
+			continue;
+		}
+
+		entry.partnerName = nameOf(entry.partnerId, isIncoming ? requestPtr->GetSourceTenantName() : requestPtr->GetTargetTenantName());
+		entry.message = requestPtr->GetMessage();
+		entry.since = requestPtr->GetCreatedAt();
+		if (isSelected(entry)){
+			entries.append(entry);
+		}
+	}
+
+	for (const QByteArray& connectionId : m_connectionRequestManagerCompPtr->GetConnectionIds(request.tenantId)){
+		imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionRequestManagerCompPtr->GetConnection(connectionId);
+		if (!connectionPtr.IsValid() || connectionPtr->GetStatus() != imtauth::ITenantConnectionInfo::CS_ACTIVE){
+			continue;
+		}
+
+		imtauth::AddressBookEntry entry;
+		entry.kind = imtauth::AddressBookEntry::K_PARTNER;
+		entry.connectionId = connectionPtr->GetConnectionId();
+		entry.partnerId = connectionPtr->GetTenantAId() == request.tenantId ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId();
+		if (!partnerIds.isEmpty() && !partnerIds.contains(entry.partnerId)){
+			continue;
+		}
+
+		entry.partnerName = nameOf(entry.partnerId, QString());
+		entry.since = connectionPtr->GetCreatedAt();
+		if (isSelected(entry)){
+			entries.append(entry);
+		}
+	}
+
+	// As the database orders them: the kind, then the name, then the IDs
+	std::sort(entries.begin(), entries.end(), [](const imtauth::AddressBookEntry& first, const imtauth::AddressBookEntry& second){
+		if (first.kind != second.kind){
+			return first.kind < second.kind;
+		}
+		if (first.partnerName != second.partnerName){
+			return first.partnerName < second.partnerName;
+		}
+		if (first.partnerId != second.partnerId){
+			return first.partnerId < second.partnerId;
+		}
+
+		return first.requestId + first.connectionId < second.requestId + second.connectionId;
+	});
+
+	page.totalCount = int(entries.size());
+	if (request.count == 0){
+		return true;
+	}
+
+	const int offset = qMin(qMax(0, request.offset), page.totalCount);
+	const int count = request.count < 0 ? page.totalCount - offset : qMin(request.count, page.totalCount - offset);
+	page.entries = entries.mid(offset, count);
+
+	return true;
+}
+
 
 bool CTenantManagerControllerComp::HasAccessToAnyTenant(
 			const ::imtgql::CGqlRequest& gqlRequest,

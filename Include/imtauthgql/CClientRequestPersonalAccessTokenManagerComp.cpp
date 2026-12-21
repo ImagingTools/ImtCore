@@ -49,12 +49,18 @@ imtauth::IPersonalAccessTokenManager::TokenCreationResult CClientRequestPersonal
 			const QString& description,
 			const QByteArrayList& scopes,
 			const QDateTime& expiresAt,
-			const QByteArray& /*clientProductId*/)
+			const QByteArray& /*clientProductId*/,
+			const QByteArray& tenantId)
 {
 	namespace tokensdl = sdl::V1_0::imtauth;
 
 	imtauth::IPersonalAccessTokenManager::TokenCreationResult result;
 	result.success = false;
+
+	// The tokens of an organization are issued where the organizations are (the OAuth server), never through a client
+	if (!tenantId.isEmpty()){
+		return result;
+	}
 
 	tokensdl::CreateTokenRequestArguments arguments;
 	arguments.input.emplace();
@@ -114,7 +120,8 @@ bool CClientRequestPersonalAccessTokenManagerComp::ValidateToken(
 			QByteArrayList& scopes,
 			QByteArray* productIdPtr,
 			QByteArray* clientProductIdPtr,
-			bool* isCheckFailedPtr) const
+			bool* isCheckFailedPtr,
+			QByteArray* tenantIdPtr) const
 {
 	namespace tokensdl = sdl::V1_0::imtauth;
 
@@ -163,6 +170,10 @@ bool CClientRequestPersonalAccessTokenManagerComp::ValidateToken(
 
 	if (clientProductIdPtr != nullptr && payload.clientProductId.has_value()){
 		*clientProductIdPtr = *payload.clientProductId;
+	}
+
+	if (tenantIdPtr != nullptr){
+		*tenantIdPtr = payload.tenantId.has_value() ? QByteArray(*payload.tenantId) : QByteArray();
 	}
 
 	// The SDL schema's ValidateTokenPayload does not include a tokenId field
@@ -262,6 +273,9 @@ imtauth::IPersonalAccessTokenSharedPtr CClientRequestPersonalAccessTokenManagerC
 	}
 	if (payload.productId.has_value()){
 		tokenPtr->SetProductId(*payload.productId);
+	}
+	if (payload.tenantId.has_value()){
+		tokenPtr->SetTenantId(*payload.tenantId);
 	}
 	if (payload.name.has_value()){
 		tokenPtr->SetName(*payload.name);

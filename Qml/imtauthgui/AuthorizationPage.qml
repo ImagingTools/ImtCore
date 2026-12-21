@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick 2.15
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
@@ -25,12 +25,24 @@ Rectangle {
 	// Setup service of the second factor (MfaApiClient), given by the application
 	property MfaApiClient mfaApiClient: null;
 
-	property string appName: context ? context.appName : ""
+	// Reads the organizations of the user to choose the one to enter after the sign-in, given by the application
+	property ProfileApiClient profileApiClient: null;
+
+	LoginOrganizationChoice {
+		id: loginOrganizationChoice;
+
+		profileApiClient: authPageContainer.profileApiClient;
+	}
+
+	// The application gives the context property "context"; without it (a test, another host) there is no name
+	property string appName: typeof context !== "undefined" && context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
 
 	// The password was right and the server asks for the code of the second factor
 	property bool isMfaStep: false;
+	// The external sign-in waits for the code of the second factor
+	property bool isExternalMfaStep: false;
 	// The code of a new account is asked in its own dialog, one at a time
 	property bool isRegistrationConfirmationOpen: false;
 
@@ -42,14 +54,22 @@ Rectangle {
 	// The sign-in waits for the system use notification and, if the server asks for it, for its acceptance
 	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationLoading && (!AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked)
 
-	// Sync rememberMe with AuthorizationController
+	// Sync rememberMe with AuthorizationController. The choice stays after the page is gone: restoring the old value
+	// would forget a remembered sign-in as soon as the session starts
 	Binding {
 		target: AuthorizationController
 		property: "rememberMe"
 		value: authPageContainer.rememberMe
+		restoreMode: Binding.RestoreNone
+	}
+
+	Component.onDestruction: {
+		if (AuthorizationController.organizationChooser === loginOrganizationChoice)
+			AuthorizationController.organizationChooser = null;
 	}
 
 	Component.onCompleted: {
+		AuthorizationController.organizationChooser = loginOrganizationChoice;
 		decoratorPause.start();
 
 		// Every sign-in page asks again: the acceptance of an earlier session is not the one of the next user
@@ -115,7 +135,29 @@ Rectangle {
 		}
 
 		function onExternalLoginFailed(message){
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isExternalMfaStep = false;
+			mfaCodeInput.text = "";
 			AuthorizationController.loadSystemUseNotification();
+		}
+
+		function onExternalLoginMfaRequired(message){
+			// The code was asked for already: it was wrong
+			if (authPageContainer.isExternalMfaStep){
+				PopupManager.addErrorMessage(message !== "" ? message : qsTr("The code is not correct"), false, "LoginFailed");
+			}
+
+			authPageContainer.isAuthenticating = false;
+			authPageContainer.isMfaStep = false;
+			authPageContainer.isExternalMfaStep = true;
+			mfaCodeInput.text = "";
+			mfaCodeInput.forceActiveFocus();
+		}
+
+		function onExternalProviderRequired(providerId, providerName){
+			authPageContainer.isAuthenticating = false;
+			passwordTextInput.text = "";
+			PopupManager.addErrorMessage(qsTr("Your organization signs in with %1. Use the button \"%1\" below.").arg(providerName), false, "LoginFailed");
 		}
 
 		function onMfaRequired(){
@@ -134,6 +176,7 @@ Rectangle {
 			PopupManager.closeMessage("LoginFailed");
 			authPageContainer.isAuthenticating = false;
 			authPageContainer.isMfaStep = false;
+			authPageContainer.isExternalMfaStep = false;
 			mfaCodeInput.text = "";
 		}
 
@@ -444,9 +487,8 @@ Rectangle {
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("Enter your password");
+				// The show-password button is the field's own: it leaves room for it, so nothing covers the button.
 				echoMode: TextInput.Password;
-				// The page draws its own show-password button next to the field.
-				passwordRevealEnabled: false;
 
 				KeyNavigation.tab: loginTextInput;
 				KeyNavigation.backtab: loginTextInput;
@@ -465,38 +507,12 @@ Rectangle {
 
 					}
 				}
-
-				ToolButton {
-					id: eyeButton;
-					objectName: "EyeButton"
-
-					anchors.verticalCenter: parent.verticalCenter;
-					anchors.right: parent.right;
-					anchors.rightMargin: 4;
-
-					height: Math.min(24, parent.height - 10);
-					width: height;
-					z: 20
-					enabled: !authPageContainer.isAuthenticating
-
-					iconSource: passwordTextInput.echoMode == TextInput.Password ? "../../../" + Style.getIconPath("Icons/ShownPassword", Icon.State.On, Icon.Mode.Normal) :
-																				   "../../../" + Style.getIconPath("Icons/HiddenPassword", Icon.State.On, Icon.Mode.Normal) ;
-
-					onClicked: {
-						if(passwordTextInput.echoMode == TextInput.Password){
-							passwordTextInput.echoMode = TextInput.Normal;
-						}
-						else if(passwordTextInput.echoMode == TextInput.Normal){
-							passwordTextInput.echoMode = TextInput.Password;
-						}
-					}
-				}
 			}
 
 			Text {
 				id: titleMfaCode;
 
-				visible: authPageContainer.isMfaStep;
+				visible: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep;
 
 				color: Style.textColor;
 				font.family: Style.fontFamilyBold;
@@ -511,7 +527,7 @@ Rectangle {
 
 				width: Style.sizeHintXS;
 				height: Style.controlHeightM;
-				visible: authPageContainer.isMfaStep;
+				visible: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep;
 
 				readOnly: authPageContainer.isAuthenticating;
 				placeHolderText: qsTr("6-digit code");
@@ -603,11 +619,19 @@ Rectangle {
 						height: externalLoginItem.visible ? Style.controlHeightL : Style.controlHeightM;
 						variant: externalLoginItem.visible ? "primary" : "default";
 
-						enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
+						enabled: authPageContainer.isExternalMfaStep ? !authPageContainer.isAuthenticating && mfaCodeInput.text != "" : !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && loginTextInput.text != "" && passwordTextInput.text != "" && (!authPageContainer.isMfaStep || mfaCodeInput.text != "");
 
-						text: authPageContainer.isMfaStep ? qsTr("Verify") : qsTr("Sign in");
+						text: authPageContainer.isMfaStep || authPageContainer.isExternalMfaStep ? qsTr("Verify") : qsTr("Sign in");
 
 						onClicked: {
+							// The external account is known already: only its second factor is sent
+							if (authPageContainer.isExternalMfaStep){
+								authPageContainer.isAuthenticating = true;
+								AuthorizationController.completeExternalLoginWithCode(mfaCodeInput.text);
+
+								return;
+							}
+
 							// Enter in a field calls this too, also before the notification is read or accepted
 							if (AuthorizationController.systemUseNotificationLoading){
 								return;
@@ -761,6 +785,8 @@ Rectangle {
 
 							onClicked: {
 								AuthorizationController.cancelExternalLogin();
+								authPageContainer.isExternalMfaStep = false;
+								authPageContainer.isAuthenticating = false;
 							}
 						}
 					}

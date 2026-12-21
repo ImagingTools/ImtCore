@@ -69,6 +69,9 @@ protected:
 	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
+	/**
+		Permissions of the product the user holds in the personal space: those of the roles bound to no organization, as the server checks a request there.
+	*/
 	QByteArrayList CalculateGlobalPermissions(const imtauth::IUserInfo& userInfo, const QByteArray& userId, const QByteArray& productId) const;
 	/**
 		Permissions of the product the user holds in the organization: its roles there within the permission scope of the organization,
@@ -170,6 +173,18 @@ protected:
 				QString& errorMessage) const;
 
 	/**
+		Second factor of an external sign-in. The result is given back to the external login controller while a code is
+		awaited, so the client can send it with the same login ID.
+		\return True if the sign-in may go on; otherwise \a response is the answer to the client.
+	*/
+	bool CheckExternalSecondFactor(
+				const QByteArray& loginId,
+				imtauth::IExternalLoginController::LoginResult result,
+				const imtauth::CUserInfo& userInfo,
+				const QByteArray& mfaCode,
+				sdl::V1_0::imtauth::CExternalLoginPayload& response) const;
+
+	/**
 		Sign-in with a password, the same for Authorization and UserToken.
 	*/
 	sdl::V1_0::imtauth::CAuthorizationPayload AuthorizeWithPassword(
@@ -208,6 +223,10 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalLoginProviderList OnGetExternalLoginProviders(
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFindExternalLoginProviderPayload OnFindExternalLoginProvider(
+				const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(

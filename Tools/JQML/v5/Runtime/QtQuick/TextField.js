@@ -44,7 +44,49 @@ function alignedY(textHeight, availableHeight, alignment){
 
 const NORMAL = 0, NO_ECHO = 1, PASSWORD = 2, PASSWORD_ECHO_ON_EDIT = 3
 
+// Qt's in-process clipboard is synchronous. Preserve a same-turn copy for a following paste() call, then let the
+// browser clipboard be authoritative for later calls and external clipboard contents.
+let sameTurnClipboardText = ''
+let sameTurnClipboardAvailable = false
+let sameTurnClipboardGeneration = 0
+
+function rememberClipboardText(text){
+    sameTurnClipboardText = String(text)
+    sameTurnClipboardAvailable = true
+    let generation = ++sameTurnClipboardGeneration
+    Promise.resolve().then(() => {
+        if(sameTurnClipboardGeneration === generation) sameTurnClipboardAvailable = false
+    })
+}
+
 // ---- input mask (QQuickTextInputPrivate::parseInputMask, maskString, clearString, stripString, findInMask) ----
+
+// Chrome keeps an autofilled value from the page (input.value is empty) until the user presses a key or a button
+// anywhere. Such a field draws nothing, as its QML text is empty, and is read again at the first press.
+const hiddenAutofills = new Set()
+let autofillGestureListened = false
+
+function readHiddenAutofills(){
+    for(let input of [...hiddenAutofills]) input.$syncAutofill()
+}
+
+function awaitAutofillGesture(input){
+    input.classList.add('jq2-autofill-hidden')
+    hiddenAutofills.add(input)
+    if(autofillGestureListened) return
+    autofillGestureListened = true
+    const onGesture = () => {
+        if(hiddenAutofills.size === 0) return
+        readHiddenAutofills()
+        requestAnimationFrame(readHiddenAutofills)
+    }
+    for(let type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture, true)
+}
+
+function settleAutofill(input){
+    if(!hiddenAutofills.delete(input)) return
+    input.classList.remove('jq2-autofill-hidden')
+}
 
 const MASK_CHARS = new Set(['A', 'a', 'N', 'n', 'X', 'x', '9', '0', 'D', 'd', '#', 'H', 'h', 'B', 'b'])
 const NO_CASE = 0, LOWER = 1, UPPER = 2
@@ -306,13 +348,14 @@ function setAttribute(element, name, value){
     } else if(element.getAttribute(name) !== value) element.setAttribute(name, value)
 }
 
-function applyInputMethodHints(input, hints){
+function applyInputMethodHints(input, hints, credential){
     let mode = hints & IMH_DIGITS || hints & IMH_PREFER_NUMBERS ? 'numeric' : hints & IMH_NUMBERS ? 'decimal'
         : hints & IMH_DIALABLE ? 'tel' : hints & IMH_EMAIL ? 'email' : hints & IMH_URL ? 'url' : null
     setAttribute(input, 'inputmode', mode)
     setAttribute(input, 'autocapitalize', hints & IMH_NO_AUTO_UPPERCASE ? 'off' : hints & (IMH_UPPERCASE | IMH_PREFER_UPPERCASE) ? 'characters' : null)
     let noPrediction = hints & (IMH_NO_PREDICTIVE | IMH_SENSITIVE | IMH_HIDDEN)
-    setAttribute(input, 'autocomplete', noPrediction ? 'off' : null)
+    // Generic Qt fields have no browser form history. Passwords retain manager support.
+    setAttribute(input, 'autocomplete', credential && !noPrediction ? 'current-password' : 'off')
     setAttribute(input, 'autocorrect', noPrediction ? 'off' : null)
     setAttribute(input, 'spellcheck', noPrediction ? 'false' : null)
 }
@@ -378,6 +421,7 @@ class TextField extends Item {
     constructor(parent = null, multiline = false){
         super(parent)
         this.$input = null
+        this.$nativeValue = ''
         this.$syncing = false
         this.$editing = false
         this.$selecting = false
@@ -420,12 +464,39 @@ class TextField extends Item {
             this.$input = input
             input.$item = this
             input.addEventListener('beforeinput', (event) => engine.batch(() => this.$beforeInput(event)))
-            input.addEventListener('input', () => engine.batch(() => this.$nativeInput()))
+            input.addEventListener('input', () => engine.batch(() => {
+                settleAutofill(input)
+                this.$nativeInput()
+                this.$nativeValue = input.value
+            }))
+            // Some password managers commit with change instead of input. Autofill also has a CSS lifecycle event.
+            const syncAutofill = () => {
+                // A pending QML text write can leave the old value in the DOM until the batch is painted.
+                if(this.$f & engine.DESTROYED || !input.isConnected || input.value !== ''){
+                    settleAutofill(input)
+                }
+                if(!(this.$f & engine.DESTROYED) && input.value !== this.$nativeValue && input.value !== this.$content()){
+                    engine.batch(() => this.$nativeInput())
+                    this.$nativeValue = input.value
+                }
+            }
+            input.$syncAutofill = syncAutofill
+            input.addEventListener('change', syncAutofill)
+            input.addEventListener('animationstart', event => {
+                if(event.animationName === 'jq2-autofilled'){
+                    // Read the committed value before a focus/style repaint writes the old QML text back.
+                    syncAutofill()
+                    if(input.value === '' && this.$content() === '') awaitAutofillGesture(input)
+                    requestAnimationFrame(syncAutofill)
+                }
+            })
             // a click or Tab into the input: the field takes active focus (activeFocusOnPress); the input itself
             // is focused and blurred by KeyDelivery as the active focus moves
             input.addEventListener('focus', () => {
+                if(!isSyncingDom()) syncAutofill()
                 if(!isSyncingDom() && !(this.$f & engine.DESTROYED)) this.forceActiveFocus()
             })
+            input.addEventListener('blur', syncAutofill)
             input.addEventListener('select', () => engine.batch(() => this.$syncSelection()))
             // the caret moved by the keys or a click, nothing selected: no select event
             input.addEventListener('selectionchange', () => engine.batch(() => this.$syncSelection()))
@@ -656,8 +727,9 @@ class TextField extends Item {
     $updateUndoFlags(){
         let C = this.constructor
         if(C.CANUNDO === undefined) return
-        this.$write(C.CANUNDO, this.$undoStack.length > 0)
-        this.$write(C.CANREDO, this.$redoStack.length > 0)
+        let editable = !this.$v[C.READONLY]
+        this.$write(C.CANUNDO, editable && this.$undoStack.length > 0)
+        this.$write(C.CANREDO, editable && this.$redoStack.length > 0)
     }
 
     // the new content and selection of an edit; the text binding is broken as by typing; textEdited unless the
@@ -1048,6 +1120,7 @@ class TextField extends Item {
                 let cursor = this.$v[C.CURSORPOSITION]
                 input.setSelectionRange(start, end, cursor === start && start !== end ? 'backward' : 'forward')
             }
+            this.$nativeValue = content
             let font = fontOf(this)
             s.fontSize = font.pixelSize + 'px'
             s.fontFamily = familyCss(font.family)
@@ -1062,6 +1135,7 @@ class TextField extends Item {
             if(C.ECHOMODE !== undefined){
                 let echo = this.$v[C.ECHOMODE]
                 let hidden = echo === PASSWORD || echo === NO_ECHO || (echo === PASSWORD_ECHO_ON_EDIT && !this.$v[Item.ACTIVEFOCUS])
+                if(echo === PASSWORD || echo === PASSWORD_ECHO_ON_EDIT) this.$credentialInput = true
                 let type = hidden ? 'password' : 'text'
                 if(input.type !== type) input.type = type
             }
@@ -1085,12 +1159,13 @@ class TextField extends Item {
                 s.overflowWrap = wrap === 4 ? 'anywhere' : 'normal'
                 input.wrap = wrap ? 'soft' : 'off'
             }
-            applyInputMethodHints(input, this.$v[C.INPUTMETHODHINTS] || 0)
+            applyInputMethodHints(input, this.$v[C.INPUTMETHODHINTS] || 0, this.$credentialInput)
         }
         if(dirty & (STYLE | TEXT)){
             let color = toCss(this.$v[C.COLOR])
             let noEcho = C.ECHOMODE !== undefined && this.$v[C.ECHOMODE] === NO_ECHO
             s.color = noEcho ? 'transparent' : color
+            s.setProperty('--jq2-input-color', s.color)
             s.caretColor = this.$v[C.CURSORVISIBLE] && !this.$v[C.READONLY] && !this.$cursorItem ? color : 'transparent'
             s.setProperty('--jq2-selection', toCss(this.$v[C.SELECTIONCOLOR]))
             s.setProperty('--jq2-selected-text', toCss(this.$v[C.SELECTEDTEXTCOLOR]))
@@ -1288,6 +1363,10 @@ class TextField extends Item {
     paste(){
         if(this.$v[this.constructor.READONLY]) return null
         let start = this.$v[this.constructor.SELECTIONSTART], end = this.$v[this.constructor.SELECTIONEND]
+        if(sameTurnClipboardAvailable){
+            this.$userEdit(start, end, sameTurnClipboardText, null)
+            return
+        }
         let clipboard = typeof navigator !== 'undefined' && navigator.clipboard
         if(!clipboard || !clipboard.readText) return null
         return clipboard.readText().then((text) => {
@@ -1301,6 +1380,7 @@ class TextField extends Item {
     }
 
     $clipboardWrite(text){
+        rememberClipboardText(text)
         let clipboard = typeof navigator !== 'undefined' && navigator.clipboard
         if(clipboard && clipboard.writeText){
             clipboard.writeText(text).catch(() => {})
@@ -1334,6 +1414,7 @@ const common = {
         kind: 'bool',
         effect(field, value){
             if(field.constructor.CANPASTE !== undefined) field.$write(field.constructor.CANPASTE, !value)
+            field.$updateUndoFlags()
             engine.markDirty(field, TEXT)
         },
     },

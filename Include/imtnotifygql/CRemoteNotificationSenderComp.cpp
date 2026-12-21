@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QUuid>
@@ -23,6 +24,7 @@ namespace
 const int s_maxQueueSize = 1000;
 const int s_maxAttemptCount = 5;
 const int s_retryDelay = 30000;
+const int s_initialDeliveryWaitMs = 1000;
 
 
 } // namespace
@@ -39,7 +41,26 @@ bool CRemoteNotificationSenderComp::Send(const Audience& audience, const Message
 		request.message.dedupKey = QByteArrayLiteral("request:") + QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 	}
 
-	return Enqueue(request);
+	const QCoreApplication* appPtr = QCoreApplication::instance();
+	if (message.waitForInitialDelivery && (appPtr == nullptr || QThread::currentThread() != appPtr->thread())
+				&& QThread::currentThread() != m_queueThreadPtr){
+		request.initialDeliveryFinished = std::make_shared<bool>(false);
+	}
+
+	if (!Enqueue(request)){
+		return false;
+	}
+
+	if (request.initialDeliveryFinished){
+		QDeadlineTimer deadline(s_initialDeliveryWaitMs);
+		QMutexLocker locker(&m_queueMutex);
+		while (!m_isStopping && !*request.initialDeliveryFinished && !deadline.hasExpired()){
+			m_queueCondition.wait(&m_queueMutex, deadline);
+		}
+	}
+
+	// The request remains queued for the normal retries if the first attempt timed out.
+	return true;
 }
 
 
@@ -126,6 +147,10 @@ void CRemoteNotificationSenderComp::RunQueue()
 		locker.unlock();
 		const DeliveryResult result = Deliver(request);
 		locker.relock();
+		if (request.initialDeliveryFinished && !*request.initialDeliveryFinished){
+			*request.initialDeliveryFinished = true;
+			m_queueCondition.wakeAll();
+		}
 
 		if (result == DR_NOT_ANSWERED && ++attemptCount < s_maxAttemptCount){
 			const QDeadlineTimer retryDeadline(s_retryDelay);

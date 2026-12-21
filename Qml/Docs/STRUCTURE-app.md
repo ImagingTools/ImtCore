@@ -630,61 +630,34 @@
 - `fontPixelSize: int`
 - `boldText: bool`
 
-<a id="type-imtauthgui-TenantCollectionListView"></a>
-#### `TenantCollectionListView`
+<a id="type-imtauthgui-OrganizationEditorDialog"></a>
+#### `OrganizationEditorDialog`
 
-Представление коллекции организации (tenant): список/таблица элементов с выбором, фильтрацией и командами.
+Редактор текущей организации в модальном диалоге; открывается из `UserPanel` (страницы со списком всех организаций нет). Новая организация создаётся в нём же.
 
-- **Файл:** [Views/TenantCollectionListView.qml](imtauthgui/Views/TenantCollectionListView.qml)
-- **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
+- **Файл:** [OrganizationEditorDialog.qml](imtauthgui/OrganizationEditorDialog.qml)
+- **Базовый тип:** `Dialog` (imtcontrols)
 
 **Свойства**
 
-- `collectionId: string`
-- `tenantId: string`
-- `filterPlaceholder: string`
-- `emptyMessage: string`
-- `canManage: bool`
-- `selectionMode: string`
-- `menuCommands: var`
-- `selectionManager: alias` — только чтение
+- `tenantId: string` — пусто: новая организация
+- `tenantName: string`
+- `relationScope: string` — отношение пользователя к организации (`Owner`, `Member`, …), решает про «Покинуть»/«Удалить»
+- `openContractsPage: bool`, `contractToOpenId: string`, `roleToOpenId: string` — раздел, открываемый сразу
+- `apiClient: TenantManagementApiClient`, `contractsApiClient: ContractsApiClient`, `documentService` — по умолчанию создаются GQL-реализации
+- `permissionPath: string`
 
 **Сигналы**
 
-- `editRequested(string itemId, string itemName, string itemDescription)`
-- `deleteRequested(string itemId, string itemName)`
-- `menuCommandTriggered(string commandId, string itemId, string itemName)`
-- `selectionChanged(var selectedIds)`
+- `organizationCreated(string tenantId, string tenantName, bool isActive)`
+- `organizationLeft(string tenantId)`
 
 **Функции**
 
-- `refresh()`
-
-<a id="type-imtauthgui-TenantCollectionView"></a>
-#### `TenantCollectionView`
-
-Представление коллекции организации (tenant): список/таблица элементов с выбором, фильтрацией и командами.
-
-- **Файл:** [Views/TenantCollectionView.qml](imtauthgui/Views/TenantCollectionView.qml)
-- **Базовый тип:** [`RemoteCollectionView`](#type-imtguigql-RemoteCollectionView)
-
-**Свойства**
-
-- `tenantManagementApiClient: GqlBasedTenantManagementApiClient`
-- `acceptInvitationInput: AcceptTenantInvitationInput`
-- `acceptInvitationSender: GqlSdlRequestSender`
-- `rejectInvitationInput: RejectTenantInvitationInput`
-- `rejectInvitationSender: GqlSdlRequestSender`
-
-**Функции**
-
-- `acceptInvitation(invitationId)`
-- `rejectInvitation(invitationId)`
-- `switchToTenant(tenantId)`
-- `openTenantDocument(tenantId)`
-- `requestOpenTenantDocument(tenantId, tenantName)`
-- `closeTenantEditorsForSwitch(activeTenantId)`
-- `leaveTenant(tenantId)`
+- `requestClose()` — закрыть, спросив о несохранённых изменениях
+- `closeNow()`
+- `canLeave()`, `canRemove()`
+- `leave()`, `remove()`
 
 <a id="type-imtauthgui-TenantTableContainer"></a>
 #### `TenantTableContainer`
@@ -1046,7 +1019,6 @@
 - `storage: Settings`
 - `requestProxy: XmlHttpRequestProxy`
 - `userTokenProvider: UserTokenProvider`
-- `tenantCollectionListener: RemoteCollectionChangeListener`
 - `registerUserInput: RegisterUserInput`
 - `registerUserRequestSender: GqlSdlRequestSender`
 - `changePasswordInput: ChangePasswordInput`
@@ -1395,6 +1367,7 @@
 - `roleObjectTypeId: string`
 - `groupObjectTypeId: string`
 - `userObjectTypeId: string`
+- `nextUserIsExternal: bool` — следующий новый пользователь организации внешний: не участник, организация остаётся его создателем
 - `crossTenantMessageObjectTypeId: string`
 - `roleDocumentManager: var` — только чтение
 - `groupDocumentManager: var` — только чтение
@@ -1404,8 +1377,6 @@
 - `tenantPermissions: var`
 - `organizationPermissions: var`
 - `memberOrganizationPermissions: var`
-- `connectionRequestsModel: ListModel`
-- `connectionsModel: ListModel`
 - `crossTenantMessagesModel: ListModel`
 - `orderRequestsModel: ListModel`
 - `roleListDataProvider: FilterableSelectGqlDataProvider`
@@ -1466,8 +1437,6 @@
 - `connectionRequestApproved(string connectionId)`
 - `connectionRequestRejected()`
 - `connectionRequestCanceled()`
-- `connectionRequestsReceived()`
-- `connectionsReceived()`
 - `connectionRemoved(string connectionId)`
 
 **Функции**
@@ -1489,12 +1458,11 @@
 - `getConnectionCode(tenantId)`
 - `regenerateConnectionCode(tenantId)`
 - `setAllowConnectionsByCode(tenantId, allow)`
-- `fetchConnectionRequests(tenantId)`
+- `fetchAddressBookPage(tenantId, request, callback)` — порция адресной книги: `request` `{text, partnerIds, offset, count}`, ответ `{entries, totalCount, incomingRequestCount}`; `count` 0 — только счёт
 - `createConnectionRequest(sourceTenantId, connectionCode, message)`
 - `approveConnectionRequest(requestId, tenantId)`
 - `rejectConnectionRequest(requestId, tenantId)`
 - `cancelConnectionRequest(requestId, tenantId)`
-- `fetchConnections(tenantId)`
 - `removeConnection(connectionId, tenantId)`
 - `fetchCrossTenantMessages(tenantId, direction)`
 - `sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt)`
@@ -1565,12 +1533,11 @@
 - `roleObjectTypeId: string`
 - `groupObjectTypeId: string`
 - `userObjectTypeId: string`
+- `nextUserIsExternal: bool`
 - `permissionsProvider: var`
 - `allPermissions: var`
 - `tenantPermissions: var`
 - `tenantsListDataProvider: var`
-- `connectionRequestsModel: var`
-- `connectionsModel: var`
 - `crossTenantMessagesModel: var`
 - `orderRequestsModel: var`
 
@@ -1605,8 +1572,6 @@
 - `connectionRequestApproved(string connectionId)`
 - `connectionRequestRejected()`
 - `connectionRequestCanceled()`
-- `connectionRequestsReceived()`
-- `connectionsReceived()`
 - `connectionRemoved(string connectionId)`
 - `crossTenantMessageSent(string messageId)`
 - `crossTenantMessageStatusUpdated(string messageId)`
@@ -1655,12 +1620,11 @@
 - `getConnectionCode(tenantId)`
 - `regenerateConnectionCode(tenantId)`
 - `setAllowConnectionsByCode(tenantId, allow)`
-- `fetchConnectionRequests(tenantId)`
+- `fetchAddressBookPage(tenantId, request, callback)` — порция адресной книги: `request` `{text, partnerIds, offset, count}`, ответ `{entries, totalCount, incomingRequestCount}`; `count` 0 — только счёт
 - `createConnectionRequest(sourceTenantId, connectionCode, message)`
 - `approveConnectionRequest(requestId, tenantId)`
 - `rejectConnectionRequest(requestId, tenantId)`
 - `cancelConnectionRequest(requestId, tenantId)`
-- `fetchConnections(tenantId)`
 - `removeConnection(connectionId, tenantId)`
 - `fetchCrossTenantMessages(tenantId, direction)`
 - `sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt)`
@@ -4163,7 +4127,7 @@
 
 - **Файл:** [Views/RemoteCollectionView.qml](imtguigql/Views/RemoteCollectionView.qml)
 - **Базовый тип:** [`CollectionView`](#type-imtcolgui-CollectionView)
-- **Наследники:** [`ConversationCollectionView`](#type-imtchatgui-ConversationCollectionView), [`FeatureCollectionView`](#type-imtlicgui-FeatureCollectionView), [`LicenseCollectionView`](#type-imtlicgui-LicenseCollectionView), [`MessageCollectionView`](#type-imtcolgui-MessageCollectionView), [`ProductCollectionView`](#type-imtlicgui-ProductCollectionView), [`RoleCollectionView`](#type-imtauthgui-RoleCollectionView), [`TenantCollectionView`](#type-imtauthgui-TenantCollectionView), [`TicketCollectionView`](#type-imtdeskgui-TicketCollectionView), [`UserActionCollectionView`](#type-imtauthgui-UserActionCollectionView), [`UserCollectionView`](#type-imtauthgui-UserCollectionView), [`UserGroupCollectionView`](#type-imtauthgui-UserGroupCollectionView)
+- **Наследники:** [`ConversationCollectionView`](#type-imtchatgui-ConversationCollectionView), [`FeatureCollectionView`](#type-imtlicgui-FeatureCollectionView), [`LicenseCollectionView`](#type-imtlicgui-LicenseCollectionView), [`MessageCollectionView`](#type-imtcolgui-MessageCollectionView), [`ProductCollectionView`](#type-imtlicgui-ProductCollectionView), [`RoleCollectionView`](#type-imtauthgui-RoleCollectionView), [`TicketCollectionView`](#type-imtdeskgui-TicketCollectionView), [`UserActionCollectionView`](#type-imtauthgui-UserActionCollectionView), [`UserCollectionView`](#type-imtauthgui-UserCollectionView), [`UserGroupCollectionView`](#type-imtauthgui-UserGroupCollectionView)
 
 **Свойства**
 

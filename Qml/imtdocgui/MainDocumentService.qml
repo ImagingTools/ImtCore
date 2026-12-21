@@ -148,16 +148,31 @@ QtObject {
         }
     }
 
+    function hasUnsavedDocuments(documentManager){
+        if (!documentManager)
+            return false;
+        if (typeof documentManager.getOpenedDocumentIds === "function" && typeof documentManager.documentIsDirty === "function"){
+            let documentIds = documentManager.getOpenedDocumentIds();
+            for (let i = 0; i < documentIds.length; ++i){
+                let documentId = documentIds[i];
+                if (typeof documentManager.documentHasPendingUpdates === "function" && documentManager.documentHasPendingUpdates(documentId))
+                    return true;
+                let untouched = typeof documentManager.documentIsUntouchedNew === "function" && documentManager.documentIsUntouchedNew(documentId);
+                if (documentManager.documentIsDirty(documentId) && !untouched)
+                    return true;
+            }
+            return false;
+        }
+        return typeof documentManager.dirtyDocumentsExists === "function" && documentManager.dirtyDocumentsExists();
+    }
+
     function dirtyDocumentsExists(){
         let typeIds = Object.keys(root.documentManagers);
         for (let i = 0; i < typeIds.length; i++){
             let typeId = typeIds[i];
             let documentManager = root.documentManagers[typeId];
-            if (documentManager && documentManager !== null){
-                if (documentManager.dirtyDocumentsExists()){
-                    return true;
-                }
-            }
+            if (root.hasUnsavedDocuments(documentManager))
+                return true;
         }
 
         return false;
