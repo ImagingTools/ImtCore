@@ -488,6 +488,28 @@ protected:
 		Add the sharing fields to a list item: the related organizations and the access level of the requesting one.
 	*/
 	void SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
+
+	/**
+		Mark the system documents of a list page: every item gets the field \c isSystem, and a system document also gets the
+		access level the request has to it and the space of the system documents as its owner.
+		\param objectIds The objects of the items, in the same order.
+	*/
+	void SetupSystemDocumentInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, QJsonArray& items) const;
+
+	/**
+		The system documents (bound to imtbase::TT_SYSTEM) among the objects; none if the collection cannot transfer documents.
+	*/
+	QSet<QByteArray> GetSystemObjectIds(const QByteArrayList& objectIds) const;
+
+	/**
+		Name of the space of the system documents in the language of the request.
+	*/
+	QString GetSystemSpaceName(const imtgql::CGqlRequest& gqlRequest) const;
+
+	/**
+		Highest access level of the request to the system documents: the superuser changes them, everyone else reads them.
+	*/
+	static imtauth::IDocumentShareInfo::AccessLevel GetSystemDocumentsAccessLevel(const imtgql::CGqlRequest& gqlRequest);
 	void AppendSharingMetaInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QList<sdl::V1_0::imtbase::CParameter>& parameters) const;
 	QJsonObject CreateElementMetaInfoResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 

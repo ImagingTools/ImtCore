@@ -368,6 +368,8 @@ type DocumentAccess {
 	ownerTenantName: String
 	shareId: ID
 	sharesCount: Integer
+	# A system document: everyone reads it, only the superuser changes it
+	isSystem: Boolean
 }
 
 input GetDocumentAccessInput {

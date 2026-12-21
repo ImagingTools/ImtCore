@@ -1904,11 +1904,30 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 	const QByteArrayList ownObjectIds = GetOwnObjectIds(gqlRequest, objectIds);
 	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
 	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
+	const QSet<QByteArray> systemObjectIds = GetSystemObjectIds(objectIds);
 
 	for (const QByteArray& objectId : objectIds){
 		sdl::V1_0::imtbase::CDocumentAccess accessInfo;
 		accessInfo.objectId = objectId;
 		accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_NONE);
+		accessInfo.isSystem = systemObjectIds.contains(objectId);
+
+		// A system document is of no space and never shared: the superuser changes it, everyone else reads it
+		if (systemObjectIds.contains(objectId)){
+			QString accessErrorMessage;
+			if (CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_OWNER, accessErrorMessage)){
+				accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_OWNER);
+			}
+			else if (CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_VIEW, accessErrorMessage)){
+				accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_VIEW);
+			}
+
+			accessInfo.ownerTenantId = imtbase::s_systemTenantId.toByteArray();
+			accessInfo.ownerTenantName = GetSystemSpaceName(gqlRequest);
+			response.items->push_back(accessInfo);
+
+			continue;
+		}
 
 		imtauth::DocumentShares shares;
 		if (m_documentShareManagerCompPtr.IsValid()){
@@ -3148,6 +3167,7 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 	// The access the shares give is computed for the organization and the user of the request, once for the list
 	istd::TDelPtr<imtauth::CTenantFilterParam> sharingFilterPtr(m_documentShareManagerCompPtr.IsValid() ? imtauthgql::CreateTenantFilterParam(gqlRequest) : nullptr);
 
+	QByteArrayList itemObjectIds;
 	while (objectCollectionIterator->Next()){
 		QJsonObject itemObj;
 		if (!SetupGqlItemWithContext(gqlRequest, setupContext, itemObj, objectCollectionIterator.GetPtr(), errorMessage)){
@@ -3162,7 +3182,10 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectListFromRequest(
 		}
 
 		itemsArray.append(itemObj);
+		itemObjectIds.append(objectCollectionIterator->GetObjectId());
 	}
+
+	SetupSystemDocumentInfo(gqlRequest, itemObjectIds, itemsArray);
 	dataObj.insert(QStringLiteral("items"), itemsArray);
 
 	rootObj.insert(QStringLiteral("data"), dataObj);
@@ -3885,7 +3908,8 @@ void CObjectCollectionControllerCompBase::AddAccessFilters(
 	// Inject optional tenant filter
 	imtauth::CTenantFilterParam* tenantFilterPtr = CreateTenantFilterParam(gqlRequest);
 	if (tenantFilterPtr != nullptr){
-		if (m_documentShareManagerCompPtr.IsValid()){
+		// A collection whose documents can be transferred may hold system documents, which the lists of all documents show
+		if (m_documentShareManagerCompPtr.IsValid() || m_documentTenantTransferCompPtr.IsValid()){
 			tenantFilterPtr->SetSharingScope(SharingScopeFromString(QString::fromUtf8(gqlRequest.GetHeader(s_sharingScopeHeaderId))));
 		}
 
@@ -4484,6 +4508,69 @@ void CObjectCollectionControllerCompBase::SetupSharingInfo(const imtauth::ITenan
 	itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(accessLevel));
 	itemObj.insert(QString::fromUtf8(s_sharingContractsFieldId), contractIds);
 	itemObj.insert(QString::fromUtf8(s_sharingOwnerFieldId), sharingInfo.ownerTenantName);
+}
+
+
+void CObjectCollectionControllerCompBase::SetupSystemDocumentInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, QJsonArray& items) const
+{
+	if (!m_documentTenantTransferCompPtr.IsValid()){
+		return;
+	}
+
+	const QSet<QByteArray> systemObjectIds = GetSystemObjectIds(objectIds);
+	const QString accessLevel = systemObjectIds.isEmpty() ? QString() : DocumentAccessLevelToString(GetSystemDocumentsAccessLevel(gqlRequest));
+	const QString ownerName = systemObjectIds.isEmpty() ? QString() : GetSystemSpaceName(gqlRequest);
+
+	for (int i = 0; i < items.size() && i < objectIds.size(); ++i){
+		QJsonObject itemObj = items[i].toObject();
+
+		const bool isSystem = systemObjectIds.contains(objectIds[i]);
+		itemObj.insert(QString::fromUtf8(s_systemDocumentFieldId), isSystem);
+		if (isSystem){
+			itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), accessLevel);
+			itemObj.insert(QString::fromUtf8(s_sharingContractsFieldId), QJsonArray());
+			itemObj.insert(QString::fromUtf8(s_sharingOwnerFieldId), ownerName);
+		}
+
+		items[i] = itemObj;
+	}
+}
+
+
+QSet<QByteArray> CObjectCollectionControllerCompBase::GetSystemObjectIds(const QByteArrayList& objectIds) const
+{
+	QSet<QByteArray> retVal;
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	if (!m_documentTenantTransferCompPtr.IsValid() || objectIds.isEmpty() || !m_documentTenantTransferCompPtr->GetDocumentOwners(objectIds, owners)){
+		return retVal;
+	}
+
+	for (auto iter = owners.cbegin(); iter != owners.cend(); ++iter){
+		if (iter.value().tenantType == imtbase::TT_SYSTEM){
+			retVal.insert(iter.key());
+		}
+	}
+
+	return retVal;
+}
+
+
+QString CObjectCollectionControllerCompBase::GetSystemSpaceName(const imtgql::CGqlRequest& gqlRequest) const
+{
+	return TranslateTransferText(gqlRequest, QT_TRANSLATE_NOOP("CObjectCollectionControllerCompBase", "System"));
+}
+
+
+imtauth::IDocumentShareInfo::AccessLevel CObjectCollectionControllerCompBase::GetSystemDocumentsAccessLevel(const imtgql::CGqlRequest& gqlRequest)
+{
+	if (IsAccessCheckBypassed(gqlRequest)){
+		return imtauth::IDocumentShareInfo::DAL_OWNER;
+	}
+
+	const istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(gqlRequest));
+
+	return tenantFilterPtr.IsValid() ? tenantFilterPtr->GetSystemDocumentsAccessLevel() : imtauth::IDocumentShareInfo::DAL_VIEW;
 }
 
 

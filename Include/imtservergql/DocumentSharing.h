@@ -41,6 +41,12 @@ static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAcces
 static const QByteArray s_sharingContractsFieldId = QByteArrayLiteral("sharingContractIds");
 static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerName");
 
+/**
+	List item field of the collections whose documents can be transferred: the document is a system document
+	(imtbase::TT_SYSTEM), which only the superuser changes.
+*/
+static const QByteArray s_systemDocumentFieldId = QByteArrayLiteral("isSystem");
+
 
 /**
 	String values of the document sharing enums used in the GraphQL API.
