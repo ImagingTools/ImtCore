@@ -13406,6 +13406,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Detta dokument delades med din organisation endast för visning. Ändringar kan inte sparas.</translation>
     </message>
     <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
+    </message>
+    <message>
         <location line="+265"/>
         <source>Unable to get a model for document. Error: Document data controller is invalid</source>
         <translation>Det gick inte att hämta en modell för dokumentet. Fel: Dokumentets datastyrenhet är ogiltig</translation>
@@ -13424,6 +13428,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Detta dokument delades med din organisation endast för visning. Ändringar kan inte sparas.</translation>
+    </message>
+    <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
     </message>
     <message>
         <location line="+104"/>
@@ -20421,6 +20429,19 @@ Indata-ID: </translation>
         <location line="+26"/>
         <source>Next tab</source>
         <translation>Nästa flik</translation>
+    </message>
+</context>
+<context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document</source>
+        <translation>Systemdokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Systemdokument: endast superanvändaren kan ändra det</translation>
     </message>
 </context>
 <context>

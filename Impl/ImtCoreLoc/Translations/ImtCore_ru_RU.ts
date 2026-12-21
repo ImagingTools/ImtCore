@@ -14355,6 +14355,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Этот документ предоставлен вашей организации только для просмотра. Изменения не могут быть сохранены.</translation>
     </message>
     <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
+    </message>
+    <message>
         <location line="+265"/>
         <source>Unable to get a model for document. Error: Document data controller is invalid</source>
         <translation>Не удалось получить модель для документа. Ошибка: контроллер данных документа недействителен</translation>
@@ -14373,6 +14377,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Этот документ предоставлен вашей организации только для просмотра. Изменения не могут быть сохранены.</translation>
+    </message>
+    <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
     </message>
     <message>
         <location line="+104"/>
@@ -21850,6 +21858,19 @@ ID входных данных: </translation>
         <location line="+26"/>
         <source>Next tab</source>
         <translation>Следующая вкладка</translation>
+    </message>
+</context>
+<context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document</source>
+        <translation>Системный документ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Системный документ: изменять его может только суперпользователь</translation>
     </message>
 </context>
 <context>

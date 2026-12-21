@@ -186,7 +186,8 @@ EXISTS (SELECT 1 FROM "TenantEntityBindings" tenantBindings
 - **Ревизии** (этап 4): проверка пространства включается атрибутом `TenantFilterEnabled` контроллера ревизий (экспорт в `DocumentRevisionController.acc`), по умолчанию выключена, чтобы не менять поведение существующих серверов. Расшарки учитываются через `DocumentShareManagers` (по порядку `CollectionIds`). Серверам продуктов включить атрибут там, где коллекции работают с фильтром пространства. `BackupRevision` и `ExportRevision` — заглушки и не проверяются.
 - **Список** (этап 3): коллекция с переносом (`DocumentTenantTransfer`) берёт область видимости из заголовка `sharingScope`, как коллекция с расшариванием; без заголовка — `All`. Раньше такая коллекция без менеджера расшарок выбирала `Own`.
 - **Перенос** (этап 5): проверки пространств перенесены в `CheckTransferSpaces`; цель `System` обходит её целиком.
-- **Клиент** (этап 6): отдельного значка «Система» в таблице нет. Системный документ у не-su имеет `sharingAccess = View`: команды «Удалить», «Поделиться», «Перенести» выключены, документ открывается только для чтения, в диалоге ревизий нет кнопок восстановления и удаления. Значок в таблице — отдельная задача.
+- **Клиент** (этап 6): системный документ у не-su имеет `sharingAccess = View`: команды «Удалить», «Поделиться», «Перенести» выключены, документ открывается только для чтения, в диалоге ревизий нет кнопок восстановления и удаления.
+- **Пометка**: ячейка тегов (`TableCellTagsDelegate`, её `CollectionView` ставит в колонку тегов или в первую текстовую колонку) рисует перед текстом значок `Icons/System`, если у строки `isSystem`; подсказка по наведению — «Системный документ» для su и «Системный документ: изменять его может только суперпользователь» для остальных. Экран со своей ячейкой в этой колонке или с `showItemTags: false` значка не показывает. Редактор системного документа, открытого только для чтения, показывает свой баннер: «Это системный документ. Изменять его может только суперпользователь» (`setObjectReadOnly(objectId, readOnly, isSystem)` в `DocumentServiceBase` и `DocumentService`).
 
 Известные ограничения:
 
@@ -200,3 +201,4 @@ EXISTS (SELECT 1 FROM "TenantEntityBindings" tenantBindings
 - `Tests/DocumentShareSqlTest` — `testSystemDocuments_*`, `testTransfer_ReadsTheSpaceOfTheSystemDocuments`.
 - `Include/imtservergql/Test` — `CSystemDocumentListTest`, `CDocumentRevisionAccessTest`, `CSystemDocumentTransferTest`.
 - `Tests/QmlTest/imtguigql/tst_TransferDocumentsDialog.qml` — `test_superuserGetsTheSystemTarget`.
+- `Tests/QmlTest/imtcolgui/tst_TableCellTagsDelegate.qml`, `Tests/QmlTest/imtdocgui/tst_DocumentServiceBase.qml` — значок и баннер системного документа.

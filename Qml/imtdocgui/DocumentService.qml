@@ -52,6 +52,7 @@ QtObject {
 
 	// ObjectId -> true for documents another organization shared for viewing only
 	property var readOnlyObjectIds: ({})
+	property var systemObjectIds: ({})
 
 	property Component readOnlyAlertComp: Component {
 		Rectangle {
@@ -70,7 +71,25 @@ QtObject {
 		}
 	}
 
-	function setObjectReadOnly(objectId, readOnly){
+	property Component systemAlertComp: Component {
+		Rectangle {
+			color: Style.popupWarningBackgroundColor
+
+			BaseText {
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginL
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginL
+
+				text: qsTr("This is a system document. Only the superuser can change it.")
+				elide: Text.ElideRight
+			}
+		}
+	}
+
+	// A system document opened read-only gets its own alert: it was not shared, only the superuser changes it
+	function setObjectReadOnly(objectId, readOnly, isSystem){
 		if (!objectId){
 			return
 		}
@@ -81,6 +100,17 @@ QtObject {
 		else{
 			delete documentManager.readOnlyObjectIds[objectId]
 		}
+
+		if (readOnly && isSystem === true){
+			documentManager.systemObjectIds[objectId] = true
+		}
+		else{
+			delete documentManager.systemObjectIds[objectId]
+		}
+	}
+
+	function isObjectSystem(objectId){
+		return objectId !== "" && documentManager.systemObjectIds[objectId] === true
 	}
 
 	function isObjectReadOnly(objectId){
@@ -632,7 +662,7 @@ QtObject {
 					view.commandsPanelVisible = false;
 				}
 				if (typeof view.setAlertPanel === "function"){
-					view.setAlertPanel(documentManager.readOnlyAlertComp);
+					view.setAlertPanel(documentManager.isObjectSystem(documentId) ? documentManager.systemAlertComp : documentManager.readOnlyAlertComp);
 				}
 			}
 
