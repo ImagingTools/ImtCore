@@ -682,27 +682,8 @@ void CSupportTicketDbDelegateComp::OnComponentCreated()
 	}
 
 	// Create TicketEntityReferences junction table
-	if (!TableExists("TicketEntityReferences")){
-		QFile junctionScriptFile(imtdb::GetSqlResourcePath(*m_databaseEngineCompPtr, QStringLiteral("CreateTicketEntityReferencesTable.sql")));
-		if (!junctionScriptFile.open(QFile::ReadOnly)){
-			SendErrorMessage(0, QStringLiteral("TicketEntityReferences table creation script '%1' could not be loaded").arg(junctionScriptFile.fileName()));
-			return;
-		}
-
-		QByteArray junctionQuery = junctionScriptFile.readAll();
-		junctionScriptFile.close();
-		junctionQuery.replace("${TableScheme}", "public");
-
-		QSqlError junctionError;
-		m_databaseEngineCompPtr->ExecSqlQuery(junctionQuery, &junctionError);
-
-		if (junctionError.type() != QSqlError::NoError){
-			qCritical() << __FILE__ << __LINE__
-						<< "\n\t| TicketEntityReferences table could not be created"
-						<< "\n\t| Error:" << junctionError
-						<< "\n\t| Query:" << junctionQuery;
-			SendErrorMessage(0, QStringLiteral("TicketEntityReferences table could not be created: %1").arg(junctionError.text()));
-		}
+	if (!TableExists(QStringLiteral("TicketEntityReferences"))){
+		ExecuteTableScript(QByteArrayLiteral("CreateTicketEntityReferencesTable.sql"), QStringLiteral("TicketEntityReferences"));
 	}
 
 	// Normalize existing records: keep empty assignee list as empty string.

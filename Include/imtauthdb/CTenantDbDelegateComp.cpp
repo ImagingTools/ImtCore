@@ -3,7 +3,6 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QFile>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
@@ -551,58 +550,7 @@ bool CTenantDbDelegateComp::CreateAuxTableIfNeeded(bool autoCreate, const QStrin
 		return true;
 	}
 
-	QString resourcePath = QString::fromUtf8(scriptPath);
-	if (!resourcePath.startsWith(QStringLiteral(":/"))){
-		resourcePath = imtdb::GetSqlResourcePath(*m_databaseEngineCompPtr, resourcePath);
-	}
-
-	QFile scriptFile(resourcePath);
-	if (!scriptFile.open(QFile::ReadOnly)){
-		qWarning() << "CTenantDbDelegateComp: table creation script" << scriptFile.fileName() << "could not be loaded";
-		return false;
-	}
-
-	QByteArray createTableQuery = scriptFile.readAll();
-	scriptFile.close();
-
-	QByteArray tableScheme = GetTableScheme();
-	if (!tableScheme.isEmpty()){
-		createTableQuery.replace("${TableScheme}", tableScheme);
-	}
-	else{
-		createTableQuery.replace("${TableScheme}", "public");
-	}
-
-	QSqlError sqlError;
-	QByteArray executedQuery = createTableQuery;
-	if (IsSqliteDriver()){
-		sqlError = QSqlError();
-		const QList<QByteArray> statements = createTableQuery.split(';');
-		for (QByteArray statement : statements){
-			statement = statement.trimmed();
-			if (statement.isEmpty()){
-				continue;
-			}
-
-			executedQuery = statement;
-			m_databaseEngineCompPtr->ExecSqlQuery(statement, &sqlError);
-			if (sqlError.type() != QSqlError::NoError){
-				break;
-			}
-		}
-	}
-	else{
-		m_databaseEngineCompPtr->ExecSqlQuery(createTableQuery, &sqlError);
-	}
-
-	if (sqlError.type() != QSqlError::NoError){
-		qCritical() << "CTenantDbDelegateComp: table" << tableName << "could not be created."
-					<< "Error:" << sqlError
-					<< "Query:" << executedQuery;
-		return false;
-	}
-
-	return true;
+	return ExecuteTableScript(scriptPath, tableName);
 }
 
 
