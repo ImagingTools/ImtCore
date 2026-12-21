@@ -39,7 +39,7 @@ Client                         Resource (e.g. /ProLife/mcp)          Authorizati
 
 ## Tokens
 
-- **Access token** = a personal access token (`imt_pat_…`, `Include/imtauth/PersonalAccessTokens.md`) of the user,
+- **Access token** = a personal access token (`imt_pat_…`, [PersonalAccessTokens.md](PersonalAccessTokens.md)) of the user,
   named "OAuth: <client>" (in an organization "OAuth: <client> (<organization>)"), valid for 1 hour
   (`AccessTokenLifetime`). Every server that checks personal access tokens accepts it, including the product servers
   that check them at Puma. The token is bound to the product of the requested resource and to the organization the

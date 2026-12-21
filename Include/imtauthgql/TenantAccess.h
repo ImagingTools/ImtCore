@@ -26,7 +26,6 @@ static const inline QByteArray s_excludeOrganizationMemberPermission = QByteArra
 static const inline QByteArray s_changeOrganizationMemberRolePermission = QByteArrayLiteral("/OrganizationManagement/Members/Edit/ChangeRole");
 static const inline QByteArray s_viewOrganizationMembersPermission = QByteArrayLiteral("/OrganizationManagement/Members/View");
 static const inline QByteArray s_viewOrganizationRolesPermission = QByteArrayLiteral("/OrganizationManagement/Roles/View");
-static const inline QByteArray s_changeOrganizationRolePermission = QByteArrayLiteral("/OrganizationManagement/Roles/Edit/Change");
 static const inline QByteArray s_viewOrganizationGroupsPermission = QByteArrayLiteral("/OrganizationManagement/Groups/View");
 static const inline QByteArray s_changeOrganizationGroupPermission = QByteArrayLiteral("/OrganizationManagement/Groups/Edit/Change");
 static const inline QByteArray s_viewOrganizationPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Permissions/View");

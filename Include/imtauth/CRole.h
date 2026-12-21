@@ -21,7 +21,6 @@ public:
 
 	// reimplemented (iser::IRole)
 	virtual const IRoleInfoProvider* GetParentRolesProvider() const override;
-	virtual const imtlic::IFeatureInfoProvider* GetPermissionProvider() const override;
 	virtual QByteArray GetRoleId() const override;
 	virtual void SetRoleId(const QByteArray& id) override;
 	virtual QString GetRoleName() const override;
@@ -51,9 +50,6 @@ public:
 	virtual bool CopyFrom(const IChangeable& object, CompatibilityMode mode = CM_WITHOUT_REFS) override;
 	virtual istd::IChangeableUniquePtr CloneMe(CompatibilityMode mode = CM_WITHOUT_REFS) const override;
 	virtual bool ResetData(CompatibilityMode mode = CM_WITHOUT_REFS) override;
-
-protected:
-	const imtlic::IFeatureInfoProvider* m_permissionProviderPtr;
 
 private:
 	QByteArray m_roleId;
