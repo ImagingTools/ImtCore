@@ -206,24 +206,5 @@ bool CTicketActionDbDelegateComp::CreateCustomFilterConditions(const iprm::IPara
 }
 
 
-idoc::MetaInfoPtr CTicketActionDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CTicketActionDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
-}
-
-
 } // namespace imtdeskdb
 

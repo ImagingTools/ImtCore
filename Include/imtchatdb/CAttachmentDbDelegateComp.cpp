@@ -132,25 +132,6 @@ void CAttachmentDbDelegateComp::OnComponentCreated()
 }
 
 
-idoc::MetaInfoPtr CAttachmentDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CAttachmentDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
-}
-
-
 void CAttachmentDbDelegateComp::CleanupOrphanedAttachments()
 {
 	if (!m_databaseEngineCompPtr.IsValid()){
