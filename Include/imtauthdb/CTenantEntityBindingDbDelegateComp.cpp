@@ -113,18 +113,6 @@ CTenantEntityBindingDbDelegateComp::NewObjectQuery CTenantEntityBindingDbDelegat
 }
 
 
-QByteArray CTenantEntityBindingDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	// Bindings are immutable — no update logic needed
-	return QByteArray();
-}
-
-
 QByteArray CTenantEntityBindingDbDelegateComp::CreateDeleteObjectSetQuery(
 		const imtbase::IObjectCollection& /*collection*/,
 		const iprm::IParamsSet* paramsPtr,

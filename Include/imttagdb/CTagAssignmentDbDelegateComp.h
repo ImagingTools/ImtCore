@@ -31,12 +31,6 @@ public:
 				const QString& objectDescription,
 				const istd::IChangeable* valuePtr,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateUpdateObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const istd::IChangeable& object,
-				const imtbase::IOperationContext* operationContextPtr,
-				bool useExternDelegate = true) const override;
 	virtual QByteArray CreateDeleteObjectSetQuery(
 				const imtbase::IObjectCollection& collection,
 				const iprm::IParamsSet* paramsPtr = nullptr,

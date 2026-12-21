@@ -108,18 +108,6 @@ CTagAssignmentDbDelegateComp::NewObjectQuery CTagAssignmentDbDelegateComp::Creat
 }
 
 
-QByteArray CTagAssignmentDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	// Assignments are immutable.
-	return QByteArray();
-}
-
-
 QByteArray CTagAssignmentDbDelegateComp::CreateDeleteObjectSetQuery(
 			const imtbase::IObjectCollection& /*collection*/,
 			const iprm::IParamsSet* paramsPtr,

@@ -148,18 +148,6 @@ CDocumentShareDbDelegateComp::NewObjectQuery CDocumentShareDbDelegateComp::Creat
 }
 
 
-QByteArray CDocumentShareDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	// Updates need bind values, see CreateUpdateObjectQueryWithParameters
-	return QByteArray();
-}
-
-
 CDocumentShareDbDelegateComp::NewObjectQuery CDocumentShareDbDelegateComp::CreateUpdateObjectQueryWithParameters(
 			const imtbase::IObjectCollection& /*collection*/,
 			const QByteArray& objectId,

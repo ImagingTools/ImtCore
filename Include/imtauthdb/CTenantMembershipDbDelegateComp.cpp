@@ -147,28 +147,6 @@ QByteArray CTenantMembershipDbDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QByteArray CTenantMembershipDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	// Memberships don't have a name field
-	return QByteArray();
-}
-
-
-QByteArray CTenantMembershipDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	// Memberships don't have a description field
-	return QByteArray();
-}
-
-
 bool CTenantMembershipDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 		const QSqlRecord& record,
 		idoc::IDocumentMetaInfo& metaInfo) const

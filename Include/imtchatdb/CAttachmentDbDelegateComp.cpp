@@ -105,18 +105,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAttachmentDbDelegateComp::Create
 }
 
 
-QByteArray CAttachmentDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	// Attachments are immutable — no update support
-	return QByteArray();
-}
-
-
 void CAttachmentDbDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
