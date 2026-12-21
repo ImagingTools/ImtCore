@@ -778,6 +778,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/DocumentServiceIntegrationTest/CMake" "${AUX_INCLUDE_DIR}/DocumentServiceIntegrationTest")
 		add_dependencies(DocumentServiceIntegrationTest imtbase imtdoc ImtCorePck ImtDocPck DocumentServiceIntegrationTestPck)
 
+		add_subdirectory("${TESTS_DIR}/FileBasedUndoManagerTest/CMake" "${AUX_INCLUDE_DIR}/FileBasedUndoManagerTest")
+		add_dependencies(FileBasedUndoManagerTest imtdoc ImtDocPck)
+
 		if(USE_QTQML)
 			add_subdirectory("${TESTS_DIR}/QmlTest/CMake" "${AUX_INCLUDE_DIR}/QmlTest")
 			add_dependencies(ImtCoreQmlTest

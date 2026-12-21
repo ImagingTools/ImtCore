@@ -2067,4 +2067,24 @@ void CCollectionDocumentServiceTest::StateFileOfOlderFormatIsNotRestoredTest()
 }
 
 
+void CCollectionDocumentServiceTest::DocumentStateIsStoredBeforeContextTest()
+{
+	m_managerPtr->GetMockCollection().AddObject(
+		TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME,
+		istd::IChangeableSharedPtr(new CMockDocumentObject("savedData")));
+
+	// Opening and restoring after a restart initialize the document observers the same way
+	QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY2(!docId.isEmpty(), "Document should be opened");
+
+	idoc::IUndoManager* undoManagerPtr = nullptr;
+	QCOMPARE(m_managerPtr->GetDocumentUndoManager(TEST_USER_ID, docId, undoManagerPtr), imtdoc::IDocumentService::OS_OK);
+	const CMockUndoManager* mockUndoManagerPtr = dynamic_cast<const CMockUndoManager*>(undoManagerPtr);
+	QVERIFY(mockUndoManagerPtr != nullptr);
+
+	// The stored state is the document loaded from the collection: unsaved changes the context restores stay unsaved
+	QCOMPARE(mockUndoManagerPtr->GetStateCalls().join(','), QByteArray("StoreDocumentState,InitializeDocumentContext"));
+}
+
+
 I_ADD_TEST(CCollectionDocumentServiceTest);

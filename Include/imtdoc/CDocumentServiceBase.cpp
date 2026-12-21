@@ -876,12 +876,13 @@ void CDocumentServiceBase::InitializeDocumentObservers(
 		modelPtr->AttachObserver(this);
 	}
 
+	// the stored state is the document as loaded from its source: unsaved changes the context restores stay unsaved
+	document.undoManagerPtr->StoreDocumentState();
+
 	imtdoc::IPersistentUndoManager* persistentUndoManagerPtr = dynamic_cast<imtdoc::IPersistentUndoManager*>(document.undoManagerPtr.GetPtr());
 	if (persistentUndoManagerPtr != nullptr){
 		persistentUndoManagerPtr->InitializeDocumentContext(documentId, document.typeId);
 	}
-
-	document.undoManagerPtr->StoreDocumentState();
 
 	int undoManagerModelId = GetUndoManagerNextModelId(workspaceId);
 	document.undoManagerModelId = undoManagerModelId;
