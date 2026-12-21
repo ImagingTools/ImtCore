@@ -269,11 +269,11 @@ bool CTenantDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 		idoc::IDocumentMetaInfo& metaInfo) const
 {
 	if (record.contains("Name")){
-		metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_NAME, record.value("Name").toString());
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_TITLE, record.value("Name").toString());
 	}
 
 	if (record.contains("Description")){
-		metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_DESCRIPTION, record.value("Description").toString());
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, record.value("Description").toString());
 	}
 
 	if (record.contains("UpdatedAt")){
