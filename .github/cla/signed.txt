@@ -12,3 +12,4 @@
 #
 # Only ImagingTools GmbH adds accounts, after the signed agreement
 # has been received.
+kucherenkord-cyber
