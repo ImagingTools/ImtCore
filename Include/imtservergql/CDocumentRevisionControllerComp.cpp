@@ -5,10 +5,13 @@
 
 
 // ImtCore includes
+#include <imtauth/CTenantFilterParam.h>
+#include <imtauthgql/imtauthgql.h>
 #include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/imtcol.h>
+#include <imtservergql/DocumentSharing.h>
 
 
 namespace
@@ -118,6 +121,53 @@ bool CDocumentRevisionControllerComp::CheckRevisionChange(
 }
 
 
+bool CDocumentRevisionControllerComp::CheckDocumentAccess(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& collectionId,
+			const imtbase::IObjectCollection& collection,
+			const QByteArray& objectId,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			QString& errorMessage) const
+{
+	const bool filterEnabled = m_tenantFilterEnabledAttrPtr.IsValid() ? *m_tenantFilterEnabledAttrPtr : false;
+	if (!filterEnabled || IsAccessCheckBypassed(gqlRequest)){
+		return true;
+	}
+
+	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(gqlRequest));
+	if (!tenantFilterPtr.IsValid()){
+		return true;
+	}
+
+	SetEffectiveShares(*tenantFilterPtr, FindDocumentShareManager(collectionId));
+
+	if (AreObjectsInSharingScope(collection, *tenantFilterPtr, {objectId}, imtauth::SS_ACCESSIBLE, accessLevel)){
+		return true;
+	}
+
+	// Whether the document exists is no business of a request that may not read it
+	const bool isReadable = accessLevel != imtauth::IDocumentShareInfo::DAL_VIEW
+				&& AreObjectsInSharingScope(collection, *tenantFilterPtr, {objectId}, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW);
+
+	errorMessage = isReadable
+				? QStringLiteral("The revisions of the document '%1' cannot be changed by the user").arg(QString::fromUtf8(objectId))
+				: QStringLiteral("The document '%1' does not exist").arg(QString::fromUtf8(objectId));
+
+	return false;
+}
+
+
+const imtauth::IDocumentShareManager* CDocumentRevisionControllerComp::FindDocumentShareManager(const QByteArray& collectionId) const
+{
+	const int index = m_collectionIdsAttrPtr.FindValue(collectionId);
+	if (index < 0 || index >= m_documentShareManagersCompPtr.GetCount()){
+		return nullptr;
+	}
+
+	return m_documentShareManagersCompPtr[index];
+}
+
+
 // reimplemented (sdl::V1_0::imtbase::CDocumentRevisionGqlHandlerCompBase)
 
 sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevisionInfoList(
@@ -149,6 +199,10 @@ sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevi
 	const imtbase::IObjectCollection* objectCollectionPtr = FindObjectCollection(collectionId);
 	if (objectCollectionPtr == nullptr){
 		errorMessage = QStringLiteral("Unable to get revision list. Error: No collection configured for '%1'").arg(collectionId);
+		return sdl::V1_0::imtbase::CRevisionInfoList();
+	}
+
+	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_VIEW, errorMessage)){
 		return sdl::V1_0::imtbase::CRevisionInfoList();
 	}
 
@@ -296,6 +350,10 @@ sdl::V1_0::imtbase::CRestoreRevisionResponse CDocumentRevisionControllerComp::On
 		return {};
 	}
 
+	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
+		return {};
+	}
+
 	if (!CheckRevisionChange(gqlRequest, collectionId, *objectCollectionPtr, documentId, revisionNumber, errorMessage)){
 		return {};
 	}
@@ -323,7 +381,7 @@ sdl::V1_0::imtbase::CExportRevisionResponse CDocumentRevisionControllerComp::OnE
 
 sdl::V1_0::imtbase::CDeleteRevisionResponse CDocumentRevisionControllerComp::OnDeleteRevision(
 	const sdl::V1_0::imtbase::CDeleteRevisionGqlRequest& deleteRevisionRequest,
-	const ::imtgql::CGqlRequest& /*gqlRequest*/,
+	const ::imtgql::CGqlRequest& gqlRequest,
 	QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CDeleteRevisionResponse response;
@@ -370,6 +428,10 @@ sdl::V1_0::imtbase::CDeleteRevisionResponse CDocumentRevisionControllerComp::OnD
 	if (objectCollectionPtr == nullptr){
 		errorMessage = QStringLiteral("Unable to delete revision '%1' for document '%2'. Error: No collection configured for '%3'")
 					.arg(QString::number(revisionNumber), documentId, collectionId);
+		return {};
+	}
+
+	if (!CheckDocumentAccess(gqlRequest, collectionId, *objectCollectionPtr, documentId, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)){
 		return {};
 	}
 
