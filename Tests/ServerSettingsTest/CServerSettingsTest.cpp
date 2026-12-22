@@ -10,6 +10,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
 #include <QtCore/QTranslator>
 
@@ -278,8 +279,9 @@ struct CFixture
 	/**
 		\param isTextControllerFirst	Order of the sub-controllers; the text controller first must not take the secret
 		\param isSecretStoreReadOnly	The password is kept in a store that refuses a change
+		\param auditSettingsFilePath	Settings file of the audit, next to which it keeps the state of the last run
 	*/
-	explicit CFixture(bool isTextControllerFirst = true, bool areUnknownParamsRefused = true, int applyTimeout = 10000, bool isSecretStoreReadOnly = false)
+	explicit CFixture(bool isTextControllerFirst = true, bool areUnknownParamsRefused = true, int applyTimeout = 10000, bool isSecretStoreReadOnly = false, const QString& auditSettingsFilePath = QString())
 	{
 		host->InitComponent();
 		host->SetText("smtp.example.com");
@@ -347,6 +349,9 @@ struct CFixture
 		settingsAudit->SetRef("Settings", settings);
 		settingsAudit->SetRef("SecurityAuditLog", auditLog);
 		settingsAudit->SetStringAttr("SettingsName", "Server settings");
+		if (!auditSettingsFilePath.isEmpty()){
+			settingsAudit->SetStringAttr("SettingsFilePath", auditSettingsFilePath);
+		}
 		settingsAudit->InitComponent();
 
 		controller->InsertMultiAttr("CommandIds", QByteArray("GetServerSettings"));
@@ -782,6 +787,109 @@ void CServerSettingsTest::testSet_BusyMainThreadRefusedAndNotApplied()
 	// The task queued for the main thread is not run any more
 	QCoreApplication::processEvents();
 	QCOMPARE(fixture.note->GetText(), QString("first"));
+}
+
+
+void CServerSettingsTest::testAudit_ChangeWhileNotRunningReported()
+{
+	QTemporaryDir folder;
+	QVERIFY(folder.isValid());
+	const QString settingsFilePath = folder.filePath("Settings.xml");
+	const QString stateFilePath = imtauth::CSettingsAuditComp::GetStateFilePath(settingsFilePath);
+	QCOMPARE(stateFilePath, folder.filePath("Settings.audit.json"));
+
+	{
+		// The first run: no state yet, no event
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+		QVERIFY(QFile::exists(stateFilePath));
+
+		// A change while running is reported and kept in the state
+		fixture.note->SetText("second");
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+	}
+
+	// The state holds digests, never a value
+	QFile stateFile(stateFilePath);
+	QVERIFY(stateFile.open(QIODevice::ReadOnly));
+	const QByteArray stateContent = stateFile.readAll();
+	stateFile.close();
+	QVERIFY(!stateContent.contains("second"));
+	QVERIFY(!stateContent.contains("smtp.example.com"));
+	QVERIFY(!stateContent.contains(s_secret.toUtf8()));
+
+	{
+		// The next run starts with the note "first": changed while the application did not run
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+		const imtauth::ISecurityAuditLog::Event& event = fixture.auditLog->m_events.first();
+		QCOMPARE(event.eventId, imtauth::SecurityAuditEvents::s_configurationChanged);
+		QCOMPARE(event.outcome, imtauth::ISecurityAuditLog::O_SUCCESS);
+		QVERIFY(event.actorId.isEmpty());
+		QCOMPARE(event.subjectId, QByteArray("Server settings"));
+		QVERIFY2(event.details.startsWith("Changed while the application did not run: ") && event.details.contains("Sessions") && !event.details.contains("Smtp"), qPrintable(event.details));
+	}
+
+	{
+		// Nothing changed since then: no event
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+	}
+}
+
+
+void CServerSettingsTest::testAudit_UnreadableStateReported()
+{
+	QTemporaryDir folder;
+	QVERIFY(folder.isValid());
+	const QString settingsFilePath = folder.filePath("Settings.xml");
+	const QString stateFilePath = imtauth::CSettingsAuditComp::GetStateFilePath(settingsFilePath);
+
+	QFile stateFile(stateFilePath);
+	QVERIFY(stateFile.open(QIODevice::WriteOnly));
+	stateFile.write("no state");
+	stateFile.close();
+
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+		const imtauth::ISecurityAuditLog::Event& event = fixture.auditLog->m_events.first();
+		QCOMPARE(event.eventId, imtauth::SecurityAuditEvents::s_configurationChanged);
+		QCOMPARE(event.outcome, imtauth::ISecurityAuditLog::O_FAILURE);
+		QVERIFY2(event.details.contains("not known"), qPrintable(event.details));
+	}
+
+	// The state is written again
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+	}
+}
+
+
+void CServerSettingsTest::testAudit_ReportedChangeKeptInState()
+{
+	QTemporaryDir folder;
+	QVERIFY(folder.isValid());
+	const QString settingsFilePath = folder.filePath("Settings.xml");
+
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+
+		// A change by the controller: its own event, and the state follows it
+		QString errorMessage;
+		QVERIFY2(fixture.Set("Sessions", QJsonArray{Parameter("SessionLifetime", IntegerData(7200))}, &fixture.superuser, errorMessage), qPrintable(errorMessage));
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+		QCOMPARE(fixture.auditLog->m_events.first().actorId, QByteArray("su"));
+
+		// Back to the value of the start, as the next run has it
+		QVERIFY2(fixture.Set("Sessions", QJsonArray{Parameter("SessionLifetime", IntegerData(3600))}, &fixture.superuser, errorMessage), qPrintable(errorMessage));
+	}
+
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+	}
 }
 
 

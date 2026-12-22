@@ -32,6 +32,9 @@ private slots:
 	void testSet_OneNotificationAndOneAuditEvent();
 	void testSet_FromWorkerAppliedInMainThread();
 	void testSet_BusyMainThreadRefusedAndNotApplied();
+	void testAudit_ChangeWhileNotRunningReported();
+	void testAudit_UnreadableStateReported();
+	void testAudit_ReportedChangeKeptInState();
 };
 
 
