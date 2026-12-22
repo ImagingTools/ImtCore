@@ -147,6 +147,9 @@ Item {
 		}
 	}
 
+	// The type is being sent to be saved; catalogRequestFinished of the client answers the requestId
+	signal saveSent(int requestId)
+
 	// Sends the type; false, with the errors shown, when the form is not valid
 	function save() {
 		if (!typeView.contractsApiClient || !typeView.areRolesChangeable)
@@ -171,7 +174,9 @@ Item {
 		type.name = type.name.trim()
 		type.numberPrefix = (type.numberPrefix || "").trim()
 		type.roleSlots = typeView.roleSlots
-		typeView.contractsApiClient.saveContractType(typeView.tenantId, type)
+		var requestId = typeView.contractsApiClient.nextRequestId()
+		typeView.saveSent(requestId)
+		typeView.contractsApiClient.saveContractType(typeView.tenantId, type, requestId)
 		return true
 	}
 
@@ -191,9 +196,13 @@ Item {
 	function resetRoles() {
 		if (!typeView.contractsApiClient || !typeView.hasOwnRoles || !typeView.areRolesChangeable)
 			return
+		// As a saving: the editor waits for it and closes, so no Save brings the dropped roles back
+		var requestId = typeView.contractsApiClient.nextRequestId()
+		typeView.saveSent(requestId)
 		typeView.contractsApiClient.saveContractType(typeView.tenantId, {"typeId": typeView.contractType.typeId, "name": typeView.contractType.name,
-			"linkScheme": typeView.contractType.linkScheme, "resetRoles": true})
+			"linkScheme": typeView.contractType.linkScheme, "resetRoles": true}, requestId)
 	}
+
 
 	BaseText {
 		id: hintLabel

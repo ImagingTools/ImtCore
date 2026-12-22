@@ -221,8 +221,8 @@ Item {
 		multiPageView.activatePage(current)
 	}
 
-	// The role was sent to be saved
-	signal saveSent()
+	// The role is being sent to be saved; catalogRequestFinished of the client answers the requestId
+	signal saveSent(int requestId)
 
 	// Saving takes back at once what the saved template gave: the roles taken out, or all it gave in another product
 	function __takeBackText() {
@@ -269,6 +269,8 @@ Item {
 	}
 
 	function __send() {
+		var requestId = partyRoleView.contractsApiClient.nextRequestId()
+		partyRoleView.saveSent(requestId)
 		partyRoleView.contractsApiClient.savePartyRole(partyRoleView.tenantId, {
 			"roleId": partyRoleView.roleData.roleId,
 			"name": partyRoleView.roleData.name.trim(),
@@ -279,8 +281,7 @@ Item {
 			// The template is of the product of the request
 			"templateProductId": "",
 			"grantedRoleIds": partyRoleView.grantedRoleIds,
-			"isTemplateAutoGiven": partyRoleView.isTemplateAutoGiven && partyRoleView.grantedRoleIds.length > 0})
-		partyRoleView.saveSent()
+			"isTemplateAutoGiven": partyRoleView.isTemplateAutoGiven && partyRoleView.grantedRoleIds.length > 0}, requestId)
 	}
 
 	Connections {

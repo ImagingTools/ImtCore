@@ -32,7 +32,9 @@ Dialog {
 	readonly property bool __isEditable: typeDialog.canEdit
 		&& (typeDialog.__type === null || typeDialog.__type.isSystem === true || typeDialog.__type.ownerTenantId === typeDialog.tenantId)
 	readonly property bool __isArchived: typeDialog.__type !== null && typeDialog.__type.isArchived === true
-	property bool __isSaving: false
+	// The own command on its way, 0 for none: the answers to the others, such as of an editor closed before, are not taken
+	property int __requestId: 0
+	readonly property bool __isSaving: typeDialog.__requestId !== 0
 
 	function __findType(typeId) {
 		var types = typeDialog.contractsApiClient ? typeDialog.contractsApiClient.contractTypes : []
@@ -56,30 +58,27 @@ Dialog {
 		var content = typeDialog.contentItem
 		if (!content || typeDialog.__isSaving)
 			return
-		if (buttonId == Enums.save && content.form.save()) {
-			typeDialog.__isSaving = true
-			typeDialog.buttons.setButtonState(Enums.save, false)
+		// The form tells when the type is sent
+		if (buttonId == Enums.save) {
+			content.form.save()
 		}
 		else if (buttonId == Enums.apply && typeDialog.__type) {
-			typeDialog.__isSaving = true
-			typeDialog.contractsApiClient.setContractTypeArchived(typeDialog.tenantId, typeDialog.__type.typeId, false)
+			typeDialog.__requestId = typeDialog.contractsApiClient.nextRequestId()
+			typeDialog.contractsApiClient.setContractTypeArchived(typeDialog.tenantId, typeDialog.__type.typeId, false, typeDialog.__requestId)
 		}
 	}
 
 	Connections {
 		target: typeDialog.contractsApiClient
 
-		function onCatalogItemSaved(catalog, itemId) {
-			if (catalog === "ContractTypes" && typeDialog.__isSaving) {
-				typeDialog.__isSaving = false
-				typeDialog.finished(Enums.close)
-			}
-		}
-
-		function onCommandFailed(command, errorMessage) {
-			if (command.indexOf("ContractType") < 0 || !typeDialog.__isSaving)
+		function onCatalogRequestFinished(requestId, itemId, errorMessage) {
+			if (requestId !== typeDialog.__requestId)
 				return
-			typeDialog.__isSaving = false
+			typeDialog.__requestId = 0
+			if (errorMessage === "") {
+				typeDialog.finished(Enums.close)
+				return
+			}
 			if (typeDialog.buttons)
 				typeDialog.buttons.setButtonState(Enums.save, true)
 		}
@@ -103,6 +102,12 @@ Dialog {
 				contractType: typeDialog.__type
 				contractsApiClient: typeDialog.contractsApiClient
 				canEdit: typeDialog.canEdit
+
+				onSaveSent: {
+					typeDialog.__requestId = requestId
+					if (typeDialog.buttons)
+						typeDialog.buttons.setButtonState(Enums.save, false)
+				}
 			}
 		}
 	}

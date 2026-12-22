@@ -1380,6 +1380,29 @@ TestCase {
 		verify(!/templatePermissionIds/.test(query), query)
 	}
 
+	// Every command on a catalog is answered with its own number, a refused one with its error
+	function test_theCatalogCommandsAreAnsweredByTheirNumbers(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		let answers = []
+		client.catalogRequestFinished.connect(function(requestId, itemId, errorMessage){ answers.push([requestId, itemId, errorMessage]) })
+		let first = client.nextRequestId()
+		let second = client.nextRequestId()
+		verify(first !== 0 && first !== second)
+
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"SavePartyRole":{"success":true,"itemId":"r1"}}}'
+		client.savePartyRole("me", {"roleId": "", "name": "Without a number"})
+		client.savePartyRole("me", {"roleId": "", "name": "Carrier"}, first)
+		tryVerify(function(){ return answers.length === 1 })
+		compare(answers[0], [first, "r1", ""])
+
+		GqlTestTransport.responseBody = '{"data":{"SavePartyRole":{"success":false,"errorMessage":"The name is taken"}}}'
+		client.savePartyRole("me", {"roleId": "", "name": "Carrier"}, second)
+		tryVerify(function(){ return answers.length === 2 })
+		compare(answers[1], [second, "", "The name is taken"])
+	}
+
 	// A refused reading of the roles is reported as such, so that the page waiting for them stops loading
 	function test_aRefusedReadingOfTheRolesIsReported(){
 		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
@@ -1500,6 +1523,8 @@ TestCase {
 		verify(view.areRolesChangeable)
 		verify(view.hasOwnRoles)
 
+		let sentIds = []
+		view.saveSent.connect(function(requestId){ sentIds.push(requestId) })
 		view.setSlot("Buyer", 1, 0)
 		verify(view.save())
 		compare(client.savedTypes.length, 1)
@@ -1511,6 +1536,8 @@ TestCase {
 		compare(client.savedTypes.length, 2)
 		compare(client.savedTypes[1].typeId, "Supply")
 		verify(client.savedTypes[1].resetRoles === true)
+		compare(sentIds, [1, 2], "The editor waits for the reset as for a saving")
+		compare(client.requestIds, sentIds)
 
 		// Without the right to edit the types nothing is changed or sent
 		view.canEdit = false
@@ -1706,11 +1733,20 @@ TestCase {
 			property var contractTypes: []
 			property var savedTypes: []
 
+			property int lastRequestId: 0
+			property var requestIds: []
+
 			signal catalogItemSaved(string catalog, string itemId)
+			signal catalogRequestFinished(int requestId, string itemId, string errorMessage)
 			signal commandFailed(string command, string errorMessage)
 			signal requestFailed(string message)
 
-			function saveContractType(tenantId, contractType) {
+			function nextRequestId() {
+				lastRequestId++
+				return lastRequestId
+			}
+			function saveContractType(tenantId, contractType, requestId) {
+				requestIds.push(requestId)
 				var types = savedTypes.slice()
 				types.push(contractType)
 				savedTypes = types

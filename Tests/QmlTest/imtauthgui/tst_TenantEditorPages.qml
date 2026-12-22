@@ -41,9 +41,16 @@ TestCase {
 		ContractsApiClient {
 			property int roleReads: 0
 			property var savedRoles: []
+			property var savedTypes: []
+			property var requestIds: []
 
-			function savePartyRole(tenantId, role) {
+			function savePartyRole(tenantId, role, requestId) {
 				savedRoles.push(role)
+				requestIds.push(requestId)
+			}
+			function saveContractType(tenantId, contractType, requestId) {
+				savedTypes.push(contractType)
+				requestIds.push(requestId)
 			}
 
 			function fetchPartyRoles(tenantId, includeArchived) {
@@ -66,6 +73,12 @@ TestCase {
 		id: partyRoleDialogComp
 
 		PartyRoleDialog {}
+	}
+
+	Component {
+		id: contractTypeDialogComp
+
+		ContractTypeDialog {}
 	}
 
 	Component {
@@ -593,17 +606,14 @@ TestCase {
 		compare(client.savedRoles.length, 1)
 		compare(client.savedRoles[0].roleId, "")
 
-		// Another role archived just before is not the saved one
-		client.catalogItemSaved("PartyRoles", "other")
-		compare(dialog.itemId, "")
-		client.catalogItemSaved("PartyRoles", "r1")
+		client.catalogRequestFinished(client.requestIds[0], "r1", "")
 		compare(dialog.itemId, "r1")
 
 		nameInput.text = "Carrier by sea"
 		dialog.finished(Enums.save)
 		compare(client.savedRoles.length, 2)
 		compare(client.savedRoles[1].roleId, "r1", "The created role is changed, no second one is created")
-		client.catalogItemSaved("PartyRoles", "r1")
+		client.catalogRequestFinished(client.requestIds[1], "r1", "")
 
 		nameInput.text = "Carrier by air"
 		client.partyRoles = client.partyRoles.concat([{"roleId": "r1", "name": "Carrier by sea", "ownerTenantId": "me", "isPartyRole": true, "isLinkRole": true}])
@@ -612,6 +622,70 @@ TestCase {
 		dialog.finished(Enums.save)
 		compare(client.savedRoles[2].roleId, "r1")
 		compare(client.savedRoles[2].name, "Carrier by air")
+	}
+
+	// The role A is sent and its editor closed; the editor of B takes only the answer to its own saving
+	function test_anEditorTakesOnlyTheAnswerToItsOwnSaving(){
+		createTemporaryObject(dialogViewComp, testCase.parent)
+		let client = createTemporaryObject(catalogsClientComp, testCase)
+		let host = createTemporaryObject(dialogHostComp, testCase.parent)
+		let openNewRole = function(name){
+			let dialog = host.open(partyRoleDialogComp, {"itemId": "", "tenantId": "me", "contractsApiClient": client, "canEdit": true})
+			let nameInput = null
+			tryVerify(function(){
+				nameInput = findItem(dialog, function(item){ return item.objectName === "PartyRoleNameInput" })
+				return nameInput !== null
+			})
+			nameInput.text = name
+			return dialog
+		}
+		openNewRole("A").finished(Enums.save)
+		host.close()
+		let dialog = openNewRole("B")
+		dialog.finished(Enums.save)
+		compare(client.requestIds.length, 2)
+		verify(client.requestIds[0] !== client.requestIds[1])
+
+		client.catalogItemSaved("PartyRoles", "r1")
+		client.catalogRequestFinished(client.requestIds[0], "r1", "")
+		compare(dialog.itemId, "", "The role A is not the one edited")
+		dialog.finished(Enums.save)
+		compare(client.savedRoles.length, 2, "B is still being saved")
+
+		client.catalogItemSaved("PartyRoles", "r2")
+		client.catalogRequestFinished(client.requestIds[1], "r2", "")
+		compare(dialog.itemId, "r2")
+		dialog.finished(Enums.save)
+		compare(client.savedRoles[2].roleId, "r2", "B is changed, A stays")
+		compare(client.savedRoles[2].name, "B")
+
+		// A refused saving keeps the role and lets it be saved again
+		client.catalogRequestFinished(client.requestIds[2], "", "No right")
+		compare(dialog.itemId, "r2")
+		dialog.finished(Enums.save)
+		compare(client.savedRoles.length, 4)
+	}
+
+	// The editor of a type closes once its own type is saved: closed by another answer it would lose a refused form
+	function test_theTypeEditorWaitsForItsOwnAnswer(){
+		createTemporaryObject(dialogViewComp, testCase.parent)
+		let client = createTemporaryObject(catalogsClientComp, testCase)
+		client.contractTypes = [{"typeId": "t2", "name": "Supply", "isSystem": false, "ownerTenantId": "me", "linkScheme": "Mesh", "roleSlots": []}]
+		let host = createTemporaryObject(dialogHostComp, testCase.parent)
+		let dialog = host.open(contractTypeDialogComp, {"itemId": "t2", "tenantId": "me", "contractsApiClient": client, "canEdit": true})
+		tryVerify(function(){ return dialog.contentItem !== null && dialog.contentItem.form !== undefined })
+		dialog.finished(Enums.save)
+		compare(client.savedTypes.length, 1)
+
+		client.catalogItemSaved("ContractTypes", "t1")
+		client.catalogRequestFinished(client.requestIds[0] + 100, "t1", "")
+		verify(host.isOpen)
+		client.catalogRequestFinished(client.requestIds[0], "", "The name is taken")
+		verify(host.isOpen, "A refused type stays in its form")
+		dialog.finished(Enums.save)
+		compare(client.savedTypes.length, 2)
+		client.catalogRequestFinished(client.requestIds[1], "t2", "")
+		verify(!host.isOpen)
 	}
 
 	// Leaving the organization closes the editors of all sections, each shown while it is closed

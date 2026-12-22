@@ -59,6 +59,17 @@ QtObject {
 	signal grantableRolesFailed(string message)
 	signal contractTypesReceived()
 	signal catalogItemSaved(string catalog, string itemId)
+	// The command on a catalog sent with this requestId is over: itemId of the saved item, or "" with the error text.
+	// The signals above tell of every command; an editor follows its own one, as another may be on its way
+	signal catalogRequestFinished(int requestId, string itemId, string errorMessage)
+
+	property int __lastRequestId: 0
+
+	// A number for a command on a catalog, never 0. It is taken and kept before sending: a command may fail at once
+	function nextRequestId() {
+		root.__lastRequestId++
+		return root.__lastRequestId
+	}
 
 	// --- Directory ---
 	property var directoryProfile: null
@@ -206,15 +217,16 @@ QtObject {
 	// --- Catalogs ---
 	function fetchPartyRoles(tenantId, includeArchived) {}
 	// The role has the fields of PartyRoleInput, an empty roleId for a new one; the template gives the roles grantedRoleIds
-	function savePartyRole(tenantId, role) {}
+	// The requestId of the commands on the catalogs is optional, see catalogRequestFinished
+	function savePartyRole(tenantId, role, requestId) {}
 	// The roles of the organization in the product the template of a role of the parties may give, into grantableRoles
 	function fetchGrantableRoles(tenantId) {}
-	function setPartyRoleArchived(tenantId, roleId, isArchived) {}
+	function setPartyRoleArchived(tenantId, roleId, isArchived, requestId) {}
 
 	function fetchContractTypes(tenantId, includeArchived) {}
 	// The type has the fields of ContractTypeInput, an empty typeId for a new one
-	function saveContractType(tenantId, contractType) {}
-	function setContractTypeArchived(tenantId, typeId, isArchived) {}
+	function saveContractType(tenantId, contractType, requestId) {}
+	function setContractTypeArchived(tenantId, typeId, isArchived, requestId) {}
 
 	// --- Directory ---
 	function fetchDirectoryProfile(tenantId) {}
