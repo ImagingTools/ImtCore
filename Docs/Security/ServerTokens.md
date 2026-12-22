@@ -474,6 +474,15 @@ A host in red means the server asks from another host than the one it registered
 For a pending server compare the verification code with the one in the log of the server, then **Authorize** (or double-click) and pick
 the permissions. **Permissions** changes them later, **Reject** stops the server, **Remove** forgets it.
 
+A receiver that is a product server (Cobra, Geodex) serves a small web console at `<ProductName>/Views/html/index.html`, which has this
+*Servers* page only. Sign in there as a superuser (the users live at Puma, so the product must be authorized at Puma first);
+the page lists the servers that registered at that product.
+By default the console of Cobra is at `http://localhost:7795/Cobra/Views/html/index.html` and the one of Geodex at
+`http://localhost:7790/Geodex/Views/html/index.html`: the HTTP ports of their server settings.
+The console is built into the executable by JQML (`WEB_COMPILE`, on by default, needs Node.js and Python). A build with `WEB_COMPILE=OFF`
+has none, and the GraphQL commands above remain.
+A receiver gets the console like them: the module `cobraconsoleqml`, and `ConsolePages` with `ServerInstancesPage` in its `RootDataController`.
+
 ### What the users of a product see
 
 - **The server of the product is not authorized** (waiting, rejected or removed): the sign-in page of the product shows

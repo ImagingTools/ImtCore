@@ -151,6 +151,11 @@ I_EXPORT_COMPONENT(
 			"Audit Message Log");
 
 I_EXPORT_COMPONENT(
+			SetupToken,
+			"One-time token in an owner-only file, required to create the first superuser",
+			"Setup Token Superuser Administrator First Start Claim");
+
+I_EXPORT_COMPONENT(
 			SettingsAudit,
 			"Reports changed groups of the settings to the security audit trail",
 			"Security Audit Settings Configuration Change");

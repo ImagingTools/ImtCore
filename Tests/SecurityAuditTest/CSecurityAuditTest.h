@@ -19,6 +19,9 @@ class CSecurityAuditTest: public QObject
 private slots:
 	void testEventLine_Fields();
 	void testSeverity_FromEventAndOutcome();
+	void testSetupToken_IssuedOwnerOnlyAndChecked();
+	void testSetupToken_UntrustedFileIsReplaced();
+	void testSetupToken_WithoutFileIsRefused();
 	void testSanitize_MasksSecrets();
 	void testFile_WritesLinesOwnerOnly();
 	void testFile_RotatesBySize();

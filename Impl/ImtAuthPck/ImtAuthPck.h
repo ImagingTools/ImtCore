@@ -32,6 +32,7 @@
 #include <imtauth/CSecurityAuditLogComp.h>
 #include <imtauth/CAuditLogComp.h>
 #include <imtauth/CAuditMessageComp.h>
+#include <imtauth/CSetupTokenComp.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CLdapUserGroupSynchronizerComp.h>
@@ -156,6 +157,7 @@ typedef imtauth::CPendingConfirmationStoreComp PendingConfirmationStore;
 typedef imtauth::CSecurityAuditLogComp SecurityAuditLog;
 typedef imtauth::CAuditLogComp AuditLog;
 typedef icomp::TModelCompWrap<imtauth::CAuditMessageComp> AuditMessage;
+typedef imtauth::CSetupTokenComp SetupToken;
 typedef imtauth::CSettingsAuditComp SettingsAudit;
 typedef imtauth::CLdapUserGroupSynchronizerComp LdapUserGroupSynchronizer;
 typedef imtauth::CUserChangeGeneratorComp UserChangeGenerator;
