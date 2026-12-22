@@ -137,6 +137,19 @@ TestCase {
 		return result
 	}
 
+	// A command is a button (the default commands) or a text (the commands of a page); the text drawn inside a button is no command
+	function isCommand(item){
+		if (item.variant !== undefined)
+			return true
+		if (item.elide === undefined)
+			return false
+		for (let p = item.parent; p; p = p.parent){
+			if (p.variant !== undefined)
+				return false
+		}
+		return true
+	}
+
 	function isShown(item){
 		for (let p = item; p; p = p.parent){
 			if (!p.visible || p.opacity === 0)
@@ -160,7 +173,7 @@ TestCase {
 		let headerTexts = findItems(header, function(item){ return item.elide !== undefined && isShown(item) }, [])
 		verify(headerTexts.length > 0, "the header shows its title")
 
-		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && item.elide !== undefined && isShown(item) }, [])
+		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && isCommand(item) && isShown(item) }, [])
 		compare(commands.length, commandTexts.length, "all commands are shown")
 
 		for (let i = 0; i < commands.length; i++){
@@ -208,7 +221,7 @@ TestCase {
 
 		let header = findItems(page, function(item){ return item.implicitContentWidth !== undefined }, [])[0]
 		let headerRect = rectOf(header, page)
-		let commands = findItems(page, function(item){ return ["Remove", "Edit", "Create a new member"].indexOf(item.text) >= 0 && item.elide !== undefined && isShown(item) }, [])
+		let commands = findItems(page, function(item){ return ["Remove", "Edit", "Create a new member"].indexOf(item.text) >= 0 && isCommand(item) && isShown(item) }, [])
 		compare(commands.length, 3)
 		for (let i = 0; i < commands.length; i++){
 			let command = rectOf(commands[i], page)
@@ -242,7 +255,7 @@ TestCase {
 		let searchRect = rectOf(search, page)
 
 		let commandTexts = ["Remove", "Edit", "Create a new member"]
-		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && item.elide !== undefined && isShown(item) }, [])
+		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && isCommand(item) && isShown(item) }, [])
 		compare(commands.length, commandTexts.length, "all commands are shown")
 
 		for (let i = 0; i < commands.length; i++){

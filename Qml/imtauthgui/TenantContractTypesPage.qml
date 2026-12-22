@@ -19,7 +19,7 @@ SimpleCollectionPage {
 
 	entityName: qsTr("Type of contracts")
 	entityNamePlural: qsTr("Types of contracts")
-	createButtonText: qsTr("+ New type")
+	createButtonText: qsTr("New type")
 	descriptionText: qsTr("A type offers a new contract its periods, the roles of the parties, the links between them and the documents it needs.")
 	emptyText: qsTr("No types yet.")
 	deleteSingleTitle: qsTr("Archive type")

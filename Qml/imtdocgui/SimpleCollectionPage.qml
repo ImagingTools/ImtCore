@@ -351,7 +351,7 @@ ViewBase {
 
 	// --- derived display strings ---
 	readonly property string __listTitle: listHeaderTitle.length > 0 ? listHeaderTitle : entityNamePlural
-	readonly property string __createBtnText: createButtonText.length > 0 ? createButtonText : ("+ " + qsTr("Create %1").arg(entityName))
+	readonly property string __createBtnText: createButtonText.length > 0 ? createButtonText : qsTr("Create %1").arg(entityName)
 	readonly property string __emptyText: emptyText.length > 0 ? emptyText : qsTr("No %1 found.").arg(entityNamePlural.toLowerCase())
 	readonly property string __filterPlaceholder: filterPlaceholder.length > 0 ? filterPlaceholder : qsTr("Filter %1...").arg(entityNamePlural.toLowerCase())
 	readonly property string __deleteSingleTitle: deleteSingleTitle.length > 0 ? deleteSingleTitle : qsTr("Delete %1").arg(entityName)
@@ -541,7 +541,7 @@ ViewBase {
 		// One top anchor: switching between top and verticalCenter set both for a moment and stretched the height
 		anchors.top: root.__commandsBelow ? commandsLine.top : commandsRow.top
 		anchors.topMargin: root.__commandsBelow ? 0 : (commandsRow.height - defaultCommands.height) / 2
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: root.__onListPage && root.__useDefaultButtons
 
 		Loader {
@@ -549,78 +549,48 @@ ViewBase {
 			visible: item !== null
 		}
 
-		Text {
+		// The commands are buttons: Remove and Edit act on the selected rows, Create is the main action of the list
+		Button {
 			id: removeBtn
+			objectName: "CollectionRemoveButton"
 			visible: root.canDelete
 			text: qsTr("Remove")
-			width: Math.min(implicitWidth, root.contentWidth)
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: root.__selectedCount > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: root.__selectedCount > 0 ? 1.0 : 0.5
+			enabled: root.__selectedCount > 0 && root.canDelete
+			onClicked: {
+				if (!root.canDelete || root.__selectedCount === 0)
+					return
 
-			MouseArea {
-				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: root.__selectedCount > 0 && root.canDelete ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount > 0 && root.canDelete
-				onClicked: {
-					if (!root.canDelete)
-						return
-
-					root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), "")
-				}
+				root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), "")
 			}
 		}
 
-		Text {
+		Button {
 			id: editBtn
+			objectName: "CollectionEditButton"
 			visible: root.canOpenItems
 			text: root.openItemButtonText
-			width: Math.min(implicitWidth, root.contentWidth)
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: root.__selectedCount === 1 ? Style.linkColor : Style.inactiveTextColor
-			opacity: root.__selectedCount === 1 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount === 1 && root.canOpenItems
-				onClicked: {
-					var selId = root.selectionManager.selectedIds[0]
-					if (root.useOpenItemForButton) {
-						root.openItem(selId)
-						return
-					}
-					var item = root.__findItemById(selId)
-					if (item)
-						root.__openEdit(selId, item.title || item.id || "", item.description || "")
+			enabled: root.__selectedCount === 1 && root.canOpenItems
+			onClicked: {
+				var selId = root.selectionManager.selectedIds[0]
+				if (root.useOpenItemForButton) {
+					root.openItem(selId)
+					return
 				}
+				var item = root.__findItemById(selId)
+				if (item)
+					root.__openEdit(selId, item.title || item.id || "", item.description || "")
 			}
 		}
 
-		Text {
+		Button {
 			id: createBtn
+			objectName: "CollectionCreateButton"
 			visible: root.showCreateButton && root.canCreate
+			variant: "primary"
 			text: root.__createBtnText
-			width: Math.min(implicitWidth, root.contentWidth)
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: Style.linkColor
-
-			MouseArea {
-				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					if (root.canCreate)
-						root.openCreate()
-				}
+			onClicked: {
+				if (root.canCreate)
+					root.openCreate()
 			}
 		}
 	}

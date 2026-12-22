@@ -19,7 +19,7 @@ SimpleCollectionPage {
 
 	entityName: qsTr("Role")
 	entityNamePlural: qsTr("Roles of the parties")
-	createButtonText: qsTr("+ New role")
+	createButtonText: qsTr("New role")
 	descriptionText: qsTr("The roles an organization has in a contract and towards another party. The system roles are given to every organization.")
 	emptyText: qsTr("No roles yet.")
 	deleteSingleTitle: qsTr("Archive role")

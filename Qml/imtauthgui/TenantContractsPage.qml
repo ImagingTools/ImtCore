@@ -21,7 +21,7 @@ SimpleCollectionPage {
 
 	entityName: qsTr("Contract")
 	entityNamePlural: qsTr("Contracts")
-	createButtonText: qsTr("+ New contract")
+	createButtonText: qsTr("New contract")
 	descriptionText: contractsPage.isUserSide
 		? (contractsPage.unansweredCount > 0
 		   ? qsTr("Contracts waiting for your answer: %1").arg(contractsPage.unansweredCount)

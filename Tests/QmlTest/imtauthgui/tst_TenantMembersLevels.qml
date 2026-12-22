@@ -40,7 +40,13 @@ TestCase {
 
 			property bool canCreate: false
 
-			function hasAnyPermission(ids){ return canCreate && ids.indexOf("/OrganizationManagement/Members/Edit/Add") >= 0 }
+			property bool canEdit: false
+
+			function hasAnyPermission(ids){
+				if (canCreate && ids.indexOf("/OrganizationManagement/Members/Edit/Add") >= 0)
+					return true
+				return canEdit && ids.indexOf("/OrganizationManagement/Members/Edit/Change") >= 0
+			}
 			function hasPermission(id){ return false }
 			function isInvitationExpired(expiresAt){ return false }
 			function formatInvitationInfo(invitedByName, expiresAt){ return "" }
@@ -96,6 +102,15 @@ TestCase {
 				members = changed
 				memberPermissionsUpdated()
 			}
+		}
+	}
+
+	Component {
+		id: selectionComp
+
+		QtObject {
+			property var selectedIds: []
+			function clear(){ selectedIds = [] }
 		}
 	}
 
@@ -163,6 +178,31 @@ TestCase {
 		verify(!context.page.__isExternalUser("plain"))
 		verify(!context.page.hasRowActions("external"), "No command of a member")
 		verify(context.page.hasRowActions("plain"))
+	}
+
+	// The commands above the members are buttons, which act on the selection; the owner, the current user and
+	// an external user are left out of the exclusion
+	function test_theHeaderCommandsAreButtons(){
+		let context = createPage({"canExcludeOrganizationMember": true, "canCreate": true, "canEdit": true})
+		let selection = createTemporaryObject(selectionComp, testCase)
+		context.page.selectionManager = selection
+
+		let exclude = findItem(context.page, function(item){ return item.objectName === "MembersExcludeButton" })
+		let edit = findItem(context.page, function(item){ return item.objectName === "MembersEditButton" })
+		verify(exclude && edit, "Exclude and Edit are buttons")
+		verify(!exclude.enabled, "Nothing selected, nothing to exclude")
+		verify(!edit.enabled)
+
+		selection.selectedIds = ["plain"]
+		verify(exclude.enabled)
+		verify(edit.enabled, "One member is edited")
+
+		selection.selectedIds = ["owner", "plain", "external", "admin"]
+		compare(context.page.__excludableSelectedIds(), ["plain", "admin"])
+		verify(!edit.enabled, "Several members are not edited at once")
+
+		selection.selectedIds = ["inv_1"]
+		verify(!edit.enabled, "An invitation is not edited")
 	}
 
 	// The page creates a member or an external user; who may not create gets neither

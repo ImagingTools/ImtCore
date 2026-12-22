@@ -262,7 +262,7 @@ SimpleCollectionPage {
 			id: partnerButtons
 
 			width: Math.min(partnersPage.commandsLineWidth(partnerButtons), partnersPage.contentWidth)
-			spacing: Style.marginL
+			spacing: Style.marginS
 
 			Button {
 				objectName: "PartnersInviteButton"
