@@ -155,6 +155,7 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="ClientProductCatalog" ComponentId="ClientProductCatalog"/>
+        <Component ExportedId="PersonalAccessTokenManager" ComponentId="TokenStore/PersonalAccessTokenManager"/>
         <Component ExportedId="ServerInstanceCollection" ComponentId="ServerInstances"/>
     </ExportedComponents>
 </Acf>
