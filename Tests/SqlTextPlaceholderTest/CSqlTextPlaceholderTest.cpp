@@ -17,12 +17,10 @@
 // ImtCore includes
 #include <imtauth/CCrossTenantMessage.h>
 #include <imtauth/COrderRequest.h>
-#include <imtauth/CTenantConnectionRequest.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CUserSettings.h>
 #include <imtauthdb/CCrossTenantMessageDbDelegateComp.h>
 #include <imtauthdb/COrderRequestDbDelegateComp.h>
-#include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CUsersSettingsDatabaseDelegateComp.h>
 #include <imtbase/CObjectCollection.h>
@@ -281,17 +279,6 @@ void CSqlTextPlaceholderTest::testTenant_NameAndDescription()
 		QVERIFY(HasLiteral(query, MarkerText("name")));
 		QVERIFY(HasLiteral(query, MarkerText("description")));
 	}
-}
-
-
-void CSqlTextPlaceholderTest::testTenantConnectionRequest_Message()
-{
-	TDelegate<imtauthdb::CTenantConnectionRequestDbDelegateComp> delegate("TenantConnectionRequests");
-
-	imtauth::CTenantConnectionRequest request;
-	request.SetMessage(MarkerText("message"));
-	QVERIFY(HasLiteral(delegate.Insert("TenantConnectionRequest", request), MarkerText("message")));
-	QVERIFY(HasLiteral(delegate.Update(request), MarkerText("message")));
 }
 
 

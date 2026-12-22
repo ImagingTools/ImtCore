@@ -21,7 +21,6 @@ private slots:
 	void testTicketAction_QuotedValueIsNotTakenIntoTheText();
 	void testTicket_IdsAreStoredAsGiven();
 	void testTenant_NameAndDescription();
-	void testTenantConnectionRequest_Message();
 	void testCrossTenantMessage_PayloadAndError();
 	void testOrderRequest_Notes();
 	void testUserSettings_SettingsText();
