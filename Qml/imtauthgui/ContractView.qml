@@ -1466,22 +1466,61 @@ ViewBase {
 
 		objectName: "contractPages"
 		panelWidth: Style.sizeHintXXS
+		// Five tabs: Terms, Parties, Permissions, Files and Journal; the parts of a tab are its second row
+		tabsOnTop: true
 
-		function addPageOnce(pageId, name, pageComp, icon) {
-			if (multiPageView.getIndexById(pageId) < 0)
-				multiPageView.addPage(pageId, name, pageComp, icon)
+		// The tab of each part of the contract; a part without a tab is a tab of its own
+		readonly property var __tabOfPage: ({
+			"Terms": "TermsTab", "Period": "TermsTab", "Links": "TermsTab", "References": "TermsTab",
+			"Parties": "PartiesTab", "Members": "PartiesTab", "Audience": "PartiesTab", "Responsible": "PartiesTab",
+			"Documents": "FilesTab", "SharedDocuments": "FilesTab"
+		})
+
+		function __tabName(tabId) {
+			if (tabId === "TermsTab")
+				return qsTr("Terms")
+			if (tabId === "PartiesTab")
+				return qsTr("Parties")
+			return qsTr("Files")
 		}
 
+		function __tabIcon(tabId) {
+			if (tabId === "TermsTab")
+				return "Icons/Edit"
+			if (tabId === "PartiesTab")
+				return "Icons/Organizations"
+			return "Icons/Attachment"
+		}
+
+		// A part goes under its tab, which is made with its first part
+		function addPageOnce(pageId, name, pageComp, icon) {
+			if (multiPageView.getIndexById(pageId) >= 0)
+				return
+			var tabId = multiPageView.__tabOfPage[pageId] || ""
+			if (tabId === "") {
+				multiPageView.addPage(pageId, name, pageComp, icon)
+				return
+			}
+			if (multiPageView.getIndexById(tabId) < 0)
+				multiPageView.addPage(tabId, multiPageView.__tabName(tabId), null, multiPageView.__tabIcon(tabId))
+			multiPageView.addSubPage(tabId, pageId, name, pageComp)
+		}
+
+		// A tab goes with its last part
 		function removeContractPage(pageId) {
 			var index = multiPageView.getIndexById(pageId)
 			if (index < 0)
 				return
+			var tabId = multiPageView.__tabOfPage[pageId] || ""
 			var selected = multiPageView.currentIndex
 			if (selected === index)
 				multiPageView.activatePage(0)
+			var shownId = multiPageView.currentIndex >= 0 ? multiPageView.pagesModel.get(multiPageView.currentIndex).id : ""
 			multiPageView.removePage(pageId)
-			if (selected > index)
-				multiPageView.activatePage(selected - 1)
+			if (tabId !== "" && !multiPageView.hasSubPages(tabId))
+				multiPageView.removePage(tabId)
+			var shownIndex = multiPageView.getIndexById(shownId)
+			multiPageView.activatePage(shownIndex >= 0 ? shownIndex : 0)
 		}
 
 		// A new contract has its terms only; the stored one has its permissions, documents and journal too.
@@ -1515,26 +1554,21 @@ ViewBase {
 			}
 			// Group links are computed by the server, not configured by contract editors.
 			if (contractView.isInternal)
-				multiPageView.removePage("Links")
+				multiPageView.removeContractPage("Links")
 			else
 				multiPageView.addPageOnce("Links", qsTr("Links"), linksPageComp, "Icons/Link")
 			multiPageView.addPageOnce("References", qsTr("Other contracts"), referencesPageComp, "Icons/Assignment")
 			// The pages of a stored contract follow what it is
 			if (contractView.isNew || contractView.contract === null)
 				return
-			// The rights may come after the pages: the answers of the users still follow the contract itself
+			// The rights may come after the pages: the users of the groups and of the list go into the tab Parties,
+			// whatever came before them
 			var storedParties = contractView.contract.parties || []
-			var showsMembers = contractView.canViewMembers && contractView.__hasPartyKind(storedParties, "Group")
-			var showsAudience = contractView.canViewMembers && contractView.__hasPartyKind(storedParties, "Audience")
-			if ((showsMembers && multiPageView.getIndexById("Members") < 0) || (showsAudience && multiPageView.getIndexById("Audience") < 0)) {
-				var laterPageIds = ["Audience", "Permissions", "Documents", "SharedDocuments", "Responsible", "Journal"]
-				for (var i = 0; i < laterPageIds.length; i++)
-					multiPageView.removePage(laterPageIds[i])
-			}
-			if (showsMembers)
+			if (contractView.canViewMembers && contractView.__hasPartyKind(storedParties, "Group"))
 				multiPageView.addPageOnce("Members", qsTr("Users of the groups"), membersPageComp, "Icons/MultipleUser")
-			if (showsAudience)
+			if (contractView.canViewMembers && contractView.__hasPartyKind(storedParties, "Audience"))
 				multiPageView.addPageOnce("Audience", qsTr("Users of the list"), audiencePageComp, "Icons/MultipleUser")
+			multiPageView.addPageOnce("Responsible", qsTr("Responsible"), responsiblePageComp, "Icons/Assignment")
 			multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			// The files of the contract itself, and the documents of the product the parties share under it
 			multiPageView.addPageOnce("Documents", qsTr("Contract files"), documentsPageComp, "Icons/Attachment")
@@ -1543,7 +1577,6 @@ ViewBase {
 				multiPageView.addPageOnce("SharedDocuments", qsTr("Shared documents"), sharedDocumentsPageComp, "Icons/Share")
 			else
 				multiPageView.removeContractPage("SharedDocuments")
-			multiPageView.addPageOnce("Responsible", qsTr("Responsible"), responsiblePageComp, "Icons/Assignment")
 			multiPageView.addPageOnce("Journal", qsTr("Journal"), journalPageComp, "Icons/History")
 		}
 

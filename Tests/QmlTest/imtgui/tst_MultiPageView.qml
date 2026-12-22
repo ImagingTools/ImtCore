@@ -248,4 +248,31 @@ TestCase {
 		form.acceptable = true
 		verify(view.revealInvalidPage())
 	}
+
+	// A tab with parts shows its first part and the parts as a second row; a tab of one part has no second row
+	function test_aTabShowsItsPartsAsASecondRow(){
+		let view = createTemporaryObject(viewComp, testCase.parent, {"tabsOnTop": true})
+		view.addPage("Terms", "Terms", null, "")
+		view.addSubPage("Terms", "Text", "Text", pageComp)
+		view.addSubPage("Terms", "Period", "Period", pageComp)
+		view.addPage("Files", "Files", null, "")
+		view.addSubPage("Files", "Documents", "Documents", pageComp)
+		view.activatePage(0)
+		wait(50)
+
+		compare(view.currentIndex, view.getIndexById("Text"))
+		let subTabs = findItem(view, function(item){ return item.objectName === "PageSubTabs" })
+		verify(subTabs.visible)
+		let periodTab = findItem(view, function(item){ return item.objectName === "SubTab_Period" })
+		verify(periodTab.visible)
+		mouseClick(periodTab)
+		compare(view.currentIndex, view.getIndexById("Period"))
+		let termsTab = findItem(view, function(item){ return item.objectName === "Tab_Terms" })
+		verify(termsTab.__isSelected, "The tab of the shown part is selected")
+
+		let filesTab = findItem(view, function(item){ return item.objectName === "Tab_Files" })
+		mouseClick(filesTab)
+		compare(view.currentIndex, view.getIndexById("Documents"))
+		verify(!subTabs.visible, "One part needs no second row")
+	}
 }

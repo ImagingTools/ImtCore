@@ -15,9 +15,13 @@ Item {
     property int mainMargin: Style.marginM;
     property int panelWidth: Style.sizeHintXXXS;
 
-    // The pages as tabs over the page instead of a menu on its left: for an editor nested in a section,
-    // whose own pages are one level (subpages are not shown as tabs)
+    // The pages as tabs over the page instead of a menu on its left: for an editor nested in a section.
+    // A page with subpages is a tab that shows its subpages as a second row of tabs.
     property bool tabsOnTop: false;
+
+    // The parent of the shown page, whose subpages are the second row of tabs; empty when it has none
+    readonly property string __currentParentId: root.currentIndex >= 0 && root.currentIndex < root.pagesModel.count
+        ? (root.pagesModel.get(root.currentIndex).parentId || "") : ""
 
     // A narrow view keeps only the page icons, so the page itself is not squeezed.
     readonly property bool compact: !root.tabsOnTop && root.width > 0 && root.width - root.panelWidth < Style.sizeHintM;
@@ -301,6 +305,17 @@ Item {
         return true
     }
 
+    function __subPageCount(parentId) {
+        if (parentId === "")
+            return 0
+        let count = 0
+        for (let i = 0; i < pagesModel.count; i++) {
+            if (pagesModel.get(i).parentId === parentId)
+                count++
+        }
+        return count
+    }
+
     function activatePage(index) {
         if (index < 0 || index >= pagesModel.count) {
             return
@@ -316,7 +331,8 @@ Item {
         }
 
         var currentPage = pagesModel.get(root.currentIndex)
-        if (!currentPage.isSubpage && root.hasSubPages(currentPage.id) && root.isExpanded(currentPage.id)) {
+        // A tab with subpages has no content of its own: it shows one of them
+        if (!currentPage.isSubpage && root.hasSubPages(currentPage.id) && (root.isExpanded(currentPage.id) || root.tabsOnTop)) {
             var subTarget = currentPage.submenuVisited
                 ? root.getLastSubPageIndex(currentPage.id)
                 : root.getFirstSubPageIndex(currentPage.id)
@@ -608,7 +624,7 @@ Item {
 
                     objectName: "Tab_" + model.id;
 
-                    readonly property bool __isSelected: root.currentIndex === model.index;
+                    readonly property bool __isSelected: root.currentIndex === model.index || root.__currentParentId === model.id;
                     readonly property bool __hasMissingFields: model.missingFields !== undefined && model.missingFields !== "";
                     readonly property bool __hasUnsaved: model.unsaved === true;
 
@@ -708,6 +724,97 @@ Item {
         }
     }
 
+    // The subpages of the tab shown: a second, smaller row, shown when the tab has two subpages or more
+    Item {
+        id: subTabBar;
+
+        objectName: "PageSubTabs";
+        anchors.top: tabBar.bottom;
+        anchors.left: parent.left;
+        anchors.right: parent.right;
+        anchors.leftMargin: root.mainMargin;
+        anchors.rightMargin: root.mainMargin;
+
+        readonly property bool shown: root.tabsOnTop && root.__subPageCount(root.__currentParentId) > 1;
+
+        visible: subTabBar.shown;
+        height: subTabBar.shown ? Style.controlHeightM : 0;
+        clip: true;
+
+        Row {
+            id: subTabRow;
+
+            anchors.top: parent.top;
+            anchors.topMargin: Style.marginXS;
+            anchors.bottom: parent.bottom;
+            spacing: Style.marginXS;
+
+            Repeater {
+                model: root.tabsOnTop ? root.pagesModel : 0;
+
+                delegate: Rectangle {
+                    id: subTabDelegate;
+
+                    objectName: "SubTab_" + model.id;
+
+                    readonly property bool __isSelected: root.currentIndex === model.index;
+
+                    visible: model.isSubpage && model.parentId === root.__currentParentId;
+                    width: visible ? subTabText.implicitWidth + 2 * Style.marginM : 0;
+                    height: subTabRow.height - Style.marginXS;
+                    radius: Style.radiusM;
+                    color: subTabDelegate.__isSelected ? Style.selectedColor
+                        : subTabMouseArea.containsMouse ? Style.hover : "transparent";
+
+                    Row {
+                        anchors.centerIn: parent;
+                        spacing: Style.marginXS;
+
+                        Text {
+                            id: subTabText;
+
+                            anchors.verticalCenter: parent.verticalCenter;
+                            text: model.name;
+                            font.family: Style.fontFamily;
+                            font.pixelSize: Style.fontSizeS;
+                            color: Style.textColor;
+                        }
+
+                        Text {
+                            visible: model.badge !== undefined && model.badge !== "";
+                            anchors.verticalCenter: parent.verticalCenter;
+                            text: model.badge !== undefined ? model.badge : "";
+                            font.family: Style.fontFamily;
+                            font.pixelSize: Style.fontSizeS;
+                            color: Style.subtitleColor;
+                        }
+
+                        Rectangle {
+                            objectName: "UnsavedMark";
+                            visible: model.unsaved === true;
+                            anchors.verticalCenter: parent.verticalCenter;
+                            width: Style.marginS;
+                            height: width;
+                            radius: width / 2;
+                            color: Style.attentionColor;
+                        }
+                    }
+
+                    MouseArea {
+                        id: subTabMouseArea;
+
+                        anchors.fill: parent;
+                        hoverEnabled: true;
+                        cursorShape: Qt.PointingHandCursor;
+                        onClicked: {
+                            root.activatePage(model.index);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Names of the pages in the compact mode.
     CustomTooltip {
         id: navTooltip;
@@ -718,7 +825,7 @@ Item {
 
     Item {
         anchors.left: root.tabsOnTop ? parent.left : separator.right;
-        anchors.top: root.tabsOnTop ? tabBar.bottom : parent.top;
+        anchors.top: root.tabsOnTop ? subTabBar.bottom : parent.top;
         anchors.bottom: parent.bottom;
         anchors.right: parent.right;
 

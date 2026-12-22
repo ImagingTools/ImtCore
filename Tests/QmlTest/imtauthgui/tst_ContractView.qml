@@ -525,7 +525,8 @@ TestCase {
 		verify(pages.getIndexById("Journal") >= 0)
 		pages.activatePage(pages.getIndexById("Members"))
 		view.stateManager.canViewOrganizationGroups = false
-		tryCompare(pages, "currentIndex", 0)
+		// The shown part is gone: the card goes back to the terms
+		tryCompare(pages, "currentIndex", pages.getIndexById("Terms"))
 		compare(pages.getIndexById("Members"), -1)
 		verify(pages.getIndexById("Journal") >= 0, "Groups/View is not needed to read the journal")
 
@@ -1746,5 +1747,40 @@ TestCase {
 			return partiesTab !== null
 		}, 2000)
 		verify(partiesTab.visible)
+	}
+
+	// The card has five tabs; the parts of a tab are its second row
+	function test_theCardHasFiveTabs(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		client.contractReply({"contract": {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active",
+			"isInternal": true, "parties": [{"tenantId": "me"}, {"tenantId": "g1", "kind": "Group"}]}}, "")
+		let pages = findChild(view, "contractPages")
+		verify(pages.tabsOnTop)
+
+		let tabs = []
+		let parents = {}
+		for (let i = 0; i < pages.pagesModel.count; i++){
+			let item = pages.pagesModel.get(i)
+			if (item.parentId === "")
+				tabs.push(item.id)
+			else
+				parents[item.id] = item.parentId
+		}
+		compare(tabs, ["TermsTab", "PartiesTab", "Permissions", "FilesTab", "Journal"])
+		compare(parents["Period"], "TermsTab")
+		compare(parents["References"], "TermsTab")
+		compare(parents["Members"], "PartiesTab")
+		compare(parents["Responsible"], "PartiesTab")
+		compare(parents["Documents"], "FilesTab")
+		// The groups of the organization share no documents: the tab Files has one part and no second row
+		compare(pages.getIndexById("SharedDocuments"), -1)
+
+		// A tab shows its first part
+		pages.activatePage(pages.getIndexById("PartiesTab"))
+		compare(pages.currentIndex, pages.getIndexById("Parties"))
+		let membersTab = findChild(pages, "SubTab_Members")
+		verify(membersTab !== null && membersTab.visible)
 	}
 }
