@@ -98,6 +98,7 @@ protected:
 				QString& errorMessage) const override;
 
 	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
+	virtual bool IsNameStoredInDocument() const override;
 	virtual istd::IChangeableUniquePtr CreateAdaptedObjectData(
 				const QByteArray& objectId,
 				const istd::IChangeable& object,

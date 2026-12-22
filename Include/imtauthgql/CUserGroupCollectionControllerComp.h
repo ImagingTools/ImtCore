@@ -73,6 +73,7 @@ protected:
 	virtual bool CheckObjectData(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable& object, QString& errorMessage) const override;
 
 	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
+	virtual bool IsNameStoredInDocument() const override;
 	virtual bool ConvertObject(const istd::IChangeable& source, istd::IChangeable& target, QString& errorMessage) const override;
 
 	// reimplemented (imtservergql::CGqlRequestHandlerCompBase)

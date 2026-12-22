@@ -899,6 +899,12 @@ bool CUserCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& 
 }
 
 
+bool CUserCollectionControllerComp::IsNameStoredInDocument() const
+{
+	return true;
+}
+
+
 QJsonObject CUserCollectionControllerComp::InsertObject(
 			const imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const

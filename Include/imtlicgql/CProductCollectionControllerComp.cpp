@@ -825,6 +825,12 @@ QString CProductCollectionControllerComp::GetExportFileName(const QByteArray& ob
 }
 
 
+bool CProductCollectionControllerComp::IsNameStoredInDocument() const
+{
+	return true;
+}
+
+
 // private methods
 
 bool CProductCollectionControllerComp::FillObjectFromRepresentation(
