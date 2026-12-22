@@ -74,9 +74,12 @@ Dialog {
 			allocationDialog.contentItem.rebuildPermissions()
 	}
 
+	// The button names how many permissions go; a date that has passed is no end
 	function __updateOk(content) {
-		if (allocationDialog.buttons)
-			allocationDialog.buttons.setButtonState(Enums.ok, content.granteeTenantId !== "" && (content.templateRoleId !== "" || content.permissionIds.length > 0))
+		var count = content.permissionIds.length
+		allocationDialog.setButtonName(Enums.ok, count > 0 ? qsTr("Give %n permission(s)", "", count) : qsTr("Give"))
+		allocationDialog.setButtonEnabled(Enums.ok, content.granteeTenantId !== "" && (content.templateRoleId !== "" || count > 0)
+			&& !content.untilIsPast)
 	}
 
 	contentComp: Component {
@@ -96,6 +99,13 @@ Dialog {
 			readonly property string templateRoleId: sourceModel.idAt(sourceCB.currentIndex)
 			property var permissionIds: []
 			readonly property string comment: commentInput.text.trim()
+			property bool untilIsPast: false
+
+			function checkUntil() {
+				var until = allocationContent.validUntil()
+				allocationContent.untilIsPast = until !== "" && new Date(until).getTime() < new Date().setHours(0, 0, 0, 0)
+				allocationDialog.__updateOk(allocationContent)
+			}
 
 			// The time of the API of the end, empty while the contract is in force
 			function validUntil() {
@@ -258,8 +268,10 @@ Dialog {
 					DateTimePickerElementView {
 						id: untilInput
 						name: qsTr("Until")
+						objectName: "AllocationUntil"
 						description: qsTr("Empty: while the contract is in force")
 						canShowCurrentDate: false
+						onEditingFinished: allocationContent.checkUntil()
 					}
 
 					TextInputElementView {
@@ -267,6 +279,13 @@ Dialog {
 						name: qsTr("Comment")
 						placeHolderText: qsTr("Optional")
 					}
+				}
+
+				InfoNoteView {
+					objectName: "AllocationUntilPast"
+					width: parent.width
+					tone: "danger"
+					text: allocationContent.untilIsPast ? qsTr("The date has passed: choose a later one, or leave it empty while the contract is in force.") : ""
 				}
 			}
 		}
