@@ -15,8 +15,12 @@ Item {
     property int mainMargin: Style.marginM;
     property int panelWidth: Style.sizeHintXXXS;
 
+    // The pages as tabs over the page instead of a menu on its left: for an editor nested in a section,
+    // whose own pages are one level (subpages are not shown as tabs)
+    property bool tabsOnTop: false;
+
     // A narrow view keeps only the page icons, so the page itself is not squeezed.
-    readonly property bool compact: root.width > 0 && root.width - root.panelWidth < Style.sizeHintM;
+    readonly property bool compact: !root.tabsOnTop && root.width > 0 && root.width - root.panelWidth < Style.sizeHintM;
 
     function showNavTooltip(item, text){
         // The decorator places the tooltip next to the tooltip item, so put the item over the page button.
@@ -322,6 +326,7 @@ Item {
         anchors.topMargin: root.mainMargin;
         anchors.leftMargin: root.mainMargin;
 
+        visible: !root.tabsOnTop;
         width: root.compact ? Style.iconSizeS + 2 * Style.marginM : root.panelWidth;
 
         // Pages that do not fit the height scroll instead of being cut off.
@@ -552,9 +557,140 @@ Item {
         anchors.left: sidebarPanel.right;
         anchors.leftMargin: root.mainMargin;
 
+        visible: !root.tabsOnTop;
         width: 1;
         color: Style.borderColor;
         opacity: 0.5
+    }
+
+    // The tabs: the name of a page, its badge and its marks; the current one is underlined
+    Item {
+        id: tabBar;
+
+        objectName: "PageTabs";
+        anchors.top: parent.top;
+        anchors.left: parent.left;
+        anchors.right: parent.right;
+        anchors.leftMargin: root.mainMargin;
+        anchors.rightMargin: root.mainMargin;
+
+        visible: root.tabsOnTop;
+        height: root.tabsOnTop ? Style.controlHeightM + Style.marginS : 0;
+        clip: true;
+
+        Row {
+            id: tabRow;
+
+            anchors.top: parent.top;
+            anchors.bottom: parent.bottom;
+            spacing: Style.marginXS;
+
+            Repeater {
+                model: root.tabsOnTop ? root.pagesModel : 0;
+
+                delegate: Item {
+                    id: tabDelegate;
+
+                    objectName: "Tab_" + model.id;
+
+                    readonly property bool __isSelected: root.currentIndex === model.index;
+                    readonly property bool __hasMissingFields: model.missingFields !== undefined && model.missingFields !== "";
+                    readonly property bool __hasUnsaved: model.unsaved === true;
+
+                    visible: !model.isSubpage;
+                    width: visible ? tabContent.width + 2 * Style.marginM : 0;
+                    height: tabRow.height;
+
+                    Row {
+                        id: tabContent;
+
+                        anchors.centerIn: parent;
+                        spacing: Style.marginXS;
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter;
+                            text: model.name;
+                            font.family: Style.fontFamily;
+                            font.pixelSize: Style.fontSizeM;
+                            font.bold: tabDelegate.__isSelected;
+                            color: tabDelegate.__isSelected ? Style.textColor : Style.subtitleColor;
+                        }
+
+                        Text {
+                            objectName: "TabBadge";
+                            visible: model.badge !== undefined && model.badge !== "";
+                            anchors.verticalCenter: parent.verticalCenter;
+                            text: model.badge !== undefined ? model.badge : "";
+                            font.family: Style.fontFamily;
+                            font.pixelSize: Style.fontSizeS;
+                            color: Style.subtitleColor;
+                        }
+
+                        Rectangle {
+                            objectName: "UnsavedMark";
+                            visible: tabDelegate.__hasUnsaved;
+                            anchors.verticalCenter: parent.verticalCenter;
+                            width: Style.marginS;
+                            height: width;
+                            radius: width / 2;
+                            color: Style.attentionColor;
+                        }
+
+                        Rectangle {
+                            objectName: "RequiredMark";
+                            visible: tabDelegate.__hasMissingFields;
+                            anchors.verticalCenter: parent.verticalCenter;
+                            width: Style.marginS;
+                            height: width;
+                            radius: width / 2;
+                            color: Style.errorTextColor;
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.left: parent.left;
+                        anchors.right: parent.right;
+                        anchors.bottom: parent.bottom;
+                        height: 2;
+                        visible: tabDelegate.__isSelected;
+                        color: Style.imagingToolsAccentColor;
+                    }
+
+                    MouseArea {
+                        id: tabMouseArea;
+
+                        objectName: "MouseArea";
+                        anchors.fill: parent;
+                        hoverEnabled: true;
+                        cursorShape: Qt.PointingHandCursor;
+
+                        onContainsMouseChanged: {
+                            if (tabMouseArea.containsMouse && tabDelegate.__hasMissingFields) {
+                                root.showNavTooltip(tabMouseArea, qsTr("Required fields are not filled in: %1").arg(model.missingFields));
+                            }
+                            else if (tabMouseArea.containsMouse && tabDelegate.__hasUnsaved) {
+                                root.showNavTooltip(tabMouseArea, qsTr("The changes are not saved"));
+                            }
+                            else {
+                                navTooltip.hide();
+                            }
+                        }
+
+                        onClicked: {
+                            root.activatePage(model.index);
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            anchors.left: parent.left;
+            anchors.right: parent.right;
+            anchors.bottom: parent.bottom;
+            height: 1;
+            color: Style.borderColor;
+        }
     }
 
     // Names of the pages in the compact mode.
@@ -566,8 +702,8 @@ Item {
     }
 
     Item {
-        anchors.left: separator.right;
-        anchors.top: parent.top;
+        anchors.left: root.tabsOnTop ? parent.left : separator.right;
+        anchors.top: root.tabsOnTop ? tabBar.bottom : parent.top;
         anchors.bottom: parent.bottom;
         anchors.right: parent.right;
 

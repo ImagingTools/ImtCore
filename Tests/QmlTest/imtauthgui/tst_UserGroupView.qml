@@ -67,4 +67,15 @@ TestCase {
 		verify(context.view.acceptsSave())
 		verify(!context.nameInput.errorShown)
 	}
+
+	// Opened inside a section of the organization, the editor shows its pages as tabs, not as a second menu
+	function test_thePagesAreTabs(){
+		let context = createView("Operators")
+		let pages = findChild(context.view, "GroupEditorPages")
+		verify(pages.tabsOnTop)
+		let usersTab = findChild(pages, "Tab_Users")
+		verify(usersTab !== null && usersTab.visible)
+		mouseClick(usersTab)
+		compare(pages.currentIndex, pages.getIndexById("Users"))
+	}
 }

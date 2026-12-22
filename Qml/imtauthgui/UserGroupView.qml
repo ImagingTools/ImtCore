@@ -122,6 +122,8 @@ ViewBase {
 		objectName: "GroupEditorPages"
 		anchors.fill: parent
 		panelWidth: Style.sizeHintXXS
+		// The editor opens inside a section of the organization: its pages are tabs, not a second menu
+		tabsOnTop: true
 
 		function updatePages() {
 			multiPageView.clear()

@@ -173,4 +173,43 @@ TestCase {
 		mouseClick(last)
 		compare(view.currentIndex, 29)
 	}
+
+	// An editor nested in a section shows its pages as tabs over the page, without the menu on the left
+	function test_theTabsReplaceTheMenu(){
+		let view = createTemporaryObject(viewComp, testCase.parent, {"tabsOnTop": true})
+		view.addPage("General", "General", pageComp, "")
+		view.addPage("Roles", "Roles", pageComp, "")
+		view.currentIndex = 0
+		wait(50)
+
+		let tabs = findItem(view, function(item){ return item.objectName === "PageTabs" })
+		verify(tabs && tabs.visible)
+		verify(!view.compact, "The tabs need no compact menu")
+		verify(!sidebarFlickable(view).visible, "The menu is not shown")
+
+		let rolesTab = findItem(view, function(item){ return item.objectName === "Tab_Roles" })
+		verify(rolesTab)
+		mouseClick(rolesTab)
+		compare(view.currentIndex, 1)
+		let page = view.getPageByIndex(1)
+		verify(page.mapToItem(view, 0, 0).y >= tabs.height, "The page is under the tabs")
+		compare(page.mapToItem(view, 0, 0).x, 0, "The page takes the whole width")
+	}
+
+	function test_aTabShowsItsBadgeAndMarks(){
+		let view = createTemporaryObject(viewComp, testCase.parent, {"tabsOnTop": true})
+		view.addPage("General", "General", pageComp, "")
+		view.addPage("Permissions", "Permissions", pageComp, "")
+		view.currentIndex = 0
+		view.setPageBadge("Permissions", "23")
+		view.setPageUnsaved("General", true)
+		wait(50)
+
+		let permissionsTab = findItem(view, function(item){ return item.objectName === "Tab_Permissions" })
+		let badge = findItem(permissionsTab, function(item){ return item.objectName === "TabBadge" })
+		verify(badge.visible)
+		compare(badge.text, "23")
+		let generalTab = findItem(view, function(item){ return item.objectName === "Tab_General" })
+		verify(findItem(generalTab, function(item){ return item.objectName === "UnsavedMark" && item.visible }))
+	}
 }
