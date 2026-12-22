@@ -50,7 +50,7 @@ bool CDocumentTenantTransferComp::GetDocumentOwners(const QByteArrayList& docume
 		return false;
 	}
 
-	// A document of more than one space cannot be told where it is
+	// A document of more than one space, or of a kind of space this version does not know, cannot be told where it is
 	QSet<QByteArray> ambiguousIds;
 	while (sqlQuery.next()){
 		const QSqlRecord record = sqlQuery.record();
@@ -66,11 +66,14 @@ bool CDocumentTenantTransferComp::GetDocumentOwners(const QByteArrayList& docume
 			continue;
 		}
 
+		// A binding to a kind of space this version does not know tells no space
 		DocumentOwner owner;
 		owner.tenantId = tenantId;
-		owner.tenantType = record.value(QStringLiteral("TenantType")).toInt() == imtbase::TT_USER
-					? imtbase::TT_USER
-					: imtbase::TT_ORGANIZATION;
+		if (!imtbase::TenantTypeFromInt(record.value(QStringLiteral("TenantType")).toInt(), owner.tenantType)){
+			ambiguousIds.insert(documentId);
+
+			continue;
+		}
 		owner.createdByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("CreatedByUserId")));
 		owners.insert(documentId, owner);
 	}
@@ -150,8 +153,9 @@ bool CDocumentTenantTransferComp::TransferDocuments(
 							imtdb::SqlValueList(documentIds),
 							imtdb::SqlEncode(QString::fromUtf8(sourceTenantId)),
 							QString::number(static_cast<int>(sourceTenantType)));
+	const bool isSystemSpaceChanged = sourceTenantType == imtbase::TT_SYSTEM || targetTenantType == imtbase::TT_SYSTEM;
 
-	return ExecBindingChange(query, documentIds, operationContextPtr);
+	return ExecBindingChange(query, documentIds, isSystemSpaceChanged, operationContextPtr);
 }
 
 
@@ -187,13 +191,17 @@ bool CDocumentTenantTransferComp::BindDocuments(
 							createdAt,
 							rows.join(QStringLiteral(" UNION ALL ")));
 
-	return ExecBindingChange(query, documentIds, operationContextPtr);
+	return ExecBindingChange(query, documentIds, targetTenantType == imtbase::TT_SYSTEM, operationContextPtr);
 }
 
 
 // private methods
 
-bool CDocumentTenantTransferComp::ExecBindingChange(const QString& query, const QByteArrayList& documentIds, const imtbase::IOperationContext* operationContextPtr)
+bool CDocumentTenantTransferComp::ExecBindingChange(
+			const QString& query,
+			const QByteArrayList& documentIds,
+			bool isSystemSpaceChanged,
+			const imtbase::IOperationContext* operationContextPtr)
 {
 	// The lists of both spaces hold other documents now: they read themselves again
 	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
@@ -201,6 +209,9 @@ bool CDocumentTenantTransferComp::ExecBindingChange(const QString& query, const 
 
 	istd::IChangeable::ChangeSet changeSet(istd::IChangeable::CF_ANY);
 	changeSet.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(notifierInfo));
+	if (isSystemSpaceChanged){
+		changeSet.SetChangeInfo(CN_SYSTEM_DOCUMENTS, true);
+	}
 
 	if (operationContextPtr != nullptr){
 		changeSet.SetChangeInfo(

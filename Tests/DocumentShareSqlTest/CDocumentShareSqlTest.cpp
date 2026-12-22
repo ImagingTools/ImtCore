@@ -27,6 +27,7 @@
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauthdb/CDocumentShareDbDelegateComp.h>
+#include <imtauthdb/CDocumentTenantTransferComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/CDocumentCollectionFilter.h>
@@ -220,6 +221,30 @@ public:
 };
 
 
+/**
+	The collection a transfer notifies: it remembers whether the last change was one of the system documents.
+*/
+class CNotifiedCollectionComp: public icomp::CComponentBase, virtual public istd::IChangeable
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CNotifiedCollectionComp);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+
+	int changesCount = 0;
+	bool isSystemDocumentsChange = false;
+
+	// reimplemented (istd::IChangeable)
+	virtual void EndChanges(const ChangeSet& changeSet) override
+	{
+		++changesCount;
+		isSystemDocumentsChange = changeSet.GetChangeInfo(imtauth::IDocumentTenantTransfer::CN_SYSTEM_DOCUMENTS).toBool();
+	}
+};
+
+
 const QByteArray s_tenantId = QByteArrayLiteral("tenant-target");
 const QByteArray s_ownerId = QByteArrayLiteral("tenant-owner");
 const QByteArray s_otherOwnerId = QByteArrayLiteral("tenant-other");
@@ -256,6 +281,7 @@ struct CFixture
 	icomp::TSimSharedComponentPtr<CSqliteMemoryEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> delegate;
 	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentShareDbDelegateComp> shareDelegate;
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentTenantTransferComp> transfer;
 	icomp::TSimSharedComponentPtr<imtdb::CPostgresXPathExtractorComp> postgresExtractor;
 	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
 };
@@ -443,6 +469,74 @@ bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds, const QSet<QSt
 	}
 
 	return true;
+}
+
+
+// Make the bound documents system documents: their bindings go to the space of the system documents
+bool BindSystemDevices(const QStringList& documentIds)
+{
+	for (const QString& documentId : documentIds){
+		const QString statement = QStringLiteral(R"(UPDATE "TenantEntityBindings" SET "TenantId" = '%1', "TenantType" = %2 WHERE "EntityType" = 'Devices' AND "EntityId" = '%3')")
+					.arg(
+								QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+								QString::number(static_cast<int>(imtbase::TT_SYSTEM)),
+								documentId);
+		if (!Exec(statement)){
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+// The filter of the list of a space: the organization of the session or the personal space of a user
+imtauth::CTenantFilterParam SpaceFilter(
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel minimumAccessLevel = imtauth::IDocumentShareInfo::DAL_VIEW)
+{
+	imtauth::CTenantFilterParam retVal;
+	retVal.SetTenantId(tenantId);
+	retVal.SetTenantType(tenantType);
+	retVal.SetSharingScope(sharingScope);
+	retVal.SetMinimumAccessLevel(minimumAccessLevel);
+
+	return retVal;
+}
+
+
+QStringList SortedDevices(const imtauth::ITenantFilterParam& tenantFilter)
+{
+	QStringList retVal = SelectDevices(tenantFilter);
+	retVal.sort();
+
+	return retVal;
+}
+
+
+// Documents of an organization, of another one, a system document and a document of a personal space
+bool AddSystemDevices()
+{
+	return AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_otherOwnerId}, {"device-3", s_otherOwnerId}, {"device-4", "user-1"}}, {"device-4"})
+				&& BindSystemDevices({"device-3"});
+}
+
+
+// The collection of the devices on the delegate of the test
+void InitDeviceCollection(icomp::TSimSharedComponentPtr<CTestSqlCollectionComp>& collection)
+{
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	collection->InitComponent();
+}
+
+
+// The devices bound to a space
+QStringList SelectBoundDevices()
+{
+	return SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "TenantEntityBindings" WHERE "EntityType" = 'Devices')"));
 }
 
 
@@ -747,6 +841,10 @@ void CDocumentShareSqlTest::init()
 	s_fixturePtr->shareDelegate->SetIdAttr("TableName", "DocumentShares");
 	s_fixturePtr->shareDelegate->SetBoolAttr("AutoCreateTable", false);
 	s_fixturePtr->shareDelegate->InitComponent();
+
+	s_fixturePtr->transfer->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	s_fixturePtr->transfer->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	s_fixturePtr->transfer->InitComponent();
 
 	QVERIFY(CreateMigratedTable());
 }
@@ -1599,6 +1697,197 @@ void CDocumentShareSqlTest::testShareList_GivesNothingOfAllOrganizations()
 		QVERIFY2(SelectShareIds(delegate, filter.Params()) == QStringList({QStringLiteral("<refused>")}), paramId.constData());
 		QVERIFY2(CountShares(delegate, filter.Params()) == -1, paramId.constData());
 	}
+}
+
+
+// The owner of a system document is the space of the system documents, not an organization of that ID
+void CDocumentShareSqlTest::testTransfer_ReadsTheSpaceOfTheSystemDocuments()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}, {"device-3"}));
+	QVERIFY(BindSystemDevices({"device-2"}));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-1", "device-2", "device-3"}, owners));
+
+	QCOMPARE(owners.value("device-1").tenantType, imtbase::TT_ORGANIZATION);
+	QCOMPARE(owners.value("device-2").tenantType, imtbase::TT_SYSTEM);
+	QCOMPARE(owners.value("device-2").tenantId, imtbase::s_systemTenantId.toByteArray());
+	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_USER);
+}
+
+
+// A binding to a kind of space this version does not know tells no space: the document is not read as an organization's
+void CDocumentShareSqlTest::testTransfer_UnknownKindOfSpaceTellsNoSpace()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}, {}));
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantEntityBindings" SET "TenantType" = 7 WHERE "EntityType" = 'Devices' AND "EntityId" = 'device-2')")));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-1", "device-2"}, owners));
+
+	QCOMPARE(owners.value("device-1").tenantType, imtbase::TT_ORGANIZATION);
+	QVERIFY(!owners.contains("device-2"));
+}
+
+// Every space lists the system documents with its own ones; the lists of the own and of the shared documents do not
+void CDocumentShareSqlTest::testSystemDocuments_EverySpaceListsThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ALL)), QStringList({"device-3", "device-4"}));
+	QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ACCESSIBLE)), QStringList({"device-3", "device-4"}));
+
+	// A session of no space: no organization owns the system documents
+	QCOMPARE(SortedDevices(SpaceFilter(QByteArray(), imtbase::TT_ORGANIZATION, imtauth::SS_ALL)), QStringList({"device-3"}));
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_OWN)), QStringList({"device-1"}));
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_INCOMING)), QStringList());
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_OUTGOING)), QStringList());
+
+	imtauth::CTenantFilterParam excludeFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	excludeFilter.SetFilterMode(imtauth::TFM_EXCLUDE);
+	QCOMPARE(SortedDevices(excludeFilter), QStringList({"device-2", "device-3", "device-4"}));
+}
+
+
+// Nobody but the superuser selects a system document to change or to remove it
+void CDocumentShareSqlTest::testSystemDocuments_OnlyTheSuperuserChangesThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	for (const imtauth::IDocumentShareInfo::AccessLevel accessLevel : {imtauth::IDocumentShareInfo::DAL_EDIT, imtauth::IDocumentShareInfo::DAL_OWNER}){
+		QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-1"}));
+		QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-4"}));
+
+		imtauth::CTenantFilterParam superuserFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel);
+		superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+		QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-1", "device-3"}));
+	}
+}
+
+
+// A removed system document is gone for everyone who may not change it, also from the list of the removed documents
+void CDocumentShareSqlTest::testSystemDocuments_TheRemovedOnesAreSeenByTheSuperuserOnly()
+{
+	QVERIFY(AddSystemDevices());
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	InitDeviceCollection(collection);
+	QVERIFY(collection.GetImpl().RemoveElements({"device-1", "device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Disabled')")), QStringList({"device-1", "device-3"}));
+
+	// The removed document of the organization loses its space, the system document keeps it
+	QCOMPARE(SelectBoundDevices(), QStringList({"device-2", "device-3", "device-4"}));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-3"}, owners));
+	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_SYSTEM);
+
+	const imtauth::CTenantFilterParam userFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	QCOMPARE(SortedDevices(userFilter), QStringList());
+
+	imtauth::CTenantFilterParam superuserFilter = userFilter;
+	superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-3"}));
+}
+
+
+// A restored system document is read by everyone and changed by the superuser only, as before its removal
+void CDocumentShareSqlTest::testSystemDocuments_TheRestoredOnesStaySystemDocuments()
+{
+	QVERIFY(AddSystemDevices());
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	InitDeviceCollection(collection);
+	QVERIFY(collection.GetImpl().RemoveElements({"device-3"}));
+	QVERIFY(collection.GetImpl().RestoreObjects({"device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Disabled')")), QStringList());
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE)), QStringList({"device-1", "device-3"}));
+
+	for (const imtauth::IDocumentShareInfo::AccessLevel accessLevel : {imtauth::IDocumentShareInfo::DAL_EDIT, imtauth::IDocumentShareInfo::DAL_OWNER}){
+		QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-1"}));
+
+		imtauth::CTenantFilterParam superuserFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel);
+		superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+		QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-1", "device-3"}));
+	}
+}
+
+
+void CDocumentShareSqlTest::testSystemDocuments_SetRemovalKeepsTheBinding()
+{
+	QVERIFY(AddSystemDevices());
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	tenantFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Disabled')")), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SelectBoundDevices(), QStringList({"device-2", "device-3", "device-4"}));
+}
+
+
+// A selection box offers the own and the system documents, not the received ones; without shares their table is not needed
+void CDocumentShareSqlTest::testSystemDocuments_ListWithoutSharesLooksUpNoShares()
+{
+	QVERIFY(AddSystemDevices());
+
+	ShareRow row;
+	row.entityId = "device-2";
+	row.ownerTenantId = s_otherOwnerId;
+	QVERIFY(InsertShare(row));
+
+	imtauth::CTenantFilterParam filter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-1", "device-2", "device-3"}));
+
+	filter.SetEffectiveShareKeys(QByteArrayList(), true);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-1", "device-3"}));
+	QVERIFY(!s_delegatePtr->GetReceivedDocumentsFilter(filter).contains(QStringLiteral("DocumentShares")));
+}
+
+
+// The lists of every space change when documents become system ones or stop being ones, not with a move between two spaces
+void CDocumentShareSqlTest::testTransfer_TellsTheChangeOfTheSystemDocuments()
+{
+	QVERIFY(AddSystemDevices());
+
+	icomp::TSimSharedComponentPtr<CNotifiedCollectionComp> collection;
+	collection->InitComponent();
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentTenantTransferComp> transfer;
+	transfer->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	transfer->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	transfer->SetRef("Collection", collection);
+	transfer->InitComponent();
+
+	const QByteArray systemTenantId = imtbase::s_systemTenantId.toByteArray();
+
+	QVERIFY(transfer->TransferDocuments({"device-1"}, s_tenantId, imtbase::TT_ORGANIZATION, s_ownerId, imtbase::TT_ORGANIZATION));
+	QCOMPARE(collection->changesCount, 1);
+	QVERIFY(!collection->isSystemDocumentsChange);
+
+	QVERIFY(transfer->TransferDocuments({"device-1"}, s_ownerId, imtbase::TT_ORGANIZATION, systemTenantId, imtbase::TT_SYSTEM));
+	QCOMPARE(collection->changesCount, 2);
+	QVERIFY(collection->isSystemDocumentsChange);
+
+	QVERIFY(transfer->TransferDocuments({"device-1"}, systemTenantId, imtbase::TT_SYSTEM, s_tenantId, imtbase::TT_ORGANIZATION));
+	QCOMPARE(collection->changesCount, 3);
+	QVERIFY(collection->isSystemDocumentsChange);
+}
+
+
+// The superuser outside of organizations lists every personal space and the system documents
+void CDocumentShareSqlTest::testSystemDocuments_TheSuperuserOutsideOfOrganizationsListsThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	imtauth::CTenantFilterParam filter = SpaceFilter(QByteArray(), imtbase::TT_USER, imtauth::SS_ALL);
+	filter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-3", "device-4"}));
 }
 
 

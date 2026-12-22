@@ -10,6 +10,7 @@
 // ImtCore includes
 #include <imtbase/IOperationContext.h>
 #include <imtauth/IDocumentShareManager.h>
+#include <imtauth/IDocumentTenantTransfer.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/imtgql.h>
@@ -214,9 +215,12 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 				return imtgql::GetDataTenantId(*contextPtr, targetType) == sourceId && targetType == sourceType;
 			});
 
-			dataObject.insert(QStringLiteral("dataSpace"), QJsonObject{
-				{QStringLiteral("id"), QString::fromUtf8(sourceId)},
-				{QStringLiteral("type"), imtbase::TenantTypeToString(sourceType)}});
+			QString sourceTypeName;
+			if (imtbase::TenantTypeToString(sourceType, sourceTypeName)){
+				dataObject.insert(QStringLiteral("dataSpace"), QJsonObject{
+					{QStringLiteral("id"), QString::fromUtf8(sourceId)},
+					{QStringLiteral("type"), sourceTypeName}});
+			}
 		}
 
 		// Keep backend cache invalidation even if a background write has no source
@@ -259,6 +263,21 @@ void CObjectCollectionChangeNotifierComp::OnUpdate(const istd::IChangeable::Chan
 	const imtgql::IGqlContext* sourcePtr = imtgql::CGqlRequestContextManager::GetContext();
 	const QByteArray sourceTenantId = sourcePtr != nullptr ? imtgql::GetDataTenantId(*sourcePtr, sourceType) : QByteArray();
 	const QByteArray refresh = QByteArrayLiteral(R"({"typeOperation":"updated"})");
+
+	// The lists of every space show the system documents, so all of them read themselves again: the refresh names no document.
+	// A removed system document stays one in the storage. If that cannot be read, a refresh too many does no harm.
+	bool isSystemDocumentChanged = changeSet.GetChangeInfo(imtauth::IDocumentTenantTransfer::CN_SYSTEM_DOCUMENTS).toBool();
+	if (isRemoved && !isSystemDocumentChanged){
+		QByteArrayList systemObjectIds;
+		isSystemDocumentChanged = !SelectSystemDocuments(*m_objectCollectionCompPtr, changedIds, systemObjectIds) || !systemObjectIds.isEmpty();
+	}
+
+	if (isSystemDocumentChanged){
+		PublishChange(refresh);
+
+		return;
+	}
+
 	PublishChange(refresh, [sourceType, sourceTenantId, changedIds, canView, isRemoved, sharesPtr](const imtgql::CGqlRequest& subscriber){
 		const imtgql::IGqlContext* contextPtr = subscriber.GetRequestContext();
 		if (contextPtr == nullptr){
