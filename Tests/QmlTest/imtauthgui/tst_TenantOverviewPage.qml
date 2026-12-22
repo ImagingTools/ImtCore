@@ -169,6 +169,46 @@ TestCase {
 		verify(!findChild(page, "OverviewNewContractButton").visible, "Without the right no new contract is offered")
 	}
 
+	// The right to a section is lost while the page is shown: what was counted for it goes with it
+	function test_aSectionLostTakesItsCount(){
+		let page = createPage({"shownPageIds": ["AddressBook", "UserConnections", "ContractProposals"],
+							   "partnerRequestCount": 2, "userRequestCount": 3, "proposalCount": 4})
+		compare(page.waitingCount, 9)
+		page.shownPageIds = ["UserConnections", "ContractProposals"]
+		compare(page.waitingCount, 7)
+		verify(!findChild(page, "OverviewPartnerRequests").visible, "No row leads to a section that is not shown")
+		page.shownPageIds = []
+		compare(page.waitingCount, 0)
+		verify(findChild(page, "OverviewEmptyText").visible)
+	}
+
+	// Another administrator answered A and B came: the count is the same, the rows are not
+	function test_theRowsAreReadAgainForTheSameCount(){
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		let connections = createTemporaryObject(connectionsClientComp, testCase)
+		let proposals = createTemporaryObject(proposalsClientComp, testCase)
+		let page = createPage({"tenantId": "org", "apiClient": client, "connectionsApiClient": connections, "proposalsApiClient": proposals,
+							   "shownPageIds": ["AddressBook", "UserConnections", "ContractProposals"],
+							   "partnerRequestCount": 1, "userRequestCount": 1, "proposalCount": 1})
+		tryVerify(function(){ return client.reads.length === 1 && connections.reads.length === 1 && proposals.reads.length === 1 })
+		client.reads[0].respond({entries: [{id: "request:a", kind: "IncomingRequest", requestId: "a", partnerName: "Alpha"}],
+			totalCount: 1, incomingRequestCount: 1}, "")
+		tryVerify(function(){ return findChild(page, "OverviewPartnerRequest_a") !== null })
+
+		page.refreshPartnerRequests()
+		page.refreshPartnerRequests()
+		page.refreshUserRequests()
+		page.refreshProposals()
+		tryVerify(function(){ return client.reads.length > 1 && connections.reads.length > 1 && proposals.reads.length > 1 })
+		wait(50)
+		compare(client.reads.length, 2, "Asked twice at once, the rows are read once")
+		client.reads[1].respond({entries: [{id: "request:b", kind: "IncomingRequest", requestId: "b", partnerName: "Beta"}],
+			totalCount: 1, incomingRequestCount: 1}, "")
+		tryVerify(function(){ return findChild(page, "OverviewPartnerRequest_b") !== null })
+		compare(page.partnerRequests.length, 1)
+		compare(page.waitingCount, 1 + 1 + 1)
+	}
+
 	// The requests to join the address book are answered in their rows; the rest of them is one row to the address book
 	function test_aPartnerRequestIsAnsweredInItsRow(){
 		let client = createTemporaryObject(tenantClientComp, testCase)
@@ -214,7 +254,7 @@ TestCase {
 		verify(!findChild(page, "OverviewPartnerRequests").visible)
 	}
 
-	// Without the right to answer a request only shows it
+	// Without the right to answer a request leads to its section
 	function test_noAnswerWithoutTheRight(){
 		let client = createTemporaryObject(tenantClientComp, testCase)
 		let page = createPage({"tenantId": "org", "apiClient": client, "canAnswerPartners": false,
@@ -230,6 +270,34 @@ TestCase {
 		verify(!findChild(alpha, "OverviewPrimaryButton").visible)
 		page.answerPartner("a", true)
 		compare(client.commands.length, 0)
+
+		let spy = createTemporaryObject(spyComp, testCase, {"target": page})
+		click(findChild(alpha, "OverviewOpenButton"))
+		compare(spy.count, 1)
+		compare(spy.signalArguments[0][0], "AddressBook")
+
+		page.canAnswerPartners = true
+		verify(!findChild(alpha, "OverviewOpenButton").visible, "With the right the row is answered in place")
+		verify(findChild(alpha, "OverviewPrimaryButton").visible)
+	}
+
+	function test_aUserRequestLeadsToItsSectionWithoutTheRight(){
+		let client = createTemporaryObject(connectionsClientComp, testCase)
+		let page = createPage({"tenantId": "org", "connectionsApiClient": client, "canAnswerUsers": false,
+							   "shownPageIds": ["UserConnections"], "userRequestCount": 1})
+		tryVerify(function(){ return client.reads.length > 0 })
+		client.reads[0].respond({"requests": [{"id": "r1", "userName": "anna@example.com"}], "totalCount": 1}, "")
+		let row = null
+		tryVerify(function(){
+			row = findChild(page, "OverviewUserRequest_r1")
+			return row !== null
+		})
+		verify(!findChild(row, "OverviewPrimaryButton").visible)
+		let spy = createTemporaryObject(spyComp, testCase, {"target": page})
+		click(findChild(row, "OverviewOpenButton"))
+		compare(spy.count, 1)
+		compare(spy.signalArguments[0][0], "UserConnections")
+		compare(client.answers.length, 0)
 	}
 
 	function test_aUserRequestIsAnsweredInItsRow(){

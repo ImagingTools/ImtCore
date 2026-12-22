@@ -25118,6 +25118,10 @@ ID входных данных: </translation>
 <context>
     <name>TenantOverviewPage</name>
     <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
         <source>Loading…</source>
         <translation>Загрузка…</translation>
     </message>

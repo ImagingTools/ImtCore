@@ -12,7 +12,8 @@ import imtauthgui 1.0
  * The first section of an organization: what waits for its answer, answered in its row. The requests to join the
  * address book and of the users are accepted or declined in place, a proposal of a user opens for the review; the
  * first few of each kind are listed and the rest is one row that opens their section. The counts are those of the
- * badges of the menu, which the editor keeps current; the page reads the rows of a kind while its count is above 0.
+ * badges of the menu, which the editor keeps current; the page reads the rows of a kind while its count is above 0,
+ * and again after every count of the editor (refresh...): other requests may wait though their number is the same.
  * A kind shows only for a section the editor shows (shownPageIds).
  */
 ViewBase {
@@ -54,9 +55,10 @@ ViewBase {
 	property int __partnerTotal: -1
 	property int __userTotal: -1
 	property int __proposalTotal: -1
-	readonly property int partnerWaiting: overviewPage.waitingOf(overviewPage.__partnerTotal, overviewPage.partnerRequestCount)
-	readonly property int userWaiting: overviewPage.waitingOf(overviewPage.__userTotal, overviewPage.userRequestCount)
-	readonly property int proposalWaiting: overviewPage.waitingOf(overviewPage.__proposalTotal, overviewPage.proposalCount)
+	// A section the editor does not show counts nothing, whatever was read of it before
+	readonly property int partnerWaiting: overviewPage.__shows("AddressBook") ? overviewPage.waitingOf(overviewPage.__partnerTotal, overviewPage.partnerRequestCount) : 0
+	readonly property int userWaiting: overviewPage.__shows("UserConnections") ? overviewPage.waitingOf(overviewPage.__userTotal, overviewPage.userRequestCount) : 0
+	readonly property int proposalWaiting: overviewPage.__shows("ContractProposals") ? overviewPage.waitingOf(overviewPage.__proposalTotal, overviewPage.proposalCount) : 0
 
 	readonly property int waitingCount: overviewPage.partnerWaiting + overviewPage.userWaiting + overviewPage.proposalWaiting
 	readonly property bool isLoading: (overviewPage.__shows("AddressBook") && overviewPage.partnerRequestCount === -1)
@@ -159,6 +161,19 @@ ViewBase {
 	onTenantIdChanged: overviewPage.scheduleReadAll()
 	onShownPageIdsChanged: overviewPage.scheduleReadAll()
 	Component.onCompleted: overviewPage.scheduleReadAll()
+
+	// The editor counted a kind again. Deferred like the changes of the counts: a changed count reads its rows once
+	function refreshPartnerRequests() {
+		Qt.callLater(overviewPage.readPartnerRequests)
+	}
+
+	function refreshUserRequests() {
+		Qt.callLater(overviewPage.readUserRequests)
+	}
+
+	function refreshProposals() {
+		Qt.callLater(overviewPage.readProposals)
+	}
 
 	function scheduleReadAll() {
 		Qt.callLater(overviewPage.readPartnerRequests)
@@ -303,10 +318,11 @@ ViewBase {
 							description: modelData.message || ""
 							primaryText: overviewPage.canAnswerPartners ? qsTr("Accept") : ""
 							secondaryText: overviewPage.canAnswerPartners ? qsTr("Decline") : ""
-							openText: ""
+							openText: overviewPage.canAnswerPartners ? "" : qsTr("Open")
 							busy: overviewPage.busyId !== ""
 							onPrimaryClicked: overviewPage.answerPartner(modelData.requestId, true)
 							onSecondaryClicked: overviewPage.answerPartner(modelData.requestId, false)
+							onOpenClicked: overviewPage.openPageRequested("AddressBook")
 						}
 					}
 
@@ -338,10 +354,11 @@ ViewBase {
 							description: modelData.message || ""
 							primaryText: overviewPage.canAnswerUsers ? qsTr("Accept") : ""
 							secondaryText: overviewPage.canAnswerUsers ? qsTr("Decline") : ""
-							openText: ""
+							openText: overviewPage.canAnswerUsers ? "" : qsTr("Open")
 							busy: overviewPage.busyId !== ""
 							onPrimaryClicked: overviewPage.answerUser(modelData.id, true)
 							onSecondaryClicked: overviewPage.answerUser(modelData.id, false)
+							onOpenClicked: overviewPage.openPageRequested("UserConnections")
 						}
 					}
 

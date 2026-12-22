@@ -388,6 +388,7 @@ DocumentViewBase {
 		// Three groups: the organization itself, its people, its links to other organizations
 		function updatePages() {
 			multiPageView.clear()
+			container.__resetRequestCounts()
 
 			// The creator picks the permission scope while creating the organization
 			if (stateManager_.isNewTenant) {
@@ -553,6 +554,10 @@ DocumentViewBase {
 			if (!data)
 				return
 			multiPageView.setPageBadge("AddressBook", data.incomingRequestCount > 0 ? String(data.incomingRequestCount) : "")
+			// Other requests may wait though their number is the same
+			var overview = multiPageView.getPageById("Overview")
+			if (overview)
+				overview.refreshPartnerRequests()
 		})
 	}
 
@@ -563,6 +568,16 @@ DocumentViewBase {
 	property int proposalCount: -1
 	// The pages the overview may lead to, of those shown
 	property var __shownPageIds: []
+
+	// The menu is built anew: a section the user no longer sees keeps no count, and no answer on its way sets one
+	function __resetRequestCounts() {
+		container.__addressBookBadgeRequest++
+		container.__userRequestsBadgeRequest++
+		container.__proposalsBadgeRequest++
+		container.partnerRequestCount = -1
+		container.userRequestCount = -1
+		container.proposalCount = -1
+	}
 
 	function __updateShownPageIds() {
 		var candidates = ["Members", "AddressBook", "UserConnections", "ContractProposals", "Contracts"]
@@ -589,6 +604,9 @@ DocumentViewBase {
 				if (!data)
 					return
 				multiPageView.setPageBadge("UserConnections", data.totalCount > 0 ? String(data.totalCount) : "")
+				var overview = multiPageView.getPageById("Overview")
+				if (overview)
+					overview.refreshUserRequests()
 			})
 		}
 		if (container.proposalsApiClient && multiPageView.getIndexById("ContractProposals") >= 0) {
@@ -600,6 +618,9 @@ DocumentViewBase {
 				if (!data)
 					return
 				multiPageView.setPageBadge("ContractProposals", data.totalCount > 0 ? String(data.totalCount) : "")
+				var overview = multiPageView.getPageById("Overview")
+				if (overview)
+					overview.refreshProposals()
 			})
 		}
 	}

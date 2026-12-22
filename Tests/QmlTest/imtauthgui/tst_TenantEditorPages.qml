@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
+import imtcontrols 1.0
+import imtgui 1.0
 import imtauthgui 1.0
 import imtauthTenantsSdl 1.0
 
@@ -29,6 +31,41 @@ TestCase {
 		id: contractsClientComp
 
 		ContractsApiClient {}
+	}
+
+	// Counts the reads of the roles of the parties
+	Component {
+		id: catalogsClientComp
+
+		ContractsApiClient {
+			property int roleReads: 0
+
+			function fetchPartyRoles(tenantId, includeArchived) {
+				roleReads++
+			}
+		}
+	}
+
+	// The dialogs of the catalogs take their size from it, as in the application
+	Component {
+		id: dialogViewComp
+
+		DialogManagerView {
+			width: 1000
+			height: 800
+		}
+	}
+
+	Component {
+		id: popupContainerComp
+
+		PopupContainer {
+			property var messages: []
+
+			function addMessage(type, text, autoClose, id){
+				messages.push([type, text])
+			}
+		}
 	}
 
 	// Keeps the contracts to open, answered later
@@ -421,6 +458,98 @@ TestCase {
 
 		overview.openPageRequested("AddressBook")
 		compare(context.pageView.currentIndex, context.pageView.getIndexById("AddressBook"))
+	}
+
+	// A request answered by another administrator and a new one keep the count: the overview reads its rows all the same
+	function test_theOverviewReadsItsRowsAfterEveryCount(){
+		let context = openEditor()
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		context.editor.apiClient = client
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return countReads(client).length > 0 })
+		let counts = countReads(client)
+		counts[counts.length - 1].respond({entries: [], totalCount: 1, incomingRequestCount: 1}, "")
+		let rowReads = function(){ return client.reads.filter(function(read){ return read.request.count > 0 }).length }
+		tryVerify(function(){ return rowReads() > 0 })
+		wait(50)
+		let rowsBefore = rowReads()
+		let countsBefore = countReads(client).length
+
+		client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestReceived"})
+		tryVerify(function(){ return countReads(client).length === countsBefore + 1 }, 3000)
+		counts = countReads(client)
+		counts[counts.length - 1].respond({entries: [], totalCount: 1, incomingRequestCount: 1}, "")
+		tryVerify(function(){ return rowReads() === rowsBefore + 1 }, 3000, "The rows are read for the same count")
+	}
+
+	// The menu built anew forgets the counts: a late answer of a count asked before it is dropped
+	function test_aRebuiltMenuForgetsTheCounts(){
+		let context = openEditor()
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		context.editor.apiClient = client
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return countReads(client).length > 0 })
+		let counts = countReads(client)
+		counts[counts.length - 1].respond({entries: [], totalCount: 2, incomingRequestCount: 2}, "")
+		compare(context.editor.partnerRequestCount, 2)
+		context.editor.updateAddressBookBadge()
+		counts = countReads(client)
+		let late = counts[counts.length - 1]
+
+		// A new organization has no address book
+		context.model.m_id = ""
+		tryVerify(function(){ return context.pageView.getIndexById("AddressBook") < 0 }, 3000)
+		compare(context.editor.partnerRequestCount, -1)
+		late.respond({entries: [], totalCount: 7, incomingRequestCount: 7}, "")
+		compare(context.editor.partnerRequestCount, -1)
+	}
+
+	function test_theErrorsOfACatalogAreToldOverItsEditor_data(){
+		return [
+			{"tag": "ContractTypes", "command": "SaveContractType"},
+			{"tag": "PartyRoles", "command": "SavePartyRole"}
+		]
+	}
+
+	// The editor of a catalog hides the sections: a refused saving is told all the same
+	function test_theErrorsOfACatalogAreToldOverItsEditor(data){
+		createTemporaryObject(dialogViewComp, testCase.parent)
+		let context = openHostedEditor()
+		let client = createTemporaryObject(catalogsClientComp, testCase)
+		context.editor.contractsApiClient = client
+		context.pageView.updatePages()
+		context.pageView.activatePage(context.pageView.getIndexById(data.tag))
+		tryVerify(function(){ return !!context.pageView.getPageById(data.tag) })
+		let page = context.pageView.getPageById(data.tag)
+		page.openCreate()
+		verify(page.editorOpen)
+		verify(!page.visible, "The editor is shown over the sections")
+
+		let container = createTemporaryObject(popupContainerComp, testCase)
+		let previous = PopupManager.popupContainer
+		PopupManager.registerPopupContainer(container)
+		client.commandFailed(data.command, "The name is taken")
+		client.commandFailed("SetDirectoryProfile", "Of another page")
+		PopupManager.registerPopupContainer(previous)
+		compare(container.messages, [["error", "The name is taken"]])
+	}
+
+	// A new role stays open after saving: the roles are read again, or the next Save would create it once more
+	function test_aSavedRoleIsReadUnderItsEditor(){
+		createTemporaryObject(dialogViewComp, testCase.parent)
+		let context = openHostedEditor()
+		let client = createTemporaryObject(catalogsClientComp, testCase)
+		context.editor.contractsApiClient = client
+		context.pageView.updatePages()
+		context.pageView.activatePage(context.pageView.getIndexById("PartyRoles"))
+		tryVerify(function(){ return !!context.pageView.getPageById("PartyRoles") })
+		let page = context.pageView.getPageById("PartyRoles")
+		page.openCreate()
+		wait(50)
+		verify(!page.visible)
+		let readsBefore = client.roleReads
+		client.catalogItemSaved("PartyRoles", "r1")
+		compare(client.roleReads, readsBefore + 1)
 	}
 
 	// Leaving the organization closes the editors of all sections, each shown while it is closed

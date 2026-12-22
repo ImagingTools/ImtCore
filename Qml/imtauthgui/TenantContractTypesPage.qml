@@ -139,8 +139,9 @@ SimpleCollectionPage {
 			typesPage.refresh()
 		}
 
+		// The editor of a type is shown over the hidden page: the page tells its errors too
 		function onCommandFailed(command, errorMessage) {
-			if (typesPage.visible && command.indexOf("ContractType") >= 0)
+			if ((typesPage.visible || typesPage.editorOpen) && command.indexOf("ContractType") >= 0)
 				PopupManager.addErrorMessage(errorMessage, true)
 		}
 	}

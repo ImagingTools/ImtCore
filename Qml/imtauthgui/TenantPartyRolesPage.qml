@@ -57,9 +57,10 @@ SimpleCollectionPage {
 			Qt.callLater(rolesPage.refresh)
 	}
 
-	// The archived roles are listed too: they are restored in the role
+	// The archived roles are listed too: they are restored in the role. The editor of a role is shown over the hidden page
+	// and stays open after saving: without the roles read again a new role would be created once more by the next Save
 	function refresh() {
-		if (rolesPage.visible && rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
+		if ((rolesPage.visible || rolesPage.editorOpen) && rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
 			rolesPage.contractsApiClient.fetchPartyRoles(rolesPage.__tenantId, true)
 	}
 
@@ -170,8 +171,9 @@ SimpleCollectionPage {
 			rolesPage.refresh()
 		}
 
+		// The editor of a role is shown over the hidden page: the page tells its errors too
 		function onCommandFailed(command, errorMessage) {
-			if (rolesPage.visible && command.indexOf("PartyRole") >= 0)
+			if ((rolesPage.visible || rolesPage.editorOpen) && command.indexOf("PartyRole") >= 0)
 				PopupManager.addErrorMessage(errorMessage, true)
 		}
 	}
