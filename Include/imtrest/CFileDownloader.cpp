@@ -19,8 +19,8 @@
 // ImtCore includes
 #include <imtcom/CRequestSender.h>
 #include <imtfile/CFileTools.h>
-#include <imtrest/CHttpRangeTools.h>
-#include <imtrest/HttpHeaderIds.h>
+#include <imthttp/CHttpRangeTools.h>
+#include <imthttp/HttpHeaderIds.h>
 
 
 namespace imtrest
@@ -246,8 +246,8 @@ public:
 		// The bytes as they are on the server: the offsets of a compressed answer would not match
 		request.setRawHeader("Accept-Encoding", "identity");
 		if (m_offset > 0){
-			request.setRawHeader(HttpHeaderIds::s_range, "bytes=" + QByteArray::number(m_offset) + '-');
-			request.setRawHeader(HttpHeaderIds::s_ifRange, m_settings.entityTag);
+			request.setRawHeader(imthttp::HttpHeaderIds::s_range, "bytes=" + QByteArray::number(m_offset) + '-');
+			request.setRawHeader(imthttp::HttpHeaderIds::s_ifRange, m_settings.entityTag);
 		}
 
 		QNetworkAccessManager manager;
@@ -346,9 +346,9 @@ private:
 
 		if (status == 416){
 			// The part file holds the whole file already: the server names its size, nothing is left to send
-			CHttpRangeTools::ContentRange contentRange;
+			imthttp::CHttpRangeTools::ContentRange contentRange;
 			if (m_offset > 0
-						&& CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(HttpHeaderIds::s_contentRange), contentRange)
+						&& imthttp::CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(imthttp::HttpHeaderIds::s_contentRange), contentRange)
 						&& !contentRange.IsByteRange()
 						&& contentRange.completeLength == m_offset){
 				m_result.announcedSize = contentRange.completeLength;
@@ -377,8 +377,8 @@ private:
 		}
 
 		if (status == 206){
-			CHttpRangeTools::ContentRange contentRange;
-			if (!CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(HttpHeaderIds::s_contentRange), contentRange)
+			imthttp::CHttpRangeTools::ContentRange contentRange;
+			if (!imthttp::CHttpRangeTools::ParseContentRange(m_replyPtr->rawHeader(imthttp::HttpHeaderIds::s_contentRange), contentRange)
 						|| !contentRange.IsByteRange()
 						|| contentRange.first != m_offset){
 				Stop(TransferOutcome::Restart, QStringLiteral("The server sent another range than asked for"));
@@ -393,7 +393,7 @@ private:
 
 		// The whole file
 		bool isNumber = false;
-		const qint64 contentLength = m_replyPtr->rawHeader(HttpHeaderIds::s_contentLength).toLongLong(&isNumber);
+		const qint64 contentLength = m_replyPtr->rawHeader(imthttp::HttpHeaderIds::s_contentLength).toLongLong(&isNumber);
 		m_result.announcedSize = isNumber ? contentLength : -1;
 		if (!CheckAnnouncedSize()){
 			return false;

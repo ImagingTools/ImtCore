@@ -14,7 +14,7 @@ namespace imtrest
 {
 
 
-// reimplemented (IBinaryDataProvider)
+// reimplemented (imtbase::IBinaryDataProvider)
 
 bool CBinaryDataProviderComp::GetData(
 			QByteArray& data,

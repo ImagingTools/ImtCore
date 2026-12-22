@@ -6,7 +6,8 @@
 
 
 /**
-	Namespace containing the implementation of REST-based communication
+	Namespace containing the REST API on top of the servers of imthttp: servlets, limits of the requests, upload and
+	download of files.
 	This package is system independent.
 */
 namespace imtrest

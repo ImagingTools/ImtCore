@@ -4,9 +4,9 @@
 
 // ImtCore includes
 #include <imtauth/ExternalHttp.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtauthgql
@@ -17,11 +17,11 @@ namespace imtauthgql
 
 // reimplemented (imtrest::CHttpServletCompBase)
 
-imtrest::ConstResponsePtr CExternalFrontchannelLogoutServletComp::OnGet(
+imthttp::ConstResponsePtr CExternalFrontchannelLogoutServletComp::OnGet(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& commandParams,
+			const imthttp::IRequest::CommandParams& commandParams,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	const QByteArray browserKey = imtauth::ExternalHttp::ReadCookie(request.GetHeaderValue(QByteArrayLiteral("cookie")), imtauth::ExternalHttp::GetBrowserKeyCookieName());
 	const QString issuer = QString::fromUtf8(commandParams.value(QByteArrayLiteral("iss")));
@@ -47,17 +47,17 @@ imtrest::ConstResponsePtr CExternalFrontchannelLogoutServletComp::OnGet(
 
 // private methods
 
-imtrest::ConstResponsePtr CExternalFrontchannelLogoutServletComp::CreateResponse(bool isBrowserKeySent, const imtrest::CHttpRequest& request) const
+imthttp::ConstResponsePtr CExternalFrontchannelLogoutServletComp::CreateResponse(bool isBrowserKeySent, const imthttp::CHttpRequest& request) const
 {
-	imtrest::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(
+	imthttp::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(
 				request,
-				imtrest::IProtocolEngine::SC_OK,
+				imthttp::IProtocolEngine::SC_OK,
 				QByteArrayLiteral("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Signed out</title></head><body></body></html>"),
 				QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
 
-	imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<imtrest::CHttpResponse*>(const_cast<imtrest::IResponse*>(responsePtr.GetPtr()));
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(responsePtr.GetPtr()));
 	if (httpResponsePtr != nullptr){
-		imtrest::IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
 		headers.insert(QByteArrayLiteral("Cache-Control"), QByteArrayLiteral("no-store"));
 
 		// The page runs nothing; it must stay framable by the provider

@@ -6,7 +6,7 @@
 #include <istd/IPolymorphic.h>
 
 // ImtCore includes
-#include <imtrest/IServer.h>
+#include <imtcom/IServer.h>
 #include <imtcom/IServerConnectionInterface.h>
 
 
@@ -23,7 +23,7 @@ namespace imtcom
 	stopping, and querying the status of protocol-specific server implementations.
 	
 	This interface acts as a facade for managing underlying server components
-	(typically from the imtrest module), providing a unified API for multi-protocol
+	(typically from the imthttp module), providing a unified API for multi-protocol
 	server orchestration.
 	
 	\section iserverdispatcher_overview Key Features
@@ -45,7 +45,7 @@ namespace imtcom
 	
 	\section iserverdispatcher_states Server Status States
 	
-	Servers progress through the following states (from imtrest::IServer::ServerStatus):
+	Servers progress through the following states (from imtcom::IServer::ServerStatus):
 	- \b SS_UNKNOWN: Initial or error state
 	- \b SS_STOPPED: Server is not running
 	- \b SS_STARTING: Server is initializing
@@ -55,8 +55,8 @@ namespace imtcom
 	\section iserverdispatcher_implementation Implementation
 	
 	- \b CServerDispatcherComp: Primary implementation supporting HTTP and WebSocket protocols
-	  - Manages imtrest::CTcpServerComp (HTTP)
-	  - Manages imtrest::CWebSocketServerComp (WebSocket)
+	  - Manages imthttp::CTcpServerComp (HTTP)
+	  - Manages imthttp::CWebSocketServerComp (WebSocket)
 	  - Uses IServerConnectionInterface for port/host configuration
 	
 	\section iserverdispatcher_usage Usage Example
@@ -74,7 +74,7 @@ namespace imtcom
 	    
 	    // Verify it's running
 	    auto status = dispatcher->GetServerStatus(IServerConnectionInterface::PT_HTTP);
-	    if (status == imtrest::IServer::SS_RUNNING) {
+	    if (status == imtcom::IServer::SS_RUNNING) {
 	        qDebug() << "Server is accepting connections";
 	    }
 	} else {
@@ -97,10 +97,10 @@ namespace imtcom
 	
 	\section iserverdispatcher_integration Integration Points
 	
-	<b>Server Components (imtrest):</b>
+	<b>Server Components (imthttp):</b>
 	- Dispatches to protocol-specific IServer implementations
-	- HTTP: imtrest::CTcpServerComp
-	- WebSocket: imtrest::CWebSocketServerComp
+	- HTTP: imthttp::CTcpServerComp
+	- WebSocket: imthttp::CWebSocketServerComp
 	- Each server reads configuration from IServerConnectionInterface
 	
 	<b>Configuration:</b>
@@ -115,7 +115,7 @@ namespace imtcom
 	- imtbase: System status monitoring
 	
 	\sa CServerDispatcherComp, IServerConnectionInterface
-	\sa imtrest::IServer, imtrest::CTcpServerComp, imtrest::CWebSocketServerComp
+	\sa imtcom::IServer, imthttp::CTcpServerComp, imthttp::CWebSocketServerComp
 */
 class IServerDispatcher : virtual public istd::IPolymorphic
 {
@@ -185,23 +185,23 @@ public:
 		
 		\param protocolType The protocol type to query (PT_HTTP, PT_WEBSOCKET, etc.).
 		\return Current server status (SS_UNKNOWN, SS_STOPPED, SS_STARTING, SS_RUNNING, SS_STOPPING).
-		\sa StartServer(), StopServer(), imtrest::IServer::ServerStatus
+		\sa StartServer(), StopServer(), imtcom::IServer::ServerStatus
 		
 		\par Example:
 		\code{.cpp}
 		auto status = dispatcher->GetServerStatus(IServerConnectionInterface::PT_HTTP);
 		switch (status) {
-		    case imtrest::IServer::SS_RUNNING:
+		    case imtcom::IServer::SS_RUNNING:
 		        qDebug() << "Server is running";
 		        break;
-		    case imtrest::IServer::SS_STOPPED:
+		    case imtcom::IServer::SS_STOPPED:
 		        qDebug() << "Server is stopped";
 		        break;
-		    case imtrest::IServer::SS_STARTING:
+		    case imtcom::IServer::SS_STARTING:
 		        qDebug() << "Server is starting...";
 		        // Wait and check again
 		        break;
-		    case imtrest::IServer::SS_STOPPING:
+		    case imtcom::IServer::SS_STOPPING:
 		        qDebug() << "Server is stopping...";
 		        break;
 		    default:
@@ -213,7 +213,7 @@ public:
 		\note Status queries are typically lightweight and suitable for frequent polling
 		      or health checks.
 	*/
-	virtual imtrest::IServer::ServerStatus GetServerStatus(IServerConnectionInterface::ProtocolType protocolType) const = 0;
+	virtual imtcom::IServer::ServerStatus GetServerStatus(IServerConnectionInterface::ProtocolType protocolType) const = 0;
 	
 	/**
 		\brief Get the list of protocols supported by this dispatcher.

@@ -12,13 +12,13 @@
 #include "zlib.h"
 
 // ImtCore includes
-#include <imtrest/IRequest.h>
-#include <imtrest/ITransport.h>
-#include <imtrest/IResponse.h>
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/IStreamingResponse.h>
+#include <imthttp/IRequest.h>
+#include <imthttp/ITransport.h>
+#include <imthttp/IResponse.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/IStreamingResponse.h>
 
 
 namespace
@@ -27,14 +27,14 @@ namespace
 
 // The body of a streaming response is not in memory. A partial response is described by Content-Range of the uncompressed
 // representation (RFC 9110, section 14.4), so it cannot be compressed either.
-bool IsCompressionAllowed(const imtrest::IResponse& response)
+bool IsCompressionAllowed(const imthttp::IResponse& response)
 {
-	if (dynamic_cast<const imtrest::IStreamingResponse*>(&response) != nullptr){
+	if (dynamic_cast<const imthttp::IStreamingResponse*>(&response) != nullptr){
 		return false;
 	}
 
-	const imtrest::IResponse::Headers headers = response.GetHeaders();
-	for (imtrest::IResponse::Headers::ConstIterator headerIter = headers.constBegin(); headerIter != headers.constEnd(); ++headerIter){
+	const imthttp::IResponse::Headers headers = response.GetHeaders();
+	for (imthttp::IResponse::Headers::ConstIterator headerIter = headers.constBegin(); headerIter != headers.constEnd(); ++headerIter){
 		if (headerIter.key().toLower() == "content-range"){
 			return false;
 		}
@@ -68,7 +68,7 @@ bool CHttpRootServletComp::IsCommandSupported(const QByteArray& commandId) const
 }
 
 
-imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& request, const QByteArray& /*subCommandId*/) const
+imthttp::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const imthttp::IRequest& request, const QByteArray& /*subCommandId*/) const
 {
 	QByteArray commandId = request.GetCommandId();
 	if (commandId.startsWith('/')){
@@ -79,18 +79,18 @@ imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& r
 		commandId = commandId.remove(commandId.length() - 1, 1);
 	}
 
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 
-	const IRequestServlet* handlerPtr = FindRequestHandler(commandId);
+	const imthttp::IRequestServlet* handlerPtr = FindRequestHandler(commandId);
 	if (handlerPtr != nullptr){
-		ConstResponsePtr responsePtr = handlerPtr->ProcessRequest(request, commandId);
-		const auto* httpResponseConstPtr = dynamic_cast<const CHttpResponse*>(responsePtr.GetPtr());
-		auto* httpResponsePtr = dynamic_cast<CHttpResponse*>(const_cast<CHttpResponse*>(httpResponseConstPtr));
+		imthttp::ConstResponsePtr responsePtr = handlerPtr->ProcessRequest(request, commandId);
+		const auto* httpResponseConstPtr = dynamic_cast<const imthttp::CHttpResponse*>(responsePtr.GetPtr());
+		auto* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::CHttpResponse*>(httpResponseConstPtr));
 
 		// An empty body (e.g. 304 Not Modified) must stay empty.
 		if (m_autoCompressionAttrPtr->GetValue() == true && httpResponsePtr != nullptr && IsCompressionAllowed(*responsePtr) && !responsePtr->GetData().isEmpty()){
 			EncodingType encodingType = ET_NONE;
-			const auto* httprequestPtr = dynamic_cast<const CHttpRequest*>(&request);
+			const auto* httprequestPtr = dynamic_cast<const imthttp::CHttpRequest*>(&request);
 			if (httprequestPtr != nullptr){
 				QByteArray encodingHeader = httprequestPtr->GetHeaderValue("accept-encoding");
 				if (encodingHeader.contains("deflate")){
@@ -104,7 +104,7 @@ imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& r
 			}
 			if (encodingType != ET_NONE){
 				httpResponsePtr->SetData(GetCompressedData(commandId, *responsePtr, encodingType));
-				IResponse::Headers headers = responsePtr->GetHeaders();
+				imthttp::IResponse::Headers headers = responsePtr->GetHeaders();
 				headers.insert("content-encoding", encodingType == ET_DEFLATE ? "deflate" : "gzip");
 				httpResponsePtr->SetHeaders(headers);
 			}
@@ -116,7 +116,7 @@ imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& r
 		QByteArray body = QByteArrayLiteral(R"(<html><head><title>Error</title></head><body><p>Empty command-ID</p></body></html>)");
 		QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-		ConstResponsePtr responsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
+		imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
 
 		return responsePtr;
 	}
@@ -126,23 +126,23 @@ imtrest::ConstResponsePtr CHttpRootServletComp::ProcessRequest(const IRequest& r
 		QByteArray body = QStringLiteral("<html><head><title>Error</title></head><body><p>The requested command could not be executed. No servlet was found for the given command: '%1'</p></body></html>").arg(commandIdSafe).toUtf8();
 		QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-		ConstResponsePtr responsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
+		imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
 
 		SendErrorMessage(0, QStringLiteral("No request handler found for: '%1'").arg(commandId));
 
 		return responsePtr;
 	}
 
-	return ConstResponsePtr();
+	return imthttp::ConstResponsePtr();
 }
 
 
 // protected methods
 
-IRequestServlet* CHttpRootServletComp::FindRequestHandler(const QByteArray& commandId) const
+imthttp::IRequestServlet* CHttpRootServletComp::FindRequestHandler(const QByteArray& commandId) const
 {
 	for (int i = 0; i < m_requestHandlersCompPtr.GetCount(); ++i){
-		IRequestServlet* handlerPtr = m_requestHandlersCompPtr[i];
+		imthttp::IRequestServlet* handlerPtr = m_requestHandlersCompPtr[i];
 		if (handlerPtr != nullptr){
 			if (handlerPtr->IsCommandSupported(commandId)){
 				return handlerPtr;
@@ -154,11 +154,11 @@ IRequestServlet* CHttpRootServletComp::FindRequestHandler(const QByteArray& comm
 }
 
 
-QByteArray CHttpRootServletComp::GetCompressedData(const QByteArray& commandId, const IResponse& response, EncodingType encodingType) const
+QByteArray CHttpRootServletComp::GetCompressedData(const QByteArray& commandId, const imthttp::IResponse& response, EncodingType encodingType) const
 {
 	QByteArray eTag;
-	const IResponse::Headers headers = response.GetHeaders();
-	for (IResponse::Headers::ConstIterator headerIter = headers.constBegin(); headerIter != headers.constEnd(); ++headerIter){
+	const imthttp::IResponse::Headers headers = response.GetHeaders();
+	for (imthttp::IResponse::Headers::ConstIterator headerIter = headers.constBegin(); headerIter != headers.constEnd(); ++headerIter){
 		if (headerIter.key().toLower() == "etag"){
 			eTag = headerIter.value();
 			break;
@@ -238,7 +238,7 @@ void CHttpRootServletComp::OnComponentCreated()
 
 		for (int i = 0; i < handlersCount; ++i){
 			QByteArray registeredCommandId = m_commandIdsAttrPtr[i];
-			IRequestServlet* handlerPtr = m_requestHandlersCompPtr[i];
+			imthttp::IRequestServlet* handlerPtr = m_requestHandlersCompPtr[i];
 
 			if ((handlerPtr != nullptr)){
 				m_handlersMap[registeredCommandId] = handlerPtr;

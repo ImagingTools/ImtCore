@@ -49,7 +49,7 @@ public:
 	virtual bool RegisterSubscription(
 				const QByteArray& subscriptionId,
 				const imtgql::CGqlRequest& gqlRequest,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				QString& errorMessage) override;
 
 protected:
@@ -219,7 +219,7 @@ void CCollectionDocumentServicePublisherComp::PublishRepresentation(
 
 		if (commandId == networkRequest.gqlRequest.GetCommandId()){
 			for (auto it = networkRequest.networkRequests.constBegin(); it != networkRequest.networkRequests.constEnd(); ++it) {
-				for (const imtrest::IRequest* requestPtr : it.value()) {
+				for (const imthttp::IRequest* requestPtr : it.value()) {
 					Q_ASSERT(requestPtr != nullptr);
 					if (requestPtr != nullptr) {
 						PushDataToSubscriber(it.key(), commandId, data, *requestPtr);

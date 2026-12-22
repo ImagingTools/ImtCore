@@ -44,7 +44,7 @@ bool CServerDispatcherComp::StopServer(IServerConnectionInterface::ProtocolType 
 }
 
 
-imtrest::IServer::ServerStatus CServerDispatcherComp::GetServerStatus(IServerConnectionInterface::ProtocolType protocolType) const
+imtcom::IServer::ServerStatus CServerDispatcherComp::GetServerStatus(IServerConnectionInterface::ProtocolType protocolType) const
 {
 	if (protocolType == IServerConnectionInterface::ProtocolType::PT_HTTP){
 		if (m_httpServerCompPtr.IsValid()){
@@ -57,7 +57,7 @@ imtrest::IServer::ServerStatus CServerDispatcherComp::GetServerStatus(IServerCon
 		}
 	}
 
-	return imtrest::IServer::SS_NOT_STARTED;
+	return imtcom::IServer::SS_NOT_STARTED;
 }
 
 

@@ -10,7 +10,7 @@
 
 // ImtCore includes
 #include <imtassist/CRestHttpTransport.h>
-#include <imtrest/HttpHeaderIds.h>
+#include <imthttp/HttpHeaderIds.h>
 
 
 namespace imtassist
@@ -175,7 +175,7 @@ IAssistantProvider::Reply CHttpAssistantProviderBase::Complete(const Request& re
 	IAssistantHttpTransport::Request httpRequest;
 	httpRequest.url = settings.endpoint;
 	httpRequest.timeoutMs = request.timeoutMs;
-	httpRequest.headers.append(qMakePair(imtrest::HttpHeaderIds::s_contentType, QByteArray("application/json")));
+	httpRequest.headers.append(qMakePair(imthttp::HttpHeaderIds::s_contentType, QByteArray("application/json")));
 	httpRequest.headers.append(settings.extraHeaders);
 
 	if (!CreateHttpRequest(settings, request, toolNames, turns, httpRequest)){

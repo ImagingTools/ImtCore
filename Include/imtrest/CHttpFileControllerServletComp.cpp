@@ -3,9 +3,9 @@
 
 
 // ImtCore includes
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtrest
@@ -16,24 +16,24 @@ namespace imtrest
 
 // reimplemented (CHttpServletCompBase)
 
-ConstResponsePtr CHttpFileControllerServletComp::OnPost(
+imthttp::ConstResponsePtr CHttpFileControllerServletComp::OnPost(
 			const QByteArray& commandId,
-			const IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 	QByteArray errorBody = "<html><head><title>Error</title></head><body><p>File resource was not found</p></body></html>";
 	QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-	ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
+	imthttp::ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
 
-	auto generateErrorResponsePtr = [&request, &engine, reponseTypeId](QByteArray errorBody, int _errorCode = IProtocolEngine::SC_INTERNAL_ERROR){
+	auto generateErrorResponsePtr = [&request, &engine, reponseTypeId](QByteArray errorBody, int _errorCode = imthttp::IProtocolEngine::SC_INTERNAL_ERROR){
 		qCritical() << __FILE__ << __LINE__ << "Error occurred" << errorBody;
 		QByteArray generatedErrorBody = "<html><head><title>Error</title></head><body><p>";
 		generatedErrorBody.append(errorBody);
 		generatedErrorBody.append("</p></body></html>");
-		return ConstResponsePtr(engine.CreateResponse(request, _errorCode, generatedErrorBody, reponseTypeId).PopInterfacePtr());
+		return imthttp::ConstResponsePtr(engine.CreateResponse(request, _errorCode, generatedErrorBody, reponseTypeId).PopInterfacePtr());
 	};
 
 	QByteArray commandIdFileName;
@@ -56,12 +56,12 @@ ConstResponsePtr CHttpFileControllerServletComp::OnPost(
 
 	bool loadRes = false;
 	bool fileExists = false;
-	ConstResponsePtr responsePtr;
+	imthttp::ConstResponsePtr responsePtr;
 	QByteArray httpRequestBody = request.GetBody();
 	for (int i = 0; i < m_binaryDataControllersCompPtr.GetCount(); ++i){
 		loadRes = m_binaryDataControllersCompPtr[i]->SetData(httpRequestBody, commandIdFileName);
 		if (loadRes){
-			responsePtr = ConstResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OK, commandIdFileName, "text/plain;charset=utf-8").PopInterfacePtr());
+			responsePtr = imthttp::ConstResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OK, commandIdFileName, "text/plain;charset=utf-8").PopInterfacePtr());
 			break;
 		}
 		else {
@@ -72,34 +72,34 @@ ConstResponsePtr CHttpFileControllerServletComp::OnPost(
 	if(fileExists){
 		QString errorString = QStringLiteral(R"(<p>File already exists</p><p>%1</p>)");
 		errorString = errorString.arg(commandIdFileName);
-		return generateErrorResponsePtr(errorString.toUtf8(), IProtocolEngine::SC_CONFLICT);
+		return generateErrorResponsePtr(errorString.toUtf8(), imthttp::IProtocolEngine::SC_CONFLICT);
 	}
 	else if(!loadRes){
-		responsePtr = generateErrorResponsePtr("Unable to open file", IProtocolEngine::SC_INTERNAL_SERVER_ERROR);
+		responsePtr = generateErrorResponsePtr("Unable to open file", imthttp::IProtocolEngine::SC_INTERNAL_SERVER_ERROR);
 	}
 
 	return responsePtr;
 }
 
 
-ConstResponsePtr CHttpFileControllerServletComp::OnDelete(
+imthttp::ConstResponsePtr CHttpFileControllerServletComp::OnDelete(
 			const QByteArray& /*commandId*/,
-			const IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 	QByteArray errorBody = "<html><head><title>Error</title></head><body><p>File resource was not found</p></body></html>";
 	QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-	ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
+	imthttp::ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
 
-	auto generateErrorResponsePtr = [&request, &engine, reponseTypeId](QByteArray errorBody, int _errorCode = IProtocolEngine::SC_INTERNAL_ERROR){
+	auto generateErrorResponsePtr = [&request, &engine, reponseTypeId](QByteArray errorBody, int _errorCode = imthttp::IProtocolEngine::SC_INTERNAL_ERROR){
 		qCritical() << __FILE__ << __LINE__ << "Error occurred" << errorBody;
 		QByteArray generatedErrorBody = "<html><head><title>Error</title></head><body><p>";
 		generatedErrorBody.append(errorBody);
 		generatedErrorBody.append("</p></body></html>");
-		return ConstResponsePtr(engine.CreateResponse(request, _errorCode, generatedErrorBody, reponseTypeId).PopInterfacePtr());
+		return imthttp::ConstResponsePtr(engine.CreateResponse(request, _errorCode, generatedErrorBody, reponseTypeId).PopInterfacePtr());
 	};
 
 	QByteArray commandIdFileName;
@@ -132,12 +132,12 @@ ConstResponsePtr CHttpFileControllerServletComp::OnDelete(
 		}
 	}
 
-	ConstResponsePtr responsePtr;
+	imthttp::ConstResponsePtr responsePtr;
 	if (loadRes){
-		responsePtr = ConstResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OK, "OK", reponseTypeId).PopInterfacePtr());
+		responsePtr = imthttp::ConstResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OK, "OK", reponseTypeId).PopInterfacePtr());
 	}
 	else{
-		responsePtr = generateErrorResponsePtr("Unable to open file", IProtocolEngine::SC_NOT_FOUND);
+		responsePtr = generateErrorResponsePtr("Unable to open file", imthttp::IProtocolEngine::SC_NOT_FOUND);
 	}
 
 	return responsePtr;
