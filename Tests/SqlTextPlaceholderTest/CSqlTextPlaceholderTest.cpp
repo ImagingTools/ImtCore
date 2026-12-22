@@ -463,7 +463,7 @@ void CSqlTextPlaceholderTest::testMessage_ContentAndIds()
 	message->SetReplyToId(MarkerText("reply").toUtf8());
 	message->SetAttachmentIds({MarkerText("attachment").toUtf8()});
 
-	const QByteArray insertQuery = delegate.Insert("Message", message.GetImpl());
+	const QByteArray insertQuery = delegate.Insert("ChatMessage", message.GetImpl());
 	for (const char* name : {"conversation", "sender", "content", "reply", "attachment"}){
 		QVERIFY2(HasLiteral(insertQuery, MarkerText(name)), name);
 	}
