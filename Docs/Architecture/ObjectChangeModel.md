@@ -1,6 +1,7 @@
 # Object change model
 
-Status: proposal. The interfaces exist; nothing implements or uses them yet.
+Status: the interfaces, their standard implementation and the storage format exist in `imtbase`. Nothing uses them
+yet: `IOperationDescription`, the generators and the stored changelogs are unchanged.
 
 ## Why
 
@@ -52,6 +53,9 @@ points to. The factory ID of a link is the ID of the link class; the type of the
 `GetLinkedTypeId`. `CObjectLink` cannot be used for this, because it returns the type of the linked object as its
 factory ID: a reader would create the linked object instead of the link.
 
+`GetRevisionObject` loads the linked object as it was in the revision, with the `IRevisionController` of the
+collection. `GetLinkedObject` of the base interface does not know the revision and returns the object as it is now.
+
 ### Comparators
 
 `IObjectComparator` creates the difference of two values (`CompareObjects`) for the types it knows
@@ -65,23 +69,72 @@ Whether a difference is stored or created again when it is shown is a decision p
 - stored: the comparison is expensive, or the result must stay as it was when the change was made, even if the
   comparison changes later.
 
+## Implementation
+
+| Class | Role |
+|---|---|
+| `CObjectChange` | standard `IObjectChange`; stores the values and the difference with their types |
+| `CCompositeDifference` | standard `ICompositeDifference`: a list of `CObjectChange` |
+| `CRevisionObjectLink` | standard `IRevisionObjectLink` |
+| `CObjectChangeFactory` | creates the values and differences when an entry is read |
+| `CUnknownObject`, `CUnknownObjectDifference` | placeholders of stored objects that cannot be created again |
+
+```cpp
+// Write
+imtbase::CObjectChange change;
+change.SetChangeTypeId("Change");
+change.SetKey("Threshold");
+change.SetOldValue(iser::IObjectUniquePtr(new iattr::CRealAttribute(10)));
+change.SetNewValue(iser::IObjectUniquePtr(new iattr::CRealAttribute(12.5)));
+
+imtbase::CCompositeDifference changelog;
+changelog.AddChange(change);
+changelog.Serialize(writeArchive);
+
+// Read
+imtbase::CObjectChangeFactory factory(collectionPtr);
+factory.RegisterFactory<istd::TSingleFactory<iser::IObject, CMaskDifference>>(CMaskDifference::GetTypeName());
+
+imtbase::CCompositeDifference storedChangelog(&factory);
+storedChangelog.Serialize(readArchive);
+```
+
+### Factory
+
+The reader passes an `iser::IObjectFactory` to the entry; there is no global registry. `CObjectChangeFactory` knows
+the composite difference, the link and the simple values of `iattr` (text, ID, integer, real, boolean). A product
+registers its own types in it. Nested composite differences use the factory of the entry that holds them.
+
+The link does not store its collection. `CObjectChangeFactory` sets the collection of the reader, normally the one
+whose revisions hold the entries. Links into other collections are therefore not supported yet.
+
 ## Persistence
 
-An entry is read by later versions of the software. A reader creates the objects again by their factory IDs. An
-entry whose value or difference has an unknown factory ID must stay readable: it keeps the type and the stored
-data, it only cannot be interpreted.
+An entry is read by later versions of the software. Each value and each difference is stored as
 
-Changelogs stored today (text values, no difference) are read as entries whose values are text objects and
-that have no difference, so old revisions still open.
+- `TypeId`: its factory ID, empty if there is no object; and
+- `DataSize`, `Data`: its data, a binary ACF archive with its own version information.
+
+`Data` is written as it is to a binary archive and Base64 encoded to a text archive (JSON, XML). Only the outermost
+block is encoded, so nested differences are not encoded again at every level.
+
+Because the data is a block of its own, an object that cannot be created again does not make the entry unreadable.
+This is the case if the factory does not know its type or the object cannot read its data. The entry then holds a
+placeholder that returns the stored type as its factory ID, keeps the data and writes it back unchanged. The
+difference placeholder always reports differences, so the values are not taken for equal.
+
+An object without factory ID could never be read again, so storing an entry with such a value fails.
 
 ## Open questions
 
-- Factory registry: where the factories for values, differences and links are registered, and how a reader
-  that has no factory for a type keeps the data.
+These need a decision or belong to the migration.
+
+- Comparators for concrete types: `IObjectComparator` has no implementation yet.
 - Resolving `IRevisionObjectLink::GetValuePath`: this needs, per document type, a way to get a part of the
-  document by the path of keys.
+  document by the path of keys. `GetRevisionObject` returns the whole object until then.
 - Rendering: one view per difference type (text "old → new", an overlay mask for a bitmap, ...), and how the
   text description of today becomes one of them.
 - Content of `IObjectDifference` beyond `HasDifferences`, for example a measure of how much the values differ.
 - Migration of `IOperationDescription`, `COperationDescription`, the generators in ImtCore, and the stored
-  changelog format.
+  changelog format. The plan is to read the changelogs stored today (text values, no difference) as entries whose
+  values are text objects and that have no difference, so old revisions still open.

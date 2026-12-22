@@ -44,6 +44,15 @@ public:
 		Factory ID of the linked value.
 	*/
 	virtual QByteArray GetLinkedTypeId() const = 0;
+
+	/**
+		Load the linked object as it was in the revision \ref GetRevision. This is the whole object, also if
+		\ref GetValuePath is not empty.
+
+		\ref GetLinkedObject of the base interface does not know the revision: it returns the object as it is now.
+		\return \c false if there is no collection or the revision cannot be loaded.
+	*/
+	virtual bool GetRevisionObject(imtbase::IObjectCollection::DataPtr& objectPtr) const = 0;
 };
 
 

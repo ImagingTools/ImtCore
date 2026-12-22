@@ -23,9 +23,10 @@ namespace imtbase
 
 	The entry is persistent: it is stored with the revision and read by later versions of the software. A reader
 	creates the objects again by their factory IDs; an object whose factory is not known must stay readable as an
-	entry, it only cannot be interpreted.
+	entry, it only cannot be interpreted. The standard implementation then holds a \ref CUnknownObject, so check the
+	type of a value before using it.
 
-	\sa IObjectDifference, ICompositeDifference
+	\sa CObjectChange, IObjectDifference, ICompositeDifference
 	\ingroup Collection
 */
 class IObjectChange: virtual public iser::IObject
