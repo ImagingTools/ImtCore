@@ -31,7 +31,7 @@ public:
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
 	/**
 		A message whose data cannot be read, such as one written in another format or cut, is made of its columns: a
-		message is never deleted, so it must stay readable. The source, the product and the failure flag are then lost.
+		legacy row without a known outcome is skipped if its serialized data is also unreadable.
 	*/
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
 				const QSqlRecord& record,
@@ -69,6 +69,8 @@ public:
 				const imtbase::IOperationContext* operationContextPtr) const override;
 
 protected:
+	virtual void OnComponentCreated() override;
+
 	// reimplemented (imtauthdb::CSerializedObjectDbDelegateCompBase)
 	virtual istd::IChangeableUniquePtr CreateDataObject() const override;
 	virtual bool GetColumns(const istd::IChangeable& object, Columns& columns) const override;

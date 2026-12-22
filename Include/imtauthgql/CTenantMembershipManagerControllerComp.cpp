@@ -1067,13 +1067,14 @@ sdl::V1_0::imtauth::CUpdateMembershipPermissionsPayload CTenantMembershipManager
 		}
 	}
 
+	const bool changed = membershipPtr.IsValid() && membershipPtr->HasDifferentOrganizationPermissions(permissions);
 	bool success = m_membershipManagerCompPtr->UpdateMembershipOrganizationPermissions(membershipId, permissions);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to update membership organization permissions");
 	}
-	else if (membershipPtr.IsValid()){
+	else if (changed){
 		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, membershipPtr->GetTenantId(), imtauth::ApplicationAuditEvents::s_memberPermissionsChanged, membershipPtr->GetUserId(),
 					QString::fromUtf8(permissions.join(", ")));
 	}

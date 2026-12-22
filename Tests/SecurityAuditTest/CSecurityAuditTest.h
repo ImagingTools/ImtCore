@@ -28,6 +28,8 @@ private slots:
 	void testOptOut_WritesNothing();
 	void testWithoutFile_ReportsToLogOnly();
 	void testUserChange_CreatedPasswordAndRights();
+	void testUserChange_OnlySavedChangesByEditor();
+	void testMembership_PermissionOrderIsIgnored();
 	void testUserChange_RenewedHashIsNoPasswordChange();
 	void testSettings_ReportsChangedGroupsOnly();
 	void testAuditMessage_SerializeRoundTrip();

@@ -4,6 +4,8 @@
 
 // Qt includes
 #include <QtCore/QList>
+#include <QtCore/QHash>
+#include <QtCore/QSet>
 
 // ImtCore includes
 #include <imtauth/ISecurityAuditLog.h>
@@ -141,6 +143,40 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 			const QByteArrayList& rolesProductIds,
 			bool previousIsAdmin,
 			const QByteArray& actorId);
+
+
+// Shared by the edits of a single save, visited newest first. Each surviving change belongs to its last editor.
+struct UserAuditChanges
+{
+	UserAuditChanges(const IUserInfo& initialUser, const IUserInfo& savedUser, bool initialAdmin)
+		:original(initialUser),
+		saved(savedUser),
+		originalAdmin(initialAdmin)
+	{
+	}
+
+	const IUserInfo& original;
+	const IUserInfo& saved;
+	bool originalAdmin;
+	QHash<QByteArray, QByteArrayList> originalPermissions;
+	QSet<QByteArray> groups;
+	QHash<QByteArray, QSet<QByteArray>> permissions;
+	QHash<QByteArray, QSet<QByteArray>> roles;
+	bool admin = false;
+	bool enabled = false;
+	bool password = false;
+	bool created = false;
+};
+
+QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
+			const IUserInfo& previousUser,
+			const QByteArrayList& previousPermissions,
+			const IUserInfo& currentUser,
+			const QByteArray& permissionsProductId,
+			const QByteArrayList& rolesProductIds,
+			bool previousIsAdmin,
+			const QByteArray& actorId,
+			UserAuditChanges& changes);
 
 
 } // namespace imtauth

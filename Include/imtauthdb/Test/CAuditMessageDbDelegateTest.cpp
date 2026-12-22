@@ -52,6 +52,7 @@ void CAuditMessageDbDelegateTest::InsertIsMadeTest()
 				nullptr);
 
 	QVERIFY(query.query.startsWith("INSERT INTO"));
+	QVERIFY(query.query.contains("\"IsFailure\""));
 }
 
 
@@ -122,6 +123,9 @@ void CAuditMessageDbDelegateTest::UnreadableDataIsReadFromColumnsTest()
 		{QStringLiteral("Id"), QStringLiteral("Message1")},
 		{QStringLiteral("Data"), QStringLiteral("{\"broken")},
 		{QStringLiteral("LogType"), QStringLiteral("Security")},
+		{QStringLiteral("IsFailure"), 1},
+		{QStringLiteral("Source"), QStringLiteral("SecurityAudit")},
+		{QStringLiteral("ProductId"), QStringLiteral("Product")},
 		{QStringLiteral("TenantId"), QStringLiteral("Tenant")},
 		{QStringLiteral("Category"), int(istd::IInformationProvider::IC_WARNING)},
 		{QStringLiteral("EventId"), QStringLiteral("SignOut")},
@@ -136,9 +140,16 @@ void CAuditMessageDbDelegateTest::UnreadableDataIsReadFromColumnsTest()
 		record.append(field);
 	}
 
+	QSqlRecord legacy = record;
+	legacy.remove(legacy.indexOf(QStringLiteral("IsFailure")));
+	QVERIFY(!m_delegatePtr->CreateObjectFromRecord(legacy).IsValid());
+
 	const istd::IChangeableUniquePtr objectPtr = m_delegatePtr->CreateObjectFromRecord(record);
 	const imtauth::IAuditMessage* messagePtr = dynamic_cast<const imtauth::IAuditMessage*>(objectPtr.GetPtr());
 	QVERIFY(messagePtr != nullptr);
+	QVERIFY(messagePtr->IsFailure());
+	QCOMPARE(messagePtr->GetProductId(), QByteArray("Product"));
+	QCOMPARE(messagePtr->GetInformationSource(), QStringLiteral("SecurityAudit"));
 	QCOMPARE(messagePtr->GetLogTypeId(), QByteArray("Security"));
 	QCOMPARE(messagePtr->GetTenantId(), QByteArray("Tenant"));
 	QCOMPARE(int(messagePtr->GetInformationCategory()), int(istd::IInformationProvider::IC_WARNING));

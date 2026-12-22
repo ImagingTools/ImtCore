@@ -22,6 +22,7 @@
 // ImtCore includes
 #include <imtauth/CAuditLogComp.h>
 #include <imtauth/CAuditMessage.h>
+#include <imtauth/CTenantMembership.h>
 #include <imtauth/CSecurityAuditLogComp.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CSetupTokenComp.h>
@@ -197,21 +198,10 @@ public:
 		return imtbase::CObjectCollectionBase::InsertNewObject(typeId, name, description, defaultValuePtr, proposedElementId, dataMetaInfoPtr, elementMetaInfoPtr, operationContextPtr);
 	}
 
-	virtual Ids GetElementIds(
-				int offset = 0,
-				int count = -1,
-				const iprm::IParamsSet* selectionParamsPtr = nullptr,
-				ilog::IMessageConsumer* logPtr = nullptr) const override
+	virtual imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+				const QByteArray& objectId, int offset, int count, const iprm::IParamsSet* paramsPtr) const override
 	{
-		if (m_isReadFailing){
-			if (logPtr != nullptr){
-				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, QStringLiteral("connection lost"), "CTestAuditCollectionComp")));
-			}
-
-			return Ids();
-		}
-
-		return imtbase::CObjectCollectionBase::GetElementIds(offset, count, selectionParamsPtr, logPtr);
+		return m_isReadFailing ? nullptr : imtbase::CObjectCollectionBase::CreateObjectCollectionIterator(objectId, offset, count, paramsPtr);
 	}
 
 	// The stored messages
@@ -728,6 +718,50 @@ void CSecurityAuditTest::testUserChange_CreatedPasswordAndRights()
 	const QList<Audit::Event> createdEvents = imtauth::CreateUserChangeAuditEvents(empty, QByteArrayList(), current, "Puma", "Puma", "admin");
 	QVERIFY(!createdEvents.isEmpty());
 	QCOMPARE(createdEvents[0].eventId, imtauth::SecurityAuditEvents::s_userCreated);
+}
+
+
+void CSecurityAuditTest::testUserChange_OnlySavedChangesByEditor()
+{
+	imtauth::CUserInfo original;
+	original.SetId("user");
+	original.AddToGroup("original");
+	imtauth::CUserInfo intermediate;
+	intermediate.CopyFrom(original);
+	intermediate.RemoveFromGroup("original");
+	intermediate.AddToGroup("temporary");
+	intermediate.SetLocalPermissions("product", {"temporary"});
+	intermediate.AddRole("product", "temporary");
+
+	imtauth::UserAuditChanges reverted{original, original, false};
+	const QByteArrayList products{"product"};
+	QVERIFY(imtauth::CreateUserChangeAuditEvents(intermediate, {"temporary"}, original, "product", products, false, "second", reverted).isEmpty());
+	QVERIFY(imtauth::CreateUserChangeAuditEvents(original, {}, intermediate, "product", products, false, "first", reverted).isEmpty());
+
+	intermediate.AddToGroup("retained");
+	imtauth::CUserInfo saved;
+	saved.CopyFrom(original);
+	saved.AddToGroup("retained");
+	saved.AddToGroup("another");
+	imtauth::UserAuditChanges changes{original, saved, false};
+	const auto second = imtauth::CreateUserChangeAuditEvents(intermediate, {"temporary"}, saved, "product", products, false, "second", changes);
+	const auto first = imtauth::CreateUserChangeAuditEvents(original, {}, intermediate, "product", products, false, "first", changes);
+	QCOMPARE(first.size(), 1);
+	QCOMPARE(second.size(), 1);
+	QCOMPARE(first.first().details, QStringLiteral("groups: added retained"));
+	QCOMPARE(second.first().details, QStringLiteral("groups: added another"));
+	QCOMPARE(first.first().actorId, QByteArray("first"));
+	QCOMPARE(second.first().actorId, QByteArray("second"));
+}
+
+
+void CSecurityAuditTest::testMembership_PermissionOrderIsIgnored()
+{
+	imtauth::CTenantMembership membership;
+	membership.SetOrganizationPermissions({"read", "write"});
+	QVERIFY(!membership.HasDifferentOrganizationPermissions({"read", "write"}));
+	QVERIFY(!membership.HasDifferentOrganizationPermissions({"write", "read"}));
+	QVERIFY(membership.HasDifferentOrganizationPermissions({"read"}));
 }
 
 

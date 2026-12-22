@@ -31,6 +31,7 @@ Item {
 	property int pageSize: 50
 
 	property int __offset: 0
+	property int __requestedOffset: 0
 	property int __totalCount: 0
 	property var __rows: []
 	property bool __loading: false
@@ -42,10 +43,13 @@ Item {
 
 	readonly property string tenantId: auditPage.model && auditPage.model.m_id ? auditPage.model.m_id : ""
 	readonly property bool __hasPrevious: auditPage.__offset > 0
-	readonly property bool __hasNext: auditPage.__offset + auditPage.__rows.length < auditPage.__totalCount
+	readonly property bool __hasNext: auditPage.__offset + auditPage.pageSize < auditPage.__totalCount
 
 	function refresh() {
+		auditPage.__requestedOffset = 0
 		auditPage.__offset = 0
+		auditPage.__rows = []
+		auditPage.__totalCount = 0
 		auditPage.__load()
 	}
 
@@ -67,17 +71,17 @@ Item {
 					Number(severityChoices.idAt(severityCb.currentIndex)),
 					searchField.text.trim(),
 					period,
-					auditPage.__offset,
+					auditPage.__requestedOffset,
 					auditPage.pageSize)
 	}
 
 	function __showPrevious() {
-		auditPage.__offset = Math.max(0, auditPage.__offset - auditPage.pageSize)
+		auditPage.__requestedOffset = Math.max(0, auditPage.__offset - auditPage.pageSize)
 		auditPage.__load()
 	}
 
 	function __showNext() {
-		auditPage.__offset = auditPage.__offset + auditPage.pageSize
+		auditPage.__requestedOffset = auditPage.__offset + auditPage.pageSize
 		auditPage.__load()
 	}
 
@@ -184,6 +188,7 @@ Item {
 			if (logType !== auditPage.logType)
 				return
 			auditPage.__loading = false
+			auditPage.__offset = auditPage.__requestedOffset
 			auditPage.__totalCount = totalCount
 			auditPage.__rows = auditPage.__tableRows(messages || [])
 		}
@@ -192,6 +197,7 @@ Item {
 			if (logType !== auditPage.logType)
 				return
 			auditPage.__loading = false
+			auditPage.__requestedOffset = auditPage.__offset
 			auditPage.__errorText = errorMessage
 		}
 	}

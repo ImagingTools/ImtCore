@@ -3,6 +3,7 @@
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtauthgql/AuditLogAccess.h>
+#include <imtauthgql/ReadObjectsById.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
@@ -690,13 +691,15 @@ sdl::V1_0::imtauth::CSetTenantActivePayload CTenantManagerControllerComp::OnSetT
 		return response;
 	}
 
+	const auto previousTenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	const bool changed = previousTenantPtr.IsValid() && previousTenantPtr->IsActive() != isActive;
 	bool success = m_tenantManagerCompPtr->SetTenantActive(tenantId, isActive);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to set tenant active state");
 	}
-	else{
+	else if (changed){
 		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, isActive ? imtauth::ApplicationAuditEvents::s_organizationActivated : imtauth::ApplicationAuditEvents::s_organizationDeactivated, tenantId);
 	}
 
@@ -2067,17 +2070,27 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGet
 
 	// The actors and the subjects given by the object ID of a user are shown by the name; a login is readable as it is
 	QMap<QByteArray, QString> userNames;
-	auto getUserName = [this, &userNames](const QByteArray& userId){
-		if (!m_userCollectionCompPtr.IsValid() || !imtbase::isValidUuid(userId)){
-			return QString();
+	if (m_userCollectionCompPtr.IsValid()){
+		QSet<QByteArray> ids;
+		for (const auto& messagePtr : std::as_const(messages)){
+			if (messagePtr.IsValid()){
+				for (const QByteArray& id : {messagePtr->GetActorId(), messagePtr->GetSubjectId()}){
+					if (imtbase::isValidUuid(id)){
+						ids.insert(id);
+					}
+				}
+			}
 		}
 
-		if (!userNames.contains(userId)){
-			userNames.insert(userId, imtauth::GetUserName(*m_userCollectionCompPtr, userId));
+		const auto users = ReadObjectsById(*m_userCollectionCompPtr, ids.values());
+		for (auto it = users.cbegin(); it != users.cend(); ++it){
+			const auto* userPtr = dynamic_cast<const imtauth::IUserInfo*>(it.value().GetPtr());
+			if (userPtr != nullptr){
+				userNames.insert(it.key(), userPtr->GetName());
+			}
 		}
+	}
 
-		return userNames.value(userId);
-	};
 	for (const imtauth::IAuditLog::AuditMessagePtr& messagePtr : std::as_const(messages)){
 		if (!messagePtr.IsValid()){
 			continue;
@@ -2096,8 +2109,8 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGet
 		data.isFailure = messagePtr->IsFailure();
 		data.time = messagePtr->GetInformationTimeStamp().toUTC().toString(Qt::ISODateWithMs);
 
-		data.actorName = getUserName(messagePtr->GetActorId());
-		data.subjectName = getUserName(messagePtr->GetSubjectId());
+		data.actorName = userNames.value(messagePtr->GetActorId());
+		data.subjectName = userNames.value(messagePtr->GetSubjectId());
 
 		response.messages->push_back(data);
 	}

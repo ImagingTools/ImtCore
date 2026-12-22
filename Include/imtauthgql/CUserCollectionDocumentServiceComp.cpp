@@ -662,7 +662,20 @@ void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray
 	}
 
 	// A run ends where the next one starts; the last one ends at the saved user
-	for (int index = 0; index < baselines.size(); ++index){
+	const auto* originalPtr = dynamic_cast<const imtauth::IUserInfo*>(baselines.first().userPtr.GetPtr());
+	if (originalPtr == nullptr){
+		return;
+	}
+
+	imtauth::UserAuditChanges changes{*originalPtr, savedUser, baselines.first().isAdmin};
+	for (const AuditBaseline& baseline : std::as_const(baselines)){
+		if (!changes.originalPermissions.contains(baseline.permissionsProductId)){
+			changes.originalPermissions.insert(baseline.permissionsProductId, baseline.permissions);
+		}
+	}
+
+	QList<imtauth::ISecurityAuditLog::Event> pending;
+	for (qsizetype index = baselines.size(); index-- > 0;){
 		const AuditBaseline& baseline = baselines[index];
 		const imtauth::IUserInfo* previousUserPtr = dynamic_cast<const imtauth::IUserInfo*>(baseline.userPtr.GetPtr());
 		const imtauth::IUserInfo* currentUserPtr = (index + 1 < baselines.size())
@@ -679,11 +692,16 @@ void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray
 					baseline.permissionsProductId,
 					baseline.rolesProductIds,
 					baseline.isAdmin,
-					baseline.actorId);
-		for (imtauth::ISecurityAuditLog::Event event : events){
-			event.tenantId = baseline.tenantId;
-			m_securityAuditLogCompPtr->ReportSecurityEvent(event);
+					baseline.actorId,
+					changes);
+		for (auto it = events.crbegin(); it != events.crend(); ++it){
+			pending.prepend(*it);
+			pending.first().tenantId = baseline.tenantId;
 		}
+	}
+
+	for (const auto& event : std::as_const(pending)){
+		m_securityAuditLogCompPtr->ReportSecurityEvent(event);
 	}
 }
 

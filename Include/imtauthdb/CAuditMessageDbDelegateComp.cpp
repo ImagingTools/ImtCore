@@ -31,7 +31,7 @@ istd::IChangeableUniquePtr CAuditMessageDbDelegateComp::CreateObjectFromRecord(
 
 	const QString timeColumn = QString::fromUtf8(imtauth::AuditMessageFields::s_time);
 	const QString logTypeColumn = QString::fromUtf8(imtauth::AuditMessageFields::s_logType);
-	if (!record.contains(timeColumn) || !record.contains(logTypeColumn)){
+	if (!record.contains(timeColumn) || !record.contains(logTypeColumn) || record.value(QStringLiteral("IsFailure")).isNull()){
 		return nullptr;
 	}
 
@@ -52,9 +52,11 @@ istd::IChangeableUniquePtr CAuditMessageDbDelegateComp::CreateObjectFromRecord(
 				istd::IInformationProvider::InformationCategory(category),
 				record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_eventId)).toByteArray(),
 				record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_text)).toString(),
-				QString(),
+				record.value(QStringLiteral("Source")).toString(),
 				time.isValid() ? &time : nullptr);
 	objectPtr.SetPtr(messagePtr);
+	messagePtr->SetFailure(record.value(QStringLiteral("IsFailure")).toBool());
+	messagePtr->SetProductId(record.value(QStringLiteral("ProductId")).toByteArray());
 	messagePtr->SetTenantId(record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_tenantId)).toByteArray());
 	messagePtr->SetActorId(record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_actorId)).toByteArray());
 	messagePtr->SetSubjectId(record.value(QString::fromUtf8(imtauth::AuditMessageFields::s_subjectId)).toByteArray());
@@ -136,6 +138,22 @@ QByteArray CAuditMessageDbDelegateComp::CreateDescriptionObjectQuery(
 
 // protected methods
 
+void CAuditMessageDbDelegateComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// Keep old rows untouched. A NULL outcome is unknown, never a successful operation.
+	if (m_databaseEngineCompPtr.IsValid() && TableExists(QString::fromUtf8(GetTableName()))){
+		const QString table = GetQuotedTableName();
+		if (!imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("IsFailure"), QStringLiteral("INTEGER"))
+					|| !imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("ProductId"), QStringLiteral("TEXT"))
+					|| !imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("Source"), QStringLiteral("TEXT"))){
+			SendErrorMessage(0, QStringLiteral("Could not add the audit message recovery columns"));
+		}
+	}
+}
+
+
 // reimplemented (imtauthdb::CSerializedObjectDbDelegateCompBase)
 
 istd::IChangeableUniquePtr CAuditMessageDbDelegateComp::CreateDataObject() const
@@ -153,6 +171,9 @@ bool CAuditMessageDbDelegateComp::GetColumns(const istd::IChangeable& object, Co
 		return false;
 	}
 
+	columns.append({QStringLiteral("IsFailure"), NumberLiteral(messagePtr->IsFailure() ? 1 : 0)});
+	columns.append({QStringLiteral("ProductId"), IdLiteral(messagePtr->GetProductId())});
+	columns.append({QStringLiteral("Source"), TextLiteral(messagePtr->GetInformationSource())});
 	columns.append({QString::fromUtf8(imtauth::AuditMessageFields::s_logType), IdLiteral(messagePtr->GetLogTypeId())});
 	columns.append({QString::fromUtf8(imtauth::AuditMessageFields::s_tenantId), IdLiteral(messagePtr->GetTenantId())});
 	columns.append({QString::fromUtf8(imtauth::AuditMessageFields::s_category), NumberLiteral(int(messagePtr->GetInformationCategory()))});

@@ -8,7 +8,10 @@ CREATE TABLE IF NOT EXISTS "AuditMessages" (
 	"SubjectId" TEXT,
 	"Text" TEXT,
 	"Time" TIMESTAMP NOT NULL,
+	"IsFailure" INTEGER NOT NULL,
+	"ProductId" TEXT,
+	"Source" TEXT,
 	"Data" TEXT
 );
 
-CREATE INDEX IF NOT EXISTS "IdxAuditMessagesTenantLogTypeTime" ON "AuditMessages" ("TenantId", "LogType", "Time");
+CREATE INDEX IF NOT EXISTS "IdxAuditMessagesTenantLogTypeTimeId" ON "AuditMessages" ("TenantId", "LogType", "Time", "Id");

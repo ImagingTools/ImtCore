@@ -123,7 +123,7 @@ Query `GetAuditMessages` of `Tenants.sdl`:
 | `period` | empty for all, `Hour`, `Day`, `Week`, `Month`, `Year`: back from now |
 | `offset`, `count` | paging; at most 500 per request |
 
-The answer has the messages, the newest first, the count of all matching messages and the names of the actor and subject
+The answer has the messages, ordered by descending time and then descending row ID, the count of all matching messages and the names of the actor and subject
 when they are users. The server checks the permission of the caller in the organization:
 
 | Permission | Log type |
@@ -137,7 +137,8 @@ not an empty list.
 
 A custom range of `IAuditLog::Query` (`beginDate`, `endDate`) includes both days in UTC: it ends with the end of `endDate`. A single row that
 cannot be read does not hide the others: when its `Data` cannot be read, `AuditMessageDatabaseDelegate` builds the
-message from the columns of the row (log type, category, event, text, time, organization, actor, subject); a row that
+message from the columns of the row, including the outcome, source and product. For older databases these three columns
+are added on startup. If an old row has both unreadable data and an unknown outcome it is skipped. A row that
 still cannot be read is left out, and the count of the rows left out is reported to the log of the component as a
 warning.
 

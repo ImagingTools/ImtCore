@@ -7,7 +7,8 @@
 #include <QtCore/QUuid>
 
 // ACF includes
-#include <ilog/CMessageContainer.h>
+#include <istd/TDelPtr.h>
+#include <imtbase/IObjectCollectionIterator.h>
 #include <iprm/CParamsSet.h>
 
 // ImtCore includes
@@ -106,6 +107,7 @@ void CreateQueryFilter(const IAuditLog::Query& query, imtbase::CComplexCollectio
 	timeInfo.flags = Filter::SO_SORT;
 	timeInfo.sortingOrder = Filter::SO_DESC;
 	fields << Filter::FieldInfo(AuditMessageFields::s_time, timeInfo);
+	fields << Filter::FieldInfo(QByteArrayLiteral("Id"), timeInfo);
 
 	Filter::FieldMetaInfo textInfo;
 	textInfo.flags = Filter::SO_TEXT_FILTER;
@@ -222,23 +224,29 @@ bool CAuditLogComp::GetAuditMessages(
 	iprm::CParamsSet filterParams;
 	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
-	ilog::CMessageContainer readErrors;
-	if (totalCountPtr != nullptr){
-		*totalCountPtr = m_messageCollectionCompPtr->GetElementsCount(&filterParams, &readErrors);
+	// Iterators treat a zero count as unlimited. For a count-only read request the smallest page.
+	const int pageSize = count == 0 ? 1 : count;
+	istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
+				m_messageCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), qMax(0, offset), pageSize, &filterParams));
+	if (!iteratorPtr.IsValid() || iteratorPtr->GetElementsCount() < 0){
+		return false;
 	}
 
-	const QByteArrayList messageIds = m_messageCollectionCompPtr->GetElementIds(qMax(0, offset), count, &filterParams, &readErrors);
-	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
-		return false;
+	if (totalCountPtr != nullptr){
+		*totalCountPtr = iteratorPtr->GetElementsCount();
+	}
+
+	if (count == 0){
+		return true;
 	}
 
 	// A message that cannot be loaded is left out and reported: a message is never deleted, so failing the whole page for
 	// it would leave the page unreadable for good
 	int unreadCount = 0;
-	for (const QByteArray& messageId : messageIds){
+	while ((count < 0 || messages.size() < count) && iteratorPtr->Next()){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const IAuditMessage* storedMessagePtr = nullptr;
-		if (m_messageCollectionCompPtr->GetObjectData(messageId, dataPtr)){
+		if (iteratorPtr->GetObjectData(dataPtr)){
 			storedMessagePtr = dynamic_cast<const IAuditMessage*>(dataPtr.GetPtr());
 		}
 
