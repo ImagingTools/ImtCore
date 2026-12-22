@@ -460,6 +460,10 @@ class TextField extends Item {
             // the cursor is the scene's (the topmost item with a cursor, QQuickWindowPrivate::findCursorItemAndHandler):
             // the control takes the DOM events even where an item covers it, its own text cursor would show through
             input.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;outline:none;background:transparent;resize:none;pointer-events:auto;font:inherit;color:inherit;cursor:inherit;box-sizing:border-box;line-height:normal;'
+            // A TextEdit has no scrollbars of its own (a Flickable around it scrolls it). A textarea shows native ones as
+            // soon as its text is a pixel taller or wider than its box: a line of the browser's font, a narrow wrapped text,
+            // the paragraph separators of a rich text that it does not wrap like the document view.
+            if(multiline) input.style.overflow = 'hidden'
             this.$dom.appendChild(input)
             this.$input = input
             input.$item = this
