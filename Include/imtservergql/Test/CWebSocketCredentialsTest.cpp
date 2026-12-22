@@ -1383,8 +1383,8 @@ void CWebSocketCredentialsTest::SystemDocumentChangeRefreshesEveryTenant()
 	publisher->SetBoolAttr("TenantScoped", true);
 	publisher->InitComponent();
 
-	imtrest::CWebSocketProtocolEngineComp engine;
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 	for (const QByteArray& tenant : QByteArrayList{"owner", "recipient", "other"}){
 		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
