@@ -346,7 +346,8 @@ const moduleScripts = {}    // module -> its qmldir scripts
 // a script imported by a script: a library is shared, another script gets an instance of its own in the same context
 function instantiate(ref, s){
     let imports = ref.imports().map(i => i && i.factory ? (i.library ? si(i, null) : instantiate(i, s)) : i)
-    return ref.factory(Qt.$at(ref.url), s, ...imports)
+    // `this` at the top level of a script is the global object: a UMD library (moment.js) sets its name there
+    return ref.factory.call(globalThis, Qt.$at(ref.url), s, ...imports)
 }
 
 // a free name of a script: the importing context, then the global object
