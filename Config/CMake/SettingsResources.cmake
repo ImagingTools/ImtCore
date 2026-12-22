@@ -4,7 +4,7 @@
 #     TARGET <target>
 #     SETTINGS_ACC <acc> SETTINGS_ELEMENT <element id>
 #     APPLICATION_ACC <acc> APPLICATION_ELEMENT <element id>
-#     [SETTINGS_INSTANCE_ELEMENT <element id>]
+#     [SETTINGS_INSTANCE_ELEMENT <element id or path of element ids>]
 #     [CONNECTIONS_ELEMENT <element id>] [PARTITURA_DIRS <dir>...]
 #     [SERVICE_VERSION <version>]
 #     [VIEW_QML <qml file>]

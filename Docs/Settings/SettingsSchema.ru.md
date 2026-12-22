@@ -430,6 +430,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 - Архив поставляется вместе с бинарником. Без него настройки схемы недоступны (раздел 13).
 - Свой архив нужен каждому серверу со схемой, в том числе тестовому (у Puma — PumaServerPgTest и
   PumaServerSlTest): сервер ищет только свой `<exe>.settingsResources.zip`.
+- Если путь к XML переопределён во вложенном композите, `SETTINGS_INSTANCE_ELEMENT` задаётся путём через `/`. У
+  Puma путь задаёт `PumaServerBase`, поэтому у всех серверов `SETTINGS_INSTANCE_ELEMENT PumaServerBase/PumaSettings`.
+  Иначе SettingsConfigurator.qml тестового сервера указывает на XML основного, и агент меняет соединения и
+  уровень трассировки там.
 
 ## 8. Пароли и хранилище секретов
 
@@ -504,6 +508,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 Работающий сервис подхватывает новый JSON сам. Запись JSON повторяется до 1 с: сервис может читать файл в момент
 замены, потому что конфигуратор только что изменил его папку.
 
+**Уровень трассировки** на вкладке сервиса агент меняет через `SettingsConfigurator.qml`. Если в схеме есть
+параметр `enum`, у которого `legacyPath` совпадает с путём уровня в XML (`tracingLevelPath`, у Puma
+`Log/TracingLevel`), агент читает и пишет уровень в JSON схемы: так же, как сам сервис через
+`ScriptedTracingConfiguration`. Уровень — `value` варианта. Для уровня без варианта берётся ближайший меньший
+вариант (4 → `details`), а если меньшего нет — наименьший; редактор сервиса затем показывает уровень, который
+записан. Неизменённый уровень файл не трогает. Если схему или файл настроек найти не удалось, агент пишет
+предупреждение и работает с XML, как раньше.
+
 В ACC агента для этого есть `ServiceSecretStore` и атрибут `ServiceSecretStoreFactory` у `ServiceController`
 (`Partitura/AgentinoAgentVoce.arp/Handlers.acc`). Для нового сервиса в Агентино ничего менять не нужно.
 
@@ -576,9 +588,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 - **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam` и
   `ScriptedTracingConfiguration`. Общего адаптера `enum` как `iprm::ISelectionParam` пока нет. Пароли код читает
   через хранилище секретов, остальное — через `IScriptedSettings`.
-- **Уровень трассировки в Агентино.** Уровень на странице сервиса агент меняет через SettingsConfigurator.qml в
-  старом XML. Для сервиса, у которого уровень в схеме, такая запись не действует: сервис берёт уровень из JSON, а
-  XML перезапишет копией. Менять уровень нужно на странице «Service Settings» (группа Log).
+- **Уровни трассировки.** В редакторе сервиса Агентино уровни от 0 до 4, а в схеме Puma — до 2. Уровень без
+  варианта агент заменяет ближайшим меньшим (раздел 10).
 - **Группа Log в GraphQL сервера.** Для `ITracingConfiguration` нет контроллера представления, поэтому раздела Log
   нет в `GetServerSettings` / `SetServerSettings` самого сервера (не было и раньше).
 - **Умолчание на приложение.** Одно умолчание схемы на все приложения; параметры с разными умолчаниями у

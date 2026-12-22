@@ -23,6 +23,11 @@
 #   APPLICATION_ACC / SETTINGS_INSTANCE_ELEMENT (optional)
 #       Instance of the settings composite in the application. If it sets the
 #       attribute the DefaultPath or LocationType is exported as, its value is used.
+#       An instance inside a composite of the application is given as a path of
+#       element ids separated by '/': the first in APPLICATION_ACC, each next one in
+#       the composite of the element before it (looked up in PARTITURA_DIRS), e.g.
+#       PumaServerBase/PumaSettings. The attribute exported by an instance is set by
+#       the instance around it, as in ACF: the outermost value wins.
 #
 #   SETTINGS_ACC / CONNECTIONS_ELEMENT (optional)
 #       Connections of the service (ImtServicePck ConnectionCollection), as the
@@ -354,25 +359,52 @@ _acc_get_attribute("${settingsElement}" "Object" rootParamsSetId unused)
 
 # Values the application sets on its instance of the settings composite
 if(DEFINED SETTINGS_INSTANCE_ELEMENT AND NOT SETTINGS_INSTANCE_ELEMENT STREQUAL "")
-	_acc_get_element("${applicationAcc}" "${SETTINGS_INSTANCE_ELEMENT}" instanceElement)
+	string(REPLACE "/" ";" instanceIds "${SETTINGS_INSTANCE_ELEMENT}")
 
-	if(NOT instanceElement STREQUAL "")
-		if(NOT settingsPathExportId STREQUAL "")
-			_acc_get_attribute("${instanceElement}" "${settingsPathExportId}" instancePath unused)
+	# The elements of the path, from the outermost one (an element text may contain ';': one variable each)
+	set(instanceAcc "${applicationAcc}")
+	set(instanceAccName "${APPLICATION_ACC}")
+	set(instanceCount 0)
+	foreach(instanceId IN LISTS instanceIds)
+		if(instanceCount GREATER 0)
+			_acc_get_element_type("${instanceAcc}" "${previousInstanceId}" packageId componentId)
+			_acc_load_component("${packageId}" "${componentId}" instanceAcc)
+			if(instanceAcc STREQUAL "")
+				message(FATAL_ERROR "GenerateSettingsConfiguratorQml: composite ${packageId}/${componentId} of '${previousInstanceId}' in SETTINGS_INSTANCE_ELEMENT '${SETTINGS_INSTANCE_ELEMENT}' is not found in '${PARTITURA_DIRS}'")
+			endif()
+			set(instanceAccName "${packageId}/${componentId}")
+		endif()
+
+		_acc_get_element("${instanceAcc}" "${instanceId}" instanceElement_${instanceCount})
+		if(instanceElement_${instanceCount} STREQUAL "")
+			message(FATAL_ERROR "GenerateSettingsConfiguratorQml: element '${instanceId}' of SETTINGS_INSTANCE_ELEMENT '${SETTINGS_INSTANCE_ELEMENT}' not found in ${instanceAccName}")
+		endif()
+
+		set(previousInstanceId "${instanceId}")
+		math(EXPR instanceCount "${instanceCount} + 1")
+	endforeach()
+
+	# From the innermost instance outwards: each sets the attribute the instance in it exports
+	set(pathExportId "${settingsPathExportId}")
+	set(locationExportId "${locationTypeExportId}")
+	math(EXPR lastInstanceIndex "${instanceCount} - 1")
+	foreach(instanceIndex RANGE ${lastInstanceIndex} 0 -1)
+		if(NOT pathExportId STREQUAL "")
+			_acc_get_attribute("${instanceElement_${instanceIndex}}" "${pathExportId}" instancePath pathExportId)
 			if(instancePath_IS_SET)
 				set(settingsPath "${instancePath}")
 				set(settingsPath_IS_SET TRUE)
 			endif()
 		endif()
 
-		if(NOT locationTypeExportId STREQUAL "")
-			_acc_get_attribute("${instanceElement}" "${locationTypeExportId}" instanceLocationType unused)
+		if(NOT locationExportId STREQUAL "")
+			_acc_get_attribute("${instanceElement_${instanceIndex}}" "${locationExportId}" instanceLocationType locationExportId)
 			if(instanceLocationType_IS_SET)
 				set(locationType "${instanceLocationType}")
 				set(locationType_IS_SET TRUE)
 			endif()
 		endif()
-	endif()
+	endforeach()
 endif()
 
 if(NOT settingsPath_IS_SET OR settingsPath STREQUAL "")
