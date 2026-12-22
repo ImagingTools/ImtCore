@@ -206,6 +206,7 @@ sdl::V1_0::imtauth::CGetTenantPayload CTenantManagerControllerComp::OnGetTenant(
 	tenantData.updatedAt = tenantInfoPtr->GetUpdatedAt();
 	tenantData.tenantPermissions.Emplace().FromList(tenantInfoPtr->GetTenantPermissions());
 	tenantData.parentTenantId = tenantInfoPtr->GetParentTenantId();
+	tenantData.creatorTenantId = tenantInfoPtr->GetCreatorTenantId();
 	tenantData.isSystemTenant = (tenantInfoPtr->GetTenantId() == imtauth::GetSystemTenantId());
 
 	const imtgql::IGqlContext* ctx = gqlRequest.GetRequestContext();
@@ -598,6 +599,7 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 					currentTenantPtr->GetCreatorId(),
 					currentTenantPtr->GetOwnerId(),
 					currentTenantPtr->GetParentTenantId(),
+					currentTenantPtr->GetCreatorTenantId(),
 					currentTenantPtr->GetTenantPermissions(),
 					newPermissions,
 					gqlContextPtr != nullptr ? gqlContextPtr->GetUserId() : QByteArray(),

@@ -73,6 +73,9 @@ type TenantData {
 	# The user activates and deactivates the organization: its owner, its creator or a system administrator
 	canSwitchOrganizationActive: Boolean
 	parentTenantPermissions: [ID]
+	# The organization that set this one up for its partner and chooses its permissions
+	creatorTenantId: ID
+	creatorTenantName: String
 	ownerName: String
 	creatorName: String
 }

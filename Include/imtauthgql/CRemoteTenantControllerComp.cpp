@@ -142,6 +142,9 @@ imtauth::ITenantInfoUniquePtr CRemoteTenantControllerComp::GetTenant(const QByte
 	if (tenantData.parentTenantId){
 		tenantInfoPtr->SetParentTenantId(*tenantData.parentTenantId);
 	}
+	if (tenantData.creatorTenantId){
+		tenantInfoPtr->SetCreatorTenantId(*tenantData.creatorTenantId);
+	}
 
 	return tenantInfoPtr;
 }

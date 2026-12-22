@@ -24,6 +24,7 @@ bool IsTenantPermissionScopeChangeAllowed(
 			const QByteArray& creatorId,
 			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
+			const QByteArray& creatorTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& userId,
@@ -33,7 +34,7 @@ bool IsTenantPermissionScopeChangeAllowed(
 		return true;
 	}
 
-	return IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, userId, isSuperuser);
+	return IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, creatorTenantId, userId, isSuperuser);
 }
 
 
@@ -83,6 +84,7 @@ bool CTenantDocumentValidatorComp::ValidateDocumentData(
 					storedTenantInfoPtr->GetCreatorId(),
 					storedTenantInfoPtr->GetOwnerId(),
 					storedTenantInfoPtr->GetParentTenantId(),
+					storedTenantInfoPtr->GetCreatorTenantId(),
 					storedPermissionList,
 					documentPermissions,
 					userId,

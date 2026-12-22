@@ -34,6 +34,10 @@ void CTenantDbDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	if (!EnsureColumns()){
+		SendErrorMessage(0, QStringLiteral("The columns of the organizations could not be added"), QStringLiteral("CTenantDbDelegateComp"));
+	}
+
 	if (!CreatePermissionsTableIfNeeded()){
 		qWarning() << "CTenantDbDelegateComp: TenantPermissions table auto-creation failed";
 	}
@@ -112,6 +116,9 @@ istd::IChangeableUniquePtr CTenantDbDelegateComp::CreateObjectFromRecord(
 	if (record.contains("ParentTenantId")){
 		tenantPtr->SetParentTenantId(imtdb::VariantToByteArray(record.value("ParentTenantId")));
 	}
+	if (record.contains("CreatorTenantId")){
+		tenantPtr->SetCreatorTenantId(imtdb::VariantToByteArray(record.value("CreatorTenantId")));
+	}
 
 	return tenantPtr;
 }
@@ -144,12 +151,13 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 	QString creatorId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetCreatorId()) : QString());
 	bool isActive = tenantPtr != nullptr ? tenantPtr->IsActive() : true;
 	QString parentTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetParentTenantId()) : QString());
+	QString creatorTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetCreatorTenantId()) : QString());
 	QString now = imtdb::UtcNow();
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"Name\", \"Description\", \"OwnerId\", \"CreatorId\", \"IsActive\", \"CreatedAt\", \"UpdatedAt\", "
-		"\"ParentTenantId\") "
-		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10');")
+		"\"ParentTenantId\", \"CreatorTenantId\") "
+		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10', '%11');")
 		.arg(
 					*m_tableNameAttrPtr,
 					id,
@@ -160,7 +168,8 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 					isActive ? "true" : "false",
 					now,
 					now,
-					parentTenantId).toUtf8();
+					parentTenantId,
+					creatorTenantId).toUtf8();
 
 	// Append permissions insert if tenant has permissions
 	if (tenantPtr != nullptr){
@@ -189,6 +198,7 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 	QString escapedId = imtdb::EscapeSql(QString::fromUtf8(objectId));
 	QString now = imtdb::UtcNow();
 
+	// The organization that set this one up is stored only with the new organization: no change of a document replaces it
 	return QString(
 		"UPDATE \"%1\" SET "
 		"\"Name\"='%2', "
@@ -553,6 +563,21 @@ bool CTenantDbDelegateComp::CreateAuxTableIfNeeded(bool autoCreate, const QStrin
 	}
 
 	return ExecuteTableScript(scriptPath, tableName);
+}
+
+
+bool CTenantDbDelegateComp::EnsureColumns()
+{
+	const QString tableName = QString::fromUtf8(*m_tableNameAttrPtr);
+	if (!m_databaseEngineCompPtr.IsValid() || !TableExists(tableName)){
+		return true;
+	}
+
+	return imtdb::AddColumnIfMissing(
+				*m_databaseEngineCompPtr,
+				QStringLiteral(R"("%1")").arg(tableName),
+				QStringLiteral("CreatorTenantId"),
+				QStringLiteral("TEXT"));
 }
 
 

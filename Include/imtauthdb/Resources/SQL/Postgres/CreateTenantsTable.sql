@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tenants"
     "IsActive"    BOOLEAN NOT NULL DEFAULT TRUE,
     "CreatedAt"   TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
     "UpdatedAt"   TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
-    "ParentTenantId" TEXT DEFAULT NULL
+    "ParentTenantId" TEXT DEFAULT NULL,
+    "CreatorTenantId" TEXT DEFAULT NULL
 );
 CREATE INDEX IF NOT EXISTS "IX_Tenants_Name" ON "${TableScheme}"."Tenants" ("Name");
 CREATE INDEX IF NOT EXISTS "IX_Tenants_OwnerId" ON "${TableScheme}"."Tenants" ("OwnerId");
