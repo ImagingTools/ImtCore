@@ -175,7 +175,8 @@ TestCase {
 		let page = createPage({"tenantId": "org", "apiClient": client, "canAnswerPartners": true,
 							   "shownPageIds": ["AddressBook"], "partnerRequestCount": 7})
 		tryVerify(function(){ return client.reads.length > 0 })
-		let read = client.reads[client.reads.length - 1]
+		compare(client.reads.length, 1, "Made with all its properties, the page reads once")
+		let read = client.reads[0]
 		compare(read.tenant, "org")
 		compare(read.request.count, 5, "The first rows only")
 		read.respond({entries: [
@@ -200,6 +201,17 @@ TestCase {
 		client.connectionRequestApproved("c-a")
 		compare(spy.count, 1, "The editor counts again")
 		compare(page.busyId, "")
+		compare(page.partnerRequests.length, 1, "The answered row goes at once")
+		compare(page.partnerRequests[0].requestId, "b")
+		compare(findChild(findChild(page, "OverviewPartnerRequests"), "OverviewRowTitle").text, "5 more organization(s) ask to join the address book",
+				"The answered request is not counted among the rest")
+
+		// A request that came meanwhile keeps the count of the badge: it is listed all the same
+		tryVerify(function(){ return client.reads.length === 2 }, 3000, "The rows are read again")
+		client.reads[1].respond({entries: [{id: "request:new", kind: "IncomingRequest", requestId: "new", partnerId: "pn", partnerName: "New"}],
+			totalCount: 1, incomingRequestCount: 1}, "")
+		tryVerify(function(){ return findChild(page, "OverviewPartnerRequest_new") !== null })
+		verify(!findChild(page, "OverviewPartnerRequests").visible)
 	}
 
 	// Without the right to answer a request only shows it
@@ -241,6 +253,10 @@ TestCase {
 		verify(!client.answers[0].isApproved)
 		client.answers[0].respond({}, "")
 		compare(spy.count, 1)
+		compare(page.userRequests.length, 0, "The answered row goes at once")
+		verify(!findChild(page, "OverviewUserRequests").visible, "The answered request is not offered again before the editor has counted")
+		compare(page.waitingCount, 0)
+		tryVerify(function(){ return client.reads.length === 2 }, 3000, "The rows are read again")
 	}
 
 	function test_aProposalOpensForTheReview(){

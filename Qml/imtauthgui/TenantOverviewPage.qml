@@ -50,8 +50,15 @@ ViewBase {
 	property int __userReading: 0
 	property int __proposalReading: 0
 
-	readonly property int waitingCount: Math.max(0, overviewPage.partnerRequestCount) + Math.max(0, overviewPage.userRequestCount)
-		+ Math.max(0, overviewPage.proposalCount)
+	// How many of each kind wait, read together with the rows; -1 before that, the count of the badge is shown then
+	property int __partnerTotal: -1
+	property int __userTotal: -1
+	property int __proposalTotal: -1
+	readonly property int partnerWaiting: overviewPage.waitingOf(overviewPage.__partnerTotal, overviewPage.partnerRequestCount)
+	readonly property int userWaiting: overviewPage.waitingOf(overviewPage.__userTotal, overviewPage.userRequestCount)
+	readonly property int proposalWaiting: overviewPage.waitingOf(overviewPage.__proposalTotal, overviewPage.proposalCount)
+
+	readonly property int waitingCount: overviewPage.partnerWaiting + overviewPage.userWaiting + overviewPage.proposalWaiting
 	readonly property bool isLoading: (overviewPage.__shows("AddressBook") && overviewPage.partnerRequestCount === -1)
 		|| (overviewPage.__shows("UserConnections") && overviewPage.userRequestCount === -1)
 		|| (overviewPage.__shows("ContractProposals") && overviewPage.proposalCount === -1)
@@ -82,6 +89,10 @@ ViewBase {
 		return qsTr("Nothing waits for the answer of the organization.")
 	}
 
+	function waitingOf(total, badgeCount) {
+		return total >= 0 ? total : Math.max(0, badgeCount)
+	}
+
 	// The rows of a kind that are not listed, as one row leading to their section
 	function moreCount(count, rows) {
 		return Math.max(0, count - rows.length)
@@ -91,6 +102,7 @@ ViewBase {
 		var number = ++overviewPage.__partnerReading
 		if (!overviewPage.apiClient || overviewPage.tenantId === "" || overviewPage.partnerRequestCount <= 0 || !overviewPage.__shows("AddressBook")) {
 			overviewPage.partnerRequests = []
+			overviewPage.__partnerTotal = -1
 			return
 		}
 		overviewPage.apiClient.fetchAddressBookPage(overviewPage.tenantId, {"text": "", "partnerIds": [], "offset": 0, "count": overviewPage.maxRows},
@@ -104,6 +116,7 @@ ViewBase {
 						rows.push(entries[i])
 				}
 				overviewPage.partnerRequests = rows
+				overviewPage.__partnerTotal = data ? data.incomingRequestCount : -1
 			})
 	}
 
@@ -111,12 +124,15 @@ ViewBase {
 		var number = ++overviewPage.__userReading
 		if (!overviewPage.connectionsApiClient || overviewPage.tenantId === "" || overviewPage.userRequestCount <= 0 || !overviewPage.__shows("UserConnections")) {
 			overviewPage.userRequests = []
+			overviewPage.__userTotal = -1
 			return
 		}
 		overviewPage.connectionsApiClient.fetchUserConnectionRequests(overviewPage.tenantId, {"toAnswerOnly": true, "offset": 0, "count": overviewPage.maxRows},
 			function(data, errorText) {
-				if (number === overviewPage.__userReading)
-					overviewPage.userRequests = data && data.requests ? data.requests : []
+				if (number !== overviewPage.__userReading)
+					return
+				overviewPage.userRequests = data && data.requests ? data.requests : []
+				overviewPage.__userTotal = data ? data.totalCount : -1
 			})
 	}
 
@@ -124,12 +140,15 @@ ViewBase {
 		var number = ++overviewPage.__proposalReading
 		if (!overviewPage.proposalsApiClient || overviewPage.tenantId === "" || overviewPage.proposalCount <= 0 || !overviewPage.__shows("ContractProposals")) {
 			overviewPage.proposals = []
+			overviewPage.__proposalTotal = -1
 			return
 		}
 		overviewPage.proposalsApiClient.fetchOrganizationProposals(overviewPage.tenantId, {"pendingOnly": true, "offset": 0, "count": overviewPage.maxRows},
 			function(data, errorText) {
-				if (number === overviewPage.__proposalReading)
-					overviewPage.proposals = data && data.proposals ? data.proposals : []
+				if (number !== overviewPage.__proposalReading)
+					return
+				overviewPage.proposals = data && data.proposals ? data.proposals : []
+				overviewPage.__proposalTotal = data ? data.totalCount : -1
 			})
 	}
 
@@ -153,6 +172,11 @@ ViewBase {
 		overviewPage.readProposals()
 	}
 
+	// The rows without the answered one: it goes at once, and the rows are read again, as a new request may keep the count
+	function __rowsWithout(rows, idName, id) {
+		return rows.filter(function(row) { return row[idName] !== id })
+	}
+
 	function answerPartner(requestId, accept) {
 		if (!overviewPage.apiClient || overviewPage.busyId !== "" || !overviewPage.canAnswerPartners)
 			return
@@ -173,6 +197,9 @@ ViewBase {
 				PopupManager.addErrorMessage(errorText && errorText !== "" ? errorText : qsTr("The answer was not sent"), true)
 				return
 			}
+			overviewPage.userRequests = overviewPage.__rowsWithout(overviewPage.userRequests, "id", requestId)
+			overviewPage.__userTotal = Math.max(-1, overviewPage.__userTotal - 1)
+			Qt.callLater(overviewPage.readUserRequests)
 			overviewPage.answered()
 		})
 	}
@@ -190,6 +217,9 @@ ViewBase {
 	function __partnerAnswered() {
 		if (overviewPage.busyId === "")
 			return
+		overviewPage.partnerRequests = overviewPage.__rowsWithout(overviewPage.partnerRequests, "requestId", overviewPage.busyId)
+		overviewPage.__partnerTotal = Math.max(-1, overviewPage.__partnerTotal - 1)
+		Qt.callLater(overviewPage.readPartnerRequests)
 		overviewPage.busyId = ""
 		overviewPage.answered()
 	}
@@ -285,13 +315,13 @@ ViewBase {
 
 						objectName: "OverviewPartnerRequests"
 						width: parent.width
-						visible: overviewPage.moreCount(overviewPage.partnerRequestCount, overviewPage.partnerRequests) > 0
+						visible: overviewPage.moreCount(overviewPage.partnerWaiting, overviewPage.partnerRequests) > 0
 						kind: qsTr("Partner")
 						badgeColor: Style.attentionSubtleColor
 						badgeTextColor: Style.attentionColor
 						title: overviewPage.partnerRequests.length > 0
-							   ? qsTr("%n more organization(s) ask to join the address book", "", overviewPage.moreCount(overviewPage.partnerRequestCount, overviewPage.partnerRequests))
-							   : qsTr("%n organization(s) ask to join the address book", "", overviewPage.partnerRequestCount)
+							   ? qsTr("%n more organization(s) ask to join the address book", "", overviewPage.moreCount(overviewPage.partnerWaiting, overviewPage.partnerRequests))
+							   : qsTr("%n organization(s) ask to join the address book", "", overviewPage.partnerWaiting)
 						onOpenClicked: overviewPage.openPageRequested("AddressBook")
 					}
 
@@ -320,13 +350,13 @@ ViewBase {
 
 						objectName: "OverviewUserRequests"
 						width: parent.width
-						visible: overviewPage.moreCount(overviewPage.userRequestCount, overviewPage.userRequests) > 0
+						visible: overviewPage.moreCount(overviewPage.userWaiting, overviewPage.userRequests) > 0
 						kind: qsTr("User")
 						badgeColor: Style.attentionSubtleColor
 						badgeTextColor: Style.attentionColor
 						title: overviewPage.userRequests.length > 0
-							   ? qsTr("%n more user(s) ask to connect", "", overviewPage.moreCount(overviewPage.userRequestCount, overviewPage.userRequests))
-							   : qsTr("%n user(s) ask to connect", "", overviewPage.userRequestCount)
+							   ? qsTr("%n more user(s) ask to connect", "", overviewPage.moreCount(overviewPage.userWaiting, overviewPage.userRequests))
+							   : qsTr("%n user(s) ask to connect", "", overviewPage.userWaiting)
 						onOpenClicked: overviewPage.openPageRequested("UserConnections")
 					}
 
@@ -351,13 +381,13 @@ ViewBase {
 
 						objectName: "OverviewProposals"
 						width: parent.width
-						visible: overviewPage.moreCount(overviewPage.proposalCount, overviewPage.proposals) > 0
+						visible: overviewPage.moreCount(overviewPage.proposalWaiting, overviewPage.proposals) > 0
 						kind: qsTr("Proposal")
 						badgeColor: Style.doneSubtleColor
 						badgeTextColor: Style.doneColor
 						title: overviewPage.proposals.length > 0
-							   ? qsTr("%n more proposal(s) of users wait for the review", "", overviewPage.moreCount(overviewPage.proposalCount, overviewPage.proposals))
-							   : qsTr("%n proposal(s) of users wait for the review", "", overviewPage.proposalCount)
+							   ? qsTr("%n more proposal(s) of users wait for the review", "", overviewPage.moreCount(overviewPage.proposalWaiting, overviewPage.proposals))
+							   : qsTr("%n proposal(s) of users wait for the review", "", overviewPage.proposalWaiting)
 						onOpenClicked: overviewPage.openPageRequested("ContractProposals")
 					}
 
