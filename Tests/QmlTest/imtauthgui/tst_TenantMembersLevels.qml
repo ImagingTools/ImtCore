@@ -10,6 +10,14 @@ TestCase {
 	name: "TenantMembersLevels"
 	when: windowShown
 
+	// Opened dialogs get their items: the tests read and answer them
+	Component {
+		id: testDialogViewComp
+
+		DialogTestView {
+		}
+	}
+
 	// A failed test must not leave its confirmation to the next one
 	function cleanup(){
 		while (ModalDialogManager.count > 0){
@@ -243,10 +251,12 @@ TestCase {
 
 	// Making an administrator says what the member gets and changes nothing before the yes
 	function test_makeAdministratorAsksFirst(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
 		let context = createPage({})
 
 		context.page.confirmMakeAdministrator("plain", "Plain")
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		let dialog = ModalDialogManager.topItem
 		verify(dialog.message.indexOf("\"Plain\" gets the 2 permission(s)") === 0, dialog.message)
 		dialog.finished(Enums.no)
@@ -255,6 +265,7 @@ TestCase {
 		ModalDialogManager.closeDialog()
 		context.page.confirmMakeAdministrator("plain", "Plain")
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		ModalDialogManager.topItem.finished(Enums.yes)
 		compare(context.apiClient.sent.length, 1)
 		compare(context.apiClient.sent[0].userId, "plain")
@@ -263,10 +274,12 @@ TestCase {
 
 	// Making a member says how many permissions of the organization it loses
 	function test_makeMemberAsksFirst(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
 		let context = createPage({})
 
 		context.page.confirmMakeMember("special", "Special")
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		let dialog = ModalDialogManager.topItem
 		verify(dialog.message.indexOf("\"Special\" loses the 1 permission(s)") === 0, dialog.message)
 		dialog.finished(Enums.yes)
@@ -277,6 +290,7 @@ TestCase {
 
 	// Without the set of the server there is no administrator to make, and nothing is asked
 	function test_noConfirmationWithoutTheSetOfTheServer(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
 		let context = createPage({})
 		context.apiClient.administratorOrganizationPermissions = []
 

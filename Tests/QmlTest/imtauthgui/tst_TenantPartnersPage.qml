@@ -11,6 +11,14 @@ TestCase {
 	name: "TenantPartnersPage"
 	when: windowShown
 
+	// Opened dialogs get their items: the tests read and answer them
+	Component {
+		id: testDialogViewComp
+
+		DialogTestView {
+		}
+	}
+
 	// Keeps every read of the address book to be answered later, and every command
 	Component {
 		id: clientComp
@@ -271,6 +279,7 @@ TestCase {
 
 	// A row opens the card of the partner in place of the list; the card says how the organization is connected with it
 	function test_aRowOpensTheCardOfThePartner() {
+		createTemporaryObject(testDialogViewComp, testCase.parent)
 		const ctx = build()
 		answerFirstRead(ctx)
 		ctx.page.openItem("connection:c1")
@@ -296,6 +305,7 @@ TestCase {
 		verify(remove.visible)
 		remove.clicked()
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		ModalDialogManager.topItem.finished(Enums.yes)
 		ModalDialogManager.closeDialog()
 		compare(ctx.client.commands[ctx.client.commands.length - 1], "remove c1 org")

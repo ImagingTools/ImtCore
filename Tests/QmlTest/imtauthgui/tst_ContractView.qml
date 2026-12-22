@@ -13,6 +13,14 @@ TestCase {
 	name: "ContractView"
 	when: windowShown
 
+	// Opened dialogs get their items: the tests read and answer them
+	Component {
+		id: testDialogViewComp
+
+		DialogTestView {
+		}
+	}
+
 	property var attachmentSaves: []
 	property var attachmentClosures: []
 
@@ -1682,6 +1690,7 @@ TestCase {
 	}
 
 	function test_commandsThatActOnThePartiesAskFirst(data){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
 		let client = createTemporaryObject(contractsClientComp, testCase)
 		let view = createView(client, "c1")
 		tryCompare(client, "contractReads", 1)
@@ -1695,6 +1704,7 @@ TestCase {
 
 		view[data.call]()
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		let dialog = ModalDialogManager.topItem
 		verify(dialog.message.indexOf(data.text) >= 0, dialog.message)
 		dialog.finished(Enums.no)
@@ -1703,6 +1713,7 @@ TestCase {
 
 		view[data.call]()
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		ModalDialogManager.topItem.finished(Enums.yes)
 		compare(client.lastCommand, data.command)
 		ModalDialogManager.closeDialog()
@@ -1710,6 +1721,7 @@ TestCase {
 
 	// The roles of the system come back only after the yes: the reset is saved at once
 	function test_theRolesOfTheSystemComeBackAfterTheYes(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
 		let client = createTemporaryObject(typesClientComp, testCase)
 		let system = {"typeId": "Supply", "name": "Supply", "isSystem": true, "ownerTenantId": "", "linkScheme": "Mesh",
 					  "roleSlots": [{"roleId": "Supplier", "minCount": 1, "maxCount": 1}], "hasOwnRoles": true}
@@ -1717,12 +1729,14 @@ TestCase {
 
 		view.confirmResetRoles()
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		ModalDialogManager.topItem.finished(Enums.no)
 		compare(client.savedTypes.length, 0, "Not confirmed, nothing saved")
 		ModalDialogManager.closeDialog()
 
 		view.confirmResetRoles()
 		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
 		ModalDialogManager.topItem.finished(Enums.yes)
 		compare(client.savedTypes.length, 1)
 		verify(client.savedTypes[0].resetRoles === true)
