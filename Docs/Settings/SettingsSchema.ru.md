@@ -1,7 +1,8 @@
 # Настройки по схеме (imtsettings): инструкция для разработчиков
 
 Статус: **прототип**. Ветка `feature/settings-schema-prototype` в ImtCore, Puma и Агентино.
-Пример подключения — Puma: группы Sessions и Security/PasswordPolicy и пароль БД.
+Пример подключения — Puma: группы Ldap, Sessions, Security (SignIn, PasswordPolicy, RequestLimit, флаг
+SecurityAudit) и пароль БД.
 
 Документ для разработчиков приложений на ImtCore (серверов и их конфигураторов), которые хотят описать
 часть настроек схемой, а не ParamSet в ACC, и для разработчиков Агентино.
@@ -48,8 +49,9 @@
    settings/schema.json        — описание параметров (пишет разработчик)
    settings/SettingsModel.js   — чтение, запись, проверка (из ImtCore)
           │
-          ├── приложение и конфигуратор: ScriptedSettings ──► адаптеры в ACC (ScriptedNumericParam)
-          │                                                     └─► код приложения (imeas::INumericValue)
+          ├── приложение и конфигуратор: ScriptedSettings ──► адаптеры в ACC (ScriptedNumericParam,
+          │                                                     ScriptedEnableableParam, ScriptedTextParam)
+          │                                                     └─► код приложения (INumericValue, IEnableableParam, ITextParam)
           └── агент Агентино: CServiceControllerComp (GetServiceConfigurator / Save)
 
  <папка данных>/<file из схемы>          — значения, JSON (мастер)
@@ -68,8 +70,9 @@
 
 1. Написать схему: `Partitura/<Пакет>.arp/<Приложение>Settings.schema.json` (раздел 4).
 2. В ACC настроек добавить элемент `ImtSettingsPck/ScriptedSettings` и экспортировать его (раздел 6).
-3. Параметры, которые нужны коду через ACC, заменить адаптерами `ImtSettingsPck/ScriptedNumericParam` с `Path`
-   из схемы. Пределы и значения по умолчанию в ACC больше не нужны — они в схеме.
+3. Параметры, которые нужны коду через ACC, заменить адаптерами `ImtSettingsPck/ScriptedNumericParam`,
+   `ScriptedEnableableParam` или `ScriptedTextParam` с `Path` из схемы. Пределы в ACC больше не нужны — они в
+   схеме; умолчание в ACC остаётся только на случай недоступной схемы.
 4. В CMake сервера добавить `SETTINGS_SCHEMA` в `imt_add_settings_resources(...)` и `ImtCore::imtsettings` во
    все цели, ACC которых включает ACC настроек: сервер, его тестовые варианты, конфигуратор, плагины (раздел 7).
 5. Для переноса старых значений указать `legacyFile` и `legacyPath` (раздел 9).
@@ -193,12 +196,18 @@
 | Атрибут | Значение |
 |---|---|
 | `DataLocation` | Папка, от которой отсчитываются пути схемы (`ifile::IFileNameParam`), обычно `CompanyDataLocation` |
-| `ArchivePath` | Необязательно. Архив абсолютно или относительно папки exe. По умолчанию — свой `<exe>.settingsResources.zip`, иначе первый архив со схемой в папке exe: так конфигуратор находит архив своего сервера |
+| `ArchivePath` | Необязательно. Архив абсолютно или относительно папки exe. По умолчанию — свой `<exe>.settingsResources.zip` |
+| `FindArchiveInFolder` | Без своего архива взять первый архив со схемой в папке exe (по умолчанию `false`). Включают только у конфигуратора: так он находит архив своего сервера. Сервер с этим флагом взял бы архив другого сервера папки, например тестовый сервер — архив рабочего, и работал бы с его файлом |
+| `LegacyFilePath` | Необязательно. XML старой сериализации приложения относительно `DataLocation` вместо `legacyFile` схемы. Тогда файл значений — файл того же имени с расширением `.json` в той же папке. У Puma сюда приходит тот же экспорт `SettingsFilePath`, что у `FileAutoPersistence`, поэтому у каждого сервера свой JSON рядом со своим XML |
 | `AutoReload` | Перечитывать файл, если его изменил другой процесс (по умолчанию `true`) |
 | `Log` | Лог для сообщений раздела 13 |
 
 Загрузка отложена до первого обращения: компоненты создаются раньше QCoreApplication, а QJSEngine без него не
 работает. Поэтому JSON создаётся, когда приложение впервые читает параметр схемы, а не в момент запуска.
+
+У основного сервера `LegacyFilePath` должен совпадать с `legacyFile` схемы: Агентино ищет файл значений по
+`file` схемы (раздел 10). Другой путь нужен тестовым и прочим серверам с той же схемой: у Puma
+PumaServerPgTest и PumaServerSlTest пишут `PumaServerPgTestSettings.json` и `PumaServerSlTestSettings.json`.
 
 Пример из `PumaSettings.acc`:
 
@@ -212,6 +221,12 @@
             <AttributeInfo Id="DataLocation" Type="Reference" ExportId="">
                 <Data IsEnabled="true" Value="CompanyDataLocation"/>
             </AttributeInfo>
+            <AttributeInfo Id="FindArchiveInFolder" Type="Boolean" ExportId="FindSettingsResourcesInFolder">
+                <Data IsEnabled="true" Value="false"/>
+            </AttributeInfo>
+            <AttributeInfo Id="LegacyFilePath" Type="String" ExportId="SettingsFilePath">
+                <Data IsEnabled="true" Value="Puma/Puma Server/PumaServerSettings.xml"/>
+            </AttributeInfo>
             <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                 <Data IsEnabled="false"/>
             </AttributeInfo>
@@ -221,6 +236,9 @@
 ...
 <Component ExportedId="ScriptedSettings" ComponentId="ScriptedSettings"/>
 ```
+
+Конфигуратор включает поиск архива у своего экземпляра настроек (`PumaServerConfigurator.acc`, элемент
+`PumaSettings`): `FindSettingsResourcesInFolder` = `true`.
 
 ### 6.2. ScriptedNumericParam
 
@@ -272,10 +290,34 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 В схеме этому соответствуют вложенные группы `Security` → `PasswordPolicy`. Конфигуратор и Агентино
 объединяют их с остальными подгруппами `Security` (SignIn, RequestLimit, SecurityAudit), которые остаются в ACC.
 
-### 6.3. Параметры без адаптера
+### 6.3. ScriptedEnableableParam и ScriptedTextParam
 
-Сейчас адаптер есть только для чисел. Параметры `boolean` и `text` можно описать в схеме: Агентино покажет и
-сохранит их без конфигуратора. Код приложения читает их напрямую:
+Параметр `boolean` как `iprm::IEnableableParam` и параметр `text` как `iprm::ITextParam`: замена
+`EnableableParam` / `ThreadSafeEnableableParam` и `TextParam` / `ThreadSafeTextParam`. Контроллеры
+представления конфигуратора показывают их как раньше (EnableableParam, TextParam).
+
+| Атрибут | Значение |
+|---|---|
+| `Settings` | Ссылка на `ScriptedSettings` |
+| `Path` | Путь параметра в схеме, например `Ldap/LdapEnabled` |
+| `DefaultEnabled` / `DefaultText` | Значение, если настройки недоступны (например, нет архива) |
+
+- Имена атрибутов умолчания те же, что у прежних компонентов. При замене атрибут переносят вместе с его
+  экспортом (у Puma — `DefaultRequestRateLimitEnabled`, `DefaultMfaRequiredForAdministrators`).
+- `SetEnabled` / `SetText` пишут значение через `ScriptedSettings`, неизменённое значение файл не трогает.
+- Потокобезопасны: значение читается из `ScriptedSettings` под его блокировкой, отдельный ThreadSafe-вариант не
+  нужен.
+- В XML старой сериализации пишут копию значения в тег `IsEnabled` / `Text`, как `iprm::CEnableableParam` и
+  `iprm::CTextParam`; при чтении тег игнорируют.
+
+Умолчание у параметра схемы одно на все приложения со схемой. Если приложение задаёт своё умолчание через
+экспорт атрибута (у Puma тестовые серверы ставят `ServerTokensEnabled` = `true`), такой параметр пока
+оставляют в ACC: схема этого различия не выражает.
+
+### 6.4. Параметры без адаптера
+
+Адаптеры есть для `integer`, `boolean` и `text`. Параметр без адаптера (например, нужен только Агентино) код
+приложения читает напрямую:
 
 ```cpp
 // Backup/Enabled — условный параметр типа boolean в схеме
@@ -291,7 +333,7 @@ if (!m_settingsCompPtr->SetValue("Backup/Enabled", true, &errorMessage)){
 const QJsonObject info = m_settingsCompPtr->GetParameterInfo("Sessions/SessionLifetime");	// name, min, max, default...
 ```
 
-Если параметр должен быть виден и в GUI самого конфигуратора, нужен адаптер с контроллером представления.
+Такой параметр не виден в GUI самого конфигуратора: для этого нужен адаптер.
 
 ## 7. CMake
 
@@ -320,6 +362,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
   ARXC для `ImtSettingsPck`, не слинкуется. У Puma это PumaServerPg, PumaServerSl, их тестовые варианты,
   PumaServerConfigurator и PumaSettingsPlugin.
 - Архив поставляется вместе с бинарником. Без него настройки схемы недоступны (раздел 13).
+- Свой архив нужен каждому серверу со схемой, в том числе тестовому (у Puma — PumaServerPgTest и
+  PumaServerSlTest): сервер ищет только свой `<exe>.settingsResources.zip`.
 
 ## 8. Пароли и хранилище секретов
 
@@ -352,9 +396,10 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 `integer` и `text` и из `IsEnabled` для `boolean`. Недопустимое значение заменяется умолчанием с предупреждением.
 Пароли не переносятся: они и раньше были в хранилище секретов.
 
-**Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптер `ScriptedNumericParam` пишет
-туда копию текущего значения в тег `Text` — в том же формате, что прежний `TextStoredNumericParam`. Поэтому старая
-версия приложения, запущенная на тех же файлах, видит актуальные значения.
+**Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптеры пишут туда копию текущего
+значения в формате прежних компонентов: `ScriptedNumericParam` — в тег `Text`, как `TextStoredNumericParam`;
+`ScriptedEnableableParam` — в `IsEnabled`; `ScriptedTextParam` — в `Text`. Поэтому старая версия приложения,
+запущенная на тех же файлах, видит актуальные значения.
 
 Копия обновляется, когда XML сохраняют приложение или конфигуратор. Если значения меняет только агент при
 остановленном сервисе, копия отстаёт до следующего запуска сервиса.
@@ -450,15 +495,18 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 - **Типы.** Только `integer`, `boolean`, `text`, `password` и `group`. Нет дробных чисел, списков вариантов,
   путей к файлам и соединений: соединения остаются в SettingsConfigurator.qml.
-- **Адаптеры.** Есть только `ScriptedNumericParam`. Остальные типы код читает через `IScriptedSettings`.
+- **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam` и `ScriptedTextParam`. Пароли код читает
+  через хранилище секретов, остальное — через `IScriptedSettings`.
+- **Умолчание на приложение.** Одно умолчание схемы на все приложения; параметры с разными умолчаниями у
+  разных приложений остаются в ACC (раздел 6.3).
 - **Проверка схемы.** При загрузке проверяются только корректность JSON и `schemaVersion`. Неизвестный тип или
   ошибка в узле обнаружится при первом построении GUI, а не при сборке.
 - **Дублирование.** Путь и умолчание записаны и в схеме, и в адаптере (`DefaultValue`). Имена и описания — и в
   схеме, и в композите ACC.
 - **Без архива.** Параметры схемы недоступны: адаптеры отдают `DefaultValue`, а конфигуратор не показывает их
   группу. Архив обязателен при развёртывании.
-- **Выбор архива конфигуратором.** Если в папке несколько архивов со схемой (у Puma — PumaServerPg и
-  PumaServerSl), конфигуратор берёт первый по имени. Задайте `ArchivePath`, если схемы различаются.
+- **Выбор архива конфигуратором.** Если в папке несколько архивов со схемой (у Puma — PumaServerPg,
+  PumaServerPgTest, PumaServerSl и PumaServerSlTest), конфигуратор берёт первый по имени. Задайте `ArchivePath`, если схемы различаются.
 - **Плагины в агенте.** Плагин настроек, загруженный внутри агента (PumaSettingsPlugin), архив сервиса не находит.
 - **Создание JSON.** Файл появляется при первом обращении к настройкам, а не при запуске приложения.
 - **Аудит.** Изменения значений из JSON (запись агентом, правка файла) не попадают в аудит изменений настроек

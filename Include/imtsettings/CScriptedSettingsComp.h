@@ -30,6 +30,10 @@ namespace imtsettings
 	same code that its configurator and Agentino run. Without a settings file the values are taken once from the
 	legacy settings file of the ACF serialization and the settings file is written.
 
+	The files are those of the schema (file, legacyFile). An application whose ACF settings file differs from the
+	schema (e.g. a test server next to the production server) gives it as LegacyFilePath: its settings file is then
+	the file of the same name with the extension .json in the same folder.
+
 	The parameters are given to other components by adapters with the usual interfaces of ACF, e.g.
 	CScriptedNumericParamComp. The paths of the schema are relative to DataLocation (e.g. the company data folder).
 	\ingroup Settings
@@ -45,7 +49,9 @@ public:
 		I_REGISTER_INTERFACE(istd::IChangeable);
 		I_REGISTER_INTERFACE(IScriptedSettings);
 		I_ASSIGN(m_dataLocationCompPtr, "DataLocation", "Folder the paths of the schema are relative to, e.g. the company data folder", true, "DataLocation");
-		I_ASSIGN(m_archivePathAttrPtr, "ArchivePath", "Settings resources, absolute or relative to the folder of the executable. Default: <executable name>.settingsResources.zip, else the first settings resources with a schema in that folder (e.g. for a configurator)", false, "");
+		I_ASSIGN(m_archivePathAttrPtr, "ArchivePath", "Settings resources, absolute or relative to the folder of the executable. Default: <executable name>.settingsResources.zip (see FindArchiveInFolder)", false, "");
+		I_ASSIGN(m_findArchiveInFolderAttrPtr, "FindArchiveInFolder", "Without settings resources of the executable, use the first settings resources with a schema in its folder: for a configurator of an application. Off for the application itself, which would else take those of another application of the folder", true, false);
+		I_ASSIGN(m_legacyFilePathAttrPtr, "LegacyFilePath", "ACF settings file of the application, relative to DataLocation, instead of the legacyFile of the schema; the settings file is then the file of the same name with the extension .json. Empty: the files of the schema", false, "");
 		I_ASSIGN(m_autoReloadAttrPtr, "AutoReload", "Read the settings file again when another program changes it", true, true);
 	I_END_COMPONENT;
 
@@ -86,6 +92,8 @@ private:
 private:
 	I_REF(ifile::IFileNameParam, m_dataLocationCompPtr);
 	I_ATTR(QString, m_archivePathAttrPtr);
+	I_ATTR(bool, m_findArchiveInFolderAttrPtr);
+	I_ATTR(QString, m_legacyFilePathAttrPtr);
 	I_ATTR(bool, m_autoReloadAttrPtr);
 
 	/// Recursive: the observers notified in the changing thread read the values

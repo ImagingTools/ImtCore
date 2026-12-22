@@ -5,16 +5,12 @@
 // Qt includes
 #include <QtCore/QMutex>
 
-// ACF includes
-#include <icomp/CComponentBase.h>
-#include <imod/CSingleModelObserverBase.h>
-
 // ACF-Solutions includes
 #include <imeas/CGeneralNumericConstraints.h>
 #include <imeas/INumericValue.h>
 
 // ImtCore includes
-#include <imtsettings/IScriptedSettings.h>
+#include <imtsettings/CScriptedParamCompBase.h>
 
 
 namespace imtsettings
@@ -32,19 +28,16 @@ namespace imtsettings
 	\ingroup Settings
 */
 class CScriptedNumericParamComp:
-			public icomp::CComponentBase,
-			virtual public imeas::INumericValue,
-			protected imod::CSingleModelObserverBase
+			public CScriptedParamCompBase,
+			virtual public imeas::INumericValue
 {
 public:
-	typedef icomp::CComponentBase BaseClass;
+	typedef CScriptedParamCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CScriptedNumericParamComp);
 		I_REGISTER_INTERFACE(imeas::INumericValue);
 		I_REGISTER_INTERFACE(iser::ISerializable);
 		I_REGISTER_INTERFACE(istd::IChangeable);
-		I_ASSIGN(m_settingsCompPtr, "Settings", "Settings described by a schema", true, "Settings");
-		I_ASSIGN(m_pathAttrPtr, "Path", "Path of the parameter in the schema, e.g. Sessions/SessionLifetime", true, "");
 		I_ASSIGN(m_defaultValueAttrPtr, "DefaultValue", "Value when the settings are not available", true, 0.0);
 	I_END_COMPONENT;
 
@@ -61,14 +54,6 @@ public:
 	// reimplemented (istd::IChangeable)
 	virtual bool CopyFrom(const istd::IChangeable& object, CompatibilityMode mode = CM_WITHOUT_REFS) override;
 
-protected:
-	// reimplemented (imod::CSingleModelObserverBase)
-	virtual void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override;
-
-	// reimplemented (icomp::CComponentBase)
-	virtual void OnComponentCreated() override;
-	virtual void OnComponentDestroyed() override;
-
 private:
 	double GetValue() const;
 
@@ -79,8 +64,6 @@ private:
 	void EnsureConstraints() const;
 
 private:
-	I_REF(IScriptedSettings, m_settingsCompPtr);
-	I_ATTR(QByteArray, m_pathAttrPtr);
 	I_ATTR(double, m_defaultValueAttrPtr);
 
 	/// Limits of the schema, read once: the schema is part of the application

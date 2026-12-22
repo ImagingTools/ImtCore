@@ -8,10 +8,8 @@
 // ACF includes
 #include <imath/CFixedPointManip.h>
 #include <imath/CGeneralUnitInfo.h>
-#include <imod/IModel.h>
 #include <iser/CArchiveTag.h>
 #include <iser/IArchive.h>
-#include <istd/CChangeNotifier.h>
 
 
 namespace imtsettings
@@ -70,12 +68,11 @@ imath::CVarVector CScriptedNumericParamComp::GetValues() const
 
 bool CScriptedNumericParamComp::SetValues(const imath::CVarVector& values)
 {
-	if (values.GetElementsCount() != 1 || !m_settingsCompPtr.IsValid()){
+	if (values.GetElementsCount() != 1){
 		return false;
 	}
 
-	// The settings notify the change, this object passes it on (OnUpdate)
-	return m_settingsCompPtr->SetValue(*m_pathAttrPtr, QJsonValue(values[0]));
+	return SetSettingsValue(QJsonValue(values[0]));
 }
 
 
@@ -111,51 +108,13 @@ bool CScriptedNumericParamComp::CopyFrom(const istd::IChangeable& object, Compat
 }
 
 
-// protected methods
-
-// reimplemented (imod::CSingleModelObserverBase)
-
-void CScriptedNumericParamComp::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/)
-{
-	istd::CChangeNotifier notifier(this);
-	Q_UNUSED(notifier);
-}
-
-
-// reimplemented (icomp::CComponentBase)
-
-void CScriptedNumericParamComp::OnComponentCreated()
-{
-	BaseClass::OnComponentCreated();
-
-	if (!m_settingsCompPtr.IsValid()){
-		return;
-	}
-
-	imod::IModel* settingsModelPtr = dynamic_cast<imod::IModel*>(m_settingsCompPtr.GetPtr());
-	if (settingsModelPtr != nullptr){
-		settingsModelPtr->AttachObserver(this);
-	}
-}
-
-
-void CScriptedNumericParamComp::OnComponentDestroyed()
-{
-	EnsureModelDetached();
-
-	BaseClass::OnComponentDestroyed();
-}
-
-
 // private methods
 
 double CScriptedNumericParamComp::GetValue() const
 {
-	if (m_settingsCompPtr.IsValid()){
-		const QJsonValue value = m_settingsCompPtr->GetValue(*m_pathAttrPtr);
-		if (value.isDouble()){
-			return value.toDouble();
-		}
+	const QJsonValue value = GetSettingsValue();
+	if (value.isDouble()){
+		return value.toDouble();
 	}
 
 	return *m_defaultValueAttrPtr;
@@ -166,12 +125,12 @@ void CScriptedNumericParamComp::EnsureConstraints() const
 {
 	QMutexLocker locker(&m_constraintsMutex);
 
-	if (m_hasConstraints || !m_settingsCompPtr.IsValid()){
+	if (m_hasConstraints){
 		return;
 	}
 
 	// Empty while the settings are not available: asked again at the next request
-	const QJsonObject info = m_settingsCompPtr->GetParameterInfo(*m_pathAttrPtr);
+	const QJsonObject info = GetSettingsParameterInfo();
 	if (!info.contains(QStringLiteral("min")) || !info.contains(QStringLiteral("max"))){
 		return;
 	}

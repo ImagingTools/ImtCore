@@ -203,14 +203,22 @@ void CScriptedSettingsComp::Load()
 		return;
 	}
 
-	m_filePath = GetAbsolutePath(m_script.GetFilePath());
+	QString filePath = m_script.GetFilePath();
+	QString legacyFilePath = m_script.GetLegacyFilePath();
+	if (m_legacyFilePathAttrPtr.IsValid() && !(*m_legacyFilePathAttrPtr).isEmpty()){
+		// The settings file of this application next to its ACF settings file, of the same name
+		legacyFilePath = *m_legacyFilePathAttrPtr;
+		const QFileInfo legacyFileInfo(legacyFilePath);
+		filePath = QDir(legacyFileInfo.path()).filePath(legacyFileInfo.completeBaseName() + QStringLiteral(".json"));
+	}
+
+	m_filePath = GetAbsolutePath(filePath);
 	if (m_filePath.isEmpty()){
 		SendErrorMessage(0, QStringLiteral("The schema of the settings gives no settings file"), s_messageSource);
 
 		return;
 	}
 
-	const QString legacyFilePath = m_script.GetLegacyFilePath();
 	if (!legacyFilePath.isEmpty()){
 		m_legacyFilePath = GetAbsolutePath(legacyFilePath);
 	}
@@ -235,6 +243,10 @@ QString CScriptedSettingsComp::FindArchive() const
 
 	const QString ownArchivePath = CSettingsResources::GetArchivePath(QCoreApplication::applicationFilePath());
 	if (QFileInfo(ownArchivePath).isFile()){
+		return ownArchivePath;
+	}
+
+	if (!*m_findArchiveInFolderAttrPtr){
 		return ownArchivePath;
 	}
 

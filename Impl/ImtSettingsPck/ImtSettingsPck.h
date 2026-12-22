@@ -6,8 +6,10 @@
 #include <icomp/TModelCompWrap.h>
 
 // ImtCore includes
+#include <imtsettings/CScriptedEnableableParamComp.h>
 #include <imtsettings/CScriptedNumericParamComp.h>
 #include <imtsettings/CScriptedSettingsComp.h>
+#include <imtsettings/CScriptedTextParamComp.h>
 
 
 /**
@@ -19,6 +21,8 @@ namespace ImtSettingsPck
 
 typedef icomp::TModelCompWrap<imtsettings::CScriptedSettingsComp> ScriptedSettings;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedNumericParamComp> ScriptedNumericParam;
+typedef icomp::TModelCompWrap<imtsettings::CScriptedEnableableParamComp> ScriptedEnableableParam;
+typedef icomp::TModelCompWrap<imtsettings::CScriptedTextParamComp> ScriptedTextParam;
 
 
 } // namespace ImtSettingsPck

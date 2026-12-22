@@ -25,6 +25,16 @@ I_EXPORT_COMPONENT(
 			"Numeric parameter of the settings described by a schema",
 			"Settings Schema Numeric Parameter");
 
+I_EXPORT_COMPONENT(
+			ScriptedEnableableParam,
+			"Boolean parameter of the settings described by a schema",
+			"Settings Schema Boolean Enableable Parameter");
+
+I_EXPORT_COMPONENT(
+			ScriptedTextParam,
+			"Text parameter of the settings described by a schema",
+			"Settings Schema Text Parameter");
+
 
 } // namespace ImtSettingsPck
 
