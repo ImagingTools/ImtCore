@@ -6957,6 +6957,30 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>No</source>
         <translation type="unfinished">No</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Encryption</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS from the start (port 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (port 587 or 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Leave empty if the server needs no sign-in</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Sender</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>If empty, the username is used</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>

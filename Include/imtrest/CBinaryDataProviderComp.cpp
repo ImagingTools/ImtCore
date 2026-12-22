@@ -3,6 +3,9 @@
 
 
 // Qt includes
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QRegularExpressionMatch>
 
@@ -25,7 +28,6 @@ bool CBinaryDataProviderComp::GetData(
 		return false;
 	}
 
-	QByteArray workingFileName = dataId;
 	QString homeDirPath;
 
 	if (m_homeDirPathAttrPtr.IsValid()){
@@ -36,76 +38,55 @@ bool CBinaryDataProviderComp::GetData(
 		homeDirPath = m_fileTemplatePathCompPtr->GetPath();
 	}
 
-	if (*m_pathsProblemsAutoSolveAttrPtr){
-		int indexOfPathSeparator = -1;
-		QRegularExpression regexp("(.\\/.)");
-		QRegularExpressionMatch indexOfPathSeparatorMatch = regexp.match(workingFileName);
-		if (indexOfPathSeparatorMatch.hasMatch() && (indexOfPathSeparatorMatch.capturedStart() + 1) != workingFileName.length()){
-			indexOfPathSeparator = indexOfPathSeparatorMatch.capturedStart() + 1;
-		}
-
-		if (indexOfPathSeparator > 0){
-			if (QFileInfo(homeDirPath + workingFileName.mid(0,indexOfPathSeparator)).isFile()){
-				workingFileName = workingFileName.remove(0, indexOfPathSeparator);
-			}
-		}
-	}
-
-	if (!homeDirPath.endsWith('/')){
-		homeDirPath.append('/');
-	}
-
-	QString destinationEntryPath = homeDirPath + workingFileName;
-	QFileInfo destinationEntry(destinationEntryPath);
-	if (destinationEntry.isDir()){
+	// Without a home the files would be taken from the root of the file system
+	if (homeDirPath.isEmpty()){
 		return false;
 	}
 
-	else {
-		QString destinationFileAbsoluteFilePath = destinationEntry.absoluteFilePath();
+	QString rootPath = QDir::cleanPath(QFileInfo(homeDirPath + '/').absoluteFilePath());
+	if (!rootPath.endsWith('/')){
+		rootPath.append('/');
+	}
 
-		if (homeDirPath == ":"){
-			destinationFileAbsoluteFilePath = destinationEntryPath;
-		}
-
-		if (destinationFileAbsoluteFilePath.endsWith('/')){
-			destinationFileAbsoluteFilePath.chop(1);
-		}
-
-		QFile destinationFile(destinationFileAbsoluteFilePath);
-		while (!destinationFile.open(QFile::ReadOnly)){
-			QString fileName = destinationEntry.fileName();
-			QString filePath = destinationEntry.filePath();
-			QStringList listPath = filePath.split("/");
-			if (listPath.last() == fileName){
-				listPath.removeLast();
-			}
-			if(listPath.size() > 1){
-				listPath.removeLast();
-				fileName = listPath.join("/") + "/" + fileName;
-				destinationFile.setFileName(fileName);
-				destinationEntry.setFile(fileName);
-			}
-			else{
-				return false;
+	QString workingFileName = QString::fromUtf8(dataId);
+	if (*m_pathsProblemsAutoSolveAttrPtr){
+		static const QRegularExpression regexp("(.\\/.)");
+		const QRegularExpressionMatch pathSeparatorMatch = regexp.match(workingFileName);
+		if (pathSeparatorMatch.hasMatch()){
+			const qsizetype indexOfPathSeparator = pathSeparatorMatch.capturedStart() + 1;
+			if (QFileInfo(rootPath + workingFileName.left(indexOfPathSeparator)).isFile()){
+				workingFileName.remove(0, indexOfPathSeparator);
 			}
 		}
+	}
 
-		if (!destinationFile.seek(readFromPosition)){
-			SendErrorMessage(0, QStringLiteral("Unable to seek in file. File: '%1', pos: %2").arg(destinationFileAbsoluteFilePath, QString::number(readFromPosition)));
-			destinationFile.errorString();
+	// The request names the path: after ".." is resolved, it must still lie in the home
+	QString filePath = QDir::cleanPath(rootPath + workingFileName);
+	if (!filePath.startsWith(rootPath) || QFileInfo(filePath).isDir()){
+		return false;
+	}
 
+	QFile file(filePath);
+	while (!file.open(QFile::ReadOnly)){
+		// A missing file is looked for in the upper folders, up to the home
+		const qsizetype folderEnd = filePath.lastIndexOf('/');
+		if (folderEnd < rootPath.size()){
 			return false;
 		}
 
-		qint64 readLen = readMaxLength;
-		if (readLen < 0){
-			readLen = destinationFile.size() - readFromPosition;
-		}
-
-		data = destinationFile.read(readLen);
-		destinationFile.close();
+		const qsizetype upperFolderEnd = filePath.lastIndexOf('/', folderEnd - 1);
+		filePath.remove(upperFolderEnd, folderEnd - upperFolderEnd);
+		file.setFileName(filePath);
 	}
+
+	if (!file.seek(readFromPosition)){
+		SendErrorMessage(0, QStringLiteral("Unable to seek in file. File: '%1', pos: %2").arg(filePath, QString::number(readFromPosition)));
+
+		return false;
+	}
+
+	const qint64 readLen = (readMaxLength < 0) ? file.size() - readFromPosition : readMaxLength;
+	data = file.read(readLen);
 
 	return true;
 }

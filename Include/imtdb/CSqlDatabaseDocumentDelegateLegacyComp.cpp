@@ -194,14 +194,15 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 
 	// Insert new entry into the document list table:
 	retVal.query = QStringLiteral(R"(INSERT INTO "%1"("Id", "%2", "Name", "Description", "Added", "LastRevisionId") VALUES('%3', '%4', '%5', '%6', '%7', '%8');)")
-				.arg(*m_tableNameAttrPtr)
-				.arg(*m_objectTypeIdColumnAttrPtr)
-				.arg(EscapeSql(QString::fromUtf8(objectId)))
-				.arg(EscapeSql(QString::fromUtf8(typeId)))
-				.arg(SqlEncode(objectName))
-				.arg(SqlEncode(objectDescription))
-				.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
-				.arg(revisionUuid)
+				.arg(
+							*m_tableNameAttrPtr,
+							*m_objectTypeIdColumnAttrPtr,
+							EscapeSql(QString::fromUtf8(objectId)),
+							EscapeSql(QString::fromUtf8(typeId)),
+							SqlEncode(objectName),
+							SqlEncode(objectDescription),
+							QDateTime::currentDateTime().toString(Qt::ISODate),
+							revisionUuid)
 				.toUtf8();
 
 	// Insert new entry into the document data revision table:
@@ -209,13 +210,14 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSqlDatabaseDocumentDelegateLegac
 				.arg(s_documentIdColumn)
 				.arg(*m_documentContentColumnIdAttrPtr);
 	QString revisionValues = QStringLiteral("'%1', '%2', '%3', '%4', '%5', '%6', %7")
-				.arg(revisionUuid)
-				.arg(EscapeSql(QString::fromUtf8(objectId)))
-				.arg(documentContent.toBase64())
-				.arg(1)
-				.arg(SqlEncode(QObject::tr("Initial revision")))
-				.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
-				.arg(checksum);
+				.arg(
+							revisionUuid,
+							EscapeSql(QString::fromUtf8(objectId)),
+							documentContent.toBase64(),
+							QString::number(1),
+							SqlEncode(QObject::tr("Initial revision")),
+							QDateTime::currentDateTime().toString(Qt::ISODate),
+							QString::number(checksum));
 	revisionColumns += QStringLiteral(R"(, "%1")").arg(s_ownerNameColumn);
 	revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionUserName(operationContextPtr)));
 	revisionColumns += QStringLiteral(R"(, "%1")").arg(s_softwareVersionColumn);
@@ -385,13 +387,14 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateUpdateObjectQuery(
 					.arg(s_documentIdColumn)
 					.arg(*m_documentContentColumnIdAttrPtr);
 		QString revisionValues = QStringLiteral("'%1', %2, '%3', '%4', '%5', '%6', %7")
-					.arg(revisionUuid)
-					.arg(documentIdValue)
-					.arg(documentContent.toBase64())
-					.arg(newRevisionNumber)
-					.arg(SqlEncode(operationComment))
-					.arg(QDateTime::currentDateTime().toString(Qt::ISODate))
-					.arg(checksum);
+					.arg(
+								revisionUuid,
+								documentIdValue,
+								documentContent.toBase64(),
+								QString::number(newRevisionNumber),
+								SqlEncode(operationComment),
+								QDateTime::currentDateTime().toString(Qt::ISODate),
+								QString::number(checksum));
 		revisionColumns += QStringLiteral(R"(, "%1")").arg(s_ownerNameColumn);
 		revisionValues += QStringLiteral(", '%1'").arg(SqlEncode(GetRevisionUserName(operationContextPtr)));
 		revisionColumns += QStringLiteral(R"(, "%1")").arg(s_softwareVersionColumn);
@@ -443,10 +446,11 @@ QByteArray CSqlDatabaseDocumentDelegateLegacyComp::CreateRenameObjectQuery(
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
 	QByteArray retVal = QStringLiteral(R"(UPDATE "%1" SET "Name" = '%2' WHERE "%3" = '%4';)")
-				.arg(*m_tableNameAttrPtr)
-				.arg(SqlEncode(newObjectName))
-				.arg(s_idColumn)
-				.arg(EscapeSql(QString::fromUtf8(objectId)))
+				.arg(
+							*m_tableNameAttrPtr,
+							SqlEncode(newObjectName),
+							s_idColumn,
+							EscapeSql(QString::fromUtf8(objectId)))
 				.toUtf8();
 
 	return retVal;
@@ -686,10 +690,11 @@ int CSqlDatabaseDocumentDelegateLegacyComp::BackupRevision(
 		}
 	}
 	QByteArray updateCommentQuery = QStringLiteral(R"(UPDATE "%1" SET "Comment" = '%2' WHERE "%3" in (%4))")
-				.arg(*m_revisionsTableNameAttrPtr)
-				.arg(escapedComment)
-				.arg(s_idColumn)
-				.arg(lastRevisionQuery)
+				.arg(
+							*m_revisionsTableNameAttrPtr,
+							escapedComment,
+							s_idColumn,
+							lastRevisionQuery)
 				.toUtf8();
 
 	m_databaseEngineCompPtr->ExecSqlQuery(updateCommentQuery);

@@ -114,12 +114,13 @@ QByteArray CTenantConnectionRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"\"Message\"=%4, "
 		"\"RespondedAt\"=%5 "
 		"WHERE \"Id\"='%6';")
-		.arg(*m_tableNameAttrPtr)
-		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(requestPtr->GetTargetTenantId())))
-		.arg(QString::number(static_cast<int>(requestPtr->GetStatus())))
-		.arg(imtdb::SqlLiteralOrNull(requestPtr->GetMessage()))
-		.arg(imtdb::SqlLiteralOrNull(requestPtr->GetRespondedAt()))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					imtdb::SqlLiteralOrNull(QString::fromUtf8(requestPtr->GetTargetTenantId())),
+					QString::number(static_cast<int>(requestPtr->GetStatus())),
+					imtdb::SqlLiteralOrNull(requestPtr->GetMessage()),
+					imtdb::SqlLiteralOrNull(requestPtr->GetRespondedAt()),
+					imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
 

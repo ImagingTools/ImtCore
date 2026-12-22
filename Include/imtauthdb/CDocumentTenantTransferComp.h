@@ -53,8 +53,13 @@ public:
 private:
 	/**
 		Change the bindings of the documents and tell the collection that its lists changed.
+		\param isSystemSpaceChanged The documents come to the space of the system documents or leave it.
 	*/
-	bool ExecBindingChange(const QString& query, const QByteArrayList& documentIds, const imtbase::IOperationContext* operationContextPtr);
+	bool ExecBindingChange(
+				const QString& query,
+				const QByteArrayList& documentIds,
+				bool isSystemSpaceChanged,
+				const imtbase::IOperationContext* operationContextPtr);
 	QString GetBindingTableName() const;
 	QString GetEntityType() const;
 

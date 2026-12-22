@@ -41,6 +41,12 @@ static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAcces
 static const QByteArray s_sharingContractsFieldId = QByteArrayLiteral("sharingContractIds");
 static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerName");
 
+/**
+	List item field of the collections whose documents can be transferred: the document is a system document
+	(imtbase::TT_SYSTEM), which only the superuser changes.
+*/
+static const QByteArray s_systemDocumentFieldId = QByteArrayLiteral("isSystem");
+
 
 /**
 	String values of the document sharing enums used in the GraphQL API.
@@ -118,6 +124,16 @@ bool AreObjectsInSharingScope(
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel);
+
+/**
+	Select the system documents (imtbase::TT_SYSTEM) among the objects, also the removed ones, which stay system documents.
+	A collection that knows no spaces has none.
+	\return False if the collection could not be read: which of the objects are system documents is not known then.
+*/
+bool SelectSystemDocuments(
+			const imtbase::IObjectCollection& collection,
+			const QByteArrayList& objectIds,
+			QByteArrayList& systemObjectIds);
 
 /**
 	Create the context of an operation of the request: the initiating user and the tenant that owns the documents it creates.

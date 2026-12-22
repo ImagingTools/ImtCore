@@ -205,12 +205,22 @@ protected:
 				const QByteArray& entityId,
 				const imtbase::IOperationContext* operationContextPtr) const;
 	/**
-		Deletes every binding of the entities under \a entityType.
+		Deletes the bindings of the entities under \a entityType. The binding of a system document (imtbase::TT_SYSTEM) stays:
+		a removed one may be restored and is a system document then as well.
 	*/
 	QByteArray CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const;
 	virtual QString CreateDocumentShareTableName() const;
 	virtual bool EnsureDocumentShareTableExists() const;
 	virtual QString CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
+		Condition of the documents of the spaces the tenant filter selects: its own, the ones of no space and the shared ones.
+	*/
+	QString CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
+		Condition of the system documents (bound to imtbase::TT_SYSTEM) the tenant filter selects; empty if it selects none.
+		\see imtauth::ITenantFilterParam::GetSystemDocumentsAccessLevel
+	*/
+	QString CreateSystemDocumentsFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	virtual QString CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	/**
 		Condition on one row "documentShares" of the document shares: a share received by the organization of the tenant filter

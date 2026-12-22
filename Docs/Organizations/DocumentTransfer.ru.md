@@ -67,6 +67,7 @@
 - GQL `TransferDocuments(collectionId, objectIds, targetTenantId, targetTenantType, dryRun)` в `ImtCollection.sdl`. Результат по каждому документу: `Ready` (только при `dryRun`), `Done`, `Skipped` или `Failed` + причина + число снимаемых расшарок.
 - Контроллер коллекции (`CObjectCollectionControllerCompBase`) включает перенос ссылками `DocumentTenantTransfer` (SQL-коллекция) и `SpaceAccessProvider` (на Puma — контроллер авторизации, на сервере продукта — `CRemoteAuthorizationControllerComp`, экспорт `SpaceAccessProvider` из `AuthorizableServerFramework`). Без них команда отвечает ошибкой.
 - Команда объявлена в `ObjectCollectionPermissions.acc` (`TransferDocumentsPermissions`); продукт может задать ей права продукта, право организации проверяет сам обработчик.
+- Цель `System` делает документы системными (только суперпользователь без границы прав), перенос из неё обратно снимает отметку — см. [SystemDocuments.ru.md](SystemDocuments.ru.md).
 
 ## 7. GUI
 

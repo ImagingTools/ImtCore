@@ -29,6 +29,21 @@ TestCase {
 	}
 
 	Component {
+		id: alertViewComp
+
+		ViewBase {
+			property var alertComp: null
+
+			width: 10
+			height: 10
+
+			function setAlertPanel(alertPanelComp){
+				alertComp = alertPanelComp
+			}
+		}
+	}
+
+	Component {
 		id: controllerComp
 
 		DocumentRepresentationController {
@@ -933,5 +948,43 @@ TestCase {
 
 		compare(activatedSpy.count, 1)
 		verify(service.getDocumentServiceActiveView() === testCase)
+	}
+
+	// The view of a document opened read-only, with the alert it got
+	function openReadOnlyView(service, documentId, objectId){
+		service.handleDocumentOpened(documentId, objectId, typeId, "Name", false, false)
+		let view = createTemporaryObject(alertViewComp, testCase.parent)
+		service.onViewInstanceCreated(documentId, view, viewTypeId)
+
+		return view
+	}
+
+	function test_systemDocumentGetsItsOwnAlert(){
+		let service = createService(controllerComp)
+
+		service.setObjectReadOnly("systemObj", true, true)
+		let systemView = openReadOnlyView(service, "systemDoc", "systemObj")
+		verify(systemView.readOnly)
+		verify(systemView.alertComp === service.systemAlertComp)
+
+		service.setObjectReadOnly("sharedObj", true)
+		let sharedView = openReadOnlyView(service, "sharedDoc", "sharedObj")
+		verify(sharedView.readOnly)
+		verify(sharedView.alertComp === service.readOnlyAlertComp)
+	}
+
+	function test_systemMarkFollowsTheReadOnlyState(){
+		let service = createService(controllerComp)
+
+		service.setObjectReadOnly("obj", true, true)
+		verify(service.isObjectSystem("obj"))
+
+		// The superuser opens the same system document for editing
+		service.setObjectReadOnly("obj", false, true)
+		verify(!service.isObjectSystem("obj"))
+		verify(!service.isObjectReadOnly("obj"))
+
+		service.setObjectReadOnly("obj", true)
+		verify(!service.isObjectSystem("obj"))
 	}
 }

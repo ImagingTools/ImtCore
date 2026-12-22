@@ -11,16 +11,20 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QSemaphore>
+#include <ilog/CMessage.h>
 #include <imod/TModelWrap.h>
 #include <icomp/TSimComponentWrap.h>
+#include <iprm/TParamsPtr.h>
 #include <istd/CChangeNotifier.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/CCachedObjectCollectionComp.h>
 #include <imtbase/IOperationContext.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtclientgql/CObjectCollectionSubscriberComp.h>
 #include <imtclientgql/CGqlRemoteRepresentationControllerComp.h>
 #include <imtclientgql/CSubscriptionManagerComp.h>
 #include <imtauth/CDocumentShareManagerComp.h>
+#include <imtauth/IDocumentTenantTransfer.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/CGqlRequestContextManager.h>
@@ -423,6 +427,44 @@ protected:
 	istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray&) const override
 	{
 		return new imtauth::CUserInfo;
+	}
+};
+
+
+// "system" is a system document, also after its removal, as the bindings of a database keep it
+class CSystemDocumentCollectionComp: public CCacheCollectionComp
+{
+public:
+	typedef CCacheCollectionComp BaseClass;
+	I_BEGIN_COMPONENT(CSystemDocumentCollectionComp)
+	I_END_COMPONENT
+
+	bool isReadable = true;
+
+	Ids GetElementIds(int /*offset*/, int /*count*/, const iprm::IParamsSet* selectionParamsPtr, ilog::IMessageConsumer* logPtr) const override
+	{
+		if (!isReadable){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, "The collection could not be read", "Test")));
+			}
+
+			return Ids();
+		}
+
+		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(selectionParamsPtr, "TenantFilter", false);
+		iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(selectionParamsPtr, imtcol::IObjectIdFilter::PARAM_ID, false);
+		if (!tenantFilterPtr.IsValid() || !objectIdFilterPtr.IsValid()){
+			return Ids();
+		}
+
+		const bool isSystemSelected = tenantFilterPtr->GetTenantId() == imtbase::s_systemTenantId.toByteArray()
+					&& tenantFilterPtr->GetFilterMode() == imtauth::TFM_INCLUDE;
+
+		if (!isSystemSelected || !objectIdFilterPtr->GetObjectIds().contains("system")){
+			return Ids();
+		}
+
+		return Ids{QByteArray("system")};
 	}
 };
 
@@ -1302,6 +1344,86 @@ void CWebSocketCredentialsTest::SharedRemovalRefreshesOnlyAffectedTenants()
 	QVERIFY(removed);
 	recipients.sort();
 	QCOMPARE(recipients, QStringList({"owner", "recipient"}));
+}
+
+
+void CWebSocketCredentialsTest::SystemDocumentChangeRefreshesEveryTenant_data()
+{
+	QTest::addColumn<QByteArray>("removedId");
+	QTest::addColumn<bool>("isReadable");
+	QTest::addColumn<QStringList>("expectedRecipients");
+
+	const QStringList everyTenant = {"other", "owner", "recipient"};
+	QTest::newRow("removed system document") << QByteArray("system") << true << everyTenant;
+	QTest::newRow("removed ordinary document") << QByteArray("private") << true << QStringList({"owner"});
+	QTest::newRow("removed document of an unknown space") << QByteArray("private") << false << everyTenant;
+	QTest::newRow("moved to the system documents") << QByteArray() << true << everyTenant;
+}
+
+
+void CWebSocketCredentialsTest::SystemDocumentChangeRefreshesEveryTenant()
+{
+	QFETCH(QByteArray, removedId);
+	QFETCH(bool, isReadable);
+	QFETCH(QStringList, expectedRecipients);
+
+	icomp::TSimSharedComponentPtr<CSystemDocumentCollectionComp> source;
+	source->InitComponent();
+	source->isReadable = isReadable;
+	imtauth::CUserInfo user;
+	QCOMPARE(source->InsertNewObject("User", "Private", "", &user, "private"), QByteArray("private"));
+	QCOMPARE(source->InsertNewObject("User", "System", "", &user, "system"), QByteArray("system"));
+
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> delivery;
+	delivery->InitComponent();
+	icomp::TSimSharedComponentPtr<CCachePublisherComp> publisher;
+	publisher->SetRef("ObjectCollection", source);
+	publisher->SetRef("RequestManager", delivery);
+	publisher->SetIdAttr("CollectionId", "Users");
+	publisher->SetBoolAttr("TenantScoped", true);
+	publisher->InitComponent();
+
+	imtrest::CWebSocketProtocolEngineComp engine;
+	imtrest::CWebSocketRequest networkRequest(engine);
+	networkRequest.SetConnectionId("connection");
+	for (const QByteArray& tenant : QByteArrayList{"owner", "recipient", "other"}){
+		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
+		context->SetTenantId(tenant);
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnUsersCollectionChanged");
+		request.AddField("typeOperation", imtgql::CGqlFieldObject());
+		request.SetGqlContext(context);
+		QString error;
+		QVERIFY2(publisher->RegisterSubscription(tenant, request, networkRequest, error), qPrintable(error));
+	}
+
+	// The refresh names no document
+	QStringList recipients;
+	delivery->onResponse = [&recipients](const QByteArray& bytes){
+		const auto frame = QJsonDocument::fromJson(bytes).object();
+		recipients.append(frame.value("id").toString());
+		const auto data = frame.value("payload").toObject().value("data").toObject();
+		const QJsonObject refresh{{"typeOperation", "updated"}};
+		QCOMPARE(data.value("OnUsersCollectionChanged").toObject(), refresh);
+	};
+
+	imtgql::CGqlContext owner;
+	owner.SetTenantId("owner");
+	imtgql::CGqlRequestContextManager::SetContext(&owner);
+	if (!removedId.isEmpty()){
+		source->RemoveElements({removedId});
+	}
+	else{
+		imtbase::ICollectionInfo::MultiElementNotifierInfo movedInfo;
+		movedInfo.elementIds.push_back("private");
+		istd::IChangeable::ChangeSet changes(istd::IChangeable::CF_ANY);
+		changes.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(movedInfo));
+		changes.SetChangeInfo(imtauth::IDocumentTenantTransfer::CN_SYSTEM_DOCUMENTS, true);
+		istd::CChangeNotifier notifier(&*source, &changes);
+	}
+	imtgql::CGqlRequestContextManager::Clear();
+
+	recipients.sort();
+	QCOMPARE(recipients, expectedRecipients);
 }
 
 
