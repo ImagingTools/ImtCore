@@ -77,6 +77,10 @@ input UserDataInput {
 	item: UserData!
 	name: String
 	description: String
+	# UserAdd only: false creates the user without a membership in the organization of the request. True by default.
+	membership: Boolean
+	# UserAdd only: true makes the user change the password at the first sign-in. False by default.
+	mustChangePassword: Boolean
 }
 
 input UserItemInput {

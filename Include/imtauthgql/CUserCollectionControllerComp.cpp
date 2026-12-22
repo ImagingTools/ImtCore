@@ -684,11 +684,28 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromReques
 	}
 
 	if (userInfoPtr != nullptr){
+		const sdl::V1_0::imtauth::CUserAddGqlRequest userAddRequest(gqlRequest, false);
+		const sdl::V1_0::imtauth::UserAddRequestArguments& arguments = userAddRequest.GetRequestedArguments();
+		const bool isMember = !arguments.input.HasValue() || arguments.input->membership.value_or(true);
+
 		const QByteArray contextProductId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetProductId() : QByteArray();
 		if (!CheckOtherProductsUnchanged(gqlRequest.GetRequestContext(), nullptr, *userInfoPtr, errorMessage)
 					|| !CheckAddedRolesOfProducts(m_roleInfoProviderCompPtr.GetPtr(), nullptr, *userInfoPtr, errorMessage)
-					|| !CheckGrantedPermissions(gqlRequest.GetRequestContext(), QByteArrayList(), userInfoPtr->GetPermissions(contextProductId), errorMessage)){
+					|| !CheckGrantedPermissions(gqlRequest.GetRequestContext(), QByteArrayList(), userInfoPtr->GetPermissions(contextProductId), errorMessage, isMember)){
 			return nullptr;
+		}
+
+		// The permissions of a group that cannot be read are missing in the check above
+		if (		!isMember
+					&& !CheckJoinedUserGroups(gqlRequest.GetRequestContext(), m_userGroupInfoProviderCompPtr.GetPtr(), QByteArrayList(), userInfoPtr->GetGroups(), errorMessage)){
+			return nullptr;
+		}
+
+		// Set after the password was stored, which clears the flag; an account of an external system has no password here
+		if (		arguments.input.HasValue()
+					&& arguments.input->mustChangePassword.value_or(false)
+					&& !userInfoPtr->GetPasswordHash().isEmpty()){
+			userInfoPtr->SetMustChangePassword(true);
 		}
 	}
 
@@ -870,6 +887,12 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 
 	QByteArray tenantId = gqlContextPtr->GetTenantId();
 	if (tenantId.isEmpty()){
+		return result;
+	}
+
+	const sdl::V1_0::imtauth::CUserAddGqlRequest userAddRequest(gqlRequest, false);
+	const sdl::V1_0::imtauth::UserAddRequestArguments& arguments = userAddRequest.GetRequestedArguments();
+	if (arguments.input.HasValue() && !arguments.input->membership.value_or(true)){
 		return result;
 	}
 

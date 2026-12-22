@@ -1193,12 +1193,15 @@ inline bool CheckAdministeredProducts(const imtgql::CGqlRequest& gqlRequest, QSt
 	Inside an organization the permission scope of the organization limits what its roles hold.
 	A request through the server of a product gives in that product what its user holds here, not only what the token of the server holds:
 	the token bounds what the request may do (\see imtgql::IGqlContext::GetGrantingAuthority). The callers check the product of the data first.
+	\param isUsedInOrganization	[optional] False when the permissions are given to be used outside of the organization of the
+								request: its scope does not limit them there, so the caller has to hold them within that scope.
 */
 inline bool CheckGrantedPermissions(
 			const imtgql::IGqlContext* gqlContextPtr,
 			const QByteArrayList& previousPermissions,
 			const QByteArrayList& permissions,
-			QString& errorMessage)
+			QString& errorMessage,
+			bool isUsedInOrganization = true)
 {
 	bool isGrantingAdmin = false;
 	QByteArrayList grantingPermissions;
@@ -1209,7 +1212,7 @@ inline bool CheckGrantedPermissions(
 		return true;
 	}
 
-	if (gqlContextPtr != nullptr && !gqlContextPtr->GetTenantId().isEmpty()){
+	if (isUsedInOrganization && gqlContextPtr != nullptr && !gqlContextPtr->GetTenantId().isEmpty()){
 		return true;
 	}
 

@@ -3,13 +3,21 @@
 
 
 // ACF includes
+#include <icomp/TMakeComponentWrap.h>
 #include <icomp/TSimComponentWrap.h>
+#include <icomp/TSimComponentsFactory.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtbase/CCollectionInfo.h>
 #include <imtbase/CObjectCollectionBase.h>
+#include <imtcrypt/CMD5HashCalculator.h>
+#include <imtauth/CRole.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/CUserInfoComp.h>
+#include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/ITenantEntityBindingManager.h>
+#include <imtauth/ITenantMembershipManager.h>
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtgql/CGqlContext.h>
@@ -34,6 +42,7 @@ public:
 	I_BEGIN_COMPONENT(CTestUserControllerComp);
 	I_END_COMPONENT;
 
+	using BaseClass::InsertObject;
 	using BaseClass::UpdateObjectFromRepresentationRequest;
 };
 
@@ -103,6 +112,84 @@ public:
 };
 
 
+// Keeps what is added: the users that became members of an organization
+class CTestMembershipManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantMembershipManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestMembershipManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantMembershipManager);
+	I_END_COMPONENT;
+
+	QSet<QPair<QByteArray, QByteArray>> m_members;
+
+	virtual MembershipIds GetMembershipsByTenant(const QByteArray& /*tenantId*/, bool* /*isReadPtr*/) const override { return {}; }
+	virtual MembershipIds GetMembershipsByUser(const QByteArray& /*userId*/, bool* /*isReadPtr*/) const override { return {}; }
+	virtual imtauth::ITenantMembershipUniquePtr GetMembership(const QByteArray& /*membershipId*/) const override { return {}; }
+	virtual imtauth::ITenantMembershipUniquePtr FindMembership(
+				const QByteArray& /*userId*/,
+				const QByteArray& /*tenantId*/,
+				bool* /*isReadPtr*/) const override
+	{
+		return {};
+	}
+	virtual QByteArray AddMembership(const QByteArray& userId, const QByteArray& tenantId) override
+	{
+		m_members.insert({userId, tenantId});
+
+		return QByteArrayLiteral("membership");
+	}
+	virtual bool RemoveMembership(const QByteArray& /*membershipId*/) override { return false; }
+	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& /*membershipId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	virtual bool IsMember(const QByteArray& userId, const QByteArray& tenantId) const override
+	{
+		return m_members.contains({userId, tenantId});
+	}
+};
+
+
+// The role "reader" allows /Read, the role "writer" allows /Write
+class CTestRoleProviderComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::IRoleInfoProvider
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestRoleProviderComp);
+		I_REGISTER_INTERFACE(imtauth::IRoleInfoProvider);
+	I_END_COMPONENT;
+
+	virtual const imtbase::ICollectionInfo& GetRoleList() const override { return m_roleList; }
+	virtual imtauth::IRoleUniquePtr GetRole(const QByteArray& roleId, const iprm::IParamsSet* /*paramsPtr*/) const override
+	{
+		const QHash<QByteArray, QByteArray> permissions = {
+			{QByteArrayLiteral("reader"), QByteArrayLiteral("/Read")},
+			{QByteArrayLiteral("writer"), QByteArrayLiteral("/Write")}
+		};
+		if (!permissions.contains(roleId)){
+			return imtauth::IRoleUniquePtr();
+		}
+
+		imtauth::IRoleUniquePtr rolePtr(new imtauth::CIdentifiableRoleInfo);
+		rolePtr->SetRoleId(roleId);
+		rolePtr->SetProductId(s_productId);
+		rolePtr->SetLocalPermissions({permissions.value(roleId)});
+
+		return rolePtr;
+	}
+
+private:
+	imtbase::CCollectionInfo m_roleList;
+};
+
+
+typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> CHashCalculatorComp;
+
+
 class CFixture
 {
 public:
@@ -111,10 +198,18 @@ public:
 		users->InitComponent();
 		bindings->m_boundIds = {QByteArrayLiteral("roleA1"), QByteArrayLiteral("roleA2"), QByteArrayLiteral("groupA")};
 		bindings->InitComponent();
+		memberships->InitComponent();
+		roles->InitComponent();
+		hashCalculator->InitComponent();
+		userFactory->SetRef("RoleProvider", roles);
 
 		controller->SetIdAttr("CollectionId", "Users");
 		controller->SetRef("ObjectCollection", users);
 		controller->SetRef("BindingManager", bindings);
+		controller->SetRef("MembershipManager", memberships);
+		controller->SetRef("RoleInfoProvider", roles);
+		controller->SetRef("HashCalculator", hashCalculator);
+		controller->SetFactory("UserFactory", &userFactory);
 		controller->InitComponent();
 
 		user.SetObjectUuid(s_userId);
@@ -157,8 +252,86 @@ public:
 		controller->UpdateObjectFromRepresentationRequest(gqlRequest, updateRequest, user, errorMessage);
 	}
 
+	/**
+		UserAdd of the user in the organization A by its member who may read and write the product.
+		\param tenantPermissions	The scope of the organization.
+		\return The error, empty when the user was created.
+	*/
+	QString Add(
+				const std::optional<bool>& membership,
+				const std::optional<bool>& mustChangePassword,
+				const QByteArrayList& roleIds = {},
+				const QByteArrayList& groupIds = {},
+				const QByteArrayList& tenantPermissions = {QByteArrayLiteral("/Read"), QByteArrayLiteral("/Write")})
+	{
+		sdl::V1_0::imtauth::CUserData userData;
+		userData.id = s_userId;
+		userData.productId = s_productId;
+		userData.username = s_userId;
+		userData.name = QStringLiteral("Carol");
+		userData.password = QStringLiteral("first password");
+		userData.roles = imtauthgql::CAssignmentCollector::CreateDirectAssignments(roleIds);
+		userData.groups = imtauthgql::CAssignmentCollector::CreateDirectAssignments(groupIds);
+
+		sdl::V1_0::imtauth::UserAddRequestArguments arguments;
+		arguments.input.Emplace();
+		arguments.input->id = s_userId;
+		arguments.input->typeId = QByteArrayLiteral("User");
+		arguments.input->productId = s_productId;
+		arguments.input->item = userData;
+		if (membership.has_value()){
+			arguments.input->membership = *membership;
+		}
+		if (mustChangePassword.has_value()){
+			arguments.input->mustChangePassword = *mustChangePassword;
+		}
+
+		imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
+		if (!sdl::V1_0::imtauth::CUserAddGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+			return QStringLiteral("The request could not be made");
+		}
+
+		imtauth::CIdentifiableUserInfo caller;
+		caller.SetId(QByteArrayLiteral("anna"));
+		caller.SetLocalPermissions(s_productId, {QByteArrayLiteral("/Read"), QByteArrayLiteral("/Write")});
+
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetUserId(QByteArrayLiteral("anna"));
+		contextPtr->SetUserInfo(&caller);
+		contextPtr->SetTenantId(s_tenantId);
+		contextPtr->SetTenantPermissions(tenantPermissions);
+		contextPtr->SetProductId(s_productId);
+		gqlRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+		QString errorMessage;
+		const QJsonObject result = controller->InsertObject(gqlRequest, errorMessage);
+		if (result.isEmpty() && errorMessage.isEmpty()){
+			return QStringLiteral("The user was not created and no error was given");
+		}
+
+		return errorMessage;
+	}
+
+	/**
+		The created user as it is stored, null when there is none.
+	*/
+	const imtauth::IUserInfo* GetStoredUser()
+	{
+		storedUserPtr.Reset();
+		if (!users->GetObjectData(s_userId, storedUserPtr)){
+			return nullptr;
+		}
+
+		return dynamic_cast<const imtauth::IUserInfo*>(storedUserPtr.GetPtr());
+	}
+
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
+	icomp::TSimSharedComponentPtr<CTestMembershipManagerComp> memberships;
+	icomp::TSimSharedComponentPtr<CTestRoleProviderComp> roles;
+	icomp::TSimSharedComponentPtr<CHashCalculatorComp> hashCalculator;
+	icomp::TSimComponentsFactory<imtauth::CUserInfoComp> userFactory;
+	imtbase::IObjectCollection::DataPtr storedUserPtr;
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> controller;
 	imtauth::CIdentifiableUserInfo user;
 };
@@ -220,6 +393,75 @@ void CUserCollectionControllerTest::testUpdateInPersonalSpace_SetsAllRoles()
 	fixture.Update(QByteArray(), {QByteArrayLiteral("global2")}, {});
 
 	QCOMPARE(fixture.user.GetRoles(s_productId), QByteArrayList({QByteArrayLiteral("global2")}));
+}
+
+
+void CUserCollectionControllerTest::testAdd_MakesTheUserAMember()
+{
+	CFixture fixture;
+
+	QCOMPARE(fixture.Add(std::nullopt, std::nullopt), QString());
+
+	const imtauth::IUserInfo* userPtr = fixture.GetStoredUser();
+	QVERIFY(userPtr != nullptr);
+	QVERIFY(!userPtr->MustChangePassword());
+	QVERIFY(fixture.memberships->IsMember(s_userId, s_tenantId));
+}
+
+
+void CUserCollectionControllerTest::testAddWithoutMembership_LeavesTheUserOutside()
+{
+	CFixture fixture;
+
+	QCOMPARE(fixture.Add(false, std::nullopt), QString());
+
+	QVERIFY(fixture.GetStoredUser() != nullptr);
+	QVERIFY(fixture.memberships->m_members.isEmpty());
+}
+
+
+/**
+	The scope of the organization does not bound a user outside of it, so the caller cannot give more than it holds within it.
+*/
+void CUserCollectionControllerTest::testAddWithoutMembership_GivesOnlyWhatTheCallerHolds()
+{
+	const QByteArrayList scope({QByteArrayLiteral("/Read")});
+
+	CFixture refused;
+	QVERIFY(refused.Add(false, std::nullopt, {QByteArrayLiteral("writer")}, {}, scope).contains(QStringLiteral("/Write")));
+	QVERIFY(refused.GetStoredUser() == nullptr);
+
+	CFixture held;
+	QCOMPARE(held.Add(false, std::nullopt, {QByteArrayLiteral("reader")}, {}, scope), QString());
+	const imtauth::IUserInfo* userPtr = held.GetStoredUser();
+	QVERIFY(userPtr != nullptr);
+	QCOMPARE(userPtr->GetRoles(s_productId), QByteArrayList({QByteArrayLiteral("reader")}));
+
+	// A member is bounded by the scope itself
+	CFixture member;
+	QCOMPARE(member.Add(true, std::nullopt, {QByteArrayLiteral("writer")}, {}, scope), QString());
+}
+
+
+void CUserCollectionControllerTest::testAddWithoutMembership_RefusesAnUnreadableGroup()
+{
+	CFixture fixture;
+
+	QVERIFY(!fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("unknown")}).isEmpty());
+	QVERIFY(fixture.GetStoredUser() == nullptr);
+}
+
+
+void CUserCollectionControllerTest::testAdd_RequiresANewPasswordAtTheFirstSignIn()
+{
+	CFixture fixture;
+
+	QCOMPARE(fixture.Add(std::nullopt, true), QString());
+
+	const imtauth::IUserInfo* userPtr = fixture.GetStoredUser();
+	QVERIFY(userPtr != nullptr);
+	QVERIFY(!userPtr->GetPasswordHash().isEmpty());
+	QVERIFY(userPtr->MustChangePassword());
 }
 
 

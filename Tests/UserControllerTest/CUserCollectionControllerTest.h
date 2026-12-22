@@ -11,6 +11,8 @@
 	UserUpdate of CUserCollectionControllerComp: within an organization only the roles and the groups of it are edited, as
 	its user editor shows only these; the roles and the groups given outside of it stay. A user saved without roles keeps
 	the direct permissions of the product.
+	UserAdd: a user created in an organization becomes its member unless the request says otherwise; a user without the
+	membership gets only what the caller holds in the organization. The request may require a new password at the first sign-in.
 */
 class CUserCollectionControllerTest: public QObject
 {
@@ -21,6 +23,11 @@ private slots:
 	void testUpdateInOrganization_KeepsTheGroupsOutsideOfIt();
 	void testUpdateWithoutRoles_KeepsTheDirectPermissions();
 	void testUpdateInPersonalSpace_SetsAllRoles();
+	void testAdd_MakesTheUserAMember();
+	void testAddWithoutMembership_LeavesTheUserOutside();
+	void testAddWithoutMembership_GivesOnlyWhatTheCallerHolds();
+	void testAddWithoutMembership_RefusesAnUnreadableGroup();
+	void testAdd_RequiresANewPasswordAtTheFirstSignIn();
 };
 
 
