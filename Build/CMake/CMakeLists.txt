@@ -711,6 +711,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
 		add_dependencies(ContractTest imtbase imtauth)
 
+		add_subdirectory("${TESTS_DIR}/ContractSqlTest/CMake" "${AUX_INCLUDE_DIR}/ContractSqlTest")
+		add_dependencies(ContractSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb)
+
 		add_subdirectory("${TESTS_DIR}/TenantManagerTest/CMake" "${AUX_INCLUDE_DIR}/TenantManagerTest")
 		add_dependencies(TenantManagerTest imtbase imtauth imtaccount)
 

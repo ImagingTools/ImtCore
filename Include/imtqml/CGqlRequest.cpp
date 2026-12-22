@@ -60,6 +60,10 @@ bool CGqlRequest::SetGqlQuery(QString query, QVariantMap headers)
 			}
 		}
 
+		if (!CGqlModel::s_languageId.isEmpty() && !networkRequest.hasRawHeader(imtbase::s_languageIdHeaderId)){
+			networkRequest.setRawHeader(imtbase::s_languageIdHeaderId, CGqlModel::s_languageId.toUtf8());
+		}
+
 		QNetworkReply* reply = accessManager->post(networkRequest, query.toUtf8());
 		reply->setProperty("requestBody", query.toUtf8());
 

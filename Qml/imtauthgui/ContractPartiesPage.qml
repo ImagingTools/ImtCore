@@ -28,6 +28,8 @@ Item {
 	signal permissionsRequested()
 	// The groups of the organization are chosen in a popup at this point
 	signal groupsRequested(real popupX, real popupY)
+	// The contract gets a list of users
+	signal audienceRequested()
 
 	readonly property var partyRows: partiesPage.__partyRows(partiesPage.editor ? partiesPage.editor.parties : [], partiesPage.editor ? partiesPage.editor.contract : null)
 
@@ -45,16 +47,19 @@ Item {
 			var stored = partiesPage.editor ? partiesPage.editor.contractParty(party.tenantId) : null
 			var facts = stored !== null ? stored : party
 			var isMe = partiesPage.editor && party.tenantId === partiesPage.editor.tenantId
-			var isGroup = party.kind === "Group"
+			var isAudience = party.kind === "Audience"
+			var isGroup = party.kind === "Group" || isAudience
 			var notes = []
 			if (facts.stateComment)
 				notes.push(facts.stateComment)
 			if (facts.withdrawAt)
 				notes.push((new Date(facts.withdrawAt) > new Date() ? qsTr("leaves on %1") : qsTr("left on %1")).arg(ContractTexts.dateText(facts.withdrawAt)))
 			rows.push({"id": party.tenantId,
-					   "organization": (party.tenantName || party.tenantId) + (isMe ? " " + qsTr("(you)") : "") + (isGroup ? " " + qsTr("(group)") : ""),
+					   "organization": isAudience ? qsTr("Users of the list")
+								: (party.tenantName || party.tenantId) + (isMe ? " " + qsTr("(you)") : "") + (isGroup ? " " + qsTr("(group)") : ""),
 					   "role": isGroup ? qsTr("Not applicable") : (party.roleName || ""),
-					   "state": isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Members accept individually") : qsTr("No acceptance required"))
+					   "state": isAudience ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Each user accepts") : qsTr("Signed automatically, a user may refuse"))
+								: isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Members accept individually") : qsTr("No acceptance required"))
 								: partiesPage.editor && partiesPage.editor.isSubmitted ? ContractTexts.partyStateText(facts.state) : qsTr("Not sent yet"),
 					   "signed": partiesPage.__signedText(facts),
 					   "channel": isGroup ? "" : ContractTexts.channelText(party.channel),
@@ -89,12 +94,17 @@ Item {
 				anchors.verticalCenter: parent.verticalCenter
 				wrapMode: Text.WordWrap
 				text: partiesPage.editor && partiesPage.editor.isInternal
-					  ? (qsTr("Groups receive permissions, not party roles. Adding a group here does not grant access.") + " "
-						 + (partiesPage.editor.isNew || partiesPage.editor.isDirty
-							? qsTr("Save the draft, then open Permissions to choose what each group receives.")
-							: qsTr("Open Permissions to see or change what each group receives.")))
+					  ? (partiesPage.editor.hasAudience
+						 ? (qsTr("The list of the users and the groups receive permissions, not party roles.") + " "
+							+ (partiesPage.editor.isNew || partiesPage.editor.isDirty
+							   ? qsTr("Save the draft, then add the users on Users of the list and choose what they receive on Permissions.")
+							   : qsTr("Who is in the list is on Users of the list; what they receive is on Permissions.")))
+						 : (qsTr("Groups receive permissions, not party roles. Adding a group here does not grant access.") + " "
+							+ (partiesPage.editor.isNew || partiesPage.editor.isDirty
+							   ? qsTr("Save the draft, then open Permissions to choose what each group receives.")
+							   : qsTr("Open Permissions to see or change what each group receives."))))
 					  : partiesPage.__isEditable && partiesPage.partyRows.length < 2
-					  ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.")
+					  ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.")
 					  : qsTr("The organizations bound by the contract. Each one signs it for itself: one signature of a user with the right to sign is enough.")
 				font.pixelSize: Style.fontSizeS
 				color: Style.inactiveTextColor
@@ -130,7 +140,17 @@ Item {
 					}
 				}
 
-				// A contract binds either partners or groups of the organization
+				// A contract binds either partners, or groups of the organization and a list of users
+				Button {
+					objectName: "ContractAddAudienceParty"
+					text: qsTr("Users...")
+					tooltipText: qsTr("A list of users: members of the organization and users it created, each answering for itself")
+					visible: partiesPage.__isEditable && !partiesPage.editor.hasPartners && !partiesPage.editor.hasAudience
+					onClicked: {
+						partiesPage.audienceRequested()
+					}
+				}
+
 				Button {
 					id: groupsButton
 					text: qsTr("Groups...")

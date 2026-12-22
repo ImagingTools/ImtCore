@@ -49,6 +49,18 @@ QString EscapeSql(const QString& value)
 }
 
 
+QString CreateContainsIgnoringCaseCondition(const QString& columnExpression, const QString& text)
+{
+	QString pattern = text.toLower();
+	pattern.replace('!', QStringLiteral("!!"));
+	pattern.replace('%', QStringLiteral("!%"));
+	pattern.replace('_', QStringLiteral("!_"));
+
+	// A condition is selected by, never split: a ';' stays as it is, the quotes only are escaped
+	return QStringLiteral("LOWER(%1) LIKE '%%2%' ESCAPE '!'").arg(columnExpression, EscapeSql(pattern));
+}
+
+
 QStringList SplitSqlStatements(const QString& sqlQuery)
 {
 	enum State

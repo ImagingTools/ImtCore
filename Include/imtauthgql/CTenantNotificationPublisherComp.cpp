@@ -26,7 +26,7 @@ namespace
 {
 
 
-const int s_cleanupRetryInterval = 60 * 1000;
+constexpr int s_cleanupRetryInterval = 60 * 1000;
 
 
 } // namespace
@@ -178,11 +178,12 @@ QList<CTenantNotificationPublisherComp::Notification> CTenantNotificationPublish
 
 	if (type == imtauth::TenantEvent::s_membershipRemoved){
 		const QByteArray membershipId = event.value(imtauth::TenantEvent::s_membershipId).toByteArray();
-		notifications.append({userId, NotificationType::MembershipRemoved, membershipId, userId, tenantId});
+		const QString tenantName = event.value(imtauth::TenantEvent::s_tenantName).toString();
+		notifications.append({userId, NotificationType::MembershipRemoved, membershipId, userId, tenantId, QByteArray(), tenantName});
 
 		const QByteArray ownerId = FindTenantOwnerId(tenantId);
 		if (!ownerId.isEmpty() && ownerId != userId){
-			notifications.append({ownerId, NotificationType::MembershipRemoved, membershipId, userId, tenantId});
+			notifications.append({ownerId, NotificationType::MembershipRemoved, membershipId, userId, tenantId, QByteArray(), tenantName});
 		}
 	}
 	else if (type == imtauth::TenantEvent::s_membershipPermissionsChanged){
@@ -237,7 +238,7 @@ void CTenantNotificationPublisherComp::SendToNotificationCenter(const Notificati
 		return;
 	}
 
-	const QString tenantName = FindTenantName(notification.tenantId);
+	const QString tenantName = notification.tenantName.isEmpty() ? FindTenantName(notification.tenantId) : notification.tenantName;
 	const imtnotify::ObjectLinkInfo tenantLink = tn::TenantLink(notification.tenantId, tenantName);
 	const bool isAboutTarget = notification.userId == notification.targetUserId;
 
@@ -327,7 +328,7 @@ void CTenantNotificationPublisherComp::PublishNotification(const Notification& n
 	sdlNotification.membershipId = notification.membershipId;
 	sdlNotification.userId = notification.userId;
 	sdlNotification.tenantId = notification.tenantId;
-	sdlNotification.tenantName = FindTenantName(notification.tenantId);
+	sdlNotification.tenantName = notification.tenantName.isEmpty() ? FindTenantName(notification.tenantId) : notification.tenantName;
 	sdlNotification.role = QByteArray();
 
 	QJsonObject jsonObject;

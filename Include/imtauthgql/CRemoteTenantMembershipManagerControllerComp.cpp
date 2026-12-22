@@ -76,6 +76,15 @@ sdl::V1_0::imtauth::CGetTenantInvitationsPayload CRemoteTenantMembershipManagerC
 }
 
 
+sdl::V1_0::imtauth::CGetOrganizationMembersPayload CRemoteTenantMembershipManagerControllerComp::OnGetOrganizationMembers(
+			const sdl::V1_0::imtauth::CGetOrganizationMembersGqlRequest& /*request*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetOrganizationMembersPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CGetMyTenantInvitationsPayload CRemoteTenantMembershipManagerControllerComp::OnGetMyTenantInvitations(
 			const sdl::V1_0::imtauth::CGetMyTenantInvitationsGqlRequest& /*request*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

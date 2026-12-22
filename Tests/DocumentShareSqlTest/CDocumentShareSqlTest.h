@@ -35,6 +35,9 @@ private slots:
 	void testIncomingFilter_FollowsTheDecisionForTheContract();
 	void testIncomingFilter_SkipsDeclinedExpiredAndLowLevels();
 	void testIncomingFilter_ExcludesDocumentsMovedFromTheOwner();
+	void testIncomingFilter_SelectsTheDocumentsOfTheUsersOfAContractWithPeople();
+	void testIncomingFilter_DocumentsOfTheUsersFollowTheDecisionForTheContract();
+	void testOutgoingFilter_SelectsTheDocumentsTheUserGave();
 	void testSetRemoval_TakesTheDocumentsOfTheOrganizationOnly();
 	void testSetRemoval_AppliesTheSelectionWithinTheOrganization();
 	void testSetRemoval_AppliesTheDocumentFilter();
@@ -44,4 +47,8 @@ private slots:
 	void testSetSelection_GivesTheDocumentsTheRemovalTakes();
 	void testSetSelection_RefusesFiltersWithoutConditions();
 	void testSetSelection_ParameterAloneGivesAllDocumentsOfTheState();
+	void testShareList_SelectsTheSharesOfTheDirection();
+	void testShareList_GivesThePagesOfTheNewestFirst();
+	void testShareList_SearchesTheDocumentAndTheOtherOrganization();
+	void testShareList_GivesNothingOfAllOrganizations();
 };

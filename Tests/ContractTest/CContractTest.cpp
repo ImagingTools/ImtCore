@@ -4,6 +4,7 @@
 
 // STL includes
 #include <algorithm>
+#include <functional>
 
 // Qt includes
 #include <QtCore/QJsonArray>
@@ -308,6 +309,91 @@ void CContractTest::testState_PeriodEndOfARenewingContract()
 	contract.SetParties(parties);
 	QCOMPARE(imtauth::ComputeContractState(contract, Day(31)).periodEnd, Day(60));
 	QCOMPARE(int(imtauth::ComputeContractState(contract, Day(61)).state), int(imtauth::CS_EXPIRED));
+}
+
+
+namespace
+{
+
+
+/**
+	The state the schedule of the contract saved at \c savedAt gives at \c time.
+*/
+imtauth::ContractState ScheduledState(const imtauth::IContractInfo& contract, const QDateTime& savedAt, const QDateTime& time)
+{
+	const imtauth::ContractState savedState = imtauth::ComputeContractState(contract, savedAt).state;
+	if (savedState != imtauth::CS_SIGNED && savedState != imtauth::CS_ACTIVE){
+		return savedState;
+	}
+
+	const imtauth::ContractStateSchedule schedule = imtauth::GetContractStateSchedule(contract, savedAt);
+	if (schedule.endsAt.isValid() && schedule.endsAt <= time){
+		return schedule.endState;
+	}
+
+	return (schedule.startsAt.isValid() && schedule.startsAt > time) ? imtauth::CS_SIGNED : imtauth::CS_ACTIVE;
+}
+
+
+} // anonymous namespace
+
+
+void CContractTest::testStateSchedule_TheStateOfLaterTimes()
+{
+	QList<QPair<QString, imtauth::CContractInfo>> contracts;
+	auto add = [&contracts](const QString& name, const std::function<void(imtauth::CContractInfo&)>& setup){
+		imtauth::CContractInfo contract;
+		FillContract(contract, true);
+		setup(contract);
+		contracts.append({name, contract});
+	};
+
+	add(QStringLiteral("without an end"), [](imtauth::CContractInfo&){});
+	add(QStringLiteral("starts later"), [](imtauth::CContractInfo& contract){ contract.SetEffectiveFrom(Day(20)); });
+	add(QStringLiteral("a term"), [](imtauth::CContractInfo& contract){ contract.SetTermDays(30); });
+	add(QStringLiteral("starts later with an end"), [](imtauth::CContractInfo& contract){ contract.SetEffectiveFrom(Day(10)); contract.SetValidUntil(Day(40)); });
+	add(QStringLiteral("renews"), [](imtauth::CContractInfo& contract){
+		contract.SetTermDays(30);
+		contract.SetAutoRenew(true);
+		contract.SetRenewalPeriodDays(30);
+	});
+	add(QStringLiteral("renewal refused"), [](imtauth::CContractInfo& contract){
+		contract.SetTermDays(30);
+		contract.SetAutoRenew(true);
+		contract.SetRenewalPeriodDays(30);
+		contract.SetRenewalNoticeDays(10);
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		parties[1].nonRenewalNoticeAt = Day(25);
+		contract.SetParties(parties);
+	});
+	add(QStringLiteral("terminated later"), [](imtauth::CContractInfo& contract){ contract.SetTerminatedAt(Day(15)); });
+	add(QStringLiteral("a party of two leaves"), [](imtauth::CContractInfo& contract){
+		FillContract(contract, true, 2);
+		SetPartyState(contract, "B", imtauth::IContractInfo::PS_NOTICE_GIVEN, Day(20));
+	});
+
+	// Saved at one time, the schedule tells the state ComputeContractState gives at every later time
+	for (const QPair<QString, imtauth::CContractInfo>& item : std::as_const(contracts)){
+		for (int savedDay : {-5, 0, 12, 50}){
+			for (int day : {0, 9, 10, 11, 15, 19, 20, 21, 29, 30, 31, 39, 40, 41, 59, 60, 61, 90, 400}){
+				if (day < savedDay){
+					continue;
+				}
+
+				QCOMPARE(QStringLiteral("%1 saved %2 at %3: %4").arg(item.first).arg(savedDay).arg(day)
+										.arg(int(ScheduledState(item.second, Day(savedDay), Day(day)))),
+							QStringLiteral("%1 saved %2 at %3: %4").arg(item.first).arg(savedDay).arg(day)
+										.arg(int(imtauth::ComputeContractState(item.second, Day(day)).state)));
+			}
+		}
+	}
+
+	// A contract not signed has no schedule
+	imtauth::CContractInfo draft;
+	FillContract(draft, false);
+	const imtauth::ContractStateSchedule none = imtauth::GetContractStateSchedule(draft, Day(0));
+	QVERIFY(!none.startsAt.isValid());
+	QVERIFY(!none.endsAt.isValid());
 }
 
 

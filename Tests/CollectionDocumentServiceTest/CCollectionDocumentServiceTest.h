@@ -705,6 +705,7 @@ private slots:
 	void CreateNewDocumentIsLoadingTest();
 	void CreateNewDocumentMultipleDocumentsTest();
 	void CreateNewDocumentProposedSourceDocumentIdUsedOnSaveTest();
+	void CreateNewDocumentsTogetherKeepTheirProposedIdsTest();
 
 	// OpenDocument tests
 	void OpenDocumentSuccessTest();

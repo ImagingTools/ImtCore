@@ -46,18 +46,12 @@ TestCase {
 			property bool canChangeOrganizationMember: false
 			property bool canChangeOrganizationMemberRole: false
 			property bool canManageOrganizationMembers: true
-			property var pendingMembers: [{"id": "member", "name": "Member"}]
-			property var pendingInvitations: []
-			property bool __membersModifiedLocally: false
-			property var invitations: []
 
 			function hasAnyPermission(ids){ return true }
 			function hasPermission(id){ return true }
 			function isOwner(userId){ return false }
 			function isInvitationExpired(invitation){ return false }
 			function formatInvitationInfo(invitedByName, expiresAt){ return "" }
-			function loadMembersFromModel(){}
-			function inviteSelectedUsers(selectedItems){ invitations.push(selectedItems) }
 		}
 	}
 
@@ -65,6 +59,31 @@ TestCase {
 		id: apiClientComp
 
 		QtObject {
+			// The people of the organization as the server gives them: "member" is a member, "invitee" is invited
+			property var people: [{"kind": "Invitation", "userId": "invitee", "userName": "Invitee", "invitationId": "i1"},
+				{"kind": "Member", "userId": "member", "userName": "Member", "organizationPermissions": []}]
+			property var memberRequests: []
+			property var invited: []
+
+			signal invitationCreated()
+
+			function fetchOrganizationMemberPage(tenantId, request, callback){
+				memberRequests.push(request)
+				let rows = []
+				for (let i = 0; i < people.length; ++i){
+					if (request.userIds.length === 0 || request.userIds.indexOf(people[i].userId) >= 0){
+						rows.push(people[i])
+					}
+				}
+				callback({"rows": rows.slice(request.offset, request.offset + request.count), "totalCount": rows.length}, "")
+			}
+
+			function createInvitation(tenantId, userId){
+				invited.push({"tenantId": tenantId, "userId": userId})
+			}
+
+			function fetchOrganizationPermissions(tenantId, userId){}
+
 			property FilterableSelectDataProvider invitableUsersListDataProvider: FilterableSelectDataProvider {
 				multiSelect: true
 
@@ -91,6 +110,31 @@ TestCase {
 		id: serverApiClientComp
 
 		QtObject {
+			// The people of the organization as the server gives them: "member" is a member, "invitee" is invited
+			property var people: [{"kind": "Invitation", "userId": "invitee", "userName": "Invitee", "invitationId": "i1"},
+				{"kind": "Member", "userId": "member", "userName": "Member", "organizationPermissions": []}]
+			property var memberRequests: []
+			property var invited: []
+
+			signal invitationCreated()
+
+			function fetchOrganizationMemberPage(tenantId, request, callback){
+				memberRequests.push(request)
+				let rows = []
+				for (let i = 0; i < people.length; ++i){
+					if (request.userIds.length === 0 || request.userIds.indexOf(people[i].userId) >= 0){
+						rows.push(people[i])
+					}
+				}
+				callback({"rows": rows.slice(request.offset, request.offset + request.count), "totalCount": rows.length}, "")
+			}
+
+			function createInvitation(tenantId, userId){
+				invited.push({"tenantId": tenantId, "userId": userId})
+			}
+
+			function fetchOrganizationPermissions(tenantId, userId){}
+
 			property FilterableSelectDataProvider invitableUsersListDataProvider: FilterableSelectDataProvider {
 				multiSelect: true
 				pageSize: 20
@@ -157,10 +201,13 @@ TestCase {
 		return null
 	}
 
-	function openInvitePopup(windowHeight, members, apiClient){
-		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent, windowHeight ? {"height": windowHeight} : {})
-		let stateManager = createTemporaryObject(stateManagerComp, testCase, members ? {"pendingMembers": members} : {})
-		let page = createTemporaryObject(pageComp, testCase.parent, {"stateManager": stateManager, "apiClient": apiClient ? apiClient : createTemporaryObject(apiClientComp, testCase)})
+	function openInvitePopup(windowHeight, apiClient){
+		// Above the page made after it, as the dialogs of the application are: the page (its list while it loads) would take the pointer
+		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent, windowHeight ? {"height": windowHeight, "z": 10} : {"z": 10})
+		let stateManager = createTemporaryObject(stateManagerComp, testCase)
+		let client = apiClient ? apiClient : createTemporaryObject(apiClientComp, testCase)
+		let page = createTemporaryObject(pageComp, testCase.parent, {"stateManager": stateManager, "apiClient": client,
+			"model": {"m_id": "tenant", "m_ownerId": "", "m_creatorId": "", "m_currentUserId": ""}})
 		wait(100)
 
 		let inviteLink = findItem(page, function(item){ return item.text === "+ Create Invitation" && item.visible })
@@ -174,42 +221,69 @@ TestCase {
 		}, 3000, "The invite popup opens")
 		wait(100)
 
-		return {"dialogView": dialogView, "stateManager": stateManager, "popup": popup}
+		return {"dialogView": dialogView, "stateManager": stateManager, "apiClient": client, "page": page, "popup": popup}
 	}
 
 	function inviteButton(popup){
 		return findItem(popup, function(item){ return item.text !== undefined && String(item.text).indexOf("Invite (") === 0 })
 	}
 
-	// Ticking users sends nothing; the Invite button sends the new ones once
+	// Ticking users sends nothing; the Invite button sends the ticked ones once
 	function test_inviteButtonSendsTheTickedUsers(){
 		let context = openInvitePopup()
+		let readCount = context.apiClient.memberRequests.length
 
-		context.popup.selectionChanged(["member", "u1"])
-		context.popup.selectionChanged(["member", "u1", "u2"])
+		context.popup.selectionChanged(["u1"])
+		context.popup.selectionChanged(["u1", "u2"])
 
-		compare(context.stateManager.invitations.length, 0, "A tick does not invite")
+		compare(context.apiClient.invited.length, 0, "A tick does not invite")
 		let button = inviteButton(context.popup)
 		verify(button)
-		compare(button.text, "Invite (2)", "Members already in the organization are not counted")
+		compare(button.text, "Invite (2)")
 
 		mouseClick(button)
 
-		compare(context.stateManager.invitations.length, 1)
-		compare(context.stateManager.invitations[0].length, 2)
-		compare(context.stateManager.invitations[0][0].id, "u1")
-		compare(context.stateManager.invitations[0][1].id, "u2")
+		compare(context.apiClient.invited.length, 2)
+		compare(context.apiClient.invited[0].tenantId, "tenant")
+		compare(context.apiClient.invited[0].userId, "u1")
+		compare(context.apiClient.invited[1].userId, "u2")
 		tryCompare(ModalDialogManager, "count", 0, 3000, "The popup closes")
+
+		// Only the ticked users were read, not the organization
+		compare(context.apiClient.memberRequests.length, readCount + 1)
+		compare(context.apiClient.memberRequests[readCount].userIds, ["u1", "u2"])
+		compare(context.apiClient.memberRequests[readCount].count, 2)
+	}
+
+	// A member or an invited user ticked is not invited again
+	function test_membersAndInvitedUsersAreNotInvitedAgain(){
+		let context = openInvitePopup()
+
+		context.popup.selectionChanged(["member", "u1", "invitee"])
+		mouseClick(inviteButton(context.popup))
+
+		compare(context.apiClient.invited.length, 1)
+		compare(context.apiClient.invited[0].userId, "u1")
+		tryCompare(ModalDialogManager, "count", 0, 3000)
+	}
+
+	// The popup is opened without the list of the members: the server offers no members
+	function test_thePopupGetsNoMemberList(){
+		let context = openInvitePopup()
+
+		compare(context.popup.preselectedIds.length, 0)
+		context.popup.closePopup()
+		tryCompare(ModalDialogManager, "count", 0, 3000)
 	}
 
 	function test_closedPopupInvitesNobody(){
 		let context = openInvitePopup()
 
-		context.popup.selectionChanged(["member", "u1"])
+		context.popup.selectionChanged(["u1"])
 		context.popup.closePopup()
 
 		tryCompare(ModalDialogManager, "count", 0, 3000)
-		compare(context.stateManager.invitations.length, 0)
+		compare(context.apiClient.invited.length, 0)
 	}
 
 	function test_inviteButtonWaitsForASelection(){
@@ -242,8 +316,7 @@ TestCase {
 		verify(bottomInWindow <= context.dialogView.height, "In the window: " + bottomInWindow + " of " + context.dialogView.height)
 
 		mouseClick(button)
-		compare(context.stateManager.invitations.length, 1)
-		compare(context.stateManager.invitations[0].length, 4)
+		compare(context.apiClient.invited.length, 4)
 	}
 
 	// Keyboard only: the Tab cycle reaches the Invite button after the list, and Return presses it
@@ -262,8 +335,7 @@ TestCase {
 		verify(button.activeFocus, "Tab reaches the Invite button")
 
 		keyClick(Qt.Key_Return)
-		compare(context.stateManager.invitations.length, 1)
-		compare(context.stateManager.invitations[0].length, 1)
+		compare(context.apiClient.invited.length, 1)
 	}
 
 	// Tab to the Invite button with one user ticked
@@ -298,7 +370,7 @@ TestCase {
 		keyClick(Qt.Key_Return)
 		wait(100)
 
-		compare(context.stateManager.invitations.length, 0, "Return toggles the hovered row")
+		compare(context.apiClient.invited.length, 0, "Return toggles the hovered row")
 		compare(context.popup.newSelection.length, 2)
 	}
 
@@ -386,7 +458,7 @@ TestCase {
 		compare(context.popup.focusedIndex, 4)
 		keyClick(Qt.Key_Return)
 		wait(100)
-		compare(context.stateManager.invitations.length, 0)
+		compare(context.apiClient.invited.length, 0)
 		compare(context.popup.newSelection.length, 2)
 	}
 
@@ -416,7 +488,7 @@ TestCase {
 		keyClick(Qt.Key_Return)
 		wait(100)
 		compare(context.popup.newSelection.length, 0, "Return removes the selected user")
-		compare(context.stateManager.invitations.length, 0)
+		compare(context.apiClient.invited.length, 0)
 	}
 
 	// Ticked users go to the group above the list, which gives way: the popup keeps its height
@@ -437,7 +509,7 @@ TestCase {
 	function openServerPopup(){
 		let apiClient = createTemporaryObject(serverApiClientComp, testCase)
 		let provider = apiClient.invitableUsersListDataProvider
-		let context = openInvitePopup(0, null, apiClient)
+		let context = openInvitePopup(0, apiClient)
 		compare(provider.requests.length, 1, "The first page is asked")
 		provider.answer()
 		wait(50)

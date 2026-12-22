@@ -42,6 +42,8 @@ ControlBase {
 	property var contentY: decorator_ ? decorator_.contentY : null;
 	
 	property bool forceFocus: false;
+	// Off while another menu opened over this one takes the keys
+	property bool shortcutsEnabled: true;
 	property bool centered: false;
 	property bool isUpwards: false;
 	
@@ -140,7 +142,7 @@ ControlBase {
 	
 	Shortcut {
 		sequence: "Escape";
-		enabled: popupMenuContainer.visible;
+		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
 		onActivated: {
 			popupMenuContainer.onEscape();
 		}
@@ -148,7 +150,7 @@ ControlBase {
 	
 	Shortcut {
 		sequence: "Return";
-		enabled: popupMenuContainer.visible;
+		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
 		onActivated: {
 			popupMenuContainer.onReturn();
 		}
@@ -156,7 +158,7 @@ ControlBase {
 	
 	Shortcut {
 		sequence: "Up";
-		enabled: popupMenuContainer.visible;
+		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
 		onActivated: {
 			popupMenuContainer.onKeyboardUp();
 		}
@@ -164,7 +166,7 @@ ControlBase {
 	
 	Shortcut {
 		sequence: "Down";
-		enabled: popupMenuContainer.visible;
+		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
 		onActivated: {
 			popupMenuContainer.onKeyboardDown();
 		}

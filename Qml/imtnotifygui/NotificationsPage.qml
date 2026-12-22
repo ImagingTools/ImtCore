@@ -21,6 +21,8 @@ RemoteCollectionView {
 	gqlGetListCommandId: "UserNotificationsList"
 	documentCollectionFilter: null
 	showRemoteChangesAlert: false
+	// The servers have no subscription to changes of the collection: the page reads again when the inbox changes
+	subscriptionCommandId: ""
 	additionalFieldIds: ["id", "typeId", "severity", "body", "actors", "subject", "arguments",
 		"groupCount", "createdAt", "isDelivered", "isRead"]
 
@@ -143,6 +145,10 @@ RemoteCollectionView {
 		notificationsPage.table.setColumnContentById("typeId", titleCellComp)
 		notificationsPage.table.setColumnContentById("severity", severityCellComp)
 		notificationsPage.table.setColumnContentById("createdAt", createdAtCellComp)
+		// The text of the notification gets the width, the severity and the date are short
+		notificationsPage.table.setColumnWidthPercent("typeId", 64)
+		notificationsPage.table.setColumnWidthPercent("severity", 14)
+		notificationsPage.table.setColumnWidthPercent("createdAt", 22)
 	}
 
 	onCommandActivated: {
@@ -275,6 +281,20 @@ RemoteCollectionView {
 
 				color: Style.subtitleColor
 				elide: Text.ElideRight
+			}
+
+			// A text cut by the width of the column is read in full on hover
+			MouseArea {
+				id: titleMouseArea
+				anchors.fill: parent
+				hoverEnabled: true
+				acceptedButtons: Qt.NoButton
+			}
+
+			TooltipArea {
+				text: titleLabel.implicitWidth > titleLabel.width || detailsLabel.implicitWidth > detailsLabel.width
+					  ? titleLabel.text + (detailsLabel.text !== "" ? " — " + detailsLabel.text : "") : ""
+				mouseArea: titleMouseArea
 			}
 		}
 	}

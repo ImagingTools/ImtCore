@@ -12,8 +12,9 @@ import imtauthgui 1.0
  *
  * Finds an organization in the directory, laid out like the roles and the groups of the organization.
  * The list is searched by the filter only: an empty filter shows nothing. The column "For you" tells how a found
- * organization stands to this one. A row opens its profile (DirectoryProfileDialog); "Add to address book"
- * asks the selected one to join. An organization not listed itself is offered to set up its profile.
+ * organization stands to this one: the address book is asked for the loaded rows only, never read whole. A row opens
+ * its profile (DirectoryProfileDialog); "Add to address book" asks the selected one to join. An organization not listed
+ * itself is offered to set up its profile.
  */
 SimpleCollectionPage {
 	id: searchPage
@@ -51,8 +52,14 @@ SimpleCollectionPage {
 	readonly property bool __canConnect: searchPage.stateManager ? searchPage.stateManager.canConnectOrganization : false
 	readonly property bool isOwnProfileHidden: searchPage.canEditProfile && !!searchPage.contractsApiClient
 		&& searchPage.contractsApiClient.directoryProfile !== null && searchPage.contractsApiClient.directoryProfile.isListed !== true
-	// Grows when the address book changes, the column "For you" follows it
+	// Grows when the relations change, the column "For you" follows it
 	property int __relationRevision: 0
+	// How the loaded organizations stand to this one, by their IDs; the ones asked and not in it stand in no relation
+	property var __relations: null
+	// The IDs of the loaded organizations the address book was asked for
+	property var __askedIds: null
+	// Grows when the address book changes: the answers of the older readings are dropped
+	property int __relationGeneration: 0
 
 	readonly property var __selectedItem: searchPage.selectionManager && searchPage.selectionManager.selectedIds.length === 1
 		? searchPage.__findItemById(searchPage.selectionManager.selectedIds[0]) : null
@@ -60,10 +67,7 @@ SimpleCollectionPage {
 		? searchPage.relationOf(searchPage.__selectedItem.id) : ""
 
 	function updateGui() {
-		if (searchPage.apiClient && searchPage.__tenantId !== "") {
-			searchPage.apiClient.fetchConnections(searchPage.__tenantId)
-			searchPage.apiClient.fetchConnectionRequests(searchPage.__tenantId)
-		}
+		searchPage.rereadRelations()
 		if (searchPage.canEditProfile && searchPage.contractsApiClient && searchPage.__tenantId !== "")
 			searchPage.contractsApiClient.fetchDirectoryProfile(searchPage.__tenantId)
 	}
@@ -74,27 +78,72 @@ SimpleCollectionPage {
 
 	// How an organization stands to this one: "partner", "sent", "received" or ""
 	function relationOf(otherTenantId) {
-		var connections = searchPage.apiClient ? searchPage.apiClient.connectionsModel : null
-		if (connections) {
-			for (var i = 0; i < connections.count; ++i) {
-				var connection = connections.get(i)
-				if (connection.status === "Active" && connection.partnerId === otherTenantId)
-					return "partner"
+		if (!searchPage.__relations)
+			return ""
+		return searchPage.__relations[otherTenantId] || ""
+	}
+
+	// The address book changed: the relations of every loaded organization are asked again
+	function rereadRelations() {
+		searchPage.__relationGeneration++
+		searchPage.__relations = null
+		searchPage.__askedIds = null
+		searchPage.__relationRevision++
+		searchPage.readNewRelations()
+	}
+
+	// Asks the address book for the loaded organizations not asked yet, a hundred at a time
+	function readNewRelations() {
+		if (!searchPage.apiClient || searchPage.__tenantId === "")
+			return
+
+		var asked = searchPage.__askedIds ? searchPage.__askedIds : {}
+		var ids = []
+		var items = searchPage.__listItems || []
+		for (var i = 0; i < items.length; ++i) {
+			var itemId = String(items[i].id)
+			if (asked[itemId] !== true) {
+				asked[itemId] = true
+				ids.push(itemId)
 			}
 		}
-		var requests = searchPage.apiClient ? searchPage.apiClient.connectionRequestsModel : null
-		if (requests) {
-			for (var j = 0; j < requests.count; ++j) {
-				var request = requests.get(j)
-				if (request.status !== "Pending")
-					continue
-				if (request.sourceTenantId === searchPage.__tenantId && request.targetTenantId === otherTenantId)
-					return "sent"
-				if (request.targetTenantId === searchPage.__tenantId && request.sourceTenantId === otherTenantId)
-					return "received"
+		searchPage.__askedIds = asked
+
+		for (var start = 0; start < ids.length; start += 100)
+			searchPage.__readRelationsOf(ids.slice(start, start + 100), searchPage.__relationGeneration)
+	}
+
+	function __readRelationsOf(partnerIds, generation) {
+		// An organization has at most a partner row and a request each way
+		var request = {"text": "", "partnerIds": partnerIds, "offset": 0, "count": partnerIds.length * 3}
+		searchPage.apiClient.fetchAddressBookPage(searchPage.__tenantId, request, function(data, errorText) {
+			if (!data || generation !== searchPage.__relationGeneration)
+				return
+
+			var rank = {"partner": 3, "sent": 2, "received": 1}
+			var relations = {}
+			var known = searchPage.__relations
+			for (var key in known)
+				relations[key] = known[key]
+			for (var i = 0; i < data.entries.length; ++i) {
+				var entry = data.entries[i]
+				var relation = entry.kind === "Partner" ? "partner" : entry.kind === "OutgoingRequest" ? "sent" : "received"
+				var current = relations[entry.partnerId] || ""
+				if (current === "" || rank[relation] > rank[current])
+					relations[entry.partnerId] = relation
 			}
+			searchPage.__relations = relations
+			searchPage.__relationRevision++
+		})
+	}
+
+	// The rows loaded: the new ones are asked for
+	Connections {
+		target: searchPage.dataProvider
+
+		function onDataChanged() {
+			Qt.callLater(searchPage.readNewRelations)
 		}
-		return ""
 	}
 
 	function relationText(relation) {
@@ -131,19 +180,17 @@ SimpleCollectionPage {
 	Connections {
 		target: searchPage.apiClient
 
-		function onConnectionsReceived() {
-			searchPage.__relationRevision++
-		}
-
-		function onConnectionRequestsReceived() {
-			searchPage.__relationRevision++
-		}
+		function onConnectionRequestApproved(connectionId) { searchPage.rereadRelations() }
+		function onConnectionRequestRejected() { searchPage.rereadRelations() }
+		function onConnectionRequestCanceled() { searchPage.rereadRelations() }
+		function onConnectionRemoved(connectionId) { searchPage.rereadRelations() }
+		function onSubscriptionConnectionCodesChanged(notification) { searchPage.rereadRelations() }
 
 		function onConnectionRequestCreated(requestId) {
 			if (!searchPage.visible)
 				return
 			PopupManager.addSuccessMessage(qsTr("The request was sent. The organization joins your address book once it accepts."), true)
-			searchPage.apiClient.fetchConnectionRequests(searchPage.__tenantId)
+			searchPage.rereadRelations()
 		}
 
 		function onConnectionRequestError(errorMessage) {

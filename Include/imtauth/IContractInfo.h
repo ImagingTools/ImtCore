@@ -76,15 +76,18 @@ public:
 	I_DECLARE_ENUM(PartyChannel, PC_INITIATOR, PC_ADDRESS_BOOK, PC_CONNECTION_CODE, PC_DIRECTORY, PC_CO_PARTY);
 
 	/**
-		An organization, or a group of the initiator in its internal contract: each user of the group accepts it personally.
+		An organization, a group of the initiator in its internal contract: each user of the group accepts it personally,
+		or the list of the users the initiator addressed (at most one per contract). The users of the list are not part
+		of the document: they are stored apart (IContractAudience), the party only stands for them.
 	*/
 	enum PartyKind
 	{
 		PK_ORGANIZATION = 0,
-		PK_GROUP
+		PK_GROUP,
+		PK_AUDIENCE
 	};
 
-	I_DECLARE_ENUM(PartyKind, PK_ORGANIZATION, PK_GROUP);
+	I_DECLARE_ENUM(PartyKind, PK_ORGANIZATION, PK_GROUP, PK_AUDIENCE);
 
 	struct Signature
 	{
@@ -103,7 +106,7 @@ public:
 
 	struct Party
 	{
-		/// The organization, or the group of a party of the kind PK_GROUP
+		/// The organization, the group of a party of the kind PK_GROUP, or GetAudiencePartyId() of the contract for PK_AUDIENCE
 		QByteArray tenantId;
 		QString tenantName;
 		PartyKind kind = PK_ORGANIZATION;
