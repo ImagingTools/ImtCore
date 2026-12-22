@@ -53,6 +53,7 @@ private slots:
 	void testAddressBook_RequestsThenPartners();
 	void testAddressBook_PortionsSearchAndChosenPartners();
 	void testConnectionManager_TheCodeOfAnOrganization();
+	void testConnectionManager_TheCodesSwitchedOffForTheInstallation();
 	void testConnectionManager_ARequestIsMadeOrRefused();
 	void testConnectionManager_AnotherServerAsksAtTheSameTime();
 	void testConnectionManager_PendingDuplicatesOfAnOlderDatabase();

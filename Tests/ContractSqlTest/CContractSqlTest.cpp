@@ -24,6 +24,7 @@
 #include <iser/CJsonMemReadArchive.h>
 #include <iser/CJsonMemWriteArchive.h>
 #include <iser/CPrimitiveTypesSerializer.h>
+#include <iprm/CEnableableParamComp.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CTextParam.h>
 #include <itest/CStandardTestExecutor.h>
@@ -2393,6 +2394,9 @@ struct CConnectionManagerFixture
 		manager->SetRef("DatabaseEngine", s_fixturePtr->engine);
 		manager->SetRef("TenantManager", tenants);
 		manager->SetRef("TenantDirectory", directory);
+		codesEnabled->InitComponent();
+		codesEnabled->SetEnabled(true);
+		manager->SetRef("ConnectionCodesEnabledParam", codesEnabled);
 		manager->InitComponent();
 
 		return true;
@@ -2409,6 +2413,7 @@ struct CConnectionManagerFixture
 	AddressBookProviderPtr addressBook;
 	icomp::TSimSharedComponentPtr<CTestTenantManagerComp> tenants;
 	icomp::TSimSharedComponentPtr<CTestDirectoryComp> directory;
+	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> codesEnabled;
 	icomp::TSimSharedComponentPtr<CTestConnectionManagerComp> manager;
 };
 
@@ -2476,6 +2481,38 @@ void CContractSqlTest::testConnectionManager_TheCodeOfAnOrganization()
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantConnectionCodes")")));
 	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
 	QVERIFY(fixture.manager->RegenerateConnectionCode(TenantId(1)).isEmpty());
+}
+
+
+void CContractSqlTest::testConnectionManager_TheCodesSwitchedOffForTheInstallation()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	const QString code = fixture.manager->GetConnectionCode(TenantId(1));
+	QVERIFY(!code.isEmpty());
+	QVERIFY(fixture.manager->AreConnectionCodesEnabled());
+
+	// The code given before works no more, and nobody gets a new one
+	fixture.codesEnabled->SetEnabled(false);
+	QVERIFY(!fixture.manager->AreConnectionCodesEnabled());
+	QVERIFY(fixture.manager->FindTenantByConnectionCode(code).isEmpty());
+	QVERIFY(fixture.manager->GetConnectionCode(TenantId(1)).isEmpty());
+	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+	QVERIFY(fixture.manager->RegenerateConnectionCode(TenantId(1)).isEmpty());
+	QVERIFY(!fixture.manager->SetAllowConnectionsByCode(TenantId(1), false));
+	QVERIFY(fixture.manager->GetConnectionCode(TenantId(9)).isEmpty());
+
+	QString error;
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(9), code, QString(), &error).isEmpty());
+	QCOMPARE(error, QStringLiteral("Connection codes are switched off"));
+
+	// The organizations still connect by their contracts
+	QVERIFY(!fixture.manager->EnsureConnection(TenantId(1), TenantId(9)).isEmpty());
+
+	fixture.codesEnabled->SetEnabled(true);
+	QCOMPARE(fixture.manager->GetConnectionCode(TenantId(1)), code);
+	QVERIFY(fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
 }
 
 

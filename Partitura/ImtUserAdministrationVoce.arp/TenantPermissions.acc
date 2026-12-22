@@ -193,6 +193,7 @@
                                 <Value>UpdateMembershipRole</Value>
                                 <Value>TransferTenantOwnership</Value>
                                 <Value>GetConnectionCode</Value>
+                                <Value>GetConnectionCodeSettings</Value>
                                 <Value>RegenerateConnectionCode</Value>
                                 <Value>SetAllowConnectionsByCode</Value>
                                 <Value>CreateConnectionRequest</Value>
@@ -417,6 +418,24 @@
                                 <Value>/OrganizationManagement/View</Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="GetConnectionCodeSettings" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetConnectionCodeSettings"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>

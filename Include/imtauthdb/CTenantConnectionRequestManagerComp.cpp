@@ -52,6 +52,12 @@ QString PairCondition(const QString& firstColumn, const QString& secondColumn, c
 
 // reimplemented (imtauth::ITenantConnectionRequestManager)
 
+bool CTenantConnectionRequestManagerComp::AreConnectionCodesEnabled() const
+{
+	return m_connectionCodesEnabledParamCompPtr.IsValid() ? m_connectionCodesEnabledParamCompPtr->IsEnabled() : *m_connectionCodesEnabledAttrPtr;
+}
+
+
 QString CTenantConnectionRequestManagerComp::GetConnectionCode(const QByteArray& tenantId)
 {
 	QString connectionCode;
@@ -110,7 +116,7 @@ bool CTenantConnectionRequestManagerComp::SetAllowConnectionsByCode(const QByteA
 
 QByteArray CTenantConnectionRequestManagerComp::FindTenantByConnectionCode(const QString& connectionCode) const
 {
-	if (connectionCode.isEmpty()){
+	if (connectionCode.isEmpty() || !AreConnectionCodesEnabled()){
 		return QByteArray();
 	}
 
@@ -128,6 +134,10 @@ QByteArray CTenantConnectionRequestManagerComp::CreateConnectionRequest(
 {
 	if (sourceTenantId.isEmpty() || connectionCode.isEmpty()){
 		return Refuse(QStringLiteral("Source organization and connection code are required"), errorMessagePtr);
+	}
+
+	if (!AreConnectionCodesEnabled()){
+		return Refuse(QStringLiteral("Connection codes are switched off"), errorMessagePtr);
 	}
 
 	const QByteArray targetTenantId = FindTenantByConnectionCode(connectionCode);
@@ -480,7 +490,7 @@ QByteArray CTenantConnectionRequestManagerComp::CreateRequest(
 
 bool CTenantConnectionRequestManagerComp::ReadConnectionCode(const QByteArray& tenantId, QString& connectionCode, bool& isAllowed) const
 {
-	if (!imtbase::isValidUuid(tenantId)){
+	if (!AreConnectionCodesEnabled() || !imtbase::isValidUuid(tenantId)){
 		return false;
 	}
 

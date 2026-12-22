@@ -1114,6 +1114,18 @@ sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload CTenantManagerController
 }
 
 
+sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload CTenantManagerControllerComp::OnGetConnectionCodeSettings(
+			const sdl::V1_0::imtauth::CGetConnectionCodeSettingsGqlRequest& /*request*/,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload response;
+	response.enabled = m_connectionRequestManagerCompPtr.IsValid() && m_connectionRequestManagerCompPtr->AreConnectionCodesEnabled();
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CGetConnectionCodePayload CTenantManagerControllerComp::OnGetConnectionCode(
 		const sdl::V1_0::imtauth::CGetConnectionCodeGqlRequest& request,
 		const ::imtgql::CGqlRequest& gqlRequest,
@@ -1150,6 +1162,12 @@ sdl::V1_0::imtauth::CGetConnectionCodePayload CTenantManagerControllerComp::OnGe
 				{s_viewOrganizationConnectionCodePermission},
 				accessError)){
 		response.errorMessage = accessError;
+		return response;
+	}
+
+	if (!m_connectionRequestManagerCompPtr->AreConnectionCodesEnabled()){
+		response.errorMessage = QStringLiteral("Connection codes are switched off");
+
 		return response;
 	}
 	

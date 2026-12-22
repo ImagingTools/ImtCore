@@ -220,6 +220,12 @@ type GetTenantIdsPayload {
 
 # --- Connection Code ---
 
+# Whether the organizations of this installation have connection codes; the client shows nothing about them otherwise
+type GetConnectionCodeSettingsPayload {
+	enabled: Boolean!
+	errorMessage: String
+}
+
 type TenantConnectionCode {
 	tenantId: ID!
 	connectionCode: String!
@@ -441,6 +447,7 @@ type Query {
 	GetTenantPermissions (input: GetTenantPermissionsInput): GetTenantPermissionsPayload!
 	GetPartnerTenant (input: GetPartnerTenantInput): GetPartnerTenantPayload!
 	GetTenantIds: GetTenantIdsPayload!
+	GetConnectionCodeSettings: GetConnectionCodeSettingsPayload!
 	GetConnectionCode (input: GetConnectionCodeInput): GetConnectionCodePayload!
 	GetAddressBook (input: GetAddressBookInput): GetAddressBookPayload!
 	GetAuditMessages (input: GetAuditMessagesInput): GetAuditMessagesPayload!

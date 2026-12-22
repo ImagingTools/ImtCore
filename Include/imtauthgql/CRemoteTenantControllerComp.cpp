@@ -521,6 +521,15 @@ sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload CRemoteTenantControllerC
 
 // --- Connection Code ---
 
+sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload CRemoteTenantControllerComp::OnGetConnectionCodeSettings(
+			const sdl::V1_0::imtauth::CGetConnectionCodeSettingsGqlRequest& /*request*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CGetConnectionCodePayload CRemoteTenantControllerComp::OnGetConnectionCode(
 			const sdl::V1_0::imtauth::CGetConnectionCodeGqlRequest& /*request*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

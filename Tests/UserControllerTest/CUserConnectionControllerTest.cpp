@@ -175,6 +175,7 @@ public:
 		I_REGISTER_INTERFACE(imtauth::ITenantConnectionRequestManager);
 	I_END_COMPONENT;
 
+	virtual bool AreConnectionCodesEnabled() const override { return true; }
 	virtual QString GetConnectionCode(const QByteArray& /*tenantId*/) override { return {}; }
 	virtual bool GetAllowConnectionsByCode(const QByteArray& tenantId) override { return tenantId == "alpha"; }
 	virtual QString RegenerateConnectionCode(const QByteArray& /*tenantId*/) override { return {}; }

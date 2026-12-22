@@ -114,6 +114,7 @@
         <Element ComponentName="GetPersonalShareTargets" X="100" Y="4050" Note=""/>
         <Element ComponentName="FilterBoundAudience" X="350" Y="4050" Note=""/>
         <Element ComponentName="GetAuditMessages" X="600" Y="4050" Note=""/>
+        <Element ComponentName="GetConnectionCodeSettings" X="850" Y="4050" Note=""/>
         <Element ComponentName="PartnerTenantPermissions" X="875" Y="125" Note=""/>
     </PositionMap>
     <EmbeddedRegistries>

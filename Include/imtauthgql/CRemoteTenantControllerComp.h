@@ -103,6 +103,10 @@ protected:
 				QString& errorMessage) const override;
 
 	// --- Connection Code ---
+	virtual sdl::V1_0::imtauth::CGetConnectionCodeSettingsPayload OnGetConnectionCodeSettings(
+				const sdl::V1_0::imtauth::CGetConnectionCodeSettingsGqlRequest& request,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetConnectionCodePayload OnGetConnectionCode(
 				const sdl::V1_0::imtauth::CGetConnectionCodeGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,

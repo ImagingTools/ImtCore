@@ -2729,6 +2729,7 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantConnectionRequestManager)
+	virtual bool AreConnectionCodesEnabled() const override { return false; }
 	virtual QString GetConnectionCode(const QByteArray& /*tenantId*/) override { return QString(); }
 	virtual bool GetAllowConnectionsByCode(const QByteArray& /*tenantId*/) override { return false; }
 	virtual QString RegenerateConnectionCode(const QByteArray& /*tenantId*/) override { return QString(); }
