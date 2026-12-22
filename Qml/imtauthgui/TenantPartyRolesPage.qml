@@ -33,7 +33,8 @@ SimpleCollectionPage {
 
 	// Opens a role of the parties with the roles of the organization created since knownRoleIds added to its roles to give
 	function openRoleWithNewRoles(partyRoleId, knownRoleIds) {
-		ModalDialogManager.openDialog(rolesPage.editorDialogComponent, {"itemId": partyRoleId, "rolesKnownBefore": knownRoleIds})
+		var row = rolesPage.__findItemById(partyRoleId)
+		rolesPage.openEditorDialog({"itemId": partyRoleId, "rolesKnownBefore": knownRoleIds}, row ? (row.title || row.id) : rolesPage.entityName)
 	}
 
 	readonly property string __tenantId: rolesPage.model && rolesPage.model.m_id ? String(rolesPage.model.m_id) : ""
@@ -175,6 +176,8 @@ SimpleCollectionPage {
 		}
 	}
 
+	// A role opens in place of the list, under the path of the header
+	editorDialogInPlace: true
 	editorDialogComponent: Component {
 		PartyRoleDialog {
 			tenantId: rolesPage.__tenantId

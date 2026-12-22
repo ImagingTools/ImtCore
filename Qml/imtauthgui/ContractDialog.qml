@@ -63,14 +63,21 @@ Dialog {
 	}
 
 	function __close() {
+		contractDialog.requestClose(function(canClose) {
+			if (canClose)
+				contractDialog.finished(Enums.yes)
+		})
+	}
+
+	// Asked by Close and by a page that leaves the contract shown in its place: callback(true) when it may close
+	function requestClose(callback) {
 		if (!contractDialog.isDirty) {
-			contractDialog.finished(Enums.yes)
+			callback(true)
 			return
 		}
 		ModalDialogManager.showConfirmationDialog(qsTr("Unsaved changes"), qsTr("The changes of the terms are not saved. Close the contract and lose them?"), function(result) {
-			if (result === Enums.yes)
-				contractDialog.finished(Enums.yes)
-		})
+			callback(result === Enums.yes)
+		}, false, true)
 	}
 
 	function __updateSaveButton() {

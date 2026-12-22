@@ -62,6 +62,8 @@
                 <file alias="imtcontrols/Dialogs/InputDialogBody.qml">Dialogs/InputDialogBody.qml</file>
                 <file alias="imtcontrols/Dialogs/ConfirmationDialog.qml">Dialogs/ConfirmationDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/MessageDialog.qml">Dialogs/MessageDialog.qml</file>
+                <file alias="imtcontrols/Dialogs/InPlaceDialogDecorator.qml">Dialogs/InPlaceDialogDecorator.qml</file>
+                <file alias="imtcontrols/Dialogs/InPlaceDialogHost.qml">Dialogs/InPlaceDialogHost.qml</file>
                 <file alias="imtcontrols/Dialogs/MessageDialogBody.qml">Dialogs/MessageDialogBody.qml</file>
                 <file alias="imtcontrols/Dialogs/MessagePopup.qml">Dialogs/MessagePopup.qml</file>
                 <file alias="imtcontrols/Dialogs/ProgressDialogManager.qml">Dialogs/ProgressDialogManager.qml</file>

@@ -145,6 +145,8 @@ SimpleCollectionPage {
 		}
 	}
 
+	// A type opens in place of the list, under the path of the header
+	editorDialogInPlace: true
 	editorDialogComponent: Component {
 		ContractTypeDialog {
 			tenantId: typesPage.__tenantId

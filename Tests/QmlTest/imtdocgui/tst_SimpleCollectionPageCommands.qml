@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
 import imtdocgui 1.0
 
 TestCase {
@@ -60,6 +62,37 @@ TestCase {
 						Text {
 							font.pixelSize: 14
 							text: modelData
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// The items are edited in a dialog, shown in place of the list
+	Component {
+		id: inPlaceDialogPageComp
+
+		SimpleCollectionPage {
+			width: 1200
+			height: 400
+			entityName: "Type"
+			listHeaderTitle: "Types"
+			stateManager: permissions
+			listModel: emptyModel
+			editorDialogInPlace: true
+			editorDialogComponent: Component {
+				Dialog {
+					property string itemId: ""
+
+					onStarted: {
+						addButton(Enums.close, "Close", true)
+					}
+
+					contentComp: Component {
+						Item {
+							width: 100
+							height: 100
 						}
 					}
 				}
@@ -283,5 +316,31 @@ TestCase {
 		})
 
 		compare(answers, [true])
+	}
+
+	// The dialog of the items opens in place of the list, under the path of the header, and goes back to it when closed
+	function test_theDialogOpensInPlace(){
+		let page = createTemporaryObject(inPlaceDialogPageComp, testCase.parent)
+		page.openEdit("t1", "Supply", "")
+		verify(page.editorOpen)
+		compare(page.editorTitle, "Supply")
+		compare(ModalDialogManager.count, 0, "No window")
+		let host = findItems(page, function(item){ return item.objectName === "InPlaceDialogHost" }, [])[0]
+		verify(host, "The dialog is in the page")
+		tryVerify(function(){ return host.dialog !== null })
+		compare(host.dialog.itemId, "t1")
+
+		host.dialog.finished(Enums.close)
+		tryVerify(function(){ return !page.editorOpen }, 2000, "Closed, the list is shown again")
+	}
+
+	function test_leavingTheDialogAsksIt(){
+		let page = createTemporaryObject(inPlaceDialogPageComp, testCase.parent)
+		page.openCreate()
+		verify(page.editorOpen)
+		let answers = []
+		page.requestCloseEditor(function(closed){ answers.push(closed) })
+		compare(answers, [true])
+		verify(!page.editorOpen)
 	}
 }

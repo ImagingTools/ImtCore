@@ -71,6 +71,11 @@ ViewBase {
 	property Component customEditorComponent: null
 	// A dialog creates and edits the items instead of an editor page; it is opened with {"itemId": id}, "" for a new item
 	property Component editorDialogComponent: null
+	// The dialog opens in place of the list, under the path of the header, instead of over the window (InPlaceDialogHost)
+	property bool editorDialogInPlace: false
+	// The parameters of the dialog opened in place, and its host while it is shown
+	property var __inPlaceDialogParameters: ({})
+	property var __inPlaceDialogHost: null
 	property bool showCreateButton: true
 	property var managePermissionIds: []
 	property var createPermissionIds: []
@@ -109,6 +114,15 @@ ViewBase {
 		}
 		if (root.__activeShellView && root.__activeShellView.state === "content") {
 			root.__activeShellView.requestClose(callback)
+			return
+		}
+		// A dialog in place may keep unsaved changes: it is asked first
+		if (root.__inPlaceDialogHost) {
+			root.__inPlaceDialogHost.requestClose(function(isClosed) {
+				if (isClosed && root.editorOpen)
+					root.__resetStackToList()
+				callback(isClosed)
+			})
 			return
 		}
 		root.__resetStackToList()
@@ -379,9 +393,29 @@ ViewBase {
 		collectionStackView.next()
 	}
 
+	// Opens editorDialogComponent with its parameters: in a window, or in place of the list under the path of the header
+	function openEditorDialog(parameters, title) {
+		if (!root.editorDialogInPlace) {
+			ModalDialogManager.openDialog(root.editorDialogComponent, parameters)
+			return
+		}
+		__clearExtraPages()
+		root.__isCreating = !parameters.itemId
+		root.__inPlaceDialogParameters = parameters
+		root.editorTitle = title
+		stackViewHeader.addHeader(root.__isCreating ? "create" : "edit", title)
+		var editorComponent = inPlaceDialogComponent
+		if (root.editorHost) {
+			root.__hostedEditor = root.editorHost.openSectionEditor(editorComponent)
+			return
+		}
+		collectionStackView.addPage(editorComponent)
+		collectionStackView.next()
+	}
+
 	function openCreate() {
 		if (root.editorDialogComponent) {
-			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": ""})
+			root.openEditorDialog({"itemId": ""}, root.createTitle !== "" ? root.createTitle : qsTr("Create New %1").arg(root.entityName))
 			return
 		}
 		__clearExtraPages()
@@ -404,7 +438,7 @@ ViewBase {
 
 	function __openEdit(itemId, itemName, itemDescription) {
 		if (root.editorDialogComponent) {
-			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": itemId})
+			root.openEditorDialog({"itemId": itemId}, itemName || qsTr("Edit %1").arg(root.entityName))
 			return
 		}
 		root.__editItemId = itemId
@@ -692,6 +726,29 @@ ViewBase {
 
 				sourceComponent: root.customEditorComponent
 			}
+		}
+	}
+
+	// The dialog of the items in place of the list: it goes back to the list once it is closed
+	Component {
+		id: inPlaceDialogComponent
+
+		InPlaceDialogHost {
+			id: inPlaceDialogHost
+
+			objectName: "InPlaceDialogHost"
+
+			Component.onCompleted: {
+				root.__inPlaceDialogHost = inPlaceDialogHost
+				inPlaceDialogHost.open(root.editorDialogComponent, root.__inPlaceDialogParameters)
+			}
+
+			Component.onDestruction: {
+				if (root.__inPlaceDialogHost === inPlaceDialogHost)
+					root.__inPlaceDialogHost = null
+			}
+
+			onClosed: root.popEditor()
 		}
 	}
 

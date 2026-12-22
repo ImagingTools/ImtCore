@@ -390,6 +390,8 @@ SimpleCollectionPage {
 		}
 	}
 
+	// A contract of the organization opens in place of the list, under the path of the header
+	editorDialogInPlace: true
 	editorDialogComponent: Component {
 		ContractDialog {
 			tenantId: contractsPage.listTenantId
