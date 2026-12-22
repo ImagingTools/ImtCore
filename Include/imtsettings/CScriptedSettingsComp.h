@@ -122,6 +122,10 @@ private:
 	std::unique_ptr<QFileSystemWatcher> m_watcherPtr;
 	/// Reads the settings file again after it could not be read; in the thread of the application, as the watcher
 	std::unique_ptr<QTimer> m_readRetryTimerPtr;
+	/// Reads the settings file when its folder has not changed for a moment; in the thread of the application
+	std::unique_ptr<QTimer> m_changeReadTimerPtr;
+	/// The settings file is read at the latest then, even if its folder keeps changing; used in the thread of the application
+	QDeadlineTimer m_changeReadDeadline;
 };
 
 

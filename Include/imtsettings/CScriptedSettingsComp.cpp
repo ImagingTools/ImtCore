@@ -38,6 +38,11 @@ const unsigned long s_writeRetryDelay = 50;
 const qint64 s_readRetryPeriod = 2000;
 const int s_readRetryDelay = 100;
 
+// A change of the settings file is read when its folder has not changed for a moment, at the latest a second after the
+// first change: see WatchSettingsFile
+const int s_changeSettleDelay = 200;
+const qint64 s_changeMaxDelay = 1000;
+
 
 bool ReadSmallFile(const QString& filePath, QByteArray& content, QString& errorMessage)
 {
@@ -189,6 +194,9 @@ void CScriptedSettingsComp::OnComponentDestroyed()
 	}
 
 	m_watcherPtr.reset();
+
+	// After the watcher, which starts it
+	m_changeReadTimerPtr.reset();
 
 	BaseClass::OnComponentDestroyed();
 }
@@ -491,7 +499,7 @@ void CScriptedSettingsComp::WatchSettingsFile()
 	}
 
 	QFileSystemWatcher* watcherPtr = m_watcherPtr.get();
-	auto onChanged = [this, watcherPtr](){
+	auto readFile = [this, watcherPtr](){
 		if (QFileInfo(m_filePath).isFile() && !watcherPtr->files().contains(m_filePath)){
 			watcherPtr->addPath(m_filePath);
 		}
@@ -499,8 +507,33 @@ void CScriptedSettingsComp::WatchSettingsFile()
 		ReadSettingsFile(false);
 	};
 
+	// Not at each change: Windows does not replace a file while another program has it open, and a program writing
+	// the file through a temporary file in its folder (QSaveFile, e.g. Agentino) changes the folder just before.
+	// Read at once, the file was open each time the writer tried again, a moment after its next temporary file,
+	// so that all its attempts were refused. The file is read when the folder has not changed for a moment.
+	m_changeReadTimerPtr = std::make_unique<QTimer>();
+	QTimer* changeTimerPtr = m_changeReadTimerPtr.get();
+	changeTimerPtr->setSingleShot(true);
+	changeTimerPtr->setInterval(s_changeSettleDelay);
+	if (changeTimerPtr->thread() != applicationThreadPtr){
+		changeTimerPtr->moveToThread(applicationThreadPtr);
+	}
+
+	auto onChanged = [this, changeTimerPtr](){
+		// In the thread of the application, as the timer
+		if (!changeTimerPtr->isActive()){
+			m_changeReadDeadline = QDeadlineTimer(s_changeMaxDelay);
+			changeTimerPtr->start();
+		}
+		else if (!m_changeReadDeadline.hasExpired()){
+			// A folder changing all the time (e.g. a log in it) does not keep the file from being read
+			changeTimerPtr->start();
+		}
+	};
+
 	QObject::connect(watcherPtr, &QFileSystemWatcher::fileChanged, watcherPtr, onChanged);
 	QObject::connect(watcherPtr, &QFileSystemWatcher::directoryChanged, watcherPtr, onChanged);
+	QObject::connect(changeTimerPtr, &QTimer::timeout, watcherPtr, readFile);
 
 	// Not a sleep in the handler of the watcher: it runs in the event loop of the application
 	auto timerPtr = std::make_unique<QTimer>();
@@ -510,7 +543,7 @@ void CScriptedSettingsComp::WatchSettingsFile()
 		timerPtr->moveToThread(applicationThreadPtr);
 	}
 
-	QObject::connect(timerPtr.get(), &QTimer::timeout, watcherPtr, onChanged);
+	QObject::connect(timerPtr.get(), &QTimer::timeout, watcherPtr, readFile);
 
 	QMutexLocker locker(&m_mutex);
 
