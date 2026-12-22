@@ -393,6 +393,68 @@ TestCase {
 		compare(client.changes[3].userIds, ["u1"])
 	}
 
+	// The dialog of an import with the text typed into it
+	function openImport(page, text){
+		ModalDialogManager.openDialog(page.__importDialogComp, {})
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.contentItem !== null
+			&& ModalDialogManager.topItem.buttonsModel.count > 0 }, 3000)
+		let dialog = ModalDialogManager.topItem
+		dialog.contentItem.setText(text)
+		return dialog
+	}
+
+	// The found users are added, the names not found stay in the field with the reason until they are corrected
+	function test_theNamesNotFoundStayInTheImport(){
+		testCase.useDialogs()
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let page = createPage(client)
+		wait(0)
+		let reads = client.audienceRequests.length
+		let dialog = openImport(page, "anna@example.com\nboris\nvera")
+		let note = findChild(dialog, "ContractAudienceImportNote")
+		verify(!note.visible)
+
+		dialog.finished(Enums.ok)
+		compare(client.changes.length, 1)
+		verify(!dialog.buttonIsEnabled(Enums.ok), "The answer is waited for")
+		dialog.finished(Enums.ok)
+		compare(client.changes.length, 1, "Nothing is sent twice")
+
+		client.changes[0].callback({"addedCount": 1, "alreadyCount": 0, "removedCount": 0, "notFound": ["boris", "vera"]}, "")
+		compare(ModalDialogManager.count, 1, "The dialog stays")
+		compare(dialog.contentItem.text, "boris\nvera", "Only the names not found are left")
+		verify(note.visible)
+		verify(note.text.indexOf("Users added to the list: 1; not found: 2") === 0, note.text)
+		verify(dialog.buttonIsEnabled(Enums.ok))
+
+		// A refused import keeps the text
+		dialog.contentItem.setText("boris@example.com")
+		dialog.finished(Enums.ok)
+		client.changes[1].callback(null, "No right")
+		compare(note.text, "No right")
+		compare(dialog.contentItem.text, "boris@example.com")
+
+		dialog.finished(Enums.ok)
+		client.changes[2].callback({"addedCount": 1, "alreadyCount": 0, "removedCount": 0, "notFound": []}, "")
+		tryCompare(ModalDialogManager, "count", 0, 3000, "Every name was found")
+	}
+
+	// The names typed for one contract are never sent to another, and its change does not wait for the answer of the first
+	function test_theImportClosesWithItsContract(){
+		testCase.useDialogs()
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let page = createPage(client)
+		let dialog = openImport(page, "boris")
+		dialog.finished(Enums.ok)
+		compare(client.changes.length, 1)
+
+		page.editor = {"contractsApiClient": client, "tenantId": "t2", "contract": {"id": "c2"}, "canViewMembers": true, "canEditAudience": true}
+		tryCompare(ModalDialogManager, "count", 0, 3000)
+		client.changes[0].callback({"addedCount": 0, "alreadyCount": 0, "removedCount": 0, "notFound": ["boris"]}, "")
+		page.removeUser("u1")
+		compare(client.changes.length, 2)
+	}
+
 	// A user who answered loses the permissions with the removal: it is confirmed first, and the answer is asked again
 	function test_aUserWhoAnsweredIsRemovedAfterAConfirmation(){
 		testCase.useDialogs()
@@ -460,6 +522,9 @@ TestCase {
 		compare(ContractTexts.audienceChangeText({"addedCount": 0, "alreadyCount": 0, "removedCount": 3, "notFound": []}),
 				"Users removed from the list: 3")
 		compare(ContractTexts.audienceChangeText({"addedCount": 0, "alreadyCount": 0, "removedCount": 0, "notFound": []}), "Nothing changed")
+		// Tens of thousands of names are counted, not listed
+		compare(ContractTexts.importRemainderText({"addedCount": 2, "alreadyCount": 1, "removedCount": 0, "notFound": ["x", "y"]}),
+				"Users added to the list: 2; already in the list: 1; not found: 2. The names not found are left in the field: correct or remove them.")
 		compare(ContractTexts.eventText("AudienceAdded"), "Users added to the list")
 		compare(ContractTexts.audienceSourceText("CreatedUsers"), "Created by the organization")
 	}

@@ -256,6 +256,17 @@ QtObject {
 		return parts.length > 0 ? parts.join("; ") : qsTr("Nothing changed")
 	}
 
+	// An import that did not find every name: the names themselves stay in the field of the dialog
+	function importRemainderText(change) {
+		var parts = []
+		if (change.addedCount > 0)
+			parts.push(qsTr("Users added to the list: %1").arg(change.addedCount))
+		if (change.alreadyCount > 0)
+			parts.push(qsTr("already in the list: %1").arg(change.alreadyCount))
+		parts.push(qsTr("not found: %1").arg(change.notFound.length))
+		return parts.join("; ") + ". " + qsTr("The names not found are left in the field: correct or remove them.")
+	}
+
 	// --- The permissions an organization gives ---
 
 	// The groups of the permissions of the product (TenantManagementApiClient.allPermissions) the organization holds,
