@@ -163,26 +163,6 @@
 <context>
     <name>ApplicationMain</name>
     <message>
-        <source>Try connecting to authorization server ...</source>
-        <translation type="vanished">Попытка подключения к серверу авторизации...</translation>
-    </message>
-    <message>
-        <source>Try connecting to </source>
-        <translation type="vanished">Попытка подключения к </translation>
-    </message>
-    <message>
-        <source>Server connection error</source>
-        <translation type="vanished">Ошибка соединения с сервером</translation>
-    </message>
-    <message>
-        <source>Assigned to you</source>
-        <translation type="vanished">Назначено вам</translation>
-    </message>
-    <message>
-        <source>Click to open →</source>
-        <translation type="vanished">Нажмите, чтобы открыть →</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+79"/>
         <source>Connecting to the authorization server...</source>
         <translation>Подключение к серверу авторизации...</translation>
@@ -233,14 +213,6 @@
         <location line="+1"/>
         <source>About</source>
         <translation>О продукте</translation>
-    </message>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT-токены</translation>
-    </message>
-    <message>
-        <source>Authorization server connection error</source>
-        <translation type="vanished">Сервер авторизации недоступен</translation>
     </message>
     <message>
         <source>Server</source>
@@ -492,22 +464,6 @@
         <translation>Связь «{subject}» с «{partner}» удалена</translation>
     </message>
     <message>
-        <source>&quot;{partner}&quot; proposes a relationship to &quot;{subject}&quot;</source>
-        <translation type="vanished">«{partner}» предлагает связь с «{subject}»</translation>
-    </message>
-    <message>
-        <source>The relationship of &quot;{subject}&quot; with &quot;{partner}&quot; was accepted</source>
-        <translation type="vanished">Связь «{subject}» с «{partner}» принята</translation>
-    </message>
-    <message>
-        <source>The relationship proposal of &quot;{subject}&quot; with &quot;{partner}&quot; was declined</source>
-        <translation type="vanished">Предложение о связи «{subject}» с «{partner}» отклонено</translation>
-    </message>
-    <message>
-        <source>The relationship of &quot;{subject}&quot; with &quot;{partner}&quot; ended</source>
-        <translation type="vanished">Связь «{subject}» с «{partner}» завершена</translation>
-    </message>
-    <message>
         <location line="-680"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+694"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+432"/>
@@ -562,14 +518,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
         <source>Connection</source>
         <translation>Подключение</translation>
-    </message>
-    <message>
-        <source>Relationship proposal</source>
-        <translation type="vanished">Предложение о связи</translation>
-    </message>
-    <message>
-        <source>Relationship</source>
-        <translation type="vanished">Связь</translation>
     </message>
     <message>
         <location line="+30"/>
@@ -710,22 +658,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
         <source>Connection removed</source>
         <translation>Связь удалена</translation>
-    </message>
-    <message>
-        <source>Relationship proposal received</source>
-        <translation type="vanished">Получено предложение о связи</translation>
-    </message>
-    <message>
-        <source>Relationship proposal approved</source>
-        <translation type="vanished">Предложение о связи одобрено</translation>
-    </message>
-    <message>
-        <source>Relationship proposal rejected</source>
-        <translation type="vanished">Предложение о связи отклонено</translation>
-    </message>
-    <message>
-        <source>Relationship ended</source>
-        <translation type="vanished">Связь прекращена</translation>
     </message>
     <message>
         <location line="-680"/>
@@ -1283,10 +1215,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+420"/>
         <source>New Group</source>
         <translation>Новая группа</translation>
-    </message>
-    <message>
-        <source>System Name</source>
-        <translation type="vanished">Название системы</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -2011,18 +1939,6 @@
         <translation>465</translation>
     </message>
     <message>
-        <source>qqmbxszuzxnylorx</source>
-        <translation type="vanished">qqmbxszuzxnylorx</translation>
-    </message>
-    <message>
-        <source>kucherenkord@gmail.com</source>
-        <translation type="vanished">kucherenkord@gmail.com</translation>
-    </message>
-    <message>
-        <source>smtp.gmail.com</source>
-        <translation type="vanished">smtp.gmail.com</translation>
-    </message>
-    <message>
         <location line="+8"/>
         <location line="+32"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+18"/>
@@ -2587,10 +2503,6 @@
         <location line="+2"/>
         <source>Tenant</source>
         <translation>Тенант</translation>
-    </message>
-    <message>
-        <source>Tenant Name</source>
-        <translation type="vanished">Название тенанта</translation>
     </message>
     <message>
         <location line="+20"/>
@@ -5721,22 +5633,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Запрошены изменения контракта</translation>
     </message>
     <message>
-        <source>&quot;{partner}&quot; suspended the permissions given by the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Права по контракту «{subject}» приостановлены стороной «{partner}»</translation>
-    </message>
-    <message>
-        <source>Contract permissions suspended</source>
-        <translation type="vanished">Права по контракту приостановлены</translation>
-    </message>
-    <message>
-        <source>&quot;{partner}&quot; proposes to end the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">«{partner}» предлагает расторгнуть контракт «{subject}»</translation>
-    </message>
-    <message>
-        <source>Contract termination proposed</source>
-        <translation type="vanished">Предложено расторжение контракта</translation>
-    </message>
-    <message>
         <location line="-16"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+42"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+22"/>
@@ -5763,22 +5659,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Contract terms to accept</source>
         <translation>Условия контракта к принятию</translation>
-    </message>
-    <message>
-        <source>&quot;{partner}&quot; resumed the permissions given by the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Права по контракту «{subject}» возобновлены стороной «{partner}»</translation>
-    </message>
-    <message>
-        <source>Contract permissions resumed</source>
-        <translation type="vanished">Права по контракту возобновлены</translation>
-    </message>
-    <message>
-        <source>The parties agreed to end the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Стороны согласовали расторжение контракта «{subject}»</translation>
-    </message>
-    <message>
-        <source>Contract termination agreed</source>
-        <translation type="vanished">Расторжение контракта согласовано</translation>
     </message>
     <message>
         <location line="-48"/>
@@ -5889,14 +5769,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-50"/>
         <source>Contract permissions received</source>
         <translation>Получены права по контракту</translation>
-    </message>
-    <message>
-        <source>It is your turn to sign the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Ваша очередь подписать контракт «{subject}»</translation>
-    </message>
-    <message>
-        <source>Contract to sign</source>
-        <translation type="vanished">Контракт на подпись</translation>
     </message>
     <message>
         <location line="+28"/>
@@ -6930,50 +6802,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Контракт не продлевается по окончании срока</translation>
     </message>
     <message>
-        <source>Propose termination</source>
-        <translation type="vanished">Предложить расторжение</translation>
-    </message>
-    <message>
-        <source>Propose the parties to end the contract on a day</source>
-        <translation type="vanished">Предложить сторонам расторгнуть договор с указанной даты</translation>
-    </message>
-    <message>
-        <source>Agree to terminate</source>
-        <translation type="vanished">Согласиться на расторжение</translation>
-    </message>
-    <message>
-        <source>Agree to end the contract on the proposed day</source>
-        <translation type="vanished">Согласиться расторгнуть договор в предложенный день</translation>
-    </message>
-    <message>
-        <source>Withdraw termination</source>
-        <translation type="vanished">Отозвать расторжение</translation>
-    </message>
-    <message>
-        <source>Withdraw the proposal to end the contract</source>
-        <translation type="vanished">Отозвать предложение о расторжении договора</translation>
-    </message>
-    <message>
-        <source>Stop permissions</source>
-        <translation type="vanished">Приостановить права</translation>
-    </message>
-    <message>
-        <source>Stop the permissions your organization gives within the contract</source>
-        <translation type="vanished">Приостановить права, которые ваша организация выдаёт по договору</translation>
-    </message>
-    <message>
-        <source>Resume permissions</source>
-        <translation type="vanished">Возобновить права</translation>
-    </message>
-    <message>
-        <source>Give the stopped permissions again</source>
-        <translation type="vanished">Снова выдать приостановленные права</translation>
-    </message>
-    <message>
-        <source>Archive</source>
-        <translation type="vanished">В архив</translation>
-    </message>
-    <message>
         <location line="+34"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+106"/>
@@ -7457,38 +7285,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Добро пожаловать</translation>
     </message>
     <message>
-        <source>Login</source>
-        <translation type="vanished">Логин</translation>
-    </message>
-    <message>
-        <source>Enter the login</source>
-        <translation type="vanished">Введите логин</translation>
-    </message>
-    <message>
         <location line="+154"/>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
     <message>
-        <source>Enter the password</source>
-        <translation type="vanished">Введите пароль</translation>
-    </message>
-    <message>
-        <source>Password recovery</source>
-        <translation type="vanished">Восстановить пароль</translation>
-    </message>
-    <message>
         <location line="+115"/>
         <source>Remember me</source>
         <translation>Запомнить меня</translation>
-    </message>
-    <message>
-        <source>Register</source>
-        <translation type="vanished">Зарегистрироваться</translation>
-    </message>
-    <message>
-        <source>User Registration</source>
-        <translation type="vanished">Регистрация пользователя</translation>
     </message>
     <message>
         <location line="+369"/>
@@ -9014,6 +8818,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Refresh</source>
         <translation>Обновить</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+332"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>CReportDocumentViewComp</name>
@@ -9289,6 +9108,21 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>No connection to the server</source>
         <translation>Нет соединения с сервером</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+267"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
+    </message>
 </context>
 <context>
     <name>CTaskManagerGuiComp</name>
@@ -9459,10 +9293,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="-1"/>
         <source>User-ID</source>
         <translation>ID пользователя</translation>
-    </message>
-    <message>
-        <source>InputSub-ID</source>
-        <translation type="vanished">Вх. суб-ID</translation>
     </message>
     <message>
         <location line="-7"/>
@@ -10131,10 +9961,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Удаление  выбранного  элемента</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Удалить выбранный элемент из коллекции ?</translation>
-    </message>
-    <message>
         <location line="+150"/>
         <source>Please enter the name of the new node</source>
         <translation>Введите название для узла</translation>
@@ -10185,10 +10011,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>CollectionView</name>
-    <message>
-        <source>Please select an item for showing additional informations</source>
-        <translation type="vanished">Выберите элемент чтобы увидеть дополнительную информацию</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+756"/>
         <source>Select an item to view additional information</source>
@@ -10249,10 +10071,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtcolgui/CollectionViewCommandsDelegateBase.qml" line="+18"/>
         <source>Deleting a selected element</source>
         <translation>Удаление  выбранного  элемента</translation>
-    </message>
-    <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Удалить выбранный элемент из коллекции ?</translation>
     </message>
     <message>
         <location line="+125"/>
@@ -10574,50 +10392,14 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Выберите из прав вашей организации. Пользователь группы %1 получает их, как только примет условия контракта.</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation type="obsolete">Добавить</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+51"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <source>%1 gives %2</source>
-        <translation type="vanished">%1 даёт %2</translation>
-    </message>
-    <message>
-        <source>Parties</source>
-        <translation type="vanished">Стороны</translation>
-    </message>
-    <message>
-        <source>Who gives</source>
-        <translation type="vanished">Кто даёт</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">Продукт</translation>
-    </message>
-    <message>
-        <source>Id of the product</source>
-        <translation type="vanished">Идентификатор продукта</translation>
-    </message>
-    <message>
         <location line="+135"/>
         <source>Permissions</source>
         <translation>Права</translation>
-    </message>
-    <message>
-        <source>Ids of the permissions, separated by commas</source>
-        <translation type="vanished">Идентификаторы прав через запятую</translation>
-    </message>
-    <message>
-        <source>Valid until</source>
-        <translation type="vanished">Действует до</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty while the contract is in force</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — пока действует контракт</translation>
     </message>
     <message>
         <location line="-136"/>
@@ -10668,10 +10450,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Optional</source>
         <translation>Необязательно</translation>
-    </message>
-    <message>
-        <source>Permissions of your organization</source>
-        <translation type="vanished">Права вашей организации</translation>
     </message>
     <message>
         <location line="-128"/>
@@ -10745,14 +10523,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>ContractDocumentsPage</name>
-    <message>
-        <source>Yes</source>
-        <translation type="vanished">Да</translation>
-    </message>
-    <message>
-        <source>No</source>
-        <translation type="vanished">Нет</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+84"/>
         <location line="+48"/>
@@ -10830,17 +10600,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Файл</translation>
     </message>
     <message>
-        <source>Part of the terms</source>
-        <translation type="vanished">Часть условий</translation>
-    </message>
-    <message>
         <location line="+2"/>
         <source>Added</source>
         <translation>Добавлен</translation>
-    </message>
-    <message>
-        <source>By</source>
-        <translation type="vanished">Кем</translation>
     </message>
     <message>
         <location line="-1"/>
@@ -10851,14 +10613,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+2"/>
         <source>State</source>
         <translation>Состояние</translation>
-    </message>
-    <message>
-        <source>New version</source>
-        <translation type="vanished">Новая версия</translation>
-    </message>
-    <message>
-        <source>The current version is kept as replaced</source>
-        <translation type="vanished">Текущая версия сохраняется как заменённая</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -11158,10 +10912,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Отмена</translation>
     </message>
     <message>
-        <source>No role</source>
-        <translation type="vanished">Без роли</translation>
-    </message>
-    <message>
         <location line="+73"/>
         <source>The organizations of the address book and the parties of your other contracts.</source>
         <translation>Организации адресной книги и стороны ваших других контрактов.</translation>
@@ -11206,10 +10956,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Role</source>
         <translation>Роль</translation>
-    </message>
-    <message>
-        <source>Signatures needed</source>
-        <translation type="vanished">Нужно подписей</translation>
     </message>
 </context>
 <context>
@@ -11397,22 +11143,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Задаёт получатель</translation>
     </message>
     <message>
-        <source>When in force</source>
-        <translation type="vanished">Когда вступит в силу</translation>
-    </message>
-    <message>
-        <source>None yet</source>
-        <translation type="vanished">Пока нет</translation>
-    </message>
-    <message>
-        <source>1 group</source>
-        <translation type="vanished">1 группа</translation>
-    </message>
-    <message>
-        <source>%1 groups</source>
-        <translation type="vanished">Групп: %1</translation>
-    </message>
-    <message>
         <location line="+47"/>
         <source>No permissions are given yet.</source>
         <translation>Права пока не выданы.</translation>
@@ -11472,14 +11202,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Take back these permissions? The members of the other organization lose them at once.</source>
         <translation>Забрать эти права? Участники другой организации сразу их потеряют.</translation>
-    </message>
-    <message>
-        <source>Groups receiving the permissions</source>
-        <translation type="vanished">Группы, получающие права</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
     </message>
     <message>
         <location line="-266"/>
@@ -11600,14 +11322,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Optional</source>
         <translation>Необязательно</translation>
-    </message>
-    <message>
-        <source>Terminate on</source>
-        <translation type="vanished">Расторгнуть с</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for today</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — сегодня</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -11756,26 +11470,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>e.g. Director</source>
         <translation>например, директор</translation>
     </message>
-    <message>
-        <source>Signature</source>
-        <translation type="vanished">Подпись</translation>
-    </message>
-    <message>
-        <source>Signed copy</source>
-        <translation type="vanished">Подписанный экземпляр</translation>
-    </message>
-    <message>
-        <source>Id of the signature</source>
-        <translation type="vanished">Идентификатор подписи</translation>
-    </message>
-    <message>
-        <source>The id given by the signature service</source>
-        <translation type="vanished">Идентификатор, выданный сервисом подписи</translation>
-    </message>
-    <message>
-        <source>Attach the scan of the signed copy to the contract first.</source>
-        <translation type="vanished">Сначала приложите к контракту скан подписанного экземпляра.</translation>
-    </message>
 </context>
 <context>
     <name>ContractStateBar</name>
@@ -11879,10 +11573,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+2"/>
         <source>Rejected</source>
         <translation>Отклонён</translation>
-    </message>
-    <message>
-        <source>Offer expired</source>
-        <translation type="vanished">Срок оферты истёк</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -11991,26 +11681,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Права забраны</translation>
     </message>
     <message>
-        <source>Main text</source>
-        <translation type="vanished">Основной текст</translation>
-    </message>
-    <message>
-        <source>Appendix</source>
-        <translation type="vanished">Приложение</translation>
-    </message>
-    <message>
-        <source>Signed copy</source>
-        <translation type="vanished">Подписанный экземпляр</translation>
-    </message>
-    <message>
-        <source>Amendment draft</source>
-        <translation type="vanished">Проект изменений</translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation type="obsolete">Другое</translation>
-    </message>
-    <message>
         <location line="-42"/>
         <source>Replaces</source>
         <translation>Заменяет</translation>
@@ -12024,18 +11694,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Related to</source>
         <translation>Связан с</translation>
-    </message>
-    <message>
-        <source>Scan of the signed copy</source>
-        <translation type="vanished">Скан подписанного экземпляра</translation>
-    </message>
-    <message>
-        <source>External electronic signature</source>
-        <translation type="vanished">Внешняя электронная подпись</translation>
-    </message>
-    <message>
-        <source>In the system</source>
-        <translation type="vanished">В системе</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -12091,30 +11749,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+2"/>
         <source>Renewal stopped</source>
         <translation>Продление остановлено</translation>
-    </message>
-    <message>
-        <source>Termination proposed</source>
-        <translation type="vanished">Предложено расторжение</translation>
-    </message>
-    <message>
-        <source>Termination agreed by a party</source>
-        <translation type="vanished">Сторона согласилась на расторжение</translation>
-    </message>
-    <message>
-        <source>Termination proposal withdrawn</source>
-        <translation type="vanished">Предложение о расторжении отозвано</translation>
-    </message>
-    <message>
-        <source>Termination agreed</source>
-        <translation type="vanished">Расторжение согласовано</translation>
-    </message>
-    <message>
-        <source>Permissions stopped</source>
-        <translation type="vanished">Права приостановлены</translation>
-    </message>
-    <message>
-        <source>Permissions resumed</source>
-        <translation type="vanished">Права возобновлены</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -12277,94 +11911,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Close</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>One party linked with every other one</source>
-        <translation type="vanished">Одна сторона связана со всеми остальными</translation>
-    </message>
-    <message>
-        <source>Chosen by the initiator</source>
-        <translation type="vanished">Выбирает инициатор</translation>
-    </message>
-    <message>
-        <source>Every party linked with every other one</source>
-        <translation type="vanished">Каждая сторона связана с каждой</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>e.g. Supply agreement</source>
-        <translation type="vanished">например, договор поставки</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Описание</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="vanished">Необязательно</translation>
-    </message>
-    <message>
-        <source>Prefix of the numbers</source>
-        <translation type="vanished">Префикс номеров</translation>
-    </message>
-    <message>
-        <source>e.g. SUP</source>
-        <translation type="vanished">например, ПОС</translation>
-    </message>
-    <message>
-        <source>Links</source>
-        <translation type="vanished">Связи</translation>
-    </message>
-    <message>
-        <source>Linked with every other party</source>
-        <translation type="vanished">Связана со всеми сторонами</translation>
-    </message>
-    <message>
-        <source>Term, days</source>
-        <translation type="vanished">Срок, дней</translation>
-    </message>
-    <message>
-        <source>Renewed automatically</source>
-        <translation type="vanished">Продлевается автоматически</translation>
-    </message>
-    <message>
-        <source>Renewal period, days</source>
-        <translation type="vanished">Период продления, дней</translation>
-    </message>
-    <message>
-        <source>Stop the renewal at least, days before</source>
-        <translation type="vanished">Отказаться от продления не позднее чем за, дней</translation>
-    </message>
-    <message>
-        <source>Notice period, days</source>
-        <translation type="vanished">Срок уведомления о выходе, дней</translation>
-    </message>
-    <message>
-        <source>The parties sign in their order</source>
-        <translation type="vanished">Стороны подписывают по очереди</translation>
-    </message>
-    <message>
-        <source>Signatures of each party</source>
-        <translation type="vanished">Подписей от каждой стороны</translation>
-    </message>
-    <message>
-        <source>Parties by role (0 - any number)</source>
-        <translation type="vanished">Стороны по ролям (0 — любое число)</translation>
-    </message>
-    <message>
-        <source>at least</source>
-        <translation type="vanished">не менее</translation>
-    </message>
-    <message>
-        <source>at most</source>
-        <translation type="vanished">не более</translation>
-    </message>
-    <message>
-        <source>Documents needed before sending</source>
-        <translation type="vanished">Документы, нужные до отправки</translation>
     </message>
 </context>
 <context>
@@ -12606,57 +12152,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Ответственный за контракт</translation>
     </message>
     <message>
-        <source>Save responsible person</source>
-        <translation type="vanished">Сохранить ответственного</translation>
-    </message>
-    <message>
         <location line="-386"/>
         <source>The responsible person was saved</source>
         <translation>Ответственный сохранён</translation>
-    </message>
-    <message>
-        <source>Relationship and counterparty tenant are required.</source>
-        <translation type="vanished">Необходимо указать связь и организацию-контрагента.</translation>
-    </message>
-    <message>
-        <source>Cooperation Contract</source>
-        <translation type="vanished">Договор о сотрудничестве</translation>
-    </message>
-    <message>
-        <source>Relationship</source>
-        <translation type="vanished">Связь</translation>
-    </message>
-    <message>
-        <source>Select relationship...</source>
-        <translation type="vanished">Выберите связь...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Counterparty Tenant</source>
-        <translation type="vanished">Организация-контрагент</translation>
-    </message>
-    <message>
-        <source>Select tenant...</source>
-        <translation type="vanished">Выберите организацию...</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="vanished">Область</translation>
-    </message>
-    <message>
-        <source>Optional — agreed scope of cooperation</source>
-        <translation type="vanished">Необязательно — согласованная область сотрудничества</translation>
-    </message>
-    <message>
-        <source>Valid From</source>
-        <translation type="vanished">Действует с</translation>
-    </message>
-    <message>
-        <source>Valid Until</source>
-        <translation type="vanished">Действует до</translation>
     </message>
     <message>
         <location line="-549"/>
@@ -12673,14 +12171,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+68"/>
         <source>A contract needs a name.</source>
         <translation>Укажите название контракта.</translation>
-    </message>
-    <message>
-        <source>Type the dates as dd.MM.yyyy.</source>
-        <translation type="vanished">Введите даты в формате дд.ММ.гггг.</translation>
-    </message>
-    <message>
-        <source>No type</source>
-        <translation type="vanished">Без типа</translation>
     </message>
     <message>
         <location line="+436"/>
@@ -12713,10 +12203,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Документ приложен</translation>
     </message>
     <message>
-        <source>The internal data were saved</source>
-        <translation type="vanished">Внутренние данные сохранены</translation>
-    </message>
-    <message>
         <location line="+23"/>
         <source>Done</source>
         <translation>Готово</translation>
@@ -12732,17 +12218,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Документ</translation>
     </message>
     <message>
-        <source>A new draft. The parties see it once it is sent.</source>
-        <translation type="vanished">Новый черновик. Стороны увидят его после отправки.</translation>
-    </message>
-    <message>
         <location line="+33"/>
         <source>State: %1</source>
         <translation>Состояние: %1</translation>
-    </message>
-    <message>
-        <source>your organization: %1</source>
-        <translation type="vanished">ваша организация: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -12760,33 +12238,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>сторона запросила изменения</translation>
     </message>
     <message>
-        <source>some permissions are stopped</source>
-        <translation type="vanished">часть прав приостановлена</translation>
-    </message>
-    <message>
-        <source>Termination on %1 proposed by %2: %3</source>
-        <translation type="vanished">%2 предлагает расторгнуть с %1: %3</translation>
-    </message>
-    <message>
-        <source>Create draft</source>
-        <translation type="vanished">Создать черновик</translation>
-    </message>
-    <message>
-        <source>Save terms</source>
-        <translation type="vanished">Сохранить условия</translation>
-    </message>
-    <message>
-        <source>Send to the parties</source>
-        <translation type="vanished">Отправить сторонам</translation>
-    </message>
-    <message>
         <location line="-625"/>
         <source>Remove draft</source>
         <translation>Удалить черновик</translation>
-    </message>
-    <message>
-        <source>Withdraw offer</source>
-        <translation type="vanished">Отозвать оферту</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -12797,14 +12251,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Withdraw</source>
         <translation>Отозвать</translation>
-    </message>
-    <message>
-        <source>Approve</source>
-        <translation type="vanished">Согласовать</translation>
-    </message>
-    <message>
-        <source>Sign</source>
-        <translation type="vanished">Подписать</translation>
     </message>
     <message>
         <location line="+1113"/>
@@ -13129,114 +12575,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Уведомить о выходе</translation>
     </message>
     <message>
-        <source>Revoke notice</source>
-        <translation type="vanished">Отозвать уведомление</translation>
-    </message>
-    <message>
-        <source>Stop renewal</source>
-        <translation type="vanished">Отказаться от продления</translation>
-    </message>
-    <message>
-        <source>Propose termination</source>
-        <translation type="vanished">Предложить расторжение</translation>
-    </message>
-    <message>
-        <source>Agree to terminate</source>
-        <translation type="vanished">Согласиться на расторжение</translation>
-    </message>
-    <message>
-        <source>Withdraw termination</source>
-        <translation type="vanished">Отозвать расторжение</translation>
-    </message>
-    <message>
-        <source>Resume permissions</source>
-        <translation type="vanished">Возобновить права</translation>
-    </message>
-    <message>
-        <source>Stop permissions</source>
-        <translation type="vanished">Приостановить права</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>e.g. Supply agreement</source>
-        <translation type="vanished">например, договор поставки</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="obsolete">Тип</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>The terms agreed, or attach the main text</source>
-        <translation type="vanished">Согласованные условия или приложите основной текст</translation>
-    </message>
-    <message>
-        <source>In force from</source>
-        <translation type="vanished">Действует с</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty from the conclusion</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — с момента заключения</translation>
-    </message>
-    <message>
-        <source>Term, days</source>
-        <translation type="vanished">Срок, дней</translation>
-    </message>
-    <message>
-        <source>Valid until</source>
-        <translation type="vanished">Действует до</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for no end</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — без окончания</translation>
-    </message>
-    <message>
-        <source>Renewed automatically</source>
-        <translation type="vanished">Продлевается автоматически</translation>
-    </message>
-    <message>
-        <source>Renewal period, days</source>
-        <translation type="vanished">Период продления, дней</translation>
-    </message>
-    <message>
-        <source>Stop the renewal at least, days before</source>
-        <translation type="vanished">Отказаться от продления не позднее чем за, дней</translation>
-    </message>
-    <message>
-        <source>Notice period, days</source>
-        <translation type="vanished">Срок уведомления о выходе, дней</translation>
-    </message>
-    <message>
-        <source>Sign until</source>
-        <translation type="vanished">Подписать до</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for no deadline</source>
-        <translation type="vanished">дд.ММ.гггг, пусто — без срока</translation>
-    </message>
-    <message>
-        <source>The parties sign in their order</source>
-        <translation type="vanished">Стороны подписывают по очереди</translation>
-    </message>
-    <message>
-        <source>Value</source>
-        <translation type="vanished">Сумма</translation>
-    </message>
-    <message>
-        <source>Currency</source>
-        <translation type="vanished">Валюта</translation>
-    </message>
-    <message>
-        <source>e.g. EUR</source>
-        <translation type="vanished">например, RUB</translation>
-    </message>
-    <message>
         <location line="-277"/>
         <source>Parties</source>
         <translation>Стороны</translation>
@@ -13247,97 +12585,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Добавить сторону</translation>
     </message>
     <message>
-        <source>Add by code</source>
-        <translation type="vanished">Добавить по коду</translation>
-    </message>
-    <message>
-        <source>(your organization)</source>
-        <translation type="vanished">(ваша организация)</translation>
-    </message>
-    <message>
-        <source>signatures %1 of %2</source>
-        <translation type="vanished">подписей %1 из %2</translation>
-    </message>
-    <message>
-        <source>leaves on %1</source>
-        <translation type="vanished">выходит %1</translation>
-    </message>
-    <message>
-        <source>its permissions are stopped</source>
-        <translation type="vanished">её права приостановлены</translation>
-    </message>
-    <message>
-        <source>Signed by %1%2 on %3, revision %4</source>
-        <translation type="vanished">Подписал(а) %1%2 %3, редакция %4</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation type="obsolete">Роль</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Удалить</translation>
-    </message>
-    <message>
-        <source>Links between the parties</source>
-        <translation type="vanished">Связи между сторонами</translation>
-    </message>
-    <message>
-        <source>The links appear with the parties: the parties of a link may exchange messages and documents and give each other permissions.</source>
-        <translation type="vanished">Связи появляются вместе со сторонами: стороны связи могут обмениваться сообщениями и документами и выдавать друг другу права.</translation>
-    </message>
-    <message>
-        <source>new</source>
-        <translation type="vanished">новая</translation>
-    </message>
-    <message>
-        <source>in force</source>
-        <translation type="vanished">действует</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation type="vanished">Сообщения</translation>
-    </message>
-    <message>
-        <source>Documents</source>
-        <translation type="vanished">Документы</translation>
-    </message>
-    <message>
-        <source>Permissions given within the contract</source>
-        <translation type="vanished">Права, выдаваемые по контракту</translation>
-    </message>
-    <message>
         <location line="+77"/>
         <source>Give permissions</source>
         <translation>Выдать права</translation>
-    </message>
-    <message>
-        <source>Save the terms first: the permissions are given within a saved link.</source>
-        <translation type="vanished">Сначала сохраните условия: права выдаются в рамках сохранённой связи.</translation>
-    </message>
-    <message>
-        <source>No permissions are given. The organization receiving permissions gives them to its groups once the contract is in force.</source>
-        <translation type="vanished">Права не выдаются. Организация, получающая права, раздаёт их своим группам, когда контракт вступит в силу.</translation>
-    </message>
-    <message>
-        <source>%1 gives %2</source>
-        <translation type="vanished">%1 даёт %2</translation>
-    </message>
-    <message>
-        <source>until %1</source>
-        <translation type="vanished">до %1</translation>
-    </message>
-    <message numerus="yes">
-        <source>given to %n group(s)</source>
-        <translation type="vanished">
-            <numerusform>выдано %n группе</numerusform>
-            <numerusform>выдано %n группам</numerusform>
-            <numerusform>выдано %n группам</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="obsolete">Группы</translation>
     </message>
     <message>
         <location line="-309"/>
@@ -13348,54 +12598,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+324"/>
         <source>Refer to a contract</source>
         <translation>Сослаться на контракт</translation>
-    </message>
-    <message>
-        <source>Replaced by another contract on %1</source>
-        <translation type="vanished">Заменён другим контрактом %1</translation>
-    </message>
-    <message>
-        <source>Internal</source>
-        <translation type="obsolete">Внутренняя</translation>
-    </message>
-    <message>
-        <source>Seen by your organization only</source>
-        <translation type="vanished">Видно только вашей организации</translation>
-    </message>
-    <message>
-        <source>Attach file</source>
-        <translation type="vanished">Приложить файл</translation>
-    </message>
-    <message>
-        <source>internal</source>
-        <translation type="vanished">внутренний</translation>
-    </message>
-    <message>
-        <source>replaced</source>
-        <translation type="vanished">заменён</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation type="obsolete">Скачать</translation>
-    </message>
-    <message>
-        <source>Internal data</source>
-        <translation type="vanished">Внутренние данные</translation>
-    </message>
-    <message>
-        <source>Internal number</source>
-        <translation type="vanished">Внутренний номер</translation>
-    </message>
-    <message>
-        <source>Notes</source>
-        <translation type="vanished">Заметки</translation>
-    </message>
-    <message>
-        <source>Remind of the deadlines, days before</source>
-        <translation type="vanished">Напоминать о сроках за, дней</translation>
-    </message>
-    <message>
-        <source>Save internal data</source>
-        <translation type="vanished">Сохранить внутренние данные</translation>
     </message>
     <message>
         <location line="-316"/>
@@ -13418,21 +12620,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Организация выйдет из контракта по истечении срока уведомления. Остальные стороны получат уведомление сейчас.</translation>
     </message>
     <message>
-        <source>The contract ends on the day once every bound party agrees.</source>
-        <translation type="vanished">Контракт прекратится в указанный день, когда согласятся все связанные им стороны.</translation>
-    </message>
-    <message>
-        <source>Propose</source>
-        <translation type="vanished">Предложить</translation>
-    </message>
-    <message>
         <location line="+19"/>
         <source>Sign the contract</source>
         <translation>Подписание контракта</translation>
-    </message>
-    <message>
-        <source>Groups receiving the permissions</source>
-        <translation type="vanished">Группы, получающие права</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -13445,17 +12635,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Сохранить документ</translation>
     </message>
     <message>
-        <source>Optional description</source>
-        <translation type="vanished">Необязательное описание</translation>
-    </message>
-    <message>
         <location line="-343"/>
         <source>Terms</source>
         <translation>Условия</translation>
-    </message>
-    <message>
-        <source>Optional free-form terms metadata</source>
-        <translation type="vanished">Необязательные условия в свободной форме</translation>
     </message>
     <message>
         <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
@@ -13609,93 +12791,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>CrossOrgGrantView</name>
-    <message>
-        <source>This grant was created for your organization (read-only)</source>
-        <translation type="vanished">Этот доступ предоставлен вашей организации (только чтение)</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Имя</translation>
-    </message>
-    <message>
-        <source>Generated from the organization and the roles if left empty</source>
-        <translation type="vanished">Если не заполнено, формируется из организации и ролей</translation>
-    </message>
-    <message>
-        <source>Granting Organization</source>
-        <translation type="vanished">Предоставляющая организация</translation>
-    </message>
-    <message>
-        <source>Target Organization</source>
-        <translation type="vanished">Целевая организация</translation>
-    </message>
-    <message>
-        <source>Select organization...</source>
-        <translation type="vanished">Выберите организацию...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Выбрать</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Удалить</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Роли</translation>
-    </message>
-    <message>
-        <source>Add Role</source>
-        <translation type="vanished">Добавить роль</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Optional description</source>
-        <translation type="vanished">Необязательное описание</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>Expires At</source>
-        <translation type="vanished">Истекает</translation>
-    </message>
-    <message>
-        <source>The grant will expire on the selected date</source>
-        <translation type="vanished">Срок действия доступа истечёт в выбранную дату</translation>
-    </message>
-    <message>
-        <source>7 Days</source>
-        <translation type="vanished">7 дней</translation>
-    </message>
-    <message>
-        <source>30 Days</source>
-        <translation type="vanished">30 дней</translation>
-    </message>
-    <message>
-        <source>60 Days</source>
-        <translation type="vanished">60 дней</translation>
-    </message>
-    <message>
-        <source>90 Days</source>
-        <translation type="vanished">90 дней</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">Без срока действия</translation>
-    </message>
-    <message>
-        <source>No connected organizations. Connect one under Relationships first.</source>
-        <translation type="vanished">Нет связанных организаций. Сначала добавьте связь в разделе «Связи».</translation>
-    </message>
-</context>
-<context>
     <name>CustomTextField</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+289"/>
@@ -13710,26 +12805,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>DatabaseAccessSettingsEditor</name>
-    <message>
-        <source>Database restore was successful</source>
-        <translation type="vanished">База данных успешно восстановлена</translation>
-    </message>
-    <message>
-        <source>Error when trying to restore the database</source>
-        <translation type="vanished">Ошибка при попытки восстановить базу данных</translation>
-    </message>
-    <message>
-        <source>Error when trying to create a database backup</source>
-        <translation type="vanished">Ошибка при попытки создать резервную копию</translation>
-    </message>
-    <message>
-        <source>Select backup file</source>
-        <translation type="vanished">Выберите файл для восстановления</translation>
-    </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Сохранить файл</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+41"/>
         <source>Database name</source>
@@ -13780,30 +12855,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Test connection successfully</source>
         <translation>Соединение успешно</translation>
     </message>
-    <message>
-        <source>Backup Information</source>
-        <translation type="vanished">Информация о резервной копии</translation>
-    </message>
-    <message>
-        <source>Backup data</source>
-        <translation type="vanished">Резервная копия</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Перед выполнением операции проверьте подключение к серверу</translation>
-    </message>
-    <message>
-        <source>Backup</source>
-        <translation type="vanished">Резервная копия</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">Восстановление данных из резервной копии</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">Восстановить</translation>
-    </message>
 </context>
 <context>
     <name>DatabaseBackupController</name>
@@ -13816,10 +12867,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+11"/>
         <source>Backup data</source>
         <translation>Резервная копия</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Перед выполнением операции проверьте подключение к серверу</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -13840,10 +12887,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Restore</source>
         <translation>Восстановить</translation>
-    </message>
-    <message>
-        <source>Restore successful</source>
-        <translation type="vanished">Восстановлени</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -13902,25 +12945,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Резервная копия создаётся на этом компьютере с помощью инструментов PostgreSQL (pg_dump)</translation>
     </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Сохранить файл</translation>
-    </message>
 </context>
 <context>
     <name>DateInput</name>
-    <message>
-        <source>Wrong date format!</source>
-        <translation type="vanished">Неверный формат даты!</translation>
-    </message>
-    <message>
-        <source>Invalid month value!</source>
-        <translation type="vanished">Неверное значение месяца!</translation>
-    </message>
-    <message>
-        <source>Invalid day value!</source>
-        <translation type="vanished">Неверное значение дня!</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+286"/>
         <source>Date:</source>
@@ -14239,21 +13266,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Error loading document history</source>
         <translation>Ошибка загрузки истории документа</translation>
     </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>There is no history for this document</source>
-        <translation type="vanished">Нет истории для этого документа</translation>
-    </message>
 </context>
 <context>
     <name>DocumentRevisionDialog</name>
-    <message>
-        <source>Revision Manager</source>
-        <translation type="vanished">Менеджер ревизий</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+13"/>
         <source>Revisions (%1)</source>
@@ -14273,10 +13288,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+3"/>
         <source>Close</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>The document revision has been successfully delete</source>
-        <translation type="vanished">Ревизия документа успешно удалена</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -14307,26 +13318,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Delete the selected revision?</source>
         <translation>Удалить выбранную ревизию?</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Пользователь</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">Ревизия</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation type="vanished">Время</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
     </message>
 </context>
 <context>
@@ -14457,57 +13448,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+11"/>
         <source>No entity selected</source>
         <translation>Объект не выбран</translation>
-    </message>
-</context>
-<context>
-    <name>EntityContextTicketsDialog</name>
-    <message>
-        <source>Entity Tickets</source>
-        <translation type="vanished">Заявки сущности</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Закрыть</translation>
-    </message>
-    <message>
-        <source>Ticket successfully created</source>
-        <translation type="vanished">Заявка успешно создана</translation>
-    </message>
-    <message>
-        <source>Create ticket for this entity</source>
-        <translation type="vanished">Создать заявку для этой сущности</translation>
-    </message>
-    <message>
-        <source>Title</source>
-        <translation type="vanished">Заголовок</translation>
-    </message>
-    <message>
-        <source>Enter ticket title...</source>
-        <translation type="vanished">Введите заголовок заявки...</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Describe the issue...</source>
-        <translation type="vanished">Опишите проблему...</translation>
-    </message>
-    <message>
-        <source>Create Ticket</source>
-        <translation type="vanished">Создать заявку</translation>
-    </message>
-    <message>
-        <source>Linked Tickets</source>
-        <translation type="vanished">Связанные заявки</translation>
-    </message>
-    <message>
-        <source>No tickets linked to this entity</source>
-        <translation type="vanished">Нет заявок, связанных с этой сущностью</translation>
-    </message>
-    <message>
-        <source>Loading tickets...</source>
-        <translation type="vanished">Загрузка заявок...</translation>
     </message>
 </context>
 <context>
@@ -15084,14 +14024,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Позволяет выдавать права организации другим сторонам её контрактов и забирать их.</translation>
     </message>
     <message>
-        <source>Suspend Permissions</source>
-        <translation type="vanished">Приостановка прав</translation>
-    </message>
-    <message>
-        <source>Allows stopping and resuming the permissions the organization gives by a contract.</source>
-        <translation type="vanished">Позволяет приостанавливать и возобновлять права, выдаваемые организацией по контракту.</translation>
-    </message>
-    <message>
         <location line="+3"/>
         <source>Distribute Received Permissions</source>
         <translation>Раздача полученных прав</translation>
@@ -15220,13 +14152,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
         <source>Allows moving the documents the user created to another organization of the user or to the personal space.</source>
         <translation>Позволяет переносить созданные пользователем документы в другую его организацию или в личное пространство.</translation>
-    </message>
-</context>
-<context>
-    <name>FeatureCollectionView</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
     </message>
 </context>
 <context>
@@ -15502,10 +14427,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>и ещё %1</translation>
     </message>
     <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Идентификатор</translation>
-    </message>
-    <message>
         <location line="-1179"/>
         <source>Enter the feature ID</source>
         <translation>Введите идентификатор</translation>
@@ -15518,25 +14439,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Описание</translation>
     </message>
     <message>
-        <source>Is Optional</source>
-        <translation type="vanished">Необязательный</translation>
-    </message>
-    <message>
-        <source>Feature Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Is Permission</source>
-        <translation type="vanished">Право</translation>
-    </message>
-    <message>
         <location line="-547"/>
         <source>Enter the description</source>
         <translation>Введите описание</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Зависимости</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -15601,10 +14506,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Select all</source>
         <translation>Выделить все</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
     </message>
 </context>
 <context>
@@ -16037,41 +14938,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>GqlBasedCollectionDocumentService</name>
-    <message>
-        <source>Invalid user-ID</source>
-        <translation type="vanished">Неверный ID пользователя</translation>
-    </message>
-    <message>
-        <source>Invalid document-ID</source>
-        <translation type="vanished">Неверный ID документа</translation>
-    </message>
-    <message>
-        <source>Document data is invalid</source>
-        <translation type="vanished">Данные документа недействительны</translation>
-    </message>
-    <message>
-        <source>Save document failed</source>
-        <translation type="vanished">Не удалось сохранить документ</translation>
-    </message>
-    <message>
-        <source>Close document failed</source>
-        <translation type="vanished">Не удалось закрыть документ</translation>
-    </message>
-    <message>
-        <source>Undo failed</source>
-        <translation type="vanished">Не удалось отменить действие</translation>
-    </message>
-    <message>
-        <source>Invalid step count</source>
-        <translation type="vanished">Неверное количество шагов</translation>
-    </message>
-    <message>
-        <source>Redo failed</source>
-        <translation type="vanished">Не удалось повторить действие</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedContractsApiClient</name>
     <message>
         <location filename="../../../Qml/imtguigql/GqlBasedContractsApiClient.qml" line="+263"/>
@@ -16131,17 +14997,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>GqlBasedProfileApiClient</name>
-    <message>
-        <source>(delegated)</source>
-        <translation type="vanished">(делегировано)</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Нет организации</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedServerSettingsController</name>
     <message>
         <source>Server tokens</source>
@@ -16170,10 +15025,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
         <source>Invitation resent</source>
         <translation>Приглашение отправлено повторно</translation>
-    </message>
-    <message>
-        <source>The changes could not be saved</source>
-        <translation type="vanished">Не удалось сохранить изменения</translation>
     </message>
 </context>
 <context>
@@ -16342,17 +15193,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>LicenseEditor</name>
     <message>
-        <source>License Name</source>
-        <translation type="vanished">Название лицензии</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtlicgui/LicenseEditor.qml" line="+599"/>
         <source>Enter the license name</source>
         <translation>Введите название лицензии</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="vanished">Идентификатор лицензии</translation>
     </message>
     <message>
         <location line="-258"/>
@@ -16563,10 +15406,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Очистить</translation>
     </message>
     <message>
-        <source>Enter the license description</source>
-        <translation type="vanished">Введите описание лицензии</translation>
-    </message>
-    <message>
         <location line="-463"/>
         <source>Product</source>
         <translation>Продукт</translation>
@@ -16575,14 +15414,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-105"/>
         <source>Features</source>
         <translation>Свойства</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Зависимости</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
     </message>
 </context>
 <context>
@@ -17074,14 +15905,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Информация</translation>
     </message>
     <message>
-        <source>Read</source>
-        <translation type="vanished">Прочитанные</translation>
-    </message>
-    <message>
-        <source>Remove the selected notifications?</source>
-        <translation type="vanished">Удалить выбранные уведомления?</translation>
-    </message>
-    <message>
         <location line="-169"/>
         <source>Removing notifications</source>
         <translation>Удаление уведомлений</translation>
@@ -17097,17 +15920,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Важность</translation>
     </message>
     <message>
-        <source>State</source>
-        <translation type="vanished">Состояние</translation>
-    </message>
-    <message>
         <location line="+20"/>
         <source>Type</source>
         <translation>Тип</translation>
-    </message>
-    <message>
-        <source>Unread</source>
-        <translation type="vanished">Непрочитанные</translation>
     </message>
     <message>
         <location line="-224"/>
@@ -17122,10 +15937,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtlicgui/PackageCollectionViewCommandsDelegate.qml" line="+9"/>
         <source>Deleting a feature</source>
         <translation>Удаление фичи</translation>
-    </message>
-    <message>
-        <source>Delete the selected feature ?</source>
-        <translation type="vanished">Удалить выбранную фичу ?</translation>
     </message>
 </context>
 <context>
@@ -17143,14 +15954,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>PageAboutProvider</name>
-    <message>
-        <source>Server Log</source>
-        <translation type="vanished">Серверный лог</translation>
-    </message>
-    <message>
-        <source>Server Version</source>
-        <translation type="vanished">Версия сервера</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+90"/>
         <source>Services</source>
@@ -17175,10 +15978,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>Pagination</name>
-    <message>
-        <source>Per page: </source>
-        <translation type="vanished">На страницу: </translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+118"/>
         <source>No items</source>
@@ -17246,89 +16045,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+7"/>
         <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
         <translation>Когда партнёр примет запрос, организации окажутся в адресных книгах друг друга. Роли, условия и доступ к данным согласуются в контракте.</translation>
-    </message>
-</context>
-<context>
-    <name>PartnerTermsDialog</name>
-    <message>
-        <source>Partner</source>
-        <translation type="vanished">Партнёр</translation>
-    </message>
-    <message>
-        <source>Supplier</source>
-        <translation type="vanished">Поставщик</translation>
-    </message>
-    <message>
-        <source>Customer</source>
-        <translation type="vanished">Заказчик</translation>
-    </message>
-    <message>
-        <source>Affiliate</source>
-        <translation type="vanished">Аффилированная организация</translation>
-    </message>
-    <message>
-        <source>Parent organization</source>
-        <translation type="vanished">Материнская организация</translation>
-    </message>
-    <message>
-        <source>Subsidiary</source>
-        <translation type="vanished">Дочерняя организация</translation>
-    </message>
-    <message>
-        <source>Send request</source>
-        <translation type="vanished">Отправить запрос</translation>
-    </message>
-    <message>
-        <source>Propose terms</source>
-        <translation type="vanished">Предложить условия</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Organizations do not see each other. You can connect only by the code the partner gave you.</source>
-        <translation type="vanished">Организации не видят друг друга. Подключиться можно только по коду, который дал партнёр.</translation>
-    </message>
-    <message>
-        <source>Partner&apos;s code</source>
-        <translation type="vanished">Код партнёра</translation>
-    </message>
-    <message>
-        <source>Enter code...</source>
-        <translation type="vanished">Введите код...</translation>
-    </message>
-    <message>
-        <source>We are for them</source>
-        <translation type="vanished">Мы для них</translation>
-    </message>
-    <message>
-        <source>They are for us</source>
-        <translation type="vanished">Они для нас</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="vanished">Область</translation>
-    </message>
-    <message>
-        <source>Optional — empty applies to all resources</source>
-        <translation type="vanished">Необязательно — пусто означает все ресурсы</translation>
-    </message>
-    <message>
-        <source>Message to the partner</source>
-        <translation type="vanished">Сообщение партнёру</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="vanished">Необязательно</translation>
-    </message>
-    <message>
-        <source>The partner accepts the request once: the connection and the relationship come into force together. Access to your data is given separately, with grants.</source>
-        <translation type="vanished">Партнёр принимает запрос один раз: подключение и отношения вступают в силу вместе. Доступ к вашим данным выдаётся отдельно, через права доступа.</translation>
-    </message>
-    <message>
-        <source>The new terms come into force when the partner accepts them.</source>
-        <translation type="vanished">Новые условия вступят в силу, когда партнёр их примет.</translation>
     </message>
 </context>
 <context>
@@ -17472,53 +16188,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Восстановить</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Close</source>
         <translation>Закрыть</translation>
-    </message>
-    <message>
-        <source>None</source>
-        <translation type="obsolete">Нет</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>e.g. Distributor</source>
-        <translation type="vanished">например, дистрибьютор</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Описание</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="vanished">Необязательно</translation>
-    </message>
-    <message>
-        <source>Role of a party</source>
-        <translation type="vanished">Роль стороны</translation>
-    </message>
-    <message>
-        <source>The role an organization has in a contract</source>
-        <translation type="vanished">Роль организации в контракте</translation>
-    </message>
-    <message>
-        <source>Role in a link</source>
-        <translation type="vanished">Роль в связи</translation>
-    </message>
-    <message>
-        <source>The role an organization has for another party</source>
-        <translation type="vanished">Роль организации по отношению к другой стороне</translation>
-    </message>
-    <message>
-        <source>Paired role</source>
-        <translation type="vanished">Парная роль</translation>
     </message>
 </context>
 <context>
@@ -17923,10 +16595,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Проверить почту</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation type="vanished">Да</translation>
-    </message>
-    <message>
         <location line="-29"/>
         <source>Check the code</source>
         <translation>Проверить код</translation>
@@ -17997,14 +16665,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Новый код можно получить через</translation>
     </message>
     <message>
-        <source>Username</source>
-        <translation type="vanished">Логин</translation>
-    </message>
-    <message>
-        <source>For this email this account has been found, is that you?</source>
-        <translation type="vanished">Для этого адреса электронной почты найден аккаунт, это вы?</translation>
-    </message>
-    <message>
         <location line="+169"/>
         <source>Password changed successfully</source>
         <translation>Пароль успешно изменен</translation>
@@ -18013,108 +16673,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+7"/>
         <source>Unable to change the password.</source>
         <translation>Не удалось изменить пароль.</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenParamEditor</name>
-    <message>
-        <source>Token Created Successfully</source>
-        <translation type="vanished">Токен успешно создан</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">ОК</translation>
-    </message>
-    <message>
-        <source>Please copy and save the token:</source>
-        <translation type="vanished">Пожалуйста, скопируйте и сохраните токен:</translation>
-    </message>
-    <message>
-        <source>The token is copied</source>
-        <translation type="vanished">Токен скопирован</translation>
-    </message>
-    <message>
-        <source>Copy the token</source>
-        <translation type="vanished">Скопировать токен</translation>
-    </message>
-    <message>
-        <source>New Token</source>
-        <translation type="vanished">Новый токен</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">Без срока действия</translation>
-    </message>
-    <message>
-        <source>Delete Token</source>
-        <translation type="vanished">Удалить токен</translation>
-    </message>
-    <message>
-        <source>Revoke Token</source>
-        <translation type="vanished">Отозвать токен</translation>
-    </message>
-    <message>
-        <source>Revoked</source>
-        <translation type="vanished">Отозван</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete this token?</source>
-        <translation type="vanished">Вы уверены, что хотите удалить этот токен?</translation>
-    </message>
-    <message>
-        <source>Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.</source>
-        <translation type="vanished">Все приложения или скрипты, использующие этот токен, больше не смогут получить доступ к API. Это действие нельзя отменить.</translation>
-    </message>
-    <message>
-        <source>Add PAT Token</source>
-        <translation type="vanished">Добавить PAT-токен</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="vanished">Добавить</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Token Name</source>
-        <translation type="vanished">Название токена</translation>
-    </message>
-    <message>
-        <source>A descriptive name for this token</source>
-        <translation type="vanished">Описательное название для этого токена</translation>
-    </message>
-    <message>
-        <source>Please enter the token name</source>
-        <translation type="vanished">Пожалуйста, введите название токена</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Optional description for this token</source>
-        <translation type="vanished">Необязательное описание для этого токена</translation>
-    </message>
-    <message>
-        <source>Expiration</source>
-        <translation type="vanished">Срок действия</translation>
-    </message>
-    <message>
-        <source>The token will expire on the selected date</source>
-        <translation type="vanished">Токен истечёт в выбранную дату</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenSettingsController</name>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT-токены</translation>
-    </message>
-    <message>
-        <source>Personal Access Tokens for API authentication</source>
-        <translation type="vanished">Персональные токены доступа для аутентификации API</translation>
     </message>
 </context>
 <context>
@@ -18350,10 +16908,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Удаление продукта</translation>
     </message>
     <message>
-        <source>Delete the selected product ?</source>
-        <translation type="vanished">Удалить выбранный продукт ?</translation>
-    </message>
-    <message>
         <location line="+7"/>
         <source>Export the product to a file</source>
         <translation>Экспортировать продукт в файл</translation>
@@ -18382,18 +16936,6 @@ Choose a file and import?</source>
 Выбрать файл и импортировать?</translation>
     </message>
     <message>
-        <source>Select product</source>
-        <translation type="vanished">Выберите продукт</translation>
-    </message>
-    <message>
-        <source>Feature overwriting</source>
-        <translation type="vanished">Перезапись свойств</translation>
-    </message>
-    <message>
-        <source>Overwrite features ?</source>
-        <translation type="vanished">Перезаписать свойства ?</translation>
-    </message>
-    <message>
         <location line="+20"/>
         <source>Please enter the name of the document:</source>
         <translation>Введите название документа:</translation>
@@ -18402,21 +16944,9 @@ Choose a file and import?</source>
 <context>
     <name>ProductView</name>
     <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Идентификатор</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+1186"/>
         <source>Description</source>
         <translation>Описание</translation>
-    </message>
-    <message>
-        <source>Product Name</source>
-        <translation type="vanished">Название продукта</translation>
     </message>
     <message>
         <location line="-694"/>
@@ -18960,73 +17490,6 @@ Choose a file and import?</source>
     </message>
 </context>
 <context>
-    <name>ProfileOrganizationsPage</name>
-    <message>
-        <source>Invitation accepted</source>
-        <translation type="vanished">Приглашение принято</translation>
-    </message>
-    <message>
-        <source>Invitation declined</source>
-        <translation type="vanished">Приглашение отклонено</translation>
-    </message>
-    <message>
-        <source>You have left the organization</source>
-        <translation type="vanished">Вы покинули организацию</translation>
-    </message>
-    <message>
-        <source>Unable to complete the request.</source>
-        <translation type="vanished">Не удалось выполнить запрос.</translation>
-    </message>
-    <message>
-        <source>Leave organization</source>
-        <translation type="vanished">Покинуть организацию</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to leave &quot;%1&quot;?</source>
-        <translation type="vanished">Вы уверены, что хотите покинуть «%1»?</translation>
-    </message>
-    <message>
-        <source>Current organization</source>
-        <translation type="vanished">Текущая организация</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Нет организации</translation>
-    </message>
-    <message>
-        <source>You are currently working in this organization. Everything you do applies here.</source>
-        <translation type="vanished">Вы сейчас работаете в этой организации. Все ваши действия применяются здесь.</translation>
-    </message>
-    <message>
-        <source>Pending invitations</source>
-        <translation type="vanished">Ожидающие приглашения</translation>
-    </message>
-    <message>
-        <source>Accept</source>
-        <translation type="vanished">Принять</translation>
-    </message>
-    <message>
-        <source>Reject</source>
-        <translation type="vanished">Отклонить</translation>
-    </message>
-    <message>
-        <source>Other organizations</source>
-        <translation type="vanished">Другие организации</translation>
-    </message>
-    <message>
-        <source>Switch</source>
-        <translation type="vanished">Переключиться</translation>
-    </message>
-    <message>
-        <source>Leave</source>
-        <translation type="vanished">Покинуть</translation>
-    </message>
-    <message>
-        <source>You are not a member of any other organization yet.</source>
-        <translation type="vanished">Вы пока не состоите ни в одной другой организации.</translation>
-    </message>
-</context>
-<context>
     <name>ProfileTokensPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+66"/>
@@ -19219,10 +17682,6 @@ Choose a file and import?</source>
         <translation>Основное</translation>
     </message>
     <message>
-        <source>Organizations</source>
-        <translation type="vanished">Организации</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Access Tokens</source>
         <translation>Токены доступа</translation>
@@ -19236,58 +17695,6 @@ Choose a file and import?</source>
         <location line="+14"/>
         <source>Linked Accounts</source>
         <translation>Привязанные учётные записи</translation>
-    </message>
-    <message>
-        <source>Username</source>
-        <translation type="vanished">Логин</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Название</translation>
-    </message>
-    <message>
-        <source>Enter the name</source>
-        <translation type="vanished">Введите название</translation>
-    </message>
-    <message>
-        <source>Email Address</source>
-        <translation type="vanished">Email</translation>
-    </message>
-    <message>
-        <source>Enter the email</source>
-        <translation type="vanished">Введите email</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
-    </message>
-    <message>
-        <source>Change password</source>
-        <translation type="vanished">Сменить пароль</translation>
-    </message>
-    <message>
-        <source>Change</source>
-        <translation type="vanished">Изменить</translation>
-    </message>
-    <message>
-        <source>Change Password</source>
-        <translation type="vanished">Сменить пароль</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Роли</translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="vanished">Группы</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Права</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
     </message>
 </context>
 <context>
@@ -19414,22 +17821,6 @@ Choose a file and import?</source>
         <translation>Неизвестный</translation>
     </message>
     <message>
-        <source>City</source>
-        <translation type="vanished">Город</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="vanished">Страна</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="vanished">Почтовый индекс</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="vanished">Улица</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtaccount/CContactInfoMetaInfoCreatorComp.cpp" line="-10"/>
         <source>EMail</source>
         <translation>Электронная почта</translation>
@@ -19486,10 +17877,6 @@ Choose a file and import?</source>
         <translation>%1</translation>
     </message>
     <message>
-        <source>Can not insert object: %1</source>
-        <translation type="vanished">Не удалось вставить объект: %1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgeo/CAddressControllerComp.cpp" line="+30"/>
         <source>Unable to get an address info</source>
         <translation>Не удалось получить информацию об адресе</translation>
@@ -19513,14 +17900,6 @@ Choose a file and import?</source>
         <location line="+7"/>
         <source>Invalid JSON input!</source>
         <translation>Некорректные входные данные JSON!</translation>
-    </message>
-    <message>
-        <source>Can not update object: %1</source>
-        <translation type="vanished">Не удалось обновить объект: %1</translation>
-    </message>
-    <message>
-        <source>Can not create object for update: %1</source>
-        <translation type="vanished">Не удалось создать объект для обновления: %1</translation>
     </message>
     <message>
         <location filename="../../../Include/imtgui/TStandardDocumentViewDecorator.h" line="+373"/>
@@ -20030,18 +18409,6 @@ Errors: 0</source>
         <translation>Не удалось подключиться к серверу %1 по адресу %2.</translation>
     </message>
     <message>
-        <source>Token</source>
-        <translation type="vanished">Токен</translation>
-    </message>
-    <message>
-        <source>User-ID</source>
-        <translation type="vanished">ID пользователя</translation>
-    </message>
-    <message>
-        <source>Tenant-ID</source>
-        <translation type="vanished">ID тенанта</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtdb/CSqlDatabaseDocumentDelegateLegacyComp.cpp" line="+196"/>
         <source>Initial revision</source>
         <translation>Начальная ревизия</translation>
@@ -20367,10 +18734,6 @@ Errors: 0</source>
         <translation>Удаление роли</translation>
     </message>
     <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Удалить выбранную роль ?</translation>
-    </message>
-    <message>
         <location line="+4"/>
         <source>Role</source>
         <translation>Роль</translation>
@@ -20382,10 +18745,6 @@ Errors: 0</source>
         <location filename="../../../Qml/imtauthgui/RoleCollectionViewCommandsDelegate.qml" line="+10"/>
         <source>Deleting a role</source>
         <translation>Удаление роли</translation>
-    </message>
-    <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Удалить выбранную роль ?</translation>
     </message>
 </context>
 <context>
@@ -20480,10 +18839,6 @@ Errors: 0</source>
         <location line="+58"/>
         <source>Parent Roles</source>
         <translation>Родительские роли</translation>
-    </message>
-    <message>
-        <source>Adding Parent Role</source>
-        <translation type="vanished">Добавить родительскую роль</translation>
     </message>
     <message>
         <location line="-285"/>
@@ -20907,10 +19262,6 @@ Errors: 0</source>
 <context>
     <name>ServiceDependencyView</name>
     <message>
-        <source>Download log</source>
-        <translation type="vanished">Скачать лог</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+72"/>
         <source>Save file</source>
         <translation>Сохранить файл</translation>
@@ -21110,26 +19461,6 @@ Errors: 0</source>
         <translation>Не удалось прочитать организации для передачи</translation>
     </message>
     <message>
-        <source>Clear selection</source>
-        <translation type="vanished">Снять выбор</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation type="vanished">Выделить все</translation>
-    </message>
-    <message>
-        <source>Loading organizations...</source>
-        <translation type="vanished">Загрузка организаций...</translation>
-    </message>
-    <message>
-        <source>There are no related organizations. Documents can be shared only with organizations that have an active relationship with yours.</source>
-        <translation type="vanished">Нет связанных организаций. Делиться документами можно только с организациями, имеющими активную связь с вашей.</translation>
-    </message>
-    <message>
-        <source>There are no organizations to share with. Documents are shared with the parties of your contracts whose terms allow it.</source>
-        <translation type="vanished">Нет организаций, с которыми можно поделиться. Документами делятся со сторонами ваших контрактов, если их условия это позволяют.</translation>
-    </message>
-    <message>
         <location line="-133"/>
         <source>Remove access</source>
         <translation>Удалить доступ</translation>
@@ -21138,14 +19469,6 @@ Errors: 0</source>
         <location line="+34"/>
         <source>Access</source>
         <translation>Доступ</translation>
-    </message>
-    <message>
-        <source>Members of the organizations can open and change the document. Only your organization can delete it.</source>
-        <translation type="vanished">Участники организаций могут открывать и изменять документ. Удалить его может только ваша организация.</translation>
-    </message>
-    <message>
-        <source>Members of the organizations can open the document, but cannot change it.</source>
-        <translation type="vanished">Участники организаций могут открывать документ, но не могут его изменять.</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -21555,14 +19878,6 @@ Errors: 0</source>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Please fill in the information for the system administrator</source>
-        <translation type="vanished">Пожалуйста, заполните информацию для системного администратора</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">ОК</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Unable to create the administrator account</source>
         <translation>Не удалось создать учётную запись администратора</translation>
@@ -21586,6 +19901,21 @@ Errors: 0</source>
         <location line="+133"/>
         <source>Create account</source>
         <translation>Создать учётную запись</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="-98"/>
+        <source>Setup token</source>
+        <translation>Токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер записал токен настройки в файл на своём компьютере. Имя файла указано в журнале сервера.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+2"/>
+        <source>Enter the setup token</source>
+        <translation>Введите токен настройки</translation>
     </message>
 </context>
 <context>
@@ -21764,16 +20094,6 @@ Errors: 0</source>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
     <message>
-        <source>Close document</source>
-        <translation type="vanished">Закрыть документ</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Вы хотите сохранить изменения в документе
-%1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Не удалось открыть документ</translation>
@@ -21858,14 +20178,6 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
         <source>Table configuration</source>
         <translation>Конфигурация таблицы</translation>
-    </message>
-    <message>
-        <source>Select at least one column</source>
-        <translation type="vanished">Выберите хотя бы одну колонку</translation>
-    </message>
-    <message>
-        <source>Available Columns</source>
-        <translation type="vanished">Доступные колонки</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -22337,14 +20649,6 @@ ID входных данных: </translation>
 <context>
     <name>TenantConnectionCodePage</name>
     <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Код подключения</translation>
-    </message>
-    <message>
-        <source>Share this code with other organizations so they can send you a connection request.</source>
-        <translation type="vanished">Сообщите этот код другим организациям, чтобы они могли отправить вам запрос на подключение.</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+54"/>
         <source>The code was copied</source>
         <translation>Код скопирован</translation>
@@ -22408,121 +20712,6 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>Nobody can send a request by the code now</source>
         <translation>Сейчас никто не может отправить запрос по коду</translation>
-    </message>
-    <message>
-        <source>Copied!</source>
-        <translation type="vanished">Скопировано!</translation>
-    </message>
-    <message>
-        <source>Regenerate Code</source>
-        <translation type="vanished">Сгенерировать код заново</translation>
-    </message>
-    <message>
-        <source>Regenerate Connection Code</source>
-        <translation type="vanished">Повторная генерация кода подключения</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to regenerate the connection code? The old code will stop working.</source>
-        <translation type="vanished">Вы уверены, что хотите сгенерировать код подключения заново? Старый код перестанет работать.</translation>
-    </message>
-    <message>
-        <source>Access</source>
-        <translation type="vanished">Доступ</translation>
-    </message>
-    <message>
-        <source>Allow other organizations to connect by code</source>
-        <translation type="vanished">Разрешить другим организациям подключаться по коду</translation>
-    </message>
-    <message>
-        <source>When disabled, other organizations cannot send you connection requests using your code.</source>
-        <translation type="vanished">Если отключено, другие организации не смогут отправлять вам запросы на подключение по вашему коду.</translation>
-    </message>
-</context>
-<context>
-    <name>TenantContractCatalogsPage</name>
-    <message>
-        <source>party and link</source>
-        <translation type="vanished">сторона и связь</translation>
-    </message>
-    <message>
-        <source>party</source>
-        <translation type="vanished">сторона</translation>
-    </message>
-    <message>
-        <source>link</source>
-        <translation type="vanished">связь</translation>
-    </message>
-    <message>
-        <source>Saved</source>
-        <translation type="obsolete">Сохранено</translation>
-    </message>
-    <message>
-        <source>Show archived</source>
-        <translation type="vanished">Показывать архивные</translation>
-    </message>
-    <message>
-        <source>Roles of the parties</source>
-        <translation type="vanished">Роли сторон</translation>
-    </message>
-    <message>
-        <source>Add role</source>
-        <translation type="vanished">Добавить роль</translation>
-    </message>
-    <message>
-        <source>system</source>
-        <translation type="vanished">системная</translation>
-    </message>
-    <message>
-        <source>archived</source>
-        <translation type="vanished">в архиве</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">Редактировать</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="obsolete">Восстановить</translation>
-    </message>
-    <message>
-        <source>Archive</source>
-        <translation type="vanished">В архив</translation>
-    </message>
-    <message>
-        <source>Types of contracts</source>
-        <translation type="vanished">Типы контрактов</translation>
-    </message>
-    <message>
-        <source>Add type</source>
-        <translation type="vanished">Добавить тип</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n day(s)</source>
-        <translation type="vanished">
-            <numerusform>%n день</numerusform>
-            <numerusform>%n дня</numerusform>
-            <numerusform>%n дней</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>no term</source>
-        <translation type="vanished">без срока</translation>
-    </message>
-    <message>
-        <source>renewed automatically</source>
-        <translation type="vanished">продлевается автоматически</translation>
-    </message>
-    <message>
-        <source>signed in order</source>
-        <translation type="vanished">подписывается по очереди</translation>
-    </message>
-    <message>
-        <source>Edit role</source>
-        <translation type="vanished">Изменение роли</translation>
-    </message>
-    <message>
-        <source>Edit type</source>
-        <translation type="vanished">Изменение типа</translation>
     </message>
 </context>
 <context>
@@ -22685,14 +20874,6 @@ ID входных данных: </translation>
         <translation>Договорённости организации с другими организациями: стороны, их роли, права, которые они выдают друг другу, и документы.</translation>
     </message>
     <message>
-        <source>No contracts yet.</source>
-        <translation type="vanished">Контрактов пока нет.</translation>
-    </message>
-    <message>
-        <source>No contracts yet. Press &quot;+ New contract&quot;, add a partner as a party, agree on the terms and sign. A partner is added on the page Address book.</source>
-        <translation type="vanished">Контрактов пока нет. Нажмите «+ Новый контракт», добавьте партнёра как сторону, согласуйте условия и подпишите. Партнёр добавляется на странице «Адресная книга».</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>No contracts</source>
         <translation>Нет договоров</translation>
@@ -22748,66 +20929,10 @@ ID входных данных: </translation>
         <translation>истекает</translation>
     </message>
     <message>
-        <source>Cooperation Contracts</source>
-        <translation type="vanished">Договоры о сотрудничестве</translation>
-    </message>
-    <message>
-        <source>Manage bilateral cooperation agreements with partner tenants.</source>
-        <translation type="vanished">Управление двусторонними соглашениями о сотрудничестве с организациями-партнёрами.</translation>
-    </message>
-    <message>
-        <source>Contract created successfully</source>
-        <translation type="vanished">Договор успешно создан</translation>
-    </message>
-    <message>
-        <source>Contract status updated</source>
-        <translation type="vanished">Статус договора обновлён</translation>
-    </message>
-    <message>
-        <source>Contract terminated</source>
-        <translation type="vanished">Договор расторгнут</translation>
-    </message>
-    <message>
-        <source>+ Create Contract</source>
-        <translation type="vanished">+ Создать договор</translation>
-    </message>
-    <message>
-        <source>Target: %1</source>
-        <translation type="vanished">Цель: %1</translation>
-    </message>
-    <message>
-        <source>Status: %1   Scope: %2</source>
-        <translation type="vanished">Статус: %1   Область: %2</translation>
-    </message>
-    <message>
         <location line="-13"/>
         <location line="+2"/>
         <source>Draft</source>
         <translation>Черновик</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <translation type="vanished">Все</translation>
-    </message>
-    <message>
-        <source>Valid: %1 – %2</source>
-        <translation type="vanished">Действует: %1 – %2</translation>
-    </message>
-    <message>
-        <source>now</source>
-        <translation type="vanished">сейчас</translation>
-    </message>
-    <message>
-        <source>open</source>
-        <translation type="vanished">бессрочно</translation>
-    </message>
-    <message>
-        <source>Activate</source>
-        <translation type="vanished">Активировать</translation>
-    </message>
-    <message>
-        <source>Terminate</source>
-        <translation type="vanished">Расторгнуть</translation>
     </message>
     <message>
         <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
@@ -22816,140 +20941,6 @@ ID входных данных: </translation>
     <message>
         <source>No contract binds your groups</source>
         <translation>Ваши группы не связаны ни одним контрактом</translation>
-    </message>
-</context>
-<context>
-    <name>TenantCrossOrgGrantsPage</name>
-    <message>
-        <source>Grant</source>
-        <translation type="vanished">Предоставить</translation>
-    </message>
-    <message>
-        <source>Cross Organization Grants</source>
-        <translation type="vanished">Межорганизационные права доступа</translation>
-    </message>
-    <message>
-        <source>Delegate scoped access from this organization to another organization.</source>
-        <translation type="vanished">Делегирование ограниченного доступа от этой организации другой организации.</translation>
-    </message>
-    <message>
-        <source>Organization</source>
-        <translation type="vanished">Организация</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Роли</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Направление</translation>
-    </message>
-    <message>
-        <source>State</source>
-        <translation type="vanished">Состояние</translation>
-    </message>
-    <message>
-        <source>Expires</source>
-        <translation type="vanished">Истекает</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
-    <message>
-        <source>Received</source>
-        <translation type="vanished">Получен</translation>
-    </message>
-    <message>
-        <source>Granted</source>
-        <translation type="vanished">Предоставлен</translation>
-    </message>
-    <message>
-        <source>Inactive</source>
-        <translation type="vanished">Неактивный</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-</context>
-<context>
-    <name>TenantDirectoryPage</name>
-    <message>
-        <source>The profile was saved</source>
-        <translation type="vanished">Профиль сохранён</translation>
-    </message>
-    <message>
-        <source>The request was sent to the organization</source>
-        <translation type="vanished">Запрос отправлен организации</translation>
-    </message>
-    <message>
-        <source>Profile in the directory</source>
-        <translation type="vanished">Профиль в справочнике</translation>
-    </message>
-    <message>
-        <source>A listed organization is found by the others. Its members and contracts stay hidden.</source>
-        <translation type="vanished">Организацию из справочника находят другие. Её участники и контракты остаются скрытыми.</translation>
-    </message>
-    <message>
-        <source>Listed in the directory</source>
-        <translation type="vanished">Показывать в справочнике</translation>
-    </message>
-    <message>
-        <source>Accept contracts from unknown organizations</source>
-        <translation type="vanished">Принимать контракты от незнакомых организаций</translation>
-    </message>
-    <message>
-        <source>An organization not in the address book may invite yours to a contract</source>
-        <translation type="vanished">Организация не из адресной книги может пригласить вашу в контракт</translation>
-    </message>
-    <message>
-        <source>About the organization</source>
-        <translation type="vanished">Об организации</translation>
-    </message>
-    <message>
-        <source>Industry</source>
-        <translation type="vanished">Отрасль</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">Страна</translation>
-    </message>
-    <message>
-        <source>Website</source>
-        <translation type="vanished">Сайт</translation>
-    </message>
-    <message>
-        <source>Roles the organization offers</source>
-        <translation type="vanished">Роли, которые предлагает организация</translation>
-    </message>
-    <message>
-        <source>Save profile</source>
-        <translation type="vanished">Сохранить профиль</translation>
-    </message>
-    <message>
-        <source>Find an organization</source>
-        <translation type="vanished">Найти организацию</translation>
-    </message>
-    <message>
-        <source>Name or description</source>
-        <translation type="vanished">Название или описание</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation type="obsolete">Поиск</translation>
-    </message>
-    <message>
-        <source>No organizations found.</source>
-        <translation type="vanished">Организации не найдены.</translation>
-    </message>
-    <message>
-        <source>offers: %1</source>
-        <translation type="vanished">предлагает: %1</translation>
-    </message>
-    <message>
-        <source>Add to address book</source>
-        <translation type="vanished">Добавить в адресную книгу</translation>
     </message>
 </context>
 <context>
@@ -23194,14 +21185,6 @@ ID входных данных: </translation>
         <translation>Отозвать</translation>
     </message>
     <message>
-        <source>Groups (%1)...</source>
-        <translation type="vanished">Группы (%1)...</translation>
-    </message>
-    <message>
-        <source>Groups...</source>
-        <translation type="vanished">Группы...</translation>
-    </message>
-    <message>
         <location line="-305"/>
         <location line="+228"/>
         <source>Decline</source>
@@ -23214,21 +21197,9 @@ ID входных данных: </translation>
         <translation>Принять</translation>
     </message>
     <message>
-        <source>Received</source>
-        <translation type="vanished">Получен</translation>
-    </message>
-    <message>
-        <source>Documents shared with this organization are visible to its members within their own permissions. Restrict a received document to some groups to hide it from the others.</source>
-        <translation type="vanished">Документы, предоставленные этой организации, видны её участникам в рамках их прав. Ограничьте полученный документ некоторыми группами, чтобы скрыть его от остальных.</translation>
-    </message>
-    <message>
         <location line="-41"/>
         <source>No documents are shared with this organization</source>
         <translation>Этой организации не предоставлено ни одного документа</translation>
-    </message>
-    <message>
-        <source>Shared by us</source>
-        <translation type="vanished">Предоставленные нами</translation>
     </message>
     <message>
         <location line="+95"/>
@@ -23465,10 +21436,6 @@ ID входных данных: </translation>
         <translation>Не удалось сохранить решение</translation>
     </message>
     <message>
-        <source>Groups seeing the document</source>
-        <translation type="vanished">Группы, которым виден документ</translation>
-    </message>
-    <message>
         <location line="-344"/>
         <location line="+146"/>
         <source>Save</source>
@@ -23479,10 +21446,6 @@ ID входных данных: </translation>
         <location line="+146"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
-    </message>
-    <message>
-        <source>Without groups every member of the organization sees the document.</source>
-        <translation type="vanished">Если группы не указаны, документ видят все участники организации.</translation>
     </message>
     <message>
         <location line="-57"/>
@@ -23521,10 +21484,6 @@ ID входных данных: </translation>
         <translation>Участники и приглашения</translation>
     </message>
     <message>
-        <source>External links</source>
-        <translation type="vanished">Внешние связи</translation>
-    </message>
-    <message>
         <location line="+15"/>
         <source>Partners</source>
         <translation>Партнёры</translation>
@@ -23552,10 +21511,6 @@ ID входных данных: </translation>
         <translation>Общее</translation>
     </message>
     <message>
-        <source>Members</source>
-        <translation type="vanished">Участники</translation>
-    </message>
-    <message>
         <location line="+10"/>
         <source>Roles</source>
         <translation>Роли</translation>
@@ -23566,46 +21521,10 @@ ID входных данных: </translation>
         <translation>Группы</translation>
     </message>
     <message>
-        <source>Grants</source>
-        <translation type="vanished">Права доступа</translation>
-    </message>
-    <message>
-        <source>Relationships</source>
-        <translation type="vanished">Отношения</translation>
-    </message>
-    <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Код подключения</translation>
-    </message>
-    <message>
-        <source>Connect Organization</source>
-        <translation type="vanished">Подключить организацию</translation>
-    </message>
-    <message>
-        <source>My Relationships</source>
-        <translation type="vanished">Мои отношения</translation>
-    </message>
-    <message>
-        <source>Proposals</source>
-        <translation type="vanished">Предложения</translation>
-    </message>
-    <message>
         <location line="+28"/>
         <location line="+2"/>
         <source>Contracts</source>
         <translation>Контракты</translation>
-    </message>
-    <message>
-        <source>Roles and types of contracts</source>
-        <translation type="vanished">Роли и типы контрактов</translation>
-    </message>
-    <message>
-        <source>Directory</source>
-        <translation type="obsolete">Директория</translation>
-    </message>
-    <message>
-        <source>Shared Documents</source>
-        <translation type="vanished">Общие документы</translation>
     </message>
     <message>
         <location line="-17"/>
@@ -23671,10 +21590,6 @@ ID входных данных: </translation>
         <location line="+14"/>
         <source>You have been removed from this organization. Closing editor.</source>
         <translation>Вы были исключены из этой организации. Редактор закрывается.</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Права</translation>
     </message>
     <message>
         <location line="-205"/>
@@ -23775,18 +21690,6 @@ ID входных данных: </translation>
         <translation>Родительская организация</translation>
     </message>
     <message>
-        <source>General</source>
-        <translation type="vanished">Общее</translation>
-    </message>
-    <message>
-        <source>Basic settings of the organization.</source>
-        <translation type="vanished">Основные настройки организации.</translation>
-    </message>
-    <message>
-        <source>Organization Name</source>
-        <translation type="vanished">Название организации</translation>
-    </message>
-    <message>
         <location line="-24"/>
         <source>Enter the organization name</source>
         <translation>Введите название организации</translation>
@@ -23835,100 +21738,9 @@ ID входных данных: </translation>
         <translation>Группы</translation>
     </message>
     <message>
-        <source>Create Group</source>
-        <translation type="vanished">Создать группу</translation>
-    </message>
-    <message>
-        <source>Create New Group</source>
-        <translation type="vanished">Создать новую группу</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Organize members into groups for easier permission management.</source>
         <translation>Объединяйте участников в группы для удобного управления правами.</translation>
-    </message>
-    <message>
-        <source>Filter groups...</source>
-        <translation type="vanished">Фильтр групп...</translation>
-    </message>
-    <message>
-        <source>No groups created yet.</source>
-        <translation type="vanished">Группы ещё не созданы.</translation>
-    </message>
-    <message>
-        <source>Edit Group</source>
-        <translation type="vanished">Редактировать группу</translation>
-    </message>
-    <message>
-        <source>Delete Group</source>
-        <translation type="vanished">Удалить группу</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete the group &quot;%1&quot;? This action cannot be undone.</source>
-        <translation type="vanished">Вы уверены, что хотите удалить группу &quot;%1&quot;? Это действие нельзя отменить.</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
-    </message>
-</context>
-<context>
-    <name>TenantMemberDelegate</name>
-    <message>
-        <source>You</source>
-        <translation type="vanished">Вы</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Активный</translation>
-    </message>
-    <message>
-        <source>Expired</source>
-        <translation type="vanished">Истёк</translation>
-    </message>
-    <message>
-        <source>Revoked</source>
-        <translation type="vanished">Отозван</translation>
-    </message>
-    <message>
-        <source>Pending</source>
-        <translation type="vanished">Ожидание</translation>
-    </message>
-    <message>
-        <source>Actions</source>
-        <translation type="vanished">Действия</translation>
-    </message>
-    <message>
-        <source>Change Environment Role</source>
-        <translation type="vanished">Изменить роль в окружении</translation>
-    </message>
-    <message>
-        <source>Remove Member</source>
-        <translation type="vanished">Удалить участника</translation>
-    </message>
-    <message>
-        <source>Transfer Ownership</source>
-        <translation type="vanished">Передать владение</translation>
-    </message>
-    <message>
-        <source>Leave Organization</source>
-        <translation type="vanished">Покинуть организацию</translation>
-    </message>
-    <message>
-        <source>Resend Invitation</source>
-        <translation type="vanished">Повторно отправить приглашение</translation>
-    </message>
-    <message>
-        <source>Revoke Invitation</source>
-        <translation type="vanished">Отозвать приглашение</translation>
     </message>
 </context>
 <context>
@@ -24136,10 +21948,6 @@ ID входных данных: </translation>
         <translation>Создать пользователя</translation>
     </message>
     <message>
-        <source>Create New User</source>
-        <translation type="vanished">Создать нового пользователя</translation>
-    </message>
-    <message>
         <location line="+22"/>
         <source>Create Invitation</source>
         <translation>Создать приглашение</translation>
@@ -24150,37 +21958,9 @@ ID входных данных: </translation>
         <translation>Управление участниками организации. Созданные здесь пользователи автоматически становятся участниками.</translation>
     </message>
     <message>
-        <source>Filter members...</source>
-        <translation type="vanished">Фильтр участников...</translation>
-    </message>
-    <message>
-        <source>No members found.</source>
-        <translation type="vanished">Участники не найдены.</translation>
-    </message>
-    <message>
-        <source>Edit User</source>
-        <translation type="vanished">Редактировать пользователя</translation>
-    </message>
-    <message>
-        <source>Remove Member</source>
-        <translation type="vanished">Удалить участника</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to remove &quot;%1&quot;? They will lose access to this workspace.</source>
-        <translation type="vanished">Вы уверены, что хотите удалить &quot;%1&quot;? Пользователь потеряет доступ к этому рабочему пространству.</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
         <location line="+287"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
     </message>
     <message>
         <location line="+706"/>
@@ -24271,10 +22051,6 @@ ID входных данных: </translation>
         <translation>Запрос отправлен партнёру</translation>
     </message>
     <message>
-        <source>The partnership came into force</source>
-        <translation type="vanished">Партнёрство вступило в силу</translation>
-    </message>
-    <message>
         <location line="+2"/>
         <source>The request was declined</source>
         <translation>Запрос отклонён</translation>
@@ -24285,62 +22061,10 @@ ID входных данных: </translation>
         <translation>Запрос отозван</translation>
     </message>
     <message>
-        <source>The new terms were sent to the partner</source>
-        <translation type="vanished">Новые условия отправлены партнёру</translation>
-    </message>
-    <message>
-        <source>The new terms came into force</source>
-        <translation type="vanished">Новые условия вступили в силу</translation>
-    </message>
-    <message>
-        <source>The new terms were declined</source>
-        <translation type="vanished">Новые условия отклонены</translation>
-    </message>
-    <message>
-        <source>The new terms were withdrawn</source>
-        <translation type="vanished">Новые условия отозваны</translation>
-    </message>
-    <message>
-        <source>The partnership was ended</source>
-        <translation type="vanished">Партнёрство прекращено</translation>
-    </message>
-    <message>
-        <source>supplier</source>
-        <translation type="vanished">поставщик</translation>
-    </message>
-    <message>
-        <source>customer</source>
-        <translation type="vanished">заказчик</translation>
-    </message>
-    <message>
-        <source>affiliate</source>
-        <translation type="vanished">аффилированная организация</translation>
-    </message>
-    <message>
-        <source>parent organization</source>
-        <translation type="vanished">материнская организация</translation>
-    </message>
-    <message>
-        <source>subsidiary</source>
-        <translation type="vanished">дочерняя организация</translation>
-    </message>
-    <message>
-        <source>partner</source>
-        <translation type="vanished">партнёр</translation>
-    </message>
-    <message>
-        <source>We are %1, they are %2</source>
-        <translation type="vanished">Мы — %1, они — %2</translation>
-    </message>
-    <message>
         <location line="+29"/>
         <location line="+12"/>
         <source>Unknown organization</source>
         <translation>Неизвестная организация</translation>
-    </message>
-    <message>
-        <source>Connection without terms</source>
-        <translation type="vanished">Подключение без условий</translation>
     </message>
     <message>
         <location line="-10"/>
@@ -24353,51 +22077,15 @@ ID входных данных: </translation>
         <translation>Ждёт ответа партнёра</translation>
     </message>
     <message>
-        <source>No terms yet</source>
-        <translation type="vanished">Условий пока нет</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Действует</translation>
-    </message>
-    <message>
-        <source>New terms wait for the partner</source>
-        <translation type="vanished">Новые условия ждут ответа партнёра</translation>
-    </message>
-    <message>
-        <source>New terms wait for your answer</source>
-        <translation type="vanished">Новые условия ждут вашего ответа</translation>
-    </message>
-    <message>
-        <source>End of the partnership proposed</source>
-        <translation type="vanished">Предложено прекратить партнёрство</translation>
-    </message>
-    <message>
-        <source>Partners</source>
-        <translation type="vanished">Партнёры</translation>
-    </message>
-    <message>
-        <source>Organizations you work with. A partnership is in force when both sides agree.</source>
-        <translation type="vanished">Организации, с которыми вы работаете. Партнёрство действует, когда согласны обе стороны.</translation>
-    </message>
-    <message>
         <location line="+159"/>
         <location line="+101"/>
         <source>Invite partner</source>
         <translation>Пригласить партнёра</translation>
     </message>
     <message>
-        <source>No partners yet. Invite one by the code the partner gave you.</source>
-        <translation type="vanished">Партнёров пока нет. Пригласите партнёра по коду, который он вам дал.</translation>
-    </message>
-    <message>
         <location line="-70"/>
         <source>Partner</source>
         <translation>Партнёр</translation>
-    </message>
-    <message>
-        <source>Terms</source>
-        <translation type="vanished">Условия</translation>
     </message>
     <message>
         <location line="-223"/>
@@ -24473,22 +22161,6 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>Remove &quot;%1&quot; from the address book? The contracts with this organization stay in force.</source>
         <translation>Удалить «%1» из адресной книги? Контракты с этой организацией продолжат действовать.</translation>
-    </message>
-    <message>
-        <source>Change terms</source>
-        <translation type="vanished">Изменить условия</translation>
-    </message>
-    <message>
-        <source>End</source>
-        <translation type="vanished">Прекратить</translation>
-    </message>
-    <message>
-        <source>End partnership</source>
-        <translation type="vanished">Прекращение партнёрства</translation>
-    </message>
-    <message>
-        <source>End the partnership with &quot;%1&quot;? The relationship with this organization ends with it.</source>
-        <translation type="vanished">Прекратить партнёрство с «%1»? Отношения с этой организацией прекратятся вместе с ним.</translation>
     </message>
 </context>
 <context>
@@ -24731,58 +22403,6 @@ ID входных данных: </translation>
         <source>Selected only</source>
         <translation>Только выбранные</translation>
     </message>
-    <message>
-        <source>Available permissions</source>
-        <translation type="vanished">Доступные права</translation>
-    </message>
-    <message>
-        <source>The roles and the owner of this organization hold nothing beyond these permissions. Only the creator of the organization changes them.</source>
-        <translation type="vanished">Роли и владелец этой организации не получают ничего сверх этих прав. Изменять их может только создатель организации.</translation>
-    </message>
-    <message>
-        <source>Select which product features are available for this organization. Only the features of the parent organization can be chosen.</source>
-        <translation type="vanished">Выберите, какие возможности продукта доступны для этой организации. Доступны только возможности родительской организации.</translation>
-    </message>
-    <message>
-        <source>Select which product features are available for this organization. Its roles and owner hold nothing beyond them.</source>
-        <translation type="vanished">Выберите, какие возможности продукта доступны для этой организации. Её роли и владелец не получают ничего сверх них.</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Права</translation>
-    </message>
-    <message>
-        <source>Select which product features are available for this organization.</source>
-        <translation type="vanished">Выберите, какие возможности продукта доступны для этой организации.</translation>
-    </message>
-    <message>
-        <source>Check All</source>
-        <translation type="vanished">Выбрать все</translation>
-    </message>
-    <message>
-        <source>Uncheck All</source>
-        <translation type="vanished">Снять все</translation>
-    </message>
-    <message>
-        <source>Expand All</source>
-        <translation type="vanished">Развернуть все</translation>
-    </message>
-    <message>
-        <source>Collapse All</source>
-        <translation type="vanished">Свернуть все</translation>
-    </message>
-    <message>
-        <source>Filter permissions...</source>
-        <translation type="vanished">Фильтр прав...</translation>
-    </message>
-    <message>
-        <source>Permission</source>
-        <translation type="vanished">Разрешение</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Описание</translation>
-    </message>
 </context>
 <context>
     <name>TenantPropertiesRepresentationController</name>
@@ -24857,49 +22477,9 @@ ID входных данных: </translation>
         <translation>Роли</translation>
     </message>
     <message>
-        <source>Create Role</source>
-        <translation type="vanished">Создать роль</translation>
-    </message>
-    <message>
-        <source>Create New Role</source>
-        <translation type="vanished">Создать новую роль</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Manage the roles of the organization and assign permissions to its members.</source>
         <translation>Управление ролями организации и назначение прав участникам.</translation>
-    </message>
-    <message>
-        <source>Filter roles...</source>
-        <translation type="vanished">Фильтр ролей...</translation>
-    </message>
-    <message>
-        <source>No roles created yet.</source>
-        <translation type="vanished">Роли ещё не созданы.</translation>
-    </message>
-    <message>
-        <source>Edit Role</source>
-        <translation type="vanished">Редактировать роль</translation>
-    </message>
-    <message>
-        <source>Delete Role</source>
-        <translation type="vanished">Удалить роль</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete the role &quot;%1&quot;? This action cannot be undone.</source>
-        <translation type="vanished">Вы уверены, что хотите удалить роль &quot;%1&quot;? Это действие нельзя отменить.</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="vanished">Создать</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Отмена</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Сохранить</translation>
     </message>
 </context>
 <context>
@@ -25438,38 +23018,6 @@ ID входных данных: </translation>
         <translation>У вас доступ только для чтения к этой заявке. Редактировать могут только автор, исполнители и администраторы.</translation>
     </message>
     <message>
-        <source>New</source>
-        <translation type="vanished">Новая</translation>
-    </message>
-    <message>
-        <source>Triaged</source>
-        <translation type="vanished">Разобрана</translation>
-    </message>
-    <message>
-        <source>Assigned</source>
-        <translation type="vanished">Назначена</translation>
-    </message>
-    <message>
-        <source>In progress</source>
-        <translation type="vanished">В работе</translation>
-    </message>
-    <message>
-        <source>On hold</source>
-        <translation type="vanished">Приостановлена</translation>
-    </message>
-    <message>
-        <source>Resolved</source>
-        <translation type="vanished">Решена</translation>
-    </message>
-    <message>
-        <source>Closed</source>
-        <translation type="vanished">Закрыта</translation>
-    </message>
-    <message>
-        <source>Rejected</source>
-        <translation type="vanished">Отклонена</translation>
-    </message>
-    <message>
         <location line="-2314"/>
         <source>No description</source>
         <translation>Нет описания</translation>
@@ -25978,10 +23526,6 @@ ID входных данных: </translation>
         <source>Time:</source>
         <translation>Время:</translation>
     </message>
-    <message>
-        <source>Wrong time format!</source>
-        <translation type="vanished">Неверный формат времени!</translation>
-    </message>
 </context>
 <context>
     <name>TimeIntervalPicker</name>
@@ -26318,14 +23862,6 @@ ID входных данных: </translation>
         <translation>Эта папка пуста</translation>
     </message>
     <message>
-        <source>This folder has no subfolders</source>
-        <translation type="vanished">В этой папке нет подпапок</translation>
-    </message>
-    <message>
-        <source>This location is outside the start folder</source>
-        <translation type="vanished">Это расположение находится вне начальной папки</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>No matching items</source>
         <translation>Нет подходящих элементов</translation>
@@ -26555,10 +24091,6 @@ ID входных данных: </translation>
         <translation>Никогда</translation>
     </message>
     <message>
-        <source>System Info</source>
-        <translation type="vanished">Система</translation>
-    </message>
-    <message>
         <location line="-54"/>
         <source>Internal</source>
         <translation>Внутренняя</translation>
@@ -26567,38 +24099,6 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>LDAP</source>
         <translation>LDAP</translation>
-    </message>
-    <message>
-        <source>View roles</source>
-        <translation type="vanished">Посмотреть роли</translation>
-    </message>
-    <message>
-        <source>has been assigned</source>
-        <translation type="vanished">были назначены</translation>
-    </message>
-    <message>
-        <source>roles:</source>
-        <translation type="vanished">ролей:</translation>
-    </message>
-    <message>
-        <source>No roles</source>
-        <translation type="vanished">Нет ролей</translation>
-    </message>
-    <message>
-        <source>View groups</source>
-        <translation type="vanished">Посмотреть группы</translation>
-    </message>
-    <message>
-        <source>is included into</source>
-        <translation type="vanished">состоит в</translation>
-    </message>
-    <message>
-        <source>groups</source>
-        <translation type="vanished">группах</translation>
-    </message>
-    <message>
-        <source>No groups</source>
-        <translation type="vanished">Нет групп</translation>
     </message>
 </context>
 <context>
@@ -26873,21 +24373,9 @@ ID входных данных: </translation>
         <translation>Родительские группы</translation>
     </message>
     <message>
-        <source>Adding Parent Group</source>
-        <translation type="vanished">Добавление родительской группы</translation>
-    </message>
-    <message>
         <location line="+145"/>
         <source>Users</source>
         <translation>Пользователи</translation>
-    </message>
-    <message>
-        <source>Adding Users</source>
-        <translation type="vanished">Добавление пользователей</translation>
-    </message>
-    <message>
-        <source>Adding Roles</source>
-        <translation type="vanished">Добавление ролей</translation>
     </message>
     <message>
         <location line="+81"/>
@@ -27146,14 +24634,6 @@ ID входных данных: </translation>
         <location line="+20"/>
         <source>The user gets no permissions from roles or groups.</source>
         <translation>Пользователь не получает прав от ролей или групп.</translation>
-    </message>
-    <message>
-        <source>Adding Role</source>
-        <translation type="vanished">Добавление роли</translation>
-    </message>
-    <message>
-        <source>Adding Group</source>
-        <translation type="vanished">Добавление группы</translation>
     </message>
     <message>
         <location line="-102"/>
@@ -27635,10 +25115,6 @@ ID входных данных: </translation>
         <translation>Логин не может быть пустым!</translation>
     </message>
     <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Пользователь с таким логином уже существует</translation>
-    </message>
-    <message>
         <location line="+128"/>
         <source>Users</source>
         <translation>Пользователи</translation>
@@ -27663,10 +25139,6 @@ ID входных данных: </translation>
         <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+46"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Логин не может быть пустым!</translation>
-    </message>
-    <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Пользователь с таким логином уже существует</translation>
     </message>
 </context>
 <context>
@@ -27836,6 +25308,21 @@ ID входных данных: </translation>
         <source>Password doesn&apos;t match</source>
         <translation>Пароли не совпадают</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Пожалуйста, введите токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Не удалось проверить статус суперпользователя</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -27863,6 +25350,26 @@ ID входных данных: </translation>
         <location line="+62"/>
         <source>Password doesn&apos;t match</source>
         <translation>Пароли не совпадают</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Пожалуйста, введите токен настройки</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Нет соединения с сервером</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Не удалось проверить статус суперпользователя</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Повторить</translation>
     </message>
 </context>
 <context>
@@ -27921,13 +25428,6 @@ ID входных данных: </translation>
         <location line="+4"/>
         <source>Operation &apos;%1&apos;</source>
         <translation>Операция &apos;%1&apos;</translation>
-    </message>
-</context>
-<context>
-    <name>imtbase::CSystemStatusComp</name>
-    <message>
-        <source>Try connect to: &apos;%1&apos; ...</source>
-        <translation type="vanished">Попытка подключения к: &apos;%1&apos; ...</translation>
     </message>
 </context>
 <context>
@@ -27993,17 +25493,6 @@ ID входных данных: </translation>
         <location line="+7"/>
         <source>The template dir path is invalid</source>
         <translation>Неверный путь к директории шаблонов</translation>
-    </message>
-</context>
-<context>
-    <name>imtgeo::CAddressControllerComp</name>
-    <message>
-        <source>Unable to get an address info</source>
-        <translation type="vanished">Не удалось получить информацию об адресе</translation>
-    </message>
-    <message>
-        <source>Unable to get an address info!</source>
-        <translation type="vanished">Не удалось получить информацию об адресе!</translation>
     </message>
 </context>
 <context>
@@ -28814,10 +26303,6 @@ ID входных данных: </translation>
         <translation>Название задачи содержит недопустимые символы</translation>
     </message>
     <message>
-        <source>Acq-SubId must be a number</source>
-        <translation type="vanished">Acq-SubId должен быть числом</translation>
-    </message>
-    <message>
         <location line="+109"/>
         <source>Acquisition Manager</source>
         <translation>Менеджер захвата</translation>
@@ -28979,17 +26464,6 @@ ID входных данных: </translation>
         <location line="+98"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>Не удалось получить объект. Параметры GQL недействительны.</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CProductCollectionControllerComp</name>
-    <message>
-        <source>Product Name cannot be empty</source>
-        <translation type="vanished">Название продукта не может быть пустым</translation>
-    </message>
-    <message>
-        <source>Product Name is empty</source>
-        <translation type="vanished">Название продукта пустое</translation>
     </message>
 </context>
 <context>

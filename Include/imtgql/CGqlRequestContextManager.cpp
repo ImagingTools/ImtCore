@@ -31,11 +31,19 @@ bool CGqlRequestContextManager::ForwardedErrorScope::IsUnauthorized() const
 }
 
 
+bool CGqlRequestContextManager::ForwardedErrorScope::IsForbidden() const
+{
+	return m_isForbidden;
+}
+
+
 void CGqlRequestContextManager::SetForwardedError(const IGqlContext* contextPtr, const QString& errorMessage, int httpStatus)
 {
 	if (s_forwardedErrorPtr != nullptr && &s_forwardedErrorPtr->m_errorMessage == &errorMessage){
-		s_forwardedErrorPtr->m_isUnauthorized = httpStatus == 401 && contextPtr != nullptr
+		const bool isRequestToken = contextPtr != nullptr
 					&& !s_forwardedErrorPtr->m_token.isEmpty() && contextPtr->GetToken() == s_forwardedErrorPtr->m_token;
+		s_forwardedErrorPtr->m_isUnauthorized = httpStatus == 401 && isRequestToken;
+		s_forwardedErrorPtr->m_isForbidden = httpStatus == 403 && isRequestToken;
 	}
 }
 

@@ -295,14 +295,6 @@ ContractInfoList CContractManagerComp::GetUnendedContractsOfParty(const QByteArr
 }
 
 
-ContractInfoList CContractManagerComp::GetOpenContracts(bool* isReadPtr) const
-{
-	iprm::CParamsSet filterParams;
-
-	return ReadContractsInStates({CS_NEGOTIATION, CS_SIGNING, CS_SIGNED, CS_ACTIVE}, filterParams, isReadPtr);
-}
-
-
 ContractInfoList CContractManagerComp::GetContractsEndingWithin(int days, QByteArray& cursor, int count, bool* isReadPtr) const
 {
 	iprm::CTextParam daysParam;
@@ -763,19 +755,6 @@ QByteArrayList CContractManagerComp::GetEndedGroupContractIds(bool* isReadPtr) c
 	}
 
 	return contractIds;
-}
-
-
-ContractInfoList CContractManagerComp::GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr) const
-{
-	ContractInfoList retVal;
-	for (const IContractInfoSharedPtr& contractPtr : GetContractsOfParty(tenantId, productId, isReadPtr)){
-		if (contractPtr->GetSubmittedAt().isValid() && FindContractLinkOfPair(contractPtr->GetLinks(), tenantId, otherTenantId) >= 0){
-			retVal.append(contractPtr);
-		}
-	}
-
-	return retVal;
 }
 
 

@@ -1,7 +1,7 @@
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { createDelegate, releaseDelegate, ModelContext, modelRows, sameModel, moveEntries } = require('../QtQml/Models/ModelContext')
+const { createDelegate, releaseDelegate, ModelContext, modelRows, modelChanged, moveEntries } = require('../QtQml/Models/ModelContext')
 const { Item } = require('./Item')
 
 // ---- Repeater: delegates go to the parent right after the Repeater --------------------------
@@ -171,7 +171,7 @@ class Repeater extends Item {
 }
 
 const resync = (repeater) => { if(repeater.$f & engine.COMPLETED) repeater.$sync() }
-const modelSet = (repeater, value, old) => { if(!sameModel(value, old)) resync(repeater) }
+const modelSet = (repeater, value, old) => { if(modelChanged(repeater, value, old)) resync(repeater) }
 
 defineType(Repeater, {
     props: {

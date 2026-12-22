@@ -111,6 +111,25 @@ CAssignmentCollector::Assignments CAssignmentCollector::CreateDirectAssignments(
 }
 
 
+CAssignmentCollector::Assignments CAssignmentCollector::ChangeDirectIds(
+			const istd::TNullableValue<Assignments>& assignments,
+			const QByteArrayList& ids,
+			bool add)
+{
+	QByteArrayList result = GetDirectIds(assignments);
+	for (const QByteArray& id : ids){
+		if (!add){
+			result.removeAll(id);
+		}
+		else if (!result.contains(id)){
+			result << id;
+		}
+	}
+
+	return CreateDirectAssignments(result);
+}
+
+
 void CAssignmentCollector::AddRequiredPermissions(
 			Assignments& permissions,
 			const QHash<QByteArray, QByteArrayList>& requirements,

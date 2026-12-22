@@ -448,6 +448,15 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("ContractsGroup")
 			}
 
+			if (stateManager_.canViewOrganizationAudit || stateManager_.canViewOrganizationSecurityAudit) {
+				multiPageView.addPage("AuditGroup", qsTr("Audit"), null, "Icons/History")
+				if (stateManager_.canViewOrganizationAudit)
+					multiPageView.addSubPage("AuditGroup", "ApplicationLog", qsTr("Application log"), applicationLogPageComp)
+				if (stateManager_.canViewOrganizationSecurityAudit)
+					multiPageView.addSubPage("AuditGroup", "SecurityLog", qsTr("Security log"), securityLogPageComp)
+				multiPageView.toggleExpanded("AuditGroup")
+			}
+
 			container.updateRequestBadges()
 			multiPageView.currentIndex = 0
 			container.showRequestedContractsPage()
@@ -663,9 +672,12 @@ DocumentViewBase {
 			// If the current user left/was removed, force-close the editor
 			var currentUserId = container.tenantData.m_currentUserId || ""
 			if (currentUserId && userId === currentUserId) {
-				PopupManager.addInfoMessage(qsTr("You have left this organization. Closing editor."), true)
+				// Out of the current organization the session goes on without it: its token cannot select another one.
+				// The user left it on their own, where they did it says so
 				if (AuthorizationController.currentTenantId === container.tenantData.m_id)
-					AuthorizationController.selectTenant("")
+					AuthorizationController.leaveClosedOrganization(container.tenantData.m_id, "")
+				else
+					PopupManager.addInfoMessage(qsTr("You have left this organization. Closing editor."), true)
 				if (container.documentManager && container.documentId)
 					container.documentManager.closeDocument(container.documentId)
 			}
@@ -677,9 +689,12 @@ DocumentViewBase {
 				// If the removed member is the current user, force-close the document
 				var currentUserId = container.tenantData.m_currentUserId || ""
 				if (currentUserId && userId === currentUserId) {
-					PopupManager.addInfoMessage(qsTr("You have been removed from this organization. Closing editor."), true)
-					if (AuthorizationController.currentTenantId === container.tenantData.m_id)
-						AuthorizationController.selectTenant("")
+					// Left or removed by the user: the dialog that does it ends and says so
+					if (tenantId === AuthorizationController.organizationClosedByUser)
+						return
+					// Out of the current organization AuthorizationController continues the session without it and says so
+					if (AuthorizationController.currentTenantId !== container.tenantData.m_id)
+						PopupManager.addInfoMessage(qsTr("You have been removed from this organization. Closing editor."), true)
 					if (container.documentManager && container.documentId)
 						container.documentManager.closeDocument(container.documentId)
 					return
@@ -979,6 +994,32 @@ DocumentViewBase {
 			contractsApiClient: container.contractsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
+		}
+	}
+
+	Component {
+		id: applicationLogPageComp
+
+		TenantAuditLogPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			logType: "Application"
+			titleText: qsTr("Application log")
+			descriptionText: qsTr("Changes of the organization, its members, invitations and connections.")
+		}
+	}
+
+	Component {
+		id: securityLogPageComp
+
+		TenantAuditLogPage {
+			model: container.tenantData
+			stateManager: stateManager_
+			apiClient: container.apiClient
+			logType: "Security"
+			titleText: qsTr("Security log")
+			descriptionText: qsTr("Security events of the members of the organization, such as changed rights and ended sessions.")
 		}
 	}
 

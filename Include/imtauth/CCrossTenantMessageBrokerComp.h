@@ -75,12 +75,10 @@ public:
 	virtual CrossTenantMessageInfo GetMessage(const QByteArray& messageId) const override;
 	virtual CrossTenantMessages GetIncomingMessages(const QByteArray& targetTenantId) const override;
 	virtual CrossTenantMessages GetOutgoingMessages(const QByteArray& sourceTenantId) const override;
-	virtual CrossTenantMessages GetMessagesByContract(const QByteArray& contractId) const override;
 	virtual bool UpdateMessageStatus(
 				const QByteArray& messageId,
 				CrossTenantMessageStatus status,
 				const QString& errorMessage = QString()) override;
-	virtual bool SetTargetObjectId(const QByteArray& messageId, const QByteArray& targetObjectId) override;
 
 private:
 	CrossTenantMessages CollectMessages(const QByteArray& columnId, const QByteArray& value, const std::function<bool(const CrossTenantMessageInfo&)>& predicate) const;

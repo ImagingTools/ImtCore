@@ -194,6 +194,8 @@ class CellContext extends ModelContext {
         if(!item || item.$f & engine.DESTROYED) return
         let names = item.constructor && item.constructor.$qmlRequired
         if(!names || names.indexOf(name) < 0) return
+        if(!this.$tableRequired) this.$tableRequired = new Set()
+        this.$tableRequired.add(name)
         if(item[name] !== value) item[name] = value
     }
 
@@ -236,8 +238,7 @@ class CellContext extends ModelContext {
     }
 
     $suppliesRequired(name){
-        return this.$hasRole(name) || ['tableView', 'current', 'selected', 'editing', 'containsDrag',
-            'treeView', 'isTreeNode', 'expanded', 'hasChildren', 'depth'].includes(name) || super.$suppliesRequired(name)
+        return this.$hasRole(name) || this.$tableRequired?.has(name) || super.$suppliesRequired(name)
     }
 
     $attachRequired(item){

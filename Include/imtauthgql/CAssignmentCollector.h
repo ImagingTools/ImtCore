@@ -130,6 +130,11 @@ public:
 	static Assignments CreateDirectAssignments(const QByteArrayList& ids);
 
 	/**
+		Direct assignments of \a assignments with \a ids added (\a add is true) or removed.
+	*/
+	static Assignments ChangeDirectIds(const istd::TNullableValue<Assignments>& assignments, const QByteArrayList& ids, bool add);
+
+	/**
 		Add the permissions the listed ones require, transitively, each with every path it is required
 		through, and name the permissions after the feature tree.
 		\param requirements		Leaf permissions every permission requires directly.

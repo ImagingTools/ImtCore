@@ -19,6 +19,8 @@
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtauth/imtauth.h>
+#include <imtauth/AuditLog.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtservergql/imtservergql.h>
 
@@ -513,29 +515,32 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 			// The invitations of the excluded members go first: after a membership is gone a failed revocation could not be repeated.
 			// A failure stops before the document and the members change; the invitations already revoked stay revoked.
 			for (const QByteArray& excludedUserId : excludedUserIds){
-				if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, excludedUserId, contextUserId)){
+				if (!RevokeInvitationsSentBy(gqlRequest, tenantId, excludedUserId, contextUserId)){
 					errorMessage = QStringLiteral("The invitations an excluded member sent could not be revoked. Try again.");
 					return response;
 				}
 			}
 
+			// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log
 			for (const QByteArray& excludedUserId : excludedUserIds){
 				if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId.value(excludedUserId))){
 					errorMessage = QStringLiteral("A member could not be excluded. Try again.");
 					return response;
 				}
+
+				WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, excludedUserId);
 			}
 
 			for (const QByteArray& addUserId : newUserIds){
 				if (!currentUserIds.contains(addUserId)){
-					if (m_invitationManagerCompPtr.IsValid()){
-						m_invitationManagerCompPtr->CreateInvitation(contextUserId, addUserId, tenantId);
+					if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->CreateInvitation(contextUserId, addUserId, tenantId).isEmpty()){
+						WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationCreated, addUserId);
 					}
 				}
 			}
 		} else if (isSelfLeaving){
 			// Non-admin member can only remove themselves; the own invitations go first
-			if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, contextUserId, contextUserId)){
+			if (!RevokeInvitationsSentBy(gqlRequest, tenantId, contextUserId, contextUserId)){
 				errorMessage = QStringLiteral("The invitations you sent could not be revoked. Try again.");
 				return response;
 			}
@@ -544,11 +549,18 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 				errorMessage = QStringLiteral("You could not leave the organization. Try again.");
 				return response;
 			}
+
+			WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, contextUserId);
 		}
 	}
 
 	if (!CommitTenantDocument(workspaceId, documentId, *documentPtr, gqlRequest, errorMessage)){
 		return response;
+	}
+
+	// A new organization has no audit log yet: its ID is given by the save
+	if (!tenantId.isEmpty() && hasPermissionsChange){
+		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
 	}
 
 	if (!tenantId.isEmpty()){
@@ -693,6 +705,20 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	// The scope does not change here, so the sub-organizations are not narrowed (UpdateTenantFromRepresentation does it)
 	if (!CommitTenantDocument(workspaceId, documentId, *documentPtr, gqlRequest, errorMessage)){
 		return response;
+	}
+
+	const QByteArray tenantId = tenantPtr->GetTenantId();
+	if (hasNameChange || hasDescriptionChange){
+		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, tenantPtr->GetTenantName());
+	}
+
+	if (hasActiveChange){
+		WriteAuditEvent(
+					gqlRequest,
+					tenantId,
+					*properties.isActive ? imtauth::ApplicationAuditEvents::s_organizationActivated : imtauth::ApplicationAuditEvents::s_organizationDeactivated,
+					tenantId,
+					tenantPtr->GetTenantName());
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -964,6 +990,37 @@ void CTenantCollectionDocumentServiceComp::SyncStoredData(imtauth::ITenantInfo& 
 	tenant.SetTenantName(storedTenantPtr->GetTenantName());
 	tenant.SetTenantDescription(storedTenantPtr->GetTenantDescription());
 	tenant.SetActive(storedTenantPtr->IsActive());
+}
+
+
+void CTenantCollectionDocumentServiceComp::WriteAuditEvent(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QByteArray& eventId,
+			const QByteArray& subjectId,
+			const QString& text) const
+{
+	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, eventId, subjectId, text);
+}
+
+
+bool CTenantCollectionDocumentServiceComp::RevokeInvitationsSentBy(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QByteArray& invitedByUserId,
+			const QByteArray& revokedByUserId) const
+{
+	if (!m_invitationManagerCompPtr.IsValid()){
+		return true;
+	}
+
+	QByteArrayList revokedUserIds;
+	const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, invitedByUserId, revokedByUserId, &revokedUserIds);
+	for (const QByteArray& revokedUserId : revokedUserIds){
+		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
+	}
+
+	return areInvitationsRevoked;
 }
 
 

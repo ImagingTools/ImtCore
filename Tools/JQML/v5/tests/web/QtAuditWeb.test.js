@@ -57,7 +57,7 @@ Item {
         id: worker
         onMessage: function(messageObject){ root.answer = messageObject.value }
     }
-}`)
+}`, { secureOrigin: true })
         await page.evaluate(() => {
             const source = 'WorkerScript.onMessage = m => WorkerScript.sendMessage({value: m.value * 2})'
             const worker = window.__root.worker
@@ -237,7 +237,7 @@ Item {
         onMessage: function(messageObject){ root.answer = messageObject }
     }
     Component.onCompleted: worker.sendMessage(4)
-}`, { files: { 'work.mjs': 'WorkerScript.onMessage = m => WorkerScript.sendMessage(m * m)' } })
+}`, { secureOrigin: true, files: { 'work.mjs': 'WorkerScript.onMessage = m => WorkerScript.sendMessage(m * m)' } })
         await page.waitForFunction(() => window.__root.answer === 16, null, { timeout: 5000 })
         assert.deepEqual(page.errors, [])
     } finally {

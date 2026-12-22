@@ -14,6 +14,7 @@
 #include <imtauth/SecurityAudit.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/IGqlContext.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/imtauthgql.h>
 
 
@@ -36,20 +37,6 @@ bool IsSessionOfRequest(const imtauth::ISession& session, const imtgql::CGqlRequ
 	const QByteArray requestUserId = gqlContextPtr != nullptr ? gqlContextPtr->GetUserId() : QByteArray();
 
 	return !requestUserId.isEmpty() && requestUserId == session.GetUserId();
-}
-
-
-// Who made the request: the login, as in the sign-in event; the user object ID only if the context has no user
-QByteArray GetAuditActorId(const imtgql::CGqlRequest& gqlRequest)
-{
-	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	if (gqlContextPtr == nullptr){
-		return QByteArray();
-	}
-
-	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
-
-	return (userInfoPtr != nullptr && !userInfoPtr->GetId().isEmpty()) ? userInfoPtr->GetId() : gqlContextPtr->GetUserId();
 }
 
 
@@ -428,11 +415,47 @@ sdl::V1_0::imtauth::CRefreshTokenPayload CGqlJwtSessionControllerComp::OnRefresh
 						QByteArray(),
 						userSession.userId,
 						imtauth::SessionEndReasons::s_passwordExpired,
-						userSession.productId);
+						userSession.productId,
+						imtauth::ISecurityAuditLog::S_DEFAULT,
+						userSession.tenantId);
 		}
 		response.ok = false;
 
 		return response;
+	}
+
+	// The organization of the session is closed to the user: removed, deactivated or left. Its token is refused
+	// everywhere, SelectTenant included, so the session goes on without an organization instead of ending.
+	if (!userSession.tenantId.isEmpty()){
+		QByteArray productId = imtgql::GetRequestProductId(gqlRequest);
+		if (productId.isEmpty()){
+			productId = userSession.productId;
+		}
+
+		QString tenantError;
+		if (CheckTenantUse(userSession.userId, userSession.tenantId, productId, tenantError) == TU_REFUSED){
+			imtauth::IJwtSessionController::UserSession personalSession;
+			personalSession.productId = userSession.productId;
+			if (!m_jwtSessionControllerCompPtr->CreateNewSession(userSession.userId, QByteArray(), personalSession)){
+				response.ok = false;
+
+				return response;
+			}
+
+			SendInfoMessage(
+						0,
+						QStringLiteral("The session of user '%1' goes on without the organization '%2': %3")
+									.arg(QString::fromUtf8(userSession.userId), QString::fromUtf8(userSession.tenantId), tenantError),
+						QStringLiteral("CGqlJwtSessionControllerComp"));
+
+			const QByteArray closedSessionId = m_jwtSessionControllerCompPtr->GetSessionFromJwt(userSession.accessToken);
+			if (!closedSessionId.isEmpty() && closedSessionId != m_jwtSessionControllerCompPtr->GetSessionFromJwt(personalSession.accessToken)){
+				m_jwtSessionControllerCompPtr->RemoveSession(closedSessionId);
+			}
+			m_jwtSessionControllerCompPtr->InvalidateToken(userSession.accessToken);
+
+			userSession = personalSession;
+		}
 	}
 
 	response.userSession = CreateUserSessionData(userSession);
@@ -637,7 +660,9 @@ sdl::V1_0::imtauth::CRemoveSessionPayload CGqlJwtSessionControllerComp::OnRemove
 					GetAuditActorId(gqlRequest),
 					sessionInfoPtr->GetUserId(),
 					imtauth::SessionEndReasons::s_removed,
-					sessionInfoPtr->GetProductId());
+					sessionInfoPtr->GetProductId(),
+					imtauth::ISecurityAuditLog::S_DEFAULT,
+					sessionInfoPtr->GetTenantId());
 		response.ok = false;
 
 		return response;
@@ -651,7 +676,9 @@ sdl::V1_0::imtauth::CRemoveSessionPayload CGqlJwtSessionControllerComp::OnRemove
 				GetAuditActorId(gqlRequest),
 				sessionInfoPtr->GetUserId(),
 				imtauth::SessionEndReasons::s_removed,
-				sessionInfoPtr->GetProductId());
+				sessionInfoPtr->GetProductId(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				sessionInfoPtr->GetTenantId());
 
 	return response;
 }
@@ -769,45 +796,64 @@ bool CGqlJwtSessionControllerComp::CanUseTenant(
 			const QByteArray& productId,
 			QString& errorMessage) const
 {
+	return CheckTenantUse(userId, tenantId, productId, errorMessage) == TU_ALLOWED;
+}
+
+
+CGqlJwtSessionControllerComp::TenantUse CGqlJwtSessionControllerComp::CheckTenantUse(
+			const QByteArray& userId,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			QString& errorMessage) const
+{
 	if (tenantId.isEmpty()){
 		errorMessage = QStringLiteral("Tenant id is empty");
-		return false;
+		return TU_REFUSED;
 	}
 
 	if (!m_tenantManagerCompPtr.IsValid()){
 		errorMessage = QStringLiteral("Tenant manager is not configured");
-		return false;
+		return TU_UNKNOWN;
 	}
 
-	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	bool isTenantRead = true;
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isTenantRead);
+	if (!isTenantRead){
+		errorMessage = QStringLiteral("The organization could not be read");
+		return TU_UNKNOWN;
+	}
+
 	if (!tenantPtr.IsValid()){
 		errorMessage = QStringLiteral("Organization not found");
-		return false;
+		return TU_REFUSED;
 	}
 
 	if (!tenantPtr->IsActive()){
 		errorMessage = QStringLiteral("The organization is not active");
-		return false;
+		return TU_REFUSED;
 	}
 
 	// The creator manages the permission scope of the organization, which is edited only from inside it
 	const bool isOwnerOrCreator = tenantPtr->GetOwnerId() == userId || tenantPtr->GetCreatorId() == userId;
 	if (!isOwnerOrCreator && !m_membershipManagerCompPtr.IsValid()){
 		errorMessage = QStringLiteral("Tenant membership manager is not configured");
-		return false;
+		return TU_UNKNOWN;
 	}
 
-	if (imtauth::IsOrganizationMember(tenantId, tenantPtr->GetOwnerId(), tenantPtr->GetCreatorId(), userId, m_membershipManagerCompPtr.GetPtr())){
-		return true;
+	bool isMembershipRead = true;
+	if (imtauth::IsOrganizationMember(tenantId, tenantPtr->GetOwnerId(), tenantPtr->GetCreatorId(), userId, m_membershipManagerCompPtr.GetPtr(), nullptr, &isMembershipRead)){
+		return TU_ALLOWED;
 	}
 
 	// Permissions given to the user by the contracts of the organization
-	if (m_delegatedAccessCompPtr.IsValid() && m_delegatedAccessCompPtr->HasDelegatedAccess(userId, tenantId, productId)){
-		return true;
+	bool isDelegationRead = true;
+	if (m_delegatedAccessCompPtr.IsValid() && m_delegatedAccessCompPtr->HasDelegatedAccess(userId, tenantId, productId, &isDelegationRead)){
+		return TU_ALLOWED;
 	}
 
 	errorMessage = QStringLiteral("You are not an active member of this organization");
-	return false;
+
+	return (isMembershipRead && isDelegationRead) ? TU_REFUSED : TU_UNKNOWN;
 }
 
 

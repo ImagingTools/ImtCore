@@ -203,30 +203,12 @@ bool CClientRequestUserManagerComp::ChangeUserPassword(const QByteArray& login, 
 
 bool CClientRequestUserManagerComp::AddRolesToUser(const QByteArray& userId, const QByteArray& /*productId*/, const QByteArrayList& roleIds)
 {
-	if (roleIds.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CUserData userData;
-	bool ok = GetUserDataSdl(userId, userData);
-	if (!ok){
+	if (roleIds.isEmpty() || !GetUserDataSdl(userId, userData) || !userData.roles.HasValue()){
 		return false;
 	}
 
-	if (!userData.roles.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentRoleIds = CAssignmentCollector::GetDirectIds(userData.roles);
-
-	QByteArrayList result = currentRoleIds;
-	for (const QByteArray& roleId : roleIds){
-		if (!result.contains(roleId)){
-			result << roleId;
-		}
-	}
-
-	userData.roles = CAssignmentCollector::CreateDirectAssignments(result);
+	userData.roles = CAssignmentCollector::ChangeDirectIds(userData.roles, roleIds, true);
 
 	return SetUserDataSdl(userId, userData);
 }
@@ -234,30 +216,12 @@ bool CClientRequestUserManagerComp::AddRolesToUser(const QByteArray& userId, con
 
 bool CClientRequestUserManagerComp::RemoveRolesFromUser(const QByteArray& userId, const QByteArray& /*productId*/, const QByteArrayList& roleIds)
 {
-	if (roleIds.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CUserData userData;
-	bool ok = GetUserDataSdl(userId, userData);
-	if (!ok){
+	if (roleIds.isEmpty() || !GetUserDataSdl(userId, userData) || !userData.roles.HasValue()){
 		return false;
 	}
 
-	if (!userData.roles.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentRoleIds = CAssignmentCollector::GetDirectIds(userData.roles);
-
-	QByteArrayList result = currentRoleIds;
-	for (const QByteArray& roleId : roleIds){
-		if (result.contains(roleId)){
-			result.removeAll(roleId);
-		}
-	}
-
-	userData.roles = CAssignmentCollector::CreateDirectAssignments(result);
+	userData.roles = CAssignmentCollector::ChangeDirectIds(userData.roles, roleIds, false);
 
 	return SetUserDataSdl(userId, userData);
 }

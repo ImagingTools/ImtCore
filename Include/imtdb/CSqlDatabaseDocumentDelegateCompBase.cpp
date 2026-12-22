@@ -276,10 +276,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectsQuery(
 		entriesQuery += CreateDocumentActionEntryQuery(operationContextPtr, objectId, imtdb::IDocumentActionJournal::EO_REMOVED);
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	const QString quotedIds = SqlValueList(objectIds);
 	QString query = 
@@ -307,10 +304,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectSetQuery(
 			const iprm::IParamsSet* paramsPtr,
 			const imtbase::IOperationContext* operationContextPtr) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString idSelectionQuery;
 	if (paramsPtr == nullptr){
@@ -375,10 +369,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRestoreObjectsQuery(
 
 	const QString quotedIds = SqlValueList(objectIds);
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString entriesQuery;
 	for (const QByteArray& objectId: objectIds){
@@ -415,10 +406,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRestoreObjectSetQuery(
 		setCondition = QStringLiteral(R"( AND "%1" IN (%2))").arg(s_documentIdColumn, idSelectionQuery);
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QByteArray retVal = CreateUnrecordedDocumentActionEntryQuery(operationContextPtr).toUtf8() +
 				QStringLiteral(R"(UPDATE %1"%2" SET "%3" = 'Active' WHERE "%3" = 'Disabled'%4)")
@@ -440,10 +428,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateObjectQuery(
 			bool /*useExternDelegate*/) const
 {
 	// Get number of the revisions of the document in the database:
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 	QByteArray countRevisionsQuery = 
 				QStringLiteral(R"((SELECT MAX(%1) + 1 FROM %2 "%3" as root WHERE "%4" = '%5'))").arg(
 							/*1*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
@@ -482,23 +467,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRenameObjectQuery(
 			const QString& newObjectName,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
-	// Only the current revision is renamed, older revisions keep the name they were stored with.
-	QByteArray retVal = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
-						.arg(
-							/*1*/ schemaPrefix,
-							/*2*/ *m_tableNameAttrPtr,
-							/*3*/ s_nameColumn,
-							/*4*/ SqlEncode(newObjectName),
-							/*5*/ s_documentIdColumn,
-							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
-							/*7*/ s_stateColumn
-						).toUtf8();
-
-	return retVal;
+	return CreateCurrentRevisionUpdateQuery(objectId, s_nameColumn, newObjectName);
 }
 
 
@@ -508,23 +477,26 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDescriptionObjectQuery(
 			const QString& description,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
-	// Only the current revision is changed, older revisions keep the description they were stored with.
-	QByteArray retVal = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
-						.arg(
-							/*1*/ schemaPrefix,
-							/*2*/ *m_tableNameAttrPtr,
-							/*3*/ s_descriptionColumn,
-							/*4*/ SqlEncode(description),
-							/*5*/ s_documentIdColumn,
-							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
-							/*7*/ s_stateColumn
-						).toUtf8();
+	return CreateCurrentRevisionUpdateQuery(objectId, s_descriptionColumn, description);
+}
 
-	return retVal;
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateCurrentRevisionUpdateQuery(
+			const QByteArray& objectId,
+			const QByteArray& column,
+			const QString& value) const
+{
+	// Only the current revision is changed, older revisions keep the value they were stored with.
+	return QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
+				.arg(
+					/*1*/ GetSchemaPrefix(),
+					/*2*/ *m_tableNameAttrPtr,
+					/*3*/ column,
+					/*4*/ SqlEncode(value),
+					/*5*/ s_documentIdColumn,
+					/*6*/ EscapeSql(QString::fromUtf8(objectId)),
+					/*7*/ s_stateColumn
+				).toUtf8();
 }
 
 
@@ -532,10 +504,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetSelectionByMetaInfoQuery(
 			const QByteArray& metaInfoId,
 			const QVariant& metaInfoValue) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 	return QStringLiteral(R"(SELECT * FROM %1 "%2" WHERE ("%3" = 'Active') AND %4 = '%5';)")
 			.arg(
 				/*1*/ schemaPrefix,
@@ -572,10 +541,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateMetaInfoQuery(const
 		}
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = 'Active' AND "%6" = '%7';)")
 						.arg(
@@ -604,10 +570,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::GetRevisionState(const QByteArray& ob
 		return true;
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	const QString revisionExpression = CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int);
 
@@ -756,10 +719,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 
 	istd::CChangeNotifier changeNotifier(&collection, &changeSet);
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// Only the current row is deactivated, see PrepareInsertNewObjectQuery()
 	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
@@ -839,10 +799,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::GetRevisionData(
 		return false;
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()) {
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	const QByteArray query = QStringLiteral(
 		R"(SELECT * FROM %1"%2" WHERE "%3" = '%4' AND %5 = %6;)" )
@@ -883,10 +840,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::DeleteRevision(
 			const imtbase::ICollectionInfo::Id& objectId,
 			int revision) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 	QByteArray checkCurrentRevisionQuery = QStringLiteral(R"(SELECT * FROM %1 "%2" WHERE "%3" = '%4' AND "%5" = 'Active';)")
 				.arg(
 							/*1*/ schemaPrefix,
@@ -963,10 +917,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::UpdateDependentMetaInfo(const Depende
 
 	QString tableName = GetTableName();
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = )").arg(schemaPrefix, tableName, s_dataMetaInfoColumn);
 
@@ -1016,10 +967,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::ClearDependentMetaInfo(const MetaFiel
 	QString whereClause = QStringLiteral("%1 IN (%2)")
 		.arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), SqlValueList(metaInfo.objectIds));
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString fullQuery = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = %4 WHERE %5;)")
 		.arg(
@@ -1076,10 +1024,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 
 	const quint32 checksum = istd::CCrcCalculator::GetCrcFromData((const quint8*)documentContentJson.constData(), imtbase::narrow_cast<int>(documentContentJson.size()));
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// A write prepared against known revisions is written only if the document is still in that state:
 	// - the new row takes the next revision number, which the revision index refuses if another revision was written in
@@ -1530,8 +1475,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQueryO
 		tenantType = operationContextPtr->GetTenantType();
 	}
 
-	const QByteArray databaseDriverId = m_databaseEngineCompPtr.IsValid() ? m_databaseEngineCompPtr->GetDatabaseDriverId() : QByteArray();
-	const bool isSqlite = databaseDriverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	const bool isSqlite = IsSqliteDriver();
 	const QString conflictClause = isSqlite
 			? QStringLiteral("INSERT OR IGNORE INTO")
 			: QStringLiteral("INSERT INTO");
@@ -1878,10 +1822,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareDeleteQuery(
 
 QString CSqlDatabaseDocumentDelegateCompBase::GetBaseSelectionQuery() const
 {
-	QString schema;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schema = *m_tableSchemaAttrPtr + '.';
-	}
+	const QString schema = GetSchemaPrefix();
 
 	Q_ASSERT(!(*m_tableNameAttrPtr).isEmpty());
 
@@ -2038,7 +1979,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 {
 	// A parameter of another type is refused: without its condition the selection would take more documents.
 	if (imtbase::HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(filterParams, QByteArrayLiteral("ObjectTypeIdFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, QByteArrayLiteral("DocumentIdFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("DocumentFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID)
 				|| imtbase::HasParameterOfAnotherType<imtauth::ITenantFilterParam>(filterParams, QByteArrayLiteral("TenantFilter"))
@@ -2050,16 +1990,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
 		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));
-	}
-
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentIdFilterPtr(&filterParams, QByteArrayLiteral("DocumentIdFilter"), false);
-	if (documentIdFilterPtr.IsValid()){
-		QString documentIdFilterQuery;
-		if (!CreateDocumentIdFilterQuery(*documentIdFilterPtr, documentIdFilterQuery)){
-			return false;
-		}
-
-		conditions << documentIdFilterQuery;
 	}
 
 	// Without a document filter only the active documents are selected
@@ -2397,8 +2327,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTextFilterQuery(
 	const bool useDataMeta = m_useDataMetaInfoAttrPtr.IsValid() ? *m_useDataMetaInfoAttrPtr : false;
 	const QString jsonKey = useDataMeta ? s_dataMetaInfoColumn : s_documentColumn;
 
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId().toUpper();
-	const bool isSQLite = (driverId == "QSQLITE");
+	const bool isSQLite = IsSqliteDriver();
 
 	QString textFilter = collectionFilter.GetTextFilter();
 	if (textFilter.isEmpty()){
@@ -2545,10 +2474,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetObjectSelectionQuery(const Q
 		documentFilterQuery = QStringLiteral(R"(root."%1" = 'Active')").arg(s_stateColumn);
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// The id comes from the client. An id that is no UUID is compared as text: a uuid column finds nothing instead of failing
 	const QString escapedObjectId = imtdb::EscapeSql(QString::fromUtf8(objectId));
@@ -2664,39 +2590,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentCollectionFilterQuery(
 }
 
 
-bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
-			const imtcol::IDocumentIdFilter& documentIdFilter,
-			QString& documentIdFilterQuery) const
-{
-	imtcol::IDocumentIdFilter::ConditionType conditionType = documentIdFilter.GetConditionType();
-	if (conditionType == imtcol::IDocumentIdFilter::CT_NONE){
-		// No filter requested — caller skips adding the clause.
-		return true;
-	}
-
-	const QByteArrayList documentIds = documentIdFilter.GetDocumentIds();
-	if (documentIds.isEmpty()){
-		return true;
-	}
-
-	QString conditionStr;
-	switch (conditionType){
-	case imtcol::IDocumentIdFilter::CT_IN:
-		conditionStr = QStringLiteral("IN");
-		break;
-	case imtcol::IDocumentIdFilter::CT_NOT_IN:
-		conditionStr = QStringLiteral("NOT IN");
-		break;
-	default:
-		break;
-	}
-	
-	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, SqlValueList(documentIds));
-
-	return true;
-}
-
-
 bool CSqlDatabaseDocumentDelegateCompBase::IsArrayOperation(
 			const QString& query,
 			const QString& field) const
@@ -2725,12 +2618,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::IsArrayOperation(
 
 bool CSqlDatabaseDocumentDelegateCompBase::IsSQLite() const
 {
-	if (!m_databaseEngineCompPtr.IsValid()){
-		return false;
-	}
-
-	return m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	return IsSqliteDriver();
 }
 
 

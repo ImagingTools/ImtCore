@@ -38,7 +38,11 @@ public:
 	virtual bool RejectInvitation(const QByteArray& invitationId, const QByteArray& userId) override;
 	virtual bool RevokeInvitation(const QByteArray& invitationId, const QByteArray& revokedByUserId) override;
 	virtual bool ResendInvitation(const QByteArray& invitationId) override;
-	virtual bool RevokeInvitationsSentBy(const QByteArray& tenantId, const QByteArray& invitedByUserId, const QByteArray& revokedByUserId) override;
+	virtual bool RevokeInvitationsSentBy(
+				const QByteArray& tenantId,
+				const QByteArray& invitedByUserId,
+				const QByteArray& revokedByUserId,
+				QByteArrayList* revokedUserIdsPtr = nullptr) override;
 	virtual ITenantInvitation::TenantInvitationStatus GetEffectiveStatus(const ITenantInvitation& invitation) const override;
 
 private:

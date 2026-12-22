@@ -16,7 +16,7 @@ namespace imtrest
 
 
 /**
-	\brief The CHttpFileProviderBasedServletComp class generates HTML-document with list of objects for all the files and directories in the directory
+	\brief The CHttpFileProviderBasedServletComp class serves binary data of the registered data providers by file ID, with an optional offset and size limit
 */
 class CHttpFileProviderBasedServletComp: public CHttpServletCompBase
 {
@@ -44,10 +44,6 @@ protected:
 	I_ATTR(QString, m_limitIdCommandParamAttrPtr);
 	I_ATTR(QString, m_offsetIdCommandParamAttrPtr);
 	I_MULTIREF(imtrest::IBinaryDataProvider, m_binaryDataProvidersCompPtr);
-
-private:
-	QByteArray m_beginOfMessage;
-	QByteArray m_endOfMessage;
 };
 
 

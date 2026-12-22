@@ -21,20 +21,6 @@ namespace imtdeskdb
 {
 
 
-namespace
-{
-
-// Helper: escape single quotes for SQL string literals
-QString sqlEscape(const QString& s)
-{
-	QString escaped = s;
-	escaped.replace('\'', "''");
-	return escaped;
-}
-
-} // anonymous namespace
-
-
 istd::IChangeableUniquePtr CTicketActionDbDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -107,13 +93,13 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CTicketActionDbDelegateComp::Crea
 	const imtauth::IUserRecentAction::ActionTypeInfo actionTypeInfo = actionPtr->GetActionTypeInfo();
 	const QDateTime timestamp = actionPtr->GetTimestamp();
 
-	const QString ticketIdSql = actionPtr->GetTicketId().isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(QString::fromUtf8(actionPtr->GetTicketId())));
-	const QString userIdSql = userInfo.id.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(QString::fromUtf8(userInfo.id)));
-	const QString userNameSql = userInfo.name.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(userInfo.name));
-	const QString actionTypeIdSql = actionTypeInfo.id.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(QString::fromUtf8(actionTypeInfo.id)));
-	const QString actionTypeNameSql = actionTypeInfo.name.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(actionTypeInfo.name));
-	const QString actionTypeDescSql = actionTypeInfo.description.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(actionTypeInfo.description));
-	const QString timestampSql = timestamp.isNull() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(timestamp.toString(Qt::ISODate)));
+	const QString ticketIdSql = imtdb::SqlLiteralOrNull(QString::fromUtf8(actionPtr->GetTicketId()));
+	const QString userIdSql = imtdb::SqlLiteralOrNull(QString::fromUtf8(userInfo.id));
+	const QString userNameSql = imtdb::SqlLiteralOrNull(userInfo.name);
+	const QString actionTypeIdSql = imtdb::SqlLiteralOrNull(QString::fromUtf8(actionTypeInfo.id));
+	const QString actionTypeNameSql = imtdb::SqlLiteralOrNull(actionTypeInfo.name);
+	const QString actionTypeDescSql = imtdb::SqlLiteralOrNull(actionTypeInfo.description);
+	const QString timestampSql = timestamp.isNull() ? "NULL" : QStringLiteral("'%1'").arg(imtdb::EscapeSql(timestamp.toString(Qt::ISODate)));
 	const QString actionDataSql = "NULL";
 
 	NewObjectQuery retVal;
@@ -123,7 +109,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CTicketActionDbDelegateComp::Crea
 		"\"ActionTypeId\", \"ActionTypeName\", \"ActionTypeDescription\", "
 		"\"Timestamp\", \"ActionData\") "
 		"VALUES('%1', %2, %3, %4, %5, %6, %7, %8, %9);")
-		.arg(sqlEscape(QString::fromUtf8(actionId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(actionId)))
 		.arg(ticketIdSql)
 		.arg(userIdSql)
 		.arg(userNameSql)
@@ -154,12 +140,12 @@ QByteArray CTicketActionDbDelegateComp::CreateUpdateObjectQuery(
 	const imtauth::IUserRecentAction::ActionTypeInfo actionTypeInfo = actionPtr->GetActionTypeInfo();
 	const QDateTime timestamp = actionPtr->GetTimestamp();
 
-	const QString userIdSql = userInfo.id.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(QString::fromUtf8(userInfo.id)));
-	const QString userNameSql = userInfo.name.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(userInfo.name));
-	const QString actionTypeIdSql = actionTypeInfo.id.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(QString::fromUtf8(actionTypeInfo.id)));
-	const QString actionTypeNameSql = actionTypeInfo.name.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(actionTypeInfo.name));
-	const QString actionTypeDescSql = actionTypeInfo.description.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(actionTypeInfo.description));
-	const QString timestampSql = timestamp.isNull() ? "NULL" : QStringLiteral("'%1'").arg(sqlEscape(timestamp.toString(Qt::ISODate)));
+	const QString userIdSql = imtdb::SqlLiteralOrNull(QString::fromUtf8(userInfo.id));
+	const QString userNameSql = imtdb::SqlLiteralOrNull(userInfo.name);
+	const QString actionTypeIdSql = imtdb::SqlLiteralOrNull(QString::fromUtf8(actionTypeInfo.id));
+	const QString actionTypeNameSql = imtdb::SqlLiteralOrNull(actionTypeInfo.name);
+	const QString actionTypeDescSql = imtdb::SqlLiteralOrNull(actionTypeInfo.description);
+	const QString timestampSql = timestamp.isNull() ? "NULL" : QStringLiteral("'%1'").arg(imtdb::EscapeSql(timestamp.toString(Qt::ISODate)));
 	const QString actionDataSql = "NULL";
 
 	return QString(
@@ -179,7 +165,7 @@ QByteArray CTicketActionDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(actionTypeDescSql)
 		.arg(timestampSql)
 		.arg(actionDataSql)
-		.arg(sqlEscape(QString::fromUtf8(objectId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
 		.toUtf8();
 }
 
@@ -197,30 +183,11 @@ bool CTicketActionDbDelegateComp::CreateCustomFilterConditions(const iprm::IPara
 		if (idParamPtr.IsValid()){
 			QByteArray ticketId = idParamPtr->GetId();
 			if (!ticketId.isEmpty()){
-				conditions << QStringLiteral(R"("TicketId"='%1')").arg(sqlEscape(QString::fromUtf8(ticketId)));
+				conditions << QStringLiteral(R"("TicketId"='%1')").arg(imtdb::EscapeSql(QString::fromUtf8(ticketId)));
 			}
 		}
 	}
 
-	return true;
-}
-
-
-idoc::MetaInfoPtr CTicketActionDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CTicketActionDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
 	return true;
 }
 

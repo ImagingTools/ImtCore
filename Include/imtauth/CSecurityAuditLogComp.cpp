@@ -12,6 +12,7 @@
 #include <QtCore/QRegularExpression>
 
 // ImtCore includes
+#include <imtauth/CAuditMessage.h>
 #include <imtauth/SecurityAudit.h>
 
 #ifdef Q_OS_UNIX
@@ -72,7 +73,8 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 		return;
 	}
 
-	const QByteArray line = CreateEventLine(event, QDateTime::currentDateTimeUtc());
+	const QDateTime time = QDateTime::currentDateTimeUtc();
+	const QByteArray line = CreateEventLine(event, time);
 	const Severity severity = GetSecurityEventSeverity(event);
 
 	QMutexLocker locker(&m_mutex);
@@ -104,6 +106,13 @@ void CSecurityAuditLogComp::ReportSecurityEvent(const Event& event) const
 #endif
 
 	locker.unlock();
+
+	// An event without an organization, such as a refused sign-in, is kept in the file: no organization reads it
+	if (m_auditLogCompPtr.IsValid() && !event.tenantId.isEmpty()){
+		CAuditMessage message;
+		CreateAuditMessage(event, time, message);
+		m_auditLogCompPtr->AddAuditMessage(message);
+	}
 
 	if (*m_forwardToLogAttrPtr){
 		const QString message = QStringLiteral("Security audit: %1").arg(QString::fromUtf8(line));
@@ -139,6 +148,10 @@ QByteArray CSecurityAuditLogComp::CreateEventLine(const Event& event, const QDat
 		object.insert(QStringLiteral("product"), SanitizeText(QString::fromUtf8(event.productId), MAX_FIELD_LENGTH));
 	}
 
+	if (!event.tenantId.isEmpty()){
+		object.insert(QStringLiteral("tenant"), SanitizeText(QString::fromUtf8(event.tenantId), MAX_FIELD_LENGTH));
+	}
+
 	if (!event.details.isEmpty()){
 		object.insert(QStringLiteral("details"), SanitizeText(event.details, MAX_DETAILS_LENGTH));
 	}
@@ -147,9 +160,31 @@ QByteArray CSecurityAuditLogComp::CreateEventLine(const Event& event, const QDat
 }
 
 
+void CSecurityAuditLogComp::CreateAuditMessage(const Event& event, const QDateTime& time, CAuditMessage& message)
+{
+	istd::IInformationProvider::InformationCategory category = istd::IInformationProvider::IC_INFO;
+	const Severity severity = GetSecurityEventSeverity(event);
+	if (severity == S_CRITICAL){
+		category = istd::IInformationProvider::IC_CRITICAL;
+	}
+	else if (severity == S_WARNING){
+		category = istd::IInformationProvider::IC_WARNING;
+	}
+
+	message.SetMessageValues(category, 0, SanitizeText(event.details, MAX_DETAILS_LENGTH), QStringLiteral("SecurityAudit"), 0, &time);
+	message.SetLogTypeId(AuditLogTypes::s_security);
+	message.SetEventId(event.eventId);
+	message.SetFailure(event.outcome == O_FAILURE);
+	message.SetActorId(event.actorId);
+	message.SetSubjectId(event.subjectId);
+	message.SetProductId(event.productId);
+	message.SetTenantId(event.tenantId);
+}
+
+
 QString CSecurityAuditLogComp::SanitizeText(const QString& text, int maxLength)
 {
-	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort|srv)_[A-Za-z0-9._~+/=-]+"));
+	static const QRegularExpression s_tokenExpression(QStringLiteral("imt_(pat|ort|srv|stp)_[A-Za-z0-9._~+/=-]+"));
 	static const QRegularExpression s_jwtExpression(QStringLiteral("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"));
 	static const QRegularExpression s_bearerExpression(QStringLiteral("(?i)bearer\\s+\\S+"));
 	static const QRegularExpression s_kdfHashExpression(QStringLiteral("\\$pbkdf2-[A-Za-z0-9]+\\$[^\\s\"]*"));

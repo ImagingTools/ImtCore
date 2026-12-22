@@ -74,6 +74,18 @@ bool CDocumentChangeGeneratorCompBase::IsUuid(const QByteArray& data) const
 }
 
 
+QString CDocumentChangeGeneratorCompBase::FindObjectName(const imtbase::ICollectionInfo* collectionPtr, const QByteArray& objectId) const
+{
+	if (!IsUuid(objectId) || (collectionPtr == nullptr)){
+		return QString::fromUtf8(objectId);
+	}
+
+	const QString name = collectionPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
+
+	return name.isEmpty() ? QString::fromUtf8(objectId) : name;
+}
+
+
 QString CDocumentChangeGeneratorCompBase::GetTextParamValue(const iprm::IParamsSet* paramsPtr, const QByteArray& paramId)
 {
 	iprm::TParamsPtr<iprm::ITextParam> textParamPtr(paramsPtr, paramId, false);

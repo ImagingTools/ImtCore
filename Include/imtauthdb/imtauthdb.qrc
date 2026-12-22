@@ -21,6 +21,7 @@
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/Postgres/CreateContractPartyRecordsTable.sql</file>
 	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/Postgres/CreateContractMemberAcceptancesTable.sql</file>
 	<file alias="CreateContractEventsTable.sql">Resources/SQL/Postgres/CreateContractEventsTable.sql</file>
+	<file alias="CreateAuditMessagesTable.sql">Resources/SQL/Postgres/CreateAuditMessagesTable.sql</file>
 	<file alias="CreateContractPartyRolesTable.sql">Resources/SQL/Postgres/CreateContractPartyRolesTable.sql</file>
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/Postgres/CreateContractTypesTable.sql</file>
 	<file alias="CreateTenantDirectoryProfilesTable.sql">Resources/SQL/Postgres/CreateTenantDirectoryProfilesTable.sql</file>
@@ -49,6 +50,7 @@
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/Postgres/CreateContractPartyRecordsTable.sql</file>
 	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/Postgres/CreateContractMemberAcceptancesTable.sql</file>
 	<file alias="CreateContractEventsTable.sql">Resources/SQL/Postgres/CreateContractEventsTable.sql</file>
+	<file alias="CreateAuditMessagesTable.sql">Resources/SQL/Postgres/CreateAuditMessagesTable.sql</file>
 	<file alias="CreateContractPartyRolesTable.sql">Resources/SQL/Postgres/CreateContractPartyRolesTable.sql</file>
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/Postgres/CreateContractTypesTable.sql</file>
 	<file alias="CreateTenantDirectoryProfilesTable.sql">Resources/SQL/Postgres/CreateTenantDirectoryProfilesTable.sql</file>
@@ -78,6 +80,7 @@
 	<file alias="CreateContractPartyRecordsTable.sql">Resources/SQL/SQLite/CreateContractPartyRecordsTable.sql</file>
 	<file alias="CreateContractMemberAcceptancesTable.sql">Resources/SQL/SQLite/CreateContractMemberAcceptancesTable.sql</file>
 	<file alias="CreateContractEventsTable.sql">Resources/SQL/SQLite/CreateContractEventsTable.sql</file>
+	<file alias="CreateAuditMessagesTable.sql">Resources/SQL/SQLite/CreateAuditMessagesTable.sql</file>
 	<file alias="CreateContractPartyRolesTable.sql">Resources/SQL/SQLite/CreateContractPartyRolesTable.sql</file>
 	<file alias="CreateContractTypesTable.sql">Resources/SQL/SQLite/CreateContractTypesTable.sql</file>
 	<file alias="CreateTenantDirectoryProfilesTable.sql">Resources/SQL/SQLite/CreateTenantDirectoryProfilesTable.sql</file>

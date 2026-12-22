@@ -2,7 +2,7 @@ const viewTransitions = require('./ViewTransitions')
 const engine = require('../Core/engine')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
-const { createDelegate, releaseDelegate, ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
+const { createDelegate, releaseDelegate, ModelContext, modelRows, modelChanged, movedIndex } = require('../QtQml/Models/ModelContext')
 const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const QtEnums = require('../Qt/enums')
@@ -517,6 +517,16 @@ class GridView extends Item {
         return extent
     }
 
+    // the size along the flow; across it the content item has the contentWidth (contentHeight) set, or follows the view
+    // when it is -1, as a Flickable's (QQuickFlickable::setContentWidth)
+    $syncContentItem(){
+        let content = this.$content
+        if(!content) return
+        let width = this.$v[GridView.CONTENTWIDTH], height = this.$v[GridView.CONTENTHEIGHT]
+        content.$write(Item.WIDTH, width < 0 ? this.$v[Item.WIDTH] : width)
+        content.$write(Item.HEIGHT, height < 0 ? this.$v[Item.HEIGHT] : height)
+    }
+
     $layout(){
         const geometry = this.$cellGeometry()
         const { vertical, cw, ch, perLine } = geometry
@@ -525,11 +535,9 @@ class GridView extends Item {
         const previous = this.$headerExtent || 0
         this.$headerExtent = this.$edge(this.header, GridView.HEADERITEM, vertical, null)
         const extent = body + this.$headerExtent + this.$edge(this.footer, GridView.FOOTERITEM, vertical, body)
-        this.$write(GridView.CONTENTWIDTH, vertical ? -1 : extent)
-        this.$write(GridView.CONTENTHEIGHT, vertical ? extent : -1)
+        this.$write(vertical ? GridView.CONTENTHEIGHT : GridView.CONTENTWIDTH, extent)
         if(previous !== this.$headerExtent && this.$contentPos(vertical ? 'y' : 'x') === -previous) this.positionViewAtBeginning()
-        this.$content.$write(Item.WIDTH, vertical ? this.$v[Item.WIDTH] : this.$v[GridView.CONTENTWIDTH])
-        this.$content.$write(Item.HEIGHT, vertical ? this.$v[GridView.CONTENTHEIGHT] : this.$v[Item.HEIGHT])
+        this.$syncContentItem()
         this.$refill(geometry)
         this.$updateBeginningEnd()
     }
@@ -598,7 +606,7 @@ class GridView extends Item {
 installFlick(GridView)
 
 const regrid = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
-const modelSet = (view, value, old) => { if(!sameModel(value, old)) regrid(view) }
+const modelSet = (view, value, old) => { if(modelChanged(view, value, old)) regrid(view) }
 const relayout = (view) => { if(view.$entries) engine.queuePolish(view) }
 const scrolled = (view) => {
     view.$content.$write(Item.X, -view.$v[GridView.CONTENTX])
@@ -607,7 +615,9 @@ const scrolled = (view) => {
     view.$updateBeginningEnd()
 }
 // QQuickGridView::setFlow: it flicks along the flow unless the direction was set
+// QQuickGridView::setFlow: the size across the new flow follows the view again
 const flowChanged = (view) => {
+    view.$write(view.$v[GridView.FLOW] === LEFT_TO_RIGHT ? GridView.CONTENTWIDTH : GridView.CONTENTHEIGHT, -1)
     if(!view.$flickDirectionSet){
         view.$settingDirection = true
         view.$write(GridView.FLICKABLEDIRECTION, view.$v[GridView.FLOW] === LEFT_TO_RIGHT ? 2 : 1)
@@ -629,8 +639,8 @@ defineType(GridView, {
         currentItem: { kind: 'var', initial: null, readonly: true },
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(GridView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(GridView.CONTENTY, value) } },
-        contentWidth: { kind: 'real', initial: -1 },
-        contentHeight: { kind: 'real', initial: -1 },
+        contentWidth: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
+        contentHeight: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
         flickableDirection: { kind: 'int', initial: 2 },
         keyNavigationWraps: 'bool',
         highlightItem: { kind: 'var', readonly: true },
