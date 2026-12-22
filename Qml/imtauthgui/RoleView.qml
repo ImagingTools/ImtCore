@@ -426,9 +426,8 @@ ViewBase {
 						id: generalGroup;
 						width: parent.width;
 
-						RegularExpressionValidator {
+						NotBlankValidator {
 							id: notEmptyRegexp;
-							regularExpression: /^(?!\s*$).+/;
 						}
 
 						TextInputElementView {

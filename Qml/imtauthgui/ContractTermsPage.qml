@@ -105,9 +105,8 @@ Item {
 			width: Math.min(flickable.width - Style.marginM, Style.contentWidthMax)
 			spacing: Style.marginL
 
-			RegularExpressionValidator {
+			NotBlankValidator {
 				id: nameValidator
-				regularExpression: /^(?!\s*$).+/
 			}
 
 			GroupElementView {

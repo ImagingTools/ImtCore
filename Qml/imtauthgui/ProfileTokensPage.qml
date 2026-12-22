@@ -493,9 +493,8 @@ ViewBase {
 										addDialog.tokenName = text
 										contentItem.checkAddButtonEnabled()
 									}
-									RegularExpressionValidator {
+									NotBlankValidator {
 										id: notEmptyRegexp
-										regularExpression: /^(?!\s*$).+/
 									}
 								}
 							}

@@ -93,6 +93,7 @@ DatePicker 1.0 ./Inputs/DatePicker.qml
 InputActions 1.0 ./Inputs/InputActions.qml
 PathPicker 1.0 ./Inputs/PathPicker.qml
 TextEditCustom 1.0 ./Inputs/TextEditCustom.qml
+NotBlankValidator 1.0 ./Inputs/NotBlankValidator.qml
 TextField 1.0 ./Inputs/TextField.qml
 TextFieldWithTitle 1.0 ./Inputs/TextFieldWithTitle.qml
 TextInputWithLabel 1.0 ./Inputs/TextInputWithLabel.qml

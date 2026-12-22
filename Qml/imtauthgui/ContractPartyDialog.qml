@@ -120,9 +120,8 @@ Dialog {
 					color: Style.inactiveTextColor
 				}
 
-				RegularExpressionValidator {
+				NotBlankValidator {
 					id: codeValidator
-					regularExpression: /^(?!\s*$).+/
 				}
 
 				GroupElementView {

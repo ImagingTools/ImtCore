@@ -86,6 +86,7 @@
                 <file alias="imtcontrols/Inputs/InputActions.qml">Inputs/InputActions.qml</file>
                 <file alias="imtcontrols/Inputs/PathPicker.qml">Inputs/PathPicker.qml</file>
                 <file alias="imtcontrols/Inputs/TextEditCustom.qml">Inputs/TextEditCustom.qml</file>
+                <file alias="imtcontrols/Inputs/NotBlankValidator.qml">Inputs/NotBlankValidator.qml</file>
                 <file alias="imtcontrols/Inputs/TextField.qml">Inputs/TextField.qml</file>
                 <file alias="imtcontrols/Inputs/TextFieldWithTitle.qml">Inputs/TextFieldWithTitle.qml</file>
                 <file alias="imtcontrols/Inputs/TextInputWithLabel.qml">Inputs/TextInputWithLabel.qml</file>

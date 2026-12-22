@@ -178,9 +178,8 @@ ViewBase {
 				nameInput.revealError();
 			}
 
-			RegularExpressionValidator {
+			NotBlankValidator {
 				id: groupNameValidator;
-				regularExpression: /^(?!\s*$).+/;
 			}
 
 			CustomScrollbar {

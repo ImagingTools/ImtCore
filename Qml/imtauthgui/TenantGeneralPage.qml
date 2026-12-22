@@ -176,9 +176,8 @@ ViewBase {
 				title: qsTr("Organization")
 			}
 
-			RegularExpressionValidator {
+			NotBlankValidator {
 				id: nameValidator
-				regularExpression: /^(?!\s*$).+/
 			}
 
 			GroupElementView {

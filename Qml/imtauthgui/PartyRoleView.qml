@@ -384,9 +384,8 @@ Item {
 				id: pairedModel
 			}
 
-			RegularExpressionValidator {
+			NotBlankValidator {
 				id: nameValidator
-				regularExpression: /^(?!\s*$).+/
 			}
 
 			CustomScrollbar {

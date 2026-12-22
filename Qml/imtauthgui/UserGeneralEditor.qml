@@ -155,9 +155,8 @@ Column {
 
 		}
 
-		RegularExpressionValidator {
+		NotBlankValidator {
 			id: notEmptyRegexp;
-			regularExpression: /^(?!\s*$).+/;
 		}
 
 		TextInputElementView {
