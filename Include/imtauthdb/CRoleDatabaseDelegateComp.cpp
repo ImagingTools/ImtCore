@@ -129,7 +129,7 @@ bool CRoleDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParams
 {
 	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtauth::s_roleProductFilterId)
 				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, s_parentFilterId))
 	{
 		return false;
 	}

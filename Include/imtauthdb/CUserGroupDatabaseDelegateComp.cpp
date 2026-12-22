@@ -217,8 +217,8 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateDeleteObjectsQuery(
 bool CUserGroupDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
 	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId)
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, s_roleFilterId)
+				|| imtbase::HasParameterOfAnotherType<imtcol::IObjectIdFilter>(filterParams, s_parentFilterId))
 	{
 		return false;
 	}

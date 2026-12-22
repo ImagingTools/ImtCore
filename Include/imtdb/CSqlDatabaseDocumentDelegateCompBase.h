@@ -16,7 +16,6 @@
 #include <imtdb/IDependentMetaInfoController.h>
 #include <imtdb/ISqlJsonXPathExtractor.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 
 
 namespace imtdb
@@ -255,7 +254,6 @@ protected:
 	virtual QByteArray CreateJoinTablesQuery() const;
 	virtual QByteArray GetCustomColumnsQuery() const;
 	virtual bool CreateDocumentCollectionFilterQuery(const imtcol::IDocumentCollectionFilter& documentCollectionFilter, QString& documentFilterQuery) const;
-	virtual bool CreateDocumentIdFilterQuery(const imtcol::IDocumentIdFilter& documentIdFilter, QString& documentIdFilterQuery) const;
 	/**
 		Creates the selection of the IDs of the documents of \a documentState that the removal or the restore of a set
 		takes with \a selectionParams, see CreateObjectSetSelection(): the selection of a list with the parameter of the
