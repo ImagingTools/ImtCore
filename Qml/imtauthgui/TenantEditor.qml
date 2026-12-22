@@ -382,6 +382,8 @@ DocumentViewBase {
 				return
 			}
 
+			// What waits for the answer of the organization comes first
+			multiPageView.addPage("Overview", qsTr("Overview"), overviewPageComp, "Icons/Overview")
 			multiPageView.addPage("OrganizationGroup", qsTr("Organization"), null, "Icons/Settings")
 			multiPageView.addSubPage("OrganizationGroup", "General", qsTr("General"), generalPageComp)
 			if (stateManager_.canViewOrganizationPermissions)
@@ -448,6 +450,7 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("ContractsGroup")
 			}
 
+			container.__updateShownPageIds()
 			container.updateRequestBadges()
 			multiPageView.currentIndex = 0
 			container.showRequestedContractsPage()
@@ -505,13 +508,32 @@ DocumentViewBase {
 		var requestNumber = ++container.__addressBookBadgeRequest
 		container.apiClient.fetchAddressBookPage(tenantId, {"text": "", "partnerIds": [], "offset": 0, "count": 0}, function(data, errorText) {
 			// The answer of an older reading is dropped
-			if (!data || requestNumber !== container.__addressBookBadgeRequest)
+			if (requestNumber !== container.__addressBookBadgeRequest)
+				return
+			container.partnerRequestCount = data ? data.incomingRequestCount : -2
+			if (!data)
 				return
 			multiPageView.setPageBadge("AddressBook", data.incomingRequestCount > 0 ? String(data.incomingRequestCount) : "")
 		})
 	}
 
 	property int __userRequestsBadgeRequest: 0
+	// What waits for the answer of the organization, as counted for the badges: -1 while unknown, -2 when it could not be read
+	property int partnerRequestCount: -1
+	property int userRequestCount: -1
+	property int proposalCount: -1
+	// The pages the overview may lead to, of those shown
+	property var __shownPageIds: []
+
+	function __updateShownPageIds() {
+		var candidates = ["Members", "AddressBook", "UserConnections", "ContractProposals", "Contracts"]
+		var shown = []
+		for (var i = 0; i < candidates.length; i++) {
+			if (multiPageView.getIndexById(candidates[i]) >= 0)
+				shown.push(candidates[i])
+		}
+		container.__shownPageIds = shown
+	}
 	property int __proposalsBadgeRequest: 0
 
 	// The requests of the users and their proposals that wait for the answer of the organization, the counts only
@@ -522,7 +544,10 @@ DocumentViewBase {
 		if (container.connectionsApiClient && multiPageView.getIndexById("UserConnections") >= 0) {
 			var requestsNumber = ++container.__userRequestsBadgeRequest
 			container.connectionsApiClient.fetchUserConnectionRequests(tenantId, {"toAnswerOnly": true, "offset": 0, "count": 0}, function(data, errorText) {
-				if (!data || requestsNumber !== container.__userRequestsBadgeRequest)
+				if (requestsNumber !== container.__userRequestsBadgeRequest)
+					return
+				container.userRequestCount = data ? data.totalCount : -2
+				if (!data)
 					return
 				multiPageView.setPageBadge("UserConnections", data.totalCount > 0 ? String(data.totalCount) : "")
 			})
@@ -530,7 +555,10 @@ DocumentViewBase {
 		if (container.proposalsApiClient && multiPageView.getIndexById("ContractProposals") >= 0) {
 			var proposalsNumber = ++container.__proposalsBadgeRequest
 			container.proposalsApiClient.fetchOrganizationProposals(tenantId, {"pendingOnly": true, "offset": 0, "count": 0}, function(data, errorText) {
-				if (!data || proposalsNumber !== container.__proposalsBadgeRequest)
+				if (proposalsNumber !== container.__proposalsBadgeRequest)
+					return
+				container.proposalCount = data ? data.totalCount : -2
+				if (!data)
 					return
 				multiPageView.setPageBadge("ContractProposals", data.totalCount > 0 ? String(data.totalCount) : "")
 			})
@@ -704,6 +732,18 @@ DocumentViewBase {
 	// =========================================================================
 	// Page factories — each delegates to a dedicated component file.
 	// =========================================================================
+	Component {
+		id: overviewPageComp
+
+		TenantOverviewPage {
+			shownPageIds: container.__shownPageIds
+			partnerRequestCount: container.partnerRequestCount
+			userRequestCount: container.userRequestCount
+			proposalCount: container.proposalCount
+			onOpenPageRequested: container.__openPage(pageId)
+		}
+	}
+
 	Component {
 		id: generalPageComp
 

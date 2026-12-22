@@ -344,9 +344,39 @@ TestCase {
 		context.editor.navigateToHeader("tenant-document-id")
 
 		verify(!page.editorOpen)
-		// The first section is the first page of the Organization group
-		compare(context.pageView.currentIndex, context.pageView.getIndexById("General"))
-		verify(context.pageView.getIndexById("General") >= 0)
+		// The first section is the overview of what waits for the organization
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("Overview"))
+		compare(context.pageView.getIndexById("Overview"), 0)
+	}
+
+	// The overview shows the counts of the badges: it reads nothing of its own
+	function test_theOverviewShowsTheCountsOfTheBadges(){
+		let context = openEditor()
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		let connections = createTemporaryObject(countingConnectionsClientComp, testCase)
+		context.editor.apiClient = client
+		context.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		context.editor.connectionsApiClient = connections
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getIndexById("AddressBook") >= 0 && context.pageView.getIndexById("UserConnections") >= 0 })
+		tryVerify(function(){ return countReads(client).length > 0 && connections.reads.length > 0 })
+
+		let overview = context.pageView.getPageById("Overview")
+		verify(overview, "The overview is shown first")
+		compare(context.pageView.currentIndex, 0)
+		verify(overview.shownPageIds.indexOf("AddressBook") >= 0)
+		let readsBefore = countReads(client).length
+
+		let partnerReads = countReads(client)
+		partnerReads[partnerReads.length - 1].respond({entries: [], totalCount: 5, incomingRequestCount: 2}, "")
+		connections.reads[connections.reads.length - 1].respond({"requests": [], "totalCount": 3}, "")
+		compare(overview.partnerRequestCount, 2)
+		compare(overview.userRequestCount, 3)
+		compare(overview.waitingCount, 5)
+		compare(countReads(client).length, readsBefore, "The overview reads no count of its own")
+
+		overview.openPageRequested("AddressBook")
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("AddressBook"))
 	}
 
 	// Leaving the organization closes the editors of all sections, each shown while it is closed
