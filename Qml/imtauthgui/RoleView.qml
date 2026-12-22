@@ -585,46 +585,24 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveParentRoleLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + parentRolesTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: parentRolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: parentRolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										parentRolesTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: parentRolesTable.selectedCount > 0
+								onClicked: parentRolesTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: parentRolesTableAddLink
 								objectName: "AddParentRoleLink"
+								text: qsTr("Add Parent Role")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Parent Role")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										roleSelectableCollectionEditor.items = parentRolesTable.directItems()
-										roleSelectableCollectionEditor.openSelector(parentRolesTableAddLink)
-									}
+								onClicked: {
+									roleSelectableCollectionEditor.items = parentRolesTable.directItems()
+									roleSelectableCollectionEditor.openSelector(parentRolesTableAddLink)
 								}
 							}
 						}

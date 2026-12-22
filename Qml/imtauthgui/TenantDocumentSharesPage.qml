@@ -645,58 +645,29 @@ Item {
 		anchors.top: incomingList.top
 		anchors.topMargin: Style.marginM + (Style.controlHeightM - incomingCommands.height) / 2
 		anchors.right: headerColumn.right
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: sharesPage.showIncoming
 
-		Text {
+		Button {
 			text: qsTr("Who sees them...")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.distributableIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.distributableIncomingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.distributableIncomingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.openDistributionDialog(sharesPage.distributableIncomingIds.slice(), "ContractDefault", [])
-				}
-			}
+			enabled: sharesPage.distributableIncomingIds.length > 0
+			objectName: "IncomingDistributionButton"
+			onClicked: sharesPage.openDistributionDialog(sharesPage.distributableIncomingIds.slice(), "ContractDefault", [])
 		}
 
-		Text {
+		Button {
+			variant: "primary"
 			text: qsTr("Accept")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.acceptableIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.acceptableIncomingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.acceptableIncomingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.setStatus(sharesPage.acceptableIncomingIds.slice(), "Active")
-				}
-			}
+			enabled: sharesPage.acceptableIncomingIds.length > 0
+			objectName: "IncomingAcceptButton"
+			onClicked: sharesPage.setStatus(sharesPage.acceptableIncomingIds.slice(), "Active")
 		}
 
-		Text {
+		Button {
 			text: qsTr("Decline")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.declinableIncomingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: sharesPage.declinableIncomingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.declinableIncomingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.setStatus(sharesPage.declinableIncomingIds.slice(), "Declined")
-				}
-			}
+			enabled: sharesPage.declinableIncomingIds.length > 0
+			objectName: "IncomingDeclineButton"
+			onClicked: sharesPage.setStatus(sharesPage.declinableIncomingIds.slice(), "Declined")
 		}
 	}
 
@@ -751,41 +722,21 @@ Item {
 		anchors.top: outgoingList.top
 		anchors.topMargin: Style.marginM + (Style.controlHeightM - outgoingCommands.height) / 2
 		anchors.right: headerColumn.right
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: !sharesPage.showIncoming
 
-		Text {
+		Button {
 			text: qsTr("Change access...")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.checkedOutgoingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedOutgoingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.checkedOutgoingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice())
-				}
-			}
+			enabled: sharesPage.checkedOutgoingIds.length > 0
+			objectName: "OutgoingTermsButton"
+			onClicked: sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice())
 		}
 
-		Text {
+		Button {
 			text: qsTr("Revoke")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.checkedOutgoingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedOutgoingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.checkedOutgoingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds.slice())
-				}
-			}
+			enabled: sharesPage.checkedOutgoingIds.length > 0
+			objectName: "OutgoingRevokeButton"
+			onClicked: sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds.slice())
 		}
 	}
 

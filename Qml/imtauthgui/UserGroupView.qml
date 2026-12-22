@@ -343,46 +343,24 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveParentGroupLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + parentGroupsTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: parentGroupsTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: parentGroupsTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										parentGroupsTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: parentGroupsTable.selectedCount > 0
+								onClicked: parentGroupsTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: parentGroupsTableAddLink
 								objectName: "AddParentGroupLink"
+								text: qsTr("Add Parent Group")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Parent Group")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										groupSelectableCollectionEditor.items = parentGroupsTable.directItems()
-										groupSelectableCollectionEditor.openSelector(parentGroupsTableAddLink)
-									}
+								onClicked: {
+									groupSelectableCollectionEditor.items = parentGroupsTable.directItems()
+									groupSelectableCollectionEditor.openSelector(parentGroupsTableAddLink)
 								}
 							}
 						}
@@ -488,46 +466,24 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveUserLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + usersTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: usersTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: usersTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										usersTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: usersTable.selectedCount > 0
+								onClicked: usersTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: usersTableAddLink
 								objectName: "AddUserLink"
+								text: qsTr("Add User")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add User")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										userSelectableCollectionEditor.items = usersTable.directItems()
-										userSelectableCollectionEditor.openSelector(usersTableAddLink)
-									}
+								onClicked: {
+									userSelectableCollectionEditor.items = usersTable.directItems()
+									userSelectableCollectionEditor.openSelector(usersTableAddLink)
 								}
 							}
 						}
@@ -627,46 +583,24 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveRoleLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + rolesTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: rolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: rolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										rolesTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: rolesTable.selectedCount > 0
+								onClicked: rolesTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: rolesTableAddLink
 								objectName: "AddRoleLink"
+								text: qsTr("Add Role")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Role")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										roleSelectableCollectionEditor.items = rolesTable.directItems()
-										roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
-									}
+								onClicked: {
+									roleSelectableCollectionEditor.items = rolesTable.directItems()
+									roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
 								}
 							}
 						}

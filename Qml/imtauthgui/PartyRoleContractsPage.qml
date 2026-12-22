@@ -280,64 +280,32 @@ Item {
 
 			anchors.right: parent.right
 			anchors.verticalCenter: parent.verticalCenter
-			spacing: Style.marginL
+			spacing: Style.marginS
 
-			Text {
+			Button {
 				text: qsTr("Clear")
 				visible: contractsPage.__checkedCount > 0
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						contractsPage.clearChecked()
-					}
-				}
+				objectName: "ClearTickedButton"
+				onClicked: contractsPage.clearChecked()
 			}
 
-			Text {
+			Button {
 				id: giveTickedCommand
-
-				readonly property bool isActive: contractsPage.__canGive && contractsPage.__checkedCount > 0
-
+				variant: "primary"
 				text: qsTr("Give to ticked (%1)").arg(contractsPage.__checkedCount)
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: giveTickedCommand.isActive ? Style.linkColor : Style.inactiveTextColor
-				opacity: giveTickedCommand.isActive ? 1.0 : 0.5
-
-				MouseArea {
-					anchors.fill: parent
-					enabled: giveTickedCommand.isActive
-					cursorShape: giveTickedCommand.isActive ? Qt.PointingHandCursor : Qt.ArrowCursor
-					onClicked: {
-						contractsPage.giveChecked()
-					}
-				}
+				enabled: giveTickedCommand.isActive
+				objectName: "GiveTickedButton"
+				readonly property bool isActive: contractsPage.__canGive && contractsPage.__checkedCount > 0
+				onClicked: contractsPage.giveChecked()
 			}
 
-			Text {
+			Button {
 				id: giveAllCommand
-
-				readonly property bool isActive: contractsPage.__canGive && contractsPage.__notGivenCount > 0
-
 				text: qsTr("Give to all found (%1)").arg(contractsPage.__notGivenCount)
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: giveAllCommand.isActive ? Style.linkColor : Style.inactiveTextColor
-				opacity: giveAllCommand.isActive ? 1.0 : 0.5
-
-				MouseArea {
-					anchors.fill: parent
-					enabled: giveAllCommand.isActive
-					cursorShape: giveAllCommand.isActive ? Qt.PointingHandCursor : Qt.ArrowCursor
-					onClicked: {
-						contractsPage.giveAllMatching()
-					}
-				}
+				enabled: giveAllCommand.isActive
+				objectName: "GiveAllButton"
+				readonly property bool isActive: contractsPage.__canGive && contractsPage.__notGivenCount > 0
+				onClicked: contractsPage.giveAllMatching()
 			}
 		}
 	}
@@ -383,20 +351,12 @@ Item {
 				text: contractsPage.__statusText
 			}
 
-			Text {
-				anchors.verticalCenter: parent.verticalCenter
-				visible: !contractsPage.__hasTemplate && !contractsPage.__isOfOtherProduct
+			Button {
 				text: qsTr("Choose roles")
-				font.pixelSize: Style.fontSizeS
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						contractsPage.roleView.openTemplatePage()
-					}
-				}
+				visible: !contractsPage.__hasTemplate && !contractsPage.__isOfOtherProduct
+				anchors.verticalCenter: parent.verticalCenter
+				objectName: "ChooseRolesButton"
+				onClicked: contractsPage.roleView.openTemplatePage()
 			}
 		}
 	}

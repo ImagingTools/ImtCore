@@ -124,21 +124,12 @@ SimpleCollectionPage {
 				color: Style.textColor
 			}
 
-			Text {
+			Button {
 				objectName: "ContractsCounterpartyFilterClear"
-				anchors.verticalCenter: parent.verticalCenter
-				visible: contractsPage.counterpartyId !== "" && !contractsPage.counterpartyFixed
 				text: qsTr("Show all")
-				font.pixelSize: Style.fontSizeM
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						contractsPage.counterpartyFilterCleared()
-					}
-				}
+				visible: contractsPage.counterpartyId !== "" && !contractsPage.counterpartyFixed
+				anchors.verticalCenter: parent.verticalCenter
+				onClicked: contractsPage.counterpartyFilterCleared()
 			}
 		}
 	}
