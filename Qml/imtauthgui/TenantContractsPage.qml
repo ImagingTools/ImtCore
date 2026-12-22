@@ -56,6 +56,8 @@ SimpleCollectionPage {
 	// Only the contracts with this counterparty, as the page of the counterparties opens them; empty for all
 	property string counterpartyId: ""
 	property string counterpartyName: ""
+	// The page shows the contracts of one counterparty only, as the card of a partner: no "Show all"
+	property bool counterpartyFixed: false
 	onCounterpartyIdChanged: contractsPage.__reloadFromStart()
 	// The user asks for all the contracts again
 	signal counterpartyFilterCleared()
@@ -125,7 +127,7 @@ SimpleCollectionPage {
 			Text {
 				objectName: "ContractsCounterpartyFilterClear"
 				anchors.verticalCenter: parent.verticalCenter
-				visible: contractsPage.counterpartyId !== ""
+				visible: contractsPage.counterpartyId !== "" && !contractsPage.counterpartyFixed
 				text: qsTr("Show all")
 				font.pixelSize: Style.fontSizeM
 				color: Style.linkColor

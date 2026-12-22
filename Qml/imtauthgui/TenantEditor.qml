@@ -875,6 +875,9 @@ DocumentViewBase {
 			model: container.tenantData
 			stateManager: stateManager_
 			apiClient: container.apiClient
+			contractsApiClient: container.contractsApiClient
+			headerHost: container.__headerHost ? container : null
+			editorHost: container.__headerHost ? container : null
 			canFindInDirectory: multiPageView.getIndexById("DirectorySearch") >= 0
 
 			onFindInDirectoryRequested: {

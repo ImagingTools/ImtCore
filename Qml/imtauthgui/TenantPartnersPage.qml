@@ -13,7 +13,8 @@ import imtauthgui 1.0
  * The address book of the organization in one table: the requests waiting for an answer, the requests sent and the
  * connected organizations. Read a portion at a time (AddressBookDataProvider): the server searches by the name of the
  * other organization, orders and counts. A partner is invited by its code or found in the directory. The roles and the
- * terms of the cooperation are agreed in contracts, not here.
+ * terms of the cooperation are agreed in contracts, not here. A row opens the card of the partner (TenantPartnerCard)
+ * in place of the list.
  */
 SimpleCollectionPage {
 	id: partnersPage
@@ -27,7 +28,14 @@ SimpleCollectionPage {
 			   ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
 			   : qsTr("No organization of the address book has this name.")
 	showCreateButton: false
+	// The card is opened by the row; the commands of the list stay those of headerButtonsComponent
 	canOpenItems: false
+	customEditorComponent: partnerCardComp
+
+	// The contracts with a partner are shown in its card (ContractsApiClient); none, no tab Contracts
+	property var contractsApiClient: null
+	// The row whose card is open
+	property var openRow: null
 
 	// The directory of the organizations can be searched: the page offers to find a partner there
 	property bool canFindInDirectory: false
@@ -154,6 +162,9 @@ SimpleCollectionPage {
 		function onConnectionRequestCanceled() { partnersPage.__done(qsTr("The request was withdrawn")) }
 
 		function onConnectionRemoved(connectionId) {
+			// The card of the removed partner has nothing left to show
+			if (partnersPage.openRow && partnersPage.openRow.connectionId === connectionId && partnersPage.editorOpen)
+				partnersPage.popEditor()
 			// Keyed by the connection, as the notification of the same removal: one message for both
 			PopupManager.addSuccessMessage(qsTr("The partner was removed from the address book"), true, "connection-removed-" + connectionId)
 			partnersPage.__done("")
@@ -173,6 +184,15 @@ SimpleCollectionPage {
 
 		function onSubscriptionConnectionCodesChanged(notification) { partnersPage.__updateWhenVisible() }
 		function onSubscriptionsResumed() { partnersPage.__updateWhenVisible() }
+	}
+
+	// Whoever sees the address book sees the card of a row; what the card offers follows the rights
+	function openItem(itemId) {
+		var row = partnersPage.__findItemById(itemId)
+		if (!row)
+			return
+		partnersPage.openRow = row
+		partnersPage.openEdit(itemId, row.partner, "")
 	}
 
 	function invitePartner() {
@@ -306,6 +326,22 @@ SimpleCollectionPage {
 						partnersPage.removePartner(actionsCell.rowId)
 					}
 				}
+			}
+		}
+	}
+
+	Component {
+		id: partnerCardComp
+
+		TenantPartnerCard {
+			row: partnersPage.openRow
+			tenantData: partnersPage.model
+			stateManager: partnersPage.stateManager
+			contractsApiClient: partnersPage.contractsApiClient
+			canRemove: partnersPage.__canManage
+			onRemoveRequested: {
+				if (partnersPage.openRow)
+					partnersPage.removePartner(partnersPage.openRow.id)
 			}
 		}
 	}
