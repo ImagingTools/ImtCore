@@ -33,9 +33,14 @@ public:
 	virtual bool ResendInvitation(const QByteArray& invitationId) = 0;
 	/**
 		Revoke the pending invitations to the organization the user sent; called before the user stops being its member.
+		\param revokedUserIdsPtr	If set, receives the invited users of the invitations this call revoked, also when it fails.
 		\return False when an invitation could not be read or revoked, so one may still be accepted.
 	*/
-	virtual bool RevokeInvitationsSentBy(const QByteArray& tenantId, const QByteArray& invitedByUserId, const QByteArray& revokedByUserId) = 0;
+	virtual bool RevokeInvitationsSentBy(
+				const QByteArray& tenantId,
+				const QByteArray& invitedByUserId,
+				const QByteArray& revokedByUserId,
+				QByteArrayList* revokedUserIdsPtr = nullptr) = 0;
 	virtual ITenantInvitation::TenantInvitationStatus GetEffectiveStatus(const ITenantInvitation& invitation) const = 0;
 };
 

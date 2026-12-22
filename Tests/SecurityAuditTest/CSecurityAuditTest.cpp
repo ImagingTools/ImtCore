@@ -10,6 +10,9 @@
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
+#include <ilog/CMessage.h>
+#include <iser/CMemoryReadArchive.h>
+#include <iser/CMemoryWriteArchive.h>
 #include <icomp/TSimComponentsFactory.h>
 #include <iprm/CEnableableParamComp.h>
 #include <iprm/CComposedParamsSetComp.h>
@@ -17,11 +20,15 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtauth/CAuditLogComp.h>
+#include <imtauth/CAuditMessage.h>
+#include <imtauth/CTenantMembership.h>
 #include <imtauth/CSecurityAuditLogComp.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CSetupTokenComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/SecurityAudit.h>
+#include <imtbase/CObjectCollectionBase.h>
 #include <imtrest/Test/TSimModelComponentPtr.h>
 
 
@@ -87,6 +94,231 @@ Audit::Event MakeEvent(const QByteArray& eventId, const QString& details = QStri
 
 	return event;
 }
+
+
+/**
+	Keeps the written audit messages.
+*/
+class CRecordingMessageLogComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::IAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CRecordingMessageLogComp);
+		I_REGISTER_INTERFACE(imtauth::IAuditLog);
+		I_REGISTER_INTERFACE(ilog::IMessageConsumer);
+	I_END_COMPONENT;
+
+	virtual bool AddAuditMessage(const imtauth::IAuditMessage& message) override
+	{
+		imtauth::CAuditMessage* messagePtr = new imtauth::CAuditMessage;
+		imtauth::IAuditLog::AuditMessagePtr sharedMessagePtr(messagePtr);
+		if (!messagePtr->CopyFrom(message)){
+			return false;
+		}
+
+		m_messages.append(sharedMessagePtr);
+
+		return true;
+	}
+
+	virtual bool GetAuditMessages(const Query& /*query*/, int /*offset*/, int /*count*/, AuditMessages& messages, int* totalCountPtr = nullptr) const override
+	{
+		messages = m_messages;
+		if (totalCountPtr != nullptr){
+			*totalCountPtr = m_messages.size();
+		}
+
+		return true;
+	}
+
+	// reimplemented (ilog::IMessageConsumer)
+	virtual bool IsMessageSupported(int /*messageCategory*/ = -1, int /*messageId*/ = -1, const istd::IInformationProvider* messagePtr = nullptr) const override
+	{
+		return dynamic_cast<const imtauth::IAuditMessage*>(messagePtr) != nullptr;
+	}
+
+	virtual void AddMessage(const MessagePtr& messagePtr) override
+	{
+		const imtauth::IAuditMessage* auditMessagePtr = dynamic_cast<const imtauth::IAuditMessage*>(messagePtr.GetPtr());
+		if (auditMessagePtr != nullptr){
+			AddAuditMessage(*auditMessagePtr);
+		}
+	}
+
+	AuditMessages m_messages;
+};
+
+
+/**
+	Audit messages in memory. Like a collection that does not know the filter, it lists every message; a read can fail
+	like a failed SQL query.
+*/
+class CTestAuditCollectionComp:
+			public icomp::CComponentBase,
+			public imtbase::CObjectCollectionBase
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestAuditCollectionComp);
+		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+	I_END_COMPONENT;
+
+	bool m_isReadFailing = false;
+	bool m_isWriteFailing = false;
+	// A message that cannot be loaded, like a row whose data is not read
+	QByteArray m_unreadableId;
+
+	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override
+	{
+		if (!m_unreadableId.isEmpty() && objectId == m_unreadableId){
+			return false;
+		}
+
+		return imtbase::CObjectCollectionBase::GetObjectData(objectId, dataPtr, dataConfigurationPtr);
+	}
+
+	virtual Id InsertNewObject(
+				const QByteArray& typeId,
+				const QString& name,
+				const QString& description,
+				const istd::IChangeable* defaultValuePtr = nullptr,
+				const Id& proposedElementId = Id(),
+				const idoc::IDocumentMetaInfo* dataMetaInfoPtr = nullptr,
+				const idoc::IDocumentMetaInfo* elementMetaInfoPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) override
+	{
+		if (m_isWriteFailing){
+			return Id();
+		}
+
+		return imtbase::CObjectCollectionBase::InsertNewObject(typeId, name, description, defaultValuePtr, proposedElementId, dataMetaInfoPtr, elementMetaInfoPtr, operationContextPtr);
+	}
+
+	virtual imtbase::IObjectCollectionIterator* CreateObjectCollectionIterator(
+				const QByteArray& objectId, int offset, int count, const iprm::IParamsSet* paramsPtr) const override
+	{
+		return m_isReadFailing ? nullptr : imtbase::CObjectCollectionBase::CreateObjectCollectionIterator(objectId, offset, count, paramsPtr);
+	}
+
+	// The stored messages
+	QList<const imtauth::IAuditMessage*> GetMessages() const
+	{
+		QList<const imtauth::IAuditMessage*> retVal;
+		for (const QByteArray& id : imtbase::CObjectCollectionBase::GetElementIds()){
+			DataPtr dataPtr;
+			if (imtbase::CObjectCollectionBase::GetObjectData(id, dataPtr)){
+				m_loaded.append(dataPtr);
+				retVal.append(dynamic_cast<const imtauth::IAuditMessage*>(dataPtr.GetPtr()));
+			}
+		}
+
+		return retVal;
+	}
+
+protected:
+	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
+	{
+		return new imtauth::CAuditMessage;
+	}
+
+private:
+	mutable QList<DataPtr> m_loaded;
+};
+
+
+/**
+	The log of the audit log: counts the errors and gives every message to a consumer, like an application log whose
+	messages also go to the audit log.
+*/
+class CForwardingLogComp:
+			public icomp::CComponentBase,
+			virtual public ilog::IMessageConsumer
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CForwardingLogComp);
+		I_REGISTER_INTERFACE(ilog::IMessageConsumer);
+	I_END_COMPONENT;
+
+	int m_errorCount = 0;
+	ilog::IMessageConsumer* m_forwardPtr = nullptr;
+
+	// reimplemented (ilog::IMessageConsumer)
+	virtual bool IsMessageSupported(int /*messageCategory*/ = -1, int /*messageId*/ = -1, const istd::IInformationProvider* /*messagePtr*/ = nullptr) const override
+	{
+		return true;
+	}
+
+	virtual void AddMessage(const MessagePtr& messagePtr) override
+	{
+		if (!messagePtr.IsValid()){
+			return;
+		}
+
+		if (messagePtr->GetInformationCategory() >= istd::IInformationProvider::IC_ERROR){
+			++m_errorCount;
+		}
+
+		if (m_forwardPtr != nullptr && m_forwardPtr->IsMessageSupported(messagePtr->GetInformationCategory(), messagePtr->GetInformationId(), messagePtr.GetPtr())){
+			m_forwardPtr->AddMessage(messagePtr);
+		}
+	}
+};
+
+
+class CAuditLogFixture
+{
+public:
+	explicit CAuditLogFixture(bool isEnabled = true, bool storeServerMessages = false)
+	{
+		collection->InitComponent();
+		enabled->InitComponent();
+		static_cast<iprm::IEnableableParam&>(enabled.GetImpl()).SetEnabled(isEnabled);
+		log->InitComponent();
+
+		auditLog->SetRef("AuditMessageCollection", collection);
+		auditLog->SetRef("EnabledParam", enabled);
+		auditLog->SetRef("Log", log);
+		auditLog->SetIdAttr("DefaultLogType", "Application");
+		auditLog->SetIntAttr("MinConsumedCategory", 2);
+		auditLog->SetBoolAttr("StoreServerMessages", storeServerMessages);
+		auditLog->InitComponent();
+
+		// The messages of the log come back to the audit log
+		log->m_forwardPtr = &Consumer();
+	}
+
+	ilog::IMessageConsumer& Consumer()
+	{
+		return static_cast<ilog::IMessageConsumer&>(auditLog.GetImpl());
+	}
+
+	imtauth::IAuditLog& Log()
+	{
+		return static_cast<imtauth::IAuditLog&>(auditLog.GetImpl());
+	}
+
+	icomp::TSimSharedComponentPtr<CTestAuditCollectionComp> collection;
+	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> enabled;
+	icomp::TSimSharedComponentPtr<CForwardingLogComp> log;
+	icomp::TSimSharedComponentPtr<imtauth::CAuditLogComp> auditLog;
+};
+
+
+imtauth::CAuditMessage MakeAuditMessage(const QByteArray& logTypeId, const QByteArray& tenantId, const QByteArray& eventId)
+{
+	imtauth::CAuditMessage message(logTypeId, istd::IInformationProvider::IC_INFO, eventId, QStringLiteral("Changed"), QStringLiteral("Server"));
+	message.SetTenantId(tenantId);
+	message.SetActorId("alice");
+
+	return message;
+}
+
 
 
 } // anonymous namespace
@@ -489,6 +721,50 @@ void CSecurityAuditTest::testUserChange_CreatedPasswordAndRights()
 }
 
 
+void CSecurityAuditTest::testUserChange_OnlySavedChangesByEditor()
+{
+	imtauth::CUserInfo original;
+	original.SetId("user");
+	original.AddToGroup("original");
+	imtauth::CUserInfo intermediate;
+	intermediate.CopyFrom(original);
+	intermediate.RemoveFromGroup("original");
+	intermediate.AddToGroup("temporary");
+	intermediate.SetLocalPermissions("product", {"temporary"});
+	intermediate.AddRole("product", "temporary");
+
+	imtauth::UserAuditChanges reverted{original, original, false};
+	const QByteArrayList products{"product"};
+	QVERIFY(imtauth::CreateUserChangeAuditEvents(intermediate, {"temporary"}, original, "product", products, false, "second", reverted).isEmpty());
+	QVERIFY(imtauth::CreateUserChangeAuditEvents(original, {}, intermediate, "product", products, false, "first", reverted).isEmpty());
+
+	intermediate.AddToGroup("retained");
+	imtauth::CUserInfo saved;
+	saved.CopyFrom(original);
+	saved.AddToGroup("retained");
+	saved.AddToGroup("another");
+	imtauth::UserAuditChanges changes{original, saved, false};
+	const auto second = imtauth::CreateUserChangeAuditEvents(intermediate, {"temporary"}, saved, "product", products, false, "second", changes);
+	const auto first = imtauth::CreateUserChangeAuditEvents(original, {}, intermediate, "product", products, false, "first", changes);
+	QCOMPARE(first.size(), 1);
+	QCOMPARE(second.size(), 1);
+	QCOMPARE(first.first().details, QStringLiteral("groups: added retained"));
+	QCOMPARE(second.first().details, QStringLiteral("groups: added another"));
+	QCOMPARE(first.first().actorId, QByteArray("first"));
+	QCOMPARE(second.first().actorId, QByteArray("second"));
+}
+
+
+void CSecurityAuditTest::testMembership_PermissionOrderIsIgnored()
+{
+	imtauth::CTenantMembership membership;
+	membership.SetOrganizationPermissions({"read", "write"});
+	QVERIFY(!membership.HasDifferentOrganizationPermissions({"read", "write"}));
+	QVERIFY(!membership.HasDifferentOrganizationPermissions({"write", "read"}));
+	QVERIFY(membership.HasDifferentOrganizationPermissions({"read"}));
+}
+
+
 void CSecurityAuditTest::testUserChange_RenewedHashIsNoPasswordChange()
 {
 	imtauth::CUserInfo previous;
@@ -565,6 +841,255 @@ void CSecurityAuditTest::testSettings_ReportsChangedGroupsOnly()
 }
 
 
+void CSecurityAuditTest::testAuditMessage_SerializeRoundTrip()
+{
+	const QDateTime time(QDate(2026, 12, 1), QTime(10, 20, 30), Qt::UTC);
+	imtauth::CAuditMessage message("Security", istd::IInformationProvider::IC_WARNING, "SignIn", QStringLiteral("Password"), QStringLiteral("SecurityAudit"), &time);
+	message.SetTenantId("tenant-1");
+	message.SetActorId("alice");
+	message.SetSubjectId("bob");
+	message.SetProductId("Puma");
+	message.SetFailure(true);
+
+	iser::CMemoryWriteArchive writeArchive(nullptr, true);
+	QVERIFY(message.Serialize(writeArchive));
+
+	iser::CMemoryReadArchive readArchive(writeArchive);
+	imtauth::CAuditMessage restored;
+	QVERIFY(restored.Serialize(readArchive));
+	QVERIFY(restored.IsEqual(message));
+
+	QCOMPARE(restored.GetLogTypeId(), QByteArray("Security"));
+	QCOMPARE(restored.GetTenantId(), QByteArray("tenant-1"));
+	QCOMPARE(restored.GetEventId(), QByteArray("SignIn"));
+	QCOMPARE(restored.GetActorId(), QByteArray("alice"));
+	QCOMPARE(restored.GetSubjectId(), QByteArray("bob"));
+	QCOMPARE(restored.GetProductId(), QByteArray("Puma"));
+	QVERIFY(restored.IsFailure());
+	QCOMPARE(int(restored.GetInformationCategory()), int(istd::IInformationProvider::IC_WARNING));
+	QCOMPARE(restored.GetInformationDescription(), QString("Password"));
+	QCOMPARE(restored.GetInformationTimeStamp().toUTC(), time);
+
+	// A message of another organization is another message
+	imtauth::CAuditMessage other;
+	QVERIFY(other.CopyFrom(message));
+	QVERIFY(other.IsEqual(message));
+	other.SetTenantId("tenant-2");
+	QVERIFY(!other.IsEqual(message));
+}
+
+
+void CSecurityAuditTest::testSecurityEvent_WrittenToAuditLog()
+{
+	icomp::TSimSharedComponentPtr<CRecordingMessageLogComp> messageLog;
+	messageLog->InitComponent();
+
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->SetRef("AuditLog", messageLog);
+	auditLog->InitComponent();
+
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+
+	Audit::Event event = MakeEvent("UserRightsChanged", "Bearer abc.def");
+	event.tenantId = "tenant-1";
+	audit.ReportSecurityEvent(event);
+
+	Audit::Event criticalEvent = MakeEvent("SignIn");
+	criticalEvent.outcome = Audit::O_SUCCESS;
+	criticalEvent.severity = Audit::S_CRITICAL;
+	audit.ReportSecurityEvent(criticalEvent);
+
+	// The event without an organization stays in the file: no organization reads it
+	const imtauth::IAuditLog::AuditMessages& messages = messageLog->m_messages;
+	QCOMPARE(messages.size(), 1);
+
+	QCOMPARE(messages[0]->GetLogTypeId(), imtauth::AuditLogTypes::s_security);
+	QCOMPARE(messages[0]->GetTenantId(), QByteArray("tenant-1"));
+	QCOMPARE(messages[0]->GetEventId(), QByteArray("UserRightsChanged"));
+	QCOMPARE(messages[0]->GetActorId(), QByteArray("alice"));
+	QCOMPARE(messages[0]->GetSubjectId(), QByteArray("bob"));
+	QCOMPARE(messages[0]->GetProductId(), QByteArray("Puma"));
+	QVERIFY(messages[0]->IsFailure());
+	QCOMPARE(int(messages[0]->GetInformationCategory()), int(istd::IInformationProvider::IC_WARNING));
+	QVERIFY(!messages[0]->GetInformationDescription().contains("abc.def"));
+
+	Audit::Event criticalTenantEvent = criticalEvent;
+	criticalTenantEvent.tenantId = "tenant-1";
+	audit.ReportSecurityEvent(criticalTenantEvent);
+	QCOMPARE(messages.size(), 2);
+	QVERIFY(!messages[1]->IsFailure());
+	QCOMPARE(int(messages[1]->GetInformationCategory()), int(istd::IInformationProvider::IC_CRITICAL));
+}
+
+
+void CSecurityAuditTest::testAuditLog_WritesSanitizedMessage()
+{
+	CAuditLogFixture fixture;
+
+	imtauth::CAuditMessage message = MakeAuditMessage(QByteArray(), "tenant-1", "OrganizationChanged");
+	message.SetText(QStringLiteral("token imt_pat_secret123 used"));
+	QVERIFY(fixture.Log().AddAuditMessage(message));
+
+	const QList<const imtauth::IAuditMessage*> stored = fixture.collection->GetMessages();
+	QCOMPARE(stored.size(), 1);
+	QVERIFY(stored[0] != nullptr);
+
+	// A message without a log type is of the default one
+	QCOMPARE(stored[0]->GetLogTypeId(), QByteArray("Application"));
+	QCOMPARE(stored[0]->GetTenantId(), QByteArray("tenant-1"));
+	QVERIFY(!stored[0]->GetInformationDescription().contains("secret123"));
+	QCOMPARE(stored[0]->GetInformationTimeStamp().timeSpec(), Qt::UTC);
+}
+
+
+void CSecurityAuditTest::testAuditLog_ReadsOnlyEntriesOfTenantAndType()
+{
+	CAuditLogFixture fixture(true, true);
+
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Security", "tenant-1", "UserRightsChanged")));
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-2", "MemberRemoved")));
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", QByteArray(), "ServerStarted")));
+
+	imtauth::IAuditLog::Query query;
+	query.tenantId = "tenant-1";
+	query.logTypeId = "Application";
+
+	imtauth::IAuditLog::AuditMessages messages;
+	QVERIFY(fixture.Log().GetAuditMessages(query, 0, 100, messages));
+	QCOMPARE(messages.size(), 1);
+	QCOMPARE(messages[0]->GetEventId(), QByteArray("MemberAdded"));
+
+	query.logTypeId = "Security";
+	QVERIFY(fixture.Log().GetAuditMessages(query, 0, 100, messages));
+	QCOMPARE(messages.size(), 1);
+	QCOMPARE(messages[0]->GetEventId(), QByteArray("UserRightsChanged"));
+
+	// No organization asks for the messages of the server only
+	query.tenantId.clear();
+	query.logTypeId = "Application";
+	QVERIFY(fixture.Log().GetAuditMessages(query, 0, 100, messages));
+	QCOMPARE(messages.size(), 1);
+	QCOMPARE(messages[0]->GetEventId(), QByteArray("ServerStarted"));
+
+	query.tenantId = "tenant-3";
+	QVERIFY(fixture.Log().GetAuditMessages(query, 0, 100, messages));
+	QVERIFY(messages.isEmpty());
+}
+
+
+void CSecurityAuditTest::testAuditLog_FailsOnReadError()
+{
+	CAuditLogFixture fixture;
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+
+	fixture.collection->m_isReadFailing = true;
+
+	imtauth::IAuditLog::Query query;
+	query.tenantId = "tenant-1";
+
+	imtauth::IAuditLog::AuditMessages messages;
+	int totalCount = -1;
+	QVERIFY(!fixture.Log().GetAuditMessages(query, 0, 100, messages, &totalCount));
+	QVERIFY(messages.isEmpty());
+}
+
+
+void CSecurityAuditTest::testAuditLog_SkipsUnreadableMessage()
+{
+	CAuditLogFixture fixture;
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberRemoved")));
+
+	const QByteArrayList ids = fixture.collection->imtbase::CObjectCollectionBase::GetElementIds();
+	QCOMPARE(ids.size(), 2);
+	fixture.collection->m_unreadableId = ids.first();
+
+	// The message that cannot be loaded is left out; the page is read
+	imtauth::IAuditLog::Query query;
+	query.tenantId = "tenant-1";
+
+	imtauth::IAuditLog::AuditMessages messages;
+	QVERIFY(fixture.Log().GetAuditMessages(query, 0, 100, messages));
+	QCOMPARE(messages.size(), 1);
+}
+
+
+void CSecurityAuditTest::testAuditLog_Disabled_WritesNothing()
+{
+	CAuditLogFixture fixture(false);
+
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+	QVERIFY(fixture.collection->GetMessages().isEmpty());
+}
+
+
+void CSecurityAuditTest::testAuditLog_TakesLoggerMessages()
+{
+	CAuditLogFixture fixture(true, true);
+	ilog::IMessageConsumer& consumer = fixture.Consumer();
+
+	// Below the minimal category (warning) of the composition
+	QVERIFY(!consumer.IsMessageSupported(istd::IInformationProvider::IC_INFO, 0, nullptr));
+	QVERIFY(consumer.IsMessageSupported(istd::IInformationProvider::IC_WARNING, 0, nullptr));
+
+	consumer.AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_INFO, 0, QStringLiteral("Started"), "Server")));
+	consumer.AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_WARNING, 0, QStringLiteral("Disk almost full"), "Server")));
+
+	const QList<const imtauth::IAuditMessage*> stored = fixture.collection->GetMessages();
+	QCOMPARE(stored.size(), 1);
+	QCOMPARE(stored[0]->GetLogTypeId(), QByteArray("Application"));
+	QVERIFY(stored[0]->GetTenantId().isEmpty());
+	QCOMPARE(stored[0]->GetInformationDescription(), QString("Disk almost full"));
+}
+
+
+void CSecurityAuditTest::testAuditLog_ServerMessagesNotStoredByDefault()
+{
+	CAuditLogFixture fixture;
+	ilog::IMessageConsumer& consumer = fixture.Consumer();
+
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", QByteArray(), "ServerStarted")));
+
+	QVERIFY(!consumer.IsMessageSupported(istd::IInformationProvider::IC_CRITICAL, 0, nullptr));
+	consumer.AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_CRITICAL, 0, QStringLiteral("Disk full"), "Server")));
+	QVERIFY(fixture.collection->GetMessages().isEmpty());
+
+	// A message of an organization is taken from a logger as well
+	imtauth::CAuditMessage* tenantMessagePtr = new imtauth::CAuditMessage;
+	ilog::IMessageConsumer::MessagePtr tenantMessage(tenantMessagePtr);
+	tenantMessagePtr->CopyFrom(MakeAuditMessage("Application", "tenant-1", "MemberAdded"));
+	QVERIFY(consumer.IsMessageSupported(istd::IInformationProvider::IC_INFO, 0, tenantMessagePtr));
+	consumer.AddMessage(tenantMessage);
+
+	const QList<const imtauth::IAuditMessage*> stored = fixture.collection->GetMessages();
+	QCOMPARE(stored.size(), 1);
+	QCOMPARE(stored[0]->GetTenantId(), QByteArray("tenant-1"));
+}
+
+
+void CSecurityAuditTest::testAuditLog_WriteErrorReportedOnce()
+{
+	// The report of a failed write comes back to the audit log through its log and fails again
+	CAuditLogFixture fixture(true, true);
+	fixture.collection->m_isWriteFailing = true;
+
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberRemoved")));
+	QCOMPARE(fixture.log->m_errorCount, 1);
+
+	// A write that succeeds lets the next failure be reported
+	fixture.collection->m_isWriteFailing = false;
+	QVERIFY(fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberAdded")));
+
+	fixture.collection->m_isWriteFailing = true;
+	QVERIFY(!fixture.Log().AddAuditMessage(MakeAuditMessage("Application", "tenant-1", "MemberRemoved")));
+	QCOMPARE(fixture.log->m_errorCount, 2);
+}
+
+
 I_ADD_TEST(CSecurityAuditTest);
-
-

@@ -217,6 +217,7 @@
                                 <Value>GetConnectionRequests</Value>
                                 <Value>GetConnections</Value>
                                 <Value>GetAddressBook</Value>
+                                <Value>GetAuditMessages</Value>
                                 <Value>GetCrossTenantMessage</Value>
                                 <Value>GetCrossTenantMessages</Value>
                                 <Value>GetOrderRequest</Value>
@@ -914,6 +915,24 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>/OrganizationManagement/View</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="GetAuditMessages" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetAuditMessages"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>/OrganizationManagement/View</Value>
+                                <Value>/OrganizationManagement/Audit/View</Value>
+                                <Value>/OrganizationManagement/Audit/ViewSecurity</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

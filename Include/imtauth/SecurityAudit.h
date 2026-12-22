@@ -4,6 +4,8 @@
 
 // Qt includes
 #include <QtCore/QList>
+#include <QtCore/QHash>
+#include <QtCore/QSet>
 
 // ImtCore includes
 #include <imtauth/ISecurityAuditLog.h>
@@ -86,6 +88,7 @@ ISecurityAuditLog::Severity GetSecurityEventSeverity(const ISecurityAuditLog::Ev
 
 /**
 	Report a security event if an audit log is set.
+	\param tenantId	Organization the event happened in; empty for an event of a user or of the server.
 */
 inline void ReportSecurityEvent(
 			const ISecurityAuditLog* auditLogPtr,
@@ -95,7 +98,8 @@ inline void ReportSecurityEvent(
 			const QByteArray& subjectId,
 			const QString& details = QString(),
 			const QByteArray& productId = QByteArray(),
-			ISecurityAuditLog::Severity severity = ISecurityAuditLog::S_DEFAULT)
+			ISecurityAuditLog::Severity severity = ISecurityAuditLog::S_DEFAULT,
+			const QByteArray& tenantId = QByteArray())
 {
 	if (auditLogPtr == nullptr){
 		return;
@@ -109,6 +113,7 @@ inline void ReportSecurityEvent(
 	event.subjectId = subjectId;
 	event.productId = productId;
 	event.details = details;
+	event.tenantId = tenantId;
 
 	auditLogPtr->ReportSecurityEvent(event);
 }
@@ -138,6 +143,40 @@ QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
 			const QByteArrayList& rolesProductIds,
 			bool previousIsAdmin,
 			const QByteArray& actorId);
+
+
+// Shared by the edits of a single save, visited newest first. Each surviving change belongs to its last editor.
+struct UserAuditChanges
+{
+	UserAuditChanges(const IUserInfo& initialUser, const IUserInfo& savedUser, bool initialAdmin)
+		:original(initialUser),
+		saved(savedUser),
+		originalAdmin(initialAdmin)
+	{
+	}
+
+	const IUserInfo& original;
+	const IUserInfo& saved;
+	bool originalAdmin;
+	QHash<QByteArray, QByteArrayList> originalPermissions;
+	QSet<QByteArray> groups;
+	QHash<QByteArray, QSet<QByteArray>> permissions;
+	QHash<QByteArray, QSet<QByteArray>> roles;
+	bool admin = false;
+	bool enabled = false;
+	bool password = false;
+	bool created = false;
+};
+
+QList<ISecurityAuditLog::Event> CreateUserChangeAuditEvents(
+			const IUserInfo& previousUser,
+			const QByteArrayList& previousPermissions,
+			const IUserInfo& currentUser,
+			const QByteArray& permissionsProductId,
+			const QByteArrayList& rolesProductIds,
+			bool previousIsAdmin,
+			const QByteArray& actorId,
+			UserAuditChanges& changes);
 
 
 } // namespace imtauth

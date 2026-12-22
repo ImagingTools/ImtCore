@@ -92,6 +92,8 @@ QtObject {
 	signal orderRequestRejected(string requestId)
 	signal orderRequestStatusUpdated(string requestId)
 	signal orderRequestsReceived(var orderRequests)
+	signal auditMessagesReceived(string logType, var messages, int totalCount)
+	signal auditMessagesFailed(string logType, string errorMessage)
 
 	// Roles/Users/Groups document services, editors and permissions - shared with AdministrationView.
 	property GqlBasedUserAdministrationApiClient __userAdmin: GqlBasedUserAdministrationApiClient {
@@ -1329,6 +1331,114 @@ QtObject {
 			if (changeInfo && changeInfo.valid)
 				root.__refreshDataProvider(root.invitableUsersListDataProvider)
 		}
+	}
+
+	// =========================================================================
+	// Audit log
+	// =========================================================================
+
+	property GetAuditMessagesInput __getAuditMessagesInput: GetAuditMessagesInput {}
+	// logType -> the number of the last request of the log type. One sender a request, and only the answer of the last
+	// request of a log type reaches the pages: an older answer of the same page, which may come later, is dropped, and
+	// the answer of one log type never reaches the page of another
+	property var __lastAuditRequestNumbers: ({})
+	property int __auditRequestNumber: 0
+	property Component __auditMessagesRequestComp: Component {
+		GqlSdlRequestSender {
+			id: auditSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAuditMessages
+
+			property string logType: ""
+			property int requestNumber: 0
+			property bool isCompleted: false
+
+			// Once a request: the answer, a failure of the server or of the transport
+			function complete(messages, totalCount, errorText) {
+				if (auditSender.isCompleted)
+					return
+				auditSender.isCompleted = true
+				var completedLogType = auditSender.logType
+				var isLatest = root.__lastAuditRequestNumbers[completedLogType] === auditSender.requestNumber
+				auditSender.destroy()
+				if (!isLatest)
+					return
+				if (errorText !== "") {
+					root.auditMessagesFailed(completedLogType, errorText)
+					root.requestFailed(errorText)
+				}
+				else {
+					root.auditMessagesReceived(completedLogType, messages, totalCount)
+				}
+			}
+
+			// A transport error (server unreachable, 5xx, no data) creates no payload: the page must learn it too
+			function onError(message, type) {
+				auditSender.complete([], 0, message || qsTr("The audit log could not be read"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					auditSender.complete([], 0, qsTr("The audit log could not be read"))
+			}
+
+			sdlObjectComp: Component {
+				GetAuditMessagesPayload {
+					onFinished: {
+						if (m_errorMessage && m_errorMessage !== "")
+							auditSender.complete([], 0, m_errorMessage)
+						else
+							auditSender.complete(root.__auditMessageRows(m_messages), m_totalCount || 0, "")
+					}
+				}
+			}
+		}
+	}
+
+	function __auditMessageRows(messages) {
+		var rows = []
+		if (!messages)
+			return rows
+		for (var i = 0; i < messages.count; ++i) {
+			var message = messages.get(i).item
+			if (!message)
+				continue
+			rows.push({
+				"id": message.m_id || String(i),
+				"logType": message.m_logType || "",
+				"category": message.m_category || 0,
+				"eventId": message.m_eventId || "",
+				"text": message.m_text || "",
+				"source": message.m_source || "",
+				"actorId": message.m_actorId || "",
+				"actorName": message.m_actorName || "",
+				"subjectId": message.m_subjectId || "",
+				"subjectName": message.m_subjectName || "",
+				"productId": message.m_productId || "",
+				"isFailure": message.m_isFailure === true,
+				"time": message.m_time || ""
+			})
+		}
+		return rows
+	}
+
+	function fetchAuditMessages(tenantId, logType, minCategory, text, period, offset, count) {
+		var requestLogType = logType || ""
+		var requestNumber = ++root.__auditRequestNumber
+		root.__lastAuditRequestNumbers[requestLogType] = requestNumber
+		var sender = root.__auditMessagesRequestComp.createObject(root, {"logType": requestLogType, "requestNumber": requestNumber})
+		if (!sender) {
+			root.auditMessagesFailed(requestLogType, qsTr("The audit log could not be read"))
+			return
+		}
+		root.__getAuditMessagesInput.m_tenantId = tenantId || root.tenantId || ""
+		root.__getAuditMessagesInput.m_logType = requestLogType
+		root.__getAuditMessagesInput.m_minCategory = minCategory || 0
+		root.__getAuditMessagesInput.m_text = text || ""
+		root.__getAuditMessagesInput.m_period = period || ""
+		root.__getAuditMessagesInput.m_offset = offset || 0
+		root.__getAuditMessagesInput.m_count = count || 50
+		sender.send(root.__getAuditMessagesInput)
 	}
 
 	property FilterableSelectGqlDataProvider tenantsListDataProvider: FilterableSelectGqlDataProvider {

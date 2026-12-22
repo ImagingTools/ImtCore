@@ -310,11 +310,7 @@ bool CTenantMembershipManagerComp::UpdateMembershipOrganizationPermissions(const
 
 	istd::CChangeNotifier changeNotifier(this);
 
-	QByteArrayList previousPermissions = membershipPtr->GetOrganizationPermissions();
-	QByteArrayList newPermissions = permissions;
-	std::sort(previousPermissions.begin(), previousPermissions.end());
-	std::sort(newPermissions.begin(), newPermissions.end());
-
+	const bool changed = membershipPtr->HasDifferentOrganizationPermissions(permissions);
 	membershipPtr->SetOrganizationPermissions(permissions);
 
 	if (!m_membershipCollectionCompPtr->SetObjectData(membershipId, *membershipPtr)){
@@ -322,7 +318,7 @@ bool CTenantMembershipManagerComp::UpdateMembershipOrganizationPermissions(const
 		return false;
 	}
 
-	if (previousPermissions != newPermissions){
+	if (changed){
 		TenantEvent::Publish(this, {
 					{TenantEvent::s_type, TenantEvent::s_membershipPermissionsChanged},
 					{TenantEvent::s_membershipId, membershipId},
