@@ -17,7 +17,7 @@ const JS_GLOBALS = new Set([
     'parseInt', 'parseFloat', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'escape', 'unescape',
     'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'arguments', 'eval', 'window', 'document',
     'navigator', 'location', 'localStorage', 'XMLHttpRequest', 'FileReader', 'Blob', 'URL', 'performance',
-    'qsTr', 'qsTranslate', 'qsTrId', 'QT_TR_NOOP', 'Uint8Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
+    'qsTr', 'qsTranslate', 'qsTrId', 'QT_TR_NOOP', 'QT_TRID_NOOP', 'QT_TRANSLATE_NOOP', 'Uint8Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
     'globalThis', 'BigInt', 'Intl', 'Reflect', 'Proxy', 'alert', 'print', 'gc',
 ])
 
@@ -40,7 +40,7 @@ const FN_MARKS = /\u0001(\d+)\u0001/g
 const LOCAL_NAME = /\bT\d*_\w*\$(?!\(\))/
 
 // list properties whose element values are assigned as an array (data / children / resources only parent them)
-const LIST_VALUE = new Set(['states', 'transitions', 'targets', 'animations', 'changes', 'transform', 'filters', 'sorters'])
+const LIST_VALUE = new Set(['states', 'transitions', 'targets', 'animations', 'changes', 'transform', 'filters', 'sorters', 'groups', 'touchPoints'])
 
 // the list properties of an item an alias can name: an object declared in such an alias is appended to the list
 const LIST_ALIAS = new Set(['data', 'children', 'resources'])
@@ -739,7 +739,8 @@ class Codegen {
         el.className = className
         let base = this.use(el.typeRef)
         if(isFileType){
-            this.out.push(className + '=class ' + className + ' extends ' + base + '{constructor(p){super(p);' + className + '$build(this)}}')
+            this.out.push(className + '=class ' + className + ' extends ' + base + '{constructor(p' + (file.elements.length >= 32 ? ',$skip' : '') + '){super(p);' +
+                (file.elements.length >= 32 ? 'if($skip!==' + className + '$build)' : '') + className + '$build(this)}}')
         } else {
             this.out.push('class ' + className + ' extends ' + base + '{}')
         }
@@ -854,7 +855,13 @@ class Codegen {
         if(el.className && (el.methods.length || el.aliases.length)) this.current.push(v + '.$s_' + el.className + '=$s;')
         // Loader resolves a relative source against its context: the file that declares it, also for a
         // Loader that is the root of its own file
-        if(file.url && el !== file.root && this.inherits(el, JQ.types.Loader)) this.current.push(v + '.$base=' + JSON.stringify(file.url) + ';')
+        if(file.url) this.current.push(v + '.$qmlUrl=' + JSON.stringify(file.url) + ';')
+        if(file.url && this.inherits(el, JQ.types.Loader)) this.current.push(v + '.$base=' + JSON.stringify(file.url) + ';')
+
+        if(el.scope && (el === file.root || el.scope.root === el || el.$bodyFunction)){
+            let supplied = el.assigns.map(a => a.name)
+            if(supplied.length) this.current.push('if(' + v + '.constructor.$qmlRequired)' + v + '.$provided=(' + v + '.$provided||[]).concat(' + JSON.stringify(supplied) + ');')
+        }
 
         // The order of QQmlObjectCreator::setupBindings, which pushes the bindings onto allCreatedBindings; finalize
         // enables them from the last pushed (a stack), and a binding subscribes to what it reads when it is enabled,
@@ -989,7 +996,7 @@ class Codegen {
     }
 
     assignProperty(file, el, v, assign){
-        if(this.inherits(el, JQ.types.PropertyChanges) && !this.member(el, assign.name)){
+        if(this.inherits(el, JQ.types.PropertyChanges) && (!this.member(el, assign.name) || (el.type === 'ParentChange' && assign.name === 'parent'))){
             this.assignChange(file, el, v, assign)
             return
         }
@@ -1270,6 +1277,9 @@ class Codegen {
         // a QML type is built in this context: its document sees it from the start (its scripts are made then)
         if(this.isQmlType(el.typeRef)) this.current.push('const ' + v + '=JQ.make(' + this.classRef(el) + ',$s);')
         else this.current.push('const ' + v + '=new ' + this.classRef(el) + '(null);')
+        // A generator suspension point immediately after allocation also
+        // tracks unfinished objects whose parent has not been assigned yet.
+        if(file.elements.length >= 32) this.current.push({ checkpoint: v })
         if(el.slot >= 0) this.current.push('$s[' + el.slot + ']=' + v + ';' + (el.slot > 0 ? v + '.$idScope=$s;' : ''))
         // a Binding of the file writes the property of the root of its component that the file knows (QQmlProperty in
         // the context of the Binding; computeShadowed, Runtime/Core/type.js contextType)
@@ -1278,7 +1288,7 @@ class Codegen {
             this.current.push(v + '.$ctxType=' + file.typeRef.ref + ';' + v + '.$ctxRoot=' + shadowRoot + ';')
         }
         if(el.type === 'Component' && el.componentBody){
-            this.current.push(v + '.$build=($parent,$ctx)=>' + this.bodyFunction(file, el.componentBody) + '($parent,$s,$ctx);')
+            this.current.push(v + '.$build=($parent,$ctx,$steps)=>' + this.bodyFunction(file, el.componentBody) + '($parent,$s,$ctx,$steps);')
         }
         this.applyMembers(file, el, v, post)
         this.emitChildren(file, el, v, post, this.classRef(el))
@@ -1383,10 +1393,30 @@ class Codegen {
     elementExpr(file, el, asComponent, post){
         if(asComponent){
             let body = this.bodyFunction(file, el)
-            return 'new JQ.types.Component(null,($parent,$ctx)=>' + body + '($parent,$s,$ctx))'
+            return 'new JQ.types.Component(null,($parent,$ctx,$steps)=>' + body + '($parent,$s,$ctx,$steps))'
         }
         this.elementClass(file, el)
         return this.emitElement(file, el, 'null', post)
+    }
+
+    // Keep small components on the ordinary constructor path. The same
+    // generated code builds large ones synchronously or in resumable slices.
+    emitBuilder(name, body, result, fileClass = null){
+        const args = fileClass ? '$root' : '$parent,$ps,$ctx'
+        const large = body.filter(line => line.checkpoint).length >= 32
+        const code = body.map(line => !line.checkpoint ? line : large ? 'yield ' + line.checkpoint + ';' : '').join('')
+        const end = 'return ' + result + '}'
+        if(!large){
+            this.out.push('function ' + name + '(' + args + '){' + code + end)
+            return
+        }
+        this.out.push('function* ' + name + '$steps(' + args + '){' + code + end)
+        this.out.push('function ' + name + '(' + args + ',$steps){const it=' + name + '$steps(' + args +
+            ');if($steps)return it;let r;do{r=it.next()}while(!r.done);return r.value}')
+        if(fileClass){
+            this.out.push(fileClass + '.$incubate=function*($parent){const root=new ' + fileClass +
+                '(null,' + name + ');yield root;yield* ' + name + '$steps(root);if($parent)root.$setParent($parent);return root}')
+        }
     }
 
     // A function building the component body whose root is el, in a scope of its own
@@ -1404,7 +1434,7 @@ class Codegen {
         this.current.push('e' + el.index + '.$own=$s;')
         let body = this.current.concat(post)
         this.current = saved
-        this.out.push('function ' + name + '($parent,$ps,$ctx){' + body.join('') + 'return e' + el.index + '}')
+        this.emitBuilder(name, body, 'e' + el.index)
         return name
     }
 
@@ -1453,7 +1483,7 @@ class Codegen {
         this.emitChildren(file, root, '$root', post, this.use(root.typeRef))
         this.lateMembers(root)
         let body = this.current.concat(post)
-        this.out.push('function ' + className + '$build($root){' + body.join('') + '}')
+        this.emitBuilder(className + '$build', body, '$root', className)
         let definition = this.out.splice(start)
         if(document) this.out.push(definition.join('\n') + '\nreturn ' + className)
         else this.out.push('function ' + className + '$init(){' + definition.join('\n') + '\nreturn ' + className + '}')

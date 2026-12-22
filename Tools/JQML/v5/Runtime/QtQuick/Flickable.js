@@ -60,6 +60,19 @@ function setFlag(view, id, value){
     if(view.$v[id] !== value) view.$write(id, value)
 }
 
+function updateAxes(view){
+    const s = view.$fs, type = view.constructor
+    for(let axis of AXES){
+        const x = axis === 'x', a = s[axis]
+        const moving = !!(a.moved || a.flicking || a.animation)
+        setFlag(view, x ? type.MOVINGHORIZONTALLY : type.MOVINGVERTICALLY, moving)
+        setFlag(view, x ? type.DRAGGINGHORIZONTALLY : type.DRAGGINGVERTICALLY, s.dragging && a.moved)
+        setFlag(view, x ? type.FLICKINGHORIZONTALLY : type.FLICKINGVERTICALLY, a.flicking)
+        const velocity = s.dragging && a.moved ? -(a.samples[a.samples.length - 1] || 0) : a.smoothVelocity
+        setFlag(view, x ? type.HORIZONTALVELOCITY : type.VERTICALVELOCITY, moving ? velocity : 0)
+    }
+}
+
 function movementStarting(view){
     let s = flickState(view)
     if(s.moving) return
@@ -83,6 +96,7 @@ function movementEnding(view, only = null){
         s[only].moved = false
         s[only].fixingUp = false
         s[only].smoothVelocity = 0
+        updateAxes(view)
         let other = s[only === 'x' ? 'y' : 'x']
         if(wasFlicking && !other.flicking){
             setFlag(view, type.FLICKING, false)
@@ -114,6 +128,7 @@ function movementEnding(view, only = null){
         s[axis].smoothVelocity = 0
         s[axis].previousDragDelta = 0
     }
+    updateAxes(view)
 }
 
 function flickingStarted(view, flickingX, flickingY){
@@ -122,6 +137,7 @@ function flickingStarted(view, flickingX, flickingY){
     let was = s.x.flicking || s.y.flicking
     if(flickingX) s.x.flicking = true
     if(flickingY) s.y.flicking = true
+    updateAxes(view)
     if(!was){
         setFlag(view, view.constructor.FLICKING, true)
         engine.emitArgs(view, view.constructor.SIGNAL_flickStarted, [])
@@ -132,6 +148,7 @@ function draggingStarting(view){
     let s = flickState(view)
     if(s.dragging || !s.pressed || !(s.x.moved || s.y.moved)) return
     s.dragging = true
+    updateAxes(view)
     setFlag(view, view.constructor.DRAGGING, true)
     engine.emitArgs(view, view.constructor.SIGNAL_dragStarted, [])
 }
@@ -140,6 +157,7 @@ function draggingEnding(view){
     let s = flickState(view)
     if(!s.dragging) return
     s.dragging = false
+    updateAxes(view)
     setFlag(view, view.constructor.DRAGGING, false)
     engine.emitArgs(view, view.constructor.SIGNAL_dragEnded, [])
 }
@@ -149,7 +167,7 @@ function setPos(view, axis, value){
     let s = flickState(view)
     let was = s.internalMove
     s.internalMove = true
-    try { view.$setContentPos(axis, value) } finally { s.internalMove = was }
+    try { view.$setContentPos(axis, view.$v[view.constructor.PIXELALIGNED] ? Math.round(value) : value) } finally { s.internalMove = was }
 }
 
 // QQuickFlickable::setContentX / setContentY from outside the view: the timeline of the axis stops, and a movement
@@ -183,6 +201,7 @@ function runTimeline(view, axis, segments, done){
                 let elapsed = time - animation.start
                 let value = segment.at(Math.min(elapsed, segment.duration))
                 s.smoothVelocity = segment.velocity ? segment.velocity(Math.min(elapsed, segment.duration)) : 0
+                updateAxes(view)
                 setPos(view, axis, value)
                 if(elapsed < segment.duration) return
                 animation.start += segment.duration
@@ -239,6 +258,17 @@ function fixup(view, axis, immediate = false){
         return endIfIdle(view)
     }
     s[axis].fixingUp = true
+    const rebound = view.$v[view.constructor.REBOUND]
+    const animation = rebound && rebound.enabled && rebound.$animations && rebound.$animations()[0]
+    if(animation && animation.duration >= 0){
+        const easing = animation.easing
+        const segment = moveSegment(pos, target, animation.duration, easing ? t => easing.$apply(t) : t => t)
+        runTimeline(view, axis, [segment], () => {
+            s[axis].fixingUp = false
+            endIfIdle(view)
+        })
+        return
+    }
     let half = target - (target - pos) / 2
     runTimeline(view, axis, [moveSegment(pos, half, FIXUP_DURATION / 4, easeInQuad), moveSegment(half, target, 3 * FIXUP_DURATION / 4, easeOutExpo)], () => {
         s[axis].fixingUp = false
@@ -329,7 +359,7 @@ function dragAxis(view, axis, delta, overThreshold, elapsedSincePress){
         a.previousDragDelta = delta
         return result
     }
-    if(!a.moved) a.dragStartOffset = delta
+    if(!a.moved) a.dragStartOffset = view.$v[view.constructor.SYNCHRONOUSDRAG] ? 0 : delta
     let pos = a.pressPos - (delta - a.dragStartOffset)
     let { min, max } = bounds(view, axis)
     let current = view.$contentPos(axis)
@@ -395,6 +425,7 @@ function moveFlick(view, x, y, buttons){
         }
     }
     draggingStarting(view)
+    updateAxes(view)
     if(!wasMoved && (s.x.moved || s.y.moved)) movementStarting(view)
     s.lastPosTime = now
     s.lastX = x
@@ -531,6 +562,11 @@ defineType(VisibleArea, { props: { xPosition: { kind: 'real', readonly: true }, 
 // QQuickFlickableVisibleArea::updateVisible: pagePos = (-move + minExtent) / (maxExtent range + view size), pageSize =
 // view size / that; the attached scroll bars follow it
 function updateVisibleArea(view){
+    for(let axis of AXES){
+        const id = axis === 'x' ? view.constructor.HORIZONTALOVERSHOOT : view.constructor.VERTICALOVERSHOOT
+        const b = bounds(view, axis), pos = view.$contentPos(axis)
+        setFlag(view, id, pos < b.min ? pos - b.min : pos > b.max ? pos - b.max : 0)
+    }
     let area = view.$visibleArea
     if(!area && !view.$scrollBars) return
     let values = {}
@@ -851,6 +887,19 @@ const moved = (flickable) => {
 }
 
 const FLICK_PROPS = {
+    horizontalOvershoot: { kind: 'real', readonly: true },
+    verticalOvershoot: { kind: 'real', readonly: true },
+    rebound: 'var',
+    synchronousDrag: 'bool',
+    pixelAligned: 'bool',
+    movingHorizontally: { kind: 'bool', readonly: true },
+    movingVertically: { kind: 'bool', readonly: true },
+    draggingHorizontally: { kind: 'bool', readonly: true },
+    draggingVertically: { kind: 'bool', readonly: true },
+    flickingHorizontally: { kind: 'bool', readonly: true },
+    flickingVertically: { kind: 'bool', readonly: true },
+    horizontalVelocity: { kind: 'real', readonly: true },
+    verticalVelocity: { kind: 'real', readonly: true },
     interactive: { kind: 'bool', initial: true },
     boundsBehavior: { kind: 'int', initial: 3 },
     boundsMovement: { kind: 'int', initial: 1 },
