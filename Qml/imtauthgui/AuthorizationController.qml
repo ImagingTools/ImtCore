@@ -129,6 +129,8 @@ QtObject {
 	property bool followsBrowserSession: Qt.platform.os === "web"
 	// How often a refused refresh looks for the token another tab may be storing, before it ends the session
 	property int __refusedRefreshChecks: 0
+	// Another tab replaced the session while this one has unsaved work: it is followed once the work is closed
+	property bool __followDeferred: false
 	property var __pendingRetryQueue: []
 	// Part of the lifetime of an access token after which it is refreshed ahead
 	property real refreshAheadRatio: 0.8
@@ -815,11 +817,17 @@ QtObject {
 	}
 
 	// Another tab opened a new session of the same user (it switched the organization, which closes the session before):
-	// this tab goes on in it. Returns false when there is none to follow.
-	function __followBrowserSession() {
+	// this tab goes on in it. Unsaved work of the session before is never moved into another one: then the switch waits,
+	// unless isForced. Returns false when there is none to follow: only then the session of this tab may end.
+	function __followBrowserSession(isForced) {
 		let stored = root.__storedBrowserSession()
 		if (!stored || stored.isOwn || !stored.refreshToken)
 			return false
+
+		if (!isForced && !root.canSwitchTenantImplicitly(false)) {
+			root.__deferFollowing()
+			return true
+		}
 
 		console.log("Auth: another tab replaced the session — followed")
 		let isTenantChanged = stored.tenantId !== root.currentTenantId
@@ -837,6 +845,24 @@ QtObject {
 					: qsTr("You switched the organization in another tab."), true)
 		}
 		return true
+	}
+
+	// The session of this tab is closed at the server: nothing is asked with it any more, and nothing waits for an answer.
+	// __browserSessionTimer follows the other tab as soon as the unsaved work is closed.
+	function __deferFollowing() {
+		root.__refreshInProgress = false
+		root.__refusedRefreshTimer.stop()
+		root.__refreshRetryTimer.stop()
+		root.__refreshAheadTimer.stop()
+		root.__tenantSwitchInProgress = false
+		root.__switchAwaitingPermissions = false
+		root.__authFailedDuringSwitch = false
+		root.__permissionsInFlight = false
+		root.__dropPendingRequests()
+		if (!root.__followDeferred) {
+			root.__followDeferred = true
+			PopupManager.addWarningMessage(qsTr("Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page."), true)
+		}
 	}
 
 	// Another tab refreshed the session: its tokens are taken over, a second refresh is not needed
@@ -876,13 +902,8 @@ QtObject {
 		if (!root.isLoggedIn() || !root.__browserSessionStored || root.__refreshInProgress || root.__tenantSwitchInProgress)
 			return
 
-		if (root.__sharedRefreshToken() === null) {
-			// Unsaved work stays on the screen until the user goes on: the session it was opened in is closed already
-			if (root.__storedBrowserSession() && !root.canSwitchTenantImplicitly(false))
-				return
-			root.__checkSharedSession()
+		if (!root.__checkSharedSession())
 			return
-		}
 
 		if (root.__adoptRotatedBrowserTokens())
 			Events.sendEvent("AccessTokenRefreshed", {})
@@ -1062,6 +1083,11 @@ QtObject {
 		Events.sendEvent("AccessTokenRefreshed", {})
 
 		root.__retryPendingRequests()
+		// The organization was closed meanwhile, and these tokens are still of it, whoever refreshed them: asked again to leave it
+		if (root.__tenantRemovalSwitchInProgress && !root.__refreshInProgress) {
+			root.__sendRemovalRefresh()
+			return
+		}
 		if (!root.__tenantSwitchInProgress)
 			root.__startPendingTenantSwitch()
 	}
@@ -1283,7 +1309,7 @@ QtObject {
 			root.__loginSettingsLoading = false
 			root.saveLoginSettings()
 		}
-		if (Qt.platform.os === "web")
+		if (root.followsBrowserSession)
 			root.saveDataToStorage()
 	}
 
@@ -1344,7 +1370,7 @@ QtObject {
 	
 	function logout(){
 		// Signing out ends the session of the browser, also when another tab has replaced it a moment ago
-		root.__followBrowserSession()
+		root.__followBrowserSession(true)
 		// The session ends at the server too, or its refresh token and its subscriptions keep working there.
 		// Sent before the local token is cleared: every runtime takes the token while the request is made
 		if (root.userTokenProvider.accessToken !== ""){
@@ -1382,6 +1408,7 @@ QtObject {
 		root.__refreshRetryTimer.stop()
 		root.__refusedRefreshTimer.stop()
 		root.__refusedRefreshChecks = 0
+		root.__followDeferred = false
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
 		root.__organizationRefused = false
@@ -1612,6 +1639,7 @@ QtObject {
 	// isStored: another tab stored the session, it is not written again
 	function __adoptTenantSession(userSession, isStored) {
 		root.__refusedRefreshChecks = 0
+		root.__followDeferred = false
 		root.__sessionGeneration++
 		root.__permissionsRefreshCallbacks = []
 		root.__permissionsInFlight = false
@@ -1991,9 +2019,6 @@ QtObject {
 						root.__permissionsInFlight = false
 						root.refreshPermissions();
 						root.completeTokenRefresh(true);
-						// Asked before the organization was closed: asked again to leave it
-						if (isRemovalRefreshDue && root.__tenantRemovalSwitchInProgress && !root.__refreshInProgress)
-							root.__sendRemovalRefresh()
 					}
 					else {
 						root.completeTokenRefresh(false);

@@ -23,9 +23,16 @@ TestCase {
 	property bool isSignOutOnRefreshRequest: false
 	// Another tab rotates the shared refresh token the moment this one asks for a refresh
 	property bool isRotatedElsewhereOnRefreshRequest: false
+	// A document of this tab is not saved
+	property bool hasUnsavedWork: false
 
 	Connections {
 		target: AuthorizationController
+
+		function onCheckImplicitTenantSwitch(request){
+			if (testCase.hasUnsavedWork)
+				request.blocked = true
+		}
 
 		function onLoggedOut(){
 			testCase.loggedOutCount++
@@ -126,7 +133,9 @@ TestCase {
 		Events.unSubscribeEvent("AccessTokenRefreshed", testCase.onTokenRefreshed)
 		testCase.isSignOutOnRefreshRequest = false
 		testCase.isRotatedElsewhereOnRefreshRequest = false
+		testCase.hasUnsavedWork = false
 		AuthorizationController.logoutForce()
+		AuthorizationController.followsBrowserSession = false
 		AuthorizationController.clearRefreshToken()
 		// What another tab of a browser stores; the desktop has no remove()
 		AuthorizationController.storage.setValue("refreshToken", "")
@@ -491,6 +500,124 @@ TestCase {
 		let token = sessionToken("session", 1)
 		AuthorizationController.userTokenProvider.accessToken = token
 		AuthorizationController.setAccessToken(token)
+	}
+
+	function tabToken(sessionId, tenantId, expiresAt){
+		return "header." + Qt.btoa(JSON.stringify({"userId": "user-id", "sessionId": sessionId, "tenantId": tenantId, "exp": expiresAt})) + ".test"
+	}
+
+	// What another tab of the browser writes
+	function storeInAnotherTab(sessionId, tenantId, expiresAt, refreshToken){
+		AuthorizationController.storage.setValue("accessToken", tabToken(sessionId, tenantId, expiresAt))
+		AuthorizationController.storage.setValue("refreshToken", refreshToken)
+		AuthorizationController.storage.setValue("userId", "user-id")
+		AuthorizationController.storage.setValue("tenantId", tenantId)
+	}
+
+	// The tabs of a browser work in one stored session, inside the organization "org"
+	function shareBrowserSession(){
+		let token = tabToken("session", "org", 100)
+		AuthorizationController.userTokenProvider.accessToken = token
+		AuthorizationController.setAccessToken(token)
+		AuthorizationController.currentTenantId = "org"
+		AuthorizationController.currentTenantName = "Org"
+		AuthorizationController.rememberMe = true
+		AuthorizationController.lastUser = "user"
+		AuthorizationController.storedRefreshToken = "refresh-1"
+		storeInAnotherTab("session", "org", 100, "refresh-1")
+		AuthorizationController.__browserSessionStored = true
+		AuthorizationController.followsBrowserSession = true
+	}
+
+	function test_followsTheOrganizationOfAnotherTab(){
+		shareBrowserSession()
+		storeInAnotherTab("next", "other-org", 200, "refresh-other")
+
+		AuthorizationController.__checkBrowserSession()
+
+		compare(AuthorizationController.currentTenantId, "other-org")
+		compare(AuthorizationController.getAccessToken(), tabToken("next", "other-org", 200))
+		compare(AuthorizationController.storage.value("refreshToken"), "refresh-other", "Not written back")
+		compare(requestsOf("RefreshToken").length, 0)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// Unsaved work is not moved into another organization, whatever makes the tab look at the stored session
+	function test_unsavedWorkIsNotMovedToAnotherOrganization_data(){
+		return [
+			{tag: "timer"}, {tag: "refresh ahead"}, {tag: "unauthorized request"}, {tag: "forbidden request"},
+			{tag: "forbidden subscription"}, {tag: "refused refresh"}
+		]
+	}
+
+	function test_unsavedWorkIsNotMovedToAnotherOrganization(data){
+		shareBrowserSession()
+		testCase.hasUnsavedWork = true
+		if (data.tag === "refused refresh") {
+			GqlTestTransport.queueDelay("RefreshToken", 250)
+			answerRefresh(false)
+			AuthorizationController.__startRefresh()
+			tryVerify(function(){ return requestsOf("RefreshToken").length === 1 })
+		}
+		storeInAnotherTab("next", "other-org", 200, "refresh-other")
+
+		if (data.tag === "timer") {
+			AuthorizationController.__checkBrowserSession()
+		}
+		else if (data.tag === "refresh ahead") {
+			AuthorizationController.__refreshAhead()
+		}
+		else if (data.tag === "forbidden subscription") {
+			AuthorizationController.onAccessTokenForbiddenEvent({})
+		}
+		else if (data.tag !== "refused refresh") {
+			GqlTestTransport.queueStatus("DevicesList", data.tag === "forbidden request" ? 403 : 401)
+			let sender = createTemporaryObject(endingSenderComp, testCase)
+			sender.send()
+			tryCompare(sender, "statuses", [-1])
+		}
+
+		tryCompare(AuthorizationController, "__followDeferred", true)
+		compare(AuthorizationController.currentTenantId, "org")
+		compare(AuthorizationController.getAccessToken(), tabToken("session", "org", 100))
+		compare(AuthorizationController.storage.value("refreshToken"), "refresh-other")
+		verify(!AuthorizationController.__refreshInProgress)
+		verify(!AuthorizationController.__tenantSwitchInProgress)
+		compare(testCase.loggedOutCount, 0)
+
+		testCase.hasUnsavedWork = false
+		tryCompare(AuthorizationController, "currentTenantId", "other-org", 5000, "Followed once the work is closed")
+		verify(!AuthorizationController.__followDeferred)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// Another tab refreshed the tokens of the closed organization first: this one still leaves it
+	function test_leavingWithTheTokensOfAnotherTab_data(){
+		return [{tag: "closed during a refresh", isClosedFirst: false}, {tag: "closed before the refresh", isClosedFirst: true}]
+	}
+
+	function test_leavingWithTheTokensOfAnotherTab(data){
+		shareBrowserSession()
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(false)
+		answerRefresh(true, tabToken("personal", "", 300), "")
+		if (!data.isClosedFirst)
+			AuthorizationController.__startRefresh()
+		AuthorizationController.leaveClosedOrganization("org", "")
+		tryVerify(function(){ return requestsOf("RefreshToken").length === 1 })
+		storeInAnotherTab("session", "org", 200, "refresh-other")
+
+		tryVerify(function(){ return requestsOf("RefreshToken").length === 2 }, 5000, "Asked again to leave the organization")
+		verify(requestsOf("RefreshToken")[1].body.indexOf("refresh-other") >= 0)
+		// Refused again meanwhile: the session is being continued, not ended
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		compare(AuthorizationController.getAccessToken(), tabToken("personal", "", 300))
+		verify(!AuthorizationController.__tenantRemovalSwitchInProgress)
+		compare(requestsOf("RefreshToken").length, 2)
+		compare(testCase.loggedOutCount, 0)
 	}
 
 	function test_refreshTokenRotatedByAnotherTab(){
