@@ -72,13 +72,14 @@ CTenantConnectionDbDelegateComp::NewObjectQuery CTenantConnectionDbDelegateComp:
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"TenantAId\", \"TenantBId\", \"Status\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES ('%2', '%3', '%4', %5, '%6', %7);")
-		.arg(*m_tableNameAttrPtr)
-		.arg(id)
-		.arg(tenantAId)
-		.arg(tenantBId)
-		.arg(QString::number(status))
-		.arg(createdAt)
-		.arg(updatedAt).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					id,
+					tenantAId,
+					tenantBId,
+					QString::number(status),
+					createdAt,
+					updatedAt).toUtf8();
 
 	return result;
 }
@@ -101,10 +102,11 @@ QByteArray CTenantConnectionDbDelegateComp::CreateUpdateObjectQuery(
 		"\"Status\"=%2, "
 		"\"UpdatedAt\"=%3 "
 		"WHERE \"Id\"='%4';")
-		.arg(*m_tableNameAttrPtr)
-		.arg(QString::number(static_cast<int>(connPtr->GetStatus())))
-		.arg(imtdb::SqlLiteralOrNull(connPtr->GetUpdatedAt()))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					QString::number(static_cast<int>(connPtr->GetStatus())),
+					imtdb::SqlLiteralOrNull(connPtr->GetUpdatedAt()),
+					imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
 

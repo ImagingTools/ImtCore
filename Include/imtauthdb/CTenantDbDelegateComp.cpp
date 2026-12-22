@@ -560,8 +560,7 @@ bool CTenantDbDelegateComp::CreatePermissionsTableIfNeeded()
 {
 	const bool autoCreate = m_autoCreatePermissionsTableAttrPtr.IsValid() ? *m_autoCreatePermissionsTableAttrPtr : false;
 	const QByteArray scriptPath = m_createPermissionsTableScriptPathAttrPtr.IsValid() ? *m_createPermissionsTableScriptPathAttrPtr : QByteArray();
-	const QString permissionsTableName = m_permissionsTableNameAttrPtr.IsValid() ? QString::fromUtf8(*m_permissionsTableNameAttrPtr) : QString();
-	return CreateAuxTableIfNeeded(autoCreate, permissionsTableName, scriptPath);
+	return CreateAuxTableIfNeeded(autoCreate, QString::fromUtf8(*m_permissionsTableNameAttrPtr), scriptPath);
 }
 
 

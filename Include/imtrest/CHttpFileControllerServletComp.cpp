@@ -71,7 +71,7 @@ ConstResponsePtr CHttpFileControllerServletComp::OnPost(
 
 	if(fileExists){
 		QString errorString = QStringLiteral(R"(<p>File already exists</p><p>%1</p>)");
-		errorString = errorString.arg(commandIdFileName);
+		errorString = errorString.arg(QString::fromUtf8(commandIdFileName).toHtmlEscaped());
 		return generateErrorResponsePtr(errorString.toUtf8(), IProtocolEngine::SC_CONFLICT);
 	}
 	else if(!loadRes){

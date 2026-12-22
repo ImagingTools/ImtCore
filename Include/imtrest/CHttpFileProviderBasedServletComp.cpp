@@ -18,6 +18,34 @@ namespace imtrest
 {
 
 
+namespace
+{
+
+
+/**
+	Read an integer parameter of the request.
+	\return False if the parameter is given, but is not an integer; a missing parameter leaves \a value unchanged.
+*/
+bool ReadIntegerParam(const IRequest::CommandParams& commandParams, const QByteArray& paramId, qint64& value)
+{
+	const auto iter = commandParams.constFind(paramId);
+	if (iter == commandParams.constEnd()){
+		return true;
+	}
+
+	bool isInteger = false;
+	const qint64 number = iter.value().toLongLong(&isInteger);
+	if (isInteger){
+		value = number;
+	}
+
+	return isInteger;
+}
+
+
+} // anonymous namespace
+
+
 // public methods
 
 QByteArray CHttpFileProviderBasedServletComp::GetMimeType(QByteArray fileSuffix) const
@@ -129,20 +157,20 @@ ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
 		}
 	}
 
+	qint64 offset = 0;
+	if (!ReadIntegerParam(commandParams, m_offsetIdCommandParamAttrPtr->GetValue().toUtf8(), offset) || offset < 0){
+		return generateErrorResponsePtr(QByteArrayLiteral("Invalid start position of the data"), IProtocolEngine::SC_BAD_REQUEST);
+	}
+
+	// A negative limit means the data up to the end
+	qint64 limit = -1;
+	if (!ReadIntegerParam(commandParams, m_limitIdCommandParamAttrPtr->GetValue().toUtf8(), limit) || limit == 0){
+		return generateErrorResponsePtr(QByteArrayLiteral("Invalid size limit of the data"), IProtocolEngine::SC_BAD_REQUEST);
+	}
+
 	bool isDataLoaded = false;
 
 	for (int i = 0; i < m_binaryDataProvidersCompPtr.GetCount(); ++i){
-		qint64 offset = 0;
-		const QByteArray offsetIdParam = m_offsetIdCommandParamAttrPtr->GetValue().toUtf8();
-		if (commandParams.contains(offsetIdParam)){
-			offset = commandParams[offsetIdParam].toLongLong();
-		}
-		qint64 limit = -1;
-		const QByteArray limitIdParam = m_limitIdCommandParamAttrPtr->GetValue().toUtf8();
-		if (commandParams.contains(limitIdParam)){
-			limit = commandParams[limitIdParam].toLongLong();
-		}
-
 		isDataLoaded = (m_binaryDataProvidersCompPtr[i]->GetData(body, commandIdFileName, offset, limit));
 		if (isDataLoaded){
 			QByteArray fileSuffix;
@@ -179,7 +207,8 @@ ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
 		}
 	}
 	else{
-		responsePtr = generateErrorResponsePtr(QByteArrayLiteral("Unable to open file ") + commandIdFileName, IProtocolEngine::SC_NOT_FOUND);
+		// The request names the file: its text must not become a part of the page
+		responsePtr = generateErrorResponsePtr(QByteArrayLiteral("Unable to open file ") + QString::fromUtf8(commandIdFileName).toHtmlEscaped().toUtf8(), IProtocolEngine::SC_NOT_FOUND);
 	}
 
 	return responsePtr;
