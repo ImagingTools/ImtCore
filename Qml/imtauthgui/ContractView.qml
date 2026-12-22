@@ -1990,7 +1990,7 @@ ViewBase {
 
 		ContractReferenceDialog {
 			id: referenceDialog
-			title: qsTr("Refer to a contract")
+			title: qsTr("Link to a contract")
 			onFinished: {
 				var content = referenceDialog.contentItem
 				if (buttonId != Enums.ok || !content || content.contractId === "")

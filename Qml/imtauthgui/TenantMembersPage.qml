@@ -84,13 +84,15 @@ SimpleCollectionPage {
 	function confirmTransferOwnership() {
 		ModalDialogManager.showConfirmationDialog(
 			qsTr("Transfer Ownership"),
-			qsTr("Transfer the ownership of the organization to \"%1\"? The owner holds every permission of the organization, and only the owner can give the ownership back.").arg(memberActionMenu.targetUserName),
+			qsTr("Transfer the ownership of the organization to \"%1\"? You stay a member with your permissions, but the rights of the owner go: only the new owner can give the ownership back or remove the organization.").arg(memberActionMenu.targetUserName),
 			function(result) {
 				if (result === Enums.yes && membersPage.apiClient) {
 					var tid = membersPage.model ? membersPage.model.m_id : ""
 					membersPage.apiClient.transferOwnership(tid, memberActionMenu.targetUserId)
 				}
-			}
+			},
+			false,
+			true
 		)
 	}
 
