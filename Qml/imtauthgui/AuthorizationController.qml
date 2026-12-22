@@ -125,6 +125,10 @@ QtObject {
 	property bool __permissionsInFlight: false
 	property bool __permissionsRetried: false
 	property bool __browserSessionStored: false
+	// The tabs of a browser share one stored session: a tab follows the session another tab of the same user stored
+	property bool followsBrowserSession: Qt.platform.os === "web"
+	// How often a refused refresh looks for the token another tab may be storing, before it ends the session
+	property int __refusedRefreshChecks: 0
 	property var __pendingRetryQueue: []
 	// Part of the lifetime of an access token after which it is refreshed ahead
 	property real refreshAheadRatio: 0.8
@@ -273,6 +277,23 @@ QtObject {
 		repeat: false
 		onTriggered: {
 			root.__refreshAhead()
+		}
+	}
+
+	// Another tab switched the organization, rotated the tokens or signed out: applied here without waiting for a request
+	property Timer __browserSessionTimer: Timer {
+		interval: 2000
+		repeat: true
+		running: root.followsBrowserSession
+		onTriggered: {
+			root.__checkBrowserSession()
+		}
+	}
+
+	property Timer __refusedRefreshTimer: Timer {
+		interval: 1000
+		onTriggered: {
+			root.completeTokenRefresh(false)
 		}
 	}
 
@@ -491,6 +512,9 @@ QtObject {
 				return
 			}
 			let owner = gqlRequestRef ? gqlRequestRef.sessionOwner : null
+			// Another tab replaced the session: refused is the one before
+			if (root.__followBrowserSession())
+				return
 			let isRefreshRefused = owner && (owner === root.refreshTokenGqlSender || owner === root.refreshTokenForLoginGqlSender)
 			if (!isRefreshRefused && root.__leaveRefusedOrganization())
 				return
@@ -527,7 +551,9 @@ QtObject {
 	}
 
 	function onAccessTokenForbiddenEvent(parameters) {
-		// The subscriptions register again with the session that goes on without the closed organization
+		// The subscriptions register again with the session another tab stored, or that goes on without the closed organization
+		if (root.__followBrowserSession())
+			return
 		if (root.__leaveRefusedOrganization())
 			return
 		console.warn("Auth: WebSocket auth failure (403) — logout")
@@ -768,12 +794,110 @@ QtObject {
 			root.storage.sync()
 	}
 
+	// The session the tabs of the browser share, null when it is none of this user. Read from the claims of its token:
+	// another tab writes the values one after the other.
+	function __storedBrowserSession() {
+		if (!root.followsBrowserSession || !root.__browserSessionStored || !root.rememberMe || !root.userTokenProvider.userId)
+			return null
+		let accessToken = String(root.storage.value("accessToken", ""))
+		let claims = root.__readTokenClaims(accessToken)
+		let ownClaims = root.__readTokenClaims(root.getAccessToken())
+		if (!claims || !ownClaims || !claims.sessionId || claims.userId !== root.userTokenProvider.userId ||
+				(claims.productId || "") !== (ownClaims.productId || ""))
+			return null
+		return {
+			"accessToken": accessToken,
+			"refreshToken": String(root.storage.value("refreshToken", "")),
+			"tenantId": claims.tenantId || "",
+			"expiresAt": claims.exp || 0,
+			"isOwn": root.__sessionKey(accessToken) === root.__sessionKey(root.getAccessToken())
+		}
+	}
+
+	// Another tab opened a new session of the same user (it switched the organization, which closes the session before):
+	// this tab goes on in it. Returns false when there is none to follow.
+	function __followBrowserSession() {
+		let stored = root.__storedBrowserSession()
+		if (!stored || stored.isOwn || !stored.refreshToken)
+			return false
+
+		console.log("Auth: another tab replaced the session — followed")
+		let isTenantChanged = stored.tenantId !== root.currentTenantId
+		let isTold = root.__tenantRemovalSwitchInProgress && !root.__organizationRefused
+		let tenantName = root.storage.value("tenantId", "") === stored.tenantId ? String(root.storage.value("tenantName", "")) : ""
+		root.__refreshInProgress = false
+		root.__refusedRefreshTimer.stop()
+		root.__refreshRetryTimer.stop()
+		root.__tenantSwitchInProgress = true
+		root.__adoptTenantSession({"m_accessToken": stored.accessToken, "m_refreshToken": stored.refreshToken,
+				"m_tenantId": stored.tenantId, "m_tenantName": tenantName}, true)
+		if (isTenantChanged && !isTold) {
+			PopupManager.addInfoMessage(stored.tenantId === "" ? qsTr("You switched to the personal space in another tab.")
+					: tenantName !== "" ? qsTr("You switched to \"%1\" in another tab.").arg(tenantName)
+					: qsTr("You switched the organization in another tab."), true)
+		}
+		return true
+	}
+
+	// Another tab refreshed the session: its tokens are taken over, a second refresh is not needed
+	function __adoptRotatedBrowserTokens() {
+		let stored = root.__storedBrowserSession()
+		let ownClaims = root.__readTokenClaims(root.getAccessToken())
+		if (!stored || !stored.isOwn || !stored.refreshToken || stored.accessToken === root.getAccessToken() ||
+				stored.expiresAt <= (ownClaims.exp || 0))
+			return false
+
+		root.__takeStoredTokens(stored.accessToken, stored.refreshToken)
+		root.__permissionsInFlight = false
+		root.refreshPermissions()
+		return true
+	}
+
+	// Tokens read from the storage of the browser are not written back: another tab may be storing newer ones
+	function __takeStoredTokens(accessToken, refreshToken) {
+		root.userTokenProvider.accessToken = accessToken
+		root.userTokenProvider.refreshToken = refreshToken
+		root.setAccessToken(accessToken)
+		root.setRefreshToken(refreshToken)
+		root.__rememberStoredRefreshToken(refreshToken)
+		if (Qt.platform.os === "web"){
+			XMLHttpRequest.QMLAuthToken = accessToken
+			XMLHttpRequest.QMLAuthRefreshToken = refreshToken
+		}
+	}
+
+	function __rememberStoredRefreshToken(refreshToken) {
+		root.__loginSettingsLoading = true
+		root.storedRefreshToken = refreshToken
+		root.__loginSettingsLoading = false
+	}
+
+	function __checkBrowserSession() {
+		if (!root.isLoggedIn() || !root.__browserSessionStored || root.__refreshInProgress || root.__tenantSwitchInProgress)
+			return
+
+		if (root.__sharedRefreshToken() === null) {
+			// Unsaved work stays on the screen until the user goes on: the session it was opened in is closed already
+			if (root.__storedBrowserSession() && !root.canSwitchTenantImplicitly(false))
+				return
+			root.__checkSharedSession()
+			return
+		}
+
+		if (root.__adoptRotatedBrowserTokens())
+			Events.sendEvent("AccessTokenRefreshed", {})
+	}
+
 	// null denotes a different or unidentifiable writer. A login name alone
 	// cannot distinguish two sessions of the same account.
 	function __sharedRefreshToken() {
 		let local = root.userTokenProvider.refreshToken
 		if (Qt.platform.os === "web" && !root.rememberMe)
 			return local
+		// The same session, whatever another tab has not written yet
+		let stored = root.__storedBrowserSession()
+		if (stored && stored.isOwn)
+			return stored.refreshToken || local
 		let localAccess = root.getAccessToken()
 		let browserToken = String(root.storage.value("refreshToken", ""))
 		let browserAccess = String(root.storage.value("accessToken", ""))
@@ -810,6 +934,9 @@ QtObject {
 	function __checkSharedSession() {
 		if (!root.isLoggedIn() || root.__sharedRefreshToken() !== null)
 			return true
+		// The answer belongs to the session before: it is dropped, the session goes on
+		if (root.__followBrowserSession())
+			return false
 		root.__endLocalSession(qsTr("The signed-in session has changed. Please sign in again."), false)
 		return false
 	}
@@ -817,7 +944,7 @@ QtObject {
 	function __readRefreshToken() {
 		root.__syncLoginSettings()
 		let token = root.__sharedRefreshToken()
-		if (token === null)
+		if (token === null && !root.__followBrowserSession())
 			root.__endLocalSession(qsTr("The signed-in session has changed. Please sign in again."), false)
 		return token
 	}
@@ -842,6 +969,12 @@ QtObject {
 	// The access token is refreshed before it expires: requests and subscriptions are not refused for it first
 	function __refreshAhead() {
 		if (root.__refreshInProgress || root.__tenantSwitchInProgress || !root.userTokenProvider.refreshToken || root.userTokenProvider.refreshToken === "") {
+			return
+		}
+
+		// Another tab was first
+		if (root.__adoptRotatedBrowserTokens()) {
+			Events.sendEvent("AccessTokenRefreshed", {})
 			return
 		}
 
@@ -880,7 +1013,11 @@ QtObject {
 		}
 
 		let dueMs = (claims.exp - lifetime * (1 - root.refreshAheadRatio)) * 1000 - Date.now()
-		root.__refreshAheadTimer.interval = Math.max(1000, Math.min(lifetime * 1000 * root.refreshAheadRatio, dueMs))
+		let interval = Math.min(lifetime * 1000 * root.refreshAheadRatio, dueMs)
+		// Tabs with the same token do not refresh at the same moment: the first one stores the tokens for all
+		if (root.followsBrowserSession)
+			interval -= Math.random() * Math.min(lifetime * 100, 15000)
+		root.__refreshAheadTimer.interval = Math.max(1000, interval)
 		root.__refreshAheadTimer.restart()
 	}
 
@@ -889,6 +1026,12 @@ QtObject {
 			return
 
 		if (!ok) {
+			root.__refusedRefreshTimer.stop()
+			// Another tab refreshed the session at the same moment and stored its tokens
+			if (root.__adoptRotatedBrowserTokens()) {
+				root.completeTokenRefresh(true)
+				return
+			}
 			let token = root.__readRefreshToken()
 			if (token === null)
 				return
@@ -899,6 +1042,13 @@ QtObject {
 				return
 			}
 
+			// The other tab may not have its answer yet: looked for again before the session ends
+			if (root.__storedBrowserSession() && root.__refusedRefreshChecks < 3) {
+				root.__refusedRefreshChecks++
+				root.__refusedRefreshTimer.restart()
+				return
+			}
+
 			// Session/refresh rejected by server → logout.
 			console.warn("Auth: refresh failed — logout")
 			root.__endLocalSession(qsTr("Your session has expired. Please sign in again."), true)
@@ -906,6 +1056,7 @@ QtObject {
 		}
 
 		root.__refreshInProgress = false
+		root.__refusedRefreshChecks = 0
 		console.log("Auth: refresh succeeded")
 		// Re-register WS subscriptions that failed with the old access token.
 		Events.sendEvent("AccessTokenRefreshed", {})
@@ -993,7 +1144,9 @@ QtObject {
 						return;
 					}
 
-					root.removeDataFromStorage();
+					// A tab signed out on its own leaves the session the other tabs still use
+					if (root.storage.value("Login_rememberMe", "") !== "true")
+						root.removeDataFromStorage();
 				}
 
 				// For both platforms, settings are loaded automatically via PlatformSettings
@@ -1190,6 +1343,8 @@ QtObject {
 	}
 	
 	function logout(){
+		// Signing out ends the session of the browser, also when another tab has replaced it a moment ago
+		root.__followBrowserSession()
 		// The session ends at the server too, or its refresh token and its subscriptions keep working there.
 		// Sent before the local token is cleared: every runtime takes the token while the request is made
 		if (root.userTokenProvider.accessToken !== ""){
@@ -1225,6 +1380,8 @@ QtObject {
 		root.__permissionsRetried = false
 		root.__refreshInProgress = false
 		root.__refreshRetryTimer.stop()
+		root.__refusedRefreshTimer.stop()
+		root.__refusedRefreshChecks = 0
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
 		root.__organizationRefused = false
@@ -1452,7 +1609,9 @@ QtObject {
 	}
 
 	// The session of another organization (or of none) replaces the current one; the work of the previous one is dropped
-	function __adoptTenantSession(userSession) {
+	// isStored: another tab stored the session, it is not written again
+	function __adoptTenantSession(userSession, isStored) {
+		root.__refusedRefreshChecks = 0
 		root.__sessionGeneration++
 		root.__permissionsRefreshCallbacks = []
 		root.__permissionsInFlight = false
@@ -1476,7 +1635,10 @@ QtObject {
 
 		root.setAccessToken(userSession.m_accessToken);
 		root.setRefreshToken(userSession.m_refreshToken);
-		root.saveRefreshTokenIfRememberMe();
+		if (isStored)
+			root.__rememberStoredRefreshToken(userSession.m_refreshToken)
+		else
+			root.saveRefreshTokenIfRememberMe();
 
 		if (Qt.platform.os === "web"){
 			XMLHttpRequest.QMLAuthToken = userSession.m_accessToken

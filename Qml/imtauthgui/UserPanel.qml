@@ -139,6 +139,11 @@ Item {
 				userPanel.__openOrganizationSection(pending.section, pending.objectId);
 		}
 
+		function onCheckImplicitTenantSwitch(request){
+			if (MainDocumentService.dirtyDocumentsExists())
+				request.blocked = true;
+		}
+
 		function onTenantSelectionFailed(message){
 			userPanel.__chosenSpace = null;
 			userPanel.__pathAfterSwitch = null;
