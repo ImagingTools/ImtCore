@@ -2,6 +2,7 @@ import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
+import imtgui 1.0
 
 Dialog {
 	id: rootDialog;
@@ -11,9 +12,13 @@ Dialog {
 	property bool currentPasswordInputVisible: true;
 	property string login: "";
 	property var policy: null;
+	// The button names the action: changing an own password or resetting the password of another user
+	property string okText: qsTr("Change Password");
+	// What the change does, shown under the fields when given
+	property string note: "";
 
 	Component.onCompleted: {
-		addButton(Enums.save, qsTr("Change Password"), false)
+		addButton(Enums.save, rootDialog.okText, false, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 	}
 	
@@ -29,7 +34,7 @@ Dialog {
 	contentComp: Component {
 		Item {
 			width: rootDialog.width;
-			height: column.height + 2 *  Style.marginXL;
+			height: column.height + (passwordNote.visible ? passwordNote.height + Style.marginL : 0) + 2 * Style.marginXL;
 			
 			property alias oldPassword: column.oldPassword;
 			property alias newPassword: column.newPassword;
@@ -37,7 +42,8 @@ Dialog {
 			PasswordInput {
 				id: column;
 				
-				anchors.verticalCenter: parent.verticalCenter;
+				anchors.top: parent.top;
+				anchors.topMargin: Style.marginXL;
 				anchors.left: parent.left;
 				anchors.leftMargin: Style.marginXL;
 				anchors.right: parent.right;
@@ -51,6 +57,19 @@ Dialog {
 						rootDialog.buttons.setButtonState(Enums.save, accepted)
 					}
 				}
+			}
+
+			InfoNoteView {
+				id: passwordNote;
+				objectName: "PasswordNote";
+
+				anchors.top: column.bottom;
+				anchors.topMargin: Style.marginL;
+				anchors.left: parent.left;
+				anchors.leftMargin: Style.marginXL;
+				anchors.right: parent.right;
+				anchors.rightMargin: Style.marginXL;
+				text: rootDialog.note;
 			}
 		}
 	}
