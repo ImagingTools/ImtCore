@@ -7,7 +7,7 @@
 
 // ImtCore includes
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imttag/CTagNameLookup.h>
 
 
@@ -84,9 +84,9 @@ bool CSystemTagSeederComp::EnsureSystemTags()
 
 bool CSystemTagSeederComp::TagExists(const QByteArray& tagId) const
 {
-	imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter;
-	documentIdFilterPtr->SetDocumentIds(QByteArrayList() << tagId);
-	documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
+	imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter;
+	objectIdFilterPtr->SetObjectIds(QByteArrayList() << tagId);
+	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
 
 	// A deleted default tag must stay deleted, so every document state counts.
 	imtcol::CDocumentCollectionFilter* documentFilterPtr = new imtcol::CDocumentCollectionFilter;
@@ -95,7 +95,7 @@ bool CSystemTagSeederComp::TagExists(const QByteArray& tagId) const
 	documentFilterPtr->AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
 
 	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 	filterParams.SetEditableParameter("DocumentFilter", documentFilterPtr, true);
 
 	return m_tagCollectionCompPtr->GetElementsCount(&filterParams) > 0;

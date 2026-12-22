@@ -164,17 +164,33 @@ TestCase {
 		]
 	}
 
+	// The token of the left organization is refused, also to select: the refresh opens the session without it
 	function test_leavingTheCurrentOrganizationSwitchesToNone(data){
 		signIn()
 		AuthorizationController.currentTenantId = "org-1"
-		GqlTestTransport.queueDelay("SelectTenant", 250)
+		GqlTestTransport.queueDelay("RefreshToken", 250)
 
 		membershipRemoved(data.tenantId, data.userId)
 		membershipRemoved(data.tenantId, data.userId)
 
 		wait(50)
-		compare(requestCount("SelectTenant"), data.switches)
-		if (data.switches > 0)
-			compare(AuthorizationController.selectTenantInput.m_tenantId, "")
+		compare(requestCount("RefreshToken"), data.switches)
+		compare(requestCount("SelectTenant"), 0)
+	}
+
+	// Left or removed by the user: the session leaves it as well, only the notification is not told again
+	function test_organizationClosedByTheUser(){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		AuthorizationController.setOrganizationClosedByUser("org-1")
+
+		membershipRemoved("org-1", "user-id")
+
+		wait(50)
+		compare(requestCount("RefreshToken"), 1)
+		compare(AuthorizationController.organizationClosedByUser, "org-1")
+		AuthorizationController.logoutForce()
+		compare(AuthorizationController.organizationClosedByUser, "")
 	}
 }

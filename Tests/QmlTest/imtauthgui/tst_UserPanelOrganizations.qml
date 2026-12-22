@@ -134,7 +134,7 @@ TestCase {
 
 		AuthorizationController.notifyOrganizationsChanged()
 		AuthorizationController.notifyOrganizationsChanged()
-		AuthorizationController.tenantMembershipRemoved("tenant-id", "user-id")
+		AuthorizationController.tenantMembershipRemoved("other-id", "user-id")
 
 		tryCompare(testCase, "organizationsRequestCount", 1, 3000)
 		wait(300)
@@ -770,15 +770,24 @@ TestCase {
 		AuthorizationController.userTokenProvider.permissions = previousPermissions
 	}
 
-	// Left or removed, the current organization gives way to the personal space
+	// Left or removed, the current organization gives way to the personal space. Its token is refused from now on:
+	// the refresh opens the session without it, and nothing is read with that token meanwhile
 	function test_aLeftOrganization(){
 		let panel = createTemporaryObject(panelComp, testCase)
+		wait(300)
 		GqlTestTransport.reset()
 		panel.__organizationLeft("other-id")
-		compare(requestCount("SelectTenant"), 0, "Another organization was left: the user stays")
+		compare(requestCount("RefreshToken"), 0, "Another organization was left: the user stays")
+		tryCompare(testCase, "organizationsRequestCount", 1, 3000)
+
+		GqlTestTransport.reset()
 		panel.__organizationLeft("tenant-id")
-		compare(requestCount("SelectTenant"), 1)
-		compare(GqlTestTransport.parseLastRequest().params.input.tenantId, "")
+		AuthorizationController.tenantMembershipRemoved("tenant-id", "user-id")
+		wait(300)
+		compare(requestCount("RefreshToken"), 1)
+		compare(requestCount("SelectTenant"), 0, "The token of the removed organization cannot select")
+		compare(requestCount("GetUserOrganizations"), 0, "Read after the session goes on without the organization")
+		AuthorizationController.__endSessionWork()
 		closeDialogs()
 	}
 }

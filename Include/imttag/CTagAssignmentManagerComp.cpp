@@ -14,7 +14,7 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IOperationContext.h>
 #include <imtbase/imtbase.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imttag/CTagOperationContext.h>
 
 
@@ -440,7 +440,7 @@ QByteArrayList CTagAssignmentManagerComp::GetVisibleIds(
 	iprm::CParamsSet scopeParams;
 	InitScopeParams(scopeParams, ids, operationContextPtr);
 
-	// Collections that ignore DocumentIdFilter return everything they see.
+	// Collections that ignore ObjectIdFilter return everything they see.
 	const imtbase::ICollectionInfo::Ids foundIds = collection.GetElementIds(0, -1, &scopeParams);
 	const QSet<QByteArray> foundIdSet(foundIds.cbegin(), foundIds.cend());
 
@@ -460,10 +460,10 @@ void CTagAssignmentManagerComp::InitScopeParams(
 			const QByteArrayList& ids,
 			const imtbase::IOperationContext* operationContextPtr) const
 {
-	imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter;
-	documentIdFilterPtr->SetDocumentIds(ids);
-	documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
-	paramsSet.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+	imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter;
+	objectIdFilterPtr->SetObjectIds(ids);
+	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+	paramsSet.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 
 	if (operationContextPtr != nullptr){
 		imtauth::CTenantFilterParam* tenantFilterPtr = new imtauth::CTenantFilterParam;
