@@ -107,6 +107,13 @@ ViewBase {
 	property Item __lastEditedField: null
 
 	function save() {
+		// The name is required: the field says so instead of sending an organization without a name
+		if (generalPage.nameMissing) {
+			nameInput.revealError()
+			nameInput.forceActiveFocus()
+			return
+		}
+
 		if (!isActiveSwitch.checked && generalPage.__shownIsActive) {
 			ModalDialogManager.showConfirmationDialog(
 				qsTr("Deactivate the organization?"),
@@ -169,6 +176,11 @@ ViewBase {
 				title: qsTr("Organization")
 			}
 
+			RegularExpressionValidator {
+				id: nameValidator
+				regularExpression: /^(?!\s*$).+/
+			}
+
 			GroupElementView {
 				width: parent.width
 
@@ -178,6 +190,10 @@ ViewBase {
 
 					name: qsTr("Name")
 					isRequired: true
+					showErrorWhenInvalid: true
+					deferErrorUntilEdited: true
+					errorText: qsTr("Enter the name of the organization")
+					textInputValidator: nameValidator
 					placeHolderText: qsTr("Enter the organization name")
 					readOnly: !generalPage.__canEditName || generalPage.__commandInProgress
 

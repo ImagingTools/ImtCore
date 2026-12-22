@@ -108,4 +108,25 @@ TestCase {
 		page.updateGui()
 		compare(nameInput.text, "Filled in elsewhere")
 	}
+
+	// An organization is not saved without its name: the field shows why
+	function test_anEmptyNameIsNotSaved(){
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase, {"isNewTenant": false}),
+			"model": createTemporaryObject(modelComp, testCase, {"m_id": "t1", "m_name": "Beta", "m_description": "Old"})
+		})
+		page.updateGui()
+		let nameInput = input(page, "NameInput")
+		verify(!nameInput.errorShown, "No error before the user does anything")
+
+		nameInput.text = "  "
+		verify(page.nameMissing)
+		verify(page.hasUnsavedChanges)
+		page.save()
+
+		compare(page.model.m_name, "Beta", "Nothing is written")
+		verify(nameInput.errorShown, "The field says the name is required")
+		compare(nameInput.errorText, "Enter the name of the organization")
+		tryVerify(function(){ return nameInput.controlItem.activeFocus }, 2000, "The focus goes to the name")
+	}
 }

@@ -104,6 +104,19 @@ ViewBase {
 		return {}
 	}
 
+	// A group is not saved without its name: the field on the page General says so
+	function acceptsSave(){
+		var generalPageInstance = multiPageView.getPageByIndex(0)
+		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+			return true
+		}
+
+		multiPageView.currentIndex = 0
+		generalPageInstance.revealValidationErrors()
+		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
+		return false
+	}
+
 	MultiPageView {
 		id: multiPageView
 		objectName: "GroupEditorPages"
@@ -153,6 +166,19 @@ ViewBase {
 
 			function updateModel(){
 				generalGroup.updateModel();
+			}
+
+			function inputsAcceptable(){
+				return nameInput.acceptableInput;
+			}
+
+			function revealValidationErrors(){
+				nameInput.revealError();
+			}
+
+			RegularExpressionValidator {
+				id: groupNameValidator;
+				regularExpression: /^(?!\s*$).+/;
 			}
 
 			CustomScrollbar {
@@ -217,6 +243,10 @@ ViewBase {
 
 							name: qsTr("Group Name");
 							isRequired: true;
+							showErrorWhenInvalid: true;
+							deferErrorUntilEdited: true;
+							errorText: qsTr("Enter the name of the group");
+							textInputValidator: groupNameValidator;
 							placeHolderText: qsTr("Enter the name");
 
 							onEditingFinished: {
