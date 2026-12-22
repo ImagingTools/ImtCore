@@ -43,6 +43,15 @@ These rules apply across the organization unless a repository-specific `AGENTS.m
 - Do not leave known breakage unresolved.
 - For server-side changes, go through `Docs/Development/ServerChangeChecklist.md` before writing the code and again before asking for review.
 
+### Core design principles
+
+Apply these principles when designing a new system or changing an existing architecture. Verify them before requesting review.
+
+- **Design for large data volumes.** Where data can grow, estimate the expected volume and bound memory use and data transfer per request or batch. Filter at the source and use pagination, streaming, or batch processing as the operation allows.
+- **Optimize SQL from the start.** Design queries and indexes together. Check existing indexes against filters, joins, and sort order, including tenant scope. Add missing indexes in the same change and verify query plans on representative data. Avoid N+1 queries.
+- **Enforce tenant isolation.** Define which data is shared and which belongs to a tenant. Derive tenant scope from trusted context and enforce it on reads and writes, including in caches and background jobs. Deny tenant-scoped operations when the scope is missing or unauthorized. Test that one tenant cannot read or modify another tenant's data.
+- **Review every solution for security.** Identify trust boundaries and potential misuse during design. Before review, verify input validation, authorization, and protection of sensitive data, including in logs and error responses. Add negative tests for relevant failure and abuse cases.
+
 ## 7. Be careful with security and dependencies
 
 - Never add secrets, tokens, credentials, or personal data to code, logs, tests, or documentation.
