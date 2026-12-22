@@ -29,6 +29,8 @@ private slots:
 	void testSet_EmptySecretKept();
 	void testTextController_NeverTakesSecret();
 	void testFileNameController_RefusedPathReported();
+	void testEnableableController_RefusalReported();
+	void testSelectionController_RefusalReported();
 	void testAccess_SuperuserOnly();
 	void testSet_OneNotificationAndOneAuditEvent();
 	void testSet_FromWorkerAppliedInMainThread();

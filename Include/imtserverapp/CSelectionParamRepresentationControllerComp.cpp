@@ -96,10 +96,14 @@ bool CSelectionParamRepresentationControllerComp::GetDataModelFromSdlRepresentat
 		return false;
 	}
 
-	int selectedIndex = *sdlRepresentation.selectedIndex;
-	selectionParamPtr->SetSelectedOptionIndex(selectedIndex);
+	// The same selection is kept also by a model whose selection is fixed (SetSelectedOptionIndex() refuses any index)
+	const int selectedIndex = *sdlRepresentation.selectedIndex;
+	if (selectionParamPtr->GetSelectedOptionIndex() == selectedIndex){
+		return true;
+	}
 
-	return true;
+	// A refusal, e.g. of a disabled option or by the schema of imtsettings::CScriptedSelectionParamComp
+	return selectionParamPtr->SetSelectedOptionIndex(selectedIndex);
 }
 
 

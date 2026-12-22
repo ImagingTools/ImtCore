@@ -20,7 +20,9 @@
 #include <imod/CSingleModelObserverBase.h>
 #include <imod/TModelWrap.h>
 #include <iprm/CComposedParamsSetComp.h>
+#include <iprm/CEnableableParam.h>
 #include <iprm/COptionsManager.h>
+#include <iprm/CSelectionParam.h>
 #include <iprm/ITextParam.h>
 #include <iqt/ITranslationManager.h>
 #include <itest/CStandardTestExecutor.h>
@@ -39,9 +41,11 @@
 #include <imtgql/CGqlContext.h>
 #include <imtrest/Test/TSimModelComponentPtr.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
+#include <imtserverapp/CEnableableParamRepresentationControllerComp.h>
 #include <imtserverapp/CFileNameParamRepresentationControllerComp.h>
 #include <imtserverapp/CParamSetRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
+#include <imtserverapp/CSelectionParamRepresentationControllerComp.h>
 #include <imtserverapp/CTextParamRepresentationControllerComp.h>
 #include <imtservergql/CServerSettingsControllerComp.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ServerSettings.h>
@@ -77,6 +81,28 @@ public:
 		BaseClass::SetPath(sourcePtr->GetPath());
 
 		return true;
+	}
+};
+
+
+/// A state that cannot be changed: SetEnabled() refuses any state
+class CFixedEnableable: public iprm::CEnableableParam
+{
+public:
+	virtual bool IsEnablingAllowed() const override
+	{
+		return false;
+	}
+};
+
+
+/// A selection that cannot be changed: SetSelectedOptionIndex() refuses any index
+class CFixedSelection: public iprm::CSelectionParam
+{
+public:
+	virtual bool SetSelectedOptionIndex(int /*index*/) override
+	{
+		return false;
 	}
 };
 
@@ -749,6 +775,72 @@ void CServerSettingsTest::testFileNameController_RefusedPathReported()
 	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
 	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("D:/Refused"), ownTypePath));
 	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
+}
+
+
+void CServerSettingsTest::testEnableableController_RefusalReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CEnableableParamRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	const QJsonObject enabled{{"__typename", "EnableableParam"}, {"value", true}};
+	const QJsonObject disabled{{"__typename", "EnableableParam"}, {"value", false}};
+
+	iprm::CEnableableParam param;
+	QVERIFY(representationController.GetDataModelFromRepresentation(disabled, param));
+	QVERIFY(!param.IsEnabled());
+	QVERIFY(representationController.GetDataModelFromRepresentation(enabled, param));
+	QVERIFY(param.IsEnabled());
+
+	// The refusal of a change is reported; the unchanged state of a fixed model is not a refusal
+	CFixedEnableable fixedParam;
+	const bool isFixedEnabled = fixedParam.IsEnabled();
+	QVERIFY(representationController.GetDataModelFromRepresentation(isFixedEnabled ? enabled : disabled, fixedParam));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(isFixedEnabled ? disabled : enabled, fixedParam));
+	QCOMPARE(fixedParam.IsEnabled(), isFixedEnabled);
+}
+
+
+void CServerSettingsTest::testSelectionController_RefusalReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CSelectionParamRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	iprm::COptionsManager options;
+	options.InsertOption("SSL/TLS", "ssl");
+	options.InsertOption("STARTTLS", "startTls");
+	options.InsertOption("None", "none");
+	options.SetOptionEnabled(2, false);
+
+	auto representation = [&representationController](const iprm::CSelectionParam& param, int index){
+		QJsonObject retVal;
+		if (representationController.GetRepresentationFromDataModel(param, retVal)){
+			retVal["selectedIndex"] = index;
+		}
+
+		return retVal;
+	};
+
+	iprm::CSelectionParam param;
+	param.SetSelectionConstraints(&options);
+	QVERIFY(param.SetSelectedOptionIndex(0));
+
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation(param, 1), param));
+	QCOMPARE(param.GetSelectedOptionIndex(), 1);
+
+	// A disabled option is refused by the model
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation(param, 2), param));
+	QCOMPARE(param.GetSelectedOptionIndex(), 1);
+
+	// The unchanged selection of a fixed model is not a refusal, a change is refused
+	CFixedSelection fixedParam;
+	fixedParam.SetSelectionConstraints(&options);
+	QVERIFY(fixedParam.iprm::CSelectionParam::SetSelectedOptionIndex(1));
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation(fixedParam, 1), fixedParam));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation(fixedParam, 0), fixedParam));
+	QCOMPARE(fixedParam.GetSelectedOptionIndex(), 1);
 }
 
 

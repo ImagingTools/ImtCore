@@ -752,7 +752,7 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
    (перенос, проверка, представление и применение `enum` и `path`, проверка схемы).
    Адаптеры `ScriptedSelectionParam` и `ScriptedFileNameParam`: тест `ScriptedSettingsTest`, собирается при
-   `BUILD_TESTING=ON`. Отказ пути в контроллере `FileNameParam`: тест `ServerSettingsTest`.
+   `BUILD_TESTING=ON`. Отказ модели в контроллерах `FileNameParam`, `EnableableParam` и `SelectionParam`: тест `ServerSettingsTest`.
 2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
 3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
    - JSON создан;
@@ -816,8 +816,9 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
   варианта нет в схеме), обёртка копирует объект через архив. Прочитанное значение адаптер игнорирует, поэтому
   настройки не меняются, но `CopyFrom` возвращает `true`. Контроллер `FileNameParam` поэтому копирует в режиме
   `CM_STRICT` (раздел 6.8). Контроллеры `EnableableParam` и `SelectionParam` вызывают `SetEnabled` и
-  `SetSelectedOptionIndex` и не смотрят на их результат: отказ схемы для них заметен только в логе.
-  Для `enum` варианты проверяются раньше, по списку вариантов адаптера.
+  `SetSelectedOptionIndex` и передают их отказ дальше (например, если настройки недоступны или вариант
+  выключен). Неизменённое значение они не применяют: так полный экспорт импортируется и в модели, состояние
+  которых изменить нельзя.
 - **Уровни трассировки.** В редакторе сервиса Агентино уровни от 0 до 4, а в схеме Puma — до 2. Уровень без
   варианта агент заменяет ближайшим меньшим (раздел 10).
 - **Группа Log в GraphQL сервера.** Для `ITracingConfiguration` нет контроллера представления, поэтому раздела Log
