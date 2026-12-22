@@ -29,11 +29,6 @@
 
 
 /**
-	\file imtnotifygql.h
-	\brief Main header file for the imtnotifygql module - GraphQL API of the notification center
-*/
-
-/**
 	\namespace imtnotifygql
 	\brief GraphQL API and WebSocket push of the notification center
 

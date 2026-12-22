@@ -12,69 +12,6 @@ namespace imtauth
 {
 
 
-// protected methods
-
-QString CUserGroupChangeGeneratorComp::GetRoleName(const QByteArray& roleId) const
-{
-	if (!IsUuid(roleId)){
-		return roleId;
-	}
-
-	if (m_roleCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_roleCollectionCompPtr->GetObjectData(roleId, dataPtr)){
-			const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr());
-			if (roleInfoPtr != nullptr){
-				return roleInfoPtr->GetRoleName();
-			}
-		}
-	}
-
-	// Falling back to the raw ID keeps a deleted role traceable in the history.
-	return roleId;
-}
-
-
-QString CUserGroupChangeGeneratorComp::GetUserName(const QByteArray& userId) const
-{
-	if (!IsUuid(userId)){
-		return userId;
-	}
-
-	if (m_userCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
-			const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
-			if (userInfoPtr != nullptr){
-				return userInfoPtr->GetName();
-			}
-		}
-	}
-
-	return userId;
-}
-
-
-QString CUserGroupChangeGeneratorComp::GetGroupName(const QByteArray& groupId) const
-{
-	if (!IsUuid(groupId)){
-		return groupId;
-	}
-
-	if (m_objectCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(groupId, dataPtr)){
-			const imtauth::IUserGroupInfo* groupInfoPtr = dynamic_cast<const imtauth::IUserGroupInfo*>(dataPtr.GetPtr());
-			if (groupInfoPtr != nullptr){
-				return groupInfoPtr->GetName();
-			}
-		}
-	}
-
-	return groupId;
-}
-
-
 // reimplemented (imtbase::CDocumentChangeGeneratorCompBase)
 
 bool CUserGroupChangeGeneratorComp::CompareDocuments(
@@ -186,27 +123,27 @@ QString CUserGroupChangeGeneratorComp::CreateCustomOperationDescription(
 	const QByteArray newValue = operationDescription.GetNewValue();
 
 	if (typeId == "AddParentGroup"){
-		return Translate(QT_TR_NOOP("Added parent group '%1'"), languageId, translationContext).arg(GetGroupName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added parent group '%1'"), languageId, translationContext).arg(FindObjectName(m_objectCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveParentGroup"){
-		return Translate(QT_TR_NOOP("Removed parent group '%1'"), languageId, translationContext).arg(GetGroupName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed parent group '%1'"), languageId, translationContext).arg(FindObjectName(m_objectCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddUser"){
-		return Translate(QT_TR_NOOP("Added user '%1'"), languageId, translationContext).arg(GetUserName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added user '%1'"), languageId, translationContext).arg(FindObjectName(m_userCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveUser"){
-		return Translate(QT_TR_NOOP("Removed user '%1'"), languageId, translationContext).arg(GetUserName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed user '%1'"), languageId, translationContext).arg(FindObjectName(m_userCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddRole"){
-		return Translate(QT_TR_NOOP("Added role '%1'"), languageId, translationContext).arg(GetRoleName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added role '%1'"), languageId, translationContext).arg(FindObjectName(m_roleCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveRole"){
-		return Translate(QT_TR_NOOP("Removed role '%1'"), languageId, translationContext).arg(GetRoleName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed role '%1'"), languageId, translationContext).arg(FindObjectName(m_roleCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddProduct"){

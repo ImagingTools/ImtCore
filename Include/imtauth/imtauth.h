@@ -568,30 +568,6 @@ inline QByteArrayList CollectHeldPermissions(
 }
 
 
-
-/**
-	Tell whether the two organizations are linked by an active connection.
-*/
-inline bool AreTenantsConnected(const ITenantConnectionRequestManager& connectionManager, const QByteArray& tenantId, const QByteArray& otherTenantId)
-{
-	if (tenantId.isEmpty() || otherTenantId.isEmpty()){
-		return false;
-	}
-
-	for (const QByteArray& connectionId : connectionManager.GetConnectionIds(tenantId)){
-		ITenantConnectionInfoUniquePtr connectionPtr = connectionManager.GetConnection(connectionId);
-		if (		connectionPtr.IsValid() &&
-					connectionPtr->GetStatus() == ITenantConnectionInfo::CS_ACTIVE &&
-					((connectionPtr->GetTenantAId() == tenantId && connectionPtr->GetTenantBId() == otherTenantId) ||
-					(connectionPtr->GetTenantAId() == otherTenantId && connectionPtr->GetTenantBId() == tenantId))){
-			return true;
-		}
-	}
-
-	return false;
-}
-
-
 /**
 	Tell whether the user may choose the permission scope of a stored organization: its creator, the superuser and,
 	in a sub-organization, whose scope the parent bounds, its owner.

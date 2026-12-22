@@ -9,15 +9,11 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
-#include <imtauthdb/AuthSql.h>
 #include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
 {
-
-
-using namespace authsql;
 
 
 namespace
@@ -42,8 +38,8 @@ imtauth::UserContractProposal ReadProposal(const QSqlRecord& record)
 	retVal.status = imtauth::UserContractProposal::Status(record.value(QStringLiteral("Status")).toInt());
 	retVal.contractId = imtdb::VariantToByteArray(record.value(QStringLiteral("ContractId")));
 	retVal.reason = record.value(QStringLiteral("Reason")).toString();
-	retVal.createdAt = ReadTime(record.value(QStringLiteral("CreatedAt")));
-	retVal.respondedAt = ReadTime(record.value(QStringLiteral("RespondedAt")));
+	retVal.createdAt = imtdb::ReadUtcTime(record.value(QStringLiteral("CreatedAt")));
+	retVal.respondedAt = imtdb::ReadUtcTime(record.value(QStringLiteral("RespondedAt")));
 	retVal.respondedByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("RespondedByUserId")));
 
 	return retVal;
@@ -87,19 +83,19 @@ bool CUserContractProposalsComp::AddProposal(imtauth::UserContractProposal& prop
 
 	// The values are joined, not put by arg(): a second arg() would read a "%1" of a text as a place for a value
 	const QStringList values = {
-		Literal(proposal.proposalId),
-		Literal(proposal.productId),
-		Literal(proposal.tenantId),
-		Literal(proposal.userId),
+		imtdb::SqlLiteral(proposal.proposalId),
+		imtdb::SqlLiteral(proposal.productId),
+		imtdb::SqlLiteral(proposal.tenantId),
+		imtdb::SqlLiteral(proposal.userId),
 		imtdb::SqlLiteral(proposal.name.trimmed()),
 		imtdb::SqlLiteral(proposal.terms),
 		imtdb::SqlLiteral(proposal.message),
 		QStringLiteral("0"),
-		TimeLiteral(proposal.createdAt)};
+		imtdb::SqlTimeLiteral(proposal.createdAt)};
 
 	return Exec(QStringLiteral(
 				R"(INSERT INTO %1 ("Id", "ProductId", "TenantId", "UserId", "Name", "Terms", "Message", "Status", "CreatedAt") VALUES ()")
-				.arg(Table(*m_proposalsTableNameAttrPtr)) + values.join(QStringLiteral(", ")) + QStringLiteral(")"));
+				.arg(imtdb::QuoteIdentifier(*m_proposalsTableNameAttrPtr)) + values.join(QStringLiteral(", ")) + QStringLiteral(")"));
 }
 
 
@@ -117,7 +113,7 @@ bool CUserContractProposalsComp::GetProposal(const QByteArray& proposalId, imtau
 
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
-				(CreateSelect(true) + QStringLiteral(R"( WHERE p."Id" = %1)").arg(Literal(proposalId))).toUtf8(),
+				(CreateSelect(true) + QStringLiteral(R"( WHERE p."Id" = %1)").arg(imtdb::SqlLiteral(proposalId))).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -151,16 +147,16 @@ bool CUserContractProposalsComp::CloseProposal(
 	// The pending one only: of two answers given at once one closes it
 	const QStringList assignments = {
 		QStringLiteral(R"("Status" = %1)").arg(int(status)),
-		QStringLiteral(R"("ContractId" = )") + (contractId.isEmpty() ? QStringLiteral("NULL") : Literal(contractId)),
+		QStringLiteral(R"("ContractId" = )") + (contractId.isEmpty() ? QStringLiteral("NULL") : imtdb::SqlLiteral(contractId)),
 		QStringLiteral(R"("Reason" = )") + (reason.isEmpty() ? QStringLiteral("NULL") : imtdb::SqlLiteral(reason)),
-		QStringLiteral(R"("RespondedAt" = )") + TimeLiteral(QDateTime::currentDateTimeUtc()),
-		QStringLiteral(R"("RespondedByUserId" = )") + Literal(respondedByUserId)};
+		QStringLiteral(R"("RespondedAt" = )") + imtdb::SqlTimeLiteral(QDateTime::currentDateTimeUtc()),
+		QStringLiteral(R"("RespondedByUserId" = )") + imtdb::SqlLiteral(respondedByUserId)};
 
 	int closedCount = 0;
 	if (!Exec(
-				QStringLiteral("UPDATE %1 SET ").arg(Table(*m_proposalsTableNameAttrPtr))
+				QStringLiteral("UPDATE %1 SET ").arg(imtdb::QuoteIdentifier(*m_proposalsTableNameAttrPtr))
 							+ assignments.join(QStringLiteral(", "))
-							+ QStringLiteral(R"( WHERE "Id" = )") + Literal(proposalId) + QStringLiteral(R"( AND "Status" = 0)"),
+							+ QStringLiteral(R"( WHERE "Id" = )") + imtdb::SqlLiteral(proposalId) + QStringLiteral(R"( AND "Status" = 0)"),
 				&closedCount)){
 		return false;
 	}
@@ -181,7 +177,7 @@ bool CUserContractProposalsComp::CountPendingProposals(const QByteArray& userId,
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT COUNT(*) FROM %1 WHERE "UserId" = %2 AND "Status" = 0)")
-							.arg(Table(*m_proposalsTableNameAttrPtr), Literal(userId)).toUtf8(),
+							.arg(imtdb::QuoteIdentifier(*m_proposalsTableNameAttrPtr), imtdb::SqlLiteral(userId)).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError || !query.next()){
@@ -205,10 +201,10 @@ bool CUserContractProposalsComp::ListProposals(const imtauth::UserContractPropos
 
 	const bool isOfTenant = !request.tenantId.isEmpty();
 	QStringList conditions = {isOfTenant
-				? QStringLiteral(R"(p."TenantId" = %1)").arg(Literal(request.tenantId))
-				: QStringLiteral(R"(p."UserId" = %1)").arg(Literal(request.userId))};
+				? QStringLiteral(R"(p."TenantId" = %1)").arg(imtdb::SqlLiteral(request.tenantId))
+				: QStringLiteral(R"(p."UserId" = %1)").arg(imtdb::SqlLiteral(request.userId))};
 	if (!request.productId.isEmpty()){
-		conditions.append(QStringLiteral(R"(p."ProductId" = %1)").arg(Literal(request.productId)));
+		conditions.append(QStringLiteral(R"(p."ProductId" = %1)").arg(imtdb::SqlLiteral(request.productId)));
 	}
 
 	if (request.isPendingOnly){
@@ -246,7 +242,7 @@ bool CUserContractProposalsComp::ListProposals(const imtauth::UserContractPropos
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				(QStringLiteral("SELECT * FROM (") + base + QStringLiteral(") q") + search
 							+ QStringLiteral(R"( ORDER BY CASE WHEN q."Status" = 0 THEN 0 ELSE 1 END, q."CreatedAt" DESC, q."Id")")
-							+ Portion(request.offset, request.count, IsPostgres())).toUtf8(),
+							+ imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres())).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -321,11 +317,11 @@ QString CUserContractProposalsComp::CreateSelect(bool withTerms) const
 				R"(LEFT JOIN %5 t ON t."Id" = %6)")
 				.arg(
 							withTerms ? QStringLiteral(R"(p."Terms" AS "Terms", )") : QString(),
-							Table(*m_proposalsTableNameAttrPtr),
-							Table(*m_usersTableNameAttrPtr),
-							AsUuid(QStringLiteral(R"(p."UserId")"), isPostgres),
-							Table(*m_tenantsTableNameAttrPtr),
-							AsUuid(QStringLiteral(R"(p."TenantId")"), isPostgres));
+							imtdb::QuoteIdentifier(*m_proposalsTableNameAttrPtr),
+							imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr),
+							imtdb::TextAsUuid(QStringLiteral(R"(p."UserId")"), isPostgres),
+							imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr),
+							imtdb::TextAsUuid(QStringLiteral(R"(p."TenantId")"), isPostgres));
 }
 
 

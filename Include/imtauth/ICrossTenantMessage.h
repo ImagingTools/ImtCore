@@ -170,11 +170,6 @@ public:
 	virtual CrossTenantMessages GetOutgoingMessages(const QByteArray& sourceTenantId) const = 0;
 
 	/**
-		Get all messages exchanged under a contract.
-	*/
-	virtual CrossTenantMessages GetMessagesByContract(const QByteArray& contractId) const = 0;
-
-	/**
 		Update the lifecycle status of a message.
 		\param messageId The message to update.
 		\param status The new status.
@@ -185,12 +180,6 @@ public:
 				const QByteArray& messageId,
 				CrossTenantMessageStatus status,
 				const QString& errorMessage = QString()) = 0;
-
-	/**
-		Link a message to the local object created by the target tenant's handler.
-		\return true if updated successfully.
-	*/
-	virtual bool SetTargetObjectId(const QByteArray& messageId, const QByteArray& targetObjectId) = 0;
 };
 
 

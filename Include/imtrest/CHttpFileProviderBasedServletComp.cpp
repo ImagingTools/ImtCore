@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QHash>
 #include <QtCore/QTextStream>
 #include <QtCore/QCryptographicHash>
 
@@ -21,65 +22,61 @@ namespace imtrest
 
 QByteArray CHttpFileProviderBasedServletComp::GetMimeType(QByteArray fileSuffix) const
 {
-	QByteArray retval = "application/octet-stream";
-	if (fileSuffix.startsWith('.')){
-		fileSuffix = fileSuffix.remove(0,1);
-	}
+	static const QHash<QByteArray, QByteArray> s_mimeTypes = [](){
+		const QList<std::pair<QByteArray, QByteArrayList>> mimeTypes = {
+			{"text/html",					{"html", "htm", "appcache", "chm", "shtml", "dhtml", "edge", "hhc", "hhk", "hta", "htc", "htx", "mht", "mhtml", "oth", "rhtml", "shtm", "vbhtml"}},
+			{"application/json",			{"json"}},
+			{"application/pdf",				{"pdf", "lpdf", "pdc", "pdp", "spdf"}},
+			{"application/xhtml+xml",		{"xht", "xhtm"}},
+			{"application/xml-dtd",			{"dtd"}},
+			{"audio/mp4",					{"f4v", "mp4"}},
+			{"audio/aac",					{"aac"}},
+			{"audio/mpeg",					{"m4a", "m4b", "mp2", "mpa", "mpga"}},
+			{"audio/vorbis",				{"oga", "ogg"}},
+			{"audio/ogg",					{"oggstr", "flac"}},
+			{"audio/x-ms-wma",				{"wma"}},
+			{"audio/vnd.wave",				{"bfwav", "bwf", "bwg", "wav", "wave"}},
+			{"image/gif",					{"agif", "gfb", "gfw", "gif", "gifv"}},
+			{"image/jpeg",					{"j", "j2c", "j2k", "jfif", "jif", "jiff", "jng", "jp2", "jpc", "jpe", "jpeg", "jpf", "jpg", "jpg-large", "jpg2", "jps", "jpx", "jtf", "jxr", "ljp"}},
+			{"image/png",					{"apng", "png", "pns"}},
+			{"image/svg+xml",				{"svg", "svgz"}},
+			{"image/tiff",					{"kdk", "tif", "tiff", "tsr"}},
+			{"image/vnd.microsoft.icon",	{"ico", "icon"}},
+			{"image/vnd.wap.wbmp",			{"wbmp"}},
+			{"image/webp",					{"webp"}},
+			{"text/css",					{"css"}},
+			{"text/csv",					{"csv"}},
+			{"text/javascript",				{"jgz", "js", "jsf", "jss", "rjs"}},
+			{"text/plain",					{"txt", "utxt"}},
+			{"text/php",					{"php"}},
+			{"text/xml",					{"xml"}},
+			{"text/markdown",				{"markdown", "md"}},
+			{"video/mpeg",					{"ffm", "m21", "m2v", "mp21", "mpeg", "mpg", "mpv"}},
+			{"video/ogg",					{"ogm", "ogx"}},
+			{"video/quicktime",				{"hdmov", "mov", "qt", "qtm", "rts"}},
+			{"video/webm",					{"webm"}},
+			{"video/x-ms-wmv",				{"wmv"}},
+			{"video/x-flv",					{"f4f", "flv"}},
+			{"video/x-msvideo",				{"avi"}},
+			{"video/3gpp",					{"3gp", "3gp2", "3p2", "k3g"}},
+			{"video/3gpp2",					{"3g2", "3gpp2"}}
+		};
 
-	auto setMimeTypeByExtention = [&retval, &fileSuffix](const QByteArray& mimeType, const std::initializer_list<QByteArray>& fileExtentions){
-		bool mimeTypeSetByExtentionResult = false;
-		for (const QString& ext: fileExtentions){
-			if (fileSuffix == ext){
-				retval = mimeType;
-				mimeTypeSetByExtentionResult = true;
-				break;
+		QHash<QByteArray, QByteArray> retVal;
+		for (const auto& [mimeType, suffixes] : mimeTypes){
+			for (const QByteArray& suffix : suffixes){
+				retVal.insert(suffix, mimeType);
 			}
 		}
-		return mimeTypeSetByExtentionResult;
-	};
 
-	if (setMimeTypeByExtention("text/html",						{"html", "htm"}));
-	else if (setMimeTypeByExtention("application/json",			{"json"}));
-	else if (setMimeTypeByExtention("application/pdf",			{"pdf", "lpdf", "pdc", "pdp", "spdf"}));
-	else if (setMimeTypeByExtention("application/xhtml+xml",	{"xht", "xhtm", "xhtm"}));
-	else if (setMimeTypeByExtention("application/xml-dtd",		{"dtd"}));
-	else if (setMimeTypeByExtention("audio/mp4",				{"f4v", "mp4"}));
-	else if (setMimeTypeByExtention("audio/aac",				{"aac"}));
-	else if (setMimeTypeByExtention("audio/mpeg",				{"m4a", "m4b", "mp2", "mp4", "mpa", "mpga"}));
-	else if (setMimeTypeByExtention("audio/vorbis",				{"oga", "ogg"}));
-	else if (setMimeTypeByExtention("audio/ogg",				{"oga", "ogg", "oggstr", "flac"}));
-	else if (setMimeTypeByExtention("audio/x-ms-wma",			{"wma"}));
-	else if (setMimeTypeByExtention("audio/vnd.wave",			{"bfwav", "bwf", "bwg", "wav", "wave"}));
-	else if (setMimeTypeByExtention("image/gif",				{"agif", "gfb", "gfw", "gif", "gifv"}));
-	else if (setMimeTypeByExtention("image/jpeg",				{"j", "j2c", "j2k", "jfif", "jif", "jiff", "jng", "jp2", "jpc", "jpe", "jpeg", "jpf", "jpg", "jpg-large", "jpg2", "jps", "jpx", "jtf", "jxr", "ljp"}));
-	else if (setMimeTypeByExtention("image/png",				{"apng", "png", "pns"}));
-	else if (setMimeTypeByExtention("image/svg+xml",			{"svg", "svgz"}));
-	else if (setMimeTypeByExtention("image/tiff",				{"kdk", "tif", "tiff", "tsr"}));
-	else if (setMimeTypeByExtention("image/vnd.microsoft.icon",	{"ico", "icon"}));
-	else if (setMimeTypeByExtention("image/vnd.wap.wbmp",		{"wbmp"}));
-	else if (setMimeTypeByExtention("image/webp",				{"webp"}));
-	else if (setMimeTypeByExtention("text/css",					{"css"}));
-	else if (setMimeTypeByExtention("text/csv",					{"csv"}));
-	else if (setMimeTypeByExtention("text/html",				{"appcache", "chm", "shtml", "dhtml", "edge", "hhc", "hhk", "hta", "htc", "htm", "html", "htx", "html", "mht", "mhtml", "oth", "rhtml", "shtm", "vbhtml"}));
-	else if (setMimeTypeByExtention("text/javascript",			{"jgz", "js", "jsf", "jss", "rjs"}));
-	else if (setMimeTypeByExtention("text/plain",				{"txt", "utxt"}));
-	else if (setMimeTypeByExtention("text/php",					{"php"}));
-	else if (setMimeTypeByExtention("text/xml",					{"xml"}));
-	else if (setMimeTypeByExtention("text/markdown",			{"markdown", "md"}));
-	else if (setMimeTypeByExtention("video/mpeg",				{"ffm", "m21", "m2v", "mp21", "mpeg", "mpg", "mpv"}));
-	else if (setMimeTypeByExtention("video/mp4",				{"mp4"}));
-	else if (setMimeTypeByExtention("video/ogg",				{"ogm", "ogm", "ogx"}));
-	else if (setMimeTypeByExtention("video/quicktime",			{"hdmov", "mov", "qt", "qtm", "rts"}));
-	else if (setMimeTypeByExtention("video/webm",				{"webm"}));
-	else if (setMimeTypeByExtention("video/x-ms-wmv",			{"wmv"}));
-	else if (setMimeTypeByExtention("video/x-flv",				{"f4f", "flv"}));
-	else if (setMimeTypeByExtention("video/x-msvideo",			{"avi"}));
-	else if (setMimeTypeByExtention("video/3gpp",				{"3gp", "3gp2", "3p2", "k3g"}));
-	else if (setMimeTypeByExtention("video/3gpp2",				{"3g2", "3gpp2"}))
+		return retVal;
+	}();
 
-	retval.append("; charset=UTF-8");
+	if (fileSuffix.startsWith('.')){
+		fileSuffix.remove(0, 1);
+	}
 
-	return retval;
+	return s_mimeTypes.value(fileSuffix, QByteArrayLiteral("application/octet-stream"));
 }
 
 
