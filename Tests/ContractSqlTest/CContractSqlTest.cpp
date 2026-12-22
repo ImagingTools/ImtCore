@@ -1679,6 +1679,12 @@ void CContractSqlTest::testOrganizationMembers_SearchesTheNameAsText()
 	QCOMPARE(Members(provider, MemberRequest(1, QStringLiteral("_"))), QStringList({QStringLiteral("Anna_100% []"), QStringLiteral("1")}));
 	QCOMPARE(Members(provider, MemberRequest(1, QStringLiteral("'"))), QStringList({QStringLiteral("0")}));
 
+	// A text like a place marker of the statement is a text
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "Users" SET "Name" = 'Boris %5' WHERE "Name" = 'Boris')")));
+	for (const QString& text : {QStringLiteral("%5"), QStringLiteral("s %5")}){
+		QCOMPARE(Members(provider, MemberRequest(1, text)), QStringList({QStringLiteral("Boris %5 [ViewData]"), QStringLiteral("1")}));
+	}
+
 	// An older version of a user is not its name
 	QCOMPARE(Members(provider, MemberRequest(1, QStringLiteral("Old"))), QStringList({QStringLiteral("0")}));
 
@@ -3345,6 +3351,11 @@ void CContractSqlTest::testUserConnections_ConnectionsOfBothSides()
 	QCOMPARE(Connections(connections, TenantId(1), QByteArray(), QString(), 1, 1), QStringList({QStringLiteral("Fedor:creation"), QStringLiteral("3")}));
 	QCOMPARE(Connections(connections, TenantId(1), QByteArray(), QStringLiteral("KI")), QStringList({QStringLiteral("Kira:creation"), QStringLiteral("1")}));
 	QCOMPARE(Connections(connections, TenantId(1), QByteArray(), QStringLiteral("_")), QStringList({QStringLiteral("0")}));
+
+	// A text like a place marker of the statement is a text
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "Users" SET "Name" = 'Kira %5' WHERE "Name" = 'Kira')")));
+	QCOMPARE(Connections(connections, TenantId(1), QByteArray(), QStringLiteral("%5")), QStringList({QStringLiteral("Kira %5:creation"), QStringLiteral("1")}));
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "Users" SET "Name" = 'Kira' WHERE "Name" = 'Kira %5')")));
 	QCOMPARE(Connections(connections, TenantId(1), QByteArray(), QString(), 0, 0), QStringList({QStringLiteral("3")}));
 	QCOMPARE(Connections(connections, QByteArray(), UserId(7)), QStringList({
 				QStringLiteral("Alpha:invitation"),

@@ -150,16 +150,17 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 		"INSERT INTO \"%1\" (\"Id\", \"Name\", \"Description\", \"OwnerId\", \"CreatorId\", \"IsActive\", \"CreatedAt\", \"UpdatedAt\", "
 		"\"ParentTenantId\") "
 		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10');")
-		.arg(*m_tableNameAttrPtr)
-		.arg(id)
-		.arg(name)
-		.arg(description)
-		.arg(ownerId)
-		.arg(creatorId)
-		.arg(isActive ? "true" : "false")
-		.arg(now)
-		.arg(now)
-		.arg(parentTenantId).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					id,
+					name,
+					description,
+					ownerId,
+					creatorId,
+					isActive ? "true" : "false",
+					now,
+					now,
+					parentTenantId).toUtf8();
 
 	// Append permissions insert if tenant has permissions
 	if (tenantPtr != nullptr){
@@ -198,15 +199,16 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 		"\"UpdatedAt\"='%7', "
 		"\"ParentTenantId\"='%8' "
 		"WHERE \"Id\"='%9';")
-		.arg(*m_tableNameAttrPtr)
-		.arg(imtdb::SqlEncode(tenantPtr->GetTenantName()))
-		.arg(imtdb::SqlEncode(tenantPtr->GetTenantDescription()))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetOwnerId())))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetCreatorId())))
-		.arg(tenantPtr->IsActive() ? "true" : "false")
-		.arg(now)
-		.arg(imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetParentTenantId())))
-		.arg(escapedId).toUtf8()
+		.arg(
+					*m_tableNameAttrPtr,
+					imtdb::SqlEncode(tenantPtr->GetTenantName()),
+					imtdb::SqlEncode(tenantPtr->GetTenantDescription()),
+					imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetOwnerId())),
+					imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetCreatorId())),
+					tenantPtr->IsActive() ? "true" : "false",
+					now,
+					imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetParentTenantId())),
+					escapedId).toUtf8()
 		+ CreatePermissionsDeleteQuery(objectId)
 		+ CreatePermissionsInsertQuery(objectId, tenantPtr->GetTenantPermissions());
 }

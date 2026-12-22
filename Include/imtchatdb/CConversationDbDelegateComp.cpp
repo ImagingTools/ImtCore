@@ -92,11 +92,12 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CConversationDbDelegateComp::Crea
 		"INSERT INTO \"Conversations\" "
 		"(\"Id\", \"Name\", \"ConversationType\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES('%1', '%2', %3, '%4', '%5');")
-		.arg(imtdb::EscapeSql(QString::fromUtf8(convId)))
-		.arg(imtdb::SqlEncode(name))
-		.arg(conversationType)
-		.arg(nowUtc)
-		.arg(nowUtc)
+		.arg(
+					imtdb::EscapeSql(QString::fromUtf8(convId)),
+					imtdb::SqlEncode(name),
+					QString::number(int(conversationType)),
+					nowUtc,
+					nowUtc)
 		.toUtf8();
 
 	return retVal;
@@ -121,10 +122,11 @@ QByteArray CConversationDbDelegateComp::CreateUpdateObjectQuery(
 		"\"ConversationType\"=%2, "
 		"\"UpdatedAt\"='%3' "
 		"WHERE \"Id\"='%4';")
-		.arg(imtdb::SqlEncode(convPtr->GetName()))
-		.arg(convPtr->GetConversationType())
-		.arg(imtdb::UtcNow())
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
+		.arg(
+					imtdb::SqlEncode(convPtr->GetName()),
+					QString::number(int(convPtr->GetConversationType())),
+					imtdb::UtcNow(),
+					imtdb::EscapeSql(QString::fromUtf8(objectId)))
 		.toUtf8();
 }
 
@@ -140,9 +142,10 @@ QByteArray CConversationDbDelegateComp::CreateRenameObjectQuery(
 	}
 
 	return QStringLiteral(R"(UPDATE "Conversations" SET "Name"='%1', "UpdatedAt"='%2' WHERE "Id"='%3';)")
-		.arg(imtdb::SqlEncode(newObjectName))
-		.arg(imtdb::UtcNow())
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
+		.arg(
+					imtdb::SqlEncode(newObjectName),
+					imtdb::UtcNow(),
+					imtdb::EscapeSql(QString::fromUtf8(objectId)))
 		.toUtf8();
 }
 
