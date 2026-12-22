@@ -10,6 +10,7 @@
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/ITenantInvitationManager.h>
 #include <imtauth/IDelegatedAccess.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/IOrganizationMemberProvider.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtbase/IObjectCollection.h>
@@ -35,6 +36,7 @@ public:
 		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations: read access to the members", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_organizationsProviderCompPtr, "OrganizationsProvider", "Provider of organization-only permission features", false, "OrganizationsPermissionsProvider");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager", false, "TranslationManager");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log the changes of the members and the invitations are written to", false, "AuditLog");
 		I_ASSIGN(m_memberProviderCompPtr, "MemberProvider", "Members of an organization searched and cut into portions in the database; without it they are collected from every membership and invitation", false, "OrganizationMemberProvider");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users, for the names of the members collected without the member provider", false, "UserCollection");
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Bindings of the organization that created a user, for the external users collected without the member provider", false, "TenantEntityBindingManager");
@@ -140,6 +142,7 @@ private:
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtlic::IFeatureInfoProvider, m_organizationsProviderCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 	I_REF(imtauth::IOrganizationMemberProvider, m_memberProviderCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);

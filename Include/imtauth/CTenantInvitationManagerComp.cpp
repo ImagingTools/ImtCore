@@ -324,7 +324,11 @@ bool CTenantInvitationManagerComp::RevokeInvitation(const QByteArray& invitation
 }
 
 
-bool CTenantInvitationManagerComp::RevokeInvitationsSentBy(const QByteArray& tenantId, const QByteArray& invitedByUserId, const QByteArray& revokedByUserId)
+bool CTenantInvitationManagerComp::RevokeInvitationsSentBy(
+			const QByteArray& tenantId,
+			const QByteArray& invitedByUserId,
+			const QByteArray& revokedByUserId,
+			QByteArrayList* revokedUserIdsPtr)
 {
 	if (!m_invitationCollectionCompPtr.IsValid()){
 		return false;
@@ -344,8 +348,13 @@ bool CTenantInvitationManagerComp::RevokeInvitationsSentBy(const QByteArray& ten
 		}
 
 		if (invitationPtr->GetTenantId() == tenantId && invitationPtr->GetInvitedByUserId() == invitedByUserId
-					&& GetEffectiveStatus(*invitationPtr) == ITenantInvitation::TIS_PENDING && !RevokeInvitation(invitationId, revokedByUserId)){
-			isRevoked = false;
+					&& GetEffectiveStatus(*invitationPtr) == ITenantInvitation::TIS_PENDING){
+			if (!RevokeInvitation(invitationId, revokedByUserId)){
+				isRevoked = false;
+			}
+			else if (revokedUserIdsPtr != nullptr){
+				revokedUserIdsPtr->append(invitationPtr->GetUserId());
+			}
 		}
 	}
 

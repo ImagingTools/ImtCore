@@ -2,6 +2,8 @@
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtauthgql/AuditLogAccess.h>
+#include <imtauthgql/ReadObjectsById.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
@@ -13,6 +15,7 @@
 #include <QtCore/QMap>
 
 // ImtCore includes
+#include <imtauth/AuditLog.h>
 #include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantMembership.h>
@@ -534,6 +537,8 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		}
 	}
 
+	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
+
 	// The members to sync are read before anything changes
 	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
 	QSet<QByteArray> currentUserIds;
@@ -564,7 +569,18 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		const imtgql::IGqlContext* removalContextPtr = gqlRequest.GetRequestContext();
 		const QByteArray revokedByUserId = removalContextPtr != nullptr ? removalContextPtr->GetUserId() : QByteArray();
 		for (const QByteArray& uid : currentUserIds){
-			if (!keptUserIds.contains(uid) && m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, uid, revokedByUserId)){
+			if (keptUserIds.contains(uid) || !m_invitationManagerCompPtr.IsValid()){
+				continue;
+			}
+
+			// The invitations revoked are written also if another one fails: they stay revoked
+			QByteArrayList revokedUserIds;
+			const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, uid, revokedByUserId, &revokedUserIds);
+			for (const QByteArray& revokedUserId : revokedUserIds){
+				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
+			}
+
+			if (!areInvitationsRevoked){
 				response.errorMessage = QStringLiteral("The invitations a removed member sent could not be revoked. Try again.");
 				response.success = false;
 				return response;
@@ -573,25 +589,50 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 	}
 
 	// The scope goes first: a refused scope leaves the organization untouched
-	bool success = !hasPermissions || m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
+	const bool isScopeChanged = hasPermissions && m_tenantManagerCompPtr->SetTenantPermissions(tenantId, newPermissions);
+	bool success = !hasPermissions || isScopeChanged;
 	if (success){
 		success = m_tenantManagerCompPtr->UpdateTenant(tenantId, name, description, ownerId, updateOwner);
+	}
+
+	// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log. Only a real
+	// change is written, as a message is never deleted: a request that only syncs the members changes no organization.
+	const QByteArrayList currentPermissions = currentTenantPtr->GetTenantPermissions();
+	const bool isScopeDifferent = hasPermissions
+				&& (QSet<QByteArray>(newPermissions.begin(), newPermissions.end()) != QSet<QByteArray>(currentPermissions.begin(), currentPermissions.end()));
+	const bool arePropertiesDifferent = (name != currentTenantPtr->GetTenantName()) || (description != currentTenantPtr->GetTenantDescription());
+	if (success && (arePropertiesDifferent || isScopeDifferent)){
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, name);
+	}
+	else if (!success && isScopeChanged && isScopeDifferent){
+		// Only the scope was changed: the name is the stored one
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_organizationChanged, tenantId, currentTenantPtr->GetTenantName());
+	}
+
+	if (success && updateOwner && ownerId != currentTenantPtr->GetOwnerId()){
+		WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_ownershipTransferred, ownerId);
 	}
 
 	// Sync members with TenantMemberships
 	if (success && syncsMembers){
 		for (const QByteArray& uid : currentUserIds){
-			if (!keptUserIds.contains(uid) && !m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId[uid])){
+			if (keptUserIds.contains(uid)){
+				continue;
+			}
+
+			if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId[uid])){
 				response.errorMessage = QStringLiteral("A member could not be removed. Try again.");
 				response.success = false;
 				return response;
 			}
+
+			WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, uid);
 		}
 
 		// Add memberships for new users
 		for (const QByteArray& uid : newUserIds){
-			if (!currentUserIds.contains(uid)){
-				m_membershipManagerCompPtr->AddMembership(uid, tenantId);
+			if (!currentUserIds.contains(uid) && !m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
+				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, uid);
 			}
 		}
 	}
@@ -650,11 +691,16 @@ sdl::V1_0::imtauth::CSetTenantActivePayload CTenantManagerControllerComp::OnSetT
 		return response;
 	}
 
+	const auto previousTenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
+	const bool changed = previousTenantPtr.IsValid() && previousTenantPtr->IsActive() != isActive;
 	bool success = m_tenantManagerCompPtr->SetTenantActive(tenantId, isActive);
 
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to set tenant active state");
+	}
+	else if (changed){
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, isActive ? imtauth::ApplicationAuditEvents::s_organizationActivated : imtauth::ApplicationAuditEvents::s_organizationDeactivated, tenantId);
 	}
 
 	return response;
@@ -787,6 +833,7 @@ sdl::V1_0::imtauth::CRegenerateConnectionCodePayload CTenantManagerControllerCom
 		response.errorMessage = QStringLiteral("Failed to regenerate connection code");
 	} else {
 		response.connectionCode = newCode;
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionCodeRenewed, tenantId);
 	}
 	
 	return response;
@@ -840,6 +887,10 @@ sdl::V1_0::imtauth::CSetAllowConnectionsByCodePayload CTenantManagerControllerCo
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to update allow connections setting");
+	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionsByCodeChanged, tenantId,
+					allow ? QStringLiteral("Connections by the code allowed") : QStringLiteral("Connections by the code forbidden"));
 	}
 	
 	return response;
@@ -999,6 +1050,7 @@ sdl::V1_0::imtauth::CCreateConnectionRequestPayload CTenantManagerControllerComp
 		response.errorMessage = refusalReason.isEmpty() ? QStringLiteral("Failed to create connection request") : refusalReason;
 	} else {
 		response.requestId = requestId;
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, sourceTenantId, imtauth::ApplicationAuditEvents::s_connectionRequested, targetTenantId.isEmpty() ? requestId : targetTenantId);
 	}
 	
 	return response;
@@ -1053,6 +1105,7 @@ sdl::V1_0::imtauth::CApproveConnectionRequestPayload CTenantManagerControllerCom
 		response.errorMessage = QStringLiteral("Failed to approve connection request");
 	} else {
 		response.connectionId = connectionId;
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionApproved, connectionId);
 	}
 	
 	return response;
@@ -1107,6 +1160,9 @@ sdl::V1_0::imtauth::CRejectConnectionRequestPayload CTenantManagerControllerComp
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to reject connection request");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionRejected, requestId);
+	}
 	
 	return response;
 }
@@ -1159,6 +1215,9 @@ sdl::V1_0::imtauth::CCancelConnectionRequestPayload CTenantManagerControllerComp
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to cancel connection request");
+	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionRequestCancelled, requestId);
 	}
 	
 	return response;
@@ -1415,6 +1474,9 @@ sdl::V1_0::imtauth::CRemoveConnectionPayload CTenantManagerControllerComp::OnRem
 	response.success = success;
 	if (!success){
 		response.errorMessage = QStringLiteral("Failed to remove connection");
+	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_connectionRemoved, connectionId);
 	}
 	
 	return response;
@@ -1919,6 +1981,140 @@ sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload CTenantManagerControllerCom
 		response.errorMessage = QStringLiteral("Failed to update order request status");
 	}
 	
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGetAuditMessages(
+			const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& getAuditMessagesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetAuditMessagesPayload response;
+
+	if (!m_auditLogCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Audit log is not configured");
+		return response;
+	}
+
+	if (!m_tenantManagerCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Tenant manager is not configured");
+		return response;
+	}
+
+	const sdl::V1_0::imtauth::GetAuditMessagesRequestArguments arguments = getAuditMessagesRequest.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CGetAuditMessagesInput input = arguments.input ? *arguments.input : sdl::V1_0::imtauth::CGetAuditMessagesInput();
+
+	imtauth::IAuditLog::Query query;
+	query.tenantId = input.tenantId.value_or(QByteArray());
+	query.logTypeId = input.logType.value_or(QString()).toUtf8();
+	if (query.tenantId.isEmpty() || !imtbase::isValidUuid(query.tenantId)){
+		response.errorMessage = QStringLiteral("Invalid tenant ID format");
+		return response;
+	}
+
+	if (query.logTypeId.isEmpty()){
+		response.errorMessage = QStringLiteral("The type of the log is required");
+		return response;
+	}
+
+	// The security events need their own permission, every other log type the one of the application log
+	const QByteArray requiredPermission = (query.logTypeId == imtauth::AuditLogTypes::s_security)
+				? s_viewOrganizationSecurityAuditPermission
+				: s_viewOrganizationAuditPermission;
+	QString accessError;
+	if (!HasTenantManageAccess(
+				*m_tenantManagerCompPtr.GetPtr(),
+				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
+				gqlRequest,
+				query.tenantId,
+				{requiredPermission},
+				accessError)){
+		response.errorMessage = accessError;
+		return response;
+	}
+
+	const int minCategory = qBound(int(istd::IInformationProvider::IC_NONE), input.minCategory.value_or(0), int(istd::IInformationProvider::IC_CRITICAL));
+	query.minCategory = istd::IInformationProvider::InformationCategory(minCategory);
+	query.text = input.text.value_or(QString());
+
+	static const QMap<QString, imtauth::IAuditLog::Period> s_periods = {
+		{QStringLiteral("Hour"), imtauth::IAuditLog::P_HOUR},
+		{QStringLiteral("Day"), imtauth::IAuditLog::P_DAY},
+		{QStringLiteral("Week"), imtauth::IAuditLog::P_WEEK},
+		{QStringLiteral("Month"), imtauth::IAuditLog::P_MONTH},
+		{QStringLiteral("Year"), imtauth::IAuditLog::P_YEAR}
+	};
+	const QString period = input.period.value_or(QString());
+	if (!period.isEmpty() && !s_periods.contains(period)){
+		response.errorMessage = QStringLiteral("Unknown period '%1'").arg(period);
+		return response;
+	}
+
+	query.period = s_periods.value(period, imtauth::IAuditLog::P_ALL);
+
+	// A page is limited, so a request cannot read the whole log at once
+	const int maxCount = 500;
+	const int offset = qMax(0, input.offset.value_or(0));
+	const int count = (input.count.value_or(0) > 0) ? qMin(*input.count, maxCount) : maxCount;
+
+	imtauth::IAuditLog::AuditMessages messages;
+	int totalCount = 0;
+	if (!m_auditLogCompPtr->GetAuditMessages(query, offset, count, messages, &totalCount)){
+		response.errorMessage = QStringLiteral("The audit log could not be read");
+		return response;
+	}
+
+	response.totalCount = totalCount;
+	response.messages.Emplace();
+
+	// The actors and the subjects given by the object ID of a user are shown by the name; a login is readable as it is
+	QMap<QByteArray, QString> userNames;
+	if (m_userCollectionCompPtr.IsValid()){
+		QSet<QByteArray> ids;
+		for (const auto& messagePtr : std::as_const(messages)){
+			if (messagePtr.IsValid()){
+				for (const QByteArray& id : {messagePtr->GetActorId(), messagePtr->GetSubjectId()}){
+					if (imtbase::isValidUuid(id)){
+						ids.insert(id);
+					}
+				}
+			}
+		}
+
+		const auto users = ReadObjectsById(*m_userCollectionCompPtr, ids.values());
+		for (auto it = users.cbegin(); it != users.cend(); ++it){
+			const auto* userPtr = dynamic_cast<const imtauth::IUserInfo*>(it.value().GetPtr());
+			if (userPtr != nullptr){
+				userNames.insert(it.key(), userPtr->GetName());
+			}
+		}
+	}
+
+	for (const imtauth::IAuditLog::AuditMessagePtr& messagePtr : std::as_const(messages)){
+		if (!messagePtr.IsValid()){
+			continue;
+		}
+
+		sdl::V1_0::imtauth::CAuditMessage data;
+		data.id = QByteArray::number(offset + int(response.messages->size()));
+		data.logType = QString::fromUtf8(messagePtr->GetLogTypeId());
+		data.category = int(messagePtr->GetInformationCategory());
+		data.eventId = QString::fromUtf8(messagePtr->GetEventId());
+		data.text = messagePtr->GetInformationDescription();
+		data.source = messagePtr->GetInformationSource();
+		data.actorId = QString::fromUtf8(messagePtr->GetActorId());
+		data.subjectId = QString::fromUtf8(messagePtr->GetSubjectId());
+		data.productId = QString::fromUtf8(messagePtr->GetProductId());
+		data.isFailure = messagePtr->IsFailure();
+		data.time = messagePtr->GetInformationTimeStamp().toUTC().toString(Qt::ISODateWithMs);
+
+		data.actorName = userNames.value(messagePtr->GetActorId());
+		data.subjectName = userNames.value(messagePtr->GetSubjectId());
+
+		response.messages->push_back(data);
+	}
+
 	return response;
 }
 

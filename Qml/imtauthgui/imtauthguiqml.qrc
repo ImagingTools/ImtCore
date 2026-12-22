@@ -92,6 +92,7 @@
 	<file alias="imtauthgui/TenantOverviewPage.qml">TenantOverviewPage.qml</file>
 	<file alias="imtauthgui/TenantOverviewRow.qml">TenantOverviewRow.qml</file>
 	<file alias="imtauthgui/TenantPartnerCard.qml">TenantPartnerCard.qml</file>
+	<file alias="imtauthgui/TenantAuditLogPage.qml">TenantAuditLogPage.qml</file>
 	<file alias="imtauthgui/ShareDocumentDialog.qml">ShareDocumentDialog.qml</file>
 	<file alias="imtauthgui/TenantDocumentSharesPage.qml">TenantDocumentSharesPage.qml</file>
 	<file alias="imtauthgui/ContractView.qml">ContractView.qml</file>
