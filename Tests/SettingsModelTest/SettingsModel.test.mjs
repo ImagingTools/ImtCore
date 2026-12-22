@@ -357,3 +357,46 @@ test("describe refuses a path of an unknown type or with a default not allowed",
 		assert.match(refused.message, expression);
 	}
 });
+
+test("a parameter missing in the settings file is taken from the legacy settings once", () => {
+	const twoParameters = {"schemaVersion": 1, "parameters": [
+		{"id": "Log", "type": "group", "parameters": [tracingLevel]},
+		{"id": "Backup", "type": "group", "parameters": [backupFolder]}
+	]};
+	const fileText = JSON.stringify({"formatVersion": 1, "values": {"Log": {"TracingLevel": "details"}}});
+	const legacy = `<?xml version="1.0"?><Acf><Parameters><Parameter Id="Log"><Parameters><Parameter Id="TracingLevel" TracingLevel="1"/></Parameters></Parameter>`
+				+ `<Parameter Id="Backup"><Parameters><Parameter Id="BackupFolder" Path="../Backups"/></Parameters></Parameter></Parameters></Acf>`;
+	const args = {"dataLocation": dataLocation, "legacyFolder": legacyFolder};
+
+	// Without the legacy settings: the parameter has its default, the host is told to read them
+	const first = result("load", twoParameters, Object.assign({"fileText": fileText}, args));
+	assert.equal(first.source, "file");
+	assert.deepEqual(first.legacyMissing, ["Backup/BackupFolder"]);
+	assert.deepEqual(first.legacyAdded, []);
+	assert.equal(first.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+
+	// With them: the missing parameter only; the value of the settings file is kept
+	const second = result("load", twoParameters, Object.assign({"fileText": fileText, "legacyText": legacy}, args));
+	assert.equal(second.source, "file");
+	assert.deepEqual(second.legacyMissing, []);
+	assert.deepEqual(second.legacyAdded, ["Backup/BackupFolder"]);
+	assert.equal(second.values.Log.TracingLevel, "details");
+	assert.equal(second.values.Backup.BackupFolder, "Puma/Backups");
+
+	// Not in the legacy settings either: the default, added all the same, so that the file holds it
+	const notThere = result("load", twoParameters, Object.assign({"fileText": fileText, "legacyText": legacyText('TracingLevel="0"')}, args));
+	assert.deepEqual(notThere.legacyAdded, ["Backup/BackupFolder"]);
+	assert.equal(notThere.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+
+	// Written: nothing is missing any more
+	const written = result("serialize", twoParameters, {"values": second.values});
+	const third = result("load", twoParameters, Object.assign({"fileText": written}, args));
+	assert.deepEqual(third.legacyMissing, []);
+	assert.equal(third.values.Backup.BackupFolder, "Puma/Backups");
+});
+
+test("a parameter without a legacy path is not looked for in the legacy settings", () => {
+	const fileText = JSON.stringify({"formatVersion": 1, "values": {}});
+	const loaded = result("load", withPath({"legacyPath": undefined}), {"fileText": fileText, "dataLocation": dataLocation});
+	assert.deepEqual(loaded.legacyMissing, []);
+});

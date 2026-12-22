@@ -98,7 +98,9 @@ bool CSettingsScript::LoadValues(
 			QJsonObject& values,
 			ValuesSource& source,
 			QStringList& warnings,
-			QString& errorMessage) const
+			QString& errorMessage,
+			QStringList* legacyMissingPtr,
+			QStringList* legacyAddedPtr) const
 {
 	QJsonValue result;
 	const QJsonObject arguments{
@@ -119,6 +121,22 @@ bool CSettingsScript::LoadValues(
 	const QJsonArray warningItems = resultObject.value(QStringLiteral("warnings")).toArray();
 	for (const QJsonValue& warning : warningItems){
 		warnings.append(warning.toString());
+	}
+
+	if (legacyMissingPtr != nullptr){
+		legacyMissingPtr->clear();
+		const QJsonArray missingItems = resultObject.value(QStringLiteral("legacyMissing")).toArray();
+		for (const QJsonValue& item : missingItems){
+			legacyMissingPtr->append(item.toString());
+		}
+	}
+
+	if (legacyAddedPtr != nullptr){
+		legacyAddedPtr->clear();
+		const QJsonArray addedItems = resultObject.value(QStringLiteral("legacyAdded")).toArray();
+		for (const QJsonValue& item : addedItems){
+			legacyAddedPtr->append(item.toString());
+		}
 	}
 
 	return true;

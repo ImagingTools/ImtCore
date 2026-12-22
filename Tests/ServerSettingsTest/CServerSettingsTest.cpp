@@ -16,7 +16,9 @@
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
+#include <ifile/CFileNameParam.h>
 #include <imod/CSingleModelObserverBase.h>
+#include <imod/TModelWrap.h>
 #include <iprm/CComposedParamsSetComp.h>
 #include <iprm/COptionsManager.h>
 #include <iprm/ITextParam.h>
@@ -37,6 +39,7 @@
 #include <imtgql/CGqlContext.h>
 #include <imtrest/Test/TSimModelComponentPtr.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
+#include <imtserverapp/CFileNameParamRepresentationControllerComp.h>
 #include <imtserverapp/CParamSetRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
 #include <imtserverapp/CTextParamRepresentationControllerComp.h>
@@ -49,6 +52,44 @@ namespace
 
 
 static const QString s_secret = QStringLiteral("SmtpSecret-4711");
+
+
+/// A path checked as by imtsettings::CScriptedFileNameParamComp: a path with "Refused" is refused by CopyFrom() and ignored by SetPath()
+class CCheckedFileName: public ifile::CFileNameParam
+{
+public:
+	typedef ifile::CFileNameParam BaseClass;
+
+	virtual void SetPath(const QString& path) override
+	{
+		if (!path.contains(QStringLiteral("Refused"))){
+			BaseClass::SetPath(path);
+		}
+	}
+
+	virtual bool CopyFrom(const istd::IChangeable& object, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		const ifile::IFileNameParam* sourcePtr = dynamic_cast<const ifile::IFileNameParam*>(&object);
+		if ((sourcePtr == nullptr) || sourcePtr->GetPath().contains(QStringLiteral("Refused"))){
+			return false;
+		}
+
+		BaseClass::SetPath(sourcePtr->GetPath());
+
+		return true;
+	}
+};
+
+
+/// A path copying only from its own type, e.g. imtbase::CUrlParam
+class COwnTypeFileName: public CCheckedFileName
+{
+public:
+	virtual bool CopyFrom(const istd::IChangeable& /*object*/, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		return false;
+	}
+};
 
 
 class CUser: public imtauth::CUserInfo
@@ -674,6 +715,40 @@ void CServerSettingsTest::testTextController_NeverTakesSecret()
 		QCOMPARE(typeId, QString("SecretParam"));
 		QVERIFY(!QJsonDocument(response).toJson().contains(s_secret.toUtf8()));
 	}
+}
+
+
+void CServerSettingsTest::testFileNameController_RefusedPathReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CFileNameParamRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	auto representation = [](const QString& path){
+		return QJsonObject{{"__typename", "FileNameParam"}, {"path", path}, {"pathType", 2}};
+	};
+
+	ifile::CFileNameParam plainPath;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("C:/Data/Refused"), plainPath));
+	QCOMPARE(plainPath.GetPath(), QString("C:/Data/Refused"));
+
+	// As the model components: a refused copy would else be made by the archive (iser::TCopySerializedWrap)
+	imod::TModelWrap<CCheckedFileName> checkedPath;
+	checkedPath.SetPath("C:/Data/Backups");
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("C:/Data/Other"), checkedPath));
+	QCOMPARE(checkedPath.GetPath(), QString("C:/Data/Other"));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("D:/Refused"), checkedPath));
+	QCOMPARE(checkedPath.GetPath(), QString("C:/Data/Other"));
+
+	// CopyFrom() refuses every source: the path is taken by SetPath(), a path not taken is refused
+	imod::TModelWrap<COwnTypeFileName> ownTypePath;
+	ownTypePath.SetPath("C:/Data/Backups");
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("C:/Data/Other"), ownTypePath));
+	QCOMPARE(ownTypePath.GetPath(), QString("C:/Data/Other"));
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("c:\\data\\other"), ownTypePath));
+	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("D:/Refused"), ownTypePath));
+	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
 }
 
 

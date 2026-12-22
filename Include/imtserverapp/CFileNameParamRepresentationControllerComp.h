@@ -36,6 +36,9 @@ protected:
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CFileNameParam& sdlRepresentation) const override;
 
+private:
+	/// Whether the paths name the same file; on Windows ignoring the case
+	static bool IsSamePath(const QString& first, const QString& second);
 };
 
 

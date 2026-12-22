@@ -500,10 +500,62 @@ var SettingsModel = (function(){
 
 	// Loading and saving
 
+	// The value of the node in the legacy settings put into the values; false if there is none or it is refused
+	function takeLegacyValue(node, path, legacyParameters, args, values, warnings){
+		var attributes = legacyParameters[node.legacyPath];
+		if (attributes === undefined){
+			return false;
+		}
+
+		var legacy = legacyValue(node, attributes);
+		if (legacy === undefined){
+			return false;
+		}
+
+		if (node.type === "path"){
+			// No path there: the default
+			if (legacy.trim() === ""){
+				return false;
+			}
+
+			// ACF keeps a relative path relative to the folder of its settings file
+			var parsed = parsePath(legacy);
+			if (parsed.error === undefined && parsed.kind === "relative"){
+				var resolved = resolvePath(parsed, args.legacyFolder);
+				if (resolved === null){
+					warnings.push(path + ": '" + legacy + "' is relative to the unknown folder of the legacy settings, the default is used");
+
+					return false;
+				}
+
+				if (resolved.error === undefined){
+					legacy = formatPath(resolved);
+				}
+			}
+		}
+
+		var checked = checkValue(node, legacy, args);
+		if (checked.error !== undefined){
+			warnings.push(path + ": " + checked.error + " in the legacy settings, the default is used");
+
+			return false;
+		}
+
+		setAt(values, path, checked.value);
+
+		return true;
+	}
+
+	// The values of the settings file, else of the legacy settings, else the defaults. A parameter with a legacy path
+	// missing in the settings file (e.g. new in this version of the schema) is taken from the legacy settings too:
+	// without legacyText its path is in "legacyMissing" (the host reads the legacy settings then and calls again),
+	// with it in "legacyAdded" (the host writes the settings file then, so that it holds the parameter)
 	function load(schema, args){
 		var values = {};
 		var warnings = [];
 		var source = "defaults";
+		var legacyMissing = [];
+		var legacyAdded = [];
 
 		forEachValueNode(schema.parameters || [], "", function(node, path){
 			if (isStored(node)){
@@ -513,6 +565,7 @@ var SettingsModel = (function(){
 
 		var fileText = args.fileText || "";
 		var legacyText = args.legacyText || "";
+		var legacyParameters = legacyText.trim() !== "" ? readLegacyParameters(legacyText) : null;
 		if (fileText.trim() !== ""){
 			var document;
 			try {
@@ -540,6 +593,16 @@ var SettingsModel = (function(){
 
 				var stored = getAt(document.values || {}, path);
 				if (stored === undefined){
+					if (node.legacyPath !== undefined){
+						if (legacyParameters === null){
+							legacyMissing.push(path);
+						}
+						else{
+							takeLegacyValue(node, path, legacyParameters, args, values, warnings);
+							legacyAdded.push(path);
+						}
+					}
+
 					return;
 				}
 
@@ -552,57 +615,16 @@ var SettingsModel = (function(){
 				}
 			});
 		}
-		else if (legacyText.trim() !== ""){
+		else if (legacyParameters !== null){
 			source = "legacy";
-			var legacyParameters = readLegacyParameters(legacyText);
 			forEachValueNode(schema.parameters || [], "", function(node, path){
-				if (!isStored(node) || node.legacyPath === undefined){
-					return;
-				}
-
-				var attributes = legacyParameters[node.legacyPath];
-				if (attributes === undefined){
-					return;
-				}
-
-				var legacy = legacyValue(node, attributes);
-				if (legacy === undefined){
-					return;
-				}
-
-				if (node.type === "path"){
-					// No path there: the default
-					if (legacy.trim() === ""){
-						return;
-					}
-
-					// ACF keeps a relative path relative to the folder of its settings file
-					var parsed = parsePath(legacy);
-					if (parsed.error === undefined && parsed.kind === "relative"){
-						var resolved = resolvePath(parsed, args.legacyFolder);
-						if (resolved === null){
-							warnings.push(path + ": '" + legacy + "' is relative to the unknown folder of the legacy settings, the default is used");
-
-							return;
-						}
-
-						if (resolved.error === undefined){
-							legacy = formatPath(resolved);
-						}
-					}
-				}
-
-				var checked = checkValue(node, legacy, args);
-				if (checked.error !== undefined){
-					warnings.push(path + ": " + checked.error + " in the legacy settings, the default is used");
-				}
-				else{
-					setAt(values, path, checked.value);
+				if (isStored(node) && node.legacyPath !== undefined){
+					takeLegacyValue(node, path, legacyParameters, args, values, warnings);
 				}
 			});
 		}
 
-		return {"values": values, "source": source, "warnings": warnings};
+		return {"values": values, "source": source, "warnings": warnings, "legacyMissing": legacyMissing, "legacyAdded": legacyAdded};
 	}
 
 	function serialize(schema, args){

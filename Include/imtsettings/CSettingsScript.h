@@ -60,8 +60,14 @@ public:
 	void SetLocations(const QString& dataLocation, const QString& legacyFilePath);
 
 	/**
-		Values of the settings file, else of the legacy settings file, else the defaults.
-		\param warnings	Values refused and replaced by their defaults.
+		Values of the settings file, else of the legacy settings file, else the defaults. A parameter with a legacy path
+		missing in the settings file (e.g. new in this version of the schema) is taken from the legacy settings if
+		they are given.
+		\param warnings				Values refused and replaced by their defaults.
+		\param legacyMissingPtr		Parameters missing in the settings file to take from the legacy settings: call again
+									with them.
+		\param legacyAddedPtr		Parameters missing in the settings file, taken from the legacy settings (or their
+									defaults): the settings file is to be written.
 	*/
 	bool LoadValues(
 				const QByteArray& fileContent,
@@ -69,7 +75,9 @@ public:
 				QJsonObject& values,
 				ValuesSource& source,
 				QStringList& warnings,
-				QString& errorMessage) const;
+				QString& errorMessage,
+				QStringList* legacyMissingPtr = nullptr,
+				QStringList* legacyAddedPtr = nullptr) const;
 	bool SerializeValues(const QJsonObject& values, QByteArray& fileContent, QString& errorMessage) const;
 	bool SetValue(QJsonObject& values, const QByteArray& path, const QJsonValue& value, QString& errorMessage) const;
 	bool GetParameterInfo(const QByteArray& path, QJsonObject& info, QString& errorMessage) const;
