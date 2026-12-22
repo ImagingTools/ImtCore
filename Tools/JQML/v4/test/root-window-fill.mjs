@@ -12,7 +12,11 @@ const FILES = {
 import QtQuick
 
 Window {
+	id: window
 	anchors.fill: parent
+	property real boundWidth: width
+	property string completedSize
+	Component.onCompleted: completedSize = boundWidth + "x" + height
 
 	Item {
 		anchors.fill: parent
@@ -50,6 +54,7 @@ for (let i = 0; i < 4; i++) scene.drawFrame(i * 0.016);
 const root = viewer.content.$children[0];
 const size = (item) => [item.width, item.height];
 
+check('the bindings have the size of the page on completion', root.completedSize, size(viewer.content).join('x'));
 check('the window fills the page', size(root), size(viewer.content));
 check('the item fills the window', size(root.$children[0]), size(viewer.content));
 
