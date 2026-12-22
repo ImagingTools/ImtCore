@@ -51,9 +51,11 @@ SecurityAudit) и пароль БД.
           │
           ├── приложение и конфигуратор: ScriptedSettings ──► адаптеры в ACC (ScriptedNumericParam,
           │                                                     ScriptedEnableableParam, ScriptedTextParam,
-          │                                                     ScriptedTracingConfiguration)
+          │                                                     ScriptedTracingConfiguration, ScriptedSelectionParam,
+          │                                                     ScriptedFileNameParam)
           │                                                     └─► код приложения (INumericValue, IEnableableParam,
-          │                                                         ITextParam, ITracingConfiguration)
+          │                                                         ITextParam, ITracingConfiguration,
+          │                                                         ISelectionParam, IFileNameParam)
           └── агент Агентино: CServiceControllerComp (GetServiceConfigurator / Save)
 
  <папка данных>/<file из схемы>          — значения, JSON (мастер)
@@ -82,7 +84,8 @@ SecurityAudit) и пароль БД.
 1. Написать схему: `Partitura/<Пакет>.arp/<Приложение>Settings.schema.json` (раздел 4).
 2. В ACC настроек добавить элемент `ImtSettingsPck/ScriptedSettings` и экспортировать его (раздел 6).
 3. Параметры, которые нужны коду через ACC, заменить адаптерами `ImtSettingsPck/ScriptedNumericParam`,
-   `ScriptedEnableableParam`, `ScriptedTextParam` или `ScriptedTracingConfiguration` с `Path` из схемы. Пределы в ACC больше не нужны — они в
+   `ScriptedEnableableParam`, `ScriptedTextParam`, `ScriptedSelectionParam`, `ScriptedTracingConfiguration` или
+   `ScriptedFileNameParam` с `Path` из схемы. Пределы в ACC больше не нужны — они в
    схеме; умолчание в ACC остаётся только на случай недоступной схемы.
 4. В CMake сервера добавить `SETTINGS_SCHEMA` в `imt_add_settings_resources(...)` и `ImtCore::imtsettings` во
    все цели, ACC которых включает ACC настроек: сервер, его тестовые варианты, конфигуратор, плагины (раздел 7).
@@ -472,7 +475,7 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 
 ### 6.6. Параметры без адаптера
 
-Адаптеры есть для `integer`, `boolean`, `text` и `enum` (выбор и уровень трассировки). Параметр без адаптера (например, нужен только Агентино) код
+Адаптеры есть для `integer`, `boolean`, `text`, `enum` (выбор и уровень трассировки) и `path`. Параметр без адаптера (например, нужен только Агентино) код
 приложения читает напрямую:
 
 ```cpp
@@ -491,9 +494,9 @@ const QJsonObject info = m_settingsCompPtr->GetParameterInfo("Sessions/SessionLi
 
 Такой параметр не виден в GUI самого конфигуратора: для этого нужен адаптер.
 
-Адаптера для `path` пока нет. `GetValue` отдаёт путь, как он хранится: относительный путь отсчитывается от
-`DataLocation`, например `QDir(dataLocation).absoluteFilePath(value)`. `SetValue` принимает и абсолютный путь и
-хранит его по правилам `path` (раздел 4.2).
+Для `path` `GetValue` отдаёт путь, как он хранится: относительный путь отсчитывается от
+`GetDataLocation()`. `SetValue` принимает и абсолютный путь и хранит его по правилам `path` (раздел 4.2).
+Адаптер `ScriptedFileNameParam` (раздел 6.8) отдаёт путь сразу абсолютным.
 
 ### 6.7. Конфигуратор для нескольких сервисов папки
 
@@ -539,6 +542,44 @@ PumaServerSl и тестовых серверов. У тестовых серв�
 
 Атрибуты `DefaultPath` и `LocationType` у `FileAutoPersistence` остаются: по ним генератор находит путь для
 `SettingsConfigurator.qml` (раздел 7). Значения те же, что у `SettingsFile`.
+
+### 6.8. ScriptedFileNameParam
+
+Параметр `path` как `ifile::IFileNameParam`: замена `FilePck/RelativeFileNameParam` для кода приложения и для
+представления `FileNameParam` конфигуратора (`CFileNameParamRepresentationControllerComp`).
+
+| Атрибут | Значение |
+|---|---|
+| `Settings` | Ссылка на `ScriptedSettings` |
+| `Path` | Путь параметра в схеме, например `Backup/BackupFolder` |
+| `DefaultPath` | Путь, если настройки недоступны. Относительный путь — относительно `ReferencePath` |
+| `ReferencePath` | Необязательно. Папка для `DefaultPath`, обычно `CompanyDataLocation`, как у прежнего `RelativeFileNameParam` |
+| `PathType` | Тип пути, если настройки недоступны: `1` — файл, `2` — папка (по умолчанию `1`) |
+
+- `GetPath` всегда отдаёт абсолютный путь. Относительный путь из JSON отсчитывается от папки данных
+  `ScriptedSettings` (`IScriptedSettings::GetDataLocation()`), той же, от которой его считает `SettingsModel.js`.
+  Поэтому второй ссылки на папку данных у адаптера нет.
+- `GetPathType` — `pathType` схемы (`directory` → `PT_DIRECTORY`, иначе `PT_FILE`).
+- `SetPath` записывает путь через `ScriptedSettings` с проверкой схемы: путь в папке данных станет
+  относительным, недопустимый путь отклоняется (раздел 4.2). Относительный путь в `SetPath` считается от папки
+  данных. Тот же путь в другой записи (`\` вместо `/`, `.`, регистр на Windows) файл не трогает.
+- `CopyFrom` берёт путь любого `IFileNameParam`; если схема его отклонила, возвращает `false`.
+- В XML старой сериализации адаптер пишет копию пути с тегом `Path`, как `ifile::CFileNameParam`, и всегда
+  абсолютной. Старая версия приложения читает её своим `RelativeFileNameParam`: абсолютный путь он оставляет
+  как есть. Ошибка ACF с путями относительно TEMP (раздел 9) копию не искажает. При чтении копия игнорируется.
+
+```xml
+<Element Id="SecurityAuditFile" PackageId="ImtSettingsPck" ComponentId="ScriptedFileNameParam">
+	<!-- Settings: ScriptedSettings, Path: Security/SecurityAudit/SecurityAuditFile,
+	     DefaultPath: Logs/SecurityAudit.log, ReferencePath: CompanyDataLocation, PathType: 1 -->
+</Element>
+```
+
+`ScriptedSettings::SetValue` не записывает файл, если значение после приведения схемой не изменилось
+(абсолютный путь в папке данных вместо хранимого относительного).
+
+Проверка — `Tests/ScriptedSettingsTest` (адаптер на заглушке настроек и `SettingsModel.js` через
+`CSettingsScript`).
 
 ## 7. CMake
 
@@ -619,7 +660,7 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 **Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптеры пишут туда копию текущего
 значения в формате прежних компонентов: `ScriptedNumericParam` — в тег `Text`, как `TextStoredNumericParam`;
 `ScriptedEnableableParam` — в `IsEnabled`; `ScriptedTextParam` — в `Text`; `ScriptedTracingConfiguration` — в
-`TracingLevel`. Поэтому старая версия приложения,
+`TracingLevel`; `ScriptedFileNameParam` — абсолютный путь в `Path`. Поэтому старая версия приложения,
 запущенная на тех же файлах, видит актуальные значения.
 
 Копия обновляется, когда XML сохраняют приложение или конфигуратор. Если значения меняет только агент при
@@ -694,7 +735,8 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 
 1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
    (перенос, проверка, представление и применение `enum` и `path`, проверка схемы).
-   Адаптер `ScriptedSelectionParam`: тест `ScriptedSettingsTest`, собирается при `BUILD_TESTING=ON`.
+   Адаптеры `ScriptedSelectionParam` и `ScriptedFileNameParam`: тест `ScriptedSettingsTest`, собирается при
+   `BUILD_TESTING=ON`.
 2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
 3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
    - JSON создан;
@@ -747,8 +789,8 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 - **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password`, `path` и `group`. Нет дробных чисел и
   соединений: соединения остаются в SettingsConfigurator.qml.
 - **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`,
-  `ScriptedSelectionParam` и `ScriptedTracingConfiguration`. Пароли код читает через хранилище секретов,
-  остальное — через `IScriptedSettings`. Для `path` адаптера (`ifile::IFileNameParam`) ещё нет (раздел 6.6).
+  `ScriptedSelectionParam`, `ScriptedTracingConfiguration` и `ScriptedFileNameParam`. Пароли код читает через
+  хранилище секретов, остальное — через `IScriptedSettings`.
 - **Редактор пути в браузере.** FileNameParamEditor открывает диалог выбора файла или папки. В веб-интерфейсе
   Агентино он показывает файлы машины браузера, а не сервиса; ввода пути текстом нет. Так было и для путей из
   конфигуратора.

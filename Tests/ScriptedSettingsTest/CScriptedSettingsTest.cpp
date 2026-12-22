@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -11,6 +12,7 @@
 #include <icomp/CComponentBase.h>
 #include <icomp/TModelCompWrap.h>
 #include <icomp/TSimComponentWrap.h>
+#include <ifile/CFileNameParam.h>
 #include <imod/CSingleModelObserverBase.h>
 #include <imod/IModel.h>
 #include <iprm/COptionsManager.h>
@@ -21,6 +23,7 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtsettings/CScriptedFileNameParamComp.h>
 #include <imtsettings/CScriptedSelectionParamComp.h>
 #include <imtsettings/CSettingsScript.h>
 #include <imtsettings/IScriptedSettings.h>
@@ -31,6 +34,16 @@ namespace
 
 
 const QByteArray s_path = QByteArrayLiteral("Smtp/Encryption");
+const QByteArray s_folderPath = QByteArrayLiteral("Backup/Folder");
+
+// Absolute folders of the platform
+#ifdef Q_OS_WIN
+const QString s_location = QStringLiteral("C:/Data");
+const QString s_otherFolder = QStringLiteral("D:/Archive");
+#else
+const QString s_location = QStringLiteral("/data");
+const QString s_otherFolder = QStringLiteral("/archive");
+#endif
 
 
 /**
@@ -90,6 +103,11 @@ public:
 		return (isAvailable && (path == s_path)) ? m_info : QJsonObject();
 	}
 
+	virtual QString GetDataLocation() const override
+	{
+		return QString();
+	}
+
 	/// The value as the settings file holds it, without a notification
 	void SetFileValue(const QJsonValue& value)
 	{
@@ -107,6 +125,78 @@ public:
 private:
 	QJsonObject m_info;
 	QJsonValue m_value;
+};
+
+
+/// Settings with one path parameter, as ScriptedSettings gives it; the value is kept as given (the schema is not run)
+class CTestPathSettingsComp:
+			public icomp::CComponentBase,
+			virtual public imtsettings::IScriptedSettings
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestPathSettingsComp);
+		I_REGISTER_INTERFACE(imtsettings::IScriptedSettings);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+
+	// reimplemented (imtsettings::IScriptedSettings)
+	virtual QJsonValue GetValue(const QByteArray& path) const override
+	{
+		return (isAvailable && (path == s_folderPath)) ? value : QJsonValue(QJsonValue::Undefined);
+	}
+
+	virtual bool SetValue(const QByteArray& path, const QJsonValue& newValue, QString* /*errorMessagePtr*/ = nullptr) override
+	{
+		if (!isAvailable || isRefusing || (path != s_folderPath)){
+			return false;
+		}
+
+		++setCount;
+
+		istd::CChangeNotifier notifier(this);
+
+		value = newValue;
+
+		return true;
+	}
+
+	virtual QJsonObject GetParameterInfo(const QByteArray& path) const override
+	{
+		if (!isAvailable || (path != s_folderPath)){
+			return QJsonObject();
+		}
+
+		return QJsonObject{{"id", "Folder"}, {"type", "path"}, {"pathType", pathType}};
+	}
+
+	virtual QString GetDataLocation() const override
+	{
+		return isAvailable ? s_location : QString();
+	}
+
+	bool isAvailable = true;
+	bool isRefusing = false;
+	int setCount = 0;
+	QString pathType = QStringLiteral("directory");
+	QJsonValue value = QJsonValue(QStringLiteral("Backups"));
+};
+
+
+/// A folder, e.g. the company data folder
+class CTestFolderComp:
+			public icomp::CComponentBase,
+			public ifile::CFileNameParam
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestFolderComp);
+		I_REGISTER_INTERFACE(ifile::IFileNameParam);
+		I_REGISTER_INTERFACE(iser::ISerializable);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
 };
 
 
@@ -165,6 +255,26 @@ private:
 typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTestScriptedSettingsComp>> SettingsPtr;
 typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedSelectionParamComp>> SelectionPtr;
 typedef icomp::TSimSharedComponentPtr<CTestOptionsComp> OptionsPtr;
+typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTestPathSettingsComp>> PathSettingsPtr;
+typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedFileNameParamComp>> FileNamePtr;
+typedef icomp::TSimSharedComponentPtr<CTestFolderComp> FolderPtr;
+
+
+FileNamePtr CreateFileName(PathSettingsPtr& settingsPtr, FolderPtr* referencePtr = nullptr)
+{
+	FileNamePtr retVal;
+	retVal->SetRef("Settings", settingsPtr);
+	retVal->SetIdAttr("Path", s_folderPath);
+	retVal->SetStringAttr("DefaultPath", QStringLiteral("Logs/SecurityAudit.log"));
+	retVal->SetIntAttr("PathType", ifile::IFileNameParam::PT_FILE);
+	if (referencePtr != nullptr){
+		retVal->SetRef("ReferencePath", *referencePtr);
+	}
+
+	retVal->InitComponent();
+
+	return retVal;
+}
 
 
 SelectionPtr CreateSelection(SettingsPtr& settingsPtr, const QByteArray& defaultOptionId = QByteArray(), OptionsPtr* fallbackPtr = nullptr)
@@ -478,6 +588,151 @@ void CScriptedSettingsTest::testScript_PathsByTheLocations()
 	const QJsonObject data = QJsonDocument::fromJson(parameter.value("data").toString().toUtf8()).object();
 	QCOMPARE(data.value("path").toString(), QStringLiteral("C:/Data/Archive"));
 	QCOMPARE(data.value("pathType").toInt(), 2);
+}
+
+
+void CScriptedSettingsTest::testFileName_RelativeToTheDataLocation()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	QCOMPARE(fileNamePtr->GetPath(), s_location + QStringLiteral("/Backups"));
+
+	settingsPtr->value = QStringLiteral(".");
+	QCOMPARE(fileNamePtr->GetPath(), s_location);
+
+	settingsPtr->value = s_otherFolder;
+	QCOMPARE(fileNamePtr->GetPath(), s_otherFolder);
+
+	settingsPtr->value = QString();
+	QCOMPARE(fileNamePtr->GetPath(), QString());
+}
+
+
+void CScriptedSettingsTest::testFileName_PathTypeOfTheSchema()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	QCOMPARE(fileNamePtr->GetPathType(), int(ifile::IFileNameParam::PT_DIRECTORY));
+
+	settingsPtr->pathType = QStringLiteral("file");
+	QCOMPARE(fileNamePtr->GetPathType(), int(ifile::IFileNameParam::PT_FILE));
+}
+
+
+void CScriptedSettingsTest::testFileName_SetPath()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	// The settings get the path with "/"; the schema keeps it relative if it is in the folder of the settings
+	fileNamePtr->SetPath(QDir::toNativeSeparators(s_otherFolder + QStringLiteral("/Daily")));
+	QCOMPARE(settingsPtr->setCount, 1);
+	QCOMPARE(settingsPtr->value.toString(), s_otherFolder + QStringLiteral("/Daily"));
+	QCOMPARE(fileNamePtr->GetPath(), s_otherFolder + QStringLiteral("/Daily"));
+
+	// The same path in another form is not set again
+	fileNamePtr->SetPath(s_otherFolder + QStringLiteral("/./Daily/"));
+	QCOMPARE(settingsPtr->setCount, 1);
+
+	settingsPtr->value = QStringLiteral("Backups");
+	fileNamePtr->SetPath(s_location + QStringLiteral("/Backups"));
+	QCOMPARE(settingsPtr->setCount, 1);
+}
+
+
+void CScriptedSettingsTest::testFileName_WithoutSettings()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->isAvailable = false;
+	settingsPtr->InitComponent();
+
+	FolderPtr referencePtr;
+	referencePtr->InitComponent();
+	referencePtr->SetPath(s_location);
+
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr, &referencePtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	QCOMPARE(fileNamePtr->GetPath(), s_location + QStringLiteral("/Logs/SecurityAudit.log"));
+	QCOMPARE(fileNamePtr->GetPathType(), int(ifile::IFileNameParam::PT_FILE));
+
+	fileNamePtr->SetPath(s_otherFolder);
+	QCOMPARE(settingsPtr->setCount, 0);
+	QCOMPARE(fileNamePtr->GetPath(), s_location + QStringLiteral("/Logs/SecurityAudit.log"));
+}
+
+
+void CScriptedSettingsTest::testFileName_SerializedAbsolute()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	// As ifile::CFileNameParam reads it: the absolute path
+	const QByteArray data = Write(*fileNamePtr);
+	QVERIFY(!data.isEmpty());
+
+	ifile::CFileNameParam fileNameParam;
+	QVERIFY(Read(fileNameParam, data));
+	QCOMPARE(fileNameParam.GetPath(), s_location + QStringLiteral("/Backups"));
+
+	// A path read from the ACF serialization is ignored
+	ifile::CFileNameParam otherParam;
+	otherParam.SetPath(s_otherFolder);
+	QVERIFY(Read(*fileNamePtr, Write(otherParam)));
+	QCOMPARE(settingsPtr->setCount, 0);
+	QCOMPARE(fileNamePtr->GetPath(), s_location + QStringLiteral("/Backups"));
+}
+
+
+void CScriptedSettingsTest::testFileName_CopyFrom()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	ifile::CFileNameParam source;
+	source.SetPath(s_otherFolder);
+	QVERIFY(fileNamePtr->CopyFrom(source));
+	QCOMPARE(settingsPtr->value.toString(), s_otherFolder);
+
+	settingsPtr->isRefusing = true;
+	source.SetPath(s_otherFolder + QStringLiteral("/Refused"));
+	QVERIFY(!fileNamePtr->imtsettings::CScriptedFileNameParamComp::CopyFrom(source));
+	QCOMPARE(settingsPtr->value.toString(), s_otherFolder);
+
+	QVERIFY(!fileNamePtr->imtsettings::CScriptedFileNameParamComp::CopyFrom(iprm::CSelectionParam()));
+}
+
+
+void CScriptedSettingsTest::testFileName_ChangeIsNotified()
+{
+	PathSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	FileNamePtr fileNamePtr = CreateFileName(settingsPtr);
+	CComponentEnd fileNameEnd(*fileNamePtr);
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(fileNamePtr.get());
+	QVERIFY(modelPtr != nullptr);
+
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+
+	QVERIFY(settingsPtr->SetValue(s_folderPath, QJsonValue(QStringLiteral("Other"))));
+	QVERIFY(counter.count > 0);
+	QCOMPARE(fileNamePtr->GetPath(), s_location + QStringLiteral("/Other"));
+
+	modelPtr->DetachObserver(&counter);
 }
 
 

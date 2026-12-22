@@ -44,6 +44,16 @@ QJsonObject CScriptedParamCompBase::GetSettingsParameterInfo() const
 }
 
 
+QString CScriptedParamCompBase::GetSettingsDataLocation() const
+{
+	if (!m_settingsCompPtr.IsValid()){
+		return QString();
+	}
+
+	return m_settingsCompPtr->GetDataLocation();
+}
+
+
 // reimplemented (imod::CSingleModelObserverBase)
 
 void CScriptedParamCompBase::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/)

@@ -41,6 +41,12 @@ public:
 		Empty if the parameter is unknown or the settings are not available.
 	*/
 	virtual QJsonObject GetParameterInfo(const QByteArray& path) const = 0;
+
+	/**
+		Absolute folder of the settings (e.g. the company data folder): a relative value of a parameter of the type
+		path is relative to it. Empty if it is unknown.
+	*/
+	virtual QString GetDataLocation() const = 0;
 };
 
 

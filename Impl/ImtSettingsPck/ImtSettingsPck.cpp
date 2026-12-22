@@ -46,6 +46,11 @@ I_EXPORT_COMPONENT(
 			"Settings Schema Enum Tracing Level Log");
 
 I_EXPORT_COMPONENT(
+			ScriptedFileNameParam,
+			"Path parameter of the settings described by a schema as a file name parameter",
+			"Settings Schema Path File Directory Name Parameter");
+
+I_EXPORT_COMPONENT(
 			SettingsFilePath,
 			"Path of the settings file of an application, given on the command line of a configurator",
 			"Settings File Path Relative Command Line Configurator");

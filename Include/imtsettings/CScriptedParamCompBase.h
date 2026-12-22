@@ -54,6 +54,11 @@ protected:
 	*/
 	QJsonObject GetSettingsParameterInfo() const;
 
+	/**
+		Absolute folder of the settings (IScriptedSettings::GetDataLocation()); empty if it is unknown.
+	*/
+	QString GetSettingsDataLocation() const;
+
 	// reimplemented (imod::CSingleModelObserverBase)
 	virtual void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override;
 

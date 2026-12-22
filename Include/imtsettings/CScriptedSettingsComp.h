@@ -62,6 +62,7 @@ public:
 	virtual QJsonValue GetValue(const QByteArray& path) const override;
 	virtual bool SetValue(const QByteArray& path, const QJsonValue& value, QString* errorMessagePtr = nullptr) override;
 	virtual QJsonObject GetParameterInfo(const QByteArray& path) const override;
+	virtual QString GetDataLocation() const override;
 
 protected:
 	// reimplemented (icomp::CComponentBase)

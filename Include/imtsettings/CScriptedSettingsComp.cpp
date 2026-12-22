@@ -122,17 +122,27 @@ bool CScriptedSettingsComp::SetValue(const QByteArray& path, const QJsonValue& v
 	istd::CChangeNotifier notifier(this);
 
 	bool retVal = false;
+	bool isUnchanged = false;
 	{
 		QMutexLocker locker(&m_mutex);
 
 		QJsonObject values = m_values;
 		QByteArray fileContent;
-		if (m_script.SetValue(values, path, value, errorMessage)
-					&& m_script.SerializeValues(values, fileContent, errorMessage)
-					&& WriteSettingsFile(fileContent, errorMessage)){
-			m_values = values;
-			retVal = true;
+		if (m_script.SetValue(values, path, value, errorMessage)){
+			// The same value in another form, e.g. the absolute path of a path kept relative: the file is not touched
+			if (values == m_values){
+				isUnchanged = true;
+				retVal = true;
+			}
+			else if (m_script.SerializeValues(values, fileContent, errorMessage) && WriteSettingsFile(fileContent, errorMessage)){
+				m_values = values;
+				retVal = true;
+			}
 		}
+	}
+
+	if (isUnchanged){
+		notifier.Abort();
 	}
 
 	if (!retVal){
@@ -170,6 +180,17 @@ QJsonObject CScriptedSettingsComp::GetParameterInfo(const QByteArray& path) cons
 	m_parameterInfos.insert(path, info);
 
 	return info;
+}
+
+
+QString CScriptedSettingsComp::GetDataLocation() const
+{
+	// Also before the settings are loaded: the paths of the schema are resolved by the same folder
+	if (!m_dataLocationCompPtr.IsValid() || m_dataLocationCompPtr->GetPath().isEmpty()){
+		return QString();
+	}
+
+	return GetAbsolutePath(QStringLiteral("."));
 }
 
 
