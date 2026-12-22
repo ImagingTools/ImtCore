@@ -928,7 +928,7 @@ Item {
 			property int modeIndex: 0
 
 			Component.onCompleted: {
-				addButton(Enums.ok, qsTr("Save"), true)
+				addButton(Enums.ok, qsTr("Save"), true, false, "primary")
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 			}
 
@@ -1077,7 +1077,7 @@ Item {
 			property bool isMessageChanged: false
 
 			Component.onCompleted: {
-				addButton(Enums.ok, qsTr("Save"), true)
+				addButton(Enums.ok, qsTr("Save"), true, false, "primary")
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 			}
 
