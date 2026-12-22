@@ -67,6 +67,47 @@ bool HasAnyOrganizationPermission(const QByteArrayList& heldPermissions, const Q
 
 
 /**
+	What a user is to an organization, read once: its owner, its creator or an active member with the organization permissions
+	of the membership. The system administrators are not told apart here: the callers decide whether they pass.
+*/
+struct TenantUserAccess
+{
+	// False when the organization is not found or could not be read
+	bool isTenantRead = false;
+	QByteArray ownerId;
+	bool isOwner = false;
+	bool isCreator = false;
+	// A membership is stored, active or not; it is not looked for when the user is the owner or the creator
+	bool hasMembership = false;
+	bool isMember = false;
+	// Of the active membership
+	QByteArrayList permissions;
+
+	bool IsOwnerOrCreator() const;
+
+	/**
+		The owner, the creator or an active member.
+	*/
+	bool WorksInTenant() const;
+
+	/**
+		The owner and the creator hold every permission, a member the ones of its membership.
+		\param requestedPermissions	Any one of them is enough.
+	*/
+	bool Holds(const QByteArrayList& requestedPermissions) const;
+};
+
+/**
+	\param membershipManagerPtr	May be null: then only the owner and the creator are recognized.
+	\param userId	Empty for a request without a user, which is nothing to any organization.
+*/
+TenantUserAccess ReadTenantUserAccess(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArray& userId,
+			const QByteArray& tenantId);
+
+/**
 	Access to the data of the organization: system administrators, and otherwise
 	the organization of the request context, or (without a context) its owner, creator and members.
 */

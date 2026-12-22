@@ -244,6 +244,11 @@ public:
 	virtual istd::IChangeableUniquePtr ExtractObject(const imtgql::CGqlRequest& gqlRequest, QByteArray& newObjectId, QString& errorMessage) const override;
 
 protected:
+	/**
+		What of the settings of the access to the documents contradicts each other, empty when nothing does.
+		The settings are read, not the components they refer to.
+	*/
+	QStringList GetAccessSettingErrors() const;
 	void ReplaceComplexFilterFields(imtbase::IComplexCollectionFilter& filter) const;
 
 	/**

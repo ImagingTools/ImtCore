@@ -5,8 +5,7 @@
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauth/ITenantConnectionInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -1089,14 +1088,14 @@ inline bool RestrictUserPermissions(imtgql::IGqlContext& gqlContext, const QByte
 
 // Connection Request Status
 
-inline sdl::V1_0::imtauth::ConnectionRequestStatus ToSdlConnectionRequestStatus(imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus status)
+inline sdl::V1_0::imtauth::ConnectionRequestStatus ToSdlConnectionRequestStatus(imtauth::TenantConnectionRequest::Status status)
 {
 	switch (status){
-	case imtauth::ITenantConnectionRequestInfo::CRS_APPROVED:
+	case imtauth::TenantConnectionRequest::S_APPROVED:
 		return sdl::V1_0::imtauth::ConnectionRequestStatus::Approved;
-	case imtauth::ITenantConnectionRequestInfo::CRS_REJECTED:
+	case imtauth::TenantConnectionRequest::S_REJECTED:
 		return sdl::V1_0::imtauth::ConnectionRequestStatus::Rejected;
-	case imtauth::ITenantConnectionRequestInfo::CRS_CANCELED:
+	case imtauth::TenantConnectionRequest::S_CANCELED:
 		return sdl::V1_0::imtauth::ConnectionRequestStatus::Canceled;
 	default:
 		return sdl::V1_0::imtauth::ConnectionRequestStatus::Pending;
@@ -1106,12 +1105,12 @@ inline sdl::V1_0::imtauth::ConnectionRequestStatus ToSdlConnectionRequestStatus(
 
 // Connection Status
 
-inline sdl::V1_0::imtauth::ConnectionStatus ToSdlConnectionStatus(imtauth::ITenantConnectionInfo::ConnectionStatus status)
+inline sdl::V1_0::imtauth::ConnectionStatus ToSdlConnectionStatus(imtauth::TenantConnection::Status status)
 {
 	switch (status){
-	case imtauth::ITenantConnectionInfo::CS_REMOVED:
+	case imtauth::TenantConnection::S_REMOVED:
 		return sdl::V1_0::imtauth::ConnectionStatus::Removed;
-	case imtauth::ITenantConnectionInfo::CS_SUSPENDED:
+	case imtauth::TenantConnection::S_SUSPENDED:
 		return sdl::V1_0::imtauth::ConnectionStatus::Suspended;
 	default:
 		return sdl::V1_0::imtauth::ConnectionStatus::Active;

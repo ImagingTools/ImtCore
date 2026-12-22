@@ -3,6 +3,8 @@
 
 
 // STL includes
+#include <algorithm>
+#include <functional>
 #include <map>
 #include <memory>
 
@@ -32,9 +34,13 @@
 #include <imtauth/CContractInfoComp.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/ContractState.h>
-#include <imtauth/ITenantConnectionInfo.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
+#include <imtauth/CTenantDirectoryProfile.h>
+#include <imtauth/CTenantInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
+#include <imtauth/ITenantDirectory.h>
 #include <imtauth/ITenantInvitation.h>
+#include <imtauth/ITenantManager.h>
+#include <imtauth/TenantEvents.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauthdb/CAddressBookProviderComp.h>
 #include <imtauthdb/CContractAudienceComp.h>
@@ -44,6 +50,7 @@
 #include <imtauthdb/CContractJournalComp.h>
 #include <imtauthdb/CContractPartyCandidateProviderComp.h>
 #include <imtauthdb/CCounterpartyProviderComp.h>
+#include <imtauthdb/CTenantConnectionRequestManagerComp.h>
 #include <imtauthdb/CUserContractProviderComp.h>
 #include <imtauthdb/CUserTenantConnectionsComp.h>
 #include <imtauthdb/CUserContractProposalsComp.h>
@@ -132,6 +139,10 @@ public:
 	// reimplemented (imtdb::IDatabaseEngine)
 	virtual bool BeginTransaction() const override
 	{
+		if (beforeTransaction){
+			beforeTransaction();
+		}
+
 		return QSqlDatabase::database(m_connectionName).transaction();
 	}
 
@@ -204,6 +215,9 @@ public:
 	{
 		m_queryCount = 0;
 	}
+
+	/// What another server does just before a transaction begins here
+	std::function<void()> beforeTransaction;
 
 private:
 	QByteArray m_driverId;
@@ -565,7 +579,7 @@ bool InsertTenant(int number, const QString& name, bool isActive = true)
 }
 
 
-bool InsertConnection(int tenantANumber, int tenantBNumber, imtauth::ITenantConnectionInfo::ConnectionStatus status)
+bool InsertConnection(int tenantANumber, int tenantBNumber, imtauth::TenantConnection::Status status)
 {
 	return Exec(QStringLiteral(R"(INSERT INTO "TenantConnections" ("Id", "TenantAId", "TenantBId", "Status") VALUES ('%1-%2', '%3', '%4', %5))")
 				.arg(tenantANumber)
@@ -633,12 +647,12 @@ bool SeedPartners(ProviderPtr& provider)
 				&& InsertTenant(9, QStringLiteral("India"))
 				&& InsertTenant(10, QStringLiteral("Juliet"))
 				&& InsertTenant(11, QStringLiteral("Kilo's"))
-				&& InsertConnection(1, 2, imtauth::ITenantConnectionInfo::CS_ACTIVE)
-				&& InsertConnection(3, 1, imtauth::ITenantConnectionInfo::CS_ACTIVE)
-				&& InsertConnection(1, 11, imtauth::ITenantConnectionInfo::CS_ACTIVE)
-				&& InsertConnection(1, 6, imtauth::ITenantConnectionInfo::CS_ACTIVE)
-				&& InsertConnection(1, 9, imtauth::ITenantConnectionInfo::CS_SUSPENDED)
-				&& InsertConnection(1, 5, imtauth::ITenantConnectionInfo::CS_REMOVED)
+				&& InsertConnection(1, 2, imtauth::TenantConnection::S_ACTIVE)
+				&& InsertConnection(3, 1, imtauth::TenantConnection::S_ACTIVE)
+				&& InsertConnection(1, 11, imtauth::TenantConnection::S_ACTIVE)
+				&& InsertConnection(1, 6, imtauth::TenantConnection::S_ACTIVE)
+				&& InsertConnection(1, 9, imtauth::TenantConnection::S_SUSPENDED)
+				&& InsertConnection(1, 5, imtauth::TenantConnection::S_REMOVED)
 				&& InsertContractRow(QStringLiteral("k1"), s_productId, imtauth::CS_SIGNED, {TenantId(1), TenantId(4), TenantId(2)})
 				&& InsertContractRow(QStringLiteral("k2"), s_productId, imtauth::CS_ACTIVE, {TenantId(5), TenantId(1)})
 				&& InsertContractRow(QStringLiteral("k3"), s_productId, imtauth::CS_DRAFT, {TenantId(1), TenantId(7)})
@@ -1967,7 +1981,7 @@ QString AddressBookTime(int days)
 }
 
 
-bool InsertConnectionRequest(int number, int sourceNumber, int targetNumber, imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus status, const QString& message, int days)
+bool InsertConnectionRequest(int number, int sourceNumber, int targetNumber, imtauth::TenantConnectionRequest::Status status, const QString& message, int days)
 {
 	return Exec(QStringLiteral(R"(INSERT INTO "TenantConnectionRequests" ("Id", "SourceTenantId", "TargetTenantId", "Message", "Status", "CreatedAt") VALUES ('00000000-0000-4000-b000-%1', '%2', '%3', %4, %5, '%6'))")
 				.arg(number, 12, 10, QLatin1Char('0'))
@@ -1977,7 +1991,7 @@ bool InsertConnectionRequest(int number, int sourceNumber, int targetNumber, imt
 }
 
 
-bool InsertAddressBookConnection(int number, int tenantANumber, int tenantBNumber, imtauth::ITenantConnectionInfo::ConnectionStatus status, int days)
+bool InsertAddressBookConnection(int number, int tenantANumber, int tenantBNumber, imtauth::TenantConnection::Status status, int days)
 {
 	return Exec(QStringLiteral(R"(INSERT INTO "TenantConnections" ("Id", "TenantAId", "TenantBId", "Status", "CreatedAt") VALUES ('00000000-0000-4000-c000-%1', '%2', '%3', %4, '%5'))")
 				.arg(number, 12, 10, QLatin1Char('0'))
@@ -2012,8 +2026,8 @@ bool SeedAddressBook(AddressBookProviderPtr& provider)
 		return false;
 	}
 
-	typedef imtauth::ITenantConnectionRequestInfo RequestInfo;
-	typedef imtauth::ITenantConnectionInfo ConnectionInfo;
+	typedef imtauth::TenantConnectionRequest Request;
+	typedef imtauth::TenantConnection Connection;
 	const bool isSeeded =
 				InsertTenant(1, QStringLiteral("Alpha"))
 				&& InsertTenant(2, QStringLiteral("Beta GmbH"))
@@ -2027,19 +2041,19 @@ bool SeedAddressBook(AddressBookProviderPtr& provider)
 				&& InsertTenant(10, QStringLiteral("Juliet"))
 				&& InsertTenant(11, QStringLiteral("Kilo's"))
 				&& InsertTenant(12, QString())
-				&& InsertConnectionRequest(1, 8, 1, RequestInfo::CRS_PENDING, QStringLiteral("From Hotel"), 1)
-				&& InsertConnectionRequest(2, 7, 1, RequestInfo::CRS_PENDING, QString(), 2)
-				&& InsertConnectionRequest(3, 10, 1, RequestInfo::CRS_REJECTED, QStringLiteral("Declined"), 3)
-				&& InsertConnectionRequest(4, 1, 4, RequestInfo::CRS_PENDING, QStringLiteral("Join us"), 4)
-				&& InsertConnectionRequest(5, 1, 12, RequestInfo::CRS_PENDING, QString(), 5)
-				&& InsertConnectionRequest(6, 1, 6, RequestInfo::CRS_CANCELED, QString(), 6)
-				&& InsertConnectionRequest(7, 2, 3, RequestInfo::CRS_PENDING, QString(), 7)
-				&& InsertAddressBookConnection(1, 1, 2, ConnectionInfo::CS_ACTIVE, 10)
-				&& InsertAddressBookConnection(2, 3, 1, ConnectionInfo::CS_ACTIVE, 11)
-				&& InsertAddressBookConnection(3, 1, 11, ConnectionInfo::CS_ACTIVE, 12)
-				&& InsertAddressBookConnection(4, 1, 9, ConnectionInfo::CS_SUSPENDED, 13)
-				&& InsertAddressBookConnection(5, 5, 1, ConnectionInfo::CS_REMOVED, 14)
-				&& InsertAddressBookConnection(6, 4, 6, ConnectionInfo::CS_ACTIVE, 15);
+				&& InsertConnectionRequest(1, 8, 1, Request::S_PENDING, QStringLiteral("From Hotel"), 1)
+				&& InsertConnectionRequest(2, 7, 1, Request::S_PENDING, QString(), 2)
+				&& InsertConnectionRequest(3, 10, 1, Request::S_REJECTED, QStringLiteral("Declined"), 3)
+				&& InsertConnectionRequest(4, 1, 4, Request::S_PENDING, QStringLiteral("Join us"), 4)
+				&& InsertConnectionRequest(5, 1, 12, Request::S_PENDING, QString(), 5)
+				&& InsertConnectionRequest(6, 1, 6, Request::S_CANCELED, QString(), 6)
+				&& InsertConnectionRequest(7, 2, 3, Request::S_PENDING, QString(), 7)
+				&& InsertAddressBookConnection(1, 1, 2, Connection::S_ACTIVE, 10)
+				&& InsertAddressBookConnection(2, 3, 1, Connection::S_ACTIVE, 11)
+				&& InsertAddressBookConnection(3, 1, 11, Connection::S_ACTIVE, 12)
+				&& InsertAddressBookConnection(4, 1, 9, Connection::S_SUSPENDED, 13)
+				&& InsertAddressBookConnection(5, 5, 1, Connection::S_REMOVED, 14)
+				&& InsertAddressBookConnection(6, 4, 6, Connection::S_ACTIVE, 15);
 	if (!isSeeded){
 		return false;
 	}
@@ -2185,6 +2199,441 @@ void CContractSqlTest::testAddressBook_PortionsSearchAndChosenPartners()
 				QStringLiteral("partner:Beta GmbH"),
 				QStringLiteral("2"),
 				QStringLiteral("in=2")}));
+}
+
+
+namespace
+{
+
+
+/**
+	The organizations 1 to 12 of the address book.
+*/
+class CTestTenantManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestTenantManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantManager);
+	I_END_COMPONENT;
+
+	// reimplemented (imtauth::ITenantManager)
+	virtual QByteArrayList GetTenantIds() const override { return {}; }
+	virtual imtauth::ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		for (int number = 1; number <= 12; ++number){
+			if (tenantId == TenantId(number)){
+				imtauth::ITenantInfoUniquePtr tenantPtr(new imtauth::CIdentifiableTenantInfo);
+				tenantPtr->SetTenantId(tenantId);
+
+				return tenantPtr;
+			}
+		}
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+	virtual QByteArrayList GetOwnedOrCreatedTenantIds(const QByteArray& /*userId*/, bool* /*isReadPtr*/ = nullptr) const override { return {}; }
+	virtual QByteArrayList GetChildTenantIds(const QByteArray& /*tenantId*/, bool* /*isReadPtr*/ = nullptr) const override { return {}; }
+	virtual QByteArrayList FindTenantIdsByName(const QString& /*tenantName*/) const override { return {}; }
+	virtual QByteArrayList GetTenantPermissions(const QByteArray& /*tenantId*/) const override { return {}; }
+	virtual QByteArray CreateTenant(
+				const QString& /*tenantName*/,
+				const QString& /*description*/ = QString(),
+				const QByteArray& /*ownerId*/ = QByteArray(),
+				const QByteArray& /*creatorId*/ = QByteArray(),
+				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
+	virtual bool UpdateTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/ = QByteArray(),
+				bool /*updateOwner*/ = false) override { return false; }
+	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
+	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
+	virtual QByteArray GetSystemTenantId() const override { return {}; }
+	virtual bool EnsureSystemTenant() override { return false; }
+};
+
+
+/**
+	Juliet (10) is listed in the directory, and an organization that does not exist any more (99).
+*/
+class CTestDirectoryComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantDirectory
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestDirectoryComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantDirectory);
+	I_END_COMPONENT;
+
+	// reimplemented (imtauth::ITenantDirectory)
+	virtual imtauth::ITenantDirectoryProfileUniquePtr GetProfile(const QByteArray& tenantId) const override
+	{
+		imtauth::ITenantDirectoryProfileUniquePtr profilePtr(new imtauth::CTenantDirectoryProfile);
+		profilePtr->SetTenantId(tenantId);
+		profilePtr->SetListed(tenantId == TenantId(10) || tenantId == TenantId(99));
+
+		return profilePtr;
+	}
+	virtual bool SetProfile(const imtauth::ITenantDirectoryProfile& /*profile*/, QString& /*errorMessage*/) override { return false; }
+};
+
+
+/**
+	The connection manager keeping the events it publishes.
+*/
+class CTestConnectionManagerComp: public imtauthdb::CTenantConnectionRequestManagerComp
+{
+public:
+	typedef imtauthdb::CTenantConnectionRequestManagerComp BaseClass;
+
+	I_BEGIN_COMPONENT(CTestConnectionManagerComp);
+	I_END_COMPONENT;
+
+	/**
+		The events since the last call: "<type>" or "<type>:<status>".
+	*/
+	QStringList TakeEvents()
+	{
+		QStringList retVal;
+		for (const QVariantMap& event : std::as_const(m_events)){
+			const QString type = event.value(imtauth::TenantEvent::s_type).toString();
+			retVal << (event.contains(imtauth::TenantEvent::s_status) ? type + QLatin1Char(':') + event.value(imtauth::TenantEvent::s_status).toString() : type);
+		}
+
+		m_events.clear();
+
+		return retVal;
+	}
+
+	// reimplemented (istd::IChangeable)
+	virtual void EndChanges(const ChangeSet& changeSet) override
+	{
+		m_events += imtauth::TenantEvent::GetEvents(changeSet);
+
+		BaseClass::EndChanges(changeSet);
+	}
+
+private:
+	QList<QVariantMap> m_events;
+};
+
+
+/**
+	The connection manager on the address book of SeedAddressBook.
+*/
+struct CConnectionManagerFixture
+{
+	bool Init()
+	{
+		if (!SeedAddressBook(addressBook)){
+			return false;
+		}
+
+		tenants->InitComponent();
+		directory->InitComponent();
+		manager->SetRef("DatabaseEngine", s_fixturePtr->engine);
+		manager->SetRef("TenantManager", tenants);
+		manager->SetRef("TenantDirectory", directory);
+		manager->InitComponent();
+
+		return true;
+	}
+
+	/// The stored state of the request, -1 when there is none
+	int Status(const QByteArray& requestId)
+	{
+		imtauth::TenantConnectionRequest request;
+
+		return manager->GetConnectionRequest(requestId, request) ? int(request.status) : -1;
+	}
+
+	AddressBookProviderPtr addressBook;
+	icomp::TSimSharedComponentPtr<CTestTenantManagerComp> tenants;
+	icomp::TSimSharedComponentPtr<CTestDirectoryComp> directory;
+	icomp::TSimSharedComponentPtr<CTestConnectionManagerComp> manager;
+};
+
+
+QByteArray SeededRequestId(int number)
+{
+	return QStringLiteral("00000000-0000-4000-b000-%1").arg(number, 12, 10, QLatin1Char('0')).toUtf8();
+}
+
+
+QByteArray SeededConnectionId(int number)
+{
+	return QStringLiteral("00000000-0000-4000-c000-%1").arg(number, 12, 10, QLatin1Char('0')).toUtf8();
+}
+
+
+QByteArrayList SortedIds(QByteArrayList ids)
+{
+	std::sort(ids.begin(), ids.end());
+
+	return ids;
+}
+
+
+} // anonymous namespace
+
+
+void CContractSqlTest::testConnectionManager_TheCodeOfAnOrganization()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	// Made at the first use and kept
+	const QString code = fixture.manager->GetConnectionCode(TenantId(1));
+	QCOMPARE(code.size(), 12);
+	QCOMPARE(fixture.manager->GetConnectionCode(TenantId(1)), code);
+	QCOMPARE(fixture.manager->FindTenantByConnectionCode(code), TenantId(1));
+	QVERIFY(fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+	QVERIFY(fixture.manager->GetConnectionCode(TenantId(2)) != code);
+
+	// The old code finds nobody
+	const QString newCode = fixture.manager->RegenerateConnectionCode(TenantId(1));
+	QCOMPARE(newCode.size(), 12);
+	QVERIFY(newCode != code);
+	QCOMPARE(fixture.manager->GetConnectionCode(TenantId(1)), newCode);
+	QCOMPARE(fixture.manager->FindTenantByConnectionCode(newCode), TenantId(1));
+	QVERIFY(fixture.manager->FindTenantByConnectionCode(code).isEmpty());
+	QVERIFY(fixture.manager->FindTenantByConnectionCode(QString()).isEmpty());
+	QVERIFY(fixture.manager->FindTenantByConnectionCode(QStringLiteral("x' OR '1' = '1")).isEmpty());
+
+	// The setting stays with a new code
+	QVERIFY(fixture.manager->SetAllowConnectionsByCode(TenantId(1), false));
+	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+	QVERIFY(!fixture.manager->RegenerateConnectionCode(TenantId(1)).isEmpty());
+	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+	QVERIFY(fixture.manager->SetAllowConnectionsByCode(TenantId(1), true));
+	QVERIFY(fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+
+	// No organization, no code
+	QVERIFY(fixture.manager->GetConnectionCode("not-a-tenant").isEmpty());
+	QVERIFY(fixture.manager->RegenerateConnectionCode("not-a-tenant").isEmpty());
+	QVERIFY(!fixture.manager->SetAllowConnectionsByCode("not-a-tenant", true));
+
+	// A setting that cannot be read lets nobody in
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantConnectionCodes")")));
+	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+	QVERIFY(fixture.manager->RegenerateConnectionCode(TenantId(1)).isEmpty());
+}
+
+
+void CContractSqlTest::testConnectionManager_ARequestIsMadeOrRefused()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	const QString code = fixture.manager->GetConnectionCode(TenantId(1));
+	fixture.manager->TakeEvents();
+
+	// By the code; the message is a text, not a part of the query
+	const QString message = QStringLiteral("It's 100%1 'us' %2; --");
+	QString error;
+	const QByteArray requestId = fixture.manager->CreateConnectionRequest(TenantId(9), code, message, &error);
+	QVERIFY2(!requestId.isEmpty(), qPrintable(error));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList({imtauth::TenantEvent::s_connectionRequestCreated + QStringLiteral(":0")}));
+
+	imtauth::TenantConnectionRequest request;
+	QVERIFY(fixture.manager->GetConnectionRequest(requestId, request));
+	QCOMPARE(request.requestId, requestId);
+	QCOMPARE(request.sourceTenantId, TenantId(9));
+	QCOMPARE(request.targetTenantId, TenantId(1));
+	QCOMPARE(request.connectionCode, code);
+	QCOMPARE(request.message, message);
+	QCOMPARE(request.status, imtauth::TenantConnectionRequest::S_PENDING);
+	QVERIFY(QDateTime::fromString(request.createdAt, Qt::ISODateWithMs).isValid());
+	QVERIFY(request.respondedAt.isEmpty());
+
+	// One pending request of two organizations, whoever asks
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(9), code, QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("already pending")));
+	error.clear();
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(1), fixture.manager->GetConnectionCode(TenantId(9)), QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("already pending")));
+
+	// Partners already, whoever is the first of the connection
+	error.clear();
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(2), code, QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("already connected")));
+	error.clear();
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(3), code, QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("already connected")));
+
+	// The own code, a wrong one, none, and a source that does not exist
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(1), code).isEmpty());
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(5), QStringLiteral("WRONG")).isEmpty());
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(5), QString()).isEmpty());
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(99), code).isEmpty());
+
+	// By the ID only to an organization of the directory
+	const QByteArray listedId = fixture.manager->CreateConnectionRequestToTenant(TenantId(1), TenantId(10), QString(), &error);
+	QVERIFY2(!listedId.isEmpty(), qPrintable(error));
+	QVERIFY(fixture.manager->GetConnectionRequest(listedId, request));
+	QVERIFY(request.connectionCode.isEmpty());
+	error.clear();
+	QVERIFY(fixture.manager->CreateConnectionRequestToTenant(TenantId(1), TenantId(5), QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("not listed")));
+	error.clear();
+	QVERIFY(fixture.manager->CreateConnectionRequestToTenant(TenantId(1), TenantId(99), QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("Target organization not found")));
+	QVERIFY(fixture.manager->CreateConnectionRequestToTenant(TenantId(10), TenantId(10)).isEmpty());
+
+	// The code is switched off
+	fixture.manager->SetAllowConnectionsByCode(TenantId(1), false);
+	error.clear();
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(5), code, QString(), &error).isEmpty());
+	QVERIFY(error.contains(QStringLiteral("does not accept")));
+
+	// Only the two requests were made: 7 are of the seed
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT COUNT(*) FROM "TenantConnectionRequests")")), QStringList({QStringLiteral("9")}));
+}
+
+
+void CContractSqlTest::testConnectionManager_ARequestIsAnsweredOnceByTheRightSide()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	// Hotel (8) asks Alpha: Hotel and a stranger do not approve or reject, Alpha does not cancel
+	const QByteArray requestId = SeededRequestId(1);
+	QVERIFY(fixture.manager->ApproveConnectionRequest(requestId, TenantId(8)).isEmpty());
+	QVERIFY(fixture.manager->ApproveConnectionRequest(requestId, TenantId(2)).isEmpty());
+	QVERIFY(fixture.manager->ApproveConnectionRequest(requestId, QByteArray()).isEmpty());
+	QVERIFY(!fixture.manager->RejectConnectionRequest(requestId, TenantId(8)));
+	QVERIFY(!fixture.manager->CancelConnectionRequest(requestId, TenantId(1)));
+	QCOMPARE(fixture.Status(requestId), int(imtauth::TenantConnectionRequest::S_PENDING));
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(8)));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList());
+
+	const QByteArray connectionId = fixture.manager->ApproveConnectionRequest(requestId, TenantId(1));
+	QVERIFY(!connectionId.isEmpty());
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList({imtauth::TenantEvent::s_connectionRequestStatusChanged + QStringLiteral(":1")}));
+	QCOMPARE(fixture.Status(requestId), int(imtauth::TenantConnectionRequest::S_APPROVED));
+	QVERIFY(fixture.manager->AreConnected(TenantId(1), TenantId(8)));
+	QVERIFY(fixture.manager->AreConnected(TenantId(8), TenantId(1)));
+
+	imtauth::TenantConnectionRequest request;
+	QVERIFY(fixture.manager->GetConnectionRequest(requestId, request));
+	QVERIFY(QDateTime::fromString(request.respondedAt, Qt::ISODateWithMs).isValid());
+
+	// An answered request keeps its answer
+	QVERIFY(fixture.manager->ApproveConnectionRequest(requestId, TenantId(1)).isEmpty());
+	QVERIFY(!fixture.manager->RejectConnectionRequest(requestId, TenantId(1)));
+	QVERIFY(!fixture.manager->CancelConnectionRequest(requestId, TenantId(8)));
+	QCOMPARE(fixture.Status(requestId), int(imtauth::TenantConnectionRequest::S_APPROVED));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList());
+
+	// Rejected by the organization asked, cancelled by the asking one: nobody is connected
+	QVERIFY(fixture.manager->RejectConnectionRequest(SeededRequestId(2), TenantId(1)));
+	QCOMPARE(fixture.Status(SeededRequestId(2)), int(imtauth::TenantConnectionRequest::S_REJECTED));
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(7)));
+	QVERIFY(fixture.manager->CancelConnectionRequest(SeededRequestId(4), TenantId(1)));
+	QCOMPARE(fixture.Status(SeededRequestId(4)), int(imtauth::TenantConnectionRequest::S_CANCELED));
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(4)));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList({
+				imtauth::TenantEvent::s_connectionRequestStatusChanged + QStringLiteral(":2"),
+				imtauth::TenantEvent::s_connectionRequestStatusChanged + QStringLiteral(":3")}));
+}
+
+
+void CContractSqlTest::testConnectionManager_AnotherAnswerComesDuringTheApproval()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	// Another server cancels the request after it was read here and before it is approved
+	const QByteArray requestId = SeededRequestId(1);
+	int answerCount = 0;
+	s_enginePtr->beforeTransaction = [&answerCount, &requestId](){
+		if (Exec(QStringLiteral(R"(UPDATE "TenantConnectionRequests" SET "Status" = 3 WHERE "Id" = '%1')").arg(QString::fromUtf8(requestId)))){
+			++answerCount;
+		}
+	};
+	QVERIFY(fixture.manager->ApproveConnectionRequest(requestId, TenantId(1)).isEmpty());
+	s_enginePtr->beforeTransaction = nullptr;
+
+	QCOMPARE(answerCount, 1);
+	QCOMPARE(fixture.Status(requestId), int(imtauth::TenantConnectionRequest::S_CANCELED));
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(8)));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList());
+
+	// The connection cannot be written: the request stays pending
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "TenantConnections" RENAME TO "HiddenConnections")")));
+	QVERIFY(fixture.manager->ApproveConnectionRequest(SeededRequestId(2), TenantId(1)).isEmpty());
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "HiddenConnections" RENAME TO "TenantConnections")")));
+	QCOMPARE(fixture.Status(SeededRequestId(2)), int(imtauth::TenantConnectionRequest::S_PENDING));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList());
+
+	QVERIFY(!fixture.manager->ApproveConnectionRequest(SeededRequestId(2), TenantId(1)).isEmpty());
+}
+
+
+void CContractSqlTest::testConnectionManager_TheConnectionsOfAnOrganization()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	// The active ones of both sides, the oldest first
+	QCOMPARE(fixture.manager->GetConnectionIds(TenantId(1)), QByteArrayList({SeededConnectionId(1), SeededConnectionId(2), SeededConnectionId(3)}));
+	QCOMPARE(SortedIds(fixture.manager->GetConnectedTenantIds(TenantId(1))), QByteArrayList({TenantId(2), TenantId(3), TenantId(11)}));
+	QCOMPARE(fixture.manager->GetConnectedTenantIds(TenantId(3)), QByteArrayList({TenantId(1)}));
+	QCOMPARE(fixture.manager->GetConnectionRequestIds(TenantId(3)), QByteArrayList({SeededRequestId(7)}));
+	QCOMPARE(fixture.manager->GetConnectionRequestIds(TenantId(1)).size(), 6);
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(9)));
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(5)));
+
+	imtauth::TenantConnection connection;
+	QVERIFY(fixture.manager->GetConnection(SeededConnectionId(2), connection));
+	QCOMPARE(connection.connectionId, SeededConnectionId(2));
+	QCOMPARE(connection.tenantAId, TenantId(3));
+	QCOMPARE(connection.tenantBId, TenantId(1));
+	QCOMPARE(connection.status, imtauth::TenantConnection::S_ACTIVE);
+	QCOMPARE(connection.createdAt, AddressBookTime(11));
+
+	// Removed by a side of it, once
+	QVERIFY(!fixture.manager->RemoveConnection(SeededConnectionId(2), TenantId(2)));
+	QVERIFY(fixture.manager->AreConnected(TenantId(1), TenantId(3)));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList());
+	QVERIFY(fixture.manager->RemoveConnection(SeededConnectionId(2), TenantId(1)));
+	QVERIFY(!fixture.manager->AreConnected(TenantId(1), TenantId(3)));
+	QVERIFY(!fixture.manager->RemoveConnection(SeededConnectionId(2), TenantId(1)));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList({imtauth::TenantEvent::s_connectionRemoved}));
+
+	// Connected again: the same connection whichever side comes first, and an active one is kept
+	QCOMPARE(fixture.manager->EnsureConnection(TenantId(1), TenantId(3)), SeededConnectionId(2));
+	QVERIFY(fixture.manager->AreConnected(TenantId(3), TenantId(1)));
+	QCOMPARE(fixture.manager->EnsureConnection(TenantId(3), TenantId(1)), SeededConnectionId(2));
+	const QByteArray newId = fixture.manager->EnsureConnection(TenantId(12), TenantId(7));
+	QVERIFY(!newId.isEmpty());
+	QCOMPARE(fixture.manager->EnsureConnection(TenantId(7), TenantId(12)), newId);
+	QVERIFY(fixture.manager->EnsureConnection(TenantId(7), TenantId(7)).isEmpty());
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT COUNT(*) FROM "TenantConnections")")), QStringList({QStringLiteral("7")}));
+
+	// What is no ID matches nothing
+	QVERIFY(fixture.manager->GetConnectionIds("not-a-tenant").isEmpty());
+	QVERIFY(fixture.manager->GetConnectionIds(QByteArray()).isEmpty());
+	QVERIFY(fixture.manager->GetConnectedTenantIds("not-a-tenant").isEmpty());
+	QVERIFY(fixture.manager->GetConnectionRequestIds("not-a-tenant").isEmpty());
+	QVERIFY(!fixture.manager->GetConnection("not-a-connection", connection));
+	imtauth::TenantConnectionRequest request;
+	QVERIFY(!fixture.manager->GetConnectionRequest(QByteArray(), request));
+	QVERIFY(!fixture.manager->AreConnected("not-a-tenant", TenantId(1)));
+	QVERIFY(fixture.manager->EnsureConnection("not-a-tenant", TenantId(1)).isEmpty());
 }
 
 

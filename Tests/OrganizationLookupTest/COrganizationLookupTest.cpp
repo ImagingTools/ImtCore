@@ -50,9 +50,6 @@
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
-#include <imtauth/CTenantConnection.h>
-#include <imtauth/CTenantConnectionComp.h>
-#include <imtauth/CTenantConnectionRequestManagerComp.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInfoComp.h>
 #include <imtauth/CTenantInvitation.h>
@@ -353,97 +350,6 @@ QByteArray WrongCode(const QByteArray& code)
 {
 	return code == "000000" ? QByteArray("111111") : QByteArray("000000");
 }
-
-
-/**
-	The connection manager keeping the events it publishes.
-*/
-class CTestConnectionManagerComp: public imtauth::CTenantConnectionRequestManagerComp
-{
-public:
-	typedef imtauth::CTenantConnectionRequestManagerComp BaseClass;
-
-	I_BEGIN_COMPONENT(CTestConnectionManagerComp);
-	I_END_COMPONENT;
-
-	QStringList GetEventTypes() const
-	{
-		QStringList retVal;
-		for (const QVariantMap& event : m_events){
-			retVal << event.value(imtauth::TenantEvent::s_type).toString();
-		}
-
-		return retVal;
-	}
-
-	QList<QVariantMap> m_events;
-
-	// reimplemented (istd::IChangeable)
-	virtual void EndChanges(const ChangeSet& changeSet) override
-	{
-		m_events += imtauth::TenantEvent::GetEvents(changeSet);
-
-		BaseClass::EndChanges(changeSet);
-	}
-};
-
-
-class CConnectionFixture
-{
-public:
-	CConnectionFixture()
-	{
-		for (CTestCollectionComp* collectionPtr : {&requests.GetImpl(), &codes.GetImpl(), &connections.GetImpl()}){
-			collectionPtr->SetUuidFieldIds({"TenantAId", "TenantBId", "SourceTenantId", "TargetTenantId", "ConnectionId", "Id"});
-		}
-		requests->InitComponent();
-		codes->InitComponent();
-		connections->InitComponent();
-
-		manager->SetRef("RequestCollection", requests);
-		manager->SetRef("ConnectionCodeCollection", codes);
-		manager->SetRef("ConnectionCollection", connections);
-		manager->SetFactory("ConnectionFactory", &connectionFactory);
-		manager->InitComponent();
-	}
-
-	QByteArray AddConnection(
-				const QByteArray& tenantAId,
-				const QByteArray& tenantBId,
-				imtauth::ITenantConnectionInfo::ConnectionStatus status = imtauth::ITenantConnectionInfo::CS_ACTIVE)
-	{
-		const QByteArray connectionId = NewId();
-
-		imtauth::CIdentifiableTenantConnection connection;
-		connection.SetConnectionId(connectionId);
-		connection.SetTenantAId(tenantAId);
-		connection.SetTenantBId(tenantBId);
-		connection.SetStatus(status);
-
-		return connections->AddObject("TenantConnection", connection, connectionId);
-	}
-
-	CTestCollectionComp& Connections()
-	{
-		return connections.GetImpl();
-	}
-
-	imtauth::ITenantConnectionRequestManager& Manager()
-	{
-		return manager.GetImpl();
-	}
-
-	CTestConnectionManagerComp& EventManager()
-	{
-		return manager.GetImpl();
-	}
-
-	icomp::TSimSharedComponentPtr<CTestCollectionComp> requests;
-	icomp::TSimSharedComponentPtr<CTestCollectionComp> codes;
-	icomp::TSimSharedComponentPtr<CTestCollectionComp> connections;
-	icomp::TSimComponentsFactory<imtauth::CTenantConnectionComp> connectionFactory;
-	icomp::TSimSharedComponentPtr<CTestConnectionManagerComp> manager;
-};
 
 
 typedef icomp::TMakeComponentWrap<imtauth::CPersonalAccessToken, imtauth::IPersonalAccessToken, istd::IChangeable> CPersonalAccessTokenComp;
@@ -1025,40 +931,6 @@ void COrganizationLookupTest::testShareDocument_SharesUnderEachContract()
 }
 
 
-// Connections and relationships
-
-void COrganizationLookupTest::testGetConnectionIds_LoadsOnlyTheTenants()
-{
-	CConnectionFixture fixture;
-
-	const QByteArray tenantId = NewId();
-	for (int i = 0; i < 20; ++i){
-		fixture.AddConnection(NewId(), NewId());
-	}
-	const QByteArray asFirstId = fixture.AddConnection(tenantId, NewId());
-	const QByteArray asSecondId = fixture.AddConnection(NewId(), tenantId);
-	fixture.AddConnection(tenantId, NewId(), imtauth::ITenantConnectionInfo::CS_REMOVED);
-
-	fixture.Connections().ResetLoadCount();
-	QCOMPARE(Sorted(fixture.Manager().GetConnectionIds(tenantId)), Sorted({asFirstId, asSecondId}));
-	QCOMPARE(fixture.Connections().GetLoadCount(), 3);
-	QCOMPARE(fixture.Connections().GetUnfilteredSelectionCount(), 0);
-	QVERIFY(fixture.Connections().GetUnknownFieldIds().isEmpty());
-}
-
-
-void COrganizationLookupTest::testConnectionLookups_NonUuidIds_MatchNothing()
-{
-	CConnectionFixture fixture;
-	fixture.AddConnection("not-a-tenant", NewId());
-
-	fixture.Connections().ResetLoadCount();
-	QVERIFY(fixture.Manager().GetConnectionIds("not-a-tenant").isEmpty());
-	QVERIFY(fixture.Manager().GetConnectionIds(QByteArray()).isEmpty());
-	QCOMPARE(fixture.Connections().GetLoadCount(), 0);
-}
-
-
 // Personal access tokens
 
 void COrganizationLookupTest::testValidateToken_LoadsOnlyTheToken()
@@ -1257,23 +1129,6 @@ void COrganizationLookupTest::testRemoveUnrelatedShares_ReadsTheRelationshipsAga
 	QCOMPARE(fixture.Manager().GetShareOwnerTenantIds(tenantId), QByteArrayList({partnerId}));
 	QCOMPARE(fixture.Manager().GetShareOwnerTenantIds(tenantId), QByteArrayList({partnerId}));
 	QCOMPARE(fixture.Relationships().GetReadCount(), 2);
-}
-
-
-// Removal events
-
-void COrganizationLookupTest::testRemoveConnection_PublishesTheConnectionRemoval()
-{
-	CConnectionFixture fixture;
-
-	const QByteArray tenantId = NewId();
-	const QByteArray partnerId = NewId();
-	const QByteArray connectionId = fixture.AddConnection(tenantId, partnerId);
-
-	// The owners are told once about the removed entry of the address book
-	QVERIFY(fixture.Manager().RemoveConnection(connectionId, tenantId));
-	QCOMPARE(fixture.EventManager().GetEventTypes(), QStringList({imtauth::TenantEvent::s_connectionRemoved}));
-	QVERIFY(!fixture.Manager().AreConnected(tenantId, partnerId));
 }
 
 
@@ -2694,18 +2549,48 @@ public:
 };
 
 
+/**
+	The grants of the contracts as the database gives them: \c isReadable false fails the reading.
+*/
+class CTestContractGrantProviderComp: public icomp::CComponentBase, virtual public imtauth::IContractGrantProvider
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestContractGrantProviderComp);
+		I_REGISTER_INTERFACE(imtauth::IContractGrantProvider);
+	I_END_COMPONENT;
+
+	virtual bool GetGrantsInForce(
+				const QByteArrayList& granteeTenantIds,
+				const QByteArrayList& /*groupIds*/,
+				const QByteArray& grantorTenantId,
+				const QByteArray& /*productId*/,
+				imtauth::ContractGrants& grants) const override
+	{
+		grants.clear();
+		for (const imtauth::ContractGrant& grant : stored){
+			if (granteeTenantIds.contains(grant.granteeTenantId) && (grantorTenantId.isEmpty() || grant.grantorTenantId == grantorTenantId)){
+				grants.append(grant);
+			}
+		}
+
+		return isReadable;
+	}
+
+	imtauth::ContractGrants stored;
+	bool isReadable = true;
+};
+
+
 class CContractFixture
 
 {
 public:
 	/**
 		\param cacheSize	CacheSize of the manager; its default when 0.
-		\param hasAudience	Whether the manager makes contracts with lists of users (\c audience).
-		\param hasUserContracts	Whether the users list their contracts (\c userContracts); \c users and \c groups are theirs.
-		\param hasGroupMembers	Whether the users of the groups are read in the database (\c groupMembers); the memberships are \c memberships.
-		\param hasJournal	Whether the journals are read in the database (\c journal).
 	*/
-	explicit CContractFixture(int cacheSize = 0, bool hasAudience = false, bool hasUserContracts = false, bool hasGroupMembers = false, bool hasJournal = false)
+	explicit CContractFixture(int cacheSize = 0)
 	{
 		users->InitComponent();
 		groups->InitComponent();
@@ -2762,28 +2647,19 @@ public:
 		if (cacheSize > 0){
 			manager->SetIntAttr("CacheSize", cacheSize);
 		}
-		if (hasAudience){
-			audience->InitComponent();
-			manager->SetRef("ContractAudience", audience);
-			connections->InitComponent();
-			manager->SetRef("UserConnections", connections);
-		}
+		audience->InitComponent();
+		manager->SetRef("ContractAudience", audience);
+		connections->InitComponent();
+		manager->SetRef("UserConnections", connections);
 		manager->SetRef("UserCollection", users);
 		manager->SetRef("GroupCollection", groups);
-		if (hasUserContracts){
-			userContracts->InitComponent();
-			manager->SetRef("UserContractProvider", userContracts);
-		}
-		// The users of the groups read in the database, with the memberships
-		if (hasGroupMembers){
-			groupMembers->InitComponent();
-			manager->SetRef("ContractGroupMembers", groupMembers);
-			manager->SetRef("MembershipManager", memberships.manager);
-		}
-		if (hasJournal){
-			journal->InitComponent();
-			manager->SetRef("ContractJournal", journal);
-		}
+		userContracts->InitComponent();
+		manager->SetRef("UserContractProvider", userContracts);
+		groupMembers->InitComponent();
+		manager->SetRef("ContractGroupMembers", groupMembers);
+		manager->SetRef("MembershipManager", memberships.manager);
+		journal->InitComponent();
+		manager->SetRef("ContractJournal", journal);
 		manager->InitComponent();
 	}
 
@@ -3101,7 +2977,6 @@ class CProposalFixture
 {
 public:
 	CProposalFixture()
-		:contracts(0, true)
 	{
 		contracts.audience->eligibleUserIds = {"eva", "boris"};
 		contracts.connections->knownConnections = {QString::fromLatin1(s_tenantId + " eva")};
@@ -4247,12 +4122,7 @@ void COrganizationLookupTest::testContracts_UserListIsAPartyOfTheInitiator()
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
 	QString error;
 
-	// Without the lists of users no contract has one
-	CContractFixture plain;
-	QVERIFY(plain.CreateAudienceContract(actor, true, error).isEmpty());
-	QCOMPARE(error, QStringLiteral("Contracts with users are not available"));
-
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
 	QVERIFY2(!contractId.isEmpty(), qPrintable(error));
 	imtauth::IContractInfoUniquePtr contractPtr = fixture.manager->GetContract(contractId);
@@ -4285,7 +4155,7 @@ void COrganizationLookupTest::testContracts_UserListChangesAreJournaled()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"u1", "u2", "u3"};
 	QString error;
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
@@ -4348,7 +4218,7 @@ void COrganizationLookupTest::testContracts_UserListIsOfferedTheTerms()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"u1", "u2", "u3", "u4", "u5", "u6"};
 	fixture.audience->createdUserIds = {"u5", "u6"};
 	QString error;
@@ -4402,7 +4272,7 @@ void COrganizationLookupTest::testContracts_EntryOfTheListNeedsItsOwnAcceptance(
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"u1", "u2", "u3"};
 	QString error;
 
@@ -4437,7 +4307,7 @@ void COrganizationLookupTest::testContracts_UserOfTheListAnswersFromAnywhere()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"external"};
 	QString error;
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, false, error);
@@ -4475,7 +4345,7 @@ void COrganizationLookupTest::testContracts_UserAddedAgainAnswersAgain()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"external", "other"};
 	QString error;
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
@@ -4523,7 +4393,7 @@ void COrganizationLookupTest::testContracts_RemovingFromTheListKeepsTheAnswersOf
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"external", "other"};
 	QString error;
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
@@ -4559,7 +4429,7 @@ void COrganizationLookupTest::testContracts_AUserOfTheListWhoAcceptsIsConnected(
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"external", "member"};
 	QString error;
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
@@ -4769,7 +4639,7 @@ void COrganizationLookupTest::testDelegatedAccess_TheListGivesThePermissionsOfTh
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.AddSnapshot("ProLife");
 	fixture.audience->eligibleUserIds = {"external", "signer", "waived"};
 	QString error;
@@ -4807,6 +4677,9 @@ void COrganizationLookupTest::testDelegatedAccess_TheListGivesThePermissionsOfTh
 	access.SetRef("GroupCollection", groups);
 	access.SetRef("TenantManager", fixture.tenantManager);
 	access.SetRef("ContractAudience", fixture.audience);
+	icomp::TSimSharedComponentPtr<CTestContractGrantProviderComp> grants;
+	grants->InitComponent();
+	access.SetRef("GrantProvider", grants);
 	access.InitComponent();
 
 	// Before the conclusion the list has nothing
@@ -4835,6 +4708,27 @@ void COrganizationLookupTest::testDelegatedAccess_TheListGivesThePermissionsOfTh
 	QVERIFY(access.GetDelegatedPermissions("signer", tenantId, "ProLife").isEmpty());
 	QVERIFY(access.GetDelegatingTenantIds("signer", "ProLife").isEmpty());
 
+	// The grants the contracts give to the groups of a member of another organization
+	const QByteArray homeTenantId = "22222222-2222-4222-8222-222222222222";
+	const QByteArray memberId = "33333333-3333-4333-8333-333333333333";
+	imtauth::CIdentifiableUserGroupInfo group;
+	QCOMPARE(groups->AddObject("UserGroup", group, "group"), QByteArray("group"));
+	imtauth::CIdentifiableUserInfo member;
+	member.AddToGroup("group");
+	QCOMPARE(users->AddObject("User", member, memberId), memberId);
+	QVERIFY(!memberships.Add(memberId, homeTenantId).isEmpty());
+	grants->stored = {{tenantId, homeTenantId, {"/Product/View", "/NotOfTheGrantor/Edit"}}};
+	QCOMPARE(access.GetDelegatedPermissions(memberId, tenantId, "ProLife", &isRead), QByteArrayList({"/Product/View"}));
+	QVERIFY(isRead);
+
+	// Grants that cannot be read give nothing, and the failure is reported
+	grants->isReadable = false;
+	QVERIFY(access.GetDelegatedPermissions(memberId, tenantId, "ProLife", &isRead).isEmpty());
+	QVERIFY(!isRead);
+	QVERIFY(!access.HasDelegatedAccess(memberId, tenantId, "ProLife", &isRead));
+	QVERIFY(!isRead);
+	grants->isReadable = true;
+
 	// The organization gives no more than it holds now
 	imtbase::IObjectCollection::DataPtr tenantDataPtr;
 	QVERIFY(fixture.tenantCollection->GetObjectData(tenantId, tenantDataPtr));
@@ -4855,7 +4749,7 @@ void COrganizationLookupTest::testNotifications_TheListReceivesTheOffers()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"u1", "u2", "u3", "u4"};
 	CMembershipFixture memberships;
 	icomp::TSimSharedComponentPtr<CTestNotificationSenderComp> sender;
@@ -4929,7 +4823,7 @@ void COrganizationLookupTest::testNotifications_TheListLearnsTheNoticeAndItsRevo
 
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	fixture.audience->eligibleUserIds = {"u1", "u2"};
 	CMembershipFixture memberships;
 	icomp::TSimSharedComponentPtr<CTestNotificationSenderComp> sender;
@@ -4990,16 +4884,10 @@ void COrganizationLookupTest::testNotifications_TheListLearnsTheNoticeAndItsRevo
 
 void COrganizationLookupTest::testContracts_UserContractsComeWithTheGroupsOfTheUser()
 {
-	// Without the provider a user cannot list its contracts
 	imtauth::UserContractListRequest request;
 	request.userId = "user";
 	imtauth::UserContractPage page;
-	{
-		CContractFixture fixture;
-		QVERIFY(!fixture.manager->ListUserContracts(request, page));
-	}
-
-	CContractFixture fixture(0, false, true);
+	CContractFixture fixture;
 	imtauth::CIdentifiableUserGroupInfo leaf, root;
 	QVERIFY(leaf.AddParentGroup("root"));
 	QCOMPARE(fixture.groups->AddObject("UserGroup", leaf, "leaf"), QByteArray("leaf"));
@@ -5456,7 +5344,7 @@ void COrganizationLookupTest::testGrantCache_KeptByAnswersAndRecordsDroppedByACo
 void COrganizationLookupTest::testGroupMembers_ReadInTheDatabaseWithTheNestedGroups()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
-	CContractFixture fixture(0, false, false, true);
+	CContractFixture fixture;
 
 	// G1 is bound; G2 is below it, G3 apart; a group of another organization below G1 is not of the scope
 	imtauth::CIdentifiableUserGroupInfo first, second, third, foreign;
@@ -5604,12 +5492,12 @@ void COrganizationLookupTest::testMemberAcceptances_OnlyOfTheUsersAskedAbout()
 
 /**
 	The journal is read a page at a time and the reminder looks for its record in the database, without the whole
-	journal; without the journal in the database the manager cuts the page itself, the newest first.
+	journal.
 */
 void COrganizationLookupTest::testJournal_PagesAndTheReminderLookupInTheDatabase()
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
-	CContractFixture fixture(0, false, false, false, true);
+	CContractFixture fixture;
 
 	imtauth::CIdentifiableContractInfo contract;
 	const QByteArray contractId = NewId();
@@ -5653,42 +5541,6 @@ void COrganizationLookupTest::testJournal_PagesAndTheReminderLookupInTheDatabase
 	fixture.journal->isReadable = false;
 	QVERIFY(!fixture.manager->RecordReminder(contractId, tenantId, "k3"));
 	QCOMPARE(fixture.events->GetElementIds().size(), 1);
-
-	// Without the journal in the database
-	CContractFixture memoryFixture;
-	QCOMPARE(memoryFixture.contracts->AddObject("Contract", contract, contractId), contractId);
-	QVERIFY(memoryFixture.manager->RecordReminder(contractId, tenantId, "k1"));
-	QVERIFY(!memoryFixture.manager->RecordReminder(contractId, tenantId, "k1"));
-	QVERIFY(memoryFixture.manager->RecordReminder(contractId, tenantId, "k2"));
-	for (int index = 0; index < 3; ++index){
-		imtauth::CIdentifiableContractEventInfo event;
-		event.SetEventId("e" + QByteArray::number(index));
-		event.SetContractId(contractId);
-		event.SetEventType(imtauth::IContractEventInfo::ET_UPDATED);
-		event.SetTime(QDateTime::currentDateTimeUtc().addDays(index - 10));
-		QCOMPARE(memoryFixture.events->AddObject("ContractEvent", event, event.GetEventId()), event.GetEventId());
-	}
-
-	request = imtauth::ContractEventListRequest();
-	request.contractId = contractId;
-	request.tenantId = "22222222-2222-4222-8222-222222222222";
-	request.offset = 1;
-	request.count = 1;
-	QVERIFY(memoryFixture.manager->ListEvents(request, page));
-	QCOMPARE(page.totalCount, 3);
-	QCOMPARE(page.events.size(), 1);
-	QCOMPARE(page.events[0]->GetEventId(), QByteArray("e1"));
-
-	request.tenantId = tenantId;
-	request.offset = 0;
-	request.count = 50;
-	request.eventTypes = {int(imtauth::IContractEventInfo::ET_REMINDER_SENT)};
-	QVERIFY(memoryFixture.manager->ListEvents(request, page));
-	QCOMPARE(page.totalCount, 2);
-	// Made in the same moment: the order of the two is the one of their IDs
-	QByteArrayList subjectIds = {page.events[0]->GetSubjectId(), page.events[1]->GetSubjectId()};
-	std::sort(subjectIds.begin(), subjectIds.end());
-	QCOMPARE(subjectIds, QByteArrayList({"k1", "k2"}));
 }
 
 

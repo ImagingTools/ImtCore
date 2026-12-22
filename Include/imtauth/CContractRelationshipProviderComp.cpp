@@ -239,15 +239,6 @@ AudienceSharingContracts CContractRelationshipProviderComp::GetAudienceSharingCo
 		return retVal;
 	}
 
-	// Without the lists nobody gives anything: an empty answer, not an error
-	if (!m_contractAudienceCompPtr.IsValid()){
-		if (isReadPtr != nullptr){
-			*isReadPtr = true;
-		}
-
-		return retVal;
-	}
-
 	// Only the contracts with a list, by the index: an organization may have tens of thousands of others
 	bool isRead = false;
 	const ContractInfoList contracts = m_contractProviderCompPtr->GetAudienceContracts(tenantId, productId, &isRead);
@@ -303,14 +294,6 @@ RelatedTenantInfos CContractRelationshipProviderComp::GetPersonalShareTargets(
 	}
 
 	if (userId.isEmpty() || productId.isEmpty()){
-		return retVal;
-	}
-
-	if (!m_contractAudienceCompPtr.IsValid()){
-		if (isReadPtr != nullptr){
-			*isReadPtr = true;
-		}
-
 		return retVal;
 	}
 
@@ -390,7 +373,7 @@ bool CContractRelationshipProviderComp::FilterBoundAudience(
 	// The result may be the list asked about
 	const QByteArrayList askedIds = userIds;
 	boundUserIds.clear();
-	if (tenantId.isEmpty() || productId.isEmpty() || contractId.isEmpty() || !m_contractAudienceCompPtr.IsValid()){
+	if (tenantId.isEmpty() || productId.isEmpty() || contractId.isEmpty()){
 		return false;
 	}
 

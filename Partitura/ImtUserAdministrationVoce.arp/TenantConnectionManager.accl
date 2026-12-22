@@ -8,12 +8,10 @@
         </VersionInfos>
     </AcfHeader>
     <PositionMap>
+        <Element ComponentName="AddressBookProvider" X="925" Y="75" Note=""/>
         <Element ComponentName="ConnectionCodesNotificationPublisher" X="900" Y="450" Note=""/>
         <Element ComponentName="Demultiplexer" X="300" Y="700" Note=""/>
         <Element ComponentName="SlaveSubscriberController" X="625" Y="700" Note=""/>
-        <Element ComponentName="TenantConnectionCodeInfo" X="925" Y="75" Note=""/>
-        <Element ComponentName="TenantConnectionInfo" X="425" Y="200" Note=""/>
-        <Element ComponentName="TenantConnectionRequestInfo" X="700" Y="200" Note=""/>
         <Element ComponentName="TenantConnectionRequestManager" X="600" Y="75" Note=""/>
         <Element ComponentName="TenantConnectionsSelectController" X="973" Y="728" Note=""/>
     </PositionMap>

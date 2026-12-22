@@ -1128,6 +1128,7 @@
 - `canChangeOrganizationName: bool` — только чтение
 - `canChangeOrganizationDescription: bool` — только чтение
 - `canEditOrganization: bool` — только чтение
+- `canSwitchOrganizationActive: bool` — только чтение
 - `canViewOrganizationMembers: bool` — только чтение
 - `canInviteOrganizationMember: bool` — только чтение
 - `canExcludeOrganizationMember: bool` — только чтение

@@ -500,6 +500,11 @@ void CObjectCollectionControllerCompBase::OnComponentCreated()
 	RegisterFilterToSelectionParams(m_documentCollectionFilter, m_documentFilterRepresentationController);
 	RegisterFilterToSelectionParams(m_complexCollectionFilter, m_complexCollectionFilterRepresentationController);
 	RegisterFilterToSelectionParams(m_objectIdFilter, m_objectIdFilterRepresentationController);
+
+	const QStringList accessSettingErrors = GetAccessSettingErrors();
+	for (const QString& error : accessSettingErrors){
+		SendCriticalMessage(0, error, "CObjectCollectionControllerCompBase");
+	}
 }
 
 
@@ -2576,6 +2581,43 @@ istd::IChangeableUniquePtr CObjectCollectionControllerCompBase::ExtractObject(co
 
 
 // protected methods
+
+QStringList CObjectCollectionControllerCompBase::GetAccessSettingErrors() const
+{
+	const bool isTenantFilterEnabled = m_tenantFilterEnabledAttrPtr.IsValid() && *m_tenantFilterEnabledAttrPtr;
+	// The attributes only: resolving the references here would create their components before they are needed
+	const bool hasShareManager = m_documentShareManagerCompPtr.GetAttributePtr() != nullptr;
+	const bool hasJournal = m_contractDocumentJournalCompPtr.GetAttributePtr() != nullptr;
+	const bool hasTransfer = m_documentTenantTransferCompPtr.GetAttributePtr() != nullptr;
+	const bool hasSpaceAccess = m_spaceAccessProviderCompPtr.GetAttributePtr() != nullptr;
+
+	QStringList problems;
+	if (!isTenantFilterEnabled && (hasShareManager || hasTransfer)){
+		problems << QStringLiteral("the documents belong to organizations (DocumentShareManager or DocumentTenantTransfer is set), but TenantFilterEnabled is off: the lists are not restricted to the organization");
+	}
+
+	if (hasJournal && !hasShareManager){
+		problems << QStringLiteral("ContractDocumentJournal is set without DocumentShareManager: there are no shares to record");
+	}
+
+	if (hasTransfer && !hasSpaceAccess){
+		problems << QStringLiteral("DocumentTenantTransfer is set without SpaceAccessProvider: every transfer is refused");
+	}
+
+	if (hasSpaceAccess && !hasTransfer){
+		problems << QStringLiteral("SpaceAccessProvider is set without DocumentTenantTransfer: every transfer is refused");
+	}
+
+	const QString collectionId = m_collectionIdAttrPtr.IsValid() ? QString::fromUtf8(*m_collectionIdAttrPtr) : QString();
+
+	QStringList retVal;
+	for (const QString& problem : std::as_const(problems)){
+		retVal << QStringLiteral("Access to the collection '%1': %2").arg(collectionId, problem);
+	}
+
+	return retVal;
+}
+
 
 void CObjectCollectionControllerCompBase::ReplaceComplexFilterFields(imtbase::IComplexCollectionFilter& filter) const
 {
