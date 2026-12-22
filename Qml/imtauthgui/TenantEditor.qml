@@ -1038,16 +1038,4 @@ DocumentViewBase {
 			editorHost: container.__headerHost ? container : null
 		}
 	}
-
-	Component {
-		id: messagesPageComp
-
-		TenantMessagesPage {
-			model: container.tenantData
-			stateManager: stateManager_
-			apiClient: container.apiClient
-			headerHost: container.__headerHost ? container : null
-			editorHost: container.__headerHost ? container : null
-		}
-	}
 }
