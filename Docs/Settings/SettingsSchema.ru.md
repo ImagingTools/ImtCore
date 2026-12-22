@@ -419,7 +419,11 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 </Element>
 ```
 
-Проверка — тест `Tests/ScriptedSettingsTest` (ImtCore, нужен `BUILD_TESTING`).
+У Puma так задано шифрование SMTP (`PumaVoce/PumaSmtpSettings`, экспорт `SmtpEncryptionParam`). Его читает
+`ImtMailPck/SmtpClient` через ссылку `EncryptionParam`: варианты `ssl`, `startTls` и `none`. Без настроек выбора
+нет, и клиент берёт свой атрибут `Encryption` (по умолчанию `ssl`, как было раньше).
+
+Проверка — тесты `Tests/ScriptedSettingsTest` и `Tests/SmtpClientTest` (ImtCore, нужен `BUILD_TESTING`).
 
 ### 6.6. Параметры без адаптера
 
