@@ -139,6 +139,7 @@ Dialog {
 		if (!dialog.canLeave() || dialog.__busy)
 			return
 		dialog.__busy = true
+		AuthorizationController.setOrganizationClosedByUser(dialog.tenantId)
 		dialog.apiClient.leaveOrganization(dialog.tenantId, function(errorText) {
 			dialog.__finishLeaving(errorText, qsTr("You left the organization \"%1\".").arg(dialog.tenantName))
 		})
@@ -148,6 +149,7 @@ Dialog {
 		if (!dialog.canRemove() || dialog.__busy)
 			return
 		dialog.__busy = true
+		AuthorizationController.setOrganizationClosedByUser(dialog.tenantId)
 		dialog.apiClient.removeOrganization(dialog.tenantId, function(errorText) {
 			dialog.__finishLeaving(errorText, qsTr("The organization \"%1\" was removed.").arg(dialog.tenantName))
 		})
@@ -156,6 +158,7 @@ Dialog {
 	function __finishLeaving(errorText, doneText) {
 		dialog.__busy = false
 		if (errorText !== "") {
+			AuthorizationController.setOrganizationClosedByUser("")
 			PopupManager.addErrorMessage(errorText, true)
 			return
 		}
@@ -174,6 +177,9 @@ Dialog {
 		}
 
 		function onTenantSelected(tenantId) {
+			// Leaving or removing the organization: the dialog ends with the answer, and says how it went
+			if (dialog.__busy)
+				return
 			if (dialog.tenantId !== "" && tenantId !== dialog.tenantId)
 				dialog.closeNow()
 		}

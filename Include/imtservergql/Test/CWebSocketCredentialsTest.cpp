@@ -11,16 +11,20 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QSemaphore>
+#include <ilog/CMessage.h>
 #include <imod/TModelWrap.h>
 #include <icomp/TSimComponentWrap.h>
+#include <iprm/TParamsPtr.h>
 #include <istd/CChangeNotifier.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/CCachedObjectCollectionComp.h>
 #include <imtbase/IOperationContext.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtclientgql/CObjectCollectionSubscriberComp.h>
 #include <imtclientgql/CGqlRemoteRepresentationControllerComp.h>
 #include <imtclientgql/CSubscriptionManagerComp.h>
 #include <imtauth/CDocumentShareManagerComp.h>
+#include <imtauth/IDocumentTenantTransfer.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/CGqlRequestContextManager.h>
@@ -36,7 +40,6 @@
 #include <imtservergql/CAccessChangePublisherComp.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
 #include <imtauthgql/CConnectionCodesNotificationPublisherComp.h>
-#include <imtauthgql/CCrossTenantMessageNotificationPublisherComp.h>
 #include <imtauthgql/CTenantNotificationPublisherComp.h>
 #include <imtservergql/CConnectionStatusSubscriberControllerComp.h>
 #include <imtservergql/CObjectCollectionChangeNotifierComp.h>
@@ -81,11 +84,18 @@ public:
 	mutable std::atomic<int> maxRunningChecks{0};
 	QDateTime sessionExpiresAt;
 	mutable QByteArrayList invalidatedTokens;
+	// The request contexts are refused from this one on, none for 0
+	int refusedFromContext = 0;
 	QByteArray requestContextToken;
 
 	imtgql::IGqlContextUniquePtr CreateGqlContext(const imtgql::IGqlContext::Headers& headers, ContextCreationError& error) const override
 	{
 		++requestContexts;
+		if (refusedFromContext > 0 && requestContexts.load() >= refusedFromContext){
+			error.status = static_cast<ContextCreationStatus>(refusal.load());
+			error.message = QStringLiteral("Credential refused");
+			return nullptr;
+		}
 		error.status = CCS_OK;
 		auto contextPtr = CreateAccessContext(access.load());
 		contextPtr->SetToken(requestContextToken.isEmpty() ? headers.value(imtbase::s_authenticationTokenHeaderId) : requestContextToken);
@@ -417,6 +427,44 @@ protected:
 	istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray&) const override
 	{
 		return new imtauth::CUserInfo;
+	}
+};
+
+
+// "system" is a system document, also after its removal, as the bindings of a database keep it
+class CSystemDocumentCollectionComp: public CCacheCollectionComp
+{
+public:
+	typedef CCacheCollectionComp BaseClass;
+	I_BEGIN_COMPONENT(CSystemDocumentCollectionComp)
+	I_END_COMPONENT
+
+	bool isReadable = true;
+
+	Ids GetElementIds(int /*offset*/, int /*count*/, const iprm::IParamsSet* selectionParamsPtr, ilog::IMessageConsumer* logPtr) const override
+	{
+		if (!isReadable){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, "The collection could not be read", "Test")));
+			}
+
+			return Ids();
+		}
+
+		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(selectionParamsPtr, "TenantFilter", false);
+		iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(selectionParamsPtr, imtcol::IObjectIdFilter::PARAM_ID, false);
+		if (!tenantFilterPtr.IsValid() || !objectIdFilterPtr.IsValid()){
+			return Ids();
+		}
+
+		const bool isSystemSelected = tenantFilterPtr->GetTenantId() == imtbase::s_systemTenantId.toByteArray()
+					&& tenantFilterPtr->GetFilterMode() == imtauth::TFM_INCLUDE;
+
+		if (!isSystemSelected || !objectIdFilterPtr->GetObjectIds().contains("system")){
+			return Ids();
+		}
+
+		return Ids{QByteArray("system")};
 	}
 };
 
@@ -1299,6 +1347,86 @@ void CWebSocketCredentialsTest::SharedRemovalRefreshesOnlyAffectedTenants()
 }
 
 
+void CWebSocketCredentialsTest::SystemDocumentChangeRefreshesEveryTenant_data()
+{
+	QTest::addColumn<QByteArray>("removedId");
+	QTest::addColumn<bool>("isReadable");
+	QTest::addColumn<QStringList>("expectedRecipients");
+
+	const QStringList everyTenant = {"other", "owner", "recipient"};
+	QTest::newRow("removed system document") << QByteArray("system") << true << everyTenant;
+	QTest::newRow("removed ordinary document") << QByteArray("private") << true << QStringList({"owner"});
+	QTest::newRow("removed document of an unknown space") << QByteArray("private") << false << everyTenant;
+	QTest::newRow("moved to the system documents") << QByteArray() << true << everyTenant;
+}
+
+
+void CWebSocketCredentialsTest::SystemDocumentChangeRefreshesEveryTenant()
+{
+	QFETCH(QByteArray, removedId);
+	QFETCH(bool, isReadable);
+	QFETCH(QStringList, expectedRecipients);
+
+	icomp::TSimSharedComponentPtr<CSystemDocumentCollectionComp> source;
+	source->InitComponent();
+	source->isReadable = isReadable;
+	imtauth::CUserInfo user;
+	QCOMPARE(source->InsertNewObject("User", "Private", "", &user, "private"), QByteArray("private"));
+	QCOMPARE(source->InsertNewObject("User", "System", "", &user, "system"), QByteArray("system"));
+
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> delivery;
+	delivery->InitComponent();
+	icomp::TSimSharedComponentPtr<CCachePublisherComp> publisher;
+	publisher->SetRef("ObjectCollection", source);
+	publisher->SetRef("RequestManager", delivery);
+	publisher->SetIdAttr("CollectionId", "Users");
+	publisher->SetBoolAttr("TenantScoped", true);
+	publisher->InitComponent();
+
+	imtrest::CWebSocketProtocolEngineComp engine;
+	imtrest::CWebSocketRequest networkRequest(engine);
+	networkRequest.SetConnectionId("connection");
+	for (const QByteArray& tenant : QByteArrayList{"owner", "recipient", "other"}){
+		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
+		context->SetTenantId(tenant);
+		imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnUsersCollectionChanged");
+		request.AddField("typeOperation", imtgql::CGqlFieldObject());
+		request.SetGqlContext(context);
+		QString error;
+		QVERIFY2(publisher->RegisterSubscription(tenant, request, networkRequest, error), qPrintable(error));
+	}
+
+	// The refresh names no document
+	QStringList recipients;
+	delivery->onResponse = [&recipients](const QByteArray& bytes){
+		const auto frame = QJsonDocument::fromJson(bytes).object();
+		recipients.append(frame.value("id").toString());
+		const auto data = frame.value("payload").toObject().value("data").toObject();
+		const QJsonObject refresh{{"typeOperation", "updated"}};
+		QCOMPARE(data.value("OnUsersCollectionChanged").toObject(), refresh);
+	};
+
+	imtgql::CGqlContext owner;
+	owner.SetTenantId("owner");
+	imtgql::CGqlRequestContextManager::SetContext(&owner);
+	if (!removedId.isEmpty()){
+		source->RemoveElements({removedId});
+	}
+	else{
+		imtbase::ICollectionInfo::MultiElementNotifierInfo movedInfo;
+		movedInfo.elementIds.push_back("private");
+		istd::IChangeable::ChangeSet changes(istd::IChangeable::CF_ANY);
+		changes.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(movedInfo));
+		changes.SetChangeInfo(imtauth::IDocumentTenantTransfer::CN_SYSTEM_DOCUMENTS, true);
+		istd::CChangeNotifier notifier(&*source, &changes);
+	}
+	imtgql::CGqlRequestContextManager::Clear();
+
+	recipients.sort();
+	QCOMPARE(recipients, expectedRecipients);
+}
+
+
 void CWebSocketCredentialsTest::MoreAccessKeepsTheCacheFresh()
 {
 	icomp::TSimSharedComponentPtr<CCacheCollectionComp> source;
@@ -1507,11 +1635,6 @@ void CWebSocketCredentialsTest::RecipientChannelsAreDeclaredByCommand()
 	QVERIFY(IsOpen(*connectionCodes, Controller::SK_RECIPIENT, request("OnOrganizationConnectionsChanged")));
 	QVERIFY(!IsOpen(*connectionCodes, Controller::SK_RECIPIENT, request("OnMembershipNotification")));
 
-	icomp::TSimSharedComponentPtr<imtauthgql::CCrossTenantMessageNotificationPublisherComp> messages;
-	messages->InsertMultiAttr("CommandIds", QString("OnCrossTenantMessageNotification"));
-	messages->InitComponent();
-	QVERIFY(IsOpen(*messages, Controller::SK_RECIPIENT, request("OnCrossTenantMessageNotification")));
-
 	icomp::TSimSharedComponentPtr<imtauthgql::CTenantNotificationPublisherComp> restrictedMembership;
 	restrictedMembership->InsertMultiAttr("CommandIds", QString("OnMembershipNotification"));
 	restrictedMembership->InsertMultiAttr("ReadPermissions", QByteArray("/Read"));
@@ -1524,12 +1647,6 @@ void CWebSocketCredentialsTest::RecipientChannelsAreDeclaredByCommand()
 	restrictedCodes->InitComponent();
 	QVERIFY(!IsOpen(*restrictedCodes, Controller::SK_RECIPIENT, request("OnConnectionCodesNotification")));
 	QVERIFY(!IsOpen(*restrictedCodes, Controller::SK_RECIPIENT, request("OnOrganizationConnectionsChanged")));
-
-	icomp::TSimSharedComponentPtr<imtauthgql::CCrossTenantMessageNotificationPublisherComp> restrictedMessages;
-	restrictedMessages->InsertMultiAttr("CommandIds", QString("OnCrossTenantMessageNotification"));
-	restrictedMessages->InsertMultiAttr("ReadPermissions", QByteArray("/Read"));
-	restrictedMessages->InitComponent();
-	QVERIFY(!IsOpen(*restrictedMessages, Controller::SK_RECIPIENT, request("OnCrossTenantMessageNotification")));
 
 	// Not by default
 	icomp::TSimSharedComponentPtr<CPlainPublisherComp> plain;
@@ -2188,10 +2305,18 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal_data()
 {
 	QTest::addColumn<int>("upstreamStatus");
 	QTest::addColumn<QByteArray>("requestContextToken");
+	QTest::addColumn<int>("checkedAgain");
 	QTest::addColumn<int>("expectedStatus");
-	QTest::newRow("unauthorized") << 401 << QByteArray() << int(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
-	QTest::newRow("forbidden") << 403 << QByteArray() << int(imtrest::IProtocolEngine::SC_OK);
-	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << int(imtrest::IProtocolEngine::SC_OK);
+	const int allowed = imtgql::IGqlContextCreator::CCS_OK;
+	const int forbidden = imtgql::IGqlContextCreator::CCS_FORBIDDEN;
+	const int unreadable = imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR;
+	QTest::newRow("unauthorized") << 401 << QByteArray() << allowed << int(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
+	QTest::newRow("forbidden") << 403 << QByteArray() << allowed << int(imtrest::IProtocolEngine::SC_OK);
+	// The access cached here was older than the refusal, for example of an organization closed meanwhile
+	QTest::newRow("forbidden here too") << 403 << QByteArray() << forbidden << int(imtrest::IProtocolEngine::SC_FORBIDDEN);
+	QTest::newRow("forbidden, not checked again") << 403 << QByteArray() << unreadable << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("forbidden for another token") << 403 << QByteArray("upstream-credential-test") << forbidden << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << allowed << int(imtrest::IProtocolEngine::SC_OK);
 }
 
 
@@ -2199,9 +2324,12 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal()
 {
 	QFETCH(int, upstreamStatus);
 	QFETCH(QByteArray, requestContextToken);
+	QFETCH(int, checkedAgain);
 	QFETCH(int, expectedStatus);
 	icomp::TSimSharedComponentPtr<CCredentialContextComp> creator;
 	creator->requestContextToken = requestContextToken;
+	creator->refusal = checkedAgain;
+	creator->refusedFromContext = checkedAgain == imtgql::IGqlContextCreator::CCS_OK ? 0 : 2;
 	creator->InitComponent();
 	icomp::TSimSharedComponentPtr<CUpstreamHttpRefusalComp> client;
 	client->httpStatus = upstreamStatus;
@@ -2223,7 +2351,7 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal()
 	QVERIFY(response.IsValid());
 	QCOMPARE(client->forwardedToken, requestContextToken.isEmpty() ? token : requestContextToken);
 	QCOMPARE(response->GetStatusCode(), expectedStatus);
-	const QByteArrayList expectedInvalidations = expectedStatus == imtrest::IProtocolEngine::SC_UNAUTHORIZED ? QByteArrayList{token} : QByteArrayList();
+	const QByteArrayList expectedInvalidations = requestContextToken.isEmpty() ? QByteArrayList{token} : QByteArrayList();
 	QCOMPARE(creator->invalidatedTokens, expectedInvalidations);
 	if (expectedStatus == imtrest::IProtocolEngine::SC_OK){
 		const auto errors = QJsonDocument::fromJson(response->GetData()).object().value("errors").toArray();

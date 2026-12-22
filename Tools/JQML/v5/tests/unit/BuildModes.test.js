@@ -47,6 +47,18 @@ test('shared runtime loads before the application and is reusable', t => {
     env.dispose()
 })
 
+test('runtime folds Item indices only for the imported binding', () => {
+    const { buildCore } = require('../../compiler/buildcore')
+    const { Item } = require('../../Runtime/QtQuick/Item')
+    const source = `
+        const { Item } = __req(1)
+        result = [Item.WIDTH, Item.HEIGHT, Item.length, 'Item.WIDTH', (Item => Item.WIDTH)({ WIDTH: 42 })]
+    `
+    const context = { __req: () => ({ Item: { length: 19 } }) }
+    require('node:vm').runInNewContext(buildCore(source), context)
+    assert.deepEqual([...context.result], [Item.WIDTH, Item.HEIGHT, 19, 'Item.WIDTH', 42])
+})
+
 test('runtime stays within the raw and gzip budgets', () => {
     const core = fs.readFileSync(CORE)
     assert.ok(core.length < 1250000, String(core.length))

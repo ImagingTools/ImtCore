@@ -202,7 +202,16 @@ class Image extends Item {
         if(pending && pending.waiters) pending.waiters.delete(this)
     }
 
+    $resetDecoder(){
+        clearTimeout(this.$timer)
+        this.$generation = (this.$generation || 0) + 1
+        if(this.$decoder) this.$decoder.close()
+        this.$decoder = null
+        this.$write(Image.FRAMECOUNT, 0)
+    }
+
     $load(){
+        if(this.$generation || this.$decoder || this.$v[Image.FRAMECOUNT]) this.$resetDecoder()
         let source = this.$v[Image.SOURCE]
         this.$stopWaiting()
         if(!source){
@@ -223,10 +232,12 @@ class Image extends Item {
         }
         let keep = !isRemote(source) && this.$v[Image.STATUS] === Ready && !this.$v[Image.ASYNCHRONOUS]
         if(!keep){
-            this.$natural = null
             this.$url = url
-            this.$paintUrl = ''         // nothing is drawn until it is loaded
-            this.$updateSize()
+            if(!this.$v[Image.RETAINWHILELOADING]){
+                this.$natural = null
+                this.$paintUrl = ''
+                this.$updateSize()
+            }
             this.$write(Image.PROGRESS, 0)
             this.$write(Image.STATUS, Loading)
         }
@@ -262,13 +273,62 @@ class Image extends Item {
     }
 
     $ready(url, size, paint){
+        const generation = this.$generation = (this.$generation || 0) + 1
         this.$natural = { width: size.width, height: size.height }
         this.$url = url
         this.$paintUrl = paint
         this.$updateSize()
         this.$write(Image.PROGRESS, 1)
+        this.$write(Image.FRAMECOUNT, 1)
         this.$write(Image.STATUS, Ready)
         this.$loadFinished()
+        if(generation !== this.$generation || typeof ImageDecoder === 'undefined') return
+        if(this instanceof AnimatedImage || this.$v[Image.CURRENTFRAME] || this.$v[Image.COLORSPACE] ||
+           /\.(gif|webp|apng)(?:$|[?#])|^data:image\/(gif|webp|apng)/i.test(url)){
+            this.$decode(paint, generation).catch(error => {
+                if(generation === this.$generation) console.warn('Image: ' + error.message)
+            })
+        }
+    }
+
+    async $decode(paint, generation){
+        const data = await (await fetch(paint)).blob()
+        if(!await ImageDecoder.isTypeSupported(data.type)) return
+        const bytes = await data.arrayBuffer()
+        if(generation !== this.$generation) return
+        const decoder = this.$decoder = new ImageDecoder({ type: data.type, data: bytes, preferAnimation: true })
+        await decoder.tracks.ready
+        if(generation !== this.$generation) return
+        engine.batch(() => {
+            this.$write(Image.FRAMECOUNT, decoder.tracks.selectedTrack.frameCount)
+            this.$showFrame()
+        })
+    }
+
+    $showFrame(){
+        clearTimeout(this.$timer)
+        const decoder = this.$decoder
+        if(!decoder || !this.frameCount) return
+        const index = Math.max(0, Math.min(this.currentFrame, this.frameCount - 1))
+        const request = this.$request = {}
+        decoder.decode({ frameIndex: index }).then(({ image }) => {
+            try {
+                if(decoder !== this.$decoder || this.$request !== request) return
+                const canvas = document.createElement('canvas')
+                canvas.width = image.displayWidth
+                canvas.height = image.displayHeight
+                canvas.getContext('2d', { colorSpace: this.colorSpace === 'display-p3' ? 'display-p3' : 'srgb' }).drawImage(image, 0, 0)
+                this.$paintUrl = canvas.toDataURL()
+                engine.markDirty(this, bits.STYLE)
+                if(this instanceof AnimatedImage && this.playing && !this.paused && this.speed > 0 && this.frameCount > 1){
+                    this.$timer = setTimeout(() => engine.batch(() => {
+                        this.currentFrame = (index + 1) % this.frameCount
+                    }), (image.duration || 100000) / (1000 * this.speed))
+                }
+            } finally { image.close() }
+        }).catch(error => {
+            if(decoder === this.$decoder) console.warn('AnimatedImage: ' + error.message)
+        })
     }
 
     // implicit size: the loaded size scaled to sourceSize (one dimension keeps the aspect ratio)
@@ -276,6 +336,8 @@ class Image extends Item {
         let natural = this.$natural
         let width = 0, height = 0
         if(natural){
+            const rect = this.$v[Image.SOURCECLIPRECT]
+            if(rect && rect.width > 0 && rect.height > 0) natural = rect
             width = natural.width
             height = natural.height
             // the values themselves: a binding being evaluated when the size updates does not depend on them
@@ -317,10 +379,32 @@ class Image extends Item {
 
     $paint(dirty){
         super.$paint(dirty)
-        if(!(dirty & STYLE) || !this.$dom) return
+        if(!(dirty & (STYLE | bits.GEOMETRY)) || !this.$dom) return
         let s = this.$dom.style
         let url = this.$paintUrl || ''
         s.backgroundImage = url ? 'url(' + JSON.stringify(String(url)) + ')' : ''
+        s.imageOrientation = this.$v[Image.AUTOTRANSFORM] ? 'from-image' : ''
+        const rect = this.$v[Image.SOURCECLIPRECT]
+        if(this.$natural && rect && rect.width > 0 && rect.height > 0){
+            let clip = this.$clip
+            if(!clip){
+                clip = this.$clip = document.createElement('div')
+                clip.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none'
+                this.$dom.prepend(clip)
+            }
+            const width = this.paintedWidth, height = this.paintedHeight
+            const sx = width / rect.width, sy = height / rect.height
+            Object.assign(clip.style, {
+                width: width + 'px', height: height + 'px',
+                left: (this.width - width) / 2 + 'px', top: (this.height - height) / 2 + 'px',
+                backgroundImage: s.backgroundImage, backgroundRepeat: 'no-repeat',
+                backgroundPosition: -rect.x * sx + 'px ' + -rect.y * sy + 'px',
+                backgroundSize: this.$natural.width * sx + 'px ' + this.$natural.height * sy + 'px',
+            })
+            s.backgroundImage = 'none'
+            return
+        }
+        if(this.$clip){ this.$clip.remove(); this.$clip = null }
         let mode = this.$v[Image.FILLMODE]
         let size = { [Stretch]: '100% 100%', [PreserveAspectFit]: 'contain', [PreserveAspectCrop]: 'cover', [Pad]: 'auto' }[mode] || 'auto'
         s.backgroundSize = size
@@ -330,6 +414,7 @@ class Image extends Item {
     }
 
     $disposeNative(){
+        if(this.$generation) this.$resetDecoder()
         this.$stopWaiting()
         super.$disposeNative()
     }
@@ -352,6 +437,12 @@ defineType(Image, {
         status: { kind: 'int', readonly: true },
         progress: { kind: 'real', readonly: true },
         asynchronous: 'bool',
+        retainWhileLoading: 'bool',
+        frameCount: { kind: 'int', readonly: true },
+        currentFrame: { kind: 'int', effect: image => image.$showFrame() },
+        colorSpace: { kind: 'var', effect: reload },
+        sourceClipRect: { kind: 'rect', effect: image => image.$updateSize() },
+        autoTransform: { kind: 'bool', effect: repaint },
         cache: { kind: 'bool', initial: true },
         smooth: { kind: 'bool', initial: true },
         mipmap: 'bool',
@@ -377,4 +468,13 @@ Object.assign(Image, { Stretch, PreserveAspectFit, PreserveAspectCrop, Tile, Til
 makeReadonly(Image, 'implicitWidth')
 makeReadonly(Image, 'implicitHeight')
 
-module.exports = { SourceSize, Image }
+class AnimatedImage extends Image {}
+const refresh = image => image.$showFrame()
+defineType(AnimatedImage, {
+    props: {
+        playing: { kind: 'bool', initial: true, effect: refresh },
+        paused: { kind: 'bool', effect: refresh },
+        speed: { kind: 'real', initial: 1, effect: refresh },
+    },
+})
+module.exports = { SourceSize, Image, AnimatedImage }

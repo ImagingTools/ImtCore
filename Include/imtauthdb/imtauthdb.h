@@ -16,7 +16,7 @@
 #include <imtbase/COperationDescription.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtdb/ISqlDatabaseObjectDelegate.h>
 #include <imtdb/imtdb.h>
 
@@ -35,12 +35,12 @@ namespace imtauthdb
 
 
 /**
-	Filter parameter (imtcol::IDocumentIdFilter) selecting users or groups holding any of the given roles.
+	Filter parameter (imtcol::IObjectIdFilter) selecting users or groups holding any of the given roles.
 */
 static const QByteArray s_roleFilterId = QByteArrayLiteral("RoleFilter");
 
 /**
-	Filter parameter (imtcol::IDocumentIdFilter) selecting roles or groups whose parents include any of the given ids.
+	Filter parameter (imtcol::IObjectIdFilter) selecting roles or groups whose parents include any of the given ids.
 */
 static const QByteArray s_parentFilterId = QByteArrayLiteral("ParentFilter");
 
@@ -86,23 +86,23 @@ inline QString CreateProductRolesContainAnyQuery(bool isSqlite, const QByteArray
 
 
 /**
-	Ids of the given document id filter parameter, empty if it is not set.
+	Ids of the given object ID filter parameter, empty if it is not set.
 */
 inline QByteArrayList GetFilterIds(const iprm::IParamsSet& filterParams, const QByteArray& filterId)
 {
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> filterPtr(&filterParams, filterId, false);
+	iprm::TParamsPtr<imtcol::IObjectIdFilter> filterPtr(&filterParams, filterId, false);
 
-	return filterPtr.IsValid() ? filterPtr->GetDocumentIds() : QByteArrayList();
+	return filterPtr.IsValid() ? filterPtr->GetObjectIds() : QByteArrayList();
 }
 
 
 /**
-	Add a document id filter parameter with the given ids.
+	Add an object ID filter parameter with the given ids.
 */
 inline void SetFilterIds(iprm::CParamsSet& filterParams, const QByteArray& filterId, const QByteArrayList& ids)
 {
-	istd::TUniqueInterfacePtr<imtcol::CDocumentIdFilter> filterPtr = new imtcol::CDocumentIdFilter();
-	filterPtr->SetDocumentIds(ids);
+	istd::TUniqueInterfacePtr<imtcol::CObjectIdFilter> filterPtr = new imtcol::CObjectIdFilter();
+	filterPtr->SetObjectIds(ids);
 	filterParams.SetEditableParameter(filterId, filterPtr.PopPtr(), true);
 }
 

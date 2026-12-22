@@ -185,11 +185,14 @@ TestCase {
 		compare(spy.count, 0)
 		compare(ModalDialogManager.topItem, dialog, "A refusal keeps the dialog")
 		verify(!dialog.__busy, "The user may try again")
+		compare(AuthorizationController.organizationClosedByUser, "", "Refused, the organization stays")
 
 		dialog.apiClient.errorText = ""
 		dialog[data.action]()
 		compare(spy.count, 1)
 		compare(spy.signalArguments[0][0], "tenant-id")
+		compare(AuthorizationController.organizationClosedByUser, "tenant-id", "Its notification is not told again")
+		AuthorizationController.setOrganizationClosedByUser("")
 		tryCompare(ModalDialogManager, "count", 0, 3000)
 	}
 

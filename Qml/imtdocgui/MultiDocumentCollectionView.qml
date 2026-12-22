@@ -59,7 +59,9 @@ Item {
 					let documentTypeId = matchedPath
 					let documentId = restPath[0]
 					if (params && params.readOnly !== undefined){
-						workspaceView.documentManager.setObjectReadOnly(documentId, params.readOnly === true)
+						// The sender may not know a system document, the mark of the list stays then
+						let isSystem = params.isSystem === true || workspaceView.documentManager.isObjectSystem(documentId)
+						workspaceView.documentManager.setObjectReadOnly(documentId, params.readOnly === true, isSystem)
 					}
 
 					workspaceView.documentManager.openDocument(documentTypeId, documentId)

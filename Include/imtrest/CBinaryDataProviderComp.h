@@ -20,7 +20,9 @@ namespace imtrest
 
 
 /**
-	This component provides file from disc, resources or memory
+	This component provides file from disc, resources or memory.
+	Only files inside of the home directory are provided; without a home directory there are none.
+	A missing file is looked for in the upper folders of its path, up to the home directory.
  */
 class CBinaryDataProviderComp: public IBinaryDataProvider, public ilog::CLoggerComponentBase
 {

@@ -22,6 +22,7 @@ class ListModel extends QtObject {
         super(parent)
         this.$rows = []
         this.$views = null
+        this.$revision = 0
         this.$roles = new Map()
         this.$completionHandlerRunning = false
     }
@@ -89,6 +90,7 @@ class ListModel extends QtObject {
     // a 'move' gives to: the index the moved rows start at afterwards (QAbstractItemModel::rowsMoved)
     // with blocked signals (QObject::blockSignals) neither the cells nor the views learn of the change
     $notify(kind, index, count, roles = null, to = -1){
+        this.$revision++
         this.$write(ListModel.COUNT, this.$rows.length)
         if(this.$f & engine.BLOCKED) return
         if(kind === 'change'){

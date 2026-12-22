@@ -10,6 +10,40 @@
     <Description></Description>
     <Keywords></Keywords>
     <ElementsList>
+        <Element Id="EncryptionOptions" PackageId="BasePck" ComponentId="SelectionConstraints">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="OptionIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>Tls</Value>
+                                <Value>StartTls</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="OptionNames" Type="Text[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>TLS from the start (port 465)</Value>
+                                <Value>STARTTLS (port 587 or 25)</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="EncryptionParam" PackageId="ImtCorePck" ComponentId="ThreadSafeSelectionParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Constraints" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="EncryptionOptions"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DefaultIndex" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="0"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="PasswordParam" PackageId="ImtCryptPck" ComponentId="SecretParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -68,6 +102,11 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="SenderParam" PackageId="ImtCorePck" ComponentId="ThreadSafeTextParam">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="ServerAddressParam" PackageId="ImtCorePck" ComponentId="ThreadSafeTextParam">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap/>
@@ -81,8 +120,10 @@
                             <Values>
                                 <Value>ServerAddressParam</Value>
                                 <Value>PortParam</Value>
+                                <Value>EncryptionParam</Value>
                                 <Value>UsernameParam</Value>
                                 <Value>PasswordParam</Value>
+                                <Value>SenderParam</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -92,7 +133,9 @@
                                 <Value></Value>
                                 <Value></Value>
                                 <Value></Value>
+                                <Value>Leave empty if the server needs no sign-in</Value>
                                 <Value></Value>
+                                <Value>If empty, the username is used</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -101,8 +144,10 @@
                             <Values>
                                 <Value>ServerAddress</Value>
                                 <Value>Port</Value>
+                                <Value>Encryption</Value>
                                 <Value>Username</Value>
                                 <Value>Password</Value>
+                                <Value>Sender</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -111,8 +156,10 @@
                             <Values>
                                 <Value>Server Address</Value>
                                 <Value>Port</Value>
+                                <Value>Encryption</Value>
                                 <Value>Username</Value>
                                 <Value>Password</Value>
+                                <Value>Sender</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -136,8 +183,10 @@
         <Interface InterfaceId="istd::IChangeable" ComponentId="SmtpParams"/>
     </ExportedInterfaces>
     <ExportedComponents>
+        <Component ExportedId="SmtpEncryptionParam" ComponentId="EncryptionParam"/>
         <Component ExportedId="SmtpPasswordParam" ComponentId="PasswordParam"/>
         <Component ExportedId="SmtpPortParam" ComponentId="PortParam"/>
+        <Component ExportedId="SmtpSenderParam" ComponentId="SenderParam"/>
         <Component ExportedId="SmtpServerAddressParam" ComponentId="ServerAddressParam"/>
         <Component ExportedId="SmtpUsernameParam" ComponentId="UsernameParam"/>
     </ExportedComponents>

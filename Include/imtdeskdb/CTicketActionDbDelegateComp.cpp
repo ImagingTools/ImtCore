@@ -109,15 +109,16 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CTicketActionDbDelegateComp::Crea
 		"\"ActionTypeId\", \"ActionTypeName\", \"ActionTypeDescription\", "
 		"\"Timestamp\", \"ActionData\") "
 		"VALUES('%1', %2, %3, %4, %5, %6, %7, %8, %9);")
-		.arg(imtdb::EscapeSql(QString::fromUtf8(actionId)))
-		.arg(ticketIdSql)
-		.arg(userIdSql)
-		.arg(userNameSql)
-		.arg(actionTypeIdSql)
-		.arg(actionTypeNameSql)
-		.arg(actionTypeDescSql)
-		.arg(timestampSql)
-		.arg(actionDataSql)
+		.arg(
+					imtdb::EscapeSql(QString::fromUtf8(actionId)),
+					ticketIdSql,
+					userIdSql,
+					userNameSql,
+					actionTypeIdSql,
+					actionTypeNameSql,
+					actionTypeDescSql,
+					timestampSql,
+					actionDataSql)
 		.toUtf8();
 
 	return retVal;
@@ -158,14 +159,15 @@ QByteArray CTicketActionDbDelegateComp::CreateUpdateObjectQuery(
 		"\"Timestamp\"=%6, "
 		"\"ActionData\"=%7 "
 		"WHERE \"Id\"='%8';")
-		.arg(userIdSql)
-		.arg(userNameSql)
-		.arg(actionTypeIdSql)
-		.arg(actionTypeNameSql)
-		.arg(actionTypeDescSql)
-		.arg(timestampSql)
-		.arg(actionDataSql)
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
+		.arg(
+					userIdSql,
+					userNameSql,
+					actionTypeIdSql,
+					actionTypeNameSql,
+					actionTypeDescSql,
+					timestampSql,
+					actionDataSql,
+					imtdb::EscapeSql(QString::fromUtf8(objectId)))
 		.toUtf8();
 }
 

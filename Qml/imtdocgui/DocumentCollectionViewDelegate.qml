@@ -142,8 +142,9 @@ CollectionViewCommandsDelegateBase {
 				let typeId = elementsModel.getData("typeId", index);
 				let documentName = ""
 				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
+				let isSystem = elementsModel.containsKey("isSystem", index) ? elementsModel.getData("isSystem", index) === true : false
 				if (collectionViewCommandsDelegateBase.documentManager){
-					collectionViewCommandsDelegateBase.documentManager.setObjectReadOnly(itemId, accessLevel === "View")
+					collectionViewCommandsDelegateBase.documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
 				}
 
 				if (elementsModel.containsKey("name", index))
@@ -179,7 +180,8 @@ CollectionViewCommandsDelegateBase {
 			let index = indexes[0];
 			if (elementsModel.containsKey("id", index)){
 				let documentId = elementsModel.getData("id", index);
-				ModalDialogManager.openDialog(documentRevisionDialogComp, {"documentId": documentId});
+				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
+				ModalDialogManager.openDialog(documentRevisionDialogComp, {"documentId": documentId, "isReadOnly": accessLevel === "View"});
 			}
 		}
 	}

@@ -45,7 +45,6 @@ QtObject {
 	property alias groupObjectTypeId: __userAdminObj.groupObjectTypeId
 	property alias userObjectTypeId: __userAdminObj.userObjectTypeId
 	property alias nextUserIsExternal: __userAdminObj.nextUserIsExternal
-	property string crossTenantMessageObjectTypeId: "CrossTenantMessage"
 
 	readonly property alias roleDocumentManager: __userAdminObj.roleDocumentManager
 	readonly property alias groupDocumentManager: __userAdminObj.groupDocumentManager
@@ -85,13 +84,6 @@ QtObject {
 	signal subscriptionMembershipRoleChanged(string tenantId, string userId, string role)
 	signal subscriptionMembershipRemoved(string tenantId, string userId)
 
-	signal crossTenantMessageSent(string messageId)
-	signal crossTenantMessageStatusUpdated(string messageId)
-	signal crossTenantMessagesReceived(var messages)
-	signal orderRequestConfirmed(string requestId)
-	signal orderRequestRejected(string requestId)
-	signal orderRequestStatusUpdated(string requestId)
-	signal orderRequestsReceived(var orderRequests)
 	signal auditMessagesReceived(string logType, var messages, int totalCount)
 	signal auditMessagesFailed(string logType, string errorMessage)
 
@@ -159,9 +151,6 @@ QtObject {
 		}
 	}
 
-	// --- Real-time cross-tenant message subscription notifications ---
-	signal subscriptionCrossTenantMessageReceived(var notification)
-	signal subscriptionCrossTenantMessageStatusChanged(var notification)
 	signal subscriptionConnectionCodesChanged(var notification)
 
 	// Notifications were lost while the connection was down: the tenant views re-read their data.
@@ -173,41 +162,6 @@ QtObject {
 		repeat: false
 		onTriggered: {
 			root.subscriptionsResumed()
-		}
-	}
-
-	// --- Subscription client for cross-tenant message notifications ---
-	property SubscriptionClient __crossTenantMessageSubscription: SubscriptionClient {
-		gqlCommandId: "OnCrossTenantMessageNotification"
-
-		function getHeaders() { return {} }
-
-		onMessageReceived: {
-			if (!data) return
-			var notificationType = ""
-			if (data.containsKey("notificationType"))
-				notificationType = data.getData("notificationType")
-
-			var notification = {
-				"messageId": data.containsKey("messageId") ? data.getData("messageId") : "",
-				"sourceTenantId": data.containsKey("sourceTenantId") ? data.getData("sourceTenantId") : "",
-				"targetTenantId": data.containsKey("targetTenantId") ? data.getData("targetTenantId") : "",
-				"contractId": data.containsKey("contractId") ? data.getData("contractId") : "",
-				"messageType": data.containsKey("messageType") ? data.getData("messageType") : "",
-				"status": data.containsKey("status") ? data.getData("status") : "",
-				"tenantName": data.containsKey("tenantName") ? data.getData("tenantName") : ""
-			}
-
-			// The notification center keeps the message for the owner; here only the state of the views follows
-			if (notificationType === "MessageReceived" || notificationType === 0) {
-				root.subscriptionCrossTenantMessageReceived(notification)
-			} else if (notificationType === "MessageStatusChanged" || notificationType === 1) {
-				root.subscriptionCrossTenantMessageStatusChanged(notification)
-			}
-		}
-
-		onRefreshRequired: {
-			root.__subscriptionsResumedTimer.restart()
 		}
 	}
 
@@ -453,26 +407,6 @@ QtObject {
 						root.requestFailed(m_errorMessage)
 					} else {
 						root.ownershipTransferred()
-					}
-				}
-			}
-		}
-	}
-
-	property AddMembershipInput __addMembershipInput: AddMembershipInput {}
-	property GqlSdlRequestSender __addMembershipSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantMembershipsSdlCommandIds.s_addMembership
-
-		sdlObjectComp: Component {
-			AddMembershipPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.userCreated()
 					}
 				}
 			}
@@ -1000,276 +934,6 @@ QtObject {
 		root.__removeConnectionInput.m_connectionId = connectionId || ""
 		root.__removeConnectionInput.m_tenantId = tenantId || root.tenantId || ""
 		root.__removeConnectionSender.send(root.__removeConnectionInput)
-	}
-
-	// =========================================================================
-	// Cross-tenant messages (phase 2)
-	// =========================================================================
-
-	property ListModel crossTenantMessagesModel: ListModel {}
-
-	property SendCrossTenantMessageInput __sendMessageInput: SendCrossTenantMessageInput {}
-	property GqlSdlRequestSender __sendMessageSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_sendCrossTenantMessage
-
-		sdlObjectComp: Component {
-			SendCrossTenantMessagePayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.crossTenantMessageSent(m_messageId || "")
-					}
-				}
-			}
-		}
-	}
-
-	property UpdateCrossTenantMessageStatusInput __updateMessageStatusInput: UpdateCrossTenantMessageStatusInput {}
-	property string __pendingUpdateMessageId: ""
-	property GqlSdlRequestSender __updateMessageStatusSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_updateCrossTenantMessageStatus
-
-		sdlObjectComp: Component {
-			UpdateCrossTenantMessageStatusPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.crossTenantMessageStatusUpdated(root.__pendingUpdateMessageId)
-					}
-				}
-			}
-		}
-	}
-
-	property GetCrossTenantMessagesInput __getMessagesInput: GetCrossTenantMessagesInput {
-		m_direction: "Incoming"
-	}
-	property GqlSdlRequestSender __getMessagesSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getCrossTenantMessages
-
-		sdlObjectComp: Component {
-			GetCrossTenantMessagesPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateCrossTenantMessagesModel(m_messages)
-					}
-				}
-			}
-		}
-	}
-
-	function __populateCrossTenantMessagesModel(messages) {
-		root.crossTenantMessagesModel.clear()
-		if (messages) {
-			for (var i = 0; i < messages.count; ++i) {
-				var msg = messages.get(i).item
-				if (!msg)
-					continue
-				root.crossTenantMessagesModel.append({
-					"id": msg.m_id || "",
-					"messageId": msg.m_id || "",
-					"sourceTenantId": msg.m_sourceTenantId || "",
-					"targetTenantId": msg.m_targetTenantId || "",
-					"contractId": msg.m_contractId || "",
-					"linkId": msg.m_linkId || "",
-					"sourceObjectId": msg.m_sourceObjectId || "",
-					"targetObjectId": msg.m_targetObjectId || "",
-					"messageType": msg.m_messageType || CrossTenantMessageTypeEnum.s_custom,
-					"customType": msg.m_customType || "",
-					"payload": msg.m_payload || "",
-					"status": msg.m_status || CrossTenantMessageStatusEnum.s_created,
-					"errorMessage": msg.m_errorMessage || "",
-					"createdAt": msg.m_createdAt || "",
-					"updatedAt": msg.m_updatedAt || "",
-					"expiresAt": msg.m_expiresAt || ""
-				})
-			}
-		}
-		root.crossTenantMessagesReceived(messages || [])
-	}
-
-	function fetchCrossTenantMessages(tenantId, direction) {
-		root.__getMessagesInput.m_tenantId = tenantId || root.tenantId || ""
-		if (direction && direction !== "")
-			root.__getMessagesInput.m_direction = direction
-		root.__getMessagesSender.send(root.__getMessagesInput)
-	}
-
-	// The link of the two organizations in the contract authorizes the message
-	function sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt) {
-		root.__sendMessageInput.m_sourceTenantId = sourceTenantId || root.tenantId || ""
-		root.__sendMessageInput.m_targetTenantId = targetTenantId || ""
-		root.__sendMessageInput.m_contractId = contractId || ""
-		root.__sendMessageInput.m_linkId = linkId || ""
-		root.__sendMessageInput.m_messageType = messageType || CrossTenantMessageTypeEnum.s_custom
-		root.__sendMessageInput.m_payload = payload || ""
-		root.__sendMessageInput.m_sourceObjectId = sourceObjectId || ""
-		root.__sendMessageInput.m_customType = customType || ""
-		root.__sendMessageInput.m_expiresAt = expiresAt || ""
-		root.__sendMessageSender.send(root.__sendMessageInput)
-	}
-
-	function updateCrossTenantMessageStatus(messageId, status, errorMessage) {
-		root.__pendingUpdateMessageId = messageId || ""
-		root.__updateMessageStatusInput.m_messageId = messageId || ""
-		root.__updateMessageStatusInput.m_status = status || CrossTenantMessageStatusEnum.s_created
-		root.__updateMessageStatusInput.m_errorMessage = errorMessage || ""
-		root.__updateMessageStatusSender.send(root.__updateMessageStatusInput)
-	}
-
-	// =========================================================================
-	// Order requests (phase 3)
-	// =========================================================================
-
-	property ListModel orderRequestsModel: ListModel {}
-
-	property ConfirmOrderRequestInput __confirmOrderRequestInput: ConfirmOrderRequestInput {}
-	property string __pendingConfirmOrderRequestId: ""
-	property GqlSdlRequestSender __confirmOrderRequestSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_confirmOrderRequest
-
-		sdlObjectComp: Component {
-			ConfirmOrderRequestPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.orderRequestConfirmed(root.__pendingConfirmOrderRequestId)
-					}
-				}
-			}
-		}
-	}
-
-	property RejectOrderRequestInput __rejectOrderRequestInput: RejectOrderRequestInput {}
-	property string __pendingRejectOrderRequestId: ""
-	property GqlSdlRequestSender __rejectOrderRequestSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_rejectOrderRequest
-
-		sdlObjectComp: Component {
-			RejectOrderRequestPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.orderRequestRejected(root.__pendingRejectOrderRequestId)
-					}
-				}
-			}
-		}
-	}
-
-	property UpdateOrderRequestStatusInput __updateOrderRequestStatusInput: UpdateOrderRequestStatusInput {}
-	property string __pendingUpdateOrderRequestId: ""
-	property GqlSdlRequestSender __updateOrderRequestStatusSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_updateOrderRequestStatus
-
-		sdlObjectComp: Component {
-			UpdateOrderRequestStatusPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.orderRequestStatusUpdated(root.__pendingUpdateOrderRequestId)
-					}
-				}
-			}
-		}
-	}
-
-	property GetOrderRequestsInput __getOrderRequestsInput: GetOrderRequestsInput {}
-	property GqlSdlRequestSender __getOrderRequestsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getOrderRequests
-
-		sdlObjectComp: Component {
-			GetOrderRequestsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateOrderRequestsModel(m_orderRequests)
-					}
-				}
-			}
-		}
-	}
-
-	function __populateOrderRequestsModel(orderRequests) {
-		root.orderRequestsModel.clear()
-		if (orderRequests) {
-			for (var i = 0; i < orderRequests.count; ++i) {
-				var ord = orderRequests.get(i).item
-				if (!ord)
-					continue
-				root.orderRequestsModel.append({
-					"orderRequestId": ord.m_id || "",
-					"messageId": ord.m_messageId || "",
-					"sourceTenantId": ord.m_sourceTenantId || "",
-					"targetTenantId": ord.m_targetTenantId || "",
-					"contractId": ord.m_contractId || "",
-					"linkId": ord.m_linkId || "",
-					"sourceOrderId": ord.m_sourceOrderId || "",
-					"articleNumber": ord.m_articleNumber || "",
-					"quantity": ord.m_quantity || 0,
-					"note": ord.m_note || "",
-					"status": ord.m_status || OrderRequestStatusEnum.s_received,
-					"statusNote": ord.m_statusNote || "",
-					"createdAt": ord.m_createdAt || "",
-					"updatedAt": ord.m_updatedAt || ""
-				})
-			}
-		}
-		root.orderRequestsReceived(orderRequests || [])
-	}
-
-	function fetchOrderRequests(tenantId) {
-		root.__getOrderRequestsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getOrderRequestsSender.send(root.__getOrderRequestsInput)
-	}
-
-	function confirmOrderRequest(orderRequestId, note) {
-		root.__pendingConfirmOrderRequestId = orderRequestId || ""
-		root.__confirmOrderRequestInput.m_orderRequestId = orderRequestId || ""
-		root.__confirmOrderRequestInput.m_note = note || ""
-		root.__confirmOrderRequestSender.send(root.__confirmOrderRequestInput)
-	}
-
-	function rejectOrderRequest(orderRequestId, reason) {
-		root.__pendingRejectOrderRequestId = orderRequestId || ""
-		root.__rejectOrderRequestInput.m_orderRequestId = orderRequestId || ""
-		root.__rejectOrderRequestInput.m_reason = reason || ""
-		root.__rejectOrderRequestSender.send(root.__rejectOrderRequestInput)
-	}
-
-	function updateOrderRequestStatus(orderRequestId, status, note) {
-		root.__pendingUpdateOrderRequestId = orderRequestId || ""
-		root.__updateOrderRequestStatusInput.m_orderRequestId = orderRequestId || ""
-		root.__updateOrderRequestStatusInput.m_status = status || OrderRequestStatusEnum.s_received
-		root.__updateOrderRequestStatusInput.m_note = note || ""
-		root.__updateOrderRequestStatusSender.send(root.__updateOrderRequestStatusInput)
 	}
 
 	// =========================================================================

@@ -46,8 +46,6 @@
 #include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionCodeDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionDbDelegateComp.h>
-#include <imtauthdb/CCrossTenantMessageDbDelegateComp.h>
-#include <imtauthdb/COrderRequestDbDelegateComp.h>
 #include <imtauthdb/CPermissionPathMigrationComp.h>
 #include <imtauthdb/COAuthRecordDbDelegateComp.h>
 
@@ -105,9 +103,7 @@ typedef imtauthdb::CServerInstanceDbDelegateComp ServerInstanceDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionRequestDbDelegateComp TenantConnectionRequestDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionCodeDbDelegateComp TenantConnectionCodeDatabaseDelegate;
 typedef imtauthdb::CTenantConnectionDbDelegateComp TenantConnectionDatabaseDelegate;
-typedef imtauthdb::CCrossTenantMessageDbDelegateComp CrossTenantMessageDatabaseDelegate;
 typedef imtauthdb::CPermissionPathMigrationComp PermissionPathMigration;
-typedef imtauthdb::COrderRequestDbDelegateComp OrderRequestDatabaseDelegate;
 typedef imtauthdb::COAuthRecordDbDelegateComp OAuthRecordDatabaseDelegate;
 
 

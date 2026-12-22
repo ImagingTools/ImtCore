@@ -731,6 +731,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/LogCleanupTest/CMake" "${AUX_INCLUDE_DIR}/LogCleanupTest")
 		add_dependencies(LogCleanupTest imtbase imtdb)
 
+		if(USE_QTDB)
+			add_subdirectory("${TESTS_DIR}/SqlTextPlaceholderTest/CMake" "${AUX_INCLUDE_DIR}/SqlTextPlaceholderTest")
+			add_dependencies(SqlTextPlaceholderTest imtbase imtdb imtauth imtauthdb imtchat imtchatdb imtdesk imtdeskdb imthype imthypedb)
+		endif()
+
 		add_subdirectory("${TESTS_DIR}/MfaTest/CMake" "${AUX_INCLUDE_DIR}/MfaTest")
 		add_dependencies(MfaTest imtbase imtauth imtcrypt)
 
@@ -745,6 +750,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${TESTS_DIR}/ServerSettingsTest/CMake" "${AUX_INCLUDE_DIR}/ServerSettingsTest")
 		add_dependencies(ServerSettingsTest imtbase imtauth imtcrypt imtserverapp imtservergql)
+
+		add_subdirectory("${TESTS_DIR}/SmtpClientTest/CMake" "${AUX_INCLUDE_DIR}/SmtpClientTest")
+		add_dependencies(SmtpClientTest imtbase imtmail)
 
 		add_subdirectory("${TESTS_DIR}/IdentifierManagementTest/CMake" "${AUX_INCLUDE_DIR}/IdentifierManagementTest")
 		add_dependencies(IdentifierManagementTest imtbase imtauth)

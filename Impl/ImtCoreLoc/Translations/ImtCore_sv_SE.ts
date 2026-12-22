@@ -4580,34 +4580,6 @@ Koden är giltig i några minuter. Om du inte har ändrat e-postadressen för et
         <translation>ContractType</translation>
     </message>
     <message>
-        <location line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-40"/>
-        <location line="+2"/>
-        <location line="+40"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <source>CrossTenantMessage</source>
-        <translation>CrossTenantMessage</translation>
-    </message>
-    <message>
         <location line="-32"/>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-36"/>
@@ -4622,34 +4594,6 @@ Koden är giltig i några minuter. Om du inte har ändrat e-postadressen för et
         <location line="+2"/>
         <source>DocumentShare</source>
         <translation>DocumentShare</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
-        <location line="+2"/>
-        <location line="+44"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <source>OrderRequest</source>
-        <translation>OrderRequest</translation>
     </message>
     <message>
         <location line="-28"/>
@@ -5622,16 +5566,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>TenantDirectoryProfile</translation>
     </message>
     <message>
-        <location line="+18"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+52"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+46"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+70"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+110"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+30"/>
-        <source>New message from &quot;{subject}&quot;</source>
-        <translation>Nytt meddelande från &quot;{subject}&quot;</translation>
-    </message>
-    <message>
         <location line="+4"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+56"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+80"/>
@@ -5890,16 +5824,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Contract permissions taken back</source>
         <translation>Avtalsbehörigheter tillbakatagna</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+20"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-76"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-122"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
-        <source>Message from organization</source>
-        <translation>Meddelande från organisation</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -7050,6 +6974,30 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>No</source>
         <translation>Nej</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Kryptering</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS från början (port 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (port 587 eller 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Lämna tomt om servern inte kräver inloggning</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Avsändare</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Om tomt används användarnamnet</translation>
     </message>
 </context>
 <context>
@@ -13180,6 +13128,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Detta dokument delades med din organisation endast för visning. Ändringar kan inte sparas.</translation>
     </message>
     <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
+    </message>
+    <message>
         <location line="+265"/>
         <source>Unable to get a model for document. Error: Document data controller is invalid</source>
         <translation>Det gick inte att hämta en modell för dokumentet. Fel: Dokumentets datastyrenhet är ogiltig</translation>
@@ -13198,6 +13150,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Detta dokument delades med din organisation endast för visning. Ändringar kan inte sparas.</translation>
+    </message>
+    <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
     </message>
     <message>
         <location line="+104"/>
@@ -15404,75 +15360,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../Qml/imtcontrols/Dialogs/MessagePopup.qml" line="+9"/>
         <source>Message</source>
         <translation>Meddelande</translation>
-    </message>
-</context>
-<context>
-    <name>MessageView</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/MessageView.qml" line="+66"/>
-        <source>Cross-Tenant Message</source>
-        <translation>Meddelande mellan organisationer</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Direction</source>
-        <translation>Riktning</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>▶ Outgoing</source>
-        <translation>▶ Utgående</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>◀ Incoming</source>
-        <translation>◀ Inkommande</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Peer</source>
-        <translation>Motpart</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>To: %1</source>
-        <translation>Till: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>From: %1</source>
-        <translation>Från: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Message Type</source>
-        <translation>Meddelandetyp</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Status</source>
-        <translation>Status</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Payload</source>
-        <translation>Innehåll</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Sent At</source>
-        <translation>Skickat</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <location line="+11"/>
-        <source>—</source>
-        <translation>—</translation>
-    </message>
-    <message>
-        <location line="-3"/>
-        <source>Processed At</source>
-        <translation>Behandlat</translation>
     </message>
 </context>
 <context>
@@ -19807,6 +19694,19 @@ Indata-ID: </translation>
     </message>
 </context>
 <context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document</source>
+        <translation>Systemdokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Systemdokument: endast superanvändaren kan ändra det</translation>
+    </message>
+</context>
+<context>
     <name>TableHeaderParamComp</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
@@ -21622,61 +21522,6 @@ Indata-ID: </translation>
     </message>
 </context>
 <context>
-    <name>TenantMessagesPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/TenantMessagesPage.qml" line="+20"/>
-        <source>Message</source>
-        <translation>Meddelande</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cross-Tenant Messages</source>
-        <translation>Meddelanden mellan organisationer</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Incoming and outgoing cross-tenant protocol messages.</source>
-        <translation>Inkommande och utgående protokollmeddelanden mellan organisationer.</translation>
-    </message>
-    <message>
-        <location line="+87"/>
-        <source>▶ Outgoing</source>
-        <translation>▶ Utgående</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>◀ Incoming</source>
-        <translation>◀ Inkommande</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <location line="+8"/>
-        <source>· %1</source>
-        <translation>· %1</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>To: %1</source>
-        <translation>Till: %1</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>From: %1</source>
-        <translation>Från: %1</translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <source>Sent: %1  Processed: %2</source>
-        <translation>Skickat: %1  Behandlat: %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+1"/>
-        <source>—</source>
-        <translation>—</translation>
-    </message>
-</context>
-<context>
     <name>TenantPartnersPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+96"/>
@@ -23265,6 +23110,16 @@ Indata-ID: </translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the superuser can make system documents</source>
+        <translation>Endast superanvändaren kan göra dokument till systemdokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>The document is already in the target space</source>
         <translation>Dokumentet finns redan i målutrymmet</translation>
     </message>
@@ -23350,6 +23205,11 @@ Indata-ID: </translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Personal space</source>
         <translation>Personligt utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>System documents</source>
+        <translation>Systemdokument</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>

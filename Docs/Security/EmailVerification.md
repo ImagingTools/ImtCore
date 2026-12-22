@@ -72,6 +72,15 @@ closed session ends there as well.
 
 ## SMTP
 
+| Setting | Client attribute | Meaning |
+| --- | --- | --- |
+| `Encryption` | `EncryptionParam` | `Tls` (default): TLS from the start of the connection, usually port 465. `StartTls`: STARTTLS, usually port 587 or 25. If the server refuses STARTTLS, the sending fails; nothing is sent unencrypted. |
+| `Sender` | `SenderParam` | Sender of a message that has none. If empty, the username is the sender. |
+
+The sign-in is left out when the username is empty, so a mail relay without sign-in needs the sender setting.
+A product that sets the sender of its messages (`SmtpFromParam`) connects it to `SmtpSenderParam`; connected to the
+username, the messages have a sender already and the setting has no effect on them.
+
 `CSmtpClientComp` checks the certificate and the host name of the server (`VerifyServerCertificate`, default `true`).
 The host must be the name in the certificate: with a shared mail host this is the name of the provider's server,
 not an alias of the own domain. Switch the check off only for a test server with a self-signed certificate.

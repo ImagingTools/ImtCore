@@ -345,11 +345,12 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectSetQuery(
 
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
 	if (useTenantBindings){
-		retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+		retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "TenantId" <> '%3' AND "EntityId" IN (%4);)")
 					.arg(
 								/*1*/ CreateTenantBindingTableName(),
 								/*2*/ SqlEncode(GetTableName()),
-								/*3*/ setIdTextSelection).toUtf8();
+								/*3*/ QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+								/*4*/ setIdTextSelection).toUtf8();
 	}
 
 	retVal += QStringLiteral("DROP TABLE %1;").arg(setTableName).toUtf8();
@@ -1520,10 +1521,12 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQueryO
 		return QByteArray();
 	}
 
-	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+	// A removed system document stays one: without its binding it would come back as a document of no space, which everyone changes
+	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "TenantId" <> '%3' AND "EntityId" IN (%4);)")
 			.arg(
 					CreateTenantBindingTableName(),
 					SqlEncode(QString::fromUtf8(entityType)),
+					QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
 					SqlValueList(entityIds));
 
 	return query.toUtf8();
@@ -1541,6 +1544,56 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareTableName() con
 
 
 QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const QString spaceFilterQuery = CreateSpaceFilterQuery(tenantFilter);
+	const QString systemFilterQuery = CreateSystemDocumentsFilterQuery(tenantFilter);
+	if (systemFilterQuery.isEmpty()){
+		return spaceFilterQuery;
+	}
+
+	return QStringLiteral("(%1) OR (%2)").arg(spaceFilterQuery, systemFilterQuery);
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSystemDocumentsFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (!useTenantBindings || tenantFilter.GetFilterMode() == imtauth::TFM_EXCLUDE){
+		return QString();
+	}
+
+	// The system documents are of no space: the lists of all documents show them, the own and the shared ones do not
+	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
+	if (sharingScope != imtauth::SS_ALL && sharingScope != imtauth::SS_ACCESSIBLE){
+		return QString();
+	}
+
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = tenantFilter.GetSystemDocumentsAccessLevel();
+	if (tenantFilter.GetMinimumAccessLevel() > accessLevel){
+		return QString();
+	}
+
+	EnsureTenantBindingTableExists();
+
+	// The tenant ID leads the unique key of the bindings, so each document is one lookup in it, also where no other index is
+	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 systemBindings WHERE systemBindings."TenantId" = '%2' AND systemBindings."EntityType" = '%3' AND systemBindings."EntityId" = %4 AND systemBindings."TenantType" = %5))")
+				.arg(
+							CreateTenantBindingTableName(),
+							QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+							SqlEncode(GetTableName()),
+							GetDocumentIdTextExpression(),
+							QString::number(static_cast<int>(imtbase::TT_SYSTEM)));
+
+	// Who may not change the system documents does not see the removed ones either
+	if (accessLevel < imtauth::IDocumentShareInfo::DAL_EDIT){
+		retVal += QStringLiteral(R"( AND root."%1" = 'Active')").arg(s_stateColumn);
+	}
+
+	return retVal;
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
 {
 	const imtbase::TenantType tenantType = tenantFilter.GetTenantType();
 	const imtauth::TenantFilterMode filterMode = tenantFilter.GetFilterMode();
@@ -1566,6 +1619,11 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imta
 	}
 
 	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
+
+	// No share gives access: the shares are not looked up, a collection without sharing needs no table for them
+	if (sharingScope == imtauth::SS_ALL && tenantFilter.IsShareKeyRestrictionEnabled() && tenantFilter.GetEffectiveShareKeys().isEmpty()){
+		return ownFilterQuery;
+	}
 
 	QString accessibleFilterQuery;
 	if (sharingScope == imtauth::SS_ACCESSIBLE){
@@ -1979,7 +2037,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 {
 	// A parameter of another type is refused: without its condition the selection would take more documents.
 	if (imtbase::HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(filterParams, QByteArrayLiteral("ObjectTypeIdFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, QByteArrayLiteral("DocumentIdFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("DocumentFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID)
 				|| imtbase::HasParameterOfAnotherType<imtauth::ITenantFilterParam>(filterParams, QByteArrayLiteral("TenantFilter"))
@@ -1991,16 +2048,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
 		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));
-	}
-
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentIdFilterPtr(&filterParams, QByteArrayLiteral("DocumentIdFilter"), false);
-	if (documentIdFilterPtr.IsValid()){
-		QString documentIdFilterQuery;
-		if (!CreateDocumentIdFilterQuery(*documentIdFilterPtr, documentIdFilterQuery)){
-			return false;
-		}
-
-		conditions << documentIdFilterQuery;
 	}
 
 	// Without a document filter only the active documents are selected
@@ -2598,39 +2645,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentCollectionFilterQuery(
 
 	documentFilterQuery.clear();
 	return false;
-}
-
-
-bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
-			const imtcol::IDocumentIdFilter& documentIdFilter,
-			QString& documentIdFilterQuery) const
-{
-	imtcol::IDocumentIdFilter::ConditionType conditionType = documentIdFilter.GetConditionType();
-	if (conditionType == imtcol::IDocumentIdFilter::CT_NONE){
-		// No filter requested — caller skips adding the clause.
-		return true;
-	}
-
-	const QByteArrayList documentIds = documentIdFilter.GetDocumentIds();
-	if (documentIds.isEmpty()){
-		return true;
-	}
-
-	QString conditionStr;
-	switch (conditionType){
-	case imtcol::IDocumentIdFilter::CT_IN:
-		conditionStr = QStringLiteral("IN");
-		break;
-	case imtcol::IDocumentIdFilter::CT_NOT_IN:
-		conditionStr = QStringLiteral("NOT IN");
-		break;
-	default:
-		break;
-	}
-	
-	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, SqlValueList(documentIds));
-
-	return true;
 }
 
 
