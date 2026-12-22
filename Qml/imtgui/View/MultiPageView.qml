@@ -286,6 +286,21 @@ Item {
         }
     }
 
+    // A page that can refuse its inputs has inputsAcceptable() and revealValidationErrors(). True when every loaded page
+    // accepts them; otherwise the first page that does not is shown with its fields marked, and false is returned.
+    function revealInvalidPage() {
+        for (let i = 0; i < pagesModel.count; i++) {
+            let page = root.getPageByIndex(i)
+            if (!page || typeof page.inputsAcceptable !== "function" || page.inputsAcceptable())
+                continue
+            root.activatePage(i)
+            if (typeof page.revealValidationErrors === "function")
+                page.revealValidationErrors()
+            return false
+        }
+        return true
+    }
+
     function activatePage(index) {
         if (index < 0 || index >= pagesModel.count) {
             return

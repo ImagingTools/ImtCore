@@ -24,6 +24,24 @@ TestCase {
 		}
 	}
 
+	// A page with fields: refuses its inputs until it is told otherwise
+	Component {
+		id: formPageComp
+
+		Item {
+			property bool acceptable: false
+			property bool revealed: false
+
+			function inputsAcceptable(){
+				return acceptable
+			}
+
+			function revealValidationErrors(){
+				revealed = true
+			}
+		}
+	}
+
 	Component {
 		id: requirementComp
 
@@ -211,5 +229,23 @@ TestCase {
 		compare(badge.text, "23")
 		let generalTab = findItem(view, function(item){ return item.objectName === "Tab_General" })
 		verify(findItem(generalTab, function(item){ return item.objectName === "UnsavedMark" && item.visible }))
+	}
+
+	// The save of an editor opens the first page whose fields are not acceptable and marks them
+	function test_theFirstInvalidPageIsShown(){
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		view.addPage("General", "General", pageComp, "")
+		view.addPage("Form", "Form", formPageComp, "")
+		view.activatePage(1)
+		view.activatePage(0)
+		let form = view.getPageByIndex(1)
+		verify(form !== null)
+
+		verify(!view.revealInvalidPage())
+		compare(view.currentIndex, 1)
+		verify(form.revealed)
+
+		form.acceptable = true
+		verify(view.revealInvalidPage())
 	}
 }

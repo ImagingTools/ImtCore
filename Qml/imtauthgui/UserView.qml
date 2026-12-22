@@ -144,12 +144,10 @@ DocumentViewBase {
 	
 	// Asked by the document decorator before saving: an unconfirmed password or an invalid field is not sent.
 	function acceptsSave(){
-		var generalPageInstance = multiPageView.getPageByIndex(0)
-		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+		if (multiPageView.revealInvalidPage()){
 			return true
 		}
 
-		generalPageInstance.revealValidationErrors()
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
 	}

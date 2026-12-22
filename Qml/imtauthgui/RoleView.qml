@@ -120,13 +120,10 @@ ViewBase {
 
 	// Asked by the document decorator before saving: a role without a name and ID is not sent.
 	function acceptsSave(){
-		var generalPageInstance = multiPageView.getPageByIndex(0)
-		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+		if (multiPageView.revealInvalidPage()){
 			return true
 		}
 
-		multiPageView.currentIndex = 0
-		generalPageInstance.revealValidationErrors()
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
 	}

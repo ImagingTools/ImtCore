@@ -106,13 +106,10 @@ ViewBase {
 
 	// A group is not saved without its name: the field on the page General says so
 	function acceptsSave(){
-		var generalPageInstance = multiPageView.getPageByIndex(0)
-		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+		if (multiPageView.revealInvalidPage()){
 			return true
 		}
 
-		multiPageView.currentIndex = 0
-		generalPageInstance.revealValidationErrors()
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
 	}
