@@ -102,6 +102,13 @@ Item {
 		partyRoleView.isTemplateAutoGiven = role ? role.isTemplateAutoGiven === true : false
 	}
 
+	// The role of the form was saved: from now on Save changes it, also before the roles are read again or when they
+	// cannot be read. The read role then keeps the changes made in the form meanwhile
+	function setSavedRoleId(roleId) {
+		partyRoleView.roleData.roleId = roleId
+		partyRoleView.__filledRoleId = roleId
+	}
+
 	// The page Roles to give reads the roles of the organization: the new one is found there
 	onRolesKnownBeforeChanged: {
 		if (partyRoleView.rolesKnownBefore.length > 0 && multiPageView.getIndexById("Template") >= 0)
@@ -417,6 +424,7 @@ Item {
 
 						TextInputElementView {
 							id: nameInput
+							objectName: "PartyRoleNameInput"
 							isRequired: true
 							showErrorWhenInvalid: true
 							deferErrorUntilEdited: true

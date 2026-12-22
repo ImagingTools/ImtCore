@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
@@ -39,6 +40,11 @@ TestCase {
 
 		ContractsApiClient {
 			property int roleReads: 0
+			property var savedRoles: []
+
+			function savePartyRole(tenantId, role) {
+				savedRoles.push(role)
+			}
 
 			function fetchPartyRoles(tenantId, includeArchived) {
 				roleReads++
@@ -51,6 +57,21 @@ TestCase {
 		id: dialogViewComp
 
 		DialogManagerView {
+			width: 1000
+			height: 800
+		}
+	}
+
+	Component {
+		id: partyRoleDialogComp
+
+		PartyRoleDialog {}
+	}
+
+	Component {
+		id: dialogHostComp
+
+		InPlaceDialogHost {
 			width: 1000
 			height: 800
 		}
@@ -550,6 +571,47 @@ TestCase {
 		let readsBefore = client.roleReads
 		client.catalogItemSaved("PartyRoles", "r1")
 		compare(client.roleReads, readsBefore + 1)
+	}
+
+	// Save pressed again before the roles are read again changes the created role; the read role keeps the later changes
+	function test_aNewRoleIsCreatedOnce(){
+		createTemporaryObject(dialogViewComp, testCase.parent)
+		let client = createTemporaryObject(catalogsClientComp, testCase)
+		client.partyRoles = [{"roleId": "other", "name": "Other", "ownerTenantId": "me", "isPartyRole": true, "isLinkRole": true}]
+		let host = createTemporaryObject(dialogHostComp, testCase.parent)
+		let dialog = host.open(partyRoleDialogComp, {"itemId": "", "tenantId": "me", "contractsApiClient": client, "canEdit": true})
+		tryVerify(function(){ return dialog.contentItem !== null && dialog.contentItem.form !== undefined })
+		let form = dialog.contentItem.form
+		let nameInput = null
+		tryVerify(function(){
+			nameInput = findItem(form, function(item){ return item.objectName === "PartyRoleNameInput" })
+			return nameInput !== null
+		})
+
+		nameInput.text = "Carrier"
+		dialog.finished(Enums.save)
+		compare(client.savedRoles.length, 1)
+		compare(client.savedRoles[0].roleId, "")
+
+		// Another role archived just before is not the saved one
+		client.catalogItemSaved("PartyRoles", "other")
+		compare(dialog.itemId, "")
+		client.catalogItemSaved("PartyRoles", "r1")
+		compare(dialog.itemId, "r1")
+
+		nameInput.text = "Carrier by sea"
+		dialog.finished(Enums.save)
+		compare(client.savedRoles.length, 2)
+		compare(client.savedRoles[1].roleId, "r1", "The created role is changed, no second one is created")
+		client.catalogItemSaved("PartyRoles", "r1")
+
+		nameInput.text = "Carrier by air"
+		client.partyRoles = client.partyRoles.concat([{"roleId": "r1", "name": "Carrier by sea", "ownerTenantId": "me", "isPartyRole": true, "isLinkRole": true}])
+		client.partyRolesReceived()
+		compare(nameInput.text, "Carrier by air", "The read role keeps the changes of the form")
+		dialog.finished(Enums.save)
+		compare(client.savedRoles[2].roleId, "r1")
+		compare(client.savedRoles[2].name, "Carrier by air")
 	}
 
 	// Leaving the organization closes the editors of all sections, each shown while it is closed

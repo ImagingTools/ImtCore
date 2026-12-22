@@ -53,6 +53,14 @@ Dialog {
 		return null
 	}
 
+	// The client also tells the savings of the other roles, such as one archived in the list just before: a new role
+	// gets an ID the catalog does not know yet
+	function __isOwnSaving(savedRoleId) {
+		if (roleDialog.itemId !== "")
+			return savedRoleId === roleDialog.itemId
+		return savedRoleId !== "" && roleDialog.__findRole(savedRoleId) === null
+	}
+
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
 		if (roleDialog.__isEditable && !roleDialog.__isArchived)
@@ -81,7 +89,7 @@ Dialog {
 
 		// A saved role stays open, a new one becomes the role edited; a restored one is closed
 		function onCatalogItemSaved(catalog, itemId) {
-			if (catalog !== "PartyRoles" || !roleDialog.__isSaving)
+			if (catalog !== "PartyRoles" || !roleDialog.__isSaving || !roleDialog.__isOwnSaving(itemId))
 				return
 			roleDialog.__isSaving = false
 			if (roleDialog.__isArchived) {
@@ -89,6 +97,7 @@ Dialog {
 				return
 			}
 			roleDialog.itemId = itemId
+			roleDialog.contentItem.form.setSavedRoleId(itemId)
 			if (roleDialog.buttons)
 				roleDialog.buttons.setButtonState(Enums.save, true)
 		}
