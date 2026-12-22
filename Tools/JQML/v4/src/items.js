@@ -2646,6 +2646,9 @@ function defineFontField(name, field, coerce) {
 	);
 }
 
+// The fields of `font` that can have a binding of their own
+export const FONT_FIELDS = ['family', 'pixelSize', 'pointSize', 'bold', 'italic', 'underline', 'strikeout'];
+
 function readFont(item) {
 	noteRead(item, 'font', true);
 	return item.$font !== null ? item.$font : (item.$font = new FontGroup(item));
@@ -2658,6 +2661,7 @@ function writeFont(item, value) {
 		return;
 	}
 	scriptWrite(item, 'font');
+	for (const name of FONT_FIELDS) scriptWrite(item, `font.${name}`);
 	if (value === null || typeof value !== 'object') return;
 	const font = item.font;
 	for (const name of ['family', 'pixelSize', 'bold', 'italic', 'underline', 'strikeout']) {
@@ -2668,6 +2672,8 @@ function writeFont(item, value) {
 		item.$pixelSet = false;
 		font.pointSize = value.pointSize;
 	}
+	// a copy of a font is sized as its source is: by pixelSize, or still open to a pointSize
+	if (value instanceof FontGroup) item.$pixelSet = value.$owner.$pixelSet === true;
 }
 
 defineFontField('pixelSize', '$pixelSize', toFloat);
