@@ -10,6 +10,23 @@ TestCase {
 	name: "SimpleCollectionPageCommands"
 	when: windowShown
 
+	// The buttons get their size from the decorator, which the test application has no style for
+	Component {
+		id: buttonDecoratorComp
+		ButtonDecorator {}
+	}
+
+	property var previousButtonDecorator: null
+
+	function initTestCase(){
+		previousButtonDecorator = Style.buttonDecorator
+		Style.buttonDecorator = buttonDecoratorComp
+	}
+
+	function cleanupTestCase(){
+		Style.buttonDecorator = previousButtonDecorator
+	}
+
 	property var customTexts: ["First long command", "Second long command", "Third long command", "Fourth long command"]
 
 	QtObject {

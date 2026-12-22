@@ -264,7 +264,9 @@ TestCase {
 		let context = openEditor()
 		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
 		wait(100)
-		context.pageView.currentIndex = 1
+		// A page of its own: a group of the menu shows its first page
+		let membersIndex = context.pageView.getIndexById("Members")
+		context.pageView.currentIndex = membersIndex
 		wait(100)
 		context.spy.clear()
 
@@ -274,7 +276,7 @@ TestCase {
 		context.model.m_currentUserId = "user-id"
 		wait(100)
 
-		compare(context.pageView.currentIndex, 1)
+		compare(context.pageView.currentIndex, membersIndex)
 		compare(context.spy.count, 0, "No page is created again")
 	}
 
@@ -303,17 +305,17 @@ TestCase {
 	function test_hostShowsSectionAndEditor(){
 		let context = openHostedEditor()
 		compare(context.host.subHeaderNavigator, context.editor)
-		compare(context.host.headers, ["section:General"])
+		compare(context.host.headers, ["section:Overview"])
 
 		let page = openPageEditor(context, "Members")
 		compare(context.host.headers.length, 2)
-		compare(context.host.headers[0], "section:Members and invitations")
+		compare(context.host.headers[0], "section:People")
 		compare(context.host.headers[1], "editor:" + page.editorTitle)
 		verify(context.editor.canNavigateBack())
 
 		context.editor.navigateBack()
 		verify(!page.editorOpen)
-		compare(context.host.headers, ["section:Members and invitations"])
+		compare(context.host.headers, ["section:People"])
 		verify(!context.editor.canNavigateBack())
 	}
 
@@ -330,7 +332,7 @@ TestCase {
 		let page = openPageEditor(context, "Members")
 
 		context.pageView.activatePage(0)
-		compare(context.host.headers, ["section:General"])
+		compare(context.host.headers, ["section:Overview"])
 		verify(page.editorOpen, "The editor of the hidden section stays")
 
 		context.pageView.activatePage(context.pageView.getIndexById("Members"))

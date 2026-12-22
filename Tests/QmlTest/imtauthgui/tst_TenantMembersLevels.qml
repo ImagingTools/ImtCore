@@ -187,8 +187,8 @@ TestCase {
 		let selection = createTemporaryObject(selectionComp, testCase)
 		context.page.selectionManager = selection
 
-		let exclude = findItem(context.page, function(item){ return item.objectName === "MembersExcludeButton" })
-		let edit = findItem(context.page, function(item){ return item.objectName === "MembersEditButton" })
+		let exclude = findChild(context.page, "MembersExcludeButton")
+		let edit = findChild(context.page, "MembersEditButton")
 		verify(exclude && edit, "Exclude and Edit are buttons")
 		verify(!exclude.enabled, "Nothing selected, nothing to exclude")
 		verify(!edit.enabled)

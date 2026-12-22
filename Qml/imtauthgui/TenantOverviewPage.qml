@@ -133,12 +133,19 @@ ViewBase {
 			})
 	}
 
-	onPartnerRequestCountChanged: overviewPage.readPartnerRequests()
-	onUserRequestCountChanged: overviewPage.readUserRequests()
-	onProposalCountChanged: overviewPage.readProposals()
-	onTenantIdChanged: overviewPage.readAll()
-	onShownPageIdsChanged: overviewPage.readAll()
-	Component.onCompleted: overviewPage.readAll()
+	// The editor sets the organization, the sections and the counts one after another: each list is read once after them
+	onPartnerRequestCountChanged: Qt.callLater(overviewPage.readPartnerRequests)
+	onUserRequestCountChanged: Qt.callLater(overviewPage.readUserRequests)
+	onProposalCountChanged: Qt.callLater(overviewPage.readProposals)
+	onTenantIdChanged: overviewPage.scheduleReadAll()
+	onShownPageIdsChanged: overviewPage.scheduleReadAll()
+	Component.onCompleted: overviewPage.scheduleReadAll()
+
+	function scheduleReadAll() {
+		Qt.callLater(overviewPage.readPartnerRequests)
+		Qt.callLater(overviewPage.readUserRequests)
+		Qt.callLater(overviewPage.readProposals)
+	}
 
 	function readAll() {
 		overviewPage.readPartnerRequests()

@@ -91,9 +91,10 @@ TestCase {
 		return {"view": dialogView, "dialog": dialog}
 	}
 
+	// The dialog confirms with Save
 	function okName(dialog) {
 		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.ok)
+			if (dialog.buttonsModel.get(i).id === Enums.save)
 				return dialog.buttonsModel.get(i).name
 		}
 		return ""
@@ -101,7 +102,7 @@ TestCase {
 
 	function okVariant(dialog) {
 		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.ok)
+			if (dialog.buttonsModel.get(i).id === Enums.save)
 				return dialog.buttonsModel.get(i).variant
 		}
 		return ""

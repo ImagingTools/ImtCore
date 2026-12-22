@@ -165,7 +165,7 @@ TestCase {
 		let question = ModalDialogManager.topItem
 		verify(question.message !== "", "The question says what happens")
 		question.finished(Enums.no)
-		tryCompare(ModalDialogManager, "topItem", dialog, 3000)
+		tryCompare(ModalDialogManager, "count", 1, 3000, "No keeps the dialog")
 		compare(dialog.apiClient.calls, [], "No: nothing is asked of the server")
 	}
 

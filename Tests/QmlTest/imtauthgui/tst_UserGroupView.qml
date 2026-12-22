@@ -75,6 +75,9 @@ TestCase {
 		verify(pages.tabsOnTop)
 		let usersTab = findChild(pages, "Tab_Users")
 		verify(usersTab !== null && usersTab.visible)
+		// The tabs are placed when the row is polished: a click before that hits another tab
+		tryVerify(function(){ return usersTab.width > 0 && usersTab.x > 0 }, 3000, "The tabs are laid out")
+		waitForRendering(usersTab)
 		mouseClick(usersTab)
 		compare(pages.currentIndex, pages.getIndexById("Users"))
 	}

@@ -132,7 +132,12 @@ TestCase {
 
 	// Leaving and removing are under the profile, as the dialog allows them; the buttons only ask the dialog
 	function test_theDangerousActionsFollowTheDialog(){
-		let page = createPage()
+		// Shown in the window: visible is the shown state of the rows
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase),
+			"model": createTemporaryObject(modelComp, testCase)
+		})
+		page.updateGui()
 		verify(!findChild(page, "DangerActionsHeader").visible, "Nothing to show without a right")
 
 		page.canLeave = true

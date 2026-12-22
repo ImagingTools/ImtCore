@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 /**
@@ -72,8 +74,33 @@ TestCase {
 		}
 	}
 
+	// The buttons of the rows get their size from the decorator, which the test application has no style for
+	Component {
+		id: buttonDecoratorComp
+		ButtonDecorator {}
+	}
+
+	property var previousButtonDecorator: null
+
+	function initTestCase(){
+		previousButtonDecorator = Style.buttonDecorator
+		Style.buttonDecorator = buttonDecoratorComp
+	}
+
+	function cleanupTestCase(){
+		Style.buttonDecorator = previousButtonDecorator
+	}
+
 	function init(){
 		failOnWarning(/ReferenceError|TypeError/)
+	}
+
+	// The buttons are clicked where they are drawn: wait until the rows are laid out
+	function click(button){
+		verify(button !== null)
+		tryVerify(function(){ return button.width > 0 && button.height > 0 }, 3000, "The button is laid out")
+		waitForRendering(button)
+		mouseClick(button)
 	}
 
 	function createPage(properties){
@@ -104,7 +131,7 @@ TestCase {
 		let page = createPage({"shownPageIds": ["AddressBook"], "partnerRequestCount": 1})
 		let spy = createTemporaryObject(spyComp, testCase, {"target": page})
 		let button = findChild(findChild(page, "OverviewPartnerRequests"), "OverviewOpenButton")
-		mouseClick(button)
+		click(button)
 		compare(spy.count, 1)
 		compare(spy.signalArguments[0][0], "AddressBook")
 	}
@@ -133,7 +160,7 @@ TestCase {
 		verify(findChild(page, "OverviewNewContractButton").visible)
 
 		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "pageActionRequested"})
-		mouseClick(findChild(page, "OverviewNewContractButton"))
+		click(findChild(page, "OverviewNewContractButton"))
 		compare(spy.count, 1)
 		compare(spy.signalArguments[0][0], "Contracts")
 		compare(spy.signalArguments[0][1], "openCreate")
@@ -167,7 +194,7 @@ TestCase {
 		compare(findChild(findChild(page, "OverviewPartnerRequests"), "OverviewRowTitle").text, "5 more organization(s) ask to join the address book")
 
 		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "answered"})
-		mouseClick(findChild(alpha, "OverviewPrimaryButton"))
+		click(findChild(alpha, "OverviewPrimaryButton"))
 		compare(client.commands, ["approve a org"])
 		verify(!findChild(alpha, "OverviewPrimaryButton").enabled, "One answer at a time")
 		client.connectionRequestApproved("c-a")
@@ -208,7 +235,7 @@ TestCase {
 		compare(findChild(row, "OverviewRowTitle").text, "anna@example.com asks to connect")
 
 		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "answered"})
-		mouseClick(findChild(row, "OverviewSecondaryButton"))
+		click(findChild(row, "OverviewSecondaryButton"))
 		compare(client.answers.length, 1)
 		compare(client.answers[0].requestId, "r1")
 		verify(!client.answers[0].isApproved)
@@ -231,7 +258,7 @@ TestCase {
 		compare(findChild(row, "OverviewRowTitle").text, "\"Home service\" from Anna")
 		verify(!findChild(page, "OverviewProposals").visible, "All proposals are listed: no row for the rest")
 		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "openProposalRequested"})
-		mouseClick(findChild(row, "OverviewOpenButton"))
+		click(findChild(row, "OverviewOpenButton"))
 		compare(spy.count, 1)
 		compare(spy.signalArguments[0][0], "p1")
 	}

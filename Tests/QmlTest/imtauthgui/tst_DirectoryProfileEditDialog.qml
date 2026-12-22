@@ -101,9 +101,10 @@ TestCase {
 		return {"view": dialogView, "dialog": dialog}
 	}
 
+	// The dialog confirms with Save
 	function okName(dialog) {
 		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.ok)
+			if (dialog.buttonsModel.get(i).id === Enums.save)
 				return dialog.buttonsModel.get(i).name
 		}
 		return ""
@@ -111,7 +112,7 @@ TestCase {
 
 	function okVariant(dialog) {
 		for (let i = 0; i < dialog.buttonsModel.count; i++) {
-			if (dialog.buttonsModel.get(i).id === Enums.ok)
+			if (dialog.buttonsModel.get(i).id === Enums.save)
 				return dialog.buttonsModel.get(i).variant
 		}
 		return ""
@@ -154,10 +155,10 @@ TestCase {
 		ctx.dialog.finished(Enums.cancel)
 		tryVerify(function() { return ModalDialogManager.topItem !== ctx.dialog }, 3000, "The question is asked")
 		ModalDialogManager.topItem.finished(Enums.no)
-		tryCompare(ModalDialogManager, "topItem", ctx.dialog, 3000, "No keeps the changes")
+		tryCompare(ModalDialogManager, "count", 1, 3000, "No keeps the changes")
 
 		ctx.dialog.finished(Enums.cancel)
-		tryVerify(function() { return ModalDialogManager.topItem !== ctx.dialog }, 3000)
+		tryCompare(ModalDialogManager, "count", 2, 3000, "The question is asked again")
 		ModalDialogManager.topItem.finished(Enums.yes)
 		tryCompare(ModalDialogManager, "count", 0, 3000)
 	}

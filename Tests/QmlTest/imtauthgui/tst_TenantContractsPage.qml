@@ -1,12 +1,31 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 TestCase {
 	id: testCase
 	name: "TenantContractsPage"
 	when: windowShown
+
+	// The buttons get their size from the decorator, which the test application has no style for
+	Component {
+		id: buttonDecoratorComp
+		ButtonDecorator {}
+	}
+
+	property var previousButtonDecorator: null
+
+	function initTestCase(){
+		previousButtonDecorator = Style.buttonDecorator
+		Style.buttonDecorator = buttonDecoratorComp
+	}
+
+	function cleanupTestCase(){
+		Style.buttonDecorator = previousButtonDecorator
+	}
 
 	Component {
 		id: clientComp
