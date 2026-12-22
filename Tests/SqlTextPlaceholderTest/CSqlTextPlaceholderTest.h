@@ -22,8 +22,6 @@ private slots:
 	void testTicket_IdsAreStoredAsGiven();
 	void testTenant_NameAndDescription();
 	void testTenantConnectionRequest_Message();
-	void testCrossTenantMessage_PayloadAndError();
-	void testOrderRequest_Notes();
 	void testUserSettings_SettingsText();
 	void testConversation_Name();
 	void testJobTicket_NameAndParams();

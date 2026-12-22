@@ -194,26 +194,6 @@ type SetAllowConnectionsByCodePayload {
 
 # --- Connection Request ---
 
-enum ConnectionRequestStatus {
-	Pending
-	Approved
-	Rejected
-	Canceled
-}
-
-type ConnectionRequest {
-	id: ID!
-	sourceTenantId: ID!
-	sourceTenantName: String
-	targetTenantId: ID!
-	targetTenantName: String
-	connectionCode: String
-	message: String
-	status: ConnectionRequestStatus!
-	createdAt: String
-	respondedAt: String
-}
-
 input CreateConnectionRequestInput {
 	sourceTenantId: ID!
 	# The code of the organization, or an organization listed in the directory
@@ -254,45 +234,6 @@ input CancelConnectionRequestInput {
 
 type CancelConnectionRequestPayload {
 	success: Boolean
-	errorMessage: String
-}
-
-input GetConnectionRequestsInput {
-	tenantId: ID!
-}
-
-type GetConnectionRequestsPayload {
-	requests: [ConnectionRequest]
-	errorMessage: String
-}
-
-# --- Connection ---
-
-enum ConnectionStatus {
-	Active
-	Removed
-	Suspended
-}
-
-type TenantConnection {
-	id: ID!
-	tenantAId: ID!
-	tenantAName: String
-	tenantAOwnerName: String
-	tenantBId: ID!
-	tenantBName: String
-	tenantBOwnerName: String
-	status: ConnectionStatus!
-	createdAt: String
-	updatedAt: String
-}
-
-input GetConnectionsInput {
-	tenantId: ID!
-}
-
-type GetConnectionsPayload {
-	connections: [TenantConnection]
 	errorMessage: String
 }
 
@@ -363,198 +304,7 @@ type EnsureSystemTenantPayload {
 	errorMessage: String
 }
 
-# --- (Legacy connection request types removed — see Connection Request / Connection above) ---
-
-# --- Cross-Tenant Messages (phase 2) ---
-
-enum CrossTenantMessageType {
-	Custom
-	OrderRequest
-	OrderConfirmation
-	OrderRejection
-	OrderStatusUpdate
-	OrderCancellation
-	DocumentShare
-}
-
-enum CrossTenantMessageStatus {
-	Created
-	Validated
-	Delivered
-	Acknowledged
-	Processed
-	Failed
-	Expired
-}
-
-enum CrossTenantMessageDirection {
-	Incoming
-	Outgoing
-}
-
-type CrossTenantMessage {
-	id: ID!
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID!
-	linkId: ID!
-	sourceObjectId: ID
-	targetObjectId: ID
-	messageType: CrossTenantMessageType!
-	customType: String
-	payload: String
-	status: CrossTenantMessageStatus!
-	errorMessage: String
-	createdAt: String
-	updatedAt: String
-	expiresAt: String
-}
-
-input SendCrossTenantMessageInput {
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID!
-	linkId: ID!
-	messageType: CrossTenantMessageType!
-	payload: String
-	sourceObjectId: ID
-	customType: String
-	expiresAt: String
-}
-
-type SendCrossTenantMessagePayload {
-	messageId: ID
-	errorMessage: String
-}
-
-input GetCrossTenantMessageInput {
-	messageId: ID!
-}
-
-type GetCrossTenantMessagePayload {
-	message: CrossTenantMessage
-	errorMessage: String
-}
-
-input GetCrossTenantMessagesInput {
-	tenantId: ID!
-	direction: CrossTenantMessageDirection
-}
-
-type GetCrossTenantMessagesPayload {
-	messages: [CrossTenantMessage]
-	errorMessage: String
-}
-
-input UpdateCrossTenantMessageStatusInput {
-	messageId: ID!
-	status: CrossTenantMessageStatus!
-	errorMessage: String
-}
-
-type UpdateCrossTenantMessageStatusPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-# --- Order Requests (phase 3) ---
-
-enum OrderRequestStatus {
-	Received
-	Confirmed
-	Rejected
-	InProgress
-	Completed
-	Cancelled
-}
-
-type OrderRequest {
-	id: ID!
-	messageId: ID
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID
-	linkId: ID
-	sourceOrderId: ID
-	articleNumber: String
-	quantity: Int
-	note: String
-	status: OrderRequestStatus!
-	statusNote: String
-	createdAt: String
-	updatedAt: String
-}
-
-input GetOrderRequestsInput {
-	tenantId: ID!
-}
-
-type GetOrderRequestsPayload {
-	orderRequests: [OrderRequest]
-	errorMessage: String
-}
-
-input GetOrderRequestInput {
-	orderRequestId: ID!
-}
-
-type GetOrderRequestPayload {
-	orderRequest: OrderRequest
-	errorMessage: String
-}
-
-input ConfirmOrderRequestInput {
-	orderRequestId: ID!
-	note: String
-}
-
-type ConfirmOrderRequestPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-input RejectOrderRequestInput {
-	orderRequestId: ID!
-	reason: String
-}
-
-type RejectOrderRequestPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-input UpdateOrderRequestStatusInput {
-	orderRequestId: ID!
-	status: OrderRequestStatus!
-	note: String
-}
-
-type UpdateOrderRequestStatusPayload {
-	success: Boolean
-	errorMessage: String
-}
-
-# --- Cross-tenant message notifications (phase 2) ---
-
-enum ECrossTenantMessageNotificationType {
-	MessageReceived
-	MessageStatusChanged
-}
-
-type CrossTenantMessageNotification {
-	notificationType: ECrossTenantMessageNotificationType!
-	messageId: ID!
-	sourceTenantId: ID!
-	targetTenantId: ID!
-	contractId: ID
-	messageType: CrossTenantMessageType!
-	status: CrossTenantMessageStatus!
-	tenantName: String
-}
-
-input CrossTenantMessageSubscriptionInput {
-	userId: ID!
-}
+# --- (Legacy connection request types removed — see Connection Request above) ---
 
 # --- Connection notifications ---
 
@@ -570,10 +320,6 @@ type ConnectionNotification {
 	tenantId: ID!
 	connectionId: ID
 	requestId: ID
-}
-
-input ConnectionNotificationSubscriptionInput {
-	userId: ID!
 }
 
 # The connections of the organization changed: the sessions working in it read them again
@@ -632,13 +378,7 @@ type Query {
 	GetTenantPermissions (input: GetTenantPermissionsInput): GetTenantPermissionsPayload!
 	GetTenantIds: GetTenantIdsPayload!
 	GetConnectionCode (input: GetConnectionCodeInput): GetConnectionCodePayload!
-	GetConnectionRequests (input: GetConnectionRequestsInput): GetConnectionRequestsPayload!
-	GetConnections (input: GetConnectionsInput): GetConnectionsPayload!
 	GetAddressBook (input: GetAddressBookInput): GetAddressBookPayload!
-	GetCrossTenantMessage (input: GetCrossTenantMessageInput): GetCrossTenantMessagePayload!
-	GetCrossTenantMessages (input: GetCrossTenantMessagesInput): GetCrossTenantMessagesPayload!
-	GetOrderRequest (input: GetOrderRequestInput): GetOrderRequestPayload!
-	GetOrderRequests (input: GetOrderRequestsInput): GetOrderRequestsPayload!
 	GetAuditMessages (input: GetAuditMessagesInput): GetAuditMessagesPayload!
 }
 
@@ -655,16 +395,9 @@ type Mutation {
 	CancelConnectionRequest (input: CancelConnectionRequestInput): CancelConnectionRequestPayload!
 	RemoveConnection (input: RemoveConnectionInput): RemoveConnectionPayload!
 	EnsureSystemTenant (input: EnsureSystemTenantInput): EnsureSystemTenantPayload!
-	SendCrossTenantMessage (input: SendCrossTenantMessageInput): SendCrossTenantMessagePayload!
-	UpdateCrossTenantMessageStatus (input: UpdateCrossTenantMessageStatusInput): UpdateCrossTenantMessageStatusPayload!
-	ConfirmOrderRequest (input: ConfirmOrderRequestInput): ConfirmOrderRequestPayload!
-	RejectOrderRequest (input: RejectOrderRequestInput): RejectOrderRequestPayload!
-	UpdateOrderRequestStatus (input: UpdateOrderRequestStatusInput): UpdateOrderRequestStatusPayload!
 }
 
 type Subscription {
-	OnCrossTenantMessageNotification (input: CrossTenantMessageSubscriptionInput): CrossTenantMessageNotification!
-	OnConnectionNotification (input: ConnectionNotificationSubscriptionInput): ConnectionNotification!
 	OnOrganizationConnectionsChanged: OrganizationConnectionsNotification!
 }
 

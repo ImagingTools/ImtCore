@@ -20,8 +20,6 @@
         <Element ComponentName="TenantConnectionRequestSqlRepository" X="450" Y="850" Note=""/>
         <Element ComponentName="TenantConnectionCodeSqlRepository" X="750" Y="850" Note=""/>
         <Element ComponentName="TenantConnectionSqlRepository" X="1050" Y="850" Note=""/>
-        <Element ComponentName="CrossTenantMessageSqlRepository" X="1300" Y="850" Note=""/>
-        <Element ComponentName="OrderRequestSqlRepository" X="150" Y="1000" Note=""/>
         <Element ComponentName="ContractPartyRecordSqlRepository" X="450" Y="1000" Note=""/>
         <Element ComponentName="ContractEventSqlRepository" X="750" Y="1000" Note=""/>
         <Element ComponentName="ContractPartyRoleSqlRepository" X="1050" Y="1000" Note=""/>

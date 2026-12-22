@@ -87,7 +87,6 @@ TenantConnectionCodePage 1.0 TenantConnectionCodePage.qml
 TenantPartnersPage 1.0 TenantPartnersPage.qml
 PartnerInviteDialog 1.0 PartnerInviteDialog.qml
 TenantAuditLogPage 1.0 TenantAuditLogPage.qml
-TenantMessagesPage 1.0 TenantMessagesPage.qml
 ShareDocumentDialog 1.0 ShareDocumentDialog.qml
 TenantDocumentSharesPage 1.0 TenantDocumentSharesPage.qml
 ContractView 1.0 ContractView.qml
@@ -103,7 +102,6 @@ ContractAllocationDialog 1.0 ContractAllocationDialog.qml
 PartyRoleContractsPage 1.0 PartyRoleContractsPage.qml
 PartyRoleTemplatePage 1.0 PartyRoleTemplatePage.qml
 ContractReferenceDialog 1.0 ContractReferenceDialog.qml
-MessageView 1.0 MessageView.qml
 StatusBadge 1.0 StatusBadge.qml
 ChoiceModel 1.0 ChoiceModel.qml
 ContractTermsPage 1.0 ContractTermsPage.qml
