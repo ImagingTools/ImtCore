@@ -2663,7 +2663,11 @@ function writeFont(item, value) {
 	for (const name of ['family', 'pixelSize', 'bold', 'italic', 'underline', 'strikeout']) {
 		if (value[name] !== undefined) font[name] = value[name];
 	}
-	if (value.pixelSize === undefined && value.pointSize !== undefined) font.pointSize = value.pointSize;
+	if (value.pixelSize === undefined && value.pointSize !== undefined) {
+		// a whole new font: a pixelSize written before does not outrank its pointSize
+		item.$pixelSet = false;
+		font.pointSize = value.pointSize;
+	}
 }
 
 defineFontField('pixelSize', '$pixelSize', toFloat);
