@@ -63,9 +63,6 @@ public:
 
 protected:
 	virtual bool CreateTableIfNeeded() override;
-	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	bool CheckSchema() const;

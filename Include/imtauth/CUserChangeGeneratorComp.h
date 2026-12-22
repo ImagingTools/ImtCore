@@ -22,8 +22,6 @@ public:
 	I_END_COMPONENT;
 
 protected:
-	QString GetRoleName(const QByteArray& roleId) const;
-	QString GetGroupName(const QByteArray& groupId) const;
 
 	/**
 		Record the added and removed products together with the role assignments they carry.

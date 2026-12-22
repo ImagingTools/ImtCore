@@ -34,12 +34,6 @@ public:
 				const QString& objectDescription,
 				const istd::IChangeable* valuePtr,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateUpdateObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const istd::IChangeable& object,
-				const imtbase::IOperationContext* operationContextPtr,
-				bool useExternDelegate = true) const override;
 	virtual QByteArray CreateDeleteObjectSetQuery(
 				const imtbase::IObjectCollection& collection,
 				const iprm::IParamsSet* paramsPtr = nullptr,
@@ -47,10 +41,6 @@ public:
 	virtual bool SetCollectionItemMetaInfoFromRecord(
 				const QSqlRecord& record,
 				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::ITenantEntityBinding, m_bindingFactCompPtr);

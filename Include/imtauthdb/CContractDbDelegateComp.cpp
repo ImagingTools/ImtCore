@@ -15,7 +15,7 @@
 // ImtCore includes
 #include <imtbase/imtbase.h>
 #include <imtauth/ContractState.h>
-#include <imtauthdb/AuthSql.h>
+#include <imtauthdb/imtauthdb.h>
 #include <imtauthdb/CContractAudienceComp.h>
 #include <imtdb/imtdb.h>
 
@@ -156,8 +156,8 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 					R"(WHERE audience."ContractId" = %5."Id" AND audience."TenantId" = %6 || %5."Id"))")
 					.arg(
 								TextLiteral(audienceParamPtr->GetText()),
-								authsql::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc())),
-								authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}),
+								imtauthdb::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc())),
+								imtauthdb::ContractStateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}),
 								QString::fromUtf8(*m_partiesTableNameAttrPtr),
 								table,
 								TextLiteral(QString::fromUtf8(imtauth::GetAudiencePartyId(QByteArray())))));
@@ -213,7 +213,7 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 	if (endingParamPtr.IsValid()){
 		const QDateTime now = QDateTime::currentDateTimeUtc();
 		conditions.append(QStringLiteral(R"((%1 = %2 AND (COALESCE("Renewing", 1) = 1 OR ("EndsAt" IS NOT NULL AND "EndsAt" <= %3))))")
-					.arg(authsql::ContractStateAt(QString(), TimeLiteral(now)),
+					.arg(imtauthdb::ContractStateAt(QString(), TimeLiteral(now)),
 								QString::number(int(imtauth::CS_ACTIVE)),
 								TimeLiteral(now.addDays(qMax(0, endingParamPtr->GetText().toInt())))));
 	}
@@ -222,8 +222,8 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 	iprm::TParamsPtr<iprm::ITextParam> endedParamPtr(&filterParams, "EndedOffersOnly", false);
 	if (endedParamPtr.IsValid() && endedParamPtr->GetText() == QStringLiteral("1")){
 		conditions.append(QStringLiteral(R"(("PersonalAcceptanceRequired" = 1 AND %1 IN (%2)))")
-					.arg(authsql::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc())),
-								authsql::StateList({imtauth::CS_SUPERSEDED, imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_CANCELLED})));
+					.arg(imtauthdb::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc())),
+								imtauthdb::ContractStateList({imtauth::CS_SUPERSEDED, imtauth::CS_EXPIRED, imtauth::CS_TERMINATED, imtauth::CS_CANCELLED})));
 	}
 
 	// The states stored with the contracts, as numbers separated by commas
@@ -401,8 +401,8 @@ bool CContractDbDelegateComp::CreateListConditions(const iprm::IParamsSet& filte
 
 	const QString tenantLiteral = TextLiteral(tenantParamPtr->GetText());
 	const QString partiesTableName = QString::fromUtf8(*m_partiesTableNameAttrPtr);
-	const QString stateNow = authsql::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc()));
-	const QString concludedStates = authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
+	const QString stateNow = imtauthdb::ContractStateAt(QString(), TimeLiteral(QDateTime::currentDateTimeUtc()));
+	const QString concludedStates = imtauthdb::ContractStateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE});
 	QStringList visibleParts;
 
 	// The contracts of the organization: a draft only for its initiator

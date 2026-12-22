@@ -14,8 +14,7 @@ namespace imttagdb
 
 QString CTagDbDelegateComp::CreateIsSystemCondition() const
 {
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid() && (m_databaseEngineCompPtr->GetDatabaseDriverId().toUpper() == "QSQLITE");
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		return QStringLiteral(R"(json_extract(root."Document", '$.IsSystem') IN (1, 'true'))");
 	}
 

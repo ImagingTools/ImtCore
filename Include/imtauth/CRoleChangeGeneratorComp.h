@@ -19,7 +19,6 @@ public:
 	I_END_COMPONENT;
 
 protected:
-	QString GetRoleName(const QByteArray& roleId) const;
 
 	// reimplemented (imtbase::CDocumentChangeGeneratorCompBase)
 	virtual bool CompareDocuments(

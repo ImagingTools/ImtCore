@@ -439,6 +439,9 @@ bool CSqlDatabaseObjectDelegateCompBase::SetCollectionItemMetaInfoFromRecord(con
 		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, insertionTime);
 		metaInfo.SetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME, insertionTime);
 	}
+	else if (record.contains(QStringLiteral("CreatedAt"))){
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value(QStringLiteral("CreatedAt")).toDateTime());
+	}
 
 	if (record.contains(QStringLiteral("LastModified"))){
 		QDateTime lastModificationTime = record.value(QStringLiteral("LastModified")).toDateTime();
@@ -472,7 +475,7 @@ bool CSqlDatabaseObjectDelegateCompBase::SetCollectionItemMetaInfoFromRecord(con
 
 idoc::MetaInfoPtr CSqlDatabaseObjectDelegateCompBase::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
 {
-	return idoc::MetaInfoPtr();
+	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
 }
 
 
@@ -520,9 +523,9 @@ QString CSqlDatabaseObjectDelegateCompBase::CreateDistinctSelectionQuery(const Q
 }
 
 
-bool CSqlDatabaseObjectDelegateCompBase::SetObjectMetaInfoFromRecord(const QSqlRecord& /*record*/, idoc::IDocumentMetaInfo& /*metaInfo*/) const
+bool CSqlDatabaseObjectDelegateCompBase::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
 {
-	return false;
+	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 
@@ -767,6 +770,12 @@ bool CSqlDatabaseObjectDelegateCompBase::IsSqliteDriver() const
 bool CSqlDatabaseObjectDelegateCompBase::IsDuckDbDriver() const
 {
 	return m_databaseEngineCompPtr.IsValid() && m_databaseEngineCompPtr->GetDatabaseDriverId().compare(QByteArrayLiteral("DUCKDB"), Qt::CaseInsensitive) == 0;
+}
+
+
+QString CSqlDatabaseObjectDelegateCompBase::GetSchemaPrefix() const
+{
+	return m_tableSchemaAttrPtr.IsValid() ? QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr) : QString();
 }
 
 

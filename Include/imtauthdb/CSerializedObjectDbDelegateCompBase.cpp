@@ -6,7 +6,6 @@
 #include <QtSql/QSqlRecord>
 
 // ACF includes
-#include <idoc/CStandardDocumentMetaInfo.h>
 #include <iser/CJsonMemReadArchive.h>
 #include <iser/CJsonMemWriteArchive.h>
 #include <iser/ISerializable.h>
@@ -178,18 +177,6 @@ QString CSerializedObjectDbDelegateCompBase::ContainsCondition(const QString& co
 bool CSerializedObjectDbDelegateCompBase::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& /*record*/, idoc::IDocumentMetaInfo& /*metaInfo*/) const
 {
 	return true;
-}
-
-
-idoc::MetaInfoPtr CSerializedObjectDbDelegateCompBase::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-}
-
-
-bool CSerializedObjectDbDelegateCompBase::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

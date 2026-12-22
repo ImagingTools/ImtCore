@@ -194,25 +194,6 @@ bool CAuthorizationControllerComp::IsSystemUseNotificationAcknowledgmentRequired
 }
 
 
-bool CAuthorizationControllerComp::ParseDataFromGqlRequest(
-			const imtgql::CGqlRequest& gqlRequest,
-			QByteArray& login,
-			QByteArray& password,
-			QByteArray& productId) const
-{
-	const imtgql::CGqlParamObject* gqlInputParamPtr = gqlRequest.GetParamObject("input");
-	if (gqlInputParamPtr == nullptr){
-		return false;
-	}
-
-	login = gqlInputParamPtr->GetParamArgumentValue("login").toByteArray();
-	productId = gqlInputParamPtr->GetParamArgumentValue("productId").toByteArray();
-	password = gqlInputParamPtr->GetParamArgumentValue("password").toByteArray();
-
-	return true;
-}
-
-
 QByteArray CAuthorizationControllerComp::GetUserObjectId(const QByteArray& login) const
 {
 	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;

@@ -243,14 +243,6 @@ CrossTenantMessages CCrossTenantMessageBrokerComp::GetOutgoingMessages(const QBy
 }
 
 
-CrossTenantMessages CCrossTenantMessageBrokerComp::GetMessagesByContract(const QByteArray& contractId) const
-{
-	return CollectMessages("ContractId", contractId, [&contractId](const CrossTenantMessageInfo& info){
-		return info.contractId == contractId;
-	});
-}
-
-
 bool CCrossTenantMessageBrokerComp::UpdateMessageStatus(
 		const QByteArray& messageId,
 		CrossTenantMessageStatus status,
@@ -279,22 +271,6 @@ bool CCrossTenantMessageBrokerComp::UpdateMessageStatus(
 	}
 
 	return true;
-}
-
-
-bool CCrossTenantMessageBrokerComp::SetTargetObjectId(const QByteArray& messageId, const QByteArray& targetObjectId)
-{
-	CrossTenantMessageInfo info = GetMessage(messageId);
-	if (info.messageId.isEmpty()){
-		return false;
-	}
-
-	istd::CChangeNotifier changeNotifier(this);
-
-	info.targetObjectId = targetObjectId;
-	info.updatedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-
-	return StoreMessageInfo(messageId, info);
 }
 
 

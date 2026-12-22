@@ -118,6 +118,13 @@ bool HasParameterOfAnotherType(const iprm::IParamsSet& paramsSet, const QByteArr
 }
 
 
+
+/**
+	The IDs once each, in their order and without empty ones: a list can have tens of thousands of them.
+*/
+QByteArrayList UniqueIds(const QByteArrayList& ids);
+
+
 } // namespace imtbase
 
 
