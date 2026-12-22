@@ -109,21 +109,22 @@ COrderRequestDbDelegateComp::NewObjectQuery COrderRequestDbDelegateComp::CreateN
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"MessageId\", \"SourceTenantId\", \"TargetTenantId\", \"LinkId\", \"ContractId\", \"SourceOrderId\", \"ArticleNumber\", \"Quantity\", \"Note\", \"Status\", \"StatusNote\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES ('%2', %3, '%4', '%5', '%6', %7, %8, %9, %10, %11, %12, %13, '%14', '%15');")
-		.arg(*m_tableNameAttrPtr)
-		.arg(id)
-		.arg(messageId)
-		.arg(sourceTenantId)
-		.arg(targetTenantId)
-		.arg(linkId)
-		.arg(contractId)
-		.arg(sourceOrderId)
-		.arg(articleNumber)
-		.arg(QString::number(quantity))
-		.arg(note)
-		.arg(QString::number(status))
-		.arg(statusNote)
-		.arg(createdAt)
-		.arg(updatedAt).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					id,
+					messageId,
+					sourceTenantId,
+					targetTenantId,
+					linkId,
+					contractId,
+					sourceOrderId,
+					articleNumber,
+					QString::number(quantity),
+					note,
+					QString::number(status),
+					statusNote,
+					createdAt,
+					updatedAt).toUtf8();
 
 	return result;
 }
@@ -149,11 +150,12 @@ QByteArray COrderRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"\"StatusNote\"=%3, "
 		"\"UpdatedAt\"='%4' "
 		"WHERE \"Id\"='%5';")
-		.arg(*m_tableNameAttrPtr)
-		.arg(QString::number(static_cast<int>(info.status)))
-		.arg(imtdb::SqlLiteralOrNull(info.statusNote))
-		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					QString::number(static_cast<int>(info.status)),
+					imtdb::SqlLiteralOrNull(info.statusNote),
+					!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow(),
+					imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
 
