@@ -383,7 +383,7 @@ DocumentViewBase {
 			}
 
 			// Eight sections, in the order of the design: Overview, Profile, People, Access, Partners, Documents,
-			// Contracts, Catalogs. The ids of the pages stay those of the earlier menu, for the links and the tests.
+			// Contracts, Catalogs (a section with one page is that page). The ids of the pages stay those of the earlier menu, for the links and the tests.
 			var hasContracts = !!container.contractsApiClient
 			var canSeeContracts = stateManager_.canViewContracts && hasContracts
 
@@ -398,25 +398,19 @@ DocumentViewBase {
 				multiPageView.addSubPage("OrganizationGroup", "Discovery", qsTr("How others find you"), discoveryPageComp)
 			multiPageView.toggleExpanded("OrganizationGroup")
 
-			if (stateManager_.canViewOrganizationMembers || stateManager_.canViewOrganizationRoles || stateManager_.canViewOrganizationGroups) {
-				multiPageView.addPage("PeopleGroup", qsTr("People"), null, "Icons/MultipleUser")
-				if (stateManager_.canViewOrganizationMembers)
-					multiPageView.addSubPage("PeopleGroup", "Members", qsTr("Members and invitations"), membersPageComp)
-				if (stateManager_.canViewOrganizationRoles)
-					multiPageView.addSubPage("PeopleGroup", "Roles", qsTr("Roles"), rolesPageComp)
-				if (stateManager_.canViewOrganizationGroups)
-					multiPageView.addSubPage("PeopleGroup", "Groups", qsTr("Groups"), groupsPageComp)
-				multiPageView.toggleExpanded("PeopleGroup")
-			}
+			// People: the members of the organization and the invitations
+			if (stateManager_.canViewOrganizationMembers)
+				multiPageView.addPage("Members", qsTr("People"), membersPageComp, "Icons/MultipleUser")
 
-			// Access: the permissions the organization may give, and those its partners give it
-			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
-			if (stateManager_.canViewOrganizationPermissions || canSeeReceived) {
+			// Access: the roles, the groups and the permissions the organization may give
+			if (stateManager_.canViewOrganizationRoles || stateManager_.canViewOrganizationGroups || stateManager_.canViewOrganizationPermissions) {
 				multiPageView.addPage("AccessGroup", qsTr("Access"), null, "Icons/Key")
+				if (stateManager_.canViewOrganizationRoles)
+					multiPageView.addSubPage("AccessGroup", "Roles", qsTr("Roles"), rolesPageComp)
+				if (stateManager_.canViewOrganizationGroups)
+					multiPageView.addSubPage("AccessGroup", "Groups", qsTr("Groups"), groupsPageComp)
 				if (stateManager_.canViewOrganizationPermissions)
 					multiPageView.addSubPage("AccessGroup", "Permissions", qsTr("Available permissions"), permissionsPageComp)
-				if (canSeeReceived)
-					multiPageView.addSubPage("AccessGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				multiPageView.toggleExpanded("AccessGroup")
 			}
 
@@ -456,12 +450,17 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("ContractsGroup")
 			}
 
-			// Catalogs: what a new contract is made of
+			// Catalogs: what a new contract is made of, and which groups receive the permissions of the partners
 			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
-			if (canSeeCatalogs) {
+			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
+			if (canSeeCatalogs || canSeeReceived) {
 				multiPageView.addPage("CatalogsGroup", qsTr("Catalogs"), null, "Icons/FolderClosed")
-				multiPageView.addSubPage("CatalogsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
-				multiPageView.addSubPage("CatalogsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
+				if (canSeeCatalogs) {
+					multiPageView.addSubPage("CatalogsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
+					multiPageView.addSubPage("CatalogsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
+				}
+				if (canSeeReceived)
+					multiPageView.addSubPage("CatalogsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
 				multiPageView.toggleExpanded("CatalogsGroup")
 			}
 

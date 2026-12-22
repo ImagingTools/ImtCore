@@ -359,7 +359,7 @@ TestCase {
 		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
 		tryVerify(function(){ return context.pageView.getIndexById("Members") >= 0 })
 
-		let sections = ["Overview", "OrganizationGroup", "PeopleGroup", "AccessGroup", "PartnersGroup", "DocumentShares",
+		let sections = ["Overview", "OrganizationGroup", "Members", "AccessGroup", "PartnersGroup", "DocumentShares",
 						"Contracts", "ContractsGroup", "CatalogsGroup"]
 		let topLevel = []
 		let parents = {}
@@ -380,8 +380,9 @@ TestCase {
 		}
 		compare(topLevel[0], "Overview")
 		compare(parents["General"], "OrganizationGroup")
-		compare(parents["Members"], "PeopleGroup")
-		let expectedParents = {"Discovery": "OrganizationGroup", "Permissions": "AccessGroup", "ReceivedPermissions": "AccessGroup",
+		verify(topLevel.indexOf("Members") >= 0, "The members are a section of their own")
+		let expectedParents = {"Discovery": "OrganizationGroup", "Roles": "AccessGroup", "Groups": "AccessGroup",
+							   "Permissions": "AccessGroup", "ReceivedPermissions": "CatalogsGroup",
 							   "AddressBook": "PartnersGroup", "Counterparties": "PartnersGroup", "ContractProposals": "ContractsGroup",
 							   "ContractTypes": "CatalogsGroup", "PartyRoles": "CatalogsGroup"}
 		for (let pageId in expectedParents){
