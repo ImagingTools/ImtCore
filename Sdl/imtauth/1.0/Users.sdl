@@ -165,6 +165,7 @@ input CreateSuperuserInput {
 	password: String!
 	mail: String!
 	name: String!
+	setupToken: String
 }
 
 type CreateSuperuserPayload {
@@ -192,6 +193,7 @@ enum ExistsStatus {
 type CheckSuperuserPayload {
 	status: ExistsStatus
 	message: String
+	setupTokenRequired: Boolean
 }
 
 type SendEmailCodePayload {
