@@ -111,22 +111,23 @@ CCrossTenantMessageDbDelegateComp::NewObjectQuery CCrossTenantMessageDbDelegateC
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"LinkId\", \"ContractId\", \"SourceObjectId\", \"TargetObjectId\", \"MessageType\", \"CustomType\", \"Payload\", \"Status\", \"ErrorMessage\", \"CreatedAt\", \"UpdatedAt\", \"ExpiresAt\") "
 		"VALUES ('%2', '%3', '%4', '%5', %6, %7, %8, %9, %10, %11, %12, %13, '%14', '%15', %16);")
-		.arg(*m_tableNameAttrPtr)
-		.arg(id)
-		.arg(sourceTenantId)
-		.arg(targetTenantId)
-		.arg(linkId)
-		.arg(contractId)
-		.arg(sourceObjectId)
-		.arg(targetObjectId)
-		.arg(QString::number(messageType))
-		.arg(customType)
-		.arg(payload)
-		.arg(QString::number(status))
-		.arg(errorMessage)
-		.arg(createdAt)
-		.arg(updatedAt)
-		.arg(expiresAt).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					id,
+					sourceTenantId,
+					targetTenantId,
+					linkId,
+					contractId,
+					sourceObjectId,
+					targetObjectId,
+					QString::number(messageType),
+					customType,
+					payload,
+					QString::number(status),
+					errorMessage,
+					createdAt,
+					updatedAt,
+					expiresAt).toUtf8();
 
 	return result;
 }
@@ -154,13 +155,14 @@ QByteArray CCrossTenantMessageDbDelegateComp::CreateUpdateObjectQuery(
 		"\"UpdatedAt\"='%5', "
 		"\"ExpiresAt\"=%6 "
 		"WHERE \"Id\"='%7';")
-		.arg(*m_tableNameAttrPtr)
-		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(info.targetObjectId)))
-		.arg(QString::number(static_cast<int>(info.status)))
-		.arg(imtdb::SqlLiteralOrNull(info.errorMessage))
-		.arg(!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow())
-		.arg(imtdb::SqlLiteralOrNull(info.expiresAt))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					imtdb::SqlLiteralOrNull(QString::fromUtf8(info.targetObjectId)),
+					QString::number(static_cast<int>(info.status)),
+					imtdb::SqlLiteralOrNull(info.errorMessage),
+					!info.updatedAt.isEmpty() ? imtdb::EscapeSql(info.updatedAt) : imtdb::UtcNow(),
+					imtdb::SqlLiteralOrNull(info.expiresAt),
+					imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
 

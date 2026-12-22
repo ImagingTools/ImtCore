@@ -7187,6 +7187,30 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Own contract proposal</source>
         <translation>Собственное предложение контракта</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Шифрование</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS с самого начала (порт 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (порт 587 или 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Оставьте пустым, если сервер не требует входа</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Отправитель</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Если не указан, используется логин</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -13346,6 +13370,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Этот документ предоставлен вашей организации только для просмотра. Изменения не могут быть сохранены.</translation>
     </message>
     <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
+    </message>
+    <message>
         <location line="+265"/>
         <source>Unable to get a model for document. Error: Document data controller is invalid</source>
         <translation>Не удалось получить модель для документа. Ошибка: контроллер данных документа недействителен</translation>
@@ -13364,6 +13392,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Этот документ предоставлен вашей организации только для просмотра. Изменения не могут быть сохранены.</translation>
+    </message>
+    <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Это системный документ. Изменять его может только суперпользователь.</translation>
     </message>
     <message>
         <location line="+104"/>
@@ -20173,6 +20205,19 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document</source>
+        <translation>Системный документ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Системный документ: изменять его может только суперпользователь</translation>
+    </message>
+</context>
+<context>
     <name>TableHeaderParamComp</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
@@ -23632,6 +23677,16 @@ ID входных данных: </translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the superuser can make system documents</source>
+        <translation>Сделать документы системными может только суперпользователь</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>System</source>
+        <translation>Системные</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>The document is already in the target space</source>
         <translation>Документ уже находится в пространстве назначения</translation>
     </message>
@@ -23717,6 +23772,11 @@ ID входных данных: </translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Personal space</source>
         <translation>Личное пространство</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>System documents</source>
+        <translation>Системные документы</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>

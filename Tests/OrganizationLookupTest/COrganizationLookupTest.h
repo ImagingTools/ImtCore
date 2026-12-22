@@ -42,6 +42,7 @@ private slots:
 	void testContracts_UserOfTheListAnswersFromAnywhere();
 	void testContracts_UserAddedAgainAnswersAgain();
 	void testContracts_RemovingFromTheListKeepsTheAnswersOfOthers();
+	void testContracts_UsersRemovedBeforeAFailureAreJournaled();
 	void testContracts_AUserOfTheListWhoAcceptsIsConnected();
 	void testProposals_AUserProposesToAnOrganizationThatKnowsIt();
 	void testProposals_TheOrganizationAcceptsADraftOfAContractWithPeople();

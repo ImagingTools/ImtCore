@@ -145,8 +145,9 @@ QtObject {
 		console.warn("openDocument() should be implemented in a subclass")
 	}
 
-	// A document another organization shared for viewing only opens read-only
-	function setObjectReadOnly(objectId, readOnly){
+	// A document another organization shared for viewing only opens read-only; a system document gets its own alert,
+	// since it was not shared: only the superuser changes it
+	function setObjectReadOnly(objectId, readOnly, isSystem){
 		if (!objectId){
 			return
 		}
@@ -157,6 +158,17 @@ QtObject {
 		else{
 			delete __internal.readOnlyObjectIds[objectId]
 		}
+
+		if (readOnly && isSystem === true){
+			__internal.systemObjectIds[objectId] = true
+		}
+		else{
+			delete __internal.systemObjectIds[objectId]
+		}
+	}
+
+	function isObjectSystem(objectId){
+		return objectId !== "" && __internal.systemObjectIds[objectId] === true
 	}
 
 	function isObjectReadOnly(objectId){
@@ -175,6 +187,23 @@ QtObject {
 				anchors.rightMargin: Style.marginL
 
 				text: qsTr("This document was shared with your organization for viewing only. Changes cannot be saved.")
+				elide: Text.ElideRight
+			}
+		}
+	}
+
+	property Component systemAlertComp: Component {
+		Rectangle {
+			color: Style.popupWarningBackgroundColor
+
+			BaseText {
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.left: parent.left
+				anchors.leftMargin: Style.marginL
+				anchors.right: parent.right
+				anchors.rightMargin: Style.marginL
+
+				text: qsTr("This is a system document. Only the superuser can change it.")
 				elide: Text.ElideRight
 			}
 		}
@@ -890,6 +919,7 @@ QtObject {
 		property var documentManagerActiveView: null
 		property var readyEmitted: ({}) // DocumentId -> true once documentReady has been emitted
 		property var readOnlyObjectIds: ({}) // ObjectId -> true for documents shared for viewing only
+		property var systemObjectIds: ({}) // ObjectId -> true for system documents opened for viewing only
 
 		property Component documentDataFactory: Component{ 
 			QtObject{
@@ -955,7 +985,7 @@ QtObject {
 							view.commandsPanelVisible = false
 						}
 						if (typeof view.setAlertPanel === "function"){
-							view.setAlertPanel(root.readOnlyAlertComp)
+							view.setAlertPanel(root.isObjectSystem(objectId) || root.isObjectSystem(id) ? root.systemAlertComp : root.readOnlyAlertComp)
 						}
 					}
 

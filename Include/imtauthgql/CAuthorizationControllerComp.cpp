@@ -47,6 +47,13 @@ bool CAuthorizationControllerComp::GetSpaceAccess(
 		return true;
 	}
 
+	// Nobody works in the space of the system documents: the superuser changes them without entering it
+	if (tenantType == imtbase::TT_SYSTEM){
+		access.errorMessage = QStringLiteral("The space of the system documents cannot be entered");
+
+		return true;
+	}
+
 	if (!m_userCollectionCompPtr.IsValid()){
 		return false;
 	}

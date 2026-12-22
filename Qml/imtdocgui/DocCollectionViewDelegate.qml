@@ -151,7 +151,8 @@ CollectionViewCommandsDelegateBase{
 			let itemId = elementsModel.getData("id", indexes[i]);
 			let typeId = elementsModel.getData("typeId", indexes[i]);
 			let accessLevel = elementsModel.containsKey("sharingAccess", indexes[i]) ? String(elementsModel.getData("sharingAccess", indexes[i])) : ""
-			documentManager.setObjectReadOnly(itemId, accessLevel === "View")
+			let isSystem = elementsModel.containsKey("isSystem", indexes[i]) ? elementsModel.getData("isSystem", indexes[i]) === true : false
+			documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
 
 			documentManager.openDocument(typeId, itemId)
 		}
@@ -195,7 +196,8 @@ CollectionViewCommandsDelegateBase{
 			let index = indexes[0];
 			if (elementsModel.containsKey("id", index)){
 				let documentId = elementsModel.getData("id", index);
-				ModalDialogManager.openDialog(documentRevisionDialogComp, {"documentId": documentId});
+				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
+				ModalDialogManager.openDialog(documentRevisionDialogComp, {"documentId": documentId, "isReadOnly": accessLevel === "View"});
 			}
 		}
 	}

@@ -1793,12 +1793,15 @@ bool CContractManagerComp::RemoveContractAudience(
 
 	// Every user taken out is told, a portion at a time
 	QList<QVariantMap> removedEvents;
+	bool isRemoved = true;
 	for (int index = 0; index < uniqueIds.size(); index += IContractAudience::s_maxListedUsers){
 		ContractAudienceChange portionChange;
 		if (!m_contractAudienceCompPtr->RemoveUsers(contractId, uniqueIds.mid(index, IContractAudience::s_maxListedUsers), portionChange)){
 			errorMessage = QStringLiteral("The users could not be taken out of the contract");
+			isRemoved = false;
 
-			return false;
+			// The former portions stay taken out: they are journaled and told below
+			break;
 		}
 
 		ForgetAudienceAnswers(*contractPtr, portionChange.userIds);
@@ -1825,7 +1828,7 @@ bool CContractManagerComp::RemoveContractAudience(
 	}
 
 	if (change.removedCount == 0){
-		return true;
+		return isRemoved;
 	}
 
 	// The offers of the users taken out are withdrawn by the check of the audience
@@ -1835,7 +1838,7 @@ bool CContractManagerComp::RemoveContractAudience(
 	record.events.append(removedEvents);
 	Announce(*contractPtr, record);
 
-	return true;
+	return isRemoved;
 }
 
 

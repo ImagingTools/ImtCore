@@ -1,6 +1,5 @@
 // The attached Accessible of QtQuick (QQuickAccessibleAttached, Qt 6.12): role, name, description and the states a
-// screen reader reads, and the actions it can ask for. JQML keeps them (no accessibility tree of the page is made from
-// them yet); the roles are those of QAccessible::Role.
+// screen reader reads, and the actions it can ask for. The owning DOM element exposes them through ARIA; the roles are those of QAccessible::Role.
 const { defineType } = require('../Core/type')
 const { GroupObject } = require('../Core/QtObject')
 const { Item } = require('./Item')
@@ -19,7 +18,35 @@ const ROLES = {
     UserRole: 0x0000ffff,
 }
 
-class AccessibleAttached extends GroupObject {}
+const ariaRoles = {
+    Button: 'button', CheckBox: 'checkbox', RadioButton: 'radio', EditableText: 'textbox',
+    Heading: 'heading', Link: 'link', List: 'list', ListItem: 'listitem', ComboBox: 'combobox', Slider: 'slider',
+    MenuItem: 'menuitem', PopupMenu: 'menu', MenuBar: 'menubar', Table: 'table', Row: 'row', Cell: 'cell',
+    PageTab: 'tab', PageTabList: 'tablist', Dialog: 'dialog', Graphic: 'img', ProgressBar: 'progressbar',
+    Tree: 'tree', TreeItem: 'treeitem', ToolBar: 'toolbar', Grouping: 'group', StatusBar: 'status',
+}
+const roleNames = new Map(Object.entries(ariaRoles).map(([name, role]) => [ROLES[name], role]))
+
+class AccessibleAttached extends GroupObject {
+    $write(id, value){
+        super.$write(id, value)
+        let dom = this.$owner && this.$owner.$dom
+        if(!dom || !dom.setAttribute) return
+        const v = this.$v, A = AccessibleAttached
+        let role = roleNames.get(v[A.ROLE])
+        const attr = (name, value) => {
+            if(value == null || value === '') dom.removeAttribute(name)
+            else dom.setAttribute(name, String(value))
+        }
+        attr('role', role)
+        attr('aria-label', v[A.NAME])
+        attr('aria-description', v[A.DESCRIPTION])
+        attr('aria-hidden', v[A.IGNORED] || null)
+        attr('aria-checked', v[A.CHECKABLE] || role === 'checkbox' || role === 'radio' ?
+            (v[A.CHECKSTATEMIXED] ? 'mixed' : v[A.CHECKED]) : null)
+        attr('aria-selected', v[A.SELECTABLE] ? v[A.SELECTED] : null)
+    }
+}
 defineType(AccessibleAttached, {
     props: {
         role: 'int', name: 'string', description: 'string', id: 'string', ignored: 'bool', labelledBy: 'var', labelFor: 'var',
@@ -43,8 +70,21 @@ Object.defineProperty(Item.prototype, 'Accessible', {
     get(){ return this.$v[prop.id] || (this.$v[prop.id] = new AccessibleAttached(this)) },
     configurable: true,
 })
-// Accessible.announce(message, politeness) (Qt 6.8): nothing to say to without an accessibility tree
-Accessible.announce = function(){}
+Object.assign(Accessible, { Polite: 0, Assertive: 1 })
+Accessible.announce = function(message, politeness = Accessible.Polite){
+    if(typeof document === 'undefined' || !document.body) return
+    const level = politeness === Accessible.Assertive ? 'assertive' : 'polite'
+    let node = document.querySelector('[data-jqml-live="' + level + '"]')
+    if(!node){
+        node = document.createElement('div')
+        node.setAttribute('data-jqml-live', level)
+        node.setAttribute('aria-live', level)
+        node.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'
+        document.body.appendChild(node)
+    }
+    node.textContent = ''
+    setTimeout(() => { node.textContent = String(message) }, 0)
+}
 
 // ---- EnterKey (QQuickEnterKeyAttached, Qt 6.4): the kind of the enter key an on-screen keyboard shows for an item ----
 class EnterKeyAttached extends GroupObject {}

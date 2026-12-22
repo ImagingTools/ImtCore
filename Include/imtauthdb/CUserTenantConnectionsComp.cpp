@@ -849,7 +849,7 @@ bool CUserTenantConnectionsComp::ListTenantConnections(const imtauth::UserConnec
 	const QString reach = request.count > 0 ? imtdb::LimitOffsetClause(0, offset + request.count, IsPostgres()) : QString();
 	QStringList portions;
 	for (qsizetype i = 0; i < branches.size(); ++i){
-		portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) q%2%3%4) "Channel%5")").arg(branches[i], search, order, reach).arg(i));
+		portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) q%2%3%4) "Channel%5")").arg(branches[i], search, order, reach, QString::number(i)));
 	}
 
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(

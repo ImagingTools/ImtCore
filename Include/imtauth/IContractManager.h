@@ -176,6 +176,7 @@ public:
 
 	/**
 		Take users out of the list of a contract of the organization of the actor: the contract gives them nothing more.
+		\param change The users taken out, also when the command failed after a part of them.
 	*/
 	virtual bool RemoveContractAudience(
 				const ContractActor& actor,
