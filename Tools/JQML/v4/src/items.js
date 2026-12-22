@@ -2617,7 +2617,6 @@ function wrapKind(mode) {
 class FontGroup {
 	constructor(owner) {
 		this.$owner = owner;
-		this.$pixelSet = false; // pixelSize was written: as in Qt, a pointSize written after it is ignored (see defineFontField)
 	}
 }
 FontGroup.prototype.$group = 'font';
@@ -2632,16 +2631,15 @@ function defineFontField(name, field, coerce) {
 		},
 		function (value) {
 			const v = coerce(value);
-			if (field === '$pixelSize') this.$pixelSet = true;
+			// pixelSize was written: as in Qt, a pointSize written after it is ignored. Kept on the item: the group is replaced
+			if (field === '$pixelSize') this.$owner.$pixelSet = true;
 			if (!same(this.$owner[field], v)) {
 				this.$owner[field] = v;
 				if (this.$owner.$fontChanged !== undefined) this.$owner.$fontChanged();
 				else this.$owner.$lay = null;
 				this.$owner.$update();
 				// a new object for `font`: a binding to it (`font: other.font`) sees another value and copies again
-				const group = new FontGroup(this.$owner);
-				group.$pixelSet = this.$owner.font.$pixelSet || this.$pixelSet;
-				this.$owner.$font = group;
+				this.$owner.$font = new FontGroup(this.$owner);
 				noteWrite(this.$owner, 'font');
 			}
 		},
@@ -2659,6 +2657,7 @@ function writeFont(item, value) {
 		hooks.installBinding(item, ['font'], value.fn);
 		return;
 	}
+	scriptWrite(item, 'font');
 	if (value === null || typeof value !== 'object') return;
 	const font = item.font;
 	for (const name of ['family', 'pixelSize', 'bold', 'italic', 'underline', 'strikeout']) {
@@ -2677,9 +2676,9 @@ defineGroupProp(
 		return (this.$owner.$pixelSize * 3) / 4;
 	},
 	function (value) {
-		if (this.$pixelSet) return;
+		if (this.$owner.$pixelSet) return;
 		this.pixelSize = (toFloat(value) * 4) / 3;
-		this.$pixelSet = false;
+		this.$owner.$pixelSet = false;
 	},
 );
 defineFontField('family', '$family', toStr);
