@@ -239,6 +239,7 @@ SecurityAudit) и пароль БД.
 | `FindArchiveInFolder` | Без своего архива взять первый архив со схемой в папке exe (по умолчанию `false`). Включают только у конфигуратора: так он находит архив своего сервера. Сервер с этим флагом взял бы архив другого сервера папки, например тестовый сервер — архив рабочего, и работал бы с его файлом |
 | `LegacyFilePath` | Необязательно. XML старой сериализации приложения относительно `DataLocation` вместо `legacyFile` схемы. Тогда файл значений — файл того же имени с расширением `.json` в той же папке. У Puma сюда приходит тот же экспорт `SettingsFilePath`, что у `FileAutoPersistence`, поэтому у каждого сервера свой JSON рядом со своим XML |
 | `AutoReload` | Перечитывать файл, если его изменил другой процесс (по умолчанию `true`) |
+| `FromCommandLine` | Взять старый XML и архив из командной строки, если они там заданы (по умолчанию `false`). Включают только у конфигуратора (раздел 6.6) |
 | `Log` | Лог для сообщений раздела 13 |
 
 Загрузка отложена до первого обращения: компоненты создаются раньше QCoreApplication, а QJSEngine без него не
@@ -277,7 +278,8 @@ PumaServerPgTest и PumaServerSlTest пишут `PumaServerPgTestSettings.json` 
 ```
 
 Конфигуратор включает поиск архива у своего экземпляра настроек (`PumaServerConfigurator.acc`, элемент
-`PumaSettings`): `FindSettingsResourcesInFolder` = `true`.
+`PumaSettings`): `FindSettingsResourcesInFolder` = `true`. Агент сообщает конфигуратору сервис (раздел 6.6).
+Тогда архив берётся у сервиса, а поиск в папке нужен, только если конфигуратор запущен сам по себе.
 
 ### 6.2. ScriptedNumericParam
 
@@ -405,6 +407,51 @@ const QJsonObject info = m_settingsCompPtr->GetParameterInfo("Sessions/SessionLi
 
 Такой параметр не виден в GUI самого конфигуратора: для этого нужен адаптер.
 
+### 6.6. Конфигуратор для нескольких сервисов папки
+
+Один конфигуратор обслуживает все сервисы своей папки. У Puma это PumaServerConfigurator для PumaServerPg,
+PumaServerSl и тестовых серверов. У тестовых серверов свой XML. Свой путь у конфигуратора один, и это файл
+основного сервера. Поэтому агент передаёт ему сервис в командной строке (`imtbase::CCommandLineTools`):
+
+- `--settings-file=<путь>` — старый XML сервиса (`SettingsPath` сервиса в Агентино);
+- `--settings-service=<путь>` — exe сервиса: его архив `<exe>.settingsResources.zip`.
+
+Агент передаёт оба ключа или ни одного: архив одного сервиса с файлом другого смешал бы их настройки.
+
+| Компонент | Что делает |
+|---|---|
+| `ImtSettingsPck/SettingsFilePath` | Путь к файлу настроек: `DefaultPath` относительно `ReferencePath`, как у `RelativeFileNameParam`. С `FromCommandLine` файл берётся из `--settings-file` |
+| `ScriptedSettings` с `FromCommandLine` | Старый XML из `--settings-file` (вместо `LegacyFilePath`), JSON — рядом, того же имени. Архив — сервиса из `--settings-service`. Если у сервиса архива нет, поиск в папке не выполняется |
+| `SettingsCommandLineHandler` (`QmlClientFramework`, атрибут `SettingsFilePath`) | Если задан `--settings-file`, а конфигуратор работает с другим файлом, команда отклоняется и ничего не меняется. В результате есть `settingsFilePath` — файл, с которым работал конфигуратор |
+
+Путь берётся при создании компонента, до чтения файла. ACF `CAutoPersistenceComp` при смене пути не перечитывает
+уже прочитанный файл. Если путь сменить позже, он записал бы в новый файл настройки, прочитанные из прежнего.
+
+`FileAutoPersistence` (ImtCoreVoce) экспортирует ссылку `FilePath`. Без неё используется прежний
+`RelativeFileNameParam`. Подключение в `PumaSettings.acc`:
+
+```xml
+<Element Id="FileAutoPersistence" PackageId="ImtCoreVoce" ComponentId="FileAutoPersistence">
+    ...
+    <AttributeInfo Id="FilePath" Type="Reference" ExportId="">
+        <Data IsEnabled="true" Value="SettingsFile"/>
+    </AttributeInfo>
+    ...
+</Element>
+<Element Id="SettingsFile" PackageId="ImtSettingsPck" ComponentId="SettingsFilePath">
+    <!-- DefaultPath: экспорт SettingsFilePath, FromCommandLine: экспорт SettingsFromCommandLine,
+         ReferencePath: CompanyDataLocation, PathType: 1 -->
+</Element>
+```
+
+У `ScriptedSettings` тоже `FromCommandLine` = экспорт `SettingsFromCommandLine`. Конфигуратор
+(`PumaServerConfigurator.acc`) задаёт у `PumaSettings` `SettingsFromCommandLine` = `true`, а у `Application`
+`SettingsFilePath` = `PumaSettings/SettingsFile`. У серверов экспорт выключен: сервер работает только со своим
+файлом.
+
+Атрибуты `DefaultPath` и `LocationType` у `FileAutoPersistence` остаются: по ним генератор находит путь для
+`SettingsConfigurator.qml` (раздел 7). Значения те же, что у `SettingsFile`.
+
 ## 7. CMake
 
 В CMake сервера:
@@ -509,6 +556,11 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 3. остальное представление импортируется через конфигуратор;
 4. затем пишутся секреты и JSON.
 
+Конфигуратору агент передаёт exe сервиса и его `SettingsPath` (`--settings-service`, `--settings-file`,
+раздел 6.6). Так тестовый сервер показывает и сохраняет свои настройки, а не настройки основного сервера.
+Конфигуратор, который не может работать с другим файлом, отклоняет команду. Конфигуратор, собранный до этого,
+ключи пропускает и работает со своим файлом, как раньше. Если у сервиса нет `SettingsPath`, ключи не передаются.
+
 Работающий сервис подхватывает новый JSON сам. Запись JSON повторяется до 1 с: файл может быть открыт у другого
 процесса в момент замены. Сервис сам не мешает записи: он читает файл, когда папка перестала меняться (раздел 2).
 
@@ -604,11 +656,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
   схеме, и в композите ACC.
 - **Без архива.** Параметры схемы недоступны: адаптеры отдают `DefaultValue`, а конфигуратор не показывает их
   группу. Архив обязателен при развёртывании.
-- **Выбор архива конфигуратором.** Если в папке несколько архивов со схемой (у Puma — PumaServerPg,
-  PumaServerPgTest, PumaServerSl и PumaServerSlTest), конфигуратор берёт первый по имени. Задайте `ArchivePath`, если схемы различаются.
-  У тестовых серверов Puma свой XML (`LegacyFilePath` в ACC), а схема общая. Поэтому конфигуратор, запущенный
-  агентом для PumaServerSlTest, работает с файлами основного сервера: при первом экспорте он создаст
-  `PumaServerSettings.json` из `PumaServerSettings.xml`.
+- **Выбор архива конфигуратором без агента.** Запущенный сам по себе, конфигуратор работает с файлом основного
+  сервера. Если в папке несколько архивов со схемой (у Puma — PumaServerPg, PumaServerPgTest, PumaServerSl и
+  PumaServerSlTest), он берёт первый по имени. Задайте `ArchivePath`, если схемы различаются. Агент передаёт
+  сервис сам (раздел 6.6).
+- **Старый конфигуратор.** Собранный до `--settings-file`, конфигуратор пропускает этот ключ. Для тестового
+  сервера он покажет и сохранит настройки основного сервера, как раньше.
 - **Плагины в агенте.** Плагин настроек, загруженный внутри агента (PumaSettingsPlugin), архив сервиса не находит.
 - **Создание JSON.** Файл появляется при первом обращении к настройкам, а не при запуске приложения.
 - **Аудит.** Изменение JSON при работающем сервере (запись агентом, правка файла) попадает в аудит изменений

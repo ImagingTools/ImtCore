@@ -3,12 +3,17 @@
 
 
 // Qt includes
+#include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QSaveFile>
 
 // ACF includes
 #include <istd/CChangeGroup.h>
+
+// ImtCore includes
+#include <imtbase/CCommandLineTools.h>
 
 
 namespace imtserverapp
@@ -49,8 +54,15 @@ bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& argum
 		return true;
 	}
 
+	if (m_settingsFilePathCompPtr.IsValid()){
+		result[QStringLiteral("settingsFilePath")] = QDir::toNativeSeparators(m_settingsFilePathCompPtr->GetPath());
+	}
+
 	bool isSuccessful = false;
-	if (command == C_EXPORT){
+	if (!CheckSettingsFile(arguments, errorMessage)){
+		result[QStringLiteral("message")] = errorMessage;
+	}
+	else if (command == C_EXPORT){
 		isSuccessful = ExportSettings(result);
 	}
 	else{
@@ -226,6 +238,38 @@ bool CSettingsCommandLineHandlerComp::ReadMainQml(QString& qml, QString& errorMe
 	}
 
 	qml = QString::fromUtf8(qmlFile.readAll());
+
+	return true;
+}
+
+
+bool CSettingsCommandLineHandlerComp::CheckSettingsFile(const QStringList& arguments, QString& errorMessage) const
+{
+	QString givenFilePath;
+	if (!imtbase::CCommandLineTools::FindOptionValue(arguments, imtbase::CCommandLineTools::s_settingsFileOption, givenFilePath)){
+		return true;
+	}
+
+	if (!m_settingsFilePathCompPtr.IsValid()){
+		errorMessage = QStringLiteral("The configurator cannot work with the settings file '%1': it has no settings file that can be given on its command line")
+					.arg(QDir::toNativeSeparators(givenFilePath));
+
+		return false;
+	}
+
+	const QString settingsFilePath = QDir::cleanPath(QFileInfo(m_settingsFilePathCompPtr->GetPath()).absoluteFilePath());
+	givenFilePath = QDir::cleanPath(QFileInfo(givenFilePath).absoluteFilePath());
+#ifdef Q_OS_WIN
+	const Qt::CaseSensitivity caseSensitivity = Qt::CaseInsensitive;
+#else
+	const Qt::CaseSensitivity caseSensitivity = Qt::CaseSensitive;
+#endif
+	if (settingsFilePath.compare(givenFilePath, caseSensitivity) != 0){
+		errorMessage = QStringLiteral("The configurator cannot work with the settings file '%1': it works with '%2', its settings file cannot be given on its command line")
+					.arg(QDir::toNativeSeparators(givenFilePath), QDir::toNativeSeparators(settingsFilePath));
+
+		return false;
+	}
 
 	return true;
 }

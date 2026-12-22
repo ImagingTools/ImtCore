@@ -246,6 +246,9 @@
                     <AttributeInfo Id="Settings" Type="Reference" ExportId="Settings">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SettingsFilePath" Type="Reference" ExportId="SettingsFilePath">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="SettingsRepresentationController" Type="Reference" ExportId="SettingsRepresentationController">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

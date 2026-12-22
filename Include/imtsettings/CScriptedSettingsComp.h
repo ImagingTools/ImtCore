@@ -55,6 +55,7 @@ public:
 		I_ASSIGN(m_findArchiveInFolderAttrPtr, "FindArchiveInFolder", "Without settings resources of the executable, use the first settings resources with a schema in its folder: for a configurator of an application. Off for the application itself, which would else take those of another application of the folder", true, false);
 		I_ASSIGN(m_legacyFilePathAttrPtr, "LegacyFilePath", "ACF settings file of the application, relative to DataLocation, instead of the legacyFile of the schema; the settings file is then the file of the same name with the extension .json. Empty: the files of the schema", false, "");
 		I_ASSIGN(m_autoReloadAttrPtr, "AutoReload", "Read the settings file again when another program changes it", true, true);
+		I_ASSIGN(m_fromCommandLineAttrPtr, "FromCommandLine", "Take the ACF settings file (as LegacyFilePath) and the settings resources (of the executable of the service) from the command line if they are given there (see imtbase::CCommandLineTools): for a configurator", true, false);
 	I_END_COMPONENT;
 
 	// reimplemented (imtsettings::IScriptedSettings)
@@ -85,6 +86,10 @@ private:
 	QString FindArchive() const;
 	bool LoadScripts(QString& errorMessage);
 	QString GetAbsolutePath(const QString& relativePath) const;
+	/**
+		The value of an option of the command line if FromCommandLine is on and the option is given, else empty.
+	*/
+	QString GetCommandLineValue(const QString& option) const;
 	void ReadSettingsFile(bool isInitial);
 	/**
 		The settings file could not be read: it is read again a moment later, it may be being written by another
@@ -102,6 +107,7 @@ private:
 	I_ATTR(bool, m_findArchiveInFolderAttrPtr);
 	I_ATTR(QString, m_legacyFilePathAttrPtr);
 	I_ATTR(bool, m_autoReloadAttrPtr);
+	I_ATTR(bool, m_fromCommandLineAttrPtr);
 
 	/// Recursive: the observers notified in the changing thread read the values
 	mutable QRecursiveMutex m_mutex;

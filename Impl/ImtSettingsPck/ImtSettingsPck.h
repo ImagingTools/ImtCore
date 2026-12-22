@@ -11,6 +11,7 @@
 #include <imtsettings/CScriptedSettingsComp.h>
 #include <imtsettings/CScriptedTextParamComp.h>
 #include <imtsettings/CScriptedTracingConfigurationComp.h>
+#include <imtsettings/CSettingsFilePathComp.h>
 
 
 /**
@@ -25,6 +26,7 @@ typedef icomp::TModelCompWrap<imtsettings::CScriptedNumericParamComp> ScriptedNu
 typedef icomp::TModelCompWrap<imtsettings::CScriptedEnableableParamComp> ScriptedEnableableParam;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedTextParamComp> ScriptedTextParam;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedTracingConfigurationComp> ScriptedTracingConfiguration;
+typedef icomp::TModelCompWrap<imtsettings::CSettingsFilePathComp> SettingsFilePath;
 
 
 } // namespace ImtSettingsPck

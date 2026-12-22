@@ -40,6 +40,11 @@ I_EXPORT_COMPONENT(
 			"Tracing level as an enum parameter of the settings described by a schema",
 			"Settings Schema Enum Tracing Level Log");
 
+I_EXPORT_COMPONENT(
+			SettingsFilePath,
+			"Path of the settings file of an application, given on the command line of a configurator",
+			"Settings File Path Relative Command Line Configurator");
+
 
 } // namespace ImtSettingsPck
 

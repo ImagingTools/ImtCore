@@ -14,6 +14,9 @@
 #include <istd/CChangeNotifier.h>
 
 // ImtCore includes
+#include <imtbase/CCommandLineTools.h>
+
+// ImtCore includes
 #include <imtsettings/CSettingsResources.h>
 
 
@@ -228,9 +231,19 @@ void CScriptedSettingsComp::Load()
 
 	QString filePath = m_script.GetFilePath();
 	QString legacyFilePath = m_script.GetLegacyFilePath();
-	if (m_legacyFilePathAttrPtr.IsValid() && !(*m_legacyFilePathAttrPtr).isEmpty()){
+	// A configurator run for a service of its folder: the ACF settings file of the service
+	// (relative to the working folder, as CSettingsFilePathComp takes it for the persistence)
+	QString applicationLegacyFilePath = GetCommandLineValue(imtbase::CCommandLineTools::s_settingsFileOption);
+	if (!applicationLegacyFilePath.isEmpty()){
+		applicationLegacyFilePath = QFileInfo(applicationLegacyFilePath).absoluteFilePath();
+	}
+	else if (m_legacyFilePathAttrPtr.IsValid()){
+		applicationLegacyFilePath = *m_legacyFilePathAttrPtr;
+	}
+
+	if (!applicationLegacyFilePath.isEmpty()){
 		// The settings file of this application next to its ACF settings file, of the same name
-		legacyFilePath = *m_legacyFilePathAttrPtr;
+		legacyFilePath = applicationLegacyFilePath;
 		const QFileInfo legacyFileInfo(legacyFilePath);
 		filePath = QDir(legacyFileInfo.path()).filePath(legacyFileInfo.completeBaseName() + QStringLiteral(".json"));
 	}
@@ -260,6 +273,12 @@ void CScriptedSettingsComp::Load()
 QString CScriptedSettingsComp::FindArchive() const
 {
 	const QDir executableDir(QCoreApplication::applicationDirPath());
+
+	// A configurator run for a service of its folder: the settings resources of the service, also if it has none
+	const QString servicePath = GetCommandLineValue(imtbase::CCommandLineTools::s_settingsServiceOption);
+	if (!servicePath.isEmpty()){
+		return CSettingsResources::GetArchivePath(executableDir.absoluteFilePath(servicePath));
+	}
 
 	if (m_archivePathAttrPtr.IsValid() && !(*m_archivePathAttrPtr).isEmpty()){
 		return executableDir.absoluteFilePath(*m_archivePathAttrPtr);
@@ -330,6 +349,17 @@ QString CScriptedSettingsComp::GetAbsolutePath(const QString& relativePath) cons
 	}
 
 	return QDir::cleanPath(QDir(m_dataLocationCompPtr->GetPath()).absoluteFilePath(relativePath));
+}
+
+
+QString CScriptedSettingsComp::GetCommandLineValue(const QString& option) const
+{
+	QString value;
+	if (*m_fromCommandLineAttrPtr){
+		imtbase::CCommandLineTools::FindOptionValue(imtbase::CCommandLineTools::GetArguments(), option, value);
+	}
+
+	return value;
 }
 
 
