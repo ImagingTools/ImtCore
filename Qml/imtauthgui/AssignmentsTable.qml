@@ -134,7 +134,7 @@ Rectangle {
 		container.updateWarnings()
 	}
 
-	// Direct rows as [{id, name}], e.g. the preselection of a picker.
+	// Direct rows as [{id, name}], e.g. the locked rows of a picker.
 	function directItems(){
 		let items = []
 		for (let i = 0; i < container.rows.length; i++){
@@ -148,26 +148,25 @@ Rectangle {
 	// Makes exactly the given items [{id, name}] direct; rows left with no source disappear.
 	function setDirectItems(items){
 		let rows = []
-		let ids = []
+		// Looked up by the ID: a group can have tens of thousands of members
+		let directIds = {}
 		for (let i = 0; i < items.length; i++){
-			ids.push(String(items[i].id))
+			directIds[String(items[i].id)] = true
 		}
+		let shownIds = {}
 		for (let k = 0; k < container.rows.length; k++){
 			let row = container.rows[k]
-			let direct = ids.indexOf(row.id) >= 0
+			let direct = directIds[row.id] === true
 			if (direct || row.paths.length > 0){
 				rows.push({id: row.id, title: row.title, direct: direct, paths: row.paths})
+				shownIds[row.id] = true
 			}
 		}
 		for (let j = 0; j < items.length; j++){
-			let found = false
-			for (let n = 0; n < rows.length; n++){
-				if (rows[n].id === ids[j]){
-					found = true
-				}
-			}
-			if (!found){
-				rows.push({id: ids[j], title: items[j].name ? String(items[j].name) : ids[j], direct: true, paths: []})
+			let itemId = String(items[j].id)
+			if (shownIds[itemId] !== true){
+				rows.push({id: itemId, title: items[j].name ? String(items[j].name) : itemId, direct: true, paths: []})
+				shownIds[itemId] = true
 			}
 		}
 		container.rows = rows

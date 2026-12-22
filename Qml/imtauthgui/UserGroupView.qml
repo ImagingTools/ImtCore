@@ -359,7 +359,8 @@ ViewBase {
 								text: qsTr("Add Parent Group")
 								anchors.verticalCenter: parent.verticalCenter
 								onClicked: {
-									groupSelectableCollectionEditor.items = parentGroupsTable.directItems()
+									groupSelectableCollectionEditor.lockedItems = parentGroupsTable.directItems()
+									groupSelectableCollectionEditor.items = []
 									groupSelectableCollectionEditor.openSelector(parentGroupsTableAddLink)
 								}
 							}
@@ -384,7 +385,7 @@ ViewBase {
 					visible: false
 
 					onSelectionChanged: {
-						parentGroupsTable.setDirectItems(groupSelectableCollectionEditor.items)
+						parentGroupsTable.setDirectItems(groupSelectableCollectionEditor.lockedItems.concat(groupSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}
@@ -482,7 +483,8 @@ ViewBase {
 								text: qsTr("Add User")
 								anchors.verticalCenter: parent.verticalCenter
 								onClicked: {
-									userSelectableCollectionEditor.items = usersTable.directItems()
+									userSelectableCollectionEditor.lockedItems = usersTable.directItems()
+									userSelectableCollectionEditor.items = []
 									userSelectableCollectionEditor.openSelector(usersTableAddLink)
 								}
 							}
@@ -500,10 +502,11 @@ ViewBase {
 					sortByField: UserItemDataTypeMetaInfo.s_name
 					label: qsTr("Users")
 					addButtonText: qsTr("Add User")
+					lockedText: qsTr("Already a member")
 					visible: false
 
 					onSelectionChanged: {
-						usersTable.setDirectItems(userSelectableCollectionEditor.items)
+						usersTable.setDirectItems(userSelectableCollectionEditor.lockedItems.concat(userSelectableCollectionEditor.items))
 						container.doUpdateModel()
 					}
 				}
@@ -599,7 +602,8 @@ ViewBase {
 								text: qsTr("Add Role")
 								anchors.verticalCenter: parent.verticalCenter
 								onClicked: {
-									roleSelectableCollectionEditor.items = rolesTable.directItems()
+									roleSelectableCollectionEditor.lockedItems = rolesTable.directItems()
+									roleSelectableCollectionEditor.items = []
 									roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
 								}
 							}
@@ -627,7 +631,7 @@ ViewBase {
 					}
 
 					onSelectionChanged: {
-						rolesTable.setDirectItems(roleSelectableCollectionEditor.items)
+						rolesTable.setDirectItems(roleSelectableCollectionEditor.lockedItems.concat(roleSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}

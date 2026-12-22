@@ -578,7 +578,8 @@ DocumentViewBase {
 								text: qsTr("Add Role")
 								anchors.verticalCenter: parent.verticalCenter
 								onClicked: {
-									roleSelectableCollectionEditor.items = rolesTable.directItems()
+									roleSelectableCollectionEditor.lockedItems = rolesTable.directItems()
+									roleSelectableCollectionEditor.items = []
 									roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
 								}
 							}
@@ -606,7 +607,7 @@ DocumentViewBase {
 					}
 
 					onSelectionChanged: {
-						rolesTable.setDirectItems(roleSelectableCollectionEditor.items)
+						rolesTable.setDirectItems(roleSelectableCollectionEditor.lockedItems.concat(roleSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}
@@ -704,7 +705,8 @@ DocumentViewBase {
 								text: qsTr("Add Group")
 								anchors.verticalCenter: parent.verticalCenter
 								onClicked: {
-									groupSelectableCollectionEditor.items = groupsTable.directItems()
+									groupSelectableCollectionEditor.lockedItems = groupsTable.directItems()
+									groupSelectableCollectionEditor.items = []
 									groupSelectableCollectionEditor.openSelector(groupsTableAddLink)
 								}
 							}
@@ -725,7 +727,7 @@ DocumentViewBase {
 					visible: false
 
 					onSelectionChanged: {
-						groupsTable.setDirectItems(groupSelectableCollectionEditor.items)
+						groupsTable.setDirectItems(groupSelectableCollectionEditor.lockedItems.concat(groupSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}

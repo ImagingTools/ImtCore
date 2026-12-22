@@ -44,6 +44,12 @@ ElementView {
 	property bool showCount: false
 	// List of item IDs that cannot be removed
 	property var nonRemovableIds: []
+	// Array of {id, name} the owner has beside items, e.g. the roles assigned before: the picker shows them ticked and locked
+	// with lockedText. They are neither in items nor in selectionChanged.
+	property var lockedItems: []
+	property string lockedText: qsTr("Already assigned")
+	// {id: true} of lockedItems for the open picker
+	property var __lockedIds: ({})
 
 	// Chip colors (matching TicketEditor accent palette)
 	readonly property string accentColor: Style.linkColor
@@ -124,6 +130,11 @@ ElementView {
 			known.push({ id: item.id, title: item.name || item.id })
 			ids.push(item.id)
 		}
+		var lockedIds = {}
+		for (var k = 0; k < itemSelectElementView.lockedItems.length; k++) {
+			lockedIds[itemSelectElementView.lockedItems[k].id] = true
+		}
+		itemSelectElementView.__lockedIds = lockedIds
 		var point = anchorItem.mapToItem(null, 0, anchorItem.height)
 		ModalDialogManager.openDialog(selectComp, {
 			"x": point.x,
@@ -285,7 +296,11 @@ ElementView {
 		FilterableSelectPopup {
 			dataProvider: itemSelectElementView ? itemSelectElementView.dataProvider : null
 
-			itemWidth: 280
+			lockedIds: itemSelectElementView ? itemSelectElementView.__lockedIds : ({})
+			lockedText: itemSelectElementView ? itemSelectElementView.lockedText : ""
+
+			// The mark takes its place beside the name
+			itemWidth: itemSelectElementView && itemSelectElementView.lockedItems.length > 0 ? Style.sizeHintS : 280
 			showCheckBox: true
 			showSelectedGroup: true
 			filterPlaceholder: itemSelectElementView ? itemSelectElementView.filterPlaceholder : ""

@@ -601,7 +601,8 @@ ViewBase {
 								text: qsTr("Add Parent Role")
 								anchors.verticalCenter: parent.verticalCenter
 								onClicked: {
-									roleSelectableCollectionEditor.items = parentRolesTable.directItems()
+									roleSelectableCollectionEditor.lockedItems = parentRolesTable.directItems()
+									roleSelectableCollectionEditor.items = []
 									roleSelectableCollectionEditor.openSelector(parentRolesTableAddLink)
 								}
 							}
@@ -633,7 +634,7 @@ ViewBase {
 					}
 
 					onSelectionChanged: {
-						parentRolesTable.setDirectItems(roleSelectableCollectionEditor.items)
+						parentRolesTable.setDirectItems(roleSelectableCollectionEditor.lockedItems.concat(roleSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}
