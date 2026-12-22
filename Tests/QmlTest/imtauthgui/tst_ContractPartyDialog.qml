@@ -86,6 +86,14 @@ TestCase {
 		return false
 	}
 
+	function okName(dialog) {
+		for (let i = 0; i < dialog.buttonsModel.count; i++) {
+			if (dialog.buttonsModel.get(i).id === Enums.ok)
+				return dialog.buttonsModel.get(i).name
+		}
+		return ""
+	}
+
 	function openDialog(client, dialogView) {
 		ModalDialogManager.openDialog(dialogComp, {"contractsApiClient": client, "tenantId": "org", "excludedTenantIds": ["org", "p1"],
 			"roles": [{"roleId": "supplier", "name": "Supplier"}], "initialRoleId": "supplier"})
@@ -175,5 +183,24 @@ TestCase {
 		verify(!select.visible)
 		wait(50)
 		compare(client.reads.length, 0)
+	}
+
+	// The button says what it does: a party is added, or the role of a chosen one is changed
+	function test_theButtonNamesTheAction() {
+		const client = createTemporaryObject(clientComp, testCase)
+		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		const dialog = openDialog(client, dialogView)
+		compare(okName(dialog), "Add party")
+		ModalDialogManager.closeDialog()
+
+		ModalDialogManager.openDialog(dialogComp, {"contractsApiClient": client, "tenantId": "org", "fixedTenantId": "p1", "fixedTenantName": "Partner",
+			"roles": [{"roleId": "supplier", "name": "Supplier"}], "initialRoleId": "supplier"})
+		let fixed = null
+		tryVerify(function() {
+			fixed = findItem(dialogView, function(item) { return item.fixedTenantId === "p1" && item.buttonsModel !== undefined })
+			return fixed !== null && fixed.buttonsModel.count > 0
+		}, 3000, "The dialog opens")
+		compare(okName(fixed), "Change role")
+		verify(okEnabled(fixed))
 	}
 }

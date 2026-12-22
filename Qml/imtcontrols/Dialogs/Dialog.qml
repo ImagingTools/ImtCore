@@ -134,8 +134,12 @@ ControlBase {
 		}
 	}
 
-	function insertButton(id, name, enabled, index){
-		buttonsModel.insert(index, {id: id, name:name, enabled: enabled, active: false, variant: ""})
+	function insertButton(id, name, enabled, index, variant){
+		if (variant == undefined){
+			variant = ""
+		}
+
+		buttonsModel.insert(index, {id: id, name:name, enabled: enabled, active: false, variant: variant})
 	}
 
 	function removeButton(id){

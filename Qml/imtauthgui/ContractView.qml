@@ -356,7 +356,7 @@ ViewBase {
 		else if (commandId === "Withdraw")
 			contractView.askReason("CancelContract", qsTr("The parties are told the offer is withdrawn."), qsTr("Withdraw"), false)
 		else if (commandId === "Approve")
-			contractView.run("ApproveContract", "")
+			contractView.approve()
 		else if (commandId === "Sign")
 			ModalDialogManager.openDialog(signDialogComp, {"revision": contractView.contract.revision || 0})
 		else if (commandId === "RequestChanges")
@@ -366,9 +366,40 @@ ViewBase {
 		else if (commandId === "GiveNotice")
 			ModalDialogManager.openDialog(noticeDialogComp, {"message": contractView.__noticeText(false), "immediateMessage": contractView.__noticeText(true)})
 		else if (commandId === "RevokeNotice")
-			contractView.run("RevokeContractNotice", "")
+			contractView.revokeNotice()
 		else if (commandId === "StopRenewal")
-			contractView.run("GiveContractNonRenewalNotice", "")
+			contractView.stopRenewal()
+	}
+
+	// The commands that act at once on the other parties tell what follows before they run
+	function approve() {
+		var revision = contractView.contract ? (contractView.contract.revision || 0) : 0
+		ModalDialogManager.showConfirmationDialog(qsTr("Approve the terms"),
+			qsTr("The parties see that your organization agrees with revision %1 of the terms. The approval is no signature, and a change of the terms takes it back.").arg(revision),
+			function(result) {
+				if (result === Enums.yes)
+					contractView.run("ApproveContract", "")
+			})
+	}
+
+	function revokeNotice() {
+		ModalDialogManager.showConfirmationDialog(qsTr("Revoke the notice"),
+			qsTr("Your organization stays a party of the contract, and the other parties are told the notice is revoked."),
+			function(result) {
+				if (result === Enums.yes)
+					contractView.run("RevokeContractNotice", "")
+			})
+	}
+
+	function stopRenewal() {
+		var end = contractView.contract ? (contractView.contract.periodEnd || "") : ""
+		var text = end !== ""
+			? qsTr("The contract is not renewed and ends on %1 for all the parties: one refusal stops the renewal for everyone.").arg(ContractTexts.dateText(end))
+			: qsTr("The contract is not renewed and ends at the end of its period for all the parties: one refusal stops the renewal for everyone.")
+		ModalDialogManager.showConfirmationDialog(qsTr("Stop the renewal"), text, function(result) {
+			if (result === Enums.yes)
+				contractView.run("GiveContractNonRenewalNotice", "")
+		})
 	}
 
 	// A contract is sent once it has a party besides the organization

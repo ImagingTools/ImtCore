@@ -175,6 +175,18 @@ Item {
 		return true
 	}
 
+	// The reset is saved at once and drops the own roles of the organization: it is asked first
+	function confirmResetRoles() {
+		if (!typeView.hasOwnRoles || !typeView.areRolesChangeable)
+			return
+		ModalDialogManager.showConfirmationDialog(qsTr("Roles of the system"),
+			qsTr("The type gets back the roles of the system, and the own roles of your organization are dropped from it. This is saved at once and applies to the new contracts of your organization."),
+			function(result) {
+				if (result === Enums.yes)
+					typeView.resetRoles()
+			})
+	}
+
 	// The system type gets back its own roles of the parties for the organization; the enum is sent, an empty value is not one of them
 	function resetRoles() {
 		if (!typeView.contractsApiClient || !typeView.hasOwnRoles || !typeView.areRolesChangeable)
@@ -520,7 +532,7 @@ Item {
 					text: qsTr("Roles of the system")
 					tooltipText: qsTr("The roles of the system type again, for new contracts of your organization")
 					onClicked: {
-						typeView.resetRoles()
+						typeView.confirmResetRoles()
 					}
 				}
 

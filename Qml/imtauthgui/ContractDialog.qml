@@ -76,7 +76,7 @@ Dialog {
 	function __updateSaveButton() {
 		contractDialog.removeButton(Enums.save)
 		if (contractDialog.canEdit)
-			contractDialog.insertButton(Enums.save, qsTr("Save"), contractDialog.canSave, 0)
+			contractDialog.insertButton(Enums.save, qsTr("Save"), contractDialog.canSave, 0, "primary")
 	}
 
 	contentComp: Component {

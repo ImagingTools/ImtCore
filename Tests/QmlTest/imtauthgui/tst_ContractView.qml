@@ -1670,4 +1670,67 @@ TestCase {
 			signalName: "permissionsGivenToMany"
 		}
 	}
+
+	// The commands that act on the other parties at once ask first and run only on the yes
+	function test_commandsThatActOnThePartiesAskFirst_data(){
+		return [
+			{"tag": "approve", "call": "approve", "command": "ApproveContract", "text": "revision 3"},
+			{"tag": "revoke notice", "call": "revokeNotice", "command": "RevokeContractNotice", "text": "stays a party"},
+			{"tag": "stop renewal", "call": "stopRenewal", "command": "GiveContractNonRenewalNotice", "text": "ends on"}
+		]
+	}
+
+	function test_commandsThatActOnThePartiesAskFirst(data){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "other", "state": "Active", "revision": 3,
+			"submittedAt": "2027-01-01T00:00:00Z", "periodEnd": "2027-12-31T00:00:00Z", "autoRenew": true,
+			"parties": [{"tenantId": "other", "tenantName": "Other", "state": "Signed"},
+				{"tenantId": "me", "tenantName": "Me", "state": "Signed"}],
+			"links": [{"linkId": "l1", "tenantAId": "other", "tenantBId": "me", "isInForce": true}]}
+		client.deliverContract()
+		client.lastCommand = ""
+
+		view[data.call]()
+		tryCompare(ModalDialogManager, "count", 1)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog.message.indexOf(data.text) >= 0, dialog.message)
+		dialog.finished(Enums.no)
+		compare(client.lastCommand, "", "Not confirmed, nothing sent")
+		ModalDialogManager.closeDialog()
+
+		view[data.call]()
+		tryCompare(ModalDialogManager, "count", 1)
+		ModalDialogManager.topItem.finished(Enums.yes)
+		compare(client.lastCommand, data.command)
+		ModalDialogManager.closeDialog()
+	}
+
+	// The roles of the system come back only after the yes: the reset is saved at once
+	function test_theRolesOfTheSystemComeBackAfterTheYes(){
+		let client = createTemporaryObject(typesClientComp, testCase)
+		let system = {"typeId": "Supply", "name": "Supply", "isSystem": true, "ownerTenantId": "", "linkScheme": "Mesh",
+					  "roleSlots": [{"roleId": "Supplier", "minCount": 1, "maxCount": 1}], "hasOwnRoles": true}
+		let view = createTemporaryObject(typeViewComp, testCase, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "contractType": system})
+
+		view.confirmResetRoles()
+		tryCompare(ModalDialogManager, "count", 1)
+		ModalDialogManager.topItem.finished(Enums.no)
+		compare(client.savedTypes.length, 0, "Not confirmed, nothing saved")
+		ModalDialogManager.closeDialog()
+
+		view.confirmResetRoles()
+		tryCompare(ModalDialogManager, "count", 1)
+		ModalDialogManager.topItem.finished(Enums.yes)
+		compare(client.savedTypes.length, 1)
+		verify(client.savedTypes[0].resetRoles === true)
+		ModalDialogManager.closeDialog()
+
+		// Without own roles there is nothing to reset and nothing to ask
+		view.contractType = {"typeId": "Supply", "name": "Supply", "isSystem": true, "ownerTenantId": "", "linkScheme": "Mesh", "roleSlots": [], "hasOwnRoles": false}
+		view.confirmResetRoles()
+		wait(50)
+		compare(ModalDialogManager.count, 0)
+	}
 }
