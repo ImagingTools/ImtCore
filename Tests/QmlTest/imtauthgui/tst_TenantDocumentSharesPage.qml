@@ -355,6 +355,27 @@ TestCase {
 		verify(!dialog.isMessageChanged)
 	}
 
+	// Some groups without a group is not saved: the dialog says to choose one
+	function test_someGroupsNeedAGroup() {
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
+		const ctx = build()
+
+		testCase.useDialogs()
+		ctx.page.openDistributionDialog(["in1"], "Groups", [])
+		tryCompare(ModalDialogManager, "count", 1)
+		const dialog = ModalDialogManager.topItem
+		tryCompare(dialog, "mode", "Groups")
+		verify(!dialog.isComplete)
+		let note = null
+		tryVerify(function() { note = dialog.contentItem ? findItem(dialog.contentItem, "DistributionGroupsMissing") : null; return note !== null }, 3000)
+		verify(note.visible)
+
+		dialog.selectedGroupIds = ["g1"]
+		verify(dialog.isComplete)
+		verify(!note.visible)
+	}
+
 	// The commands over the list take of the checked rows only those their state allows: an active share is not accepted again
 	function test_theCommandsOfTheCheckedRowsFollowTheirStates() {
 		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([

@@ -877,6 +877,10 @@ Item {
 			property var groupIds: []
 			property var selectedGroupIds: []
 			property int modeIndex: 0
+			// Some groups without a group would hide the documents from everyone but the distributors
+			readonly property bool isComplete: distributionDialog.mode !== "Groups" || distributionDialog.selectedGroupIds.length > 0
+
+			onIsCompleteChanged: distributionDialog.setButtonEnabled(Enums.ok, distributionDialog.isComplete)
 
 			Component.onCompleted: {
 				addButton(Enums.ok, qsTr("Save"), true, false, "primary")
@@ -905,10 +909,11 @@ Item {
 				let selectedIndex = modeChoices.fill(modes, "id", "name", distributionDialog.mode !== "" ? distributionDialog.mode : "Product")
 				distributionDialog.modeIndex = selectedIndex >= 0 ? selectedIndex : 0
 				distributionDialog.mode = modeChoices.idAt(distributionDialog.modeIndex)
+				distributionDialog.setButtonEnabled(Enums.ok, distributionDialog.isComplete)
 			}
 
 			onFinished: {
-				if (buttonId != Enums.ok){
+				if (buttonId != Enums.ok || !distributionDialog.isComplete){
 					return
 				}
 
@@ -1002,6 +1007,13 @@ Item {
 
 								distributionDialog.selectedGroupIds = ids
 							}
+						}
+
+						InfoNoteView {
+							objectName: "DistributionGroupsMissing"
+							width: parent.width
+							tone: "danger"
+							text: distributionDialog.isComplete ? "" : qsTr("Choose at least one group")
 						}
 					}
 				}
