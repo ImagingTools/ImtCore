@@ -122,9 +122,10 @@ Dialog {
 			}
 
 			function isValid() {
-				return websiteInput.acceptableInput
+				return websiteInput.acceptableInput && !descriptionInput.isTooLong
 			}
 
+			// A text that is too long shows its error as it is typed
 			function revealErrors() {
 				websiteInput.revealError()
 			}
@@ -221,13 +222,49 @@ Dialog {
 					GroupElementView {
 						width: parent.width
 
-						TextInputElementView {
+						// Several lines. A pasted text that is too long is not cut: it is refused until it is shortened
+						ElementView {
 							id: descriptionInput
 							objectName: "ProfileAbout"
+
+							// The length the server takes
+							readonly property int maximumLength: 2000
+							property string text: ""
+							readonly property int textLength: descriptionInput.text.trim().length
+							readonly property bool isTooLong: descriptionInput.textLength > descriptionInput.maximumLength
+
 							name: qsTr("About the organization")
-							description: qsTr("%1 of %2").arg(descriptionInput.text.length).arg(descriptionInput.maximumLength)
-							placeHolderText: qsTr("What the organization does, in a sentence or two")
-							maximumLength: 2000
+							description: (descriptionInput.isTooLong ? qsTr("Too long: %1 of %2") : qsTr("%1 of %2"))
+								.arg(descriptionInput.textLength).arg(descriptionInput.maximumLength)
+							descriptionColor: descriptionInput.isTooLong ? Style.errorTextColor : Style.inactiveTextColor
+
+							onTextChanged: {
+								descriptionInput.showText()
+							}
+
+							onControlItemChanged: {
+								descriptionInput.showText()
+							}
+
+							function showText() {
+								if (descriptionInput.controlItem && descriptionInput.controlItem.text !== descriptionInput.text)
+									descriptionInput.controlItem.text = descriptionInput.text
+							}
+
+							controlComp: Component {
+								TextEditCustom {
+									id: descriptionEdit
+									objectName: "ProfileAboutText"
+									width: descriptionInput.fittedControlWidth
+									height: 5 * Style.controlHeightS
+									isDinamicHeight: false
+									placeHolderText: qsTr("What the organization does, in a sentence or two")
+									onTextChanged: {
+										if (descriptionInput.text !== descriptionEdit.text)
+											descriptionInput.text = descriptionEdit.text
+									}
+								}
+							}
 						}
 
 						TextInputElementView {

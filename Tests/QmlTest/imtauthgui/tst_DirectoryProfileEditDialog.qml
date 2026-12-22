@@ -143,6 +143,27 @@ TestCase {
 		compare(ctx.client.saved[0].website, "https://nw-veter.ru")
 	}
 
+	// About runs over several lines; a text the server does not take is refused, not cut
+	function test_aboutHasSeveralLinesAndALimit() {
+		const ctx = openProfile()
+		const about = findItem(ctx.view, function(item) { return item.objectName === "ProfileAbout" })
+		const edit = findItem(ctx.view, function(item) { return item.objectName === "ProfileAboutText" })
+		verify(edit !== null)
+		compare(edit.text, "Pumps", "The saved text is shown")
+		verify(edit.height > 2 * Style.controlHeightM, "Several lines are seen")
+
+		edit.text = "a".repeat(2001)
+		compare(about.description, "Too long: 2001 of 2000")
+		ctx.dialog.finished(Enums.save)
+		compare(ctx.client.saved.length, 0, "Too long, not sent")
+		compare(edit.text.length, 2001, "The text is not cut")
+
+		edit.text = "Pumps\nand service\n"
+		ctx.dialog.finished(Enums.save)
+		compare(ctx.client.saved.length, 1)
+		compare(ctx.client.saved[0].description, "Pumps\nand service")
+	}
+
 	// About shows how much is left; Cancel asks before the changes are dropped
 	function test_cancelAsksAboutTheChanges() {
 		const ctx = openProfile()
