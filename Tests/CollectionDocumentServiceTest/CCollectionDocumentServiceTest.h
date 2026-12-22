@@ -18,6 +18,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtdoc/CCollectionDocumentServiceBase.h>
+#include <imtdoc/CDocumentServiceCompBase.h>
 #include <imtdoc/IDocumentServiceEventHandler.h>
 #include <imtdoc/IPersistentUndoManager.h>
 
@@ -126,6 +127,10 @@ public:
 
 	bool WasStateStored() const { return m_storedState; }
 	void ResetStoredFlag() { m_storedState = false; }
+	/**
+		Names of the calls that store the document state and initialize the document context, in their order.
+	*/
+	const QByteArrayList& GetStateCalls() const { return m_stateCalls; }
 
 	// reimplemented (imod::IModel)
 	virtual bool AttachObserver(imod::IObserver* /*observerPtr*/) override { return true; }
@@ -143,13 +148,13 @@ public:
 	virtual void ResetUndo() override {}
 
 	// reimplemented (imtdoc::IPersistentUndoManager)
-	virtual void InitializeDocumentContext(const QByteArray& /*documentId*/, const QByteArray& /*documentTypeId*/) override {}
+	virtual void InitializeDocumentContext(const QByteArray& /*documentId*/, const QByteArray& /*documentTypeId*/) override { m_stateCalls.append("InitializeDocumentContext"); }
 	virtual void ResetHistory() override {}
 	virtual bool RemoveAllDocumentContexts() override { return true; }
 
 	// reimplemented (idoc::IDocumentStateComparator)
 	virtual bool HasStoredDocumentState() const override { return true; }
-	virtual bool StoreDocumentState() override { return true; }
+	virtual bool StoreDocumentState() override { m_stateCalls.append("StoreDocumentState"); return true; }
 	virtual bool RestoreDocumentState() override { return true; }
 	virtual DocumentChangeFlag GetDocumentChangeFlag() const override { return m_documentChangeFlag; }
 
@@ -158,6 +163,7 @@ public:
 private:
 	idoc::IDocumentStateComparator::DocumentChangeFlag m_documentChangeFlag;
 	bool m_storedState;
+	QByteArrayList m_stateCalls;
 };
 
 
@@ -490,7 +496,7 @@ public:
 
 		RecordedEvent record;
 		record.type = eventPtr->Type();
-		record.userId = eventPtr->GetUserId();
+		record.userId = eventPtr->GetWorkspaceId();
 		record.documentId = eventPtr->GetDocumentId();
 		record.documentTypeId = eventPtr->GetDocumentTypeId();
 		record.documentName = eventPtr->GetDocumentName();
@@ -557,9 +563,9 @@ public:
 	using imtdoc::CDocumentServiceBase::InsertDocument;
 	using imtdoc::CDocumentServiceBase::CloseDocumentInternal;
 	using imtdoc::CDocumentServiceBase::m_documents;
-	using imtdoc::CDocumentServiceBase::m_userDocumentIds;
+	using imtdoc::CDocumentServiceBase::m_workspaceDocumentIds;
 	using imtdoc::CDocumentServiceBase::m_mutex;
-	using imtdoc::CDocumentServiceBase::GetDocumentUserIds;
+	using imtdoc::CDocumentServiceBase::GetDocumentWorkspaceIds;
 
 protected:
 	// reimplemented (CCollectionDocumentServiceBase)
@@ -659,6 +665,19 @@ public:
 
 
 /**
+	Opens the state file format of the document service component to the tests; never instantiated.
+*/
+class CDocumentServiceStateFormat: public imtdoc::CDocumentServiceCompBase
+{
+public:
+	using imtdoc::CDocumentServiceCompBase::DocumentInfo;
+	using imtdoc::CDocumentServiceCompBase::ServiceState;
+	using imtdoc::CDocumentServiceCompBase::ServiceStateToJson;
+	using imtdoc::CDocumentServiceCompBase::ServiceStateFromJson;
+};
+
+
+/**
 	Test class for CCollectionDocumentService.
 	Tests all synchronous operations and validates edge cases.
 */
@@ -686,6 +705,7 @@ private slots:
 	void CreateNewDocumentIsLoadingTest();
 	void CreateNewDocumentMultipleDocumentsTest();
 	void CreateNewDocumentProposedSourceDocumentIdUsedOnSaveTest();
+	void CreateNewDocumentsTogetherKeepTheirProposedIdsTest();
 
 	// OpenDocument tests
 	void OpenDocumentSuccessTest();
@@ -809,6 +829,11 @@ private slots:
 	void SingleCopySaveAsUpdatesAllTest();
 	void SingleCopyReopenBySameUserTest();
 	void SingleCopyOneDocumentForAllUsersTest();
+
+	// State file tests
+	void StateFileWorkspacesRoundTripTest();
+	void StateFileOfOlderFormatIsNotRestoredTest();
+	void DocumentStateIsStoredBeforeContextTest();
 
 private:
 	/**

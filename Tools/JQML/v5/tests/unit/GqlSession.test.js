@@ -49,6 +49,54 @@ function cases(name, runtime){
             }
         })
     }
+
+    test(name + ': consecutive transport errors notify for each request', () => {
+        let requests = withRequests()
+        try {
+            let sender = new types.GqlRequest(null)
+            let errors = []
+            sender.stateChanged.connect(() => {
+                if(sender.state === 'Error') errors.push(sender.replyRequestId)
+            })
+            for(let id of ['first', 'second']) sender.setGqlQuery('{}', { 'X-Request-ID': id })
+            for(let request of requests){
+                request.readyState = 4
+                request.status = 500
+                request.responseText = ''
+                request.onreadystatechange()
+            }
+            assert.deepEqual(errors, ['first', 'second'])
+        } finally {
+            requests.restore()
+        }
+    })
+
+    test(name + ': a GqlRequest names the request each reply answers, when the replies come in another order', () => {
+        let requests = withRequests()
+        try {
+            let sender
+            engine.batch(() => { sender = new types.GqlRequest(null) })
+            let seen = []
+            sender.stateChanged.connect(() => {
+                if(sender.state === 'Ready') seen.push(sender.replyRequestId + ':' + sender.json)
+            })
+            engine.batch(() => sender.setGqlQuery('{"query":"first"}', { 'X-Request-ID': 'request-1' }))
+            engine.batch(() => sender.setGqlQuery('{"query":"second"}', { 'X-Request-ID': 'request-2' }))
+            assert.equal(requests.length, 2)
+
+            for(let index of [1, 0]){
+                let request = requests[index]
+                request.readyState = 4
+                request.status = 200
+                request.responseText = 'answer-' + (index + 1)
+                request.onreadystatechange()
+            }
+
+            assert.deepEqual(seen, ['request-2:answer-2', 'request-1:answer-1'])
+        } finally {
+            requests.restore()
+        }
+    })
 }
 
 for(let [name, load] of runtimes){

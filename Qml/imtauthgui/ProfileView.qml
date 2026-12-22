@@ -10,8 +10,9 @@ import imtauthgui 1.0
  * ProfileView
  *
  * Thin orchestrator for the user Profile. Composes a MultiPageView over the
- * profile pages (General / Access Tokens / Roles & Permissions)
- * above an identity banner. It kicks off the initial profile
+ * profile pages (General / Access Tokens / Roles & Permissions / Linked Accounts)
+ * above an identity banner. The profile is the account alone: the relations of the user
+ * with organizations are set up in the personal space (PersonalSpaceDialog). It kicks off the initial profile
  * fetch and relays cross-cutting concerns (loading, errors, reload triggers) —
  * each page owns and reads its own slice of data directly from `apiClient`
  * rather than having it forwarded down through this container.
@@ -31,6 +32,18 @@ ViewBase {
 	 * Must be set by the embedding view before the view becomes active.
 	 */
 	property var apiClient: null
+
+	// The page shown first, e.g. "AccessTokens"; the first page when empty
+	property string initialPageId: ""
+
+	// A dialog gets its parameters after its content is built: the page asked for later is shown then
+	onInitialPageIdChanged: container.__showInitialPage()
+
+	function __showInitialPage() {
+		var index = container.initialPageId !== "" ? multiPageView.getIndexById(container.initialPageId) : -1
+		if (index >= 0)
+			multiPageView.currentIndex = index
+	}
 
 	// Only used to paint the identity banner (avatar + name); each page
 	// independently subscribes to the same apiClient signal for its own data.
@@ -211,6 +224,7 @@ ViewBase {
 
 	MultiPageView {
 		id: multiPageView
+		objectName: "profilePages"
 		anchors.top: bannerSeparator.bottom
 		anchors.left: parent.left
 		anchors.right: parent.right
@@ -223,6 +237,7 @@ ViewBase {
 			multiPageView.addPage("Access", qsTr("Roles & Permissions"), accessPageComp, "Icons/Role")
 			container.__addLinkedAccountsPage()
 			multiPageView.currentIndex = 0
+			container.__showInitialPage()
 
 			AuthorizationController.loadExternalLoginProviders()
 		}

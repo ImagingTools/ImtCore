@@ -17,7 +17,6 @@ class ILoginInfoProvider: virtual public istd::IChangeable
 {
 public:
 	virtual QByteArray GetLoggedUserId() const = 0;
-	virtual imtauth::IUserInfoUniquePtr GetLoggedUserInfo() const = 0;
 };
 
 

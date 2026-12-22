@@ -129,10 +129,15 @@ the attributes.
   error, or a row under the user's ID that cannot be read, refuses the sign-in. An entry stored under the ID that belongs to another user
   counts as a failed read too; the administrator reset removes it.
 
+## External sign-in
+
+A sign-in through an external identity provider (see [ExternalLogin.md](ExternalLogin.md#second-factor)) asks for
+the code like the password sign-in (`CompleteExternalLogin` with `mfaCode`, at most five tries per login), unless
+`TrustExternalMultiFactor` is on and the provider reports a sign-in with several factors (`amr`, `acr`).
+A user who must still set up a second factor does that with the password sign-in.
+
 ## Out of scope
 
-- Sign-in through an external identity provider (OIDC, see [ExternalLogin.md](ExternalLogin.md))
-  relies on the provider's own second factor.
 - Personal access tokens and server tokens ([ServerTokens.md](ServerTokens.md)) are not
   asked for a code; they are created by a signed-in user.
 

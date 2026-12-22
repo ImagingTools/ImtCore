@@ -11,6 +11,7 @@
 
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
+#include <imtcrypt/CJsonWebSignature.h>
 #include <imtauth/imtauth.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlRequest.h>
@@ -29,7 +30,7 @@ namespace
 {
 
 
-const char* const s_logCategory = "OAuthServlet";
+constexpr const char* s_logCategory = "OAuthServlet";
 const QByteArray s_metadataPath = QByteArrayLiteral(".well-known/oauth-authorization-server");
 const QByteArray s_openIdPath = QByteArrayLiteral(".well-known/openid-configuration");
 
@@ -125,6 +126,14 @@ COAuthServletComp::Endpoint COAuthServletComp::GetEndpoint(const QByteArray& pat
 		return E_REVOKE;
 	}
 
+	if (name == "jwks"){
+		return E_JWKS;
+	}
+
+	if (name == "userinfo"){
+		return E_USERINFO;
+	}
+
 	return E_NONE;
 }
 
@@ -166,13 +175,169 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 
 	QJsonObject authorization;
 	QString message;
-	if (!ExecuteGql("query OAuthSignIn($input: AuthorizationInput) { Authorization(input: $input) { userId token passwordExpired accountDisabled mfaRequired mfaSetupRequired } }", variables, QByteArray(), authorization, message)){
+	if (!ExecuteGql("query OAuthSignIn($input: AuthorizationInput) { Authorization(input: $input) { userId username token passwordExpired accountDisabled mfaRequired mfaSetupRequired externalProviderRequired { id name } } }", variables, QByteArray(), authorization, message)){
 		// The handler refused the credentials (wrong, locked, ...); its message is the one of the sign-in of the client
 		result.status = message.isEmpty() ? AS_FAILED : AS_REFUSED;
 		result.message = message;
 
 		return result;
 	}
+
+	// The organization of the user signs in with its provider only
+	const QString requiredProvider = authorization.value("externalProviderRequired").toObject().value("name").toString();
+	if (!requiredProvider.isEmpty()){
+		result.status = AS_REFUSED;
+		result.message = QStringLiteral("Your organization signs in with %1. Use the button \"Sign in with %1\".").arg(requiredProvider);
+
+		return result;
+	}
+
+	return ReadSignedInUser(authorization, productId, QStringLiteral("Enter your user name, your password and the code from your authenticator app."));
+}
+
+
+QList<imtauth::IOAuthUserAuthenticator::ExternalProvider> COAuthServletComp::GetExternalProviders() const
+{
+	QList<ExternalProvider> retVal;
+	if (!*m_externalSignInEnabledAttrPtr){
+		return retVal;
+	}
+
+	QJsonObject data;
+	QString message;
+	if (!ExecuteGql("query OAuthExternalProviders { GetExternalLoginProviders { providers { id name } } }", QJsonObject(), QByteArray(), data, message)){
+		SendWarningMessage(0, QStringLiteral("OAuth: the external providers could not be read"), s_logCategory);
+
+		return retVal;
+	}
+
+	for (const QJsonValue& value : data.value("providers").toArray()){
+		ExternalProvider provider;
+		provider.id = value.toObject().value("id").toString().toUtf8();
+		provider.name = value.toObject().value("name").toString();
+		if (!provider.id.isEmpty()){
+			retVal.append(provider);
+		}
+	}
+
+	return retVal;
+}
+
+
+bool COAuthServletComp::BeginExternalSignIn(
+			const QByteArray& providerId,
+			const QByteArray& productId,
+			bool isSystemUseNotificationAccepted,
+			QByteArray& loginId,
+			QString& authorizationUrl,
+			QString& message) const
+{
+	loginId.clear();
+	authorizationUrl.clear();
+	message.clear();
+
+	if (!*m_externalSignInEnabledAttrPtr){
+		return false;
+	}
+
+	QJsonObject input;
+	input["providerId"] = QString::fromUtf8(providerId);
+	input["productId"] = QString::fromUtf8(productId);
+	input["link"] = false;
+	input["systemUseNotificationAccepted"] = isSystemUseNotificationAccepted;
+
+	QJsonObject variables;
+	variables["input"] = input;
+
+	QJsonObject data;
+	if (!ExecuteGql("mutation OAuthBeginExternalSignIn($input: BeginExternalLoginInput) { BeginExternalLogin(input: $input) { loginId authorizationUrl message } }", variables, QByteArray(), data, message)){
+		return false;
+	}
+
+	loginId = data.value("loginId").toString().toUtf8();
+	authorizationUrl = data.value("authorizationUrl").toString();
+	if (loginId.isEmpty() || authorizationUrl.isEmpty()){
+		message = data.value("message").toString().left(300);
+
+		return false;
+	}
+
+	return true;
+}
+
+
+imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::CompleteExternalSignIn(
+			const QByteArray& loginId,
+			const QString& secondFactorCode,
+			const QByteArray& productId,
+			const QByteArray& browserKey) const
+{
+	AuthenticationResult result;
+	if (!*m_externalSignInEnabledAttrPtr){
+		return result;
+	}
+
+	QJsonObject input;
+	input["loginId"] = QString::fromUtf8(loginId);
+	if (!secondFactorCode.isEmpty()){
+		input["mfaCode"] = secondFactorCode;
+	}
+
+	// Always sent, also empty: the sign-in is finished only for the browser that went through the provider
+	input["browserKey"] = QString::fromLatin1(browserKey);
+
+	QJsonObject variables;
+	variables["input"] = input;
+
+	QJsonObject data;
+	QString message;
+	if (!ExecuteGql("mutation OAuthCompleteExternalSignIn($input: ExternalLoginInput) { CompleteExternalLogin(input: $input) { status message authorization { userId username token passwordExpired accountDisabled mfaRequired mfaSetupRequired } } }", variables, QByteArray(), data, message)){
+		result.status = message.isEmpty() ? AS_FAILED : AS_REFUSED;
+		result.message = message;
+
+		return result;
+	}
+
+	const QString status = data.value("status").toString();
+	result.message = data.value("message").toString().left(300);
+	if (status == QStringLiteral("Pending")){
+		result.status = AS_PENDING;
+
+		return result;
+	}
+
+	if (status == QStringLiteral("MfaRequired")){
+		result.status = AS_SECOND_FACTOR_REQUIRED;
+		if (result.message.isEmpty()){
+			result.message = QStringLiteral("Enter the code from your authenticator app.");
+		}
+
+		return result;
+	}
+
+	if (status != QStringLiteral("SignedIn")){
+		// Failed, MfaSetupRequired or a link, which this page does not start
+		result.status = AS_REFUSED;
+		if (status == QStringLiteral("MfaSetupRequired") && result.message.isEmpty()){
+			result.message = QStringLiteral("Set up two-factor authentication in the application first, then connect again.");
+		}
+
+		return result;
+	}
+
+	result = ReadSignedInUser(data.value("authorization").toObject(), productId, QStringLiteral("Enter the code from your authenticator app."));
+
+	return result;
+}
+
+
+imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::ReadSignedInUser(
+			const QJsonObject& authorization,
+			const QByteArray& productId,
+			const QString& secondFactorMessage) const
+{
+	AuthenticationResult result;
+	QString message;
 
 	// A switch of the organization replaces the session, the last one is closed
 	QByteArray sessionToken = authorization.value("token").toString().toUtf8();
@@ -208,7 +373,7 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 
 	if (authorization.value("mfaRequired").toBool()){
 		result.status = AS_SECOND_FACTOR_REQUIRED;
-		result.message = QStringLiteral("Enter your user name, your password and the code from your authenticator app.");
+		result.message = secondFactorMessage;
 
 		return result;
 	}
@@ -227,12 +392,17 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 		return result;
 	}
 
+	result.login = authorization.value("username").toString();
+	ReadUserClaims(sessionToken, result);
+
 	// Without an organization the session holds the permissions outside of any; those of an organization the user is an active member of are read in it
-	if (!ReadUserPermissions(sessionToken, productId, result.permissions)){
+	Organization outside;
+	if (!ReadUserPermissions(sessionToken, productId, outside.permissions)){
 		result.userId.clear();
 
 		return result;
 	}
+	result.organizations.append(outside);
 
 	QJsonObject membershipsInput;
 	membershipsInput["userId"] = QString::fromUtf8(result.userId);
@@ -297,16 +467,73 @@ imtauth::IOAuthUserAuthenticator::AuthenticationResult COAuthServletComp::Authen
 		// The server closed the previous session
 		sessionToken = tenantSessionToken;
 
-		if (!ReadUserPermissions(sessionToken, productId, result.permissions)){
+		// Each organization keeps its own permissions: a token works in one of them only
+		Organization organization;
+		organization.tenantId = tenantId;
+		if (!ReadUserPermissions(sessionToken, productId, organization.permissions)){
 			result.userId.clear();
+			result.organizations.clear();
 
 			return result;
 		}
+		organization.name = ReadTenantName(sessionToken, tenantId);
+		result.organizations.append(organization);
 	}
 
 	result.status = AS_OK;
 
 	return result;
+}
+
+
+QString COAuthServletComp::ReadTenantName(const QByteArray& sessionToken, const QByteArray& tenantId) const
+{
+	QJsonObject tenantInput;
+	tenantInput["tenantId"] = QString::fromUtf8(tenantId);
+
+	QJsonObject tenantVariables;
+	tenantVariables["input"] = tenantInput;
+
+	QJsonObject tenantData;
+	QString message;
+	if (ExecuteGql("query OAuthOrganization($input: GetTenantInput) { GetTenant(input: $input) { tenant { name } errorMessage } }", tenantVariables, sessionToken, tenantData, message)
+				&& tenantData.value("errorMessage").toString().isEmpty()){
+		const QString name = tenantData.value("tenant").toObject().value("name").toString().trimmed();
+		if (!name.isEmpty()){
+			return name;
+		}
+	}
+
+	// The name is only shown: the ID still tells the user which organization it is
+	SendWarningMessage(0, QStringLiteral("OAuth: the name of the organization '%1' could not be read").arg(QString::fromUtf8(tenantId)), s_logCategory);
+
+	return QString::fromUtf8(tenantId);
+}
+
+
+void COAuthServletComp::ReadUserClaims(const QByteArray& sessionToken, AuthenticationResult& result) const
+{
+	if (!m_gqlContextCreatorCompPtr.IsValid()){
+		return;
+	}
+
+	auto cleanup = qScopeGuard([](){
+		imtgql::CGqlRequestContextManager::Clear();
+	});
+
+	imtgql::IGqlContext::Headers contextHeaders;
+	contextHeaders.insert(imtbase::s_authenticationTokenHeaderId, sessionToken);
+	contextHeaders.insert(imtbase::s_productIdHeaderId, GetApplicationId());
+
+	imtgql::IGqlContextCreator::ContextCreationError contextError;
+	const imtgql::IGqlContextUniquePtr gqlContextPtr = m_gqlContextCreatorCompPtr->CreateGqlContext(contextHeaders, contextError);
+	const imtauth::IUserInfo* userInfoPtr = gqlContextPtr.IsValid() ? gqlContextPtr->GetUserInfo() : nullptr;
+	if (userInfoPtr == nullptr){
+		return;
+	}
+
+	result.name = userInfoPtr->GetName();
+	result.email = userInfoPtr->GetMail();
 }
 
 
@@ -430,6 +657,15 @@ void COAuthServletComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	// Without a key in the settings the ID tokens are signed with a key of this run; clients take the new one from jwks_uri
+	const bool hasSigningKey = m_idTokenSigningKeyParamCompPtr.IsValid() && !m_idTokenSigningKeyParamCompPtr->GetText().trimmed().isEmpty();
+	if (*m_openIdConnectAttrPtr && !hasSigningKey){
+		m_generatedSigningKey = imtcrypt::CJsonWebSignature::GenerateRsaPrivateKey(2048);
+		if (m_generatedSigningKey.isEmpty()){
+			SendErrorMessage(0, QStringLiteral("OAuth: the signing key of the ID tokens could not be created, OpenID Connect is off"), s_logCategory);
+		}
+	}
+
 	{
 		QWriteLocker locker(&m_settingsLock);
 
@@ -493,6 +729,17 @@ imtrest::ConstResponsePtr COAuthServletComp::HandleRequest(const QByteArray& met
 		return SendResponse(m_server.HandleToken(serverRequest), request);
 	case E_REVOKE:
 		return SendResponse(m_server.HandleRevoke(serverRequest), request);
+	case E_JWKS:
+		if (method != "GET"){
+			Server::HttpResponse notAllowed;
+			notAllowed.status = Server::HS_METHOD_NOT_ALLOWED;
+
+			return SendResponse(notAllowed, request);
+		}
+
+		return SendResponse(m_server.HandleJwks(), request);
+	case E_USERINFO:
+		return SendResponse(m_server.HandleUserInfo(serverRequest), request);
 	default:
 		break;
 	}
@@ -591,6 +838,11 @@ imtauth::COAuthAuthorizationServer::Settings COAuthServletComp::CreateSettings()
 		}
 	}
 
+	if (*m_openIdConnectAttrPtr){
+		const QByteArray configuredKey = m_idTokenSigningKeyParamCompPtr.IsValid() ? m_idTokenSigningKeyParamCompPtr->GetText().trimmed().toUtf8() : QByteArray();
+		settings.idTokenSigningKey = configuredKey.isEmpty() ? m_generatedSigningKey : configuredKey;
+	}
+
 	return settings;
 }
 
@@ -603,7 +855,8 @@ void COAuthServletComp::UpdateSettings() const
 		QReadLocker locker(&m_settingsLock);
 
 		const imtauth::COAuthAuthorizationServer::Settings& current = m_server.GetSettings();
-		if (current.issuerUrl == settings.issuerUrl && current.isDynamicRegistrationEnabled == settings.isDynamicRegistrationEnabled){
+		if (current.issuerUrl == settings.issuerUrl && current.isDynamicRegistrationEnabled == settings.isDynamicRegistrationEnabled
+					&& current.idTokenSigningKey == settings.idTokenSigningKey){
 			return;
 		}
 	}

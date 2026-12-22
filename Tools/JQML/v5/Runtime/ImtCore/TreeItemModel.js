@@ -206,6 +206,15 @@ class TreeItemModel extends ListModel {
 
     setUpdateEnabled(value){ this.$updateEnabled = !!value }
 
+    // Q_INVOKABLE blockSignals of CTreeItemModel (QObject::blockSignals): while blocked, the model emits nothing and its
+    // views do not learn of its changes; returns the previous state
+    blockSignals(block){
+        let previous = (this.$f & engine.BLOCKED) !== 0
+        if(block) this.$f |= engine.BLOCKED
+        else this.$f &= ~engine.BLOCKED
+        return previous
+    }
+
     refresh(){ this.$notify('reset', 0, this.$rows.length) }
 
     copy(source){

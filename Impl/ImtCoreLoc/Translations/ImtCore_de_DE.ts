@@ -4879,22 +4879,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Vertragsänderungen angefordert</translation>
     </message>
     <message>
-        <source>&quot;{partner}&quot; suspended the permissions given by the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">„{partner}“ hat die Berechtigungen des Vertrags „{subject}“ ausgesetzt</translation>
-    </message>
-    <message>
-        <source>Contract permissions suspended</source>
-        <translation type="vanished">Vertragsberechtigungen ausgesetzt</translation>
-    </message>
-    <message>
-        <source>&quot;{partner}&quot; proposes to end the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">„{partner}“ schlägt vor, den Vertrag „{subject}“ zu beenden</translation>
-    </message>
-    <message>
-        <source>Contract termination proposed</source>
-        <translation type="vanished">Vertragsbeendigung vorgeschlagen</translation>
-    </message>
-    <message>
         <location line="-16"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+42"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+22"/>
@@ -4915,6 +4899,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Vertrag geschlossen</translation>
     </message>
     <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ bittet Sie, die Bedingungen des Vertrags „{subject}“ anzunehmen</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Vertragsbedingungen zur Annahme</translation>
+    </message>
+    <message>
         <location line="-74"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-28"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-130"/>
@@ -4923,14 +4915,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+42"/>
         <source>Message from organization</source>
         <translation>Nachricht von einer Organisation</translation>
-    </message>
-    <message>
-        <source>&quot;{partner}&quot; resumed the permissions given by the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">„{partner}“ hat die Berechtigungen des Vertrags „{subject}“ fortgesetzt</translation>
-    </message>
-    <message>
-        <source>Contract permissions resumed</source>
-        <translation type="vanished">Vertragsberechtigungen fortgesetzt</translation>
     </message>
     <message>
         <location line="+80"/>
@@ -4951,14 +4935,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Permissions changed</source>
         <translation>Berechtigungen geändert</translation>
-    </message>
-    <message>
-        <source>The parties agreed to end the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Die Parteien haben die Beendigung des Vertrags „{subject}“ vereinbart</translation>
-    </message>
-    <message>
-        <source>Contract termination agreed</source>
-        <translation type="vanished">Vertragsbeendigung vereinbart</translation>
     </message>
     <message>
         <location line="-44"/>
@@ -5255,14 +5231,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Invitation declined</source>
         <translation>Einladung abgelehnt</translation>
-    </message>
-    <message>
-        <source>It is your turn to sign the contract &quot;{subject}&quot;</source>
-        <translation type="vanished">Sie sind an der Reihe, den Vertrag „{subject}“ zu unterschreiben</translation>
-    </message>
-    <message>
-        <source>Contract to sign</source>
-        <translation type="vanished">Vertrag zur Unterschrift</translation>
     </message>
     <message>
         <location line="-18"/>
@@ -6890,6 +6858,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Removed from a contract</source>
         <translation>Aus einem Vertrag entfernt</translation>
+    </message>
+    <message>
+        <source>Included in a contract</source>
+        <translation>In einen Vertrag aufgenommen</translation>
     </message>
     <message>
         <location line="-48"/>
@@ -8702,6 +8674,21 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+332"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
+    </message>
 </context>
 <context>
     <name>CReportDocumentViewComp</name>
@@ -8976,6 +8963,21 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+1"/>
         <source>No connection to the server</source>
         <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+267"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
     </message>
 </context>
 <context>
@@ -9815,10 +9817,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Ausgewähltes Element löschen</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Artikel aus der Sammlung entfernen?</translation>
-    </message>
-    <message>
         <location line="+150"/>
         <source>Please enter the name of the new node</source>
         <translation>Bitte geben Sie den Namen des neuen Knotens ein</translation>
@@ -9929,10 +9927,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../Qml/imtcolgui/CollectionViewCommandsDelegateBase.qml" line="+18"/>
         <source>Deleting a selected element</source>
         <translation>Ausgewähltes Element löschen</translation>
-    </message>
-    <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Artikel aus der Sammlung entfernen?</translation>
     </message>
     <message>
         <location line="+125"/>
@@ -10250,8 +10244,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>ContractAllocationDialog</name>
     <message>
-        <source>Add</source>
-        <translation type="obsolete">Hinzufügen</translation>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Wählen Sie aus den Berechtigungen Ihrer Organisation. Ein Benutzer von %1 erhält sie, sobald er die Vertragsbedingungen angenommen hat.</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+51"/>
@@ -10259,41 +10253,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <source>%1 gives %2</source>
-        <translation type="vanished">%1 gibt %2</translation>
-    </message>
-    <message>
-        <source>Parties</source>
-        <translation type="vanished">Parteien</translation>
-    </message>
-    <message>
-        <source>Who gives</source>
-        <translation type="vanished">Wer gibt</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">Produkt</translation>
-    </message>
-    <message>
-        <source>Id of the product</source>
-        <translation type="vanished">Kennung des Produkts</translation>
-    </message>
-    <message>
         <location line="+135"/>
         <source>Permissions</source>
         <translation>Berechtigungen</translation>
-    </message>
-    <message>
-        <source>Ids of the permissions, separated by commas</source>
-        <translation type="vanished">Kennungen der Berechtigungen, durch Kommas getrennt</translation>
-    </message>
-    <message>
-        <source>Valid until</source>
-        <translation type="vanished">Gültig bis</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty while the contract is in force</source>
-        <translation type="vanished">TT.MM.JJJJ, leer solange der Vertrag gilt</translation>
     </message>
     <message>
         <location line="-136"/>
@@ -10346,10 +10308,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Optional</translation>
     </message>
     <message>
-        <source>Permissions of your organization</source>
-        <translation type="vanished">Berechtigungen Ihrer Organisation</translation>
-    </message>
-    <message>
         <location line="-128"/>
         <source>Template of the role %1</source>
         <translation>Vorlage der Rolle %1</translation>
@@ -10373,6 +10331,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+11"/>
         <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
         <translation>Die Vorlage wird in der Rolle auf der Seite Rollen der Parteien bearbeitet. %1 gibt die Berechtigungen an ihre Gruppen weiter; solange der Vertrag gilt, arbeiten deren Mitglieder damit in Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt, sobald sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
     </message>
 </context>
 <context>
@@ -10405,14 +10379,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 </context>
 <context>
     <name>ContractDocumentsPage</name>
-    <message>
-        <source>Yes</source>
-        <translation type="vanished">Ja</translation>
-    </message>
-    <message>
-        <source>No</source>
-        <translation type="vanished">Nein</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+84"/>
         <location line="+48"/>
@@ -10490,17 +10456,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Datei</translation>
     </message>
     <message>
-        <source>Part of the terms</source>
-        <translation type="vanished">Teil der Bedingungen</translation>
-    </message>
-    <message>
         <location line="+2"/>
         <source>Added</source>
         <translation>Hinzugefügt</translation>
-    </message>
-    <message>
-        <source>By</source>
-        <translation type="vanished">Von</translation>
     </message>
     <message>
         <location line="-1"/>
@@ -10511,14 +10469,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+2"/>
         <source>State</source>
         <translation>Status</translation>
-    </message>
-    <message>
-        <source>New version</source>
-        <translation type="vanished">Neue Version</translation>
-    </message>
-    <message>
-        <source>The current version is kept as replaced</source>
-        <translation type="vanished">Die aktuelle Version bleibt als ersetzt erhalten</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -10647,7 +10597,58 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 Benutzer</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Angenommen von %1 von %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>%1 Benutzer</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Der Vertrag erfordert keine Annahme: Die Benutzer der Gruppen erhalten seine Berechtigungen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Erinnern</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Die Benutzer ohne Antwort werden erinnert</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Antwort</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Beantwortet</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Grund</translation>
+    </message>
+</context>
+<context>
     <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen erhalten seine Berechtigungen sofort.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
         <source>leaves on %1</source>
@@ -10733,6 +10734,26 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>left on %1</source>
         <translation>ausgeschieden am %1</translation>
     </message>
+    <message>
+        <source>(group)</source>
+        <translation>(Gruppe)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Jeder antwortet</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen nehmen seine Bedingungen jeder für sich an.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch oder, sobald der Entwurf gespeichert ist, eine beliebige Organisation über ihren Verbindungscode. Oder binden Sie Gruppen Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Gruppen...</translation>
+    </message>
 </context>
 <context>
     <name>ContractPartyDialog</name>
@@ -10745,10 +10766,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
-    </message>
-    <message>
-        <source>No role</source>
-        <translation type="vanished">Keine Rolle</translation>
     </message>
     <message>
         <location line="+73"/>
@@ -10795,10 +10812,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Role</source>
         <translation>Rolle</translation>
-    </message>
-    <message>
-        <source>Signatures needed</source>
-        <translation type="vanished">Benötigte Unterschriften</translation>
     </message>
 </context>
 <context>
@@ -10932,9 +10945,29 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>A party leaves this long after its notice; 0: at once</source>
         <translation>So lange nach der Kündigung scheidet eine Partei aus; 0: sofort</translation>
     </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Jeder Benutzer nimmt die Bedingungen an</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Ein Benutzer der Gruppen erhält die Berechtigungen des Vertrags, sobald er dessen Bedingungen angenommen hat</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Übergangszeit</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Ein Benutzer, der den hierdurch ersetzten Vertrag angenommen hat, behält ihn so lange, bis er antwortet</translation>
+    </message>
 </context>
 <context>
     <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Die Organisation gibt ihren Gruppen Berechtigungen und kann sie jederzeit zurücknehmen. Ein Benutzer einer Gruppe erhält sie, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
         <source>1 permission (role %1)</source>
@@ -10964,22 +10997,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+6"/>
         <source>Set by receiver</source>
         <translation>Legt Empfänger fest</translation>
-    </message>
-    <message>
-        <source>When in force</source>
-        <translation type="vanished">Bei Inkrafttreten</translation>
-    </message>
-    <message>
-        <source>None yet</source>
-        <translation type="vanished">Noch keine</translation>
-    </message>
-    <message>
-        <source>1 group</source>
-        <translation type="vanished">1 Gruppe</translation>
-    </message>
-    <message>
-        <source>%1 groups</source>
-        <translation type="vanished">%1 Gruppen</translation>
     </message>
     <message>
         <location line="+47"/>
@@ -11041,14 +11058,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Take back these permissions? The members of the other organization lose them at once.</source>
         <translation>Diese Berechtigungen zurücknehmen? Die Mitglieder der anderen Organisation verlieren sie sofort.</translation>
-    </message>
-    <message>
-        <source>Groups receiving the permissions</source>
-        <translation type="vanished">Gruppen, die die Berechtigungen erhalten</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Speichern</translation>
     </message>
     <message>
         <location line="-266"/>
@@ -11126,6 +11135,22 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Set for the whole organization</source>
         <translation>Für die ganze Organisation festlegen</translation>
     </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Die Benutzer der Liste erhalten die der Liste gegebenen Berechtigungen, solange der Vertrag gilt, sobald sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Die Benutzer der Liste erhalten die der Liste gegebenen Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt und nachdem sie seine Bedingungen angenommen haben.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11153,14 +11178,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+0"/>
         <source>Optional</source>
         <translation>Optional</translation>
-    </message>
-    <message>
-        <source>Terminate on</source>
-        <translation type="vanished">Beenden zum</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for today</source>
-        <translation type="vanished">TT.MM.JJJJ, leer für heute</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -11309,26 +11326,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>e.g. Director</source>
         <translation>z. B. Geschäftsführer</translation>
     </message>
-    <message>
-        <source>Signature</source>
-        <translation type="vanished">Unterschrift</translation>
-    </message>
-    <message>
-        <source>Signed copy</source>
-        <translation type="vanished">Unterschriebenes Exemplar</translation>
-    </message>
-    <message>
-        <source>Id of the signature</source>
-        <translation type="vanished">Kennung der Signatur</translation>
-    </message>
-    <message>
-        <source>The id given by the signature service</source>
-        <translation type="vanished">Die vom Signaturdienst vergebene Kennung</translation>
-    </message>
-    <message>
-        <source>Attach the scan of the signed copy to the contract first.</source>
-        <translation type="vanished">Hängen Sie zuerst den Scan des unterschriebenen Exemplars an den Vertrag an.</translation>
-    </message>
 </context>
 <context>
     <name>ContractStateBar</name>
@@ -11432,10 +11429,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+2"/>
         <source>Rejected</source>
         <translation>Abgelehnt</translation>
-    </message>
-    <message>
-        <source>Offer expired</source>
-        <translation type="vanished">Angebot abgelaufen</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -11544,26 +11537,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Berechtigungen zurückgenommen</translation>
     </message>
     <message>
-        <source>Main text</source>
-        <translation type="vanished">Haupttext</translation>
-    </message>
-    <message>
-        <source>Appendix</source>
-        <translation type="vanished">Anlage</translation>
-    </message>
-    <message>
-        <source>Signed copy</source>
-        <translation type="vanished">Unterschriebenes Exemplar</translation>
-    </message>
-    <message>
-        <source>Amendment draft</source>
-        <translation type="vanished">Änderungsentwurf</translation>
-    </message>
-    <message>
-        <source>Other</source>
-        <translation type="obsolete">Sonstiges</translation>
-    </message>
-    <message>
         <location line="-42"/>
         <source>Replaces</source>
         <translation>Ersetzt</translation>
@@ -11577,18 +11550,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Related to</source>
         <translation>Bezogen auf</translation>
-    </message>
-    <message>
-        <source>Scan of the signed copy</source>
-        <translation type="vanished">Scan des unterschriebenen Exemplars</translation>
-    </message>
-    <message>
-        <source>External electronic signature</source>
-        <translation type="vanished">Externe elektronische Signatur</translation>
-    </message>
-    <message>
-        <source>In the system</source>
-        <translation type="vanished">Im System</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -11644,30 +11605,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+2"/>
         <source>Renewal stopped</source>
         <translation>Verlängerung beendet</translation>
-    </message>
-    <message>
-        <source>Termination proposed</source>
-        <translation type="vanished">Beendigung vorgeschlagen</translation>
-    </message>
-    <message>
-        <source>Termination agreed by a party</source>
-        <translation type="vanished">Beendigung von einer Partei zugestimmt</translation>
-    </message>
-    <message>
-        <source>Termination proposal withdrawn</source>
-        <translation type="vanished">Beendigungsvorschlag zurückgezogen</translation>
-    </message>
-    <message>
-        <source>Termination agreed</source>
-        <translation type="vanished">Beendigung vereinbart</translation>
-    </message>
-    <message>
-        <source>Permissions stopped</source>
-        <translation type="vanished">Berechtigungen ausgesetzt</translation>
-    </message>
-    <message>
-        <source>Permissions resumed</source>
-        <translation type="vanished">Berechtigungen fortgesetzt</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -11774,6 +11711,30 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>%1 groups</source>
         <translation>%1 Gruppen</translation>
     </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Keine Antwort</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Angenommen</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Keine Antwort, behält den ersetzten Vertrag</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Bedingungen von einem Benutzer angenommen</translation>
+    </message>
+    <message>
+        <source>Terms refused by a user</source>
+        <translation>Bedingungen von einem Benutzer abgelehnt</translation>
+    </message>
+    <message>
+        <source>Refused</source>
+        <translation>Abgelehnt</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -11806,94 +11767,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+0"/>
         <source>Close</source>
         <translation>Schließen</translation>
-    </message>
-    <message>
-        <source>One party linked with every other one</source>
-        <translation type="vanished">Eine Partei mit jeder anderen verbunden</translation>
-    </message>
-    <message>
-        <source>Chosen by the initiator</source>
-        <translation type="vanished">Vom Initiator gewählt</translation>
-    </message>
-    <message>
-        <source>Every party linked with every other one</source>
-        <translation type="vanished">Jede Partei mit jeder anderen verbunden</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="obsolete">Name</translation>
-    </message>
-    <message>
-        <source>e.g. Supply agreement</source>
-        <translation type="vanished">z. B. Liefervertrag</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Beschreibung</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="obsolete">Optional</translation>
-    </message>
-    <message>
-        <source>Prefix of the numbers</source>
-        <translation type="vanished">Präfix der Nummern</translation>
-    </message>
-    <message>
-        <source>e.g. SUP</source>
-        <translation type="vanished">z. B. LIE</translation>
-    </message>
-    <message>
-        <source>Links</source>
-        <translation type="vanished">Verbindungen</translation>
-    </message>
-    <message>
-        <source>Linked with every other party</source>
-        <translation type="vanished">Mit jeder anderen Partei verbunden</translation>
-    </message>
-    <message>
-        <source>Term, days</source>
-        <translation type="vanished">Laufzeit, Tage</translation>
-    </message>
-    <message>
-        <source>Renewed automatically</source>
-        <translation type="vanished">Automatisch verlängert</translation>
-    </message>
-    <message>
-        <source>Renewal period, days</source>
-        <translation type="vanished">Verlängerungszeitraum, Tage</translation>
-    </message>
-    <message>
-        <source>Stop the renewal at least, days before</source>
-        <translation type="vanished">Verlängerung spätestens beenden, Tage vorher</translation>
-    </message>
-    <message>
-        <source>Notice period, days</source>
-        <translation type="vanished">Kündigungsfrist, Tage</translation>
-    </message>
-    <message>
-        <source>The parties sign in their order</source>
-        <translation type="vanished">Die Parteien unterschreiben der Reihe nach</translation>
-    </message>
-    <message>
-        <source>Signatures of each party</source>
-        <translation type="vanished">Unterschriften jeder Partei</translation>
-    </message>
-    <message>
-        <source>Parties by role (0 - any number)</source>
-        <translation type="vanished">Parteien nach Rolle (0 – beliebige Anzahl)</translation>
-    </message>
-    <message>
-        <source>at least</source>
-        <translation type="vanished">mindestens</translation>
-    </message>
-    <message>
-        <source>at most</source>
-        <translation type="vanished">höchstens</translation>
-    </message>
-    <message>
-        <source>Documents needed before sending</source>
-        <translation type="vanished">Vor dem Senden benötigte Dokumente</translation>
     </message>
 </context>
 <context>
@@ -12111,6 +11984,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>ContractView</name>
     <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Der Vertrag ist in Kraft. Ein Benutzer seiner Gruppen erhält seine Berechtigungen, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
         <source>Responsible</source>
         <translation>Verantwortlich</translation>
@@ -12131,57 +12008,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Verantwortliche Person</translation>
     </message>
     <message>
-        <source>Save responsible person</source>
-        <translation type="vanished">Verantwortliche Person speichern</translation>
-    </message>
-    <message>
         <location line="-386"/>
         <source>The responsible person was saved</source>
         <translation>Die verantwortliche Person wurde gespeichert</translation>
-    </message>
-    <message>
-        <source>Relationship and counterparty tenant are required.</source>
-        <translation type="vanished">Beziehung und Partnermandant sind erforderlich.</translation>
-    </message>
-    <message>
-        <source>Cooperation Contract</source>
-        <translation type="vanished">Kooperationsvertrag</translation>
-    </message>
-    <message>
-        <source>Relationship</source>
-        <translation type="vanished">Beziehung</translation>
-    </message>
-    <message>
-        <source>Select relationship...</source>
-        <translation type="vanished">Beziehung auswählen...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Auswählen</translation>
-    </message>
-    <message>
-        <source>Counterparty Tenant</source>
-        <translation type="vanished">Partnermandant</translation>
-    </message>
-    <message>
-        <source>Select tenant...</source>
-        <translation type="vanished">Mandant auswählen...</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="vanished">Umfang</translation>
-    </message>
-    <message>
-        <source>Optional — agreed scope of cooperation</source>
-        <translation type="vanished">Optional — vereinbarter Umfang der Zusammenarbeit</translation>
-    </message>
-    <message>
-        <source>Valid From</source>
-        <translation type="vanished">Gültig ab</translation>
-    </message>
-    <message>
-        <source>Valid Until</source>
-        <translation type="vanished">Gültig bis</translation>
     </message>
     <message>
         <location line="-549"/>
@@ -12198,14 +12027,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+68"/>
         <source>A contract needs a name.</source>
         <translation>Ein Vertrag benötigt einen Namen.</translation>
-    </message>
-    <message>
-        <source>Type the dates as dd.MM.yyyy.</source>
-        <translation type="vanished">Geben Sie die Daten als TT.MM.JJJJ ein.</translation>
-    </message>
-    <message>
-        <source>No type</source>
-        <translation type="vanished">Kein Typ</translation>
     </message>
     <message>
         <location line="+436"/>
@@ -12238,10 +12059,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Das Dokument wurde angehängt</translation>
     </message>
     <message>
-        <source>The internal data were saved</source>
-        <translation type="vanished">Die internen Daten wurden gespeichert</translation>
-    </message>
-    <message>
         <location line="+23"/>
         <source>Done</source>
         <translation>Fertig</translation>
@@ -12257,17 +12074,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Dokument</translation>
     </message>
     <message>
-        <source>A new draft. The parties see it once it is sent.</source>
-        <translation type="vanished">Ein neuer Entwurf. Die Parteien sehen ihn, sobald er gesendet ist.</translation>
-    </message>
-    <message>
         <location line="+33"/>
         <source>State: %1</source>
         <translation>Status: %1</translation>
-    </message>
-    <message>
-        <source>your organization: %1</source>
-        <translation type="vanished">Ihre Organisation: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -12285,33 +12094,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>eine Partei hat Änderungen angefordert</translation>
     </message>
     <message>
-        <source>some permissions are stopped</source>
-        <translation type="vanished">einige Berechtigungen sind ausgesetzt</translation>
-    </message>
-    <message>
-        <source>Termination on %1 proposed by %2: %3</source>
-        <translation type="vanished">Beendigung zum %1, vorgeschlagen von %2: %3</translation>
-    </message>
-    <message>
-        <source>Create draft</source>
-        <translation type="vanished">Entwurf erstellen</translation>
-    </message>
-    <message>
-        <source>Save terms</source>
-        <translation type="vanished">Bedingungen speichern</translation>
-    </message>
-    <message>
-        <source>Send to the parties</source>
-        <translation type="vanished">An die Parteien senden</translation>
-    </message>
-    <message>
         <location line="-625"/>
         <source>Remove draft</source>
         <translation>Entwurf entfernen</translation>
-    </message>
-    <message>
-        <source>Withdraw offer</source>
-        <translation type="vanished">Angebot zurückziehen</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -12322,14 +12107,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+0"/>
         <source>Withdraw</source>
         <translation>Zurückziehen</translation>
-    </message>
-    <message>
-        <source>Approve</source>
-        <translation type="obsolete">Genehmigen</translation>
-    </message>
-    <message>
-        <source>Sign</source>
-        <translation type="vanished">Unterschreiben</translation>
     </message>
     <message>
         <location line="+1113"/>
@@ -12654,114 +12431,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Kündigen</translation>
     </message>
     <message>
-        <source>Revoke notice</source>
-        <translation type="vanished">Kündigung zurücknehmen</translation>
-    </message>
-    <message>
-        <source>Stop renewal</source>
-        <translation type="vanished">Verlängerung beenden</translation>
-    </message>
-    <message>
-        <source>Propose termination</source>
-        <translation type="vanished">Beendigung vorschlagen</translation>
-    </message>
-    <message>
-        <source>Agree to terminate</source>
-        <translation type="vanished">Beendigung zustimmen</translation>
-    </message>
-    <message>
-        <source>Withdraw termination</source>
-        <translation type="vanished">Beendigung zurückziehen</translation>
-    </message>
-    <message>
-        <source>Resume permissions</source>
-        <translation type="vanished">Berechtigungen fortsetzen</translation>
-    </message>
-    <message>
-        <source>Stop permissions</source>
-        <translation type="vanished">Berechtigungen aussetzen</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="obsolete">Name</translation>
-    </message>
-    <message>
-        <source>e.g. Supply agreement</source>
-        <translation type="vanished">z. B. Liefervertrag</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="obsolete">Typ</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beschreibung</translation>
-    </message>
-    <message>
-        <source>The terms agreed, or attach the main text</source>
-        <translation type="vanished">Die vereinbarten Bedingungen, oder hängen Sie den Haupttext an</translation>
-    </message>
-    <message>
-        <source>In force from</source>
-        <translation type="vanished">Gültig ab</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty from the conclusion</source>
-        <translation type="vanished">TT.MM.JJJJ, leer ab Abschluss</translation>
-    </message>
-    <message>
-        <source>Term, days</source>
-        <translation type="vanished">Laufzeit, Tage</translation>
-    </message>
-    <message>
-        <source>Valid until</source>
-        <translation type="vanished">Gültig bis</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for no end</source>
-        <translation type="vanished">TT.MM.JJJJ, leer für kein Ende</translation>
-    </message>
-    <message>
-        <source>Renewed automatically</source>
-        <translation type="vanished">Automatisch verlängert</translation>
-    </message>
-    <message>
-        <source>Renewal period, days</source>
-        <translation type="vanished">Verlängerungszeitraum, Tage</translation>
-    </message>
-    <message>
-        <source>Stop the renewal at least, days before</source>
-        <translation type="vanished">Verlängerung spätestens beenden, Tage vorher</translation>
-    </message>
-    <message>
-        <source>Notice period, days</source>
-        <translation type="vanished">Kündigungsfrist, Tage</translation>
-    </message>
-    <message>
-        <source>Sign until</source>
-        <translation type="vanished">Unterschreiben bis</translation>
-    </message>
-    <message>
-        <source>dd.MM.yyyy, empty for no deadline</source>
-        <translation type="vanished">TT.MM.JJJJ, leer für keine Frist</translation>
-    </message>
-    <message>
-        <source>The parties sign in their order</source>
-        <translation type="vanished">Die Parteien unterschreiben der Reihe nach</translation>
-    </message>
-    <message>
-        <source>Value</source>
-        <translation type="vanished">Wert</translation>
-    </message>
-    <message>
-        <source>Currency</source>
-        <translation type="vanished">Währung</translation>
-    </message>
-    <message>
-        <source>e.g. EUR</source>
-        <translation type="vanished">z. B. EUR</translation>
-    </message>
-    <message>
         <location line="-277"/>
         <source>Parties</source>
         <translation>Parteien</translation>
@@ -12772,96 +12441,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Partei hinzufügen</translation>
     </message>
     <message>
-        <source>Add by code</source>
-        <translation type="vanished">Per Code hinzufügen</translation>
-    </message>
-    <message>
-        <source>(your organization)</source>
-        <translation type="vanished">(Ihre Organisation)</translation>
-    </message>
-    <message>
-        <source>signatures %1 of %2</source>
-        <translation type="vanished">Unterschriften %1 von %2</translation>
-    </message>
-    <message>
-        <source>leaves on %1</source>
-        <translation type="vanished">tritt am %1 aus</translation>
-    </message>
-    <message>
-        <source>its permissions are stopped</source>
-        <translation type="vanished">ihre Berechtigungen sind ausgesetzt</translation>
-    </message>
-    <message>
-        <source>Signed by %1%2 on %3, revision %4</source>
-        <translation type="vanished">Unterschrieben von %1%2 am %3, Revision %4</translation>
-    </message>
-    <message>
-        <source>Role</source>
-        <translation type="obsolete">Rolle</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Entfernen</translation>
-    </message>
-    <message>
-        <source>Links between the parties</source>
-        <translation type="vanished">Verbindungen zwischen den Parteien</translation>
-    </message>
-    <message>
-        <source>The links appear with the parties: the parties of a link may exchange messages and documents and give each other permissions.</source>
-        <translation type="vanished">Die Verbindungen entstehen mit den Parteien: Die Parteien einer Verbindung können Nachrichten und Dokumente austauschen und einander Berechtigungen geben.</translation>
-    </message>
-    <message>
-        <source>new</source>
-        <translation type="vanished">neu</translation>
-    </message>
-    <message>
-        <source>in force</source>
-        <translation type="vanished">in Kraft</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation type="vanished">Nachrichten</translation>
-    </message>
-    <message>
-        <source>Documents</source>
-        <translation type="vanished">Dokumente</translation>
-    </message>
-    <message>
-        <source>Permissions given within the contract</source>
-        <translation type="vanished">Im Vertrag vergebene Berechtigungen</translation>
-    </message>
-    <message>
         <location line="+77"/>
         <source>Give permissions</source>
         <translation>Berechtigungen vergeben</translation>
-    </message>
-    <message>
-        <source>Save the terms first: the permissions are given within a saved link.</source>
-        <translation type="vanished">Speichern Sie zuerst die Bedingungen: Berechtigungen werden innerhalb einer gespeicherten Verbindung vergeben.</translation>
-    </message>
-    <message>
-        <source>No permissions are given. The organization receiving permissions gives them to its groups once the contract is in force.</source>
-        <translation type="vanished">Es werden keine Berechtigungen vergeben. Die empfangende Organisation gibt sie an ihre Gruppen weiter, sobald der Vertrag gilt.</translation>
-    </message>
-    <message>
-        <source>%1 gives %2</source>
-        <translation type="vanished">%1 gibt %2</translation>
-    </message>
-    <message>
-        <source>until %1</source>
-        <translation type="vanished">bis %1</translation>
-    </message>
-    <message numerus="yes">
-        <source>given to %n group(s)</source>
-        <translation type="vanished">
-            <numerusform>an %n Gruppe vergeben</numerusform>
-            <numerusform>an %n Gruppen vergeben</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="obsolete">Gruppen</translation>
     </message>
     <message>
         <location line="-309"/>
@@ -12872,54 +12454,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+324"/>
         <source>Refer to a contract</source>
         <translation>Auf einen Vertrag verweisen</translation>
-    </message>
-    <message>
-        <source>Replaced by another contract on %1</source>
-        <translation type="vanished">Am %1 durch einen anderen Vertrag ersetzt</translation>
-    </message>
-    <message>
-        <source>Internal</source>
-        <translation type="obsolete">Intern</translation>
-    </message>
-    <message>
-        <source>Seen by your organization only</source>
-        <translation type="vanished">Nur für Ihre Organisation sichtbar</translation>
-    </message>
-    <message>
-        <source>Attach file</source>
-        <translation type="vanished">Datei anhängen</translation>
-    </message>
-    <message>
-        <source>internal</source>
-        <translation type="vanished">intern</translation>
-    </message>
-    <message>
-        <source>replaced</source>
-        <translation type="vanished">ersetzt</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation type="obsolete">Download</translation>
-    </message>
-    <message>
-        <source>Internal data</source>
-        <translation type="vanished">Interne Daten</translation>
-    </message>
-    <message>
-        <source>Internal number</source>
-        <translation type="vanished">Interne Nummer</translation>
-    </message>
-    <message>
-        <source>Notes</source>
-        <translation type="vanished">Notizen</translation>
-    </message>
-    <message>
-        <source>Remind of the deadlines, days before</source>
-        <translation type="vanished">An Fristen erinnern, Tage vorher</translation>
-    </message>
-    <message>
-        <source>Save internal data</source>
-        <translation type="vanished">Interne Daten speichern</translation>
     </message>
     <message>
         <location line="-316"/>
@@ -12942,21 +12476,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Die Organisation tritt mit Ablauf der Kündigungsfrist aus dem Vertrag aus. Die anderen Parteien werden jetzt informiert.</translation>
     </message>
     <message>
-        <source>The contract ends on the day once every bound party agrees.</source>
-        <translation type="vanished">Der Vertrag endet an dem Tag, sobald jede gebundene Partei zustimmt.</translation>
-    </message>
-    <message>
-        <source>Propose</source>
-        <translation type="vanished">Vorschlagen</translation>
-    </message>
-    <message>
         <location line="+19"/>
         <source>Sign the contract</source>
         <translation>Vertrag unterschreiben</translation>
-    </message>
-    <message>
-        <source>Groups receiving the permissions</source>
-        <translation type="vanished">Gruppen, die die Berechtigungen erhalten</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -12969,17 +12491,57 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Dokument speichern</translation>
     </message>
     <message>
-        <source>Optional description</source>
-        <translation type="vanished">Optionale Beschreibung</translation>
-    </message>
-    <message>
         <location line="-343"/>
         <source>Terms</source>
         <translation>Bedingungen</translation>
     </message>
     <message>
-        <source>Optional free-form terms metadata</source>
-        <translation type="vanished">Optionale Freitext-Metadaten zu den Bedingungen</translation>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ihre Gruppe ist Partei des Vertrags. Lesen Sie die Bedingungen und nehmen Sie sie an: Die Berechtigungen des Vertrags erhalten Sie nach der Annahme.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Der Vertrag ersetzt einen von Ihnen angenommenen, der für Sie bis zum Ende der Übergangszeit gilt. Lesen Sie die neuen Bedingungen und nehmen Sie sie an.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Sie haben die Bedingungen angenommen: Die Berechtigungen des Vertrags gehören Ihnen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Sie haben die Bedingungen abgelehnt: Sie haben keine Berechtigungen des Vertrags. Sie können sie noch annehmen.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ihre Antwort wurde gespeichert</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Die Benutzer ohne Antwort wurden erinnert</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Bedingungen annehmen</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Ohne die Bedingungen haben Sie keine Berechtigungen des Vertrags. Die Organisation sieht Ihren Grund.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Benutzer der Gruppen</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Durch den Vertrag gebundene Gruppen</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Bedingungen ablehnen</translation>
+    </message>
+    <message>
+        <source>The contract ends then for all its users.</source>
+        <translation>Der Vertrag endet dann für alle seine Benutzer.</translation>
     </message>
 </context>
 <context>
@@ -13082,93 +12644,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../Qml/imtcontrols/Dialogs/CriticalErrorDialog.qml" line="+11"/>
         <source>Error</source>
         <translation>Fehler</translation>
-    </message>
-</context>
-<context>
-    <name>CrossOrgGrantView</name>
-    <message>
-        <source>This grant was created for your organization (read-only)</source>
-        <translation type="vanished">Diese Freigabe wurde für Ihre Organisation erstellt (schreibgeschützt)</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Name</translation>
-    </message>
-    <message>
-        <source>Generated from the organization and the roles if left empty</source>
-        <translation type="vanished">Wird aus der Organisation und den Rollen generiert, wenn leer</translation>
-    </message>
-    <message>
-        <source>Granting Organization</source>
-        <translation type="vanished">Gewährende Organisation</translation>
-    </message>
-    <message>
-        <source>Target Organization</source>
-        <translation type="vanished">Zielorganisation</translation>
-    </message>
-    <message>
-        <source>Select organization...</source>
-        <translation type="vanished">Organisation auswählen...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Auswählen</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Entfernen</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Rollen</translation>
-    </message>
-    <message>
-        <source>Add Role</source>
-        <translation type="vanished">Rolle hinzufügen</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beschreibung</translation>
-    </message>
-    <message>
-        <source>Optional description</source>
-        <translation type="vanished">Optionale Beschreibung</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Aktiv</translation>
-    </message>
-    <message>
-        <source>Expires At</source>
-        <translation type="vanished">Läuft ab am</translation>
-    </message>
-    <message>
-        <source>The grant will expire on the selected date</source>
-        <translation type="vanished">Die Freigabe läuft am ausgewählten Datum ab</translation>
-    </message>
-    <message>
-        <source>7 Days</source>
-        <translation type="vanished">7 Tage</translation>
-    </message>
-    <message>
-        <source>30 Days</source>
-        <translation type="vanished">30 Tage</translation>
-    </message>
-    <message>
-        <source>60 Days</source>
-        <translation type="vanished">60 Tage</translation>
-    </message>
-    <message>
-        <source>90 Days</source>
-        <translation type="vanished">90 Tage</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">Kein Ablaufdatum</translation>
-    </message>
-    <message>
-        <source>No connected organizations. Connect one under Relationships first.</source>
-        <translation type="vanished">Keine verbundenen Organisationen. Verbinden Sie zuerst eine unter „Beziehungen“.</translation>
     </message>
 </context>
 <context>
@@ -13329,18 +12804,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 </context>
 <context>
     <name>DateInput</name>
-    <message>
-        <source>Wrong date format!</source>
-        <translation type="vanished">Falsches Datumsformat!</translation>
-    </message>
-    <message>
-        <source>Invalid month value!</source>
-        <translation type="vanished">Ungültiger Monatswert!</translation>
-    </message>
-    <message>
-        <source>Invalid day value!</source>
-        <translation type="vanished">Ungültiger Tageswert!</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+286"/>
         <source>Date:</source>
@@ -14417,14 +13880,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Erlaubt, die Berechtigungen der Organisation den anderen Parteien ihrer Verträge zu erteilen und zurückzunehmen.</translation>
     </message>
     <message>
-        <source>Suspend Permissions</source>
-        <translation type="vanished">Berechtigungen aussetzen</translation>
-    </message>
-    <message>
-        <source>Allows stopping and resuming the permissions the organization gives by a contract.</source>
-        <translation type="vanished">Erlaubt das Aussetzen und Fortsetzen der Berechtigungen, die die Organisation per Vertrag vergibt.</translation>
-    </message>
-    <message>
         <location line="+3"/>
         <source>Distribute Received Permissions</source>
         <translation>Erhaltene Berechtigungen verteilen</translation>
@@ -15360,6 +14815,10 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>The server returned no data. Please try again.</source>
         <translation>Der Server hat keine Daten geliefert. Bitte versuchen Sie es erneut.</translation>
     </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedDataModelController</name>
@@ -15394,17 +14853,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
-    <name>GqlBasedProfileApiClient</name>
-    <message>
-        <source>(delegated)</source>
-        <translation type="vanished">(delegiert)</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Keine Organisation</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedServerSettingsController</name>
     <message>
         <source>Server tokens</source>
@@ -15433,10 +14881,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
         <source>Invitation resent</source>
         <translation>Einladung erneut gesendet</translation>
-    </message>
-    <message>
-        <source>The changes could not be saved</source>
-        <translation type="vanished">Die Änderungen konnten nicht gespeichert werden</translation>
     </message>
 </context>
 <context>
@@ -16328,10 +15772,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Benachrichtigungen entfernen</translation>
     </message>
     <message>
-        <source>Remove the selected notifications?</source>
-        <translation type="vanished">Ausgewählte Benachrichtigungen entfernen?</translation>
-    </message>
-    <message>
         <location line="+151"/>
         <source>Unread only</source>
         <translation>Nur ungelesene</translation>
@@ -16354,10 +15794,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Deleting a feature</source>
         <translation>Feature löschen</translation>
     </message>
-    <message>
-        <source>Delete the selected feature ?</source>
-        <translation type="vanished">Wollen Sie das ausgewählte Element löschen?</translation>
-    </message>
 </context>
 <context>
     <name>PackageViewItemDelegate</name>
@@ -16375,17 +15811,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
 <context>
     <name>PageAboutProvider</name>
     <message>
-        <source>Server Version</source>
-        <translation type="vanished">Serverversion</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+90"/>
         <source>Services</source>
         <translation>Dienste</translation>
-    </message>
-    <message>
-        <source>Server Log</source>
-        <translation type="vanished">Serverprotokoll</translation>
     </message>
 </context>
 <context>
@@ -16616,53 +16044,9 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation type="vanished">Abbrechen</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Close</source>
         <translation>Schließen</translation>
-    </message>
-    <message>
-        <source>None</source>
-        <translation type="obsolete">Keine</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="obsolete">Name</translation>
-    </message>
-    <message>
-        <source>e.g. Distributor</source>
-        <translation type="vanished">z. B. Händler</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Beschreibung</translation>
-    </message>
-    <message>
-        <source>Optional</source>
-        <translation type="obsolete">Optional</translation>
-    </message>
-    <message>
-        <source>Role of a party</source>
-        <translation type="vanished">Rolle einer Partei</translation>
-    </message>
-    <message>
-        <source>The role an organization has in a contract</source>
-        <translation type="vanished">Die Rolle einer Organisation in einem Vertrag</translation>
-    </message>
-    <message>
-        <source>Role in a link</source>
-        <translation type="vanished">Rolle in einer Verbindung</translation>
-    </message>
-    <message>
-        <source>The role an organization has for another party</source>
-        <translation type="vanished">Die Rolle einer Organisation gegenüber einer anderen Partei</translation>
-    </message>
-    <message>
-        <source>Paired role</source>
-        <translation type="vanished">Gegenrolle</translation>
     </message>
 </context>
 <context>
@@ -17380,10 +16764,6 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Produkt entfernen</translation>
     </message>
     <message>
-        <source>Delete the selected product ?</source>
-        <translation type="vanished">Möchten das ausgewählte Produkt entfernen?</translation>
-    </message>
-    <message>
         <location line="+7"/>
         <source>Export the product to a file</source>
         <translation>Produkt in eine Datei exportieren</translation>
@@ -17954,73 +17334,6 @@ Datei auswählen und importieren?</translation>
     </message>
 </context>
 <context>
-    <name>ProfileOrganizationsPage</name>
-    <message>
-        <source>Invitation accepted</source>
-        <translation type="vanished">Einladung angenommen</translation>
-    </message>
-    <message>
-        <source>Invitation declined</source>
-        <translation type="vanished">Einladung abgelehnt</translation>
-    </message>
-    <message>
-        <source>You have left the organization</source>
-        <translation type="vanished">Sie haben die Organisation verlassen</translation>
-    </message>
-    <message>
-        <source>Unable to complete the request.</source>
-        <translation type="vanished">Die Anfrage konnte nicht abgeschlossen werden.</translation>
-    </message>
-    <message>
-        <source>Leave organization</source>
-        <translation type="vanished">Organisation verlassen</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to leave &quot;%1&quot;?</source>
-        <translation type="vanished">Möchten Sie „%1“ wirklich verlassen?</translation>
-    </message>
-    <message>
-        <source>Current organization</source>
-        <translation type="vanished">Aktuelle Organisation</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Keine Organisation</translation>
-    </message>
-    <message>
-        <source>You are currently working in this organization. Everything you do applies here.</source>
-        <translation type="vanished">Sie arbeiten derzeit in dieser Organisation. Alle Ihre Aktionen gelten hier.</translation>
-    </message>
-    <message>
-        <source>Pending invitations</source>
-        <translation type="vanished">Ausstehende Einladungen</translation>
-    </message>
-    <message>
-        <source>Accept</source>
-        <translation type="vanished">Annehmen</translation>
-    </message>
-    <message>
-        <source>Reject</source>
-        <translation type="vanished">Ablehnen</translation>
-    </message>
-    <message>
-        <source>Other organizations</source>
-        <translation type="vanished">Andere Organisationen</translation>
-    </message>
-    <message>
-        <source>Switch</source>
-        <translation type="vanished">Wechseln</translation>
-    </message>
-    <message>
-        <source>Leave</source>
-        <translation type="vanished">Verlassen</translation>
-    </message>
-    <message>
-        <source>You are not a member of any other organization yet.</source>
-        <translation type="vanished">Sie sind noch kein Mitglied einer anderen Organisation.</translation>
-    </message>
-</context>
-<context>
     <name>ProfileTokensPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+66"/>
@@ -18211,10 +17524,6 @@ Datei auswählen und importieren?</translation>
         <location line="+37"/>
         <source>General</source>
         <translation>Allgemein</translation>
-    </message>
-    <message>
-        <source>Organizations</source>
-        <translation type="vanished">Organisationen</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -19108,6 +18417,10 @@ Fehler: 0</translation>
 <context>
     <name>ReceivedGroupsPopup</name>
     <message>
+        <source>Filter groups...</source>
+        <translation>Gruppen filtern...</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
         <source>Groups receiving the permissions</source>
         <translation>Gruppen, die die Berechtigungen erhalten</translation>
@@ -19116,77 +18429,6 @@ Fehler: 0</translation>
         <location line="+22"/>
         <source>Save</source>
         <translation>Speichern</translation>
-    </message>
-</context>
-<context>
-    <name>RelationshipView</name>
-    <message>
-        <source>Select the partner organization.</source>
-        <translation type="vanished">Wählen Sie die Partnerorganisation aus.</translation>
-    </message>
-    <message>
-        <source>Partner Organization</source>
-        <translation type="vanished">Partnerorganisation</translation>
-    </message>
-    <message>
-        <source>Select organization...</source>
-        <translation type="vanished">Organisation auswählen...</translation>
-    </message>
-    <message>
-        <source>Select</source>
-        <translation type="vanished">Auswählen</translation>
-    </message>
-    <message>
-        <source>My Role</source>
-        <translation type="vanished">Meine Rolle</translation>
-    </message>
-    <message>
-        <source>Partner Role</source>
-        <translation type="vanished">Partnerrolle</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="vanished">Umfang</translation>
-    </message>
-    <message>
-        <source>Optional — empty applies to all resources</source>
-        <translation type="vanished">Optional — leer gilt für alle Ressourcen</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beschreibung</translation>
-    </message>
-    <message>
-        <source>Optional description</source>
-        <translation type="vanished">Optionale Beschreibung</translation>
-    </message>
-    <message>
-        <source>The changes take effect when the partner organization approves them.</source>
-        <translation type="vanished">Die Änderungen werden wirksam, sobald die Partnerorganisation sie genehmigt.</translation>
-    </message>
-    <message>
-        <source>The relationship comes into force when the partner organization approves it.</source>
-        <translation type="vanished">Die Beziehung tritt in Kraft, sobald die Partnerorganisation sie genehmigt.</translation>
-    </message>
-    <message>
-        <source>Sending...</source>
-        <translation type="vanished">Wird gesendet...</translation>
-    </message>
-    <message>
-        <source>Propose Changes</source>
-        <translation type="vanished">Änderungen vorschlagen</translation>
-    </message>
-    <message>
-        <source>Send Proposal</source>
-        <translation type="vanished">Vorschlag senden</translation>
-    </message>
-    <message>
-        <source>No connected organizations. Connect one under Relationships first.</source>
-        <translation type="vanished">Keine verbundenen Organisationen. Verbinden Sie zuerst eine unter „Beziehungen“.</translation>
-    </message>
-    <message>
-        <source>Choose another organization. Current and partner organizations must be different.</source>
-        <translation type="vanished">Wählen Sie eine andere Organisation. Aktuelle Organisation und Partnerorganisation müssen sich unterscheiden.</translation>
     </message>
 </context>
 <context>
@@ -19336,10 +18578,6 @@ Fehler: 0</translation>
         <translation>Rolle löschen</translation>
     </message>
     <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Möchten Sie die ausgewählte Rolle löschen?</translation>
-    </message>
-    <message>
         <location line="+4"/>
         <source>Role</source>
         <translation>Rolle</translation>
@@ -19351,10 +18589,6 @@ Fehler: 0</translation>
         <location filename="../../../Qml/imtauthgui/RoleCollectionViewCommandsDelegate.qml" line="+10"/>
         <source>Deleting a role</source>
         <translation>Rolle entfernen</translation>
-    </message>
-    <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Möchten Sie die ausgewählte Rolle löschen?</translation>
     </message>
 </context>
 <context>
@@ -19872,10 +19106,6 @@ Fehler: 0</translation>
 <context>
     <name>ServiceDependencyView</name>
     <message>
-        <source>Download log</source>
-        <translation type="vanished">Log herunterladen</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+72"/>
         <source>Save file</source>
         <translation>Datei speichern</translation>
@@ -20075,26 +19305,6 @@ Fehler: 0</translation>
         <translation>Die Organisationen zum Teilen konnten nicht gelesen werden</translation>
     </message>
     <message>
-        <source>Clear selection</source>
-        <translation type="vanished">Auswahl aufheben</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation type="vanished">Alles auswählen</translation>
-    </message>
-    <message>
-        <source>Loading organizations...</source>
-        <translation type="vanished">Organisationen werden geladen...</translation>
-    </message>
-    <message>
-        <source>There are no related organizations. Documents can be shared only with organizations that have an active relationship with yours.</source>
-        <translation type="vanished">Es gibt keine verbundenen Organisationen. Dokumente können nur für Organisationen freigegeben werden, die eine aktive Beziehung zu Ihrer Organisation haben.</translation>
-    </message>
-    <message>
-        <source>There are no organizations to share with. Documents are shared with the parties of your contracts whose terms allow it.</source>
-        <translation type="vanished">Es gibt keine Organisationen zum Teilen. Dokumente werden mit den Parteien Ihrer Verträge geteilt, deren Bedingungen es erlauben.</translation>
-    </message>
-    <message>
         <location line="-133"/>
         <source>Remove access</source>
         <translation>Zugriff entfernen</translation>
@@ -20103,14 +19313,6 @@ Fehler: 0</translation>
         <location line="+34"/>
         <source>Access</source>
         <translation>Zugriff</translation>
-    </message>
-    <message>
-        <source>Members of the organizations can open and change the document. Only your organization can delete it.</source>
-        <translation type="vanished">Mitglieder der Organisationen können das Dokument öffnen und ändern. Nur Ihre Organisation kann es löschen.</translation>
-    </message>
-    <message>
-        <source>Members of the organizations can open the document, but cannot change it.</source>
-        <translation type="vanished">Mitglieder der Organisationen können das Dokument öffnen, aber nicht ändern.</translation>
     </message>
     <message>
         <location line="+32"/>
@@ -20543,6 +19745,194 @@ Fehler: 0</translation>
         <location line="+133"/>
         <source>Create account</source>
         <translation>Konto erstellen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="-98"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+2"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
+    </message>
+</context>
+<context>
+    <name>SupportAssistant</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/SupportAssistant.qml" line="+144"/>
+        <source>This application</source>
+        <translation>Diese Anwendung</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Page: %1</source>
+        <translation>Seite: %1</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>on page %1</source>
+        <translation>auf Seite %1</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Danke! Das erhält der Support. Prüfen Sie es und klicken Sie auf „An den Support senden“.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Page</source>
+        <translation>Seite</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Fertig! Ihre Anfrage #%1 ist beim Support. Sie werden benachrichtigt, sobald sie beantwortet wird.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Fertig! Ihre Anfrage ist beim Support. Sie werden benachrichtigt, sobald sie beantwortet wird.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Something wrong? Ask support</source>
+        <translation>Etwas stimmt nicht? Fragen Sie den Support</translation>
+    </message>
+    <message>
+        <location line="+137"/>
+        <source>Support</source>
+        <translation>Support</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Tell us what went wrong</source>
+        <translation>Sagen Sie uns, was schiefgelaufen ist</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Hallo! Beschreiben Sie das Problem mit Ihren eigenen Worten – so, wie Sie es einem Kollegen erzählen würden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Ich hänge an, was Sie gerade sehen, damit der Support genau weiß, wo es passiert ist.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Something does not work</source>
+        <translation>Etwas funktioniert nicht</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>When I </source>
+        <translation>Wenn ich </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How can I </source>
+        <translation>Wie kann ich </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>I have a question</source>
+        <translation>Ich habe eine Frage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I have an idea</source>
+        <translation>Ich habe eine Idee</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It would help if </source>
+        <translation>Es wäre hilfreich, wenn </translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Your request to support</source>
+        <translation>Ihre Anfrage an den Support</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Problem</source>
+        <translation>Problem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Question</source>
+        <translation>Frage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Idea</source>
+        <translation>Idee</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Die Anfrage konnte nicht gesendet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Sending…</source>
+        <translation>Wird gesendet…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send to support</source>
+        <translation>An den Support senden</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Change text</source>
+        <translation>Text ändern</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Request #%1 created</source>
+        <translation>Anfrage #%1 erstellt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Request created</source>
+        <translation>Anfrage erstellt</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Open ticket</source>
+        <translation>Ticket öffnen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>New request</source>
+        <translation>Neue Anfrage</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Describe the problem…</source>
+        <translation>Beschreiben Sie das Problem…</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter zum Senden · Umschalt+Enter für eine neue Zeile</translation>
     </message>
 </context>
 <context>
@@ -21013,29 +20403,9 @@ Eingabe-ID: </translation>
         <translation>Mitglied</translation>
     </message>
     <message>
-        <source>Invited</source>
-        <translation type="vanished">Eingeladen</translation>
-    </message>
-    <message>
         <location line="+3"/>
         <source>Delegated</source>
         <translation>Delegiert</translation>
-    </message>
-    <message>
-        <source>Invited by: %1</source>
-        <translation type="vanished">Eingeladen von: %1</translation>
-    </message>
-    <message>
-        <source>Unknown</source>
-        <translation type="vanished">Unbekannt</translation>
-    </message>
-    <message>
-        <source>Accept</source>
-        <translation type="vanished">Annehmen</translation>
-    </message>
-    <message>
-        <source>Reject</source>
-        <translation type="vanished">Ablehnen</translation>
     </message>
     <message>
         <location line="+60"/>
@@ -21075,10 +20445,6 @@ Eingabe-ID: </translation>
         <translation>Ich bin Mitglied</translation>
     </message>
     <message>
-        <source>I am invited</source>
-        <translation type="vanished">Ich bin eingeladen</translation>
-    </message>
-    <message>
         <location line="+106"/>
         <source>Activate organization</source>
         <translation>Organisation aktivieren</translation>
@@ -21087,14 +20453,6 @@ Eingabe-ID: </translation>
         <location line="+1"/>
         <source>&quot;%1&quot; is inactive. Activate it and switch to it?</source>
         <translation>„%1“ ist inaktiv. Aktivieren und zu ihr wechseln?</translation>
-    </message>
-    <message>
-        <source>Switch organization</source>
-        <translation type="vanished">Organisation wechseln</translation>
-    </message>
-    <message>
-        <source>An organization can be edited only while you work in it. Switch to &quot;%1&quot; and open it?</source>
-        <translation type="vanished">Eine Organisation kann nur bearbeitet werden, während Sie in ihr arbeiten. Zu „%1“ wechseln und sie öffnen?</translation>
     </message>
     <message>
         <location line="+153"/>
@@ -21133,194 +20491,7 @@ Eingabe-ID: </translation>
     </message>
 </context>
 <context>
-    <name>TenantConnectOrganizationPage</name>
-    <message>
-        <source>Connection request sent successfully</source>
-        <translation type="vanished">Verbindungsanfrage erfolgreich gesendet</translation>
-    </message>
-    <message>
-        <source>Approve failed</source>
-        <translation type="vanished">Genehmigung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>Reject failed</source>
-        <translation type="vanished">Ablehnung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>Cancel failed</source>
-        <translation type="vanished">Abbruch fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>Approved</source>
-        <translation type="vanished">Genehmigt</translation>
-    </message>
-    <message>
-        <source>Connection request approved</source>
-        <translation type="vanished">Verbindungsanfrage genehmigt</translation>
-    </message>
-    <message>
-        <source>Rejected</source>
-        <translation type="vanished">Abgelehnt</translation>
-    </message>
-    <message>
-        <source>Connection request rejected</source>
-        <translation type="vanished">Verbindungsanfrage abgelehnt</translation>
-    </message>
-    <message>
-        <source>Canceled</source>
-        <translation type="vanished">Abgebrochen</translation>
-    </message>
-    <message>
-        <source>Connection request canceled</source>
-        <translation type="vanished">Verbindungsanfrage abgebrochen</translation>
-    </message>
-    <message>
-        <source>Connection removed</source>
-        <translation type="vanished">Verbindung entfernt</translation>
-    </message>
-    <message>
-        <source>Unknown Organization</source>
-        <translation type="vanished">Unbekannte Organisation</translation>
-    </message>
-    <message>
-        <source>Connect Organization</source>
-        <translation type="vanished">Organisation verbinden</translation>
-    </message>
-    <message>
-        <source>Enter the Connection Code of the organization you want to connect with.</source>
-        <translation type="vanished">Geben Sie den Verbindungscode der Organisation ein, mit der Sie sich verbinden möchten.</translation>
-    </message>
-    <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Verbindungscode</translation>
-    </message>
-    <message>
-        <source>Enter code...</source>
-        <translation type="vanished">Code eingeben...</translation>
-    </message>
-    <message>
-        <source>Message (optional)</source>
-        <translation type="vanished">Nachricht (optional)</translation>
-    </message>
-    <message>
-        <source>Add a message...</source>
-        <translation type="vanished">Nachricht hinzufügen...</translation>
-    </message>
-    <message>
-        <source>Sending...</source>
-        <translation type="vanished">Wird gesendet...</translation>
-    </message>
-    <message>
-        <source>Send Request</source>
-        <translation type="vanished">Anfrage senden</translation>
-    </message>
-    <message>
-        <source>Incoming Requests</source>
-        <translation type="vanished">Eingehende Anfragen</translation>
-    </message>
-    <message>
-        <source>No pending incoming requests.</source>
-        <translation type="vanished">Keine ausstehenden eingehenden Anfragen.</translation>
-    </message>
-    <message>
-        <source>Sent Requests</source>
-        <translation type="vanished">Gesendete Anfragen</translation>
-    </message>
-    <message>
-        <source>No pending sent requests.</source>
-        <translation type="vanished">Keine ausstehenden gesendeten Anfragen.</translation>
-    </message>
-    <message>
-        <source>Established Connections</source>
-        <translation type="vanished">Bestehende Verbindungen</translation>
-    </message>
-    <message>
-        <source>Organizations you are connected with.</source>
-        <translation type="vanished">Organisationen, mit denen Sie verbunden sind.</translation>
-    </message>
-    <message>
-        <source>No established connections yet.</source>
-        <translation type="vanished">Noch keine bestehenden Verbindungen.</translation>
-    </message>
-    <message>
-        <source>Organization</source>
-        <translation type="vanished">Organisation</translation>
-    </message>
-    <message>
-        <source>Message</source>
-        <translation type="vanished">Meldung</translation>
-    </message>
-    <message>
-        <source>Received</source>
-        <translation type="vanished">Empfangen</translation>
-    </message>
-    <message>
-        <source>State</source>
-        <translation type="vanished">Zustand</translation>
-    </message>
-    <message>
-        <source>Sent</source>
-        <translation type="vanished">Gesendet</translation>
-    </message>
-    <message>
-        <source>Owner</source>
-        <translation type="vanished">Eigentümer</translation>
-    </message>
-    <message>
-        <source>Connected since</source>
-        <translation type="vanished">Verbunden seit</translation>
-    </message>
-    <message>
-        <source>Approving...</source>
-        <translation type="vanished">Wird genehmigt...</translation>
-    </message>
-    <message>
-        <source>Rejecting...</source>
-        <translation type="vanished">Wird abgelehnt...</translation>
-    </message>
-    <message>
-        <source>Approve</source>
-        <translation type="vanished">Genehmigen</translation>
-    </message>
-    <message>
-        <source>Reject</source>
-        <translation type="vanished">Ablehnen</translation>
-    </message>
-    <message>
-        <source>Canceling...</source>
-        <translation type="vanished">Wird abgebrochen...</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Abbrechen</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Entfernen</translation>
-    </message>
-    <message>
-        <source>Remove connection</source>
-        <translation type="vanished">Verbindung entfernen</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to remove the connection with &quot;%1&quot;?
-
-All relationships with this organization will also be removed.</source>
-        <translation type="vanished">Möchten Sie die Verbindung mit „%1“ wirklich entfernen?
-
-Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
-    </message>
-</context>
-<context>
     <name>TenantConnectionCodePage</name>
-    <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Verbindungscode</translation>
-    </message>
-    <message>
-        <source>Share this code with other organizations so they can send you a connection request.</source>
-        <translation type="vanished">Teilen Sie diesen Code mit anderen Organisationen, damit diese Ihnen eine Verbindungsanfrage senden können.</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+54"/>
         <source>The code was copied</source>
@@ -21385,120 +20556,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+1"/>
         <source>Nobody can send a request by the code now</source>
         <translation>Derzeit kann niemand mit dem Code eine Anfrage senden</translation>
-    </message>
-    <message>
-        <source>Copied!</source>
-        <translation type="vanished">Kopiert!</translation>
-    </message>
-    <message>
-        <source>Regenerate Code</source>
-        <translation type="vanished">Code neu generieren</translation>
-    </message>
-    <message>
-        <source>Regenerate Connection Code</source>
-        <translation type="vanished">Verbindungscode neu generieren</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to regenerate the connection code? The old code will stop working.</source>
-        <translation type="vanished">Möchten Sie den Verbindungscode wirklich neu generieren? Der alte Code funktioniert dann nicht mehr.</translation>
-    </message>
-    <message>
-        <source>Access</source>
-        <translation type="vanished">Zugriff</translation>
-    </message>
-    <message>
-        <source>Allow other organizations to connect by code</source>
-        <translation type="vanished">Anderen Organisationen die Verbindung per Code erlauben</translation>
-    </message>
-    <message>
-        <source>When disabled, other organizations cannot send you connection requests using your code.</source>
-        <translation type="vanished">Wenn deaktiviert, können andere Organisationen Ihnen mit Ihrem Code keine Verbindungsanfragen senden.</translation>
-    </message>
-</context>
-<context>
-    <name>TenantContractCatalogsPage</name>
-    <message>
-        <source>party and link</source>
-        <translation type="vanished">Partei und Verbindung</translation>
-    </message>
-    <message>
-        <source>party</source>
-        <translation type="vanished">Partei</translation>
-    </message>
-    <message>
-        <source>link</source>
-        <translation type="vanished">Verbindung</translation>
-    </message>
-    <message>
-        <source>Saved</source>
-        <translation type="obsolete">Gespeichert</translation>
-    </message>
-    <message>
-        <source>Show archived</source>
-        <translation type="vanished">Archivierte anzeigen</translation>
-    </message>
-    <message>
-        <source>Roles of the parties</source>
-        <translation type="vanished">Rollen der Parteien</translation>
-    </message>
-    <message>
-        <source>Add role</source>
-        <translation type="vanished">Rolle hinzufügen</translation>
-    </message>
-    <message>
-        <source>system</source>
-        <translation type="vanished">System</translation>
-    </message>
-    <message>
-        <source>archived</source>
-        <translation type="vanished">archiviert</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">Bearbeiten</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="obsolete">Wiederherstellen</translation>
-    </message>
-    <message>
-        <source>Archive</source>
-        <translation type="vanished">Archivieren</translation>
-    </message>
-    <message>
-        <source>Types of contracts</source>
-        <translation type="vanished">Vertragstypen</translation>
-    </message>
-    <message>
-        <source>Add type</source>
-        <translation type="vanished">Typ hinzufügen</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n day(s)</source>
-        <translation type="vanished">
-            <numerusform>%n Tag</numerusform>
-            <numerusform>%n Tage</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>no term</source>
-        <translation type="vanished">ohne Laufzeit</translation>
-    </message>
-    <message>
-        <source>renewed automatically</source>
-        <translation type="vanished">automatisch verlängert</translation>
-    </message>
-    <message>
-        <source>signed in order</source>
-        <translation type="vanished">der Reihe nach unterschrieben</translation>
-    </message>
-    <message>
-        <source>Edit role</source>
-        <translation type="vanished">Rolle bearbeiten</translation>
-    </message>
-    <message>
-        <source>Edit type</source>
-        <translation type="vanished">Typ bearbeiten</translation>
     </message>
 </context>
 <context>
@@ -21660,14 +20717,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Die Vereinbarungen der Organisation mit anderen Organisationen: die Parteien, ihre Rollen, die Berechtigungen, die sie einander geben, und die Dokumente.</translation>
     </message>
     <message>
-        <source>No contracts yet.</source>
-        <translation type="vanished">Noch keine Verträge.</translation>
-    </message>
-    <message>
-        <source>No contracts yet. Press &quot;+ New contract&quot;, add a partner as a party, agree on the terms and sign. A partner is added on the page Address book.</source>
-        <translation type="vanished">Noch keine Verträge. Klicken Sie auf „+ Neuer Vertrag“, fügen Sie einen Partner als Partei hinzu, einigen Sie sich auf die Bedingungen und unterzeichnen Sie. Einen Partner fügen Sie auf der Seite „Adressbuch“ hinzu.</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>No contracts</source>
         <translation>Keine Verträge</translation>
@@ -21723,200 +20772,18 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>läuft ab</translation>
     </message>
     <message>
-        <source>Cooperation Contracts</source>
-        <translation type="vanished">Kooperationsverträge</translation>
-    </message>
-    <message>
-        <source>Manage bilateral cooperation agreements with partner tenants.</source>
-        <translation type="vanished">Verwalten Sie bilaterale Kooperationsvereinbarungen mit Partnermandanten.</translation>
-    </message>
-    <message>
-        <source>Contract created successfully</source>
-        <translation type="vanished">Vertrag erfolgreich erstellt</translation>
-    </message>
-    <message>
-        <source>Contract status updated</source>
-        <translation type="vanished">Vertragsstatus aktualisiert</translation>
-    </message>
-    <message>
-        <source>Contract terminated</source>
-        <translation type="vanished">Vertrag beendet</translation>
-    </message>
-    <message>
-        <source>+ Create Contract</source>
-        <translation type="vanished">+ Vertrag erstellen</translation>
-    </message>
-    <message>
-        <source>Target: %1</source>
-        <translation type="vanished">Ziel: %1</translation>
-    </message>
-    <message>
-        <source>Status: %1   Scope: %2</source>
-        <translation type="vanished">Status: %1   Bereich: %2</translation>
-    </message>
-    <message>
         <location line="-13"/>
         <location line="+2"/>
         <source>Draft</source>
         <translation>Entwurf</translation>
     </message>
     <message>
-        <source>All</source>
-        <translation type="vanished">Alle</translation>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Die Verträge der Organisation mit Ihren Gruppen. Ein Vertrag, der Ihre Zustimmung verlangt, gibt Ihnen seine Berechtigungen, sobald Sie seine Bedingungen annehmen.</translation>
     </message>
     <message>
-        <source>Valid: %1 – %2</source>
-        <translation type="vanished">Gültig: %1 – %2</translation>
-    </message>
-    <message>
-        <source>now</source>
-        <translation type="vanished">jetzt</translation>
-    </message>
-    <message>
-        <source>open</source>
-        <translation type="vanished">offen</translation>
-    </message>
-    <message>
-        <source>Activate</source>
-        <translation type="vanished">Aktivieren</translation>
-    </message>
-    <message>
-        <source>Terminate</source>
-        <translation type="vanished">Beenden</translation>
-    </message>
-</context>
-<context>
-    <name>TenantCrossOrgGrantsPage</name>
-    <message>
-        <source>Grant</source>
-        <translation type="vanished">Gewähren</translation>
-    </message>
-    <message>
-        <source>Cross Organization Grants</source>
-        <translation type="vanished">Organisationsübergreifende Freigaben</translation>
-    </message>
-    <message>
-        <source>Delegate scoped access from this organization to another organization.</source>
-        <translation type="vanished">Delegieren Sie eingeschränkten Zugriff von dieser Organisation an eine andere Organisation.</translation>
-    </message>
-    <message>
-        <source>Organization</source>
-        <translation type="vanished">Organisation</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Rollen</translation>
-    </message>
-    <message>
-        <source>Direction</source>
-        <translation type="vanished">Richtung</translation>
-    </message>
-    <message>
-        <source>State</source>
-        <translation type="vanished">Zustand</translation>
-    </message>
-    <message>
-        <source>Expires</source>
-        <translation type="vanished">Läuft ab</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beschreibung</translation>
-    </message>
-    <message>
-        <source>Received</source>
-        <translation type="vanished">Empfangen</translation>
-    </message>
-    <message>
-        <source>Granted</source>
-        <translation type="vanished">Gewährt</translation>
-    </message>
-    <message>
-        <source>Inactive</source>
-        <translation type="vanished">Inaktiv</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Aktiv</translation>
-    </message>
-</context>
-<context>
-    <name>TenantDirectoryPage</name>
-    <message>
-        <source>The profile was saved</source>
-        <translation type="vanished">Das Profil wurde gespeichert</translation>
-    </message>
-    <message>
-        <source>The request was sent to the organization</source>
-        <translation type="vanished">Die Anfrage wurde an die Organisation gesendet</translation>
-    </message>
-    <message>
-        <source>Profile in the directory</source>
-        <translation type="vanished">Profil im Verzeichnis</translation>
-    </message>
-    <message>
-        <source>A listed organization is found by the others. Its members and contracts stay hidden.</source>
-        <translation type="vanished">Eine gelistete Organisation wird von anderen gefunden. Ihre Mitglieder und Verträge bleiben verborgen.</translation>
-    </message>
-    <message>
-        <source>Listed in the directory</source>
-        <translation type="vanished">Im Verzeichnis gelistet</translation>
-    </message>
-    <message>
-        <source>Accept contracts from unknown organizations</source>
-        <translation type="vanished">Verträge von unbekannten Organisationen annehmen</translation>
-    </message>
-    <message>
-        <source>An organization not in the address book may invite yours to a contract</source>
-        <translation type="vanished">Eine Organisation außerhalb des Adressbuchs darf Ihre zu einem Vertrag einladen</translation>
-    </message>
-    <message>
-        <source>About the organization</source>
-        <translation type="vanished">Über die Organisation</translation>
-    </message>
-    <message>
-        <source>Industry</source>
-        <translation type="vanished">Branche</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">Land</translation>
-    </message>
-    <message>
-        <source>Website</source>
-        <translation type="vanished">Website</translation>
-    </message>
-    <message>
-        <source>Roles the organization offers</source>
-        <translation type="vanished">Rollen, die die Organisation anbietet</translation>
-    </message>
-    <message>
-        <source>Save profile</source>
-        <translation type="vanished">Profil speichern</translation>
-    </message>
-    <message>
-        <source>Find an organization</source>
-        <translation type="vanished">Organisation suchen</translation>
-    </message>
-    <message>
-        <source>Name or description</source>
-        <translation type="vanished">Name oder Beschreibung</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation type="vanished">Suchen</translation>
-    </message>
-    <message>
-        <source>No organizations found.</source>
-        <translation type="vanished">Keine Organisationen gefunden.</translation>
-    </message>
-    <message>
-        <source>offers: %1</source>
-        <translation type="vanished">bietet: %1</translation>
-    </message>
-    <message>
-        <source>Add to address book</source>
-        <translation type="vanished">Zum Adressbuch hinzufügen</translation>
+        <source>No contract binds your groups</source>
+        <translation>Kein Vertrag bindet Ihre Gruppen</translation>
     </message>
 </context>
 <context>
@@ -22161,14 +21028,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Widerrufen</translation>
     </message>
     <message>
-        <source>Groups (%1)...</source>
-        <translation type="vanished">Gruppen (%1)...</translation>
-    </message>
-    <message>
-        <source>Groups...</source>
-        <translation type="vanished">Gruppen...</translation>
-    </message>
-    <message>
         <location line="-305"/>
         <location line="+228"/>
         <source>Decline</source>
@@ -22181,21 +21040,9 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Annehmen</translation>
     </message>
     <message>
-        <source>Received</source>
-        <translation type="vanished">Empfangen</translation>
-    </message>
-    <message>
-        <source>Documents shared with this organization are visible to its members within their own permissions. Restrict a received document to some groups to hide it from the others.</source>
-        <translation type="vanished">Für diese Organisation freigegebene Dokumente sind für ihre Mitglieder im Rahmen ihrer eigenen Berechtigungen sichtbar. Beschränken Sie ein empfangenes Dokument auf bestimmte Gruppen, um es vor den anderen auszublenden.</translation>
-    </message>
-    <message>
         <location line="-41"/>
         <source>No documents are shared with this organization</source>
         <translation>Für diese Organisation sind keine Dokumente freigegeben</translation>
-    </message>
-    <message>
-        <source>Shared by us</source>
-        <translation type="vanished">Von uns freigegeben</translation>
     </message>
     <message>
         <location line="+95"/>
@@ -22432,10 +21279,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Die Entscheidung konnte nicht gespeichert werden</translation>
     </message>
     <message>
-        <source>Groups seeing the document</source>
-        <translation type="vanished">Gruppen, die das Dokument sehen</translation>
-    </message>
-    <message>
         <location line="-344"/>
         <location line="+146"/>
         <source>Save</source>
@@ -22448,10 +21291,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <source>Without groups every member of the organization sees the document.</source>
-        <translation type="vanished">Ohne Gruppen sieht jedes Mitglied der Organisation das Dokument.</translation>
-    </message>
-    <message>
         <location line="-57"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
@@ -22460,6 +21299,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+1"/>
         <source>Add Group</source>
         <translation>Gruppe hinzufügen</translation>
+    </message>
+    <message>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Dokumente, die Sie mit Organisationen im Rahmen Ihrer Verträge mit ihnen teilen.</translation>
+    </message>
+    <message>
+        <source>You share no documents</source>
+        <translation>Sie teilen keine Dokumente</translation>
     </message>
 </context>
 <context>
@@ -22477,10 +21324,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Verfügbare Berechtigungen</translation>
     </message>
     <message>
-        <source>Members</source>
-        <translation type="vanished">Mitglieder</translation>
-    </message>
-    <message>
         <location line="+8"/>
         <source>Roles</source>
         <translation>Rollen</translation>
@@ -22489,30 +21332,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+2"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
-    </message>
-    <message>
-        <source>Grants</source>
-        <translation type="vanished">Freigaben</translation>
-    </message>
-    <message>
-        <source>Relationships</source>
-        <translation type="vanished">Beziehungen</translation>
-    </message>
-    <message>
-        <source>Connection Code</source>
-        <translation type="vanished">Verbindungscode</translation>
-    </message>
-    <message>
-        <source>Connect Organization</source>
-        <translation type="vanished">Organisation verbinden</translation>
-    </message>
-    <message>
-        <source>My Relationships</source>
-        <translation type="vanished">Meine Beziehungen</translation>
-    </message>
-    <message>
-        <source>Proposals</source>
-        <translation type="vanished">Vorschläge</translation>
     </message>
     <message>
         <location line="-13"/>
@@ -22528,10 +21347,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+2"/>
         <source>Members and invitations</source>
         <translation>Mitglieder und Einladungen</translation>
-    </message>
-    <message>
-        <source>External links</source>
-        <translation type="vanished">Externe Verbindungen</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -22563,18 +21378,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+2"/>
         <source>Contracts</source>
         <translation>Verträge</translation>
-    </message>
-    <message>
-        <source>Roles and types of contracts</source>
-        <translation type="vanished">Rollen und Vertragstypen</translation>
-    </message>
-    <message>
-        <source>Directory</source>
-        <translation type="obsolete">Verzeichnis</translation>
-    </message>
-    <message>
-        <source>Shared Documents</source>
-        <translation type="vanished">Freigegebene Dokumente</translation>
     </message>
     <message>
         <location line="-146"/>
@@ -22635,6 +21438,10 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="-205"/>
         <source>Received permissions</source>
         <translation>Erhaltene Berechtigungen</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Meine Verträge</translation>
     </message>
 </context>
 <context>
@@ -23008,10 +21815,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Aktionen</translation>
     </message>
     <message>
-        <source>Manage Organization Permissions...</source>
-        <translation type="vanished">Organisationsberechtigungen verwalten...</translation>
-    </message>
-    <message>
         <location line="+35"/>
         <location line="+88"/>
         <source>Exclude from Organization</source>
@@ -23084,49 +21887,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
-    <name>TenantMyConnectionsPage</name>
-    <message>
-        <source>Relationship</source>
-        <translation type="vanished">Beziehung</translation>
-    </message>
-    <message>
-        <source>Relationships</source>
-        <translation type="vanished">Beziehungen</translation>
-    </message>
-    <message>
-        <source>My Relationships</source>
-        <translation type="vanished">Meine Beziehungen</translation>
-    </message>
-    <message>
-        <source>Business relationships with other organizations. Creating or modifying a relationship requires approval from both parties.</source>
-        <translation type="vanished">Geschäftsbeziehungen mit anderen Organisationen. Das Erstellen oder Ändern einer Beziehung erfordert die Zustimmung beider Seiten.</translation>
-    </message>
-    <message>
-        <source>Partner</source>
-        <translation type="vanished">Partner</translation>
-    </message>
-    <message>
-        <source>Partner role</source>
-        <translation type="vanished">Rolle des Partners</translation>
-    </message>
-    <message>
-        <source>Our role</source>
-        <translation type="vanished">Unsere Rolle</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation type="vanished">Status</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beschreibung</translation>
-    </message>
-    <message>
-        <source>The proposal was sent to the partner organization</source>
-        <translation type="vanished">Der Vorschlag wurde an die Partnerorganisation gesendet</translation>
-    </message>
-</context>
-<context>
     <name>TenantPartnersPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+96"/>
@@ -23173,10 +21933,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+14"/>
         <source>In the address book</source>
         <translation>Im Adressbuch</translation>
-    </message>
-    <message>
-        <source>Partners</source>
-        <translation type="vanished">Partner</translation>
     </message>
     <message>
         <location line="+116"/>
@@ -23406,6 +22162,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TenantPermissionsPage</name>
     <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Verwerfen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
         <translation>Weitere Berechtigungen</translation>
@@ -23516,81 +22287,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+9"/>
         <source>Change</source>
         <translation>Ändern</translation>
-    </message>
-</context>
-<context>
-    <name>TenantRelationshipProposalsPage</name>
-    <message>
-        <source>Change of the relationship</source>
-        <translation type="vanished">Änderung der Beziehung</translation>
-    </message>
-    <message>
-        <source>End of the relationship</source>
-        <translation type="vanished">Beendigung der Beziehung</translation>
-    </message>
-    <message>
-        <source>New relationship</source>
-        <translation type="vanished">Neue Beziehung</translation>
-    </message>
-    <message>
-        <source>Relationship proposal approved</source>
-        <translation type="vanished">Beziehungsvorschlag genehmigt</translation>
-    </message>
-    <message>
-        <source>Relationship proposal rejected</source>
-        <translation type="vanished">Beziehungsvorschlag abgelehnt</translation>
-    </message>
-    <message>
-        <source>Relationship proposal withdrawn</source>
-        <translation type="vanished">Beziehungsvorschlag zurückgezogen</translation>
-    </message>
-    <message>
-        <source>Incoming Proposals</source>
-        <translation type="vanished">Eingehende Vorschläge</translation>
-    </message>
-    <message>
-        <source>A relationship comes into force or changes only when both organizations agree.</source>
-        <translation type="vanished">Eine Beziehung tritt nur in Kraft oder ändert sich, wenn beide Organisationen zustimmen.</translation>
-    </message>
-    <message>
-        <source>No proposals are waiting for your answer.</source>
-        <translation type="vanished">Keine Vorschläge warten auf Ihre Antwort.</translation>
-    </message>
-    <message>
-        <source>Sent Proposals</source>
-        <translation type="vanished">Gesendete Vorschläge</translation>
-    </message>
-    <message>
-        <source>No proposals are waiting for the partner&apos;s answer.</source>
-        <translation type="vanished">Keine Vorschläge warten auf die Antwort des Partners.</translation>
-    </message>
-    <message>
-        <source>Partner</source>
-        <translation type="vanished">Partner</translation>
-    </message>
-    <message>
-        <source>Proposal</source>
-        <translation type="vanished">Vorschlag</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Rollen</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beschreibung</translation>
-    </message>
-    <message>
-        <source>Approve</source>
-        <translation type="vanished">Genehmigen</translation>
-    </message>
-    <message>
-        <source>Reject</source>
-        <translation type="vanished">Ablehnen</translation>
-    </message>
-    <message>
-        <source>Withdraw</source>
-        <translation type="vanished">Zurückziehen</translation>
     </message>
 </context>
 <context>
@@ -24673,10 +23369,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Time:</source>
         <translation>Uhrzeit:</translation>
     </message>
-    <message>
-        <source>Wrong time format!</source>
-        <translation type="vanished">Falsches Uhrzeitformat!</translation>
-    </message>
 </context>
 <context>
     <name>TimeIntervalPicker</name>
@@ -25011,14 +23703,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+1"/>
         <source>This folder is empty</source>
         <translation>Dieser Ordner ist leer</translation>
-    </message>
-    <message>
-        <source>This folder has no subfolders</source>
-        <translation type="vanished">Dieser Ordner enthält keine Unterordner</translation>
-    </message>
-    <message>
-        <source>This location is outside the start folder</source>
-        <translation type="vanished">Dieser Ort liegt außerhalb des Startordners</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -25546,10 +24230,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>UserPanel</name>
     <message>
-        <source>(delegated)</source>
-        <translation type="vanished">(delegiert)</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+164"/>
         <source>Delegated</source>
         <translation>Delegiert</translation>
@@ -25613,17 +24293,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Ablehnen</translation>
     </message>
     <message>
-        <source>Organization</source>
-        <translation type="vanished">Organisation</translation>
-    </message>
-    <message>
-        <source>No organization</source>
-        <translation type="vanished">Keine Organisation</translation>
-    </message>
-    <message>
         <location line="-167"/>
         <source>Logout</source>
         <translation>Ausloggen</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Organisation suchen</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Keine Organisationen gefunden</translation>
     </message>
 </context>
 <context>
@@ -26230,10 +24910,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Benutzername kann nicht leer sein!</translation>
     </message>
     <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Benutzername existiert bereits</translation>
-    </message>
-    <message>
         <location line="+128"/>
         <source>Users</source>
         <translation>Benutzer</translation>
@@ -26258,10 +24934,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+46"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Benutzername darf nicht leer sein!</translation>
-    </message>
-    <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Benutzername ist bereits vorhanden</translation>
     </message>
 </context>
 <context>
@@ -26431,6 +25103,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Password doesn&apos;t match</source>
         <translation>Passwörter stimmen nicht überein</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -26458,6 +25145,26 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+62"/>
         <source>Password doesn&apos;t match</source>
         <translation>Passwörter stimmen nicht überein</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
     </message>
 </context>
 <context>
@@ -27558,17 +26265,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
-    <name>imtlicgql::CProductCollectionControllerComp</name>
-    <message>
-        <source>Product Name cannot be empty</source>
-        <translation type="vanished">Produktname darf nicht leer sein</translation>
-    </message>
-    <message>
-        <source>Product Name is empty</source>
-        <translation type="vanished">Produktname ist leer</translation>
-    </message>
-</context>
-<context>
     <name>imtlicgui::CFeatureCollectionViewDelegateComp</name>
     <message>
         <location filename="../../../Include/imtlicgui/CFeatureCollectionViewDelegateComp.cpp" line="+48"/>
@@ -28000,6 +26696,114 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+300"/>
         <source>Internal error</source>
         <translation>Interner Fehler</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Organisation auswählen</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Ihre eigenen Dokumente</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Delegiert</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Ersteller</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Mitglied</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Die Organisation, die Sie für die Anmeldung gewählt haben, steht Ihnen nicht mehr zur Verfügung. Bitte wählen Sie erneut.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Organisation suchen</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Keine Organisation entspricht der Suche</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Auswahl auf diesem Gerät merken</translation>
+    </message>
+</context>
+<context>
+    <name>UserPanel</name>
+    <message>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Organisation bei der Anmeldung abfragen</translation>
+    </message>
+    <message>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Sie wählen die Organisation bei der nächsten Anmeldung</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Pflichtfelder sind nicht ausgefüllt: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 hat den Vertrag abgelehnt. Beim Entfernen aus der Liste wird die Antwort vergessen: erneut hinzugefügt, antwortet der Benutzer neu.</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <source>Organizations</source>
+        <translation>Organisationen</translation>
+    </message>
+    <message>
+        <source>My proposals</source>
+        <translation>Meine Vorschläge</translation>
+    </message>
+    <message>
+        <source>Shared documents</source>
+        <translation>Geteilte Dokumente</translation>
     </message>
 </context>
 </TS>

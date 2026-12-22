@@ -43,6 +43,7 @@ private Q_SLOTS:
 
 	// Features a product takes through requirements
 	void testProductTakesRequiredGroup();
+	void testMergedRootKeepsOwnSubFeatures();
 
 	// Requirements in the context of a request
 	void testImpliedPermissionsAreLimitedByTenant();

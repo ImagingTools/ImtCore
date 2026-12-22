@@ -36,6 +36,8 @@ DecoratorBase {
 	property real maxContentWidth: helperText.width + 2*Style.marginM;
 
 	property string tooltipText: baseElement && baseElement.tooltipText !== "" ? baseElement.tooltipText : (textIsCropped ? textObj.text : "");
+	// The state of the button is read here only: reading baseElement.enabled in the color bindings while a button with
+	// its own decorator is still being built re-enters them (a binding loop)
 	property bool enabled: baseElement ? baseElement.enabled : false;
 	property bool isMenuButton: (!baseElement || baseElement.isMenuButton == undefined) ? false : baseElement.isMenuButton;
 
@@ -127,13 +129,13 @@ DecoratorBase {
 		anchors.fill: parent
 		radius: Style.buttonRadius
 		color: !commonButtonDecorator.baseElement ? "transparent" :
-													!commonButtonDecorator.baseElement.enabled ?
+													!commonButtonDecorator.enabled ?
 														Style.buttonInactiveColor : commonButtonDecorator.baseElement.down || commonButtonDecorator.baseElement.checked ?
 															commonButtonDecorator.variantPressedColor : commonButtonDecorator.baseElement.hovered ?
 																commonButtonDecorator.variantHoverColor : commonButtonDecorator.variantColor
 		border.width: Style.buttonBorderWidth
 		border.color: !commonButtonDecorator.baseElement ? "transparent" :
-														   !commonButtonDecorator.baseElement.enabled ? Style.buttonBorderInactiveColor :
+														   !commonButtonDecorator.enabled ? Style.buttonBorderInactiveColor :
 																									 commonButtonDecorator.variantBorderColor
 	}
 
@@ -145,7 +147,7 @@ DecoratorBase {
 		color: "transparent"
 		border.width: Style.focusRingWidth
 		border.color: Style.focusRingColor
-		visible: commonButtonDecorator.baseElement ? commonButtonDecorator.baseElement.enabled && commonButtonDecorator.baseElement.activeFocus : false
+		visible: commonButtonDecorator.baseElement ? commonButtonDecorator.enabled && commonButtonDecorator.baseElement.activeFocus : false
 	}
 
 	// Primer focusOutlineOnEmphasis: a light band between the ring and a colored fill
@@ -225,7 +227,7 @@ DecoratorBase {
 
 				width: parent.width;
 
-				color: !commonButtonDecorator.baseElement ? "transparent" : (commonButtonDecorator.baseElement.font && commonButtonDecorator.baseElement.font.color !== "") ? commonButtonDecorator.baseElement.font.color : commonButtonDecorator.baseElement.enabled ? commonButtonDecorator.variantTextColor : Style.buttonInactiveTextColor
+				color: !commonButtonDecorator.baseElement ? "transparent" : (commonButtonDecorator.baseElement.font && commonButtonDecorator.baseElement.font.color !== "") ? commonButtonDecorator.baseElement.font.color : commonButtonDecorator.enabled ? commonButtonDecorator.variantTextColor : Style.buttonInactiveTextColor
 
 				font.pixelSize: commonButtonDecorator.fontSize;
 				font.family: commonButtonDecorator.fontFamily;
@@ -239,8 +241,8 @@ DecoratorBase {
 			Text {
 				id: helperText;
 
-				font.pixelSize: commonButtonDecorator.fontSize;
-				font.family: commonButtonDecorator.fontFamily;
+				// Include decorator overrides (weight, spacing, etc.) in the text measurement.
+				font: textObj.font;
 
 				text: textObj.text;
 				textFormat: Text.PlainText;

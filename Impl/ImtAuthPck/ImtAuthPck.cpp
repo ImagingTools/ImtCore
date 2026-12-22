@@ -131,9 +131,19 @@ I_EXPORT_COMPONENT(
 			"Account Lockout Controller");
 
 I_EXPORT_COMPONENT(
+			PendingConfirmationStore,
+			"Store of the data that waits for a confirmation code, shared by all the request handlers of a server",
+			"Pending Confirmation Store");
+
+I_EXPORT_COMPONENT(
 			SecurityAuditLog,
 			"Security audit trail written as JSON lines to its own rotated file, optionally to syslog",
 			"Security Audit Log Trail Rotation Syslog CRA");
+
+I_EXPORT_COMPONENT(
+			SetupToken,
+			"One-time token in an owner-only file, required to create the first superuser",
+			"Setup Token Superuser Administrator First Start Claim");
 
 I_EXPORT_COMPONENT(
 			SettingsAudit,
@@ -271,6 +281,31 @@ I_EXPORT_COMPONENT(
 			"Generic OIDC Provider");
 
 I_EXPORT_COMPONENT(
+			MicrosoftOidcProvider,
+			"Sign in with Microsoft Entra ID (work and school accounts, one or several tenants)",
+			"Microsoft Entra ID Azure AD OIDC Provider");
+
+I_EXPORT_COMPONENT(
+			MicrosoftGraphDirectory,
+			"Microsoft Graph as directory of the Entra ID accounts: groups beyond the token limit, disabled and deleted accounts",
+			"Microsoft Graph Entra ID Directory Groups Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			ExternalAccountSync,
+			"Compares the linked external accounts with the directories at an interval, disables users of disabled accounts",
+			"External Account Synchronization Deprovisioning");
+
+I_EXPORT_COMPONENT(
+			JsonOidcProviderList,
+			"OpenID Connect providers configured at run time as a JSON array (one per customer organization)",
+			"OIDC Provider List JSON Enterprise SSO");
+
+I_EXPORT_COMPONENT(
+			ExternalLoginRecord,
+			"Pending external sign-in or external session shared by the instances of a server",
+			"External Login Record OIDC Cluster");
+
+I_EXPORT_COMPONENT(
 			TenantInfo,
 			"Tenant entity storing organization data (name, description, status, relationships)",
 			"Tenant Info");
@@ -333,6 +368,11 @@ I_EXPORT_COMPONENT(
 			"Contract Party Private Info");
 
 I_EXPORT_COMPONENT(
+			ContractMemberAcceptance,
+			"Answer of a user of a group to an internal contract",
+			"Contract Member Acceptance");
+
+I_EXPORT_COMPONENT(
 			ContractEventInfo,
 			"Entry of the journal of a contract",
 			"Contract Event Info");
@@ -376,6 +416,11 @@ I_EXPORT_COMPONENT(
 			PartyRoleTemplateSync,
 			"Keeps the permissions given by the templates of the roles of the parties in step with the roles of the organizations they give",
 			"Party Role Template Sync");
+
+I_EXPORT_COMPONENT(
+			ContractMemberSync,
+			"Offers the terms of the internal contracts in force to the users who became bound by them later",
+			"Contract Member Sync Group Users");
 
 I_EXPORT_COMPONENT(
 			ContractTypeInfo,

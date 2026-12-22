@@ -73,7 +73,18 @@ ViewBase {
 
 	function updateGui() {
 		// A change of the organization from elsewhere does not overwrite the changes of the form
-		if (!generalPage.hasUnsavedChanges) {
+		if (generalPage.__isNewTenant) {
+			// The form of a new organization is written to the model while the user types on: a field the user
+			// changed since the model was last shown keeps the text, the answer to an earlier field arrives later
+			if (nameInput.text === generalPage.__shownName)
+				nameInput.text = generalPage.model.m_name || ""
+			if (descriptionInput.text === generalPage.__shownDescription)
+				descriptionInput.text = generalPage.model.m_description || ""
+			if (isActiveSwitch.checked === generalPage.__shownIsActive)
+				isActiveSwitch.checked = generalPage.model.m_isActive === true
+			generalPage.__takeShownFromModel()
+		}
+		else if (!generalPage.hasUnsavedChanges) {
 			nameInput.text = generalPage.model.m_name || ""
 			descriptionInput.text = generalPage.model.m_description || ""
 			isActiveSwitch.checked = generalPage.model.m_isActive === true
@@ -91,6 +102,9 @@ ViewBase {
 		generalPage.model.m_description = descriptionInput.text
 		generalPage.model.m_isActive = isActiveSwitch.checked
 	}
+
+	// The field the user edited last: the focus comes back to it when the row of the save goes
+	property Item __lastEditedField: null
 
 	function save() {
 		if (!isActiveSwitch.checked && generalPage.__shownIsActive) {
@@ -160,6 +174,7 @@ ViewBase {
 
 				TextInputElementView {
 					id: nameInput
+					objectName: "NameInput"
 
 					name: qsTr("Name")
 					isRequired: true
@@ -167,6 +182,7 @@ ViewBase {
 					readOnly: !generalPage.__canEditName || generalPage.__commandInProgress
 
 					onEditingFinished: {
+						generalPage.__lastEditedField = nameInput
 						if (generalPage.__isNewTenant && generalPage.model && generalPage.model.m_name !== nameInput.text)
 							generalPage.doUpdateModel()
 					}
@@ -174,12 +190,14 @@ ViewBase {
 
 				TextInputElementView {
 					id: descriptionInput
+					objectName: "DescriptionInput"
 
 					name: qsTr("Description")
 					placeHolderText: qsTr("Enter the description")
 					readOnly: !generalPage.__canEditDescription || generalPage.__commandInProgress
 
 					onEditingFinished: {
+						generalPage.__lastEditedField = descriptionInput
 						if (generalPage.__isNewTenant && generalPage.model && generalPage.model.m_description !== descriptionInput.text)
 							generalPage.doUpdateModel()
 					}
@@ -245,6 +263,14 @@ ViewBase {
 				anchors.right: parent.right
 				spacing: Style.spacingM
 				visible: generalPage.hasUnsavedChanges || generalPage.__commandInProgress
+
+				// Saved or discarded: the buttons go with the focus they had, the next one of the dialog must not get it
+				onVisibleChanged: {
+					if (!saveRow.visible && generalPage.visible && generalPage.__lastEditedField) {
+						generalPage.__lastEditedField.forceActiveFocus()
+						generalPage.__lastEditedField = null
+					}
+				}
 
 				Text {
 					anchors.verticalCenter: parent.verticalCenter

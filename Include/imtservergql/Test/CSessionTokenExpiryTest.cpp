@@ -13,6 +13,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
+#include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QUuid>
 #include <imod/TModelWrap.h>
 #include <icomp/TSimComponentWrap.h>
@@ -695,6 +696,23 @@ void CSessionTokenExpiryTest::ExpiredTokenIsRefusedAsUnauthorized()
 }
 
 
+void CSessionTokenExpiryTest::IssuedAccessTokenUsesHs256()
+{
+	CExpiryFixture fixture;
+	UserSession session;
+	QVERIFY(fixture.Login(session));
+
+	const QByteArrayList parts = session.accessToken.split('.');
+	QCOMPARE(parts.size(), 3);
+	const QJsonObject header = QJsonDocument::fromJson(QByteArray::fromBase64(parts[0], QByteArray::Base64UrlEncoding)).object();
+	QCOMPARE(header.value(QStringLiteral("alg")).toString(), QStringLiteral("HS256"));
+	const QByteArray expectedSignature = QMessageAuthenticationCode::hash(parts[0] + '.' + parts[1],
+				fixture.secret->GetName().toUtf8(), QCryptographicHash::Sha256);
+	QCOMPARE(parts[2], expectedSignature.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+	QCOMPARE(fixture.Request(session.accessToken), Creator::CCS_OK);
+}
+
+
 void CSessionTokenExpiryTest::RefreshKeepsTheSession()
 {
 	CExpiryFixture fixture;
@@ -735,13 +753,14 @@ void CSessionTokenExpiryTest::RotatedRefreshTokenIsRefused()
 	UserSession refreshed;
 	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
 
-	// The answer was lost, or another client refreshed at the same time: the replaced token gives the current session again
+	// A consumed token does not issue credentials, even when its successor is still current.
 	UserSession replayed;
-	QVERIFY(fixture.Refresh(session.refreshToken, replayed));
-	QCOMPARE(replayed.refreshToken, refreshed.refreshToken);
-	QCOMPARE(fixture.Request(replayed.accessToken), Creator::CCS_OK);
+	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
+	QVERIFY(replayed.refreshToken.isEmpty());
+	QVERIFY(replayed.accessToken.isEmpty());
+	QCOMPARE(fixture.Request(refreshed.accessToken), Creator::CCS_OK);
 
-	// Nothing was rotated by it: the successor works once its holder uses it, then the replaced token no more
+	// Refusing a duplicate does not rotate or revoke the successor.
 	UserSession next;
 	QVERIFY(fixture.Refresh(refreshed.refreshToken, next));
 	QVERIFY(next.refreshToken != refreshed.refreshToken);
@@ -878,8 +897,9 @@ void CSessionTokenExpiryTest::ConcurrentRefreshRotatesOnce()
 		thread.join();
 	}
 
-	// Rotated once: every request gets the same new refresh token, none is refused
-	QCOMPARE(successes.load(), threadCount);
+	// Only the winning request can receive credentials from a single-use token.
+	QCOMPARE(successes.load(), 1);
+	QCOMPARE(accessTokens.size(), 1);
 	QCOMPARE(refreshTokens.size(), 1);
 	QVERIFY(!refreshTokens.contains(session.refreshToken));
 	QCOMPARE(fixture.store->Count(), 1);

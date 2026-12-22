@@ -31,6 +31,8 @@ private slots:
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();
 	void testAdmin_ChangesAnotherPasswordWithoutOldPassword();
+	void testForwardedResetRequiresDelegation();
+	void testSignedInUserChangesOnlyOwnPassword();
 
 	// Recovery by the e-mailed code
 	void testRecoveryWithoutSentCode_IsRefused();
@@ -59,6 +61,8 @@ private slots:
 
 	// Limits of the codes of an account
 	void testVerification_CodesPerWindowAreLimited();
+	void testVerification_ForwardingControllersShareTheLimits();
+	void testVerification_ForwardingControllersShareTheWrongCodes();
 	void testRecovery_WrongCodesAreNotResetByANewCode();
 
 	// Sessions after a password change
@@ -69,10 +73,15 @@ private slots:
 	// Self-registration with a confirmed e-mail
 	void testRegistration_CreatesTheUserOnlyWithTheCode();
 	void testRegistration_EmailInUseAnswersLikeAFreeOne();
+	void testRegistration_AnotherWorkerConfirmsWithASharedStore();
+	void testRegistration_WorkersWithoutASharedStoreKeepTheirOwn();
 	void testRegistration_UnknownRegistrationIsRefused();
 
 	// Removal of users
 	void testRemoveUsers_RemovesTheInvitationsTheySent();
+	void testRemoveUsers_ReadsRelatedInvitationsInOneFilteredPass();
+	void testRemoveUsers_UsesPointReadsWhenIteratorsAreUnsupported();
+	void testRemoveUsers_FailedIteratorDoesNotRemoveInvitations();
 	void testRemoveUsers_FailedReadRemovesNoInvitation();
 	void testRemoveUsers_FailedInvitationRemovalIsRefused();
 	void testRemoveUsers_RefusedWhenTheirOrganizationsCannotBeRead();
@@ -80,6 +89,15 @@ private slots:
 	// Setup of the first superuser
 	void testSetup_MissingSuperuserIsReportedOnce();
 	void testSetup_RefusedSuperuserCreationIsReported();
+	void testSetup_SetupTokenIsRequired();
+	void testSetup_WithoutSetupTokenStaysOpen();
+	void testSetup_CancelStatusDuringCreation();
+	void testSetup_ReconnectDuringCreation();
+	void testSetup_IssueFailureAndRetry();
+	void testSetup_TransportFailureAndRetry();
+	void testSetup_RemoteClientAsksForSetupToken();
+	void testSetup_RemoteClientOnServerMachineReadsSetupToken();
+	void testSetup_RemoteClientWithoutSetupToken();
 };
 
 

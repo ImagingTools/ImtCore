@@ -55,6 +55,7 @@ Item {
 		renewalPeriodInput.value = draft.renewalPeriodDays > 0 ? draft.renewalPeriodDays : 365
 		renewalNoticeInput.value = draft.renewalNoticeDays || 0
 		terminationNoticeInput.value = draft.terminationNoticeDays || 0
+		acceptanceSwitch.checked = draft.personalAcceptanceRequired === true
 		periodPage.__filling = false
 		periodPage.__datesRevision++
 	}
@@ -77,6 +78,7 @@ Item {
 		draft.renewalPeriodDays = draft.autoRenew ? renewalPeriodInput.value : 0
 		draft.renewalNoticeDays = draft.autoRenew ? renewalNoticeInput.value : 0
 		draft.terminationNoticeDays = terminationNoticeInput.value
+		draft.personalAcceptanceRequired = acceptanceSwitch.checked
 	}
 
 	// A chosen date way starts with a date: today for the start, a year later for the end
@@ -286,6 +288,22 @@ Item {
 					description: qsTr("A party leaves this long after its notice; 0: at once")
 					units: qsTr("days")
 					to: 3650
+					readOnly: !periodPage.__isEditable
+				}
+			}
+
+			// The users of the groups of an internal contract
+			GroupElementView {
+				width: parent.width
+				visible: periodPage.editor ? periodPage.editor.isInternal : false
+
+				SwitchElementView {
+					id: acceptanceSwitch
+					onCheckedChanged: {
+						periodPage.__changed()
+					}
+					name: qsTr("Each user accepts the terms")
+					description: qsTr("A user of the groups gets the permissions of the contract once the user has accepted its terms")
 					readOnly: !periodPage.__isEditable
 				}
 			}

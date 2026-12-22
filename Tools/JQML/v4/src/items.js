@@ -2617,7 +2617,6 @@ function wrapKind(mode) {
 class FontGroup {
 	constructor(owner) {
 		this.$owner = owner;
-		this.$pixelSet = false; // pixelSize was written: as in Qt, a pointSize written after it is ignored (see defineFontField)
 	}
 }
 FontGroup.prototype.$group = 'font';
@@ -2632,15 +2631,49 @@ function defineFontField(name, field, coerce) {
 		},
 		function (value) {
 			const v = coerce(value);
-			if (field === '$pixelSize') this.$pixelSet = true;
+			// pixelSize was written: as in Qt, a pointSize written after it is ignored. Kept on the item: the group is replaced
+			if (field === '$pixelSize') this.$owner.$pixelSet = true;
 			if (!same(this.$owner[field], v)) {
 				this.$owner[field] = v;
 				if (this.$owner.$fontChanged !== undefined) this.$owner.$fontChanged();
 				else this.$owner.$lay = null;
 				this.$owner.$update();
+				// a new object for `font`: a binding to it (`font: other.font`) sees another value and copies again
+				this.$owner.$font = new FontGroup(this.$owner);
+				noteWrite(this.$owner, 'font');
 			}
 		},
 	);
+}
+
+// The fields of `font` that can have a binding of their own
+export const FONT_FIELDS = ['family', 'pixelSize', 'pointSize', 'bold', 'italic', 'underline', 'strikeout'];
+
+function readFont(item) {
+	noteRead(item, 'font', true);
+	return item.$font !== null ? item.$font : (item.$font = new FontGroup(item));
+}
+
+// `font: other.font` (or an object of font fields) copies the values: the item keeps a font of its own.
+function writeFont(item, value) {
+	if (value instanceof BindingValue) {
+		hooks.installBinding(item, ['font'], value.fn);
+		return;
+	}
+	scriptWrite(item, 'font');
+	for (const name of FONT_FIELDS) scriptWrite(item, `font.${name}`);
+	if (value === null || typeof value !== 'object') return;
+	const font = item.font;
+	for (const name of ['family', 'pixelSize', 'bold', 'italic', 'underline', 'strikeout']) {
+		if (value[name] !== undefined) font[name] = value[name];
+	}
+	if (value.pixelSize === undefined && value.pointSize !== undefined) {
+		// a whole new font: a pixelSize written before does not outrank its pointSize
+		item.$pixelSet = false;
+		font.pointSize = value.pointSize;
+	}
+	// a copy of a font is sized as its source is: by pixelSize, or still open to a pointSize
+	if (value instanceof FontGroup) item.$pixelSet = value.$owner.$pixelSet === true;
 }
 
 defineFontField('pixelSize', '$pixelSize', toFloat);
@@ -2653,9 +2686,9 @@ defineGroupProp(
 		return (this.$owner.$pixelSize * 3) / 4;
 	},
 	function (value) {
-		if (this.$pixelSet) return;
+		if (this.$owner.$pixelSet) return;
 		this.pixelSize = (toFloat(value) * 4) / 3;
-		this.$pixelSet = false;
+		this.$owner.$pixelSet = false;
 	},
 );
 defineFontField('family', '$family', toStr);
@@ -2788,7 +2821,11 @@ export class Text extends Item {
 	}
 
 	get font() {
-		return this.$font !== null ? this.$font : (this.$font = new FontGroup(this));
+		return readFont(this);
+	}
+
+	set font(value) {
+		writeFont(this, value);
 	}
 
 	$padding(field) {
@@ -6886,7 +6923,11 @@ class TextEditor extends Item {
 	}
 
 	get font() {
-		return this.$font !== null ? this.$font : (this.$font = new FontGroup(this));
+		return readFont(this);
+	}
+
+	set font(value) {
+		writeFont(this, value);
 	}
 
 	$fontChanged() {

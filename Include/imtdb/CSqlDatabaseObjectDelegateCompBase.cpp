@@ -320,6 +320,14 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::GetTableScheme() const
 }
 
 
+bool CSqlDatabaseObjectDelegateCompBase::GetRevisionState(const QByteArray& /*objectId*/, imtbase::IUpdateRevisionBase::RevisionState& state) const
+{
+	state = imtbase::IUpdateRevisionBase::RevisionState();
+
+	return true;
+}
+
+
 QByteArray CSqlDatabaseObjectDelegateCompBase::CreateRestoreObjectsQuery(
 			const imtbase::IObjectCollection& /*collection*/,
 			const imtbase::ICollectionInfo::Ids& /*objectIds*/,
@@ -347,16 +355,11 @@ QByteArray CSqlDatabaseObjectDelegateCompBase::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList escapedIds;
-	for (const QByteArray& objectId : objectIds){
-		escapedIds << '\'' + imtdb::EscapeSql(objectId) + '\'';
-	}
-
 	const QString retVal = QStringLiteral(R"(DELETE FROM %1 WHERE "%2" IN (%3);)")
 				.arg(
 							CreateTagTableReference(*m_tableNameAttrPtr),
 							*m_objectIdColumnAttrPtr,
-							escapedIds.join(QStringLiteral(", ")));
+							imtdb::SqlValueList(objectIds));
 
 	return retVal.toUtf8();
 }
@@ -436,6 +439,9 @@ bool CSqlDatabaseObjectDelegateCompBase::SetCollectionItemMetaInfoFromRecord(con
 		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, insertionTime);
 		metaInfo.SetMetaInfo(imtbase::IObjectCollection::MIT_INSERTION_TIME, insertionTime);
 	}
+	else if (record.contains(QStringLiteral("CreatedAt"))){
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value(QStringLiteral("CreatedAt")).toDateTime());
+	}
 
 	if (record.contains(QStringLiteral("LastModified"))){
 		QDateTime lastModificationTime = record.value(QStringLiteral("LastModified")).toDateTime();
@@ -469,7 +475,7 @@ bool CSqlDatabaseObjectDelegateCompBase::SetCollectionItemMetaInfoFromRecord(con
 
 idoc::MetaInfoPtr CSqlDatabaseObjectDelegateCompBase::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
 {
-	return idoc::MetaInfoPtr();
+	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
 }
 
 
@@ -517,9 +523,9 @@ QString CSqlDatabaseObjectDelegateCompBase::CreateDistinctSelectionQuery(const Q
 }
 
 
-bool CSqlDatabaseObjectDelegateCompBase::SetObjectMetaInfoFromRecord(const QSqlRecord& /*record*/, idoc::IDocumentMetaInfo& /*metaInfo*/) const
+bool CSqlDatabaseObjectDelegateCompBase::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
 {
-	return false;
+	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 
@@ -645,12 +651,6 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateObjectIdFilterQuery(
 		return conditionType == imtcol::IObjectIdFilter::CT_NOT_IN;
 	}
 
-	QStringList quotedIds;
-	quotedIds.reserve(objectIds.size());
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(SqlEncode(objectId));
-	}
-
 	const QString objectIdColumn = objectIdExpression.isEmpty() ?
 				QStringLiteral(R"("%1"."%2")").arg(*m_tableNameAttrPtr, *m_objectIdColumnAttrPtr) :
 				objectIdExpression;
@@ -658,7 +658,7 @@ bool CSqlDatabaseObjectDelegateCompBase::CreateObjectIdFilterQuery(
 	objectIdFilterQuery = QStringLiteral("%1 %2 (%3)").arg(
 				objectIdColumn,
 				conditionType == imtcol::IObjectIdFilter::CT_IN ? QStringLiteral("IN") : QStringLiteral("NOT IN"),
-				quotedIds.join(QStringLiteral(", "))
+				imtdb::SqlValueList(objectIds)
 	);
 
 	return true;
@@ -770,6 +770,12 @@ bool CSqlDatabaseObjectDelegateCompBase::IsSqliteDriver() const
 bool CSqlDatabaseObjectDelegateCompBase::IsDuckDbDriver() const
 {
 	return m_databaseEngineCompPtr.IsValid() && m_databaseEngineCompPtr->GetDatabaseDriverId().compare(QByteArrayLiteral("DUCKDB"), Qt::CaseInsensitive) == 0;
+}
+
+
+QString CSqlDatabaseObjectDelegateCompBase::GetSchemaPrefix() const
+{
+	return m_tableSchemaAttrPtr.IsValid() ? QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr) : QString();
 }
 
 

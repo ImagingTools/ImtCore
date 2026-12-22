@@ -26,7 +26,7 @@ public:
 private:
 	bool Execute(const QByteArray& sql, const QVariantMap& values = QVariantMap());
 	bool Update(const QByteArray& sql, const QVariantMap& values);
-	bool MigrateSqlite(bool addClientProduct, bool removeOwnerNotNull);
+	bool MigrateSqlite(bool addClientProduct, bool addTenant, bool removeOwnerNotNull);
 
 	imtdb::IDatabaseEngine& m_engine;
 	QString m_errorMessage;

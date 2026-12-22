@@ -2,6 +2,27 @@ const engine = require('../Core/engine')
 const { QtObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
 
+function setInitialProperties(obj, properties){
+    if(!obj || !properties) return
+    for(let key in properties){
+        let path = key.split('.')
+        let target = obj
+        for(let i = 0; i < path.length - 1 && target; i++) target = target[path[i]]
+        let name = path[path.length - 1]
+        let type = target && target.constructor && target.constructor.$type
+        let aliases = target && target.constructor && target.constructor.$aliases
+        let listAliases = target && target.constructor && target.constructor.$listAliases
+        let prototype = target && Object.getPrototypeOf(target)
+        let setter = false
+        while(prototype && !setter){
+            setter = !!Object.getOwnPropertyDescriptor(prototype, name)?.set
+            prototype = Object.getPrototypeOf(prototype)
+        }
+        if(target && (type ? setter || type.propByName.has(name) || aliases && aliases[name] || listAliases && listAliases[name] : name in target)) target[name] = properties[key]
+        else console.warn('Cannot assign to non-existent property "' + key + '"')
+    }
+}
+
 // ---- Component: a creation function bound to the scope it was declared in ----------
 
 class Component extends QtObject {
@@ -26,15 +47,7 @@ class Component extends QtObject {
             if(creator) (creator.$made || (creator.$made = new Set())).add(obj)
             // a delegate made for a row of a model: its required properties take the row (QQmlDelegateModel)
             if(obj && context && context.$attachRequired) context.$attachRequired(obj)
-            if(properties){
-                // QQmlComponent::setInitialProperties: a dotted name sets a sub-property ("border.width")
-                for(let key in properties){
-                    let path = key.split('.')
-                    let target = obj
-                    for(let i = 0; i < path.length - 1 && target; i++) target = target[path[i]]
-                    if(target) target[path[path.length - 1]] = properties[key]
-                }
-            }
+            setInitialProperties(obj, properties)
             engine.creatingRoot(obj)
         } finally {
             engine.endCreate(previous)
@@ -52,4 +65,4 @@ defineType(Component, {
 })
 Object.assign(Component, { Null: 0, Ready: 1, Loading: 2, Error: 3, PreferSynchronous: 0, Asynchronous: 1 })
 
-module.exports = { Component }
+module.exports = { Component, setInitialProperties }

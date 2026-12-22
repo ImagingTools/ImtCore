@@ -75,6 +75,20 @@ public:
 
 	I_DECLARE_ENUM(PartyChannel, PC_INITIATOR, PC_ADDRESS_BOOK, PC_CONNECTION_CODE, PC_DIRECTORY, PC_CO_PARTY);
 
+	/**
+		An organization, a group of the initiator in its internal contract: each user of the group accepts it personally,
+		or the list of the users the initiator addressed (at most one per contract). The users of the list are not part
+		of the document: they are stored apart (IContractAudience), the party only stands for them.
+	*/
+	enum PartyKind
+	{
+		PK_ORGANIZATION = 0,
+		PK_GROUP,
+		PK_AUDIENCE
+	};
+
+	I_DECLARE_ENUM(PartyKind, PK_ORGANIZATION, PK_GROUP, PK_AUDIENCE);
+
 	struct Signature
 	{
 		QByteArray userId;
@@ -92,8 +106,10 @@ public:
 
 	struct Party
 	{
+		/// The organization, the group of a party of the kind PK_GROUP, or GetAudiencePartyId() of the contract for PK_AUDIENCE
 		QByteArray tenantId;
 		QString tenantName;
+		PartyKind kind = PK_ORGANIZATION;
 		QByteArray roleId;
 		QString roleName;
 		PartyChannel channel = PC_ADDRESS_BOOK;
@@ -277,6 +293,19 @@ public:
 	*/
 	virtual int GetTerminationNoticeDays() const = 0;
 	virtual void SetTerminationNoticeDays(int value) = 0;
+
+	/**
+		An internal contract gives its permissions to a user of a group party after the user accepted it
+	*/
+	virtual bool IsPersonalAcceptanceRequired() const = 0;
+	virtual void SetPersonalAcceptanceRequired(bool value) = 0;
+
+	/**
+		Days after an internal contract superseding another one came into force while a user who did not accept it yet
+		keeps the permissions both give
+	*/
+	virtual int GetTransitionPeriodDays() const = 0;
+	virtual void SetTransitionPeriodDays(int value) = 0;
 
 	virtual Parties GetParties() const = 0;
 	virtual void SetParties(const Parties& value) = 0;

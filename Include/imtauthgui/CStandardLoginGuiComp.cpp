@@ -12,6 +12,11 @@
 #include <QtWidgets/QMessageBox>
 #include <QtGui/QMovie>
 
+// ImtCore includes
+#include <imtauth/imtauth.h>
+#include <imtauth/PasswordPolicyUtils.h>
+#include <imtauthgui/PasswordRequirements.h>
+
 
 namespace imtauthgui
 {
@@ -59,14 +64,19 @@ void CStandardLoginGuiComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	connect(&m_setupStatusThread, &QThread::finished, this, &CStandardLoginGuiComp::OnSetupStatusFinished, Qt::QueuedConnection);
 	connect(&m_setSuPasswordThread, &QThread::finished, this, &CStandardLoginGuiComp::OnSetSuPasswordFinished, Qt::QueuedConnection);
 }
 
 
 void CStandardLoginGuiComp::OnComponentDestroyed()
 {
+	m_setupStatusThread.Cancel();
+	m_setupStatusThread.wait();
+
 	if (m_setSuPasswordThread.isRunning()){
 		m_setSuPasswordThread.requestInterruption();
+		m_setSuPasswordThread.quit();
 		m_setSuPasswordThread.wait();
 	}
 
@@ -124,20 +134,22 @@ void CStandardLoginGuiComp::OnGuiCreated()
 {
 	BaseClass::OnGuiCreated();
 
+	connect(NoConnection, &QLabel::linkActivated, this, &CStandardLoginGuiComp::CheckSetupStatus);
+
 	if (m_loginCompPtr.IsValid()){
 		m_loginObserver.RegisterObject(m_loginCompPtr.GetPtr(), &CStandardLoginGuiComp::OnLoginUpdate);
 	}
 
+	StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
 	if (m_connectionStatusProviderCompPtr.IsValid()){
 		m_connectionObserver.RegisterObject(m_connectionStatusProviderCompPtr.GetPtr(), &CStandardLoginGuiComp::OnConnectionStatusChanged);
 	}
-
-	StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
 }
 
 
 void CStandardLoginGuiComp::OnGuiDestroyed()
 {
+	m_setupStatusThread.Cancel();
 	// fix memory leak & eventually freezing after closing the gui
 	if (LoadingLabel->movie() != nullptr) {
 		LoadingLabel->movie()->stop();
@@ -219,12 +231,13 @@ void CStandardLoginGuiComp::on_LoginButton_clicked()
 
 void CStandardLoginGuiComp::on_SetPasswordButton_clicked()
 {
-	if (m_superuserControllerCompPtr.IsValid()){
+	if (m_superuserControllerCompPtr.IsValid() && m_setupStatusThread.BeginCreation()){
 		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
 
 		QString password = SuPasswordEdit->text();
+		QByteArray setupToken = m_isSetupTokenInputRequired ? SetupTokenEdit->text().trimmed().toUtf8() : QByteArray();
 
-		m_setSuPasswordThread.Start(password.toUtf8());
+		m_setSuPasswordThread.Start(password.toUtf8(), setupToken);
 	}
 }
 
@@ -237,30 +250,39 @@ void CStandardLoginGuiComp::on_PasswordEdit_textEdited(const QString&/*text*/)
 }
 
 
-void CStandardLoginGuiComp::on_SuPasswordEdit_textEdited(const QString& text)
+void CStandardLoginGuiComp::on_SuPasswordEdit_textEdited(const QString& /*text*/)
 {
 	SuPasswordEdit->setStyleSheet("");
-	SuPasswordMessage->setText("");
 
-	if (text.isEmpty()){
-		SuPasswordMessage->setStyleSheet("color: red");
-		SuPasswordMessage->setText(tr("Please enter a non-empty password"));
-		SetPasswordButton->setEnabled(false);
-	}
-	else{
-		CheckMatchingPassword();
-	}
+	CheckSuPassword();
 }
 
 
 void CStandardLoginGuiComp::on_SuConfirmPasswordEdit_textEdited(const QString& /*text*/)
 {
-	CheckMatchingPassword();
+	CheckSuPassword();
+}
+
+
+void CStandardLoginGuiComp::on_SetupTokenEdit_textEdited(const QString& /*text*/)
+{
+	CheckSuPassword();
 }
 
 
 void CStandardLoginGuiComp::OnSetSuPasswordFinished()
 {
+	const bool checkAfterCreation = m_setupStatusThread.EndCreation();
+	if (!IsGuiCreated() || StackedWidget->currentIndex() == US_NO_CONNECTION_TO_SERVER){
+		return;
+	}
+
+	if (checkAfterCreation){
+		CheckSetupStatus();
+
+		return;
+	}
+
 	SetSuPasswordThread::ThreadState state = m_setSuPasswordThread.GetState();
 	if (state == SetSuPasswordThread::ThreadState::TS_OK){
 		StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
@@ -268,7 +290,13 @@ void CStandardLoginGuiComp::OnSetSuPasswordFinished()
 	else if (state == SetSuPasswordThread::ThreadState::TS_FAILED){
 		StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 
-		QMessageBox::critical(GetWidget(), tr("User Management"), tr("Password for the super user could not be set"), QMessageBox::Close);
+		// The message of the server tells, for example, that the setup token is wrong
+		QString errorMessage = m_setSuPasswordThread.GetErrorMessage();
+		if (errorMessage.isEmpty()){
+			errorMessage = tr("Password for the super user could not be set");
+		}
+
+		QMessageBox::critical(GetWidget(), tr("User Management"), errorMessage, QMessageBox::Close);
 	}
 }
 
@@ -290,18 +318,11 @@ void CStandardLoginGuiComp::OnConnectionStatusChanged(
 	if (objectPtr != nullptr){
 		imtcom::IConnectionStatusProvider::ConnectionStatus connectionStatus = objectPtr->GetConnectionStatus();
 		if (connectionStatus == imtcom::IConnectionStatusProvider::CS_CONNECTED){
-			if (m_superuserProviderCompPtr.IsValid()){
-				QString errorMessage;
-				bool superuserExists = (m_superuserProviderCompPtr->SuperuserExists(errorMessage) == imtauth::ISuperuserProvider::ES_EXISTS);
-				if (superuserExists){
-					StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
-				}
-				else{
-					StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
-				}
-			}
+			CheckSetupStatus();
 		}
 		else if (connectionStatus == imtcom::IConnectionStatusProvider::CS_DISCONNECTED){
+			m_setupStatusThread.Cancel();
+			NoConnection->setText(tr("No connection to the server"));
 			StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
 		}
 	}
@@ -322,22 +343,82 @@ void CStandardLoginGuiComp::UpdateLoginButtonsState()
 }
 
 
-void CStandardLoginGuiComp::CheckMatchingPassword()
+void CStandardLoginGuiComp::CheckSuPassword()
 {
 	QString password = SuPasswordEdit->text();
 	QString confirmPassword = SuConfirmPasswordEdit->text();
 
-	bool isEqual = password == confirmPassword;
-	if (!isEqual){
-		SuPasswordMessage->setStyleSheet("color: red");
-		SuPasswordMessage->setText(tr("Password doesn't match"));
+	// Checked here only to tell the user early: the server checks the password again
+	QStringList violatedRuleIds = imtauth::GetViolatedStrengthRules(m_passwordRules, imtauth::s_superuserLogin, password);
+
+	QString requirementsText = PasswordRequirements::GetRequirementsText(m_passwordRules, password.isEmpty() ? nullptr : &violatedRuleIds);
+	SuPasswordRequirements->setText(requirementsText);
+	SuPasswordRequirements->setVisible(!requirementsText.isEmpty());
+
+	QString message;
+	if (password.isEmpty()){
+		message = tr("Please enter a non-empty password");
 	}
-	else{
-		SuPasswordMessage->setStyleSheet("");
-		SuPasswordMessage->setText("");
+	else if (!violatedRuleIds.isEmpty()){
+		message = tr("The password does not meet the requirements");
+	}
+	else if (password != confirmPassword){
+		message = tr("Password doesn't match");
+	}
+	else if (m_isSetupTokenInputRequired && SetupTokenEdit->text().trimmed().isEmpty()){
+		message = tr("Please enter the setup token");
 	}
 
-	SetPasswordButton->setEnabled(isEqual);
+	SuPasswordMessage->setStyleSheet(message.isEmpty() ? "" : "color: red");
+	SuPasswordMessage->setText(message);
+
+	SetPasswordButton->setEnabled(message.isEmpty());
+}
+
+
+void CStandardLoginGuiComp::CheckSetupStatus()
+{
+	if (m_superuserProviderCompPtr.IsValid()){
+		StackedWidget->setCurrentIndex(US_WAIT_INDICATOR);
+		m_setupStatusThread.Check(
+					*m_superuserProviderCompPtr.GetPtr(),
+					m_superuserSetupCompPtr.IsValid() ? m_superuserSetupCompPtr.GetPtr() : nullptr,
+					m_passwordPolicyCompPtr.IsValid() ? m_passwordPolicyCompPtr.GetPtr() : nullptr);
+	}
+}
+
+
+void CStandardLoginGuiComp::OnSetupStatusFinished()
+{
+	using Status = CSetupStatusThread::Status;
+	Status status;
+	QString message;
+	if (!m_setupStatusThread.TakeResult(status, message, m_passwordRules)){
+		return;
+	}
+
+	if (status == Status::Error){
+		if (message.isEmpty()){
+			message = tr("Cannot check the superuser status");
+		}
+
+		NoConnection->setText(message.toHtmlEscaped() + QStringLiteral("<br/><a href='retry'>") + tr("Retry").toHtmlEscaped() + QStringLiteral("</a>"));
+		StackedWidget->setCurrentIndex(US_NO_CONNECTION_TO_SERVER);
+
+		return;
+	}
+
+	if (status == Status::ExistingUser){
+		StackedWidget->setCurrentIndex(US_USER_PASSWORD_LOGIN);
+
+		return;
+	}
+
+	m_isSetupTokenInputRequired = status == Status::InputRequired;
+	SetupTokenLabel->setVisible(m_isSetupTokenInputRequired);
+	SetupTokenEdit->setVisible(m_isSetupTokenInputRequired);
+	CheckSuPassword();
+	StackedWidget->setCurrentIndex(US_ENTER_SU_PASSWORD);
 }
 
 
@@ -402,9 +483,11 @@ CStandardLoginGuiComp::SetSuPasswordThread::SetSuPasswordThread(CStandardLoginGu
 }
 
 
-void CStandardLoginGuiComp::SetSuPasswordThread::Start(const QByteArray& suPassword)
+void CStandardLoginGuiComp::SetSuPasswordThread::Start(const QByteArray& suPassword, const QByteArray& setupToken)
 {
 	m_suPassword = suPassword;
+	m_setupToken = setupToken;
+	m_errorMessage.clear();
 
 	QThread::start();
 }
@@ -416,20 +499,30 @@ CStandardLoginGuiComp::SetSuPasswordThread::ThreadState CStandardLoginGuiComp::S
 }
 
 
+QString CStandardLoginGuiComp::SetSuPasswordThread::GetErrorMessage() const
+{
+	return m_errorMessage;
+}
+
+
 // protected methods of the embedded class SetSuPasswordThread
 
 // reimplemented (QThread)
 
 void CStandardLoginGuiComp::SetSuPasswordThread::run()
 {
-	if (m_parent.m_superuserControllerCompPtr.IsValid()){
-		if (m_parent.m_superuserControllerCompPtr->SetSuperuserPassword(m_suPassword)){
-			m_state = TS_OK;
-		}
-		else{
-			m_state = TS_FAILED;
-		}
+	bool isCreated = false;
+	if (m_parent.m_superuserSetupCompPtr.IsValid()){
+		isCreated = m_parent.m_superuserSetupCompPtr->CreateSuperuser(m_suPassword, m_setupToken, m_errorMessage);
 	}
+	else if (m_parent.m_superuserControllerCompPtr.IsValid()){
+		isCreated = m_parent.m_superuserControllerCompPtr->SetSuperuserPassword(m_suPassword);
+	}
+	else{
+		return;
+	}
+
+	m_state = isCreated ? TS_OK : TS_FAILED;
 }
 
 

@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QHash>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSet>
@@ -12,6 +13,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/IUserGroupInfo.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
@@ -44,6 +46,70 @@ inline QString GetUserName(const imtbase::IObjectCollection& userCollection, con
 	}
 
 	return userName;
+}
+
+
+/**
+	The groups of the user with their parent groups: a member of a group is a member of its parent groups too.
+	\param parentGroupsCachePtr Optional cache of successful group reads, scoped to a single operation.
+	\return False when the user or one of the groups could not be read; the groups read are given.
+*/
+inline bool ReadUserGroupIds(
+			const imtbase::IObjectCollection& userCollection,
+			const imtbase::IObjectCollection& groupCollection,
+			const QByteArray& userId,
+			QSet<QByteArray>& groupIds,
+			QHash<QByteArray, IUserGroupInfo::GroupIds>* parentGroupsCachePtr = nullptr)
+{
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	const IUserInfo* userInfoPtr = nullptr;
+	if (!userId.isEmpty() && userCollection.GetObjectData(userId, userDataPtr)){
+		userInfoPtr = dynamic_cast<const IUserInfo*>(userDataPtr.GetPtr());
+	}
+
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	bool isRead = true;
+	QByteArrayList pendingGroupIds = userInfoPtr->GetGroups();
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray groupId = pendingGroupIds.takeFirst();
+		if (groupId.isEmpty() || groupIds.contains(groupId)){
+			continue;
+		}
+
+		groupIds.insert(groupId);
+
+		if (parentGroupsCachePtr != nullptr){
+			const auto cached = parentGroupsCachePtr->constFind(groupId);
+			if (cached != parentGroupsCachePtr->constEnd()){
+				pendingGroupIds.append(cached.value());
+
+				continue;
+			}
+		}
+
+		imtbase::IObjectCollection::DataPtr groupDataPtr;
+		const IUserGroupInfo* groupInfoPtr = nullptr;
+		if (groupCollection.GetObjectData(groupId, groupDataPtr)){
+			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr());
+		}
+
+		if (groupInfoPtr == nullptr){
+			isRead = false;
+
+			continue;
+		}
+
+		const IUserGroupInfo::GroupIds parentGroupIds = groupInfoPtr->GetParentGroups();
+		if (parentGroupsCachePtr != nullptr){
+			parentGroupsCachePtr->insert(groupId, parentGroupIds);
+		}
+		pendingGroupIds.append(parentGroupIds);
+	}
+
+	return isRead;
 }
 
 
@@ -356,6 +422,9 @@ inline QByteArray GetJwtProductId(const QByteArray& jwt)
 */
 static const inline QByteArray s_addOrganizationPermission = QByteArrayLiteral("/OrganizationManagement/Add");
 
+// Explicit server-token delegation for a verified superuser password reset.
+static const inline QByteArray s_resetUserPasswordPermission = QByteArrayLiteral("/ResetUserPassword");
+
 
 /**
 	Permissions to open the organizations page and list. Everyone who belongs to an organization or is invited to one holds them.
@@ -496,30 +565,6 @@ inline QByteArrayList CollectHeldPermissions(
 	}
 
 	return retVal;
-}
-
-
-
-/**
-	Tell whether the two organizations are linked by an active connection.
-*/
-inline bool AreTenantsConnected(const ITenantConnectionRequestManager& connectionManager, const QByteArray& tenantId, const QByteArray& otherTenantId)
-{
-	if (tenantId.isEmpty() || otherTenantId.isEmpty()){
-		return false;
-	}
-
-	for (const QByteArray& connectionId : connectionManager.GetConnectionIds(tenantId)){
-		ITenantConnectionInfoUniquePtr connectionPtr = connectionManager.GetConnection(connectionId);
-		if (		connectionPtr.IsValid() &&
-					connectionPtr->GetStatus() == ITenantConnectionInfo::CS_ACTIVE &&
-					((connectionPtr->GetTenantAId() == tenantId && connectionPtr->GetTenantBId() == otherTenantId) ||
-					(connectionPtr->GetTenantAId() == otherTenantId && connectionPtr->GetTenantBId() == tenantId))){
-			return true;
-		}
-	}
-
-	return false;
 }
 
 

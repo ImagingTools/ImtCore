@@ -103,6 +103,7 @@
         <Component ExportedId="ApplicationInfo" ComponentId="QuickApplicationFramework/ApplicationInfo"/>
         <Component ExportedId="DatabaseFilePath" ComponentId="LogDatabase/DatabaseFilePath"/>
         <Component ExportedId="Log" ComponentId="QuickApplicationFramework/Log"/>
+        <Component ExportedId="LogCleanupParams" ComponentId="LogDatabase/LogCleanupParams"/>
         <Component ExportedId="LogDatabase" ComponentId="LogDatabase/LogDatabase"/>
         <Component ExportedId="LogFilePath" ComponentId="QuickApplicationFramework/LogFilePath"/>
         <Component ExportedId="LogSystemLocation" ComponentId="QuickApplicationFramework/LogSystemLocation"/>

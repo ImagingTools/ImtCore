@@ -33,6 +33,9 @@ QtObject {
 				if (this.__imtHeaders && root.isSenderHeader(name)){
 					this.__imtHeaders[name] = value;
 				}
+				if (String(name).toLowerCase() === "languageid"){
+					this.__imtLanguageSet = true;
+				}
 				originalXHRSetRequestHeader.apply(this, arguments);
 			};
 
@@ -48,6 +51,11 @@ QtObject {
 				let requestProductId = AuthorizationController.administeredProductId !== "" ? AuthorizationController.administeredProductId : AuthorizationController.productId
 				if (requestProductId) {
 					xhr.setRequestHeader("productId", requestProductId);
+				}
+
+				// The server answers in the language the user sees, not in its own
+				if (context && context.language !== "" && !xhr.__imtLanguageSet) {
+					xhr.setRequestHeader("languageid", context.language);
 				}
 
 				xhr.onreadystatechange = function(){

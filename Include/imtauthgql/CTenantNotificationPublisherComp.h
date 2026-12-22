@@ -104,6 +104,9 @@ private:
 
 		// Who sent an invitation
 		QByteArray inviterId = QByteArray();
+
+		// The name of a removed organization
+		QString tenantName = QString();
 	};
 
 	/**

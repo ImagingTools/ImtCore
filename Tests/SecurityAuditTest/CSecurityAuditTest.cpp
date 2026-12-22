@@ -19,6 +19,7 @@
 // ImtCore includes
 #include <imtauth/CSecurityAuditLogComp.h>
 #include <imtauth/CSettingsAuditComp.h>
+#include <imtauth/CSetupTokenComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtrest/Test/TSimModelComponentPtr.h>
@@ -157,6 +158,129 @@ void CSecurityAuditTest::testSeverity_FromEventAndOutcome()
 }
 
 
+void CSecurityAuditTest::testSetupToken_IssuedOwnerOnlyAndChecked()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("Setup/setup-token.txt");
+
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+	audit->InitComponent();
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+	setupToken->SetStringAttr("FilePath", filePath);
+	setupToken->SetRef("SecurityAuditLog", audit);
+	setupToken->InitComponent();
+
+	const imtauth::ISetupTokenController& controller = static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl());
+
+	// No token before it is asked for
+	QVERIFY(!QFile::exists(filePath));
+	QVERIFY(controller.ReadSetupToken().isEmpty());
+	QVERIFY(!controller.CheckSetupToken("imt_stp_"));
+
+	QString location;
+	QVERIFY(controller.EnsureSetupToken(&location));
+	QCOMPARE(location, filePath);
+	const QByteArray token = controller.ReadSetupToken();
+	QVERIFY(token.startsWith("imt_stp_"));
+	QCOMPARE(token.size(), 40);
+
+#ifdef Q_OS_UNIX
+	const QFileDevice::Permissions permissions = QFile::permissions(filePath);
+	QVERIFY(permissions.testFlag(QFileDevice::ReadOwner));
+	QVERIFY(!permissions.testFlag(QFileDevice::ReadGroup) && !permissions.testFlag(QFileDevice::ReadOther));
+#endif
+
+	// The audit trail names the file, never the token
+	QCOMPARE(audit->m_events.size(), 1);
+	QCOMPARE(audit->m_events[0].eventId, imtauth::SecurityAuditEvents::s_setupTokenIssued);
+	QVERIFY(audit->m_events[0].details.contains(QStringLiteral("setup-token.txt")));
+	QVERIFY(!audit->m_events[0].details.contains(QString::fromUtf8(token)));
+
+	QVERIFY(controller.CheckSetupToken(token));
+	QVERIFY(controller.CheckSetupToken(token + "\n"));
+	QVERIFY(!controller.CheckSetupToken(QByteArray()));
+	QVERIFY(!controller.CheckSetupToken(token.left(token.size() - 1)));
+	QVERIFY(!controller.CheckSetupToken(imtauth::CSetupTokenComp::CreateToken()));
+
+	// Kept while it is not used, also by another instance on the same file (a restart)
+	QVERIFY(controller.EnsureSetupToken());
+	QCOMPARE(controller.ReadSetupToken(), token);
+	QCOMPARE(audit->m_events.size(), 1);
+
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> restarted;
+	restarted->SetStringAttr("FilePath", filePath);
+	restarted->InitComponent();
+	QVERIFY(static_cast<const imtauth::ISetupTokenController&>(restarted.GetImpl()).CheckSetupToken(token));
+
+	// Used once
+	QVERIFY(controller.RemoveSetupToken());
+	QVERIFY(!QFile::exists(filePath));
+	QVERIFY(!controller.CheckSetupToken(token));
+	QVERIFY(controller.RemoveSetupToken());
+
+	// A new setup gets a new token
+	QVERIFY(controller.EnsureSetupToken());
+	QVERIFY(controller.ReadSetupToken() != token);
+}
+
+
+void CSecurityAuditTest::testSetupToken_UntrustedFileIsReplaced()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("setup-token.txt");
+
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+	setupToken->SetStringAttr("FilePath", filePath);
+	setupToken->InitComponent();
+	const imtauth::ISetupTokenController& controller = static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl());
+
+	// A file written by somebody else with a token of his choice is not a token
+	QFile file(filePath);
+	QVERIFY(file.open(QIODevice::WriteOnly));
+	file.write("chosen-by-an-attacker\n");
+	file.close();
+	QVERIFY(controller.ReadSetupToken().isEmpty());
+	QVERIFY(!controller.CheckSetupToken("chosen-by-an-attacker"));
+
+#ifdef Q_OS_UNIX
+	// A well-formed token that others can read proves nothing
+	const QByteArray readableToken = imtauth::CSetupTokenComp::CreateToken();
+	QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+	file.write(readableToken + "\n");
+	file.close();
+	QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadOther));
+	QVERIFY(!controller.CheckSetupToken(readableToken));
+#endif
+
+	// Replaced by a new one, owner-only
+	QVERIFY(controller.EnsureSetupToken());
+	const QByteArray token = controller.ReadSetupToken();
+	QVERIFY(token.startsWith("imt_stp_"));
+	QVERIFY(controller.CheckSetupToken(token));
+#ifdef Q_OS_UNIX
+	QVERIFY(token != readableToken);
+	QVERIFY(!QFile::permissions(filePath).testFlag(QFileDevice::ReadOther));
+#endif
+}
+
+
+void CSecurityAuditTest::testSetupToken_WithoutFileIsRefused()
+{
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+	setupToken->InitComponent();
+	const imtauth::ISetupTokenController& controller = static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl());
+
+	QVERIFY(!controller.EnsureSetupToken());
+	QVERIFY(controller.ReadSetupToken().isEmpty());
+	QVERIFY(!controller.CheckSetupToken(imtauth::CSetupTokenComp::CreateToken()));
+
+	// Two tokens are hardly ever the same
+	QVERIFY(imtauth::CSetupTokenComp::CreateToken() != imtauth::CSetupTokenComp::CreateToken());
+}
+
+
 void CSecurityAuditTest::testSanitize_MasksSecrets()
 {
 	typedef imtauth::CSecurityAuditLogComp Comp;
@@ -164,6 +288,7 @@ void CSecurityAuditTest::testSanitize_MasksSecrets()
 	QCOMPARE(Comp::SanitizeText("token imt_pat_AbC123.def-xyz used", 100), QString("token imt_pat_*** used"));
 	QCOMPARE(Comp::SanitizeText("refresh imt_ort_grant.secret", 100), QString("refresh imt_ort_***"));
 	QCOMPARE(Comp::SanitizeText("server imt_srv_AbC123.def-xyz used", 100), QString("server imt_srv_*** used"));
+	QCOMPARE(Comp::SanitizeText("setup imt_stp_AbC123-def_xyz used", 100), QString("setup imt_stp_*** used"));
 	QCOMPARE(Comp::SanitizeText("jwt eyJhbGciOi.eyJzdWIiOiJ.sig_1 end", 100), QString("jwt [jwt] end"));
 	QCOMPARE(Comp::SanitizeText("Authorization: Bearer abc.def", 100), QString("Authorization: Bearer ***"));
 	QCOMPARE(Comp::SanitizeText("hash $pbkdf2-sha256$i=600000$c2FsdA$aGFzaA x", 100), QString("hash [hash] x"));

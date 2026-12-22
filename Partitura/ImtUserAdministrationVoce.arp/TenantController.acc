@@ -97,7 +97,6 @@
                             <Values>
                                 <Value>TenantCollectionDocumentService</Value>
                                 <Value>TenantConnectionManager</Value>
-                                <Value>TenantCollectionController</Value>
                                 <Value>TenantManager</Value>
                                 <Value>TenantContractManager</Value>
                                 <Value>UsersForInvitationCollectionChangeNotifier</Value>
@@ -245,6 +244,9 @@
                     <AttributeInfo Id="ContractPartyRecordRepository" Type="Reference" ExportId="ContractPartyRecordRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ContractMemberAcceptanceRepository" Type="Reference" ExportId="ContractMemberAcceptanceRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ContractPartyRoleRepository" Type="Reference" ExportId="ContractPartyRoleRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -344,6 +346,9 @@
                     <AttributeInfo Id="TenantConnectionRequestManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TenantConnectionManager/TenantConnectionRequestManager"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TenantConnectionRequestRepository" Type="Reference" ExportId="TenantConnectionRequestRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TenantRepository" Type="Reference" ExportId="TenantRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -441,6 +446,9 @@
                     <Element Id="TenantManagerController" PackageId="ImtAuthGqlPck" ComponentId="TenantManagerController">
                         <Data IsEnabled="true" Flags="0">
                             <AttributeInfoMap>
+                                <AttributeInfo Id="AddressBookProvider" Type="Reference" ExportId="TenantConnectionRequestRepository">
+                                    <Data IsEnabled="false"/>
+                                </AttributeInfo>
                                 <AttributeInfo Id="CrossTenantMessageBroker" Type="Reference" ExportId="CrossTenantMessageBroker">
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>
@@ -581,6 +589,7 @@
         <Component ExportedId="TenantInvitationManager" ComponentId="TenantMembershipManager/TenantInvitationManager"/>
         <Component ExportedId="TenantManager" ComponentId="TenantManager/TenantManager"/>
         <Component ExportedId="TenantMembershipManager" ComponentId="TenantMembershipManager/TenantMembershipManager"/>
+        <Component ExportedId="OrganizationsPermissionsProvider" ComponentId="TenantMembershipManager/OrganizationsPermissionsProvider"/>
         <Component ExportedId="ConnectionCodesNotificationPublisher" ComponentId="TenantConnectionManager/ConnectionCodesNotificationPublisher"/>
         <Component ExportedId="TenantNotificationPublisher" ComponentId="TenantManager/TenantNotificationPublisher"/>
         <Component ExportedId="PartyRoleCatalog" ComponentId="TenantContractManager/PartyRoleCatalog"/>

@@ -1020,6 +1020,7 @@ class TextEdit extends TextField {
         let s = input.style
         // the control only takes the keys and the input methods; the document is drawn by the view
         s.color = 'transparent'
+        s.setProperty('--jq2-input-color', 'transparent')
         s.caretColor = 'transparent'
         s.setProperty('--jq2-selection', 'transparent')
         s.setProperty('--jq2-selected-text', 'transparent')

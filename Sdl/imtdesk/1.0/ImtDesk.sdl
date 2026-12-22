@@ -210,10 +210,15 @@ input CreateEntityContextTicketInput {
 	entityDisplayName: String
 	title: String!
 	description: String
+	# Navigation path that opens the entity ("Devices/Device/<id>"); empty: "<entityType>/<entityId>".
+	entityUrl: String
+	# Kind of request; empty: SupportRequest.
+	ticketType: TicketType
 }
 
 type CreateEntityContextTicketPayload {
 	id: ID
+	number: Int
 }
 
 # Tickets assigned to the current user; with a range only those whose start/due date falls into it.

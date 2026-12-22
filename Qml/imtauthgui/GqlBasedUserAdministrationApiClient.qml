@@ -44,6 +44,11 @@ QtObject {
 	property string roleObjectTypeId: "Role"
 	property string groupObjectTypeId: "Group"
 	property string userObjectTypeId: "User"
+	// The next user created in the organization is an external user: no member of it, the organization stays his creator.
+	// Taken by the next new user document, then false again
+	property bool nextUserIsExternal: false
+	// The new user documents of external users
+	property var __externalUserDocumentIds: []
 
 	readonly property var roleDocumentManager: __roleDocumentService
 	readonly property var groupDocumentManager: __groupDocumentService
@@ -300,6 +305,30 @@ QtObject {
 
 	property GqlBasedCollectionDocumentService __userDocumentService: GqlBasedCollectionDocumentService {
 		collectionId: "Users"
+	}
+
+	property Connections __userDocumentServiceConnections: Connections {
+		target: root.__userDocumentService
+
+		function onDocumentCreated(documentId, typeId) {
+			// Given anew, so the open editors see it
+			if (root.nextUserIsExternal)
+				root.__externalUserDocumentIds = root.__externalUserDocumentIds.concat([documentId])
+			root.nextUserIsExternal = false
+		}
+
+		function onCreateDocumentFailed(typeId, message) {
+			root.nextUserIsExternal = false
+		}
+
+		function onDocumentClosed(documentId) {
+			var index = root.__externalUserDocumentIds.indexOf(documentId)
+			if (index >= 0) {
+				var documentIds = root.__externalUserDocumentIds.slice()
+				documentIds.splice(index, 1)
+				root.__externalUserDocumentIds = documentIds
+			}
+		}
 	}
 
 	// --- Role editor + representation controller ---
@@ -593,6 +622,7 @@ QtObject {
 			productId: root.productId
 			roleNavigationPath: root.roleNavigationPath
 			passwordPolicy: root.passwordPolicy
+			isExternal: root.__externalUserDocumentIds.indexOf(userEditor.documentId) >= 0
 			// Inside an organization only its permission scope can be given
 			permissionGroups: root.rolePermissionsTenantId !== "" ? root.tenantPermissions : root.allPermissions
 
@@ -627,6 +657,8 @@ QtObject {
 		DocumentRepresentationController {
 			id: userReprController
 
+			waitForUpdatesBeforeSave: true
+
 			representationModel: UserData {
 				m_id: UuidGenerator.generateUUID()
 				m_enabled: true
@@ -658,6 +690,8 @@ QtObject {
 				updateUserInput.m_documentId = documentId
 				updateUserInput.m_user = representationModel
 				updateUserInput.m_tenantId = root.tenantId
+				// Only a new user joins the organization; the server ignores it for a stored one
+				updateUserInput.m_membership = root.__externalUserDocumentIds.indexOf(documentId) < 0
 				return updateUserRequest.send(updateUserInput)
 			}
 
@@ -706,6 +740,11 @@ QtObject {
 					userReprController.updateDocumentFailed(userReprController.documentId, message)
 					// The refused change was not applied: show what the document holds.
 					userReprController.updateRepresentationFromDocument()
+				}
+
+				function onAuthorizationLost(){
+					userReprController.updateDocumentFailed(userReprController.documentId, qsTr("The session ended before the changes were applied"))
+					finished(-1)
 				}
 			}
 

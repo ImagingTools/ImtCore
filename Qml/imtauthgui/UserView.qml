@@ -32,6 +32,12 @@ DocumentViewBase {
 	property var passwordInputConfirm: multiPageView.getPageByIndex(0) ? multiPageView.getPageByIndex(0).passwordInputConfirm : null;
 	
 	property bool isNew: true
+	// A user the organization created outside of it: it has no roles and groups there, contracts with people give it permissions
+	property bool isExternal: false
+
+	onIsExternalChanged: {
+		multiPageView.updatePages()
+	}
 	readonly property bool hasValidUserId: container.userData && container.userData.m_id && container.userData.m_id !== ""
 	readonly property string contextEntityDisplayName: container.userData
 		? (container.userData.m_name || container.userData.m_username || container.userData.m_id)
@@ -172,8 +178,10 @@ DocumentViewBase {
 			// Labelled by what they are *for this user*, so they don't read as the
 			// identically-named top-level Roles/Groups collections in
 			// AdministrationView. Page ids stay untouched, they are the API.
-			multiPageView.addPage("Roles", qsTr("User Roles"), rolesPageComp, "Icons/Role")
-			multiPageView.addPage("Groups", qsTr("Group Membership"), groupsPageComp, "Icons/Organization")
+			if (!container.isExternal) {
+				multiPageView.addPage("Roles", qsTr("User Roles"), rolesPageComp, "Icons/Role")
+				multiPageView.addPage("Groups", qsTr("Group Membership"), groupsPageComp, "Icons/Organization")
+			}
 			multiPageView.addPage("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			if (PermissionsController.checkPermission("/Administration/Users/Revisions/View")){
 				multiPageView.addPage("History", qsTr("History"), historyPageComp, "Icons/History")
@@ -276,7 +284,9 @@ DocumentViewBase {
 				}
 
 				userGeneralEditor.passwordInput.visible = container.isNew;
-				userGeneralEditor.changePasswordButton.visible = !container.isNew;
+				userGeneralEditor.changePasswordButton.visible = !container.isNew &&
+							(AuthorizationController.loggedUserIsSuperuser() ||
+							 container.userData.m_username === AuthorizationController.getLoggedUserId());
 				userGeneralEditor.canResetMfa = !container.isNew && container.hasValidUserId;
 			}
 
@@ -358,6 +368,15 @@ DocumentViewBase {
 						id: headerGeneralGroup;
 						width: parent.width;
 						title: qsTr("General");
+					}
+
+					BaseText {
+						objectName: "ExternalUserHint"
+						width: parent.width
+						visible: container.isExternal
+						wrapMode: Text.WordWrap
+						color: Style.inactiveTextColor
+						text: qsTr("An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.")
 					}
 
 					UserGeneralEditor {

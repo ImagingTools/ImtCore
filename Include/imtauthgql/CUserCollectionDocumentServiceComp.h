@@ -107,7 +107,9 @@ private:
 	void ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const;
 
 	mutable QMutex m_pendingTenantIdsMutex;
-	mutable QMap<QByteArray, QByteArray> m_pendingTenantIds; ///< documentId -> tenantId, stored during OnUpdateUserFromRepresentation
+	mutable QMap<QByteArray, QByteArray> m_pendingTenantIds; ///< documentId -> organization the new user joins on his first save, stored during OnUpdateUserFromRepresentation
+	/// Documents of users not saved yet: only their first save adds a membership
+	mutable QSet<QByteArray> m_newDocumentIds;
 	/// documentId -> the user as last saved (or as opened), kept while the document is open
 	mutable QMap<QByteArray, AuditBaseline> m_auditBaselines;
 	/// documentId -> users holding the document; the baseline is dropped when the last one closes it

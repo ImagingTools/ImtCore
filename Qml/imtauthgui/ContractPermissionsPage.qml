@@ -51,7 +51,8 @@ Item {
 		// The names of the permissions; one request at a time, the provider keeps one pending request
 		if (permissionsPage.editor && permissionsPage.editor.tenantApiClient)
 			permissionsPage.editor.tenantApiClient.fetchAllPermissions()
-		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0)
+		// A user of a group reads what the groups get: the groups of the organization are no business of the user
+		if (permissionsPage.__groupProvider && permissionsPage.__groupItems.length === 0 && !permissionsPage.editor.isMemberView)
 			permissionsPage.__groupProvider.fetch("")
 	}
 
@@ -119,11 +120,25 @@ Item {
 
 	// The receiver chooses its groups and only it sees them; where the choice comes from is told
 	function __groupsText(allocation, isReceived, groupItems) {
+		// A group of the organization and the users of a list take the permissions themselves: no receiver chooses groups
+		var grantee = permissionsPage.editor.contractParty(allocation.granteeTenantId)
+		if (grantee && (grantee.kind === "Group" || grantee.kind === "Audience"))
+			return ""
 		if (!isReceived)
 			return qsTr("Set by receiver")
 		var groupIds = permissionsPage.editor.allocationGroupIds(allocation.allocationId)
 		var source = permissionsPage.editor.allocationGroupsSource(allocation.allocationId)
 		return ContractTexts.groupsText(groupIds, groupItems) + " (" + permissionsPage.__sourceText(source) + ")"
+	}
+
+	// Who loses the permissions taken back: the users of the list or the members of a group of the organization, or the partner
+	function __takeBackText(granteeTenantId) {
+		var grantee = permissionsPage.editor.contractParty(granteeTenantId)
+		if (grantee && grantee.kind === "Audience")
+			return qsTr("Take back these permissions? The users of the list lose them at once.")
+		if (grantee && grantee.kind === "Group")
+			return qsTr("Take back these permissions? The members of the group lose them at once.")
+		return qsTr("Take back these permissions? The members of the other organization lose them at once.")
 	}
 
 	function __allocationRows(allocations, privateInfo, catalog, groupItems) {
@@ -135,6 +150,7 @@ Item {
 			rows.push({"id": String(i),
 					   "index": i,
 					   "allocationId": allocation.allocationId || "",
+					   "granteeTenantId": allocation.granteeTenantId || "",
 					   "grantor": permissionsPage.editor.partyName(allocation.grantorTenantId),
 					   "grantee": permissionsPage.editor.partyName(allocation.granteeTenantId),
 					   "permissions": permissionsPage.__permissionsText(allocation, catalog || []),
@@ -168,7 +184,15 @@ Item {
 			anchors.verticalCenter: parent.verticalCenter
 			wrapMode: Text.WordWrap
 			text: (permissionsPage.allocationRows.length === 0 ? qsTr("No permissions are given yet.") + " " : "")
-				+ qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.")
+				+ (permissionsPage.editor && permissionsPage.editor.isInternal
+				   ? (permissionsPage.editor.hasAudience
+					  ? (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
+						 ? qsTr("The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.")
+						 : qsTr("The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required."))
+					  : (permissionsPage.editor.contract && permissionsPage.editor.contract.personalAcceptanceRequired === true
+						 ? qsTr("Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.")
+						 : qsTr("Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.")))
+				   : qsTr("Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups."))
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor
 		}
@@ -371,7 +395,7 @@ Item {
 					onClicked: {
 						var allocationId = allocationActions.rowData.allocationId
 						ModalDialogManager.showConfirmationDialog(qsTr("Take back permissions"),
-																  qsTr("Take back these permissions? The members of the other organization lose them at once."),
+																  permissionsPage.__takeBackText(allocationActions.rowData.granteeTenantId),
 																  function(result) {
 																	  if (result === Enums.yes)
 																		  permissionsPage.editor.withdrawPermissions(allocationId)

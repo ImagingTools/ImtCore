@@ -105,7 +105,7 @@ RemoteCollectionView {
 
 			onReused: {
 				let lastConnection = String(lastConnectionCell.getValue());
-				lastConnectionText.text = lastConnection !== "" ? lastConnection : qsTr("Never");
+				lastConnectionText.text = lastConnection !== "" ? Functions.dateTimeText(lastConnection) : qsTr("Never");
 				lastConnectionText.color = lastConnection !== "" ? Style.textColor : Style.inactiveTextColor;
 			}
 

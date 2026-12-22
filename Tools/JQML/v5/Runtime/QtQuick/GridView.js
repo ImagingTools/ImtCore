@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
+const { ModelContext, modelRows, modelChanged, movedIndex } = require('../QtQml/Models/ModelContext')
 const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const QtEnums = require('../Qt/enums')
@@ -34,6 +34,7 @@ class GridView extends Item {
         this.$highlightAnimations = null
         this.$moveReason = MOVE_OTHER
         this.$internalMove = 0
+        this.$zeroArea = false
         this.$v[Item.CLIP] = false
         engine.scheduleComponentComplete(this)
     }
@@ -420,6 +421,14 @@ class GridView extends Item {
         const { vertical, cw, ch, perLine, along } = geometry
         const count = this.$v[GridView.COUNT]
         const current = this.$v[GridView.CURRENTINDEX]
+        const zeroArea = this.$v[Item.WIDTH] === 0 && this.$v[Item.HEIGHT] === 0
+        // Qt keeps the initial current delegate outside the visible range of a zero-area
+        // view, then creates the visible range separately when the view gets a size.
+        if(this.$zeroArea && !zeroArea){
+            const entry = this.$entries.get(current)
+            if(entry){ this.$entries.delete(current); this.$release(entry) }
+        }
+        this.$zeroArea = zeroArea
         const start = this.$contentPos(vertical ? 'y' : 'x')
         const end = start + this.$v[vertical ? Item.HEIGHT : Item.WIDTH]
         const buffer = Math.max(0, this.$v[GridView.CACHEBUFFER])
@@ -438,6 +447,9 @@ class GridView extends Item {
             this.$first = Math.min(count, Math.max(0, firstLine * perLine - leading))
             this.$end = Math.max(this.$first, Math.min(count, (lastLine + 1) * perLine + trailing))
         }
+        // A zero-area GridView can still keep its current item alive, but it has no
+        // items in its visible range (itemAtIndex must return null for that item).
+        if(zeroArea) this.$first = this.$end = 0
         for(const [index, entry] of this.$entries){
             if(index < count && (index === current || (index >= this.$first && index < this.$end))) continue
             this.$entries.delete(index)
@@ -458,14 +470,22 @@ class GridView extends Item {
         this.$updateCurrent()
     }
 
+    // the size along the flow; across it the content item has the contentWidth (contentHeight) set, or follows the view
+    // when it is -1, as a Flickable's (QQuickFlickable::setContentWidth)
+    $syncContentItem(){
+        let content = this.$content
+        if(!content) return
+        let width = this.$v[GridView.CONTENTWIDTH], height = this.$v[GridView.CONTENTHEIGHT]
+        content.$write(Item.WIDTH, width < 0 ? this.$v[Item.WIDTH] : width)
+        content.$write(Item.HEIGHT, height < 0 ? this.$v[Item.HEIGHT] : height)
+    }
+
     $layout(){
         const geometry = this.$cellGeometry()
         const { vertical, cw, ch, perLine } = geometry
         const lines = Math.ceil(this.$v[GridView.COUNT] / perLine)
-        this.$write(GridView.CONTENTWIDTH, vertical ? -1 : lines * cw)
-        this.$write(GridView.CONTENTHEIGHT, vertical ? lines * ch : -1)
-        this.$content.$write(Item.WIDTH, vertical ? this.$v[Item.WIDTH] : this.$v[GridView.CONTENTWIDTH])
-        this.$content.$write(Item.HEIGHT, vertical ? this.$v[GridView.CONTENTHEIGHT] : this.$v[Item.HEIGHT])
+        this.$write(vertical ? GridView.CONTENTHEIGHT : GridView.CONTENTWIDTH, lines * (vertical ? ch : cw))
+        this.$syncContentItem()
         this.$refill(geometry)
         this.$updateBeginningEnd()
     }
@@ -482,9 +502,9 @@ class GridView extends Item {
     }
     forceLayout(){ this.$layout() }
 
-    $wheel(x, y, angleDelta, pixelDelta){
+    $wheel(x, y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser){
         if(!this.$v[GridView.INTERACTIVE]) return false
-        return wheelScroll(this, angleDelta, pixelDelta)
+        return wheelScroll(this, angleDelta, pixelDelta, fromBrowser)
     }
 
     $write(id, value){
@@ -506,7 +526,7 @@ class GridView extends Item {
 installFlick(GridView)
 
 const regrid = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
-const modelSet = (view, value, old) => { if(!sameModel(value, old)) regrid(view) }
+const modelSet = (view, value, old) => { if(modelChanged(view, value, old)) regrid(view) }
 const relayout = (view) => { if(view.$entries) engine.queuePolish(view) }
 const scrolled = (view) => {
     view.$content.$write(Item.X, -view.$v[GridView.CONTENTX])
@@ -515,7 +535,9 @@ const scrolled = (view) => {
     view.$updateBeginningEnd()
 }
 // QQuickGridView::setFlow: it flicks along the flow unless the direction was set
+// QQuickGridView::setFlow: the size across the new flow follows the view again
 const flowChanged = (view) => {
+    view.$write(view.$v[GridView.FLOW] === LEFT_TO_RIGHT ? GridView.CONTENTWIDTH : GridView.CONTENTHEIGHT, -1)
     if(!view.$flickDirectionSet){
         view.$settingDirection = true
         view.$write(GridView.FLICKABLEDIRECTION, view.$v[GridView.FLOW] === LEFT_TO_RIGHT ? 2 : 1)
@@ -537,8 +559,8 @@ defineType(GridView, {
         currentItem: { kind: 'var', initial: null, readonly: true },
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(GridView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(GridView.CONTENTY, value) } },
-        contentWidth: { kind: 'real', initial: -1 },
-        contentHeight: { kind: 'real', initial: -1 },
+        contentWidth: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
+        contentHeight: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
         flickableDirection: { kind: 'int', initial: 2 },
         keyNavigationWraps: 'bool',
         highlightItem: { kind: 'var', readonly: true },

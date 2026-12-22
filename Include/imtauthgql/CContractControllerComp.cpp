@@ -4,6 +4,8 @@
 
 // Qt includes
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QSet>
 
 // STL includes
 #include <algorithm>
@@ -32,9 +34,88 @@ namespace sdlauth = sdl::V1_0::imtauth;
 namespace
 {
 
+
+/// The users one FilterBoundAudience asks about
+constexpr int s_maxBoundAudienceUsers = 500;
+
+/// An answer no user of the groups has, after CMA_DECLINED: a state of the members that is no answer selects nobody
+constexpr int s_noMemberAnswer = int(imtauth::CMA_DECLINED) + 1;
+
+/// The records of the journal a page has when the request names no number, and at most
+constexpr int s_defaultEventCount = 50;
+constexpr int s_maxEventCount = 500;
+
+
+sdlauth::CContractShareDistribution CreateDistributionData(const imtauth::ContractShareDistribution& distribution)
+{
+	sdlauth::CContractShareDistribution retVal;
+	retVal.contractId = distribution.contractId;
+	retVal.distributionMode = imtauth::DistributionModeToString(distribution.distributionMode);
+	retVal.groupIds = imtsdl::ToElementList(distribution.groupIds);
+
+	return retVal;
+}
+
+
+sdlauth::CRelatedTenant CreateRelatedTenantData(const imtauth::RelatedTenantInfo& relatedTenant)
+{
+	sdlauth::CRelatedTenant retVal;
+	retVal.tenantId = relatedTenant.tenantId;
+	retVal.tenantName = relatedTenant.tenantName;
+	retVal.isEffective = relatedTenant.isEffective;
+	retVal.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
+	retVal.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
+	retVal.sharingContracts.Emplace();
+	for (const imtauth::ContractTitle& title : relatedTenant.sharingContracts){
+		sdlauth::CContractTitle titleData;
+		titleData.contractId = title.contractId;
+		titleData.number = title.number;
+		titleData.name = title.name;
+		retVal.sharingContracts->push_back(titleData);
+	}
+
+	retVal.sharingDistributions.Emplace();
+	for (const imtauth::ContractShareDistribution& distribution : relatedTenant.sharingDistributions){
+		retVal.sharingDistributions->push_back(CreateDistributionData(distribution));
+	}
+
+	retVal.relatedSince = imtsdl::ToSdlTime(relatedTenant.relatedSince);
+
+	return retVal;
+}
+
+
 QByteArray ReadProductScope(const imtgql::CGqlRequest& request, const QByteArray& productId)
 {
 	return productId == QByteArrayLiteral("Puma") && IsSuperuserRequest(request) ? QByteArray() : productId;
+}
+
+
+sdlauth::ContractMemberState ToMemberState(imtauth::ContractMemberAnswer answer)
+{
+	if (answer == imtauth::CMA_ACCEPTED){
+		return sdlauth::ContractMemberState::Accepted;
+	}
+
+	if (answer == imtauth::CMA_DECLINED){
+		return sdlauth::ContractMemberState::Declined;
+	}
+
+	return sdlauth::ContractMemberState::Pending;
+}
+
+
+sdlauth::ContractMemberState ToMemberState(imtauth::ContractAudienceEntry::Answer answer)
+{
+	if (answer == imtauth::ContractAudienceEntry::A_ACCEPTED){
+		return sdlauth::ContractMemberState::Accepted;
+	}
+
+	if (answer == imtauth::ContractAudienceEntry::A_DECLINED){
+		return sdlauth::ContractMemberState::Declined;
+	}
+
+	return sdlauth::ContractMemberState::Pending;
 }
 
 
@@ -54,31 +135,65 @@ sdlauth::CGetContractsPayload CContractControllerComp::OnGetContracts(
 
 	const sdlauth::GetContractsRequestArguments arguments = getContractsRequest.GetRequestedArguments();
 	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+	const bool isMyGroupsOnly = arguments.input && arguments.input->myGroupsOnly.value_or(false);
 
+	// A manager sees the contracts of the organization; every user of it, the contracts binding a group of the user
 	imtauth::ContractActor actor;
 	QString accessError;
-	if (!CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError)){
+	QString memberAccessError;
+	const bool isManager = CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError);
+	if (!isManager && (!isMyGroupsOnly || !CheckAccess(gqlRequest, tenantId, QByteArray(), actor, memberAccessError))){
 		response.errorMessage = accessError;
 
 		return response;
 	}
 
-	bool isRead = false;
-	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(tenantId, ReadProductScope(gqlRequest, actor.productId), &isRead);
-	if (!isRead){
+	imtauth::ContractListRequest listRequest;
+	listRequest.tenantId = tenantId;
+	listRequest.productId = ReadProductScope(gqlRequest, actor.productId);
+	listRequest.includeOrganization = isManager && !isMyGroupsOnly;
+	listRequest.memberUserId = actor.userId;
+	if (arguments.input){
+		listRequest.text = arguments.input->text.value_or(QString());
+		listRequest.sentOnly = arguments.input->sentOnly.value_or(false);
+		listRequest.excludedContractId = arguments.input->excludedContractId.value_or(QByteArray());
+		listRequest.counterpartyId = arguments.input->counterpartyId.value_or(QByteArray());
+		listRequest.offset = qMax(0, arguments.input->offset.value_or(0));
+		listRequest.count = arguments.input->count.has_value() ? qMax(0, *arguments.input->count) : -1;
+	}
+
+	imtauth::ContractListPage page;
+	if (!m_contractManagerCompPtr->ListContracts(listRequest, page)){
 		response.errorMessage = QStringLiteral("The contracts of the organization could not be read");
 
 		return response;
 	}
 
+	response.totalCount = page.totalCount;
 	response.contracts.Emplace();
-	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : std::as_const(page.contracts)){
+		// A contract of the groups selected by its stored state may have ended since: it stays in the page, so that
+		// the pages keep their offsets, and shows its state without binding the user
+		const bool isMember = page.memberContractIds.contains(contractPtr->GetContractId());
 		sdlauth::CContractListItem item = CreateListItem(*contractPtr, tenantId);
-		item.isReadOnly = contractPtr->GetProductId() != actor.productId;
+		item.isReadOnly = !isManager || contractPtr->GetProductId() != actor.productId;
+		item.isMember = isMember;
+		// A contract without the personal acceptance asks the user nothing
+		if (isMember && contractPtr->IsPersonalAcceptanceRequired()){
+			imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+			if (!imtauth::ReadMemberAnswer(*m_contractManagerCompPtr, contractPtr->GetContractId(), actor.userId, answer)){
+				response.errorMessage = QStringLiteral("The answers of the user could not be read");
+
+				return response;
+			}
+
+			item.memberState = ToMemberState(answer);
+		}
+
 		response.contracts->push_back(item);
 	}
 
-	if (!actor.productId.isEmpty()){
+	if (isManager && !actor.productId.isEmpty()){
 		imtauth::IContractPartyPrivateInfoUniquePtr organizationRecordPtr = m_contractManagerCompPtr->GetPrivateInfo(imtauth::GetOrganizationRecordId(actor.productId), tenantId);
 		if (!organizationRecordPtr.IsValid()){
 			response.errorMessage = QStringLiteral("The records of the organization could not be read");
@@ -104,9 +219,12 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
 	const QByteArray contractId = arguments.input ? arguments.input->contractId.value_or(QByteArray()) : QByteArray();
 
+	// A user of a group bound by an internal contract reads its terms, without the records of the organization
 	imtauth::ContractActor actor;
 	QString accessError;
-	if (!CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError)){
+	QString memberAccessError;
+	const bool isManager = CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError);
+	if (!isManager && !CheckAccess(gqlRequest, tenantId, QByteArray(), actor, memberAccessError)){
 		response.errorMessage = accessError;
 
 		return response;
@@ -114,15 +232,55 @@ sdlauth::CGetContractPayload CContractControllerComp::OnGetContract(
 
 	imtauth::IContractInfoUniquePtr contractPtr = ReadPartyContract(contractId, tenantId, ReadProductScope(gqlRequest, actor.productId));
 	if (!contractPtr.IsValid()){
-		response.errorMessage = QStringLiteral("The organization is not a party of the contract");
+		response.errorMessage = isManager ? QStringLiteral("The organization is not a party of the contract") : accessError;
+
+		return response;
+	}
+
+	bool isMember = false;
+	if (imtauth::IsInternalContract(*contractPtr)){
+		bool isRead = false;
+		const imtauth::ContractInfoList memberContracts = m_contractManagerCompPtr->GetMemberContracts(actor.userId, tenantId, contractPtr->GetProductId(), &isRead);
+		isMember = IsMemberContract(memberContracts, contractId);
+		if (!isRead && !isManager){
+			response.errorMessage = QStringLiteral("The contracts of the user could not be read");
+
+			return response;
+		}
+	}
+
+	if (!isManager && !isMember){
+		response.errorMessage = accessError;
 
 		return response;
 	}
 
 	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 	const QByteArray languageId = (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
-	response.contract = CreateContractData(*contractPtr, languageId);
-	response.contract->isReadOnly = contractPtr->GetProductId() != actor.productId;
+	response.contract = CreateContractData(*contractPtr, languageId, !isManager);
+	response.contract->isReadOnly = !isManager || contractPtr->GetProductId() != actor.productId;
+	// A contract without the personal acceptance asks the user nothing, unless it addresses the user, who may refuse it
+	bool isAnswerAsked = false;
+	if (isMember && !IsAnswerAsked(*contractPtr, actor.userId, isAnswerAsked)){
+		response.errorMessage = QStringLiteral("The list of the users of the contract could not be read");
+
+		return response;
+	}
+
+	if (isMember && isAnswerAsked){
+		imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+		if (!imtauth::ReadMemberAnswer(*m_contractManagerCompPtr, contractPtr->GetContractId(), actor.userId, answer)){
+			response.errorMessage = QStringLiteral("The answer of the user could not be read");
+
+			return response;
+		}
+
+		response.contract->memberState = ToMemberState(answer);
+	}
+
+	if (!isManager){
+		return response;
+	}
 
 	imtauth::IContractPartyPrivateInfoUniquePtr privateInfoPtr = m_contractManagerCompPtr->GetPrivateInfo(contractId, tenantId);
 	if (!privateInfoPtr.IsValid()){
@@ -208,31 +366,54 @@ sdlauth::CGetContractEventsPayload CContractControllerComp::OnGetContractEvents(
 		return response;
 	}
 
-	bool isRead = false;
-	const imtauth::ContractEventInfoList events = m_contractManagerCompPtr->GetEvents(contractId, tenantId, &isRead);
-	if (!isRead){
+	imtauth::ContractEventListRequest listRequest;
+	listRequest.contractId = contractId;
+	listRequest.tenantId = tenantId;
+	listRequest.offset = qMax(0, arguments.input->offset.value_or(0));
+	listRequest.count = qBound(1, arguments.input->count.value_or(s_defaultEventCount), s_maxEventCount);
+	if (arguments.input->eventTypes){
+		for (const auto& eventType : *arguments.input->eventTypes){
+			if (eventType){
+				listRequest.eventTypes.append(int(imtsdl::ConvertEnum<imtauth::IContractEventInfo::EventType>(*eventType)));
+			}
+		}
+	}
+
+	imtauth::ContractEventPage page;
+	if (!m_contractManagerCompPtr->ListEvents(listRequest, page)){
 		response.errorMessage = QStringLiteral("The journal of the contract could not be read");
 
 		return response;
 	}
 
+	// The names of the organizations once for the page: a journal names few of them
+	QHash<QByteArray, QString> tenantNames;
+	const auto tenantName = [this, &tenantNames](const QByteArray& id){
+		auto found = tenantNames.constFind(id);
+		if (found == tenantNames.constEnd()){
+			imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(id);
+			found = tenantNames.insert(id, tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString());
+		}
+
+		return *found;
+	};
+
+	response.totalCount = page.totalCount;
 	response.events.Emplace();
-	for (const imtauth::IContractEventInfoSharedPtr& eventPtr : events){
+	for (const imtauth::IContractEventInfoSharedPtr& eventPtr : std::as_const(page.events)){
 		sdlauth::CContractEvent eventData;
 		eventData.id = eventPtr->GetEventId();
 		eventData.eventType = imtsdl::ConvertEnum<sdlauth::ContractEventType>(eventPtr->GetEventType());
 		eventData.tenantId = eventPtr->GetTenantId();
-		imtauth::ITenantInfoUniquePtr tenantPtr = eventPtr->GetTenantId().isEmpty() ? nullptr : m_tenantManagerCompPtr->GetTenant(eventPtr->GetTenantId());
-		eventData.tenantName = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
+		eventData.tenantName = eventPtr->GetTenantId().isEmpty() ? QString() : tenantName(eventPtr->GetTenantId());
 		eventData.userId = eventPtr->GetUserId();
 		eventData.userName = eventPtr->GetUserName();
 		eventData.time = imtsdl::ToSdlTime(eventPtr->GetTime());
 		eventData.revision = eventPtr->GetRevision();
 		eventData.comment = eventPtr->GetComment();
 		if (!eventPtr->GetPeerTenantId().isEmpty()){
-			imtauth::ITenantInfoUniquePtr peerTenantPtr = m_tenantManagerCompPtr->GetTenant(eventPtr->GetPeerTenantId());
 			eventData.peerTenantId = eventPtr->GetPeerTenantId();
-			eventData.peerTenantName = peerTenantPtr.IsValid() ? peerTenantPtr->GetTenantName() : QString();
+			eventData.peerTenantName = tenantName(eventPtr->GetPeerTenantId());
 		}
 		eventData.subjectId = eventPtr->GetSubjectId();
 		eventData.isPrivate = eventPtr->IsPrivate();
@@ -257,7 +438,9 @@ sdlauth::CGetContractAttachmentPayload CContractControllerComp::OnGetContractAtt
 
 	imtauth::ContractActor actor;
 	QString accessError;
-	if (!CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError)){
+	QString memberAccessError;
+	const bool isManager = CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, accessError);
+	if (!isManager && !CheckAccess(gqlRequest, tenantId, QByteArray(), actor, memberAccessError)){
 		response.errorMessage = accessError;
 
 		return response;
@@ -265,14 +448,29 @@ sdlauth::CGetContractAttachmentPayload CContractControllerComp::OnGetContractAtt
 
 	imtauth::IContractInfoUniquePtr contractPtr = ReadPartyContract(contractId, tenantId, ReadProductScope(gqlRequest, actor.productId));
 	if (!contractPtr.IsValid()){
-		response.errorMessage = QStringLiteral("The organization is not a party of the contract");
+		response.errorMessage = isManager ? QStringLiteral("The organization is not a party of the contract") : accessError;
 
 		return response;
 	}
 
-	// A shared attachment of the contract, or an internal one of the organization
-	bool isKnown = imtauth::FindContractAttachment(contractPtr->GetAttachments(), attachmentId) >= 0;
-	if (!isKnown){
+	const auto attachments = contractPtr->GetAttachments();
+	const int attachmentIndex = imtauth::FindContractAttachment(attachments, attachmentId);
+	bool isKnown = attachmentIndex >= 0;
+	if (!isManager){
+		bool isRead = false;
+		const imtauth::ContractInfoList memberContracts = imtauth::IsInternalContract(*contractPtr)
+					? m_contractManagerCompPtr->GetMemberContracts(actor.userId, tenantId, contractPtr->GetProductId(), &isRead)
+					: imtauth::ContractInfoList();
+		if (!isRead || !IsMemberContract(memberContracts, contractId)){
+			response.errorMessage = accessError;
+
+			return response;
+		}
+
+		// Members read the terms they answer, not the organization's files or later attachments.
+		isKnown = isKnown && !attachments[attachmentIndex].isReplaced && imtauth::IsTermsAttachment(*contractPtr, attachments[attachmentIndex]);
+	}
+	else if (!isKnown){
 		imtauth::IContractPartyPrivateInfoUniquePtr privateInfoPtr = m_contractManagerCompPtr->GetPrivateInfo(contractId, tenantId);
 		isKnown = privateInfoPtr.IsValid() && imtauth::FindContractAttachment(privateInfoPtr->GetAttachments(), attachmentId) >= 0;
 	}
@@ -324,31 +522,132 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 	response.tenantName = tenantName;
 	response.relatedTenants.Emplace();
 	for (const imtauth::RelatedTenantInfo& relatedTenant : relatedTenants){
-		sdlauth::CRelatedTenant relatedData;
-		relatedData.tenantId = relatedTenant.tenantId;
-		relatedData.tenantName = relatedTenant.tenantName;
-		relatedData.isEffective = relatedTenant.isEffective;
-		relatedData.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
-		relatedData.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
-		relatedData.sharingContracts.Emplace();
-		for (const imtauth::ContractTitle& title : relatedTenant.sharingContracts){
-			sdlauth::CContractTitle titleData;
-			titleData.contractId = title.contractId;
-			titleData.number = title.number;
-			titleData.name = title.name;
-			relatedData.sharingContracts->push_back(titleData);
-		}
-		relatedData.sharingDistributions.Emplace();
-		for (const imtauth::ContractShareDistribution& distribution : relatedTenant.sharingDistributions){
-			sdlauth::CContractShareDistribution distributionData;
-			distributionData.contractId = distribution.contractId;
-			distributionData.distributionMode = imtauth::DistributionModeToString(distribution.distributionMode);
-			distributionData.groupIds = imtsdl::ToElementList(distribution.groupIds);
-			relatedData.sharingDistributions->push_back(distributionData);
-		}
-		relatedData.relatedSince = imtsdl::ToSdlTime(relatedTenant.relatedSince);
-		response.relatedTenants->push_back(relatedData);
+		response.relatedTenants->push_back(CreateRelatedTenantData(relatedTenant));
 	}
+
+	return response;
+}
+
+
+sdlauth::CGetAudienceSharingContractsPayload CContractControllerComp::OnGetAudienceSharingContracts(
+			const sdlauth::CGetAudienceSharingContractsGqlRequest& getAudienceSharingContractsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetAudienceSharingContractsPayload response;
+
+	const sdlauth::GetAudienceSharingContractsRequestArguments arguments = getAudienceSharingContractsRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+
+	// What the organization gets is known to its members, as whom it is linked to
+	QString accessError;
+	if (!HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, accessError)){
+		response.errorMessage = accessError;
+
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::AudienceSharingContracts contracts = m_relationshipProviderCompPtr->GetAudienceSharingContracts(tenantId, imtgql::GetRequestProductId(gqlRequest), &isRead);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The contracts of the organization could not be read");
+
+		return response;
+	}
+
+	response.contracts.Emplace();
+	for (const imtauth::AudienceSharingContract& contract : contracts){
+		sdlauth::CAudienceSharingContract contractData;
+		contractData.contractId = contract.title.contractId;
+		contractData.number = contract.title.number;
+		contractData.name = contract.title.name;
+		contractData.isAcceptanceRequired = contract.isAcceptanceRequired;
+		contractData.audienceRevision = int(contract.audienceRevision);
+		if (!contract.distribution.contractId.isEmpty()){
+			contractData.distribution = CreateDistributionData(contract.distribution);
+		}
+
+		response.contracts->push_back(contractData);
+	}
+
+	return response;
+}
+
+
+sdlauth::CGetPersonalShareTargetsPayload CContractControllerComp::OnGetPersonalShareTargets(
+			const sdlauth::CGetPersonalShareTargetsGqlRequest& getPersonalShareTargetsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetPersonalShareTargetsPayload response;
+
+	const sdlauth::GetPersonalShareTargetsRequestArguments arguments = getPersonalShareTargetsRequest.GetRequestedArguments();
+	const QByteArray contractId = arguments.input ? arguments.input->contractId.value_or(QByteArray()) : QByteArray();
+
+	// Only the asking user's own contracts, from wherever it works
+	imtauth::ContractActor actor;
+	QString error;
+	if (!ReadUserActor(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	if (actor.productId.isEmpty()){
+		response.errorMessage = QStringLiteral("The product of the contracts is required");
+
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::RelatedTenantInfos targets = m_relationshipProviderCompPtr->GetPersonalShareTargets(actor.userId, actor.productId, contractId, &isRead);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The contracts of the user could not be read");
+
+		return response;
+	}
+
+	response.relatedTenants.Emplace();
+	for (const imtauth::RelatedTenantInfo& target : targets){
+		response.relatedTenants->push_back(CreateRelatedTenantData(target));
+	}
+
+	return response;
+}
+
+
+sdlauth::CFilterBoundAudiencePayload CContractControllerComp::OnFilterBoundAudience(
+			const sdlauth::CFilterBoundAudienceGqlRequest& filterBoundAudienceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CFilterBoundAudiencePayload response;
+
+	const sdlauth::FilterBoundAudienceRequestArguments arguments = filterBoundAudienceRequest.GetRequestedArguments();
+	const sdlauth::CFilterBoundAudienceInput input = arguments.input ? *arguments.input : sdlauth::CFilterBoundAudienceInput();
+	const QByteArray tenantId = input.tenantId.value_or(QByteArray());
+	const QByteArrayList userIds = imtsdl::FromElementList(input.userIds);
+	if (userIds.size() > s_maxBoundAudienceUsers){
+		response.errorMessage = QStringLiteral("Ask about at most %1 users at a time").arg(s_maxBoundAudienceUsers);
+
+		return response;
+	}
+
+	QString accessError;
+	if (!HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, accessError)){
+		response.errorMessage = accessError;
+
+		return response;
+	}
+
+	QByteArrayList boundUserIds;
+	if (!m_relationshipProviderCompPtr->FilterBoundAudience(tenantId, imtgql::GetRequestProductId(gqlRequest), input.contractId.value_or(QByteArray()), userIds, boundUserIds)){
+		response.errorMessage = QStringLiteral("The list of the users of the contract could not be read");
+
+		return response;
+	}
+
+	response.userIds = imtsdl::ToElementList(boundUserIds);
 
 	return response;
 }
@@ -362,61 +661,315 @@ sdlauth::CGetContractPartyCandidatesPayload CContractControllerComp::OnGetContra
 	sdlauth::CGetContractPartyCandidatesPayload response;
 
 	const sdlauth::GetContractPartyCandidatesRequestArguments arguments = getContractPartyCandidatesRequest.GetRequestedArguments();
-	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+	const sdlauth::CGetContractPartyCandidatesInput input = arguments.input ? *arguments.input : sdlauth::CGetContractPartyCandidatesInput();
+
+	imtauth::ContractPartyCandidateListRequest listRequest;
+	listRequest.tenantId = input.tenantId.value_or(QByteArray());
+	listRequest.text = input.text.value_or(QString());
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.has_value() ? qMax(0, *input.count) : -1;
+	listRequest.excludedTenantIds = imtsdl::FromElementList(input.excludedTenantIds);
 
 	imtauth::ContractActor actor;
 	QString accessError;
-	if (!CheckAccess(gqlRequest, tenantId, s_editContractsPermission, actor, accessError)){
+	if (!CheckAccess(gqlRequest, listRequest.tenantId, s_editContractsPermission, actor, accessError)){
 		response.errorMessage = accessError;
 
 		return response;
 	}
 
-	QList<QPair<QByteArray, sdlauth::ContractPartyChannel>> candidates;
-	auto addCandidate = [&candidates, &tenantId](const QByteArray& candidateId, sdlauth::ContractPartyChannel channel){
-		if (candidateId.isEmpty() || candidateId == tenantId){
-			return;
-		}
+	listRequest.productId = actor.productId;
 
-		for (const QPair<QByteArray, sdlauth::ContractPartyChannel>& candidate : std::as_const(candidates)){
-			if (candidate.first == candidateId){
-				return;
-			}
-		}
+	imtauth::ContractPartyCandidatePage page;
+	const bool isRead = m_partyCandidateProviderCompPtr.IsValid()
+				? m_partyCandidateProviderCompPtr->ListPartyCandidates(listRequest, page)
+				: CollectPartyCandidates(listRequest, page);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The candidates could not be read");
 
-		candidates.append(qMakePair(candidateId, channel));
+		return response;
+	}
+
+	response.totalCount = page.totalCount;
+	response.candidates.Emplace();
+	for (const imtauth::ContractPartyCandidate& candidate : std::as_const(page.candidates)){
+		sdlauth::CContractPartyCandidate candidateData;
+		candidateData.tenantId = candidate.tenantId;
+		candidateData.tenantName = candidate.tenantName;
+		candidateData.channel = candidate.isInAddressBook ? sdlauth::ContractPartyChannel::AddressBook : sdlauth::ContractPartyChannel::CoParty;
+		response.candidates->push_back(candidateData);
+	}
+
+	return response;
+}
+
+
+bool CContractControllerComp::CollectPartyCandidates(
+			const imtauth::ContractPartyCandidateListRequest& request,
+			imtauth::ContractPartyCandidatePage& page) const
+{
+	page = imtauth::ContractPartyCandidatePage();
+
+	QList<QByteArray> candidateIds;
+	QSet<QByteArray> addressBookIds;
+	QSet<QByteArray> skippedIds(request.excludedTenantIds.cbegin(), request.excludedTenantIds.cend());
+	skippedIds.insert(request.tenantId);
+	auto addCandidate = [&candidateIds, &skippedIds](const QByteArray& candidateId){
+		if (!candidateId.isEmpty() && !skippedIds.contains(candidateId)){
+			skippedIds.insert(candidateId);
+			candidateIds.append(candidateId);
+		}
 	};
 
-	for (const QByteArray& connectionId : m_connectionManagerCompPtr->GetConnectionIds(tenantId)){
+	for (const QByteArray& connectionId : m_connectionManagerCompPtr->GetConnectionIds(request.tenantId)){
 		imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionManagerCompPtr->GetConnection(connectionId);
 		if (connectionPtr.IsValid()){
-			addCandidate((connectionPtr->GetTenantAId() == tenantId) ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId(), sdlauth::ContractPartyChannel::AddressBook);
+			const QByteArray partnerId = (connectionPtr->GetTenantAId() == request.tenantId) ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId();
+			addCandidate(partnerId);
+			addressBookIds.insert(partnerId);
 		}
 	}
 
+	bool isRead = false;
 	const QDateTime now = QDateTime::currentDateTimeUtc();
-	for (const imtauth::IContractInfoSharedPtr& contractPtr : m_contractManagerCompPtr->GetContractsOfParty(tenantId, actor.productId)){
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : m_contractManagerCompPtr->GetContractsOfParty(request.tenantId, request.productId, &isRead)){
 		const imtauth::ContractState state = imtauth::ComputeContractState(*contractPtr, now).state;
 		if (state == imtauth::CS_SIGNED || state == imtauth::CS_ACTIVE){
 			for (const QByteArray& partyId : imtauth::GetContractPartyTenantIds(*contractPtr)){
-				addCandidate(partyId, sdlauth::ContractPartyChannel::CoParty);
+				addCandidate(partyId);
 			}
 		}
 	}
 
-	response.candidates.Emplace();
-	for (const QPair<QByteArray, sdlauth::ContractPartyChannel>& candidate : std::as_const(candidates)){
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(candidate.first);
+	if (!isRead){
+		return false;
+	}
+
+	const QString text = request.text.trimmed();
+	QList<imtauth::ContractPartyCandidate> candidates;
+	for (const QByteArray& candidateId : std::as_const(candidateIds)){
+		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(candidateId);
 		if (!tenantPtr.IsValid() || !tenantPtr->IsActive()){
 			continue;
 		}
 
-		sdlauth::CContractPartyCandidate candidateData;
-		candidateData.tenantId = candidate.first;
-		candidateData.tenantName = tenantPtr->GetTenantName();
-		candidateData.channel = candidate.second;
-		response.candidates->push_back(candidateData);
+		imtauth::ContractPartyCandidate candidate;
+		candidate.tenantId = candidateId;
+		candidate.tenantName = tenantPtr->GetTenantName();
+		candidate.isInAddressBook = addressBookIds.contains(candidateId);
+		if (text.isEmpty() || candidate.tenantName.contains(text, Qt::CaseInsensitive)){
+			candidates.append(candidate);
+		}
 	}
+
+	// The order of the database: by the name, then by the ID
+	std::sort(candidates.begin(), candidates.end(), [](const imtauth::ContractPartyCandidate& first, const imtauth::ContractPartyCandidate& second){
+		return (first.tenantName != second.tenantName) ? first.tenantName < second.tenantName : first.tenantId < second.tenantId;
+	});
+
+	page.totalCount = int(candidates.size());
+	const int offset = qMin(qMax(0, request.offset), page.totalCount);
+	page.candidates = candidates.mid(offset, request.count < 0 ? -1 : request.count);
+
+	return true;
+}
+
+
+sdlauth::CGetCounterpartiesPayload CContractControllerComp::OnGetCounterparties(
+			const sdlauth::CGetCounterpartiesGqlRequest& getCounterpartiesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetCounterpartiesPayload response;
+
+	const sdlauth::GetCounterpartiesRequestArguments arguments = getCounterpartiesRequest.GetRequestedArguments();
+	const sdlauth::CGetCounterpartiesInput input = arguments.input ? *arguments.input : sdlauth::CGetCounterpartiesInput();
+
+	imtauth::CounterpartyListRequest listRequest;
+	listRequest.tenantId = input.tenantId.value_or(QByteArray());
+	listRequest.text = input.text.value_or(QString());
+	listRequest.activeOnly = input.activeOnly.value_or(false);
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.has_value() ? qMax(0, *input.count) : -1;
+
+	// The counterparties show every contract of the organization: its manager sees them
+	imtauth::ContractActor actor;
+	QString accessError;
+	if (!CheckAccess(gqlRequest, listRequest.tenantId, s_viewContractsPermission, actor, accessError)){
+		response.errorMessage = accessError;
+
+		return response;
+	}
+
+	listRequest.productId = ReadProductScope(gqlRequest, actor.productId);
+
+	imtauth::CounterpartyPage page;
+	const bool isRead = m_counterpartyProviderCompPtr.IsValid()
+				? m_counterpartyProviderCompPtr->ListCounterparties(listRequest, page)
+				: CollectCounterparties(listRequest, page);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The counterparties could not be read");
+
+		return response;
+	}
+
+	response.totalCount = page.totalCount;
+	response.counterparties.Emplace();
+	for (const imtauth::Counterparty& counterparty : std::as_const(page.counterparties)){
+		sdlauth::CCounterparty counterpartyData;
+		counterpartyData.id = counterparty.tenantId;
+		counterpartyData.name = counterparty.name;
+		counterpartyData.kind = sdlauth::CounterpartyKind::Organization;
+		counterpartyData.isActive = counterparty.isActive;
+		counterpartyData.isInAddressBook = counterparty.isInAddressBook;
+		counterpartyData.activeContractCount = counterparty.activeContractCount;
+		counterpartyData.pendingContractCount = counterparty.pendingContractCount;
+		counterpartyData.endedContractCount = counterparty.endedContractCount;
+		counterpartyData.since = imtsdl::ToSdlTime(counterparty.since);
+		counterpartyData.lastChangedAt = imtsdl::ToSdlTime(counterparty.lastChangedAt);
+		response.counterparties->push_back(counterpartyData);
+	}
+
+	return response;
+}
+
+
+bool CContractControllerComp::CollectCounterparties(
+			const imtauth::CounterpartyListRequest& request,
+			imtauth::CounterpartyPage& page) const
+{
+	page = imtauth::CounterpartyPage();
+
+	bool isRead = false;
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(request.tenantId, request.productId, &isRead);
+	if (!isRead){
+		return false;
+	}
+
+	QHash<QByteArray, imtauth::Counterparty> counterparties;
+	QHash<QByteArray, bool> organizationIds;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		const imtauth::ContractState state = imtauth::ComputeContractState(*contractPtr, now).state;
+		int imtauth::Counterparty::* counter = nullptr;
+		if (state == imtauth::CS_SIGNED || state == imtauth::CS_ACTIVE){
+			counter = &imtauth::Counterparty::activeContractCount;
+		}
+		else if (state == imtauth::CS_NEGOTIATION || state == imtauth::CS_SIGNING){
+			counter = &imtauth::Counterparty::pendingContractCount;
+		}
+		else if (state == imtauth::CS_EXPIRED || state == imtauth::CS_TERMINATED || state == imtauth::CS_SUPERSEDED){
+			counter = &imtauth::Counterparty::endedContractCount;
+		}
+		else{
+			continue;
+		}
+
+		for (const QByteArray& partyId : imtauth::GetContractPartyTenantIds(*contractPtr)){
+			if (partyId.isEmpty() || partyId == request.tenantId){
+				continue;
+			}
+
+			// A group of an internal contract is no organization
+			if (!organizationIds.contains(partyId)){
+				imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(partyId);
+				organizationIds.insert(partyId, tenantPtr.IsValid());
+				if (tenantPtr.IsValid()){
+					imtauth::Counterparty counterparty;
+					counterparty.tenantId = partyId;
+					counterparty.name = tenantPtr->GetTenantName();
+					counterparty.isActive = tenantPtr->IsActive();
+					counterparties.insert(partyId, counterparty);
+				}
+			}
+
+			if (!organizationIds.value(partyId)){
+				continue;
+			}
+
+			imtauth::Counterparty& counterparty = counterparties[partyId];
+			++(counterparty.*counter);
+			const QDateTime submittedAt = contractPtr->GetSubmittedAt();
+			if (submittedAt.isValid() && (!counterparty.since.isValid() || submittedAt < counterparty.since)){
+				counterparty.since = submittedAt;
+			}
+			if (contractPtr->GetUpdatedAt() > counterparty.lastChangedAt){
+				counterparty.lastChangedAt = contractPtr->GetUpdatedAt();
+			}
+		}
+	}
+
+	const QString text = request.text.trimmed();
+	QList<imtauth::Counterparty> selected;
+	for (const imtauth::Counterparty& counterparty : std::as_const(counterparties)){
+		if (!text.isEmpty() && !counterparty.name.contains(text, Qt::CaseInsensitive)){
+			continue;
+		}
+		if (request.activeOnly && counterparty.activeContractCount == 0){
+			continue;
+		}
+
+		selected.append(counterparty);
+	}
+
+	// The order of the database: by the name, then by the ID
+	std::sort(selected.begin(), selected.end(), [](const imtauth::Counterparty& first, const imtauth::Counterparty& second){
+		return (first.name != second.name) ? first.name < second.name : first.tenantId < second.tenantId;
+	});
+
+	page.totalCount = int(selected.size());
+	if (request.count == 0){
+		return true;
+	}
+
+	const int offset = qMin(qMax(0, request.offset), page.totalCount);
+	page.counterparties = selected.mid(offset, request.count < 0 ? -1 : request.count);
+
+	// The address book of the organizations of the page only
+	if (!page.counterparties.isEmpty()){
+		QSet<QByteArray> partnerIds;
+		for (const QByteArray& connectionId : m_connectionManagerCompPtr->GetConnectionIds(request.tenantId)){
+			imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionManagerCompPtr->GetConnection(connectionId);
+			if (connectionPtr.IsValid() && connectionPtr->GetStatus() == imtauth::ITenantConnectionInfo::CS_ACTIVE){
+				partnerIds.insert((connectionPtr->GetTenantAId() == request.tenantId) ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId());
+			}
+		}
+
+		for (imtauth::Counterparty& counterparty : page.counterparties){
+			counterparty.isInAddressBook = partnerIds.contains(counterparty.tenantId);
+		}
+	}
+
+	return true;
+}
+
+
+sdlauth::CGetContractGrantablePermissionsPayload CContractControllerComp::OnGetContractGrantablePermissions(
+			const sdlauth::CGetContractGrantablePermissionsGqlRequest& getContractGrantablePermissionsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractGrantablePermissionsPayload response;
+
+	const sdlauth::GetContractGrantablePermissionsRequestArguments arguments = getContractGrantablePermissionsRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, tenantId, s_giveContractPermissionsPermission, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	QByteArrayList permissionIds;
+	if (!m_contractManagerCompPtr->GetGrantablePermissions(actor, permissionIds, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.permissionIds = imtsdl::ToElementList(permissionIds);
 
 	return response;
 }
@@ -473,6 +1026,149 @@ sdlauth::CGetContractAllocationTargetsPayload CContractControllerComp::OnGetCont
 		targetData.granteeRoleName = row.granteeRoleName;
 		targetData.isGiven = row.isGiven;
 		response.targets->push_back(targetData);
+	}
+
+	return response;
+}
+
+
+sdlauth::CGetContractMembersPayload CContractControllerComp::OnGetContractMembers(
+			const sdlauth::CGetContractMembersGqlRequest& getContractMembersRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractMembersPayload response;
+
+	const sdlauth::GetContractMembersRequestArguments arguments = getContractMembersRequest.GetRequestedArguments();
+	const sdlauth::CGetContractMembersInput input = arguments.input ? *arguments.input : sdlauth::CGetContractMembersInput();
+	const QByteArray tenantId = input.tenantId.value_or(QByteArray());
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// The answers of the users are seen by who sees both the contracts and the groups
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, error)
+				|| !HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, {s_viewOrganizationGroupsPermission}, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	imtauth::IContractInfoUniquePtr contractPtr = ReadPartyContract(contractId, tenantId, ReadProductScope(gqlRequest, actor.productId));
+	if (!contractPtr.IsValid() || !imtauth::IsInternalContract(*contractPtr) || contractPtr->GetInitiatorTenantId() != tenantId){
+		response.errorMessage = QStringLiteral("The contract binds no groups of the organization");
+
+		return response;
+	}
+
+	// Selected, counted and cut by the contract manager: a group can have tens of thousands of users
+	imtauth::ContractMemberListRequest listRequest;
+	listRequest.contractId = contractId;
+	listRequest.offset = qMax(0, input.offset.value_or(0));
+	listRequest.count = input.count.value_or(0) > 0 ? *input.count : -1;
+	if (input.state){
+		listRequest.answer = (*input.state == sdlauth::ContractMemberState::Accepted)
+					? int(imtauth::CMA_ACCEPTED)
+					: (*input.state == sdlauth::ContractMemberState::Declined)
+								? int(imtauth::CMA_DECLINED)
+								: (*input.state == sdlauth::ContractMemberState::Pending) ? int(imtauth::CMA_PENDING) : s_noMemberAnswer;
+	}
+
+	imtauth::ContractMemberPage page;
+	if (!m_contractManagerCompPtr->ListContractMembers(listRequest, page)){
+		response.errorMessage = QStringLiteral("The users of the groups could not be read");
+
+		return response;
+	}
+
+	QHash<QByteArray, QString> groupNames;
+	for (const imtauth::IContractInfo::Party& party : contractPtr->GetParties()){
+		if (party.kind == imtauth::IContractInfo::PK_GROUP){
+			groupNames.insert(party.tenantId, party.tenantName);
+		}
+	}
+
+	response.members.Emplace();
+	for (const imtauth::ContractMemberRow& row : std::as_const(page.rows)){
+		sdlauth::CContractMember memberData;
+		memberData.userId = row.member.userId;
+		memberData.userName = row.member.userName;
+		memberData.groupIds = imtsdl::ToElementList(row.member.groupIds);
+		QList<QString> memberGroupNames;
+		for (const QByteArray& groupId : row.member.groupIds){
+			memberGroupNames.append(groupNames.value(groupId));
+		}
+
+		memberData.groupNames = imtsdl::ToElementList(memberGroupNames);
+		memberData.state = ToMemberState(imtauth::ContractMemberAnswer(row.answer));
+		if (row.answer != imtauth::CMA_PENDING){
+			memberData.answeredAt = imtsdl::ToSdlTime(row.answeredAt);
+			memberData.comment = row.comment;
+		}
+
+		response.members->push_back(memberData);
+	}
+
+	response.totalCount = page.totalCount;
+	response.memberCount = page.memberCount;
+	response.acceptedCount = page.acceptedCount;
+	response.unansweredCount = page.memberCount - page.acceptedCount - page.declinedCount;
+
+	return response;
+}
+
+
+sdlauth::CGetContractsPayload CContractControllerComp::OnGetMemberContracts(
+			const sdlauth::CGetMemberContractsGqlRequest& getMemberContractsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractsPayload response;
+
+	const sdlauth::GetMemberContractsRequestArguments arguments = getMemberContractsRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
+
+	// Every user of the organization sees the contracts that bind a group of the user
+	imtauth::ContractActor actor;
+	QString accessError;
+	if (!CheckAccess(gqlRequest, tenantId, QByteArray(), actor, accessError)){
+		response.errorMessage = accessError;
+
+		return response;
+	}
+
+	bool isRead = false;
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetMemberContracts(actor.userId, tenantId, actor.productId, &isRead);
+	if (!isRead){
+		response.errorMessage = QStringLiteral("The contracts of the user could not be read");
+
+		return response;
+	}
+
+	response.contracts.Emplace();
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		sdlauth::CContractListItem item = CreateListItem(*contractPtr, tenantId);
+		item.isReadOnly = true;
+		item.isMember = true;
+		bool isAnswerAsked = false;
+		if (!IsAnswerAsked(*contractPtr, actor.userId, isAnswerAsked)){
+			response.errorMessage = QStringLiteral("The lists of the users of the contracts could not be read");
+
+			return response;
+		}
+
+		if (isAnswerAsked){
+			imtauth::ContractMemberAnswer answer = imtauth::CMA_PENDING;
+			if (!imtauth::ReadMemberAnswer(*m_contractManagerCompPtr, contractPtr->GetContractId(), actor.userId, answer)){
+				response.errorMessage = QStringLiteral("The answers of the user could not be read");
+
+				return response;
+			}
+
+			item.memberState = ToMemberState(answer);
+		}
+
+		response.contracts->push_back(item);
 	}
 
 	return response;
@@ -739,6 +1435,11 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnGiveContractPermissi
 	allocation.comment = input.comment.value_or(QString());
 
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_giveContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
+		imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(contractId);
+		if (contractPtr.IsValid() && !CheckGroupGranteeAccess(gqlRequest, actor.tenantId, *contractPtr, allocation.granteeTenantId, error)){
+			return false;
+		}
+
 		return m_contractManagerCompPtr->GiveAllocation(actor, contractId, allocation, error);
 	});
 }
@@ -813,6 +1514,15 @@ sdlauth::CGiveContractPermissionsToManyPayload CContractControllerComp::OnGiveCo
 		return response;
 	}
 
+	for (const imtauth::ContractAllocationTarget& target : std::as_const(targets)){
+		imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(target.contractId);
+		if (contractPtr.IsValid() && !CheckGroupGranteeAccess(gqlRequest, actor.tenantId, *contractPtr, target.granteeTenantId, error)){
+			response.errorMessage = error;
+
+			return response;
+		}
+	}
+
 	imtauth::ContractAllocationResults results;
 	if (!m_contractManagerCompPtr->GiveAllocations(actor, allocation, targets, results, error)){
 		response.errorMessage = error;
@@ -848,7 +1558,17 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnWithdrawContractPerm
 	const QByteArray contractId = input.contractId.value_or(QByteArray());
 
 	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, s_giveContractPermissionsPermission, [&](const imtauth::ContractActor& actor, QString& error){
-		return m_contractManagerCompPtr->WithdrawAllocation(actor, contractId, input.allocationId.value_or(QByteArray()), error);
+		const QByteArray allocationId = input.allocationId.value_or(QByteArray());
+		imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(contractId);
+		if (contractPtr.IsValid()){
+			const imtauth::IContractInfo::Allocations allocations = contractPtr->GetAllocations();
+			const int allocationIndex = imtauth::FindContractAllocation(allocations, allocationId);
+			if (allocationIndex >= 0 && !CheckGroupGranteeAccess(gqlRequest, actor.tenantId, *contractPtr, allocations[allocationIndex].granteeTenantId, error)){
+				return false;
+			}
+		}
+
+		return m_contractManagerCompPtr->WithdrawAllocation(actor, contractId, allocationId, error);
 	});
 }
 
@@ -1015,7 +1735,589 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnAddContractDocumentE
 }
 
 
+sdlauth::CContractCommandPayload CContractControllerComp::OnAnswerContract(
+			const sdlauth::CAnswerContractGqlRequest& answerContractRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	const sdlauth::AnswerContractRequestArguments arguments = answerContractRequest.GetRequestedArguments();
+	const sdlauth::CAnswerContractInput input = arguments.input ? *arguments.input : sdlauth::CAnswerContractInput();
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// The user answers for itself: the manager checks the user is in a bound group
+	return RunCommand(gqlRequest, input.tenantId.value_or(QByteArray()), contractId, QByteArray(), [&](const imtauth::ContractActor& actor, QString& error){
+		return m_contractManagerCompPtr->AnswerContract(
+					actor,
+					contractId,
+					input.revision.value_or(0),
+					input.isAccepted.value_or(false),
+					input.comment.value_or(QString()),
+					error);
+	});
+}
+
+
+sdlauth::CContractCommandPayload CContractControllerComp::OnRemindContractMembers(
+			const sdlauth::CRemindContractMembersGqlRequest& remindContractMembersRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	IMT_CONTRACT_COMMAND_INPUT(CRemindContractMembersGqlRequest, RemindContractMembersRequestArguments, remindContractMembersRequest)
+
+	return RunCommand(gqlRequest, tenantId, contractId, s_editContractsPermission, [&](const imtauth::ContractActor& actor, QString& error){
+		return m_contractManagerCompPtr->RemindContractMembers(actor, contractId, error);
+	});
+}
+
+
+sdlauth::CGetContractAudiencePayload CContractControllerComp::OnGetContractAudience(
+			const sdlauth::CGetContractAudienceGqlRequest& getContractAudienceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractAudiencePayload response;
+
+	const sdlauth::GetContractAudienceRequestArguments arguments = getContractAudienceRequest.GetRequestedArguments();
+	const sdlauth::CGetContractAudienceInput input = arguments.input ? *arguments.input : sdlauth::CGetContractAudienceInput();
+	const QByteArray tenantId = input.tenantId.value_or(QByteArray());
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// The answers of the users are seen by who sees both the contracts and the groups, as the answers of the groups
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, tenantId, s_viewContractsPermission, actor, error)
+				|| !HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, {s_viewOrganizationGroupsPermission}, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	if (!ReadAudienceContract(contractId, tenantId, ReadProductScope(gqlRequest, actor.productId), error).IsValid()){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	imtauth::ContractAudienceListRequest request;
+	request.contractId = contractId;
+	request.text = input.text.value_or(QString());
+	if (input.state){
+		request.answer = *input.state == sdlauth::ContractMemberState::Accepted
+					? imtauth::ContractAudienceEntry::A_ACCEPTED
+					: (*input.state == sdlauth::ContractMemberState::Declined ? imtauth::ContractAudienceEntry::A_DECLINED : imtauth::ContractAudienceEntry::A_PENDING);
+	}
+
+	// A page, never the whole list: it can have tens of thousands of users
+	constexpr int s_maxPageSize = 500;
+	request.offset = qMax(0, input.offset.value_or(0));
+	request.count = qBound(1, input.count.value_or(50), s_maxPageSize);
+
+	imtauth::ContractAudiencePage page;
+	if (!m_contractAudienceCompPtr->ListAudience(request, page)){
+		response.errorMessage = QStringLiteral("The users of the contract could not be read");
+
+		return response;
+	}
+
+	response.users.Emplace();
+	for (const imtauth::ContractAudienceEntry& entry : std::as_const(page.entries)){
+		sdlauth::CContractAudienceUser userData;
+		userData.userId = entry.userId;
+		userData.userName = entry.userName;
+		userData.source = imtsdl::ConvertEnum<sdlauth::ContractAudienceSource>(entry.source);
+		userData.addedAt = imtsdl::ToSdlTime(entry.addedAt);
+		if (entry.acceptanceRequired >= 0){
+			userData.acceptanceRequired = entry.acceptanceRequired > 0;
+		}
+
+		userData.state = entry.answer == imtauth::ContractAudienceEntry::A_ACCEPTED
+					? sdlauth::ContractMemberState::Accepted
+					: (entry.answer == imtauth::ContractAudienceEntry::A_DECLINED ? sdlauth::ContractMemberState::Declined : sdlauth::ContractMemberState::Pending);
+		userData.answeredAt = imtsdl::ToSdlTime(entry.answeredAt);
+		userData.comment = entry.comment;
+
+		response.users->push_back(userData);
+	}
+
+	response.totalCount = page.totalCount;
+	response.audienceCount = page.audienceCount;
+	response.acceptedCount = page.acceptedCount;
+	response.declinedCount = page.declinedCount;
+
+	return response;
+}
+
+
+sdlauth::CGetContractAudienceCandidatesPayload CContractControllerComp::OnGetContractAudienceCandidates(
+			const sdlauth::CGetContractAudienceCandidatesGqlRequest& getContractAudienceCandidatesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetContractAudienceCandidatesPayload response;
+
+	const sdlauth::GetContractAudienceCandidatesRequestArguments arguments = getContractAudienceCandidatesRequest.GetRequestedArguments();
+	const sdlauth::CGetContractAudienceCandidatesInput input = arguments.input ? *arguments.input : sdlauth::CGetContractAudienceCandidatesInput();
+	const QByteArray tenantId = input.tenantId.value_or(QByteArray());
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// Who chooses the users of a contract sees the users it can choose
+	imtauth::ContractActor actor;
+	QString error;
+	if (!CheckAccess(gqlRequest, tenantId, s_editContractsPermission, actor, error)
+				|| !ReadAudienceContract(contractId, tenantId, ReadProductScope(gqlRequest, actor.productId), error).IsValid()){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	constexpr int s_maxPageSize = 100;
+	imtauth::ContractAudienceCandidateRequest request;
+	request.tenantId = tenantId;
+	request.contractId = contractId;
+	request.text = input.text.value_or(QString());
+	request.offset = qMax(0, input.offset.value_or(0));
+	request.count = qBound(1, input.count.value_or(20), s_maxPageSize);
+
+	imtauth::ContractAudienceCandidatePage page;
+	if (!m_contractAudienceCompPtr->ListCandidates(request, page)){
+		response.errorMessage = QStringLiteral("The users of the organization could not be read");
+
+		return response;
+	}
+
+	response.candidates.Emplace();
+	for (const imtauth::ContractAudienceCandidate& candidate : std::as_const(page.candidates)){
+		sdlauth::CContractAudienceCandidate candidateData;
+		candidateData.userId = candidate.userId;
+		candidateData.userName = candidate.userName;
+		candidateData.isMember = candidate.isMember;
+		response.candidates->push_back(candidateData);
+	}
+
+	response.totalCount = page.totalCount;
+
+	return response;
+}
+
+
+sdlauth::CContractAudienceChangePayload CContractControllerComp::OnAddContractAudience(
+			const sdlauth::CAddContractAudienceGqlRequest& addContractAudienceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	const sdlauth::AddContractAudienceRequestArguments arguments = addContractAudienceRequest.GetRequestedArguments();
+	const sdlauth::CAddContractAudienceInput input = arguments.input ? *arguments.input : sdlauth::CAddContractAudienceInput();
+
+	imtauth::ContractAudienceAddRequest request;
+	request.contractId = input.contractId.value_or(QByteArray());
+	request.acceptanceRequired = input.acceptanceRequired ? (*input.acceptanceRequired ? 1 : 0) : -1;
+	if (input.allCreatedUsers.value_or(false)){
+		request.source = imtauth::ContractAudienceEntry::S_CREATED_USERS;
+	}
+	else{
+		request.userIds = imtsdl::FromElementList(input.userIds);
+	}
+
+	// A selection of a page goes by its IDs; all the users the organization created go by the source
+	constexpr int s_maxUserIds = 10000;
+
+	return RunAudienceCommand(gqlRequest, input.tenantId.value_or(QByteArray()), [&](const imtauth::ContractActor& actor, imtauth::ContractAudienceChange& change, QString& error){
+		if (request.userIds.size() > s_maxUserIds){
+			error = QStringLiteral("At most %1 users are added at once").arg(s_maxUserIds);
+
+			return false;
+		}
+
+		return m_contractManagerCompPtr->AddContractAudience(actor, request, change, error);
+	});
+}
+
+
+sdlauth::CContractAudienceChangePayload CContractControllerComp::OnImportContractAudience(
+			const sdlauth::CImportContractAudienceGqlRequest& importContractAudienceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	const sdlauth::ImportContractAudienceRequestArguments arguments = importContractAudienceRequest.GetRequestedArguments();
+	const sdlauth::CImportContractAudienceInput input = arguments.input ? *arguments.input : sdlauth::CImportContractAudienceInput();
+
+	imtauth::ContractAudienceAddRequest request;
+	request.contractId = input.contractId.value_or(QByteArray());
+	request.source = imtauth::ContractAudienceEntry::S_IMPORT;
+	request.acceptanceRequired = input.acceptanceRequired ? (*input.acceptanceRequired ? 1 : 0) : -1;
+	static const QRegularExpression s_separators(QStringLiteral("[\\r\\n,;\\t]+"));
+	for (const QString& identifier : input.text.value_or(QString()).split(s_separators, Qt::SkipEmptyParts)){
+		const QString trimmed = identifier.trimmed();
+		if (!trimmed.isEmpty()){
+			request.identifiers.append(trimmed);
+		}
+	}
+
+	constexpr int s_maxIdentifiers = 50000;
+
+	return RunAudienceCommand(gqlRequest, input.tenantId.value_or(QByteArray()), [&](const imtauth::ContractActor& actor, imtauth::ContractAudienceChange& change, QString& error){
+		if (request.identifiers.isEmpty()){
+			error = QStringLiteral("The text names no users");
+
+			return false;
+		}
+
+		if (request.identifiers.size() > s_maxIdentifiers){
+			error = QStringLiteral("At most %1 users are imported at once").arg(s_maxIdentifiers);
+
+			return false;
+		}
+
+		return m_contractManagerCompPtr->AddContractAudience(actor, request, change, error);
+	});
+}
+
+
+sdlauth::CContractAudienceChangePayload CContractControllerComp::OnRemoveContractAudience(
+			const sdlauth::CRemoveContractAudienceGqlRequest& removeContractAudienceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	const sdlauth::RemoveContractAudienceRequestArguments arguments = removeContractAudienceRequest.GetRequestedArguments();
+	const sdlauth::CRemoveContractAudienceInput input = arguments.input ? *arguments.input : sdlauth::CRemoveContractAudienceInput();
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+	const QByteArrayList userIds = imtsdl::FromElementList(input.userIds);
+
+	constexpr int s_maxUserIds = 10000;
+
+	return RunAudienceCommand(gqlRequest, input.tenantId.value_or(QByteArray()), [&](const imtauth::ContractActor& actor, imtauth::ContractAudienceChange& change, QString& error){
+		if (userIds.size() > s_maxUserIds){
+			error = QStringLiteral("At most %1 users are removed at once").arg(s_maxUserIds);
+
+			return false;
+		}
+
+		return m_contractManagerCompPtr->RemoveContractAudience(actor, contractId, userIds, change, error);
+	});
+}
+
+
+sdlauth::CGetMyContractsPayload CContractControllerComp::OnGetMyContracts(
+			const sdlauth::CGetMyContractsGqlRequest& getMyContractsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetMyContractsPayload response;
+
+	const sdlauth::GetMyContractsRequestArguments arguments = getMyContractsRequest.GetRequestedArguments();
+	const sdlauth::CGetMyContractsInput input = arguments.input ? *arguments.input : sdlauth::CGetMyContractsInput();
+
+	// Every signed in user reads its own contracts, from an organization or from its personal space
+	imtauth::ContractActor actor;
+	QString error;
+	if (!ReadUserActor(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	constexpr int s_maxPageSize = 100;
+	imtauth::UserContractListRequest request;
+	request.userId = actor.userId;
+	request.productId = actor.productId;
+	request.text = input.text.value_or(QString());
+	if (input.state){
+		request.answer = *input.state == sdlauth::ContractMemberState::Accepted
+					? imtauth::ContractAudienceEntry::A_ACCEPTED
+					: (*input.state == sdlauth::ContractMemberState::Declined ? imtauth::ContractAudienceEntry::A_DECLINED : imtauth::ContractAudienceEntry::A_PENDING);
+	}
+
+	// A page, never all of them; 0 counts only
+	request.offset = qMax(0, input.offset.value_or(0));
+	request.count = qBound(0, input.count.value_or(50), s_maxPageSize);
+
+	imtauth::UserContractPage page;
+	if (!m_contractManagerCompPtr->ListUserContracts(request, page)){
+		response.errorMessage = QStringLiteral("The contracts of the user could not be read");
+
+		return response;
+	}
+
+	response.contracts.Emplace();
+	for (const imtauth::UserContract& userContract : std::as_const(page.contracts)){
+		imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(userContract.contractId);
+		bool isAnswerAsked = false;
+		if (!contractPtr.IsValid() || !IsAnswerAsked(*contractPtr, actor.userId, isAnswerAsked)){
+			response.errorMessage = QStringLiteral("The contracts of the user could not be read");
+
+			return response;
+		}
+
+		response.contracts->push_back(CreateMyContract(*contractPtr, userContract, isAnswerAsked));
+	}
+
+	response.totalCount = page.totalCount;
+	response.unansweredCount = page.unansweredCount;
+
+	return response;
+}
+
+
+sdlauth::CGetMyContractPayload CContractControllerComp::OnGetMyContract(
+			const sdlauth::CGetMyContractGqlRequest& getMyContractRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CGetMyContractPayload response;
+
+	const sdlauth::GetMyContractRequestArguments arguments = getMyContractRequest.GetRequestedArguments();
+	const QByteArray contractId = arguments.input ? arguments.input->contractId.value_or(QByteArray()) : QByteArray();
+
+	// The terms as the users of the contract read them, without the records of the organization
+	imtauth::ContractActor actor;
+	imtauth::UserContract userContract;
+	QString error;
+	imtauth::IContractInfoUniquePtr contractPtr = ReadMyContract(gqlRequest, contractId, actor, userContract, error);
+	bool isAnswerAsked = false;
+	if (!contractPtr.IsValid() || !IsAnswerAsked(*contractPtr, actor.userId, isAnswerAsked)){
+		response.errorMessage = error.isEmpty() ? QStringLiteral("The list of the users of the contract could not be read") : error;
+
+		return response;
+	}
+
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray languageId = (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
+	response.contract = CreateContractData(*contractPtr, languageId, true);
+	response.contract->isReadOnly = true;
+	if (isAnswerAsked){
+		response.contract->memberState = ToMemberState(userContract.answer);
+	}
+
+	// A notification opens the contract by its ID alone: the row tells the organization and the answer
+	response.myContract = CreateMyContract(*contractPtr, userContract, isAnswerAsked);
+
+	// The user sees what it wrote with its answer, e.g. the reason of a refusal
+	if (userContract.answer != imtauth::ContractAudienceEntry::A_PENDING){
+		bool isRead = true;
+		imtauth::IContractMemberAcceptanceUniquePtr acceptancePtr = m_contractManagerCompPtr->GetMemberAcceptance(contractId, actor.userId, &isRead);
+		if (!isRead){
+			response.errorMessage = QStringLiteral("The answer of the user could not be read");
+
+			return response;
+		}
+
+		if (acceptancePtr.IsValid()){
+			response.myContract->answerComment = acceptancePtr->GetComment();
+		}
+	}
+
+	return response;
+}
+
+
+sdlauth::CContractCommandPayload CContractControllerComp::OnAnswerMyContract(
+			const sdlauth::CAnswerMyContractGqlRequest& answerMyContractRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdlauth::CContractCommandPayload response;
+	response.success = false;
+
+	const sdlauth::AnswerMyContractRequestArguments arguments = answerMyContractRequest.GetRequestedArguments();
+	const sdlauth::CAnswerMyContractInput input = arguments.input ? *arguments.input : sdlauth::CAnswerMyContractInput();
+	const QByteArray contractId = input.contractId.value_or(QByteArray());
+
+	// The user answers for itself, in the organization of the contract; the manager checks the rest
+	imtauth::ContractActor actor;
+	imtauth::UserContract userContract;
+	QString error;
+	if (!ReadMyContract(gqlRequest, contractId, actor, userContract, error).IsValid()
+				|| !m_contractManagerCompPtr->AnswerContract(
+							actor,
+							contractId,
+							input.revision.value_or(0),
+							input.isAccepted.value_or(false),
+							input.comment.value_or(QString()),
+							error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.success = true;
+	response.contractId = contractId;
+	imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(contractId);
+	if (contractPtr.IsValid()){
+		response.revision = contractPtr->GetRevision();
+	}
+
+	return response;
+}
+
+
 // private methods
+
+bool CContractControllerComp::IsAnswerAsked(const imtauth::IContractInfo& contract, const QByteArray& userId, bool& isAsked) const
+{
+	isAsked = contract.IsPersonalAcceptanceRequired();
+	if (imtauth::FindAudienceParty(contract) < 0 || !m_contractAudienceCompPtr.IsValid()){
+		return true;
+	}
+
+	// An entry of the list may set its own need, else the contract tells it (the same rule as CUserContractProviderComp)
+	bool isInList = false;
+	int acceptanceRequired = -1;
+	if (!m_contractAudienceCompPtr->FindEntry(contract.GetContractId(), userId, isInList, acceptanceRequired)){
+		return false;
+	}
+
+	if (isInList && acceptanceRequired >= 0){
+		isAsked = acceptanceRequired == 1;
+	}
+
+	return true;
+}
+
+
+bool CContractControllerComp::ReadUserActor(const ::imtgql::CGqlRequest& gqlRequest, imtauth::ContractActor& actor, QString& errorMessage) const
+{
+	actor = imtauth::ContractActor();
+
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const imtauth::IUserInfo* userInfoPtr = (contextPtr != nullptr) ? contextPtr->GetUserInfo() : nullptr;
+	actor.userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+	if (actor.userId.isEmpty() || userInfoPtr == nullptr){
+		errorMessage = QStringLiteral("Nobody is signed in");
+
+		return false;
+	}
+
+	actor.userName = userInfoPtr->GetName();
+	actor.productId = imtgql::GetRequestProductId(gqlRequest);
+
+	return true;
+}
+
+
+sdlauth::CMyContract CContractControllerComp::CreateMyContract(
+			const imtauth::IContractInfo& contract,
+			const imtauth::UserContract& userContract,
+			bool isAnswerAsked) const
+{
+	const sdlauth::CContractListItem item = CreateListItem(contract, userContract.initiatorTenantId);
+
+	sdlauth::CMyContract myContract;
+	myContract.id = item.id;
+	myContract.number = item.number;
+	myContract.name = item.name;
+	myContract.typeName = item.typeName;
+	myContract.organizationId = userContract.initiatorTenantId;
+	myContract.organizationName = userContract.initiatorName;
+	myContract.state = item.state;
+	myContract.isTerminating = item.isTerminating;
+	myContract.isExpiring = item.isExpiring;
+	myContract.effectiveStart = item.effectiveStart;
+	myContract.periodEnd = item.periodEnd;
+	myContract.endedAt = item.endedAt;
+	myContract.updatedAt = item.updatedAt;
+	myContract.revision = contract.GetRevision();
+	myContract.isInAudience = userContract.isInAudience;
+	myContract.isAnswerAsked = isAnswerAsked;
+	myContract.memberState = ToMemberState(userContract.answer);
+	myContract.answeredAt = imtsdl::ToSdlTime(userContract.answeredAt);
+
+	return myContract;
+}
+
+
+imtauth::IContractInfoUniquePtr CContractControllerComp::ReadMyContract(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& contractId,
+			imtauth::ContractActor& actor,
+			imtauth::UserContract& userContract,
+			QString& errorMessage) const
+{
+	if (!ReadUserActor(gqlRequest, actor, errorMessage)){
+		return nullptr;
+	}
+
+	// One answer for a contract of another user and for none: whether it exists is not told
+	errorMessage = QStringLiteral("The contract does not concern the user");
+	if (contractId.isEmpty()){
+		return nullptr;
+	}
+
+	imtauth::UserContractListRequest request;
+	request.userId = actor.userId;
+	request.productId = actor.productId;
+	request.contractId = contractId;
+	request.count = 1;
+
+	imtauth::UserContractPage page;
+	if (!m_contractManagerCompPtr->ListUserContracts(request, page)){
+		errorMessage = QStringLiteral("The contracts of the user could not be read");
+
+		return nullptr;
+	}
+
+	if (page.contracts.isEmpty()){
+		return nullptr;
+	}
+
+	userContract = page.contracts.constFirst();
+	actor.tenantId = userContract.initiatorTenantId;
+
+	imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(contractId);
+	errorMessage = contractPtr.IsValid() ? QString() : QStringLiteral("The contract could not be read");
+
+	return contractPtr;
+}
+
+
+imtauth::IContractInfoUniquePtr CContractControllerComp::ReadAudienceContract(
+			const QByteArray& contractId,
+			const QByteArray& tenantId,
+			const QByteArray& productId,
+			QString& errorMessage) const
+{
+	if (!m_contractAudienceCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Contracts with users are not available");
+
+		return nullptr;
+	}
+
+	imtauth::IContractInfoUniquePtr contractPtr = ReadPartyContract(contractId, tenantId, productId);
+	if (!contractPtr.IsValid() || contractPtr->GetInitiatorTenantId() != tenantId || imtauth::FindAudienceParty(*contractPtr) < 0){
+		errorMessage = QStringLiteral("The contract of the organization has no list of users");
+
+		return nullptr;
+	}
+
+	return contractPtr;
+}
+
+
+sdlauth::CContractAudienceChangePayload CContractControllerComp::RunAudienceCommand(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const AudienceCommand& command) const
+{
+	sdlauth::CContractAudienceChangePayload response;
+	response.success = false;
+
+	imtauth::ContractActor actor;
+	imtauth::ContractAudienceChange change;
+	QString error;
+	if (!CheckAccess(gqlRequest, tenantId, s_editContractsPermission, actor, error) || !command(actor, change, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	response.success = true;
+	response.addedCount = change.addedCount;
+	response.alreadyCount = change.alreadyCount;
+	response.removedCount = change.removedCount;
+	response.notFound = imtsdl::ToElementList(QList<QString>(change.notFound.begin(), change.notFound.end()));
+
+	return response;
+}
+
 
 bool CContractControllerComp::CheckAccess(
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -1030,7 +2332,10 @@ bool CContractControllerComp::CheckAccess(
 		return false;
 	}
 
-	if (!HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, {permission}, errorMessage)){
+	const bool hasAccess = permission.isEmpty()
+				? HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, errorMessage)
+				: HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, {permission}, errorMessage);
+	if (!hasAccess){
 		return false;
 	}
 
@@ -1092,6 +2397,35 @@ imtauth::IContractInfoUniquePtr CContractControllerComp::ReadPartyContract(const
 }
 
 
+bool CContractControllerComp::CheckGroupGranteeAccess(
+			const ::imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const imtauth::IContractInfo& contract,
+			const QByteArray& granteeTenantId,
+			QString& errorMessage) const
+{
+	const imtauth::IContractInfo::Parties parties = contract.GetParties();
+	const int partyIndex = imtauth::FindContractParty(parties, granteeTenantId);
+	if (partyIndex < 0 || parties[partyIndex].kind != imtauth::IContractInfo::PK_GROUP){
+		return true;
+	}
+
+	return HasTenantManageAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, {s_changeOrganizationGroupPermission}, errorMessage);
+}
+
+
+bool CContractControllerComp::IsMemberContract(const imtauth::ContractInfoList& memberContracts, const QByteArray& contractId) const
+{
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : memberContracts){
+		if (contractPtr.IsValid() && contractPtr->GetContractId() == contractId){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
 bool CContractControllerComp::CreateDraft(const sdlauth::CContractDraftInput& input, imtauth::IContractInfo& draft, QString& /*errorMessage*/) const
 {
 	draft.SetName(input.name.value_or(QString()));
@@ -1105,6 +2439,13 @@ bool CContractControllerComp::CreateDraft(const sdlauth::CContractDraftInput& in
 	draft.SetRenewalPeriodDays(input.renewalPeriodDays.value_or(0));
 	draft.SetRenewalNoticeDays(input.renewalNoticeDays.value_or(0));
 	draft.SetTerminationNoticeDays(input.terminationNoticeDays.value_or(0));
+	if (input.personalAcceptanceRequired){
+		draft.SetPersonalAcceptanceRequired(*input.personalAcceptanceRequired);
+	}
+
+	if (input.transitionPeriodDays){
+		draft.SetTransitionPeriodDays(*input.transitionPeriodDays);
+	}
 
 	imtauth::IContractInfo::Parties parties;
 	if (input.parties){
@@ -1116,6 +2457,7 @@ bool CContractControllerComp::CreateDraft(const sdlauth::CContractDraftInput& in
 			imtauth::IContractInfo::Party party;
 			party.tenantId = item->tenantId.value_or(QByteArray());
 			party.roleId = item->roleId.value_or(QByteArray());
+			party.kind = item->kind ? imtsdl::ConvertEnum<imtauth::IContractInfo::PartyKind>(*item->kind) : imtauth::IContractInfo::PK_ORGANIZATION;
 			parties.append(party);
 		}
 	}
@@ -1165,7 +2507,7 @@ bool CContractControllerComp::CreateDraft(const sdlauth::CContractDraftInput& in
 }
 
 
-sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId) const
+sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId, bool termsOnly) const
 {
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const imtauth::ContractStateInfo stateInfo = imtauth::ComputeContractState(contract, now);
@@ -1188,12 +2530,16 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 	retVal.renewalPeriodDays = contract.GetRenewalPeriodDays();
 	retVal.renewalNoticeDays = contract.GetRenewalNoticeDays();
 	retVal.terminationNoticeDays = contract.GetTerminationNoticeDays();
+	retVal.personalAcceptanceRequired = contract.IsPersonalAcceptanceRequired();
+	retVal.transitionPeriodDays = contract.GetTransitionPeriodDays();
+	retVal.isInternal = imtauth::IsInternalContract(contract);
 
 	retVal.parties.Emplace();
 	for (const imtauth::IContractInfo::Party& party : contract.GetParties()){
 		sdlauth::CContractParty partyData;
 		partyData.tenantId = party.tenantId;
 		partyData.tenantName = party.tenantName;
+		partyData.kind = imtsdl::ConvertEnum<sdlauth::ContractPartyKind>(party.kind);
 		partyData.roleId = party.roleId;
 		partyData.roleName = GetRoleName(party.roleId, party.roleName, languageId);
 		partyData.channel = imtsdl::ConvertEnum<sdlauth::ContractPartyChannel>(party.channel);
@@ -1276,6 +2622,10 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 
 	retVal.attachments.Emplace();
 	for (const imtauth::IContractInfo::Attachment& attachment : contract.GetAttachments()){
+		if (termsOnly && (attachment.isReplaced || !imtauth::IsTermsAttachment(contract, attachment))){
+			continue;
+		}
+
 		sdlauth::CContractAttachment attachmentData;
 		attachmentData.attachmentId = attachment.attachmentId;
 		attachmentData.fileName = attachment.fileName;
@@ -1346,6 +2696,7 @@ sdlauth::CContractListItem CContractControllerComp::CreateListItem(const imtauth
 	retVal.periodEnd = imtsdl::ToSdlTime(stateInfo.periodEnd);
 	retVal.endedAt = imtsdl::ToSdlTime(stateInfo.endedAt);
 	retVal.updatedAt = imtsdl::ToSdlTime(contract.GetUpdatedAt());
+	retVal.isInternal = imtauth::IsInternalContract(contract);
 
 	QStringList partyNames;
 	for (const imtauth::IContractInfo::Party& party : parties){
@@ -1395,7 +2746,8 @@ bool CContractControllerComp::CollectAllocationTargets(
 	rows.clear();
 
 	bool isRead = false;
-	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(actor.tenantId, actor.productId, &isRead);
+	// Only a contract that did not end can give permissions: the ended ones of the years before are not read
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetUnendedContractsOfParty(actor.tenantId, actor.productId, &isRead);
 	if (!isRead){
 		errorMessage = QStringLiteral("The contracts of the organization could not be read");
 

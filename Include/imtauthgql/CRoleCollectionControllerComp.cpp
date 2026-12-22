@@ -9,6 +9,7 @@
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Roles.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
+#include <imtcol/imtcol.h>
 #include <imtauth/CRole.h>
 #include <imtauth/CRoleDocumentValidatorComp.h>
 #include <imtauth/imtauth.h>
@@ -127,22 +128,13 @@ sdl::V1_0::imtbase::CVisualStatus CRoleCollectionControllerComp::OnGetObjectVisu
 		return response;
 	}
 
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
-
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
-
-	QString translation = iqt::GetTranslation(
+	response.text = CreateVisualStatusText(
 				m_translationManagerCompPtr.GetPtr(),
-				QString(QT_TR_NOOP("Roles")).toUtf8(),
-				languageId,
-				"CRoleCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Roles"),
+				"imtauthgql::CRoleCollectionControllerComp",
+				*response.text);
+
 	return response;
 }
 
@@ -281,17 +273,11 @@ bool CRoleCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime().toUTC();
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = QString(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isLastModifiedRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("LastModified").toDateTime().toUTC();
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = QString(lastModified);
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -491,6 +477,30 @@ bool CRoleCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& 
 
 	if (availableRoleIds.contains(roleId)){
 		return true;
+	}
+
+	// Session snapshots keep computed permissions but deliberately detach their temporary
+	// group provider. Resolve group-held roles against the live provider for this one item
+	// read, without restoring providers on the session or granting RolesList access.
+	if (commandId == sdl::V1_0::imtauth::CRoleItemGqlRequest::GetCommandId()
+				&& !roleId.isEmpty() && requestUserPtr != nullptr && !requestUserPtr->GetGroups().isEmpty()
+				&& !requestContextPtr->GetTenantId().isEmpty() && !requestContextPtr->HasPermissionBoundary()
+				&& m_bindingManagerCompPtr.IsValid() && m_userGroupProviderCompPtr.IsValid()){
+		imtauth::CIdentifiableUserInfo userWithGroups;
+		if (userWithGroups.CopyFrom(*requestUserPtr)){
+			userWithGroups.SetUserGroupProvider(m_userGroupProviderCompPtr.GetPtr());
+			const QByteArray tenantId = requestContextPtr->GetTenantId();
+			const QByteArray productId = requestContextPtr->GetProductId();
+			auto* bindingManagerPtr = m_bindingManagerCompPtr.GetPtr();
+			istd::IChangeableUniquePtr adaptedPtr;
+			bool isComplete = true;
+			const auto& adaptedUser = GetTenantAdaptedUser(requestContextPtr->GetUserId(), userWithGroups,
+						tenantId, productId, bindingManagerPtr, nullptr, adaptedPtr, &isComplete);
+			const QByteArrayList roles = GetTenantUserRoles(adaptedUser, tenantId, productId, bindingManagerPtr, &isComplete);
+			if (isComplete && roles.contains(roleId)){
+				return true;
+			}
+		}
 	}
 
 	return BaseClass::CheckPermissions(gqlRequest, errorMessage);

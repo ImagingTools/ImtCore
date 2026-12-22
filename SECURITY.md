@@ -55,7 +55,7 @@ Security advisories will be published through:
 
 ### Build Environment Security
 
-ImtCore is built using CMake and QMake build systems. Users should:
+ImtCore is built using CMake. Users should:
 
 - Verify the integrity of downloaded releases
 - Use trusted sources for dependencies (ACF, Qt framework)

@@ -40,4 +40,11 @@ void CGqlRequestContextManager::SetForwardedError(const IGqlContext* contextPtr,
 }
 
 
+bool CGqlRequestContextManager::IsForwardedUnauthorized(const QString& errorMessage)
+{
+	return s_forwardedErrorPtr != nullptr && &s_forwardedErrorPtr->m_errorMessage == &errorMessage
+				&& s_forwardedErrorPtr->m_isUnauthorized;
+}
+
+
 } // namespace imtgql

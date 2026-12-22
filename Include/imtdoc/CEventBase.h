@@ -19,7 +19,7 @@ namespace imtdoc
 	\brief Base class for all document lifecycle event objects.
 
 	Every event produced by the document service carries a common set of
-	document-identifying fields (user-ID, document-ID, type-ID, name, source reference,
+	document-identifying fields (workspace ID, document-ID, type-ID, name, source reference,
 	dirty flag) together with an accept/reject flag that handlers can use to
 	signal whether the event was acted upon.
 
@@ -60,9 +60,9 @@ public:
 	void Reject();
 
 	/**
-		\return The user-ID of the session that owns the affected document.
+		\return The workspace ID of the session that owns the affected document.
 	*/
-	QByteArray GetUserId() const;
+	QByteArray GetWorkspaceId() const;
 
 	/**
 		\return The instance ID of the affected document.
@@ -95,7 +95,7 @@ public:
 protected:
 	bool m_isAccepted = true;  ///< Accept/reject state; initialised to \c true.
 
-	QByteArray m_userId;          ///< Owning user session ID.
+	QByteArray m_workspaceId;          ///< Owning workspace ID.
 	QByteArray m_documentId;      ///< Document instance ID.
 	QByteArray m_documentTypeId;  ///< Registered object type-ID.
 	QString m_documentName;       ///< Human-readable document name.

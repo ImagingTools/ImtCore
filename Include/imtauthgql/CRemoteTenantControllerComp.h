@@ -123,6 +123,10 @@ protected:
 				const sdl::V1_0::imtauth::CGetConnectionsGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetAddressBookPayload OnGetAddressBook(
+				const sdl::V1_0::imtauth::CGetAddressBookGqlRequest& request,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CRemoveConnectionPayload OnRemoveConnection(
 				const sdl::V1_0::imtauth::CRemoveConnectionGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,

@@ -123,5 +123,5 @@ them.
 ## Removed versions
 
 v1, v2 and v3 were removed together with `jqml_compile_web`, `jqml_compile_web2` (CMake), `compyleWeb` and
-`prepareWebQml` (QMake, `Config/QMake/QmlControls.pri`). A product that still calls them has to move to
-`jq_compile_web` (QMake: `jqCompileWeb`). `JQML_VERSION=v3` is refused at configure time.
+`prepareWebQml` (QMake). A product that still calls them has to move to
+`jq_compile_web`. `JQML_VERSION=v3` is refused at configure time. The QMake build was removed altogether.

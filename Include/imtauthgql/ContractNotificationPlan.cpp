@@ -178,6 +178,15 @@ QByteArrayList ToTenantIds(const QVariant& value)
 } // anonymous namespace
 
 
+bool IsDocumentShareEvent(const QString& eventType)
+{
+	namespace te = imtauth::TenantEvent;
+
+	return eventType == te::s_contractDocumentsReceived || eventType == te::s_contractDocumentSharesChanged
+				|| eventType == te::s_contractDocumentSharesRevoked || eventType == te::s_contractDocumentSharesDeclined;
+}
+
+
 QByteArray GetPendingGroupKey(const QByteArray& contractId)
 {
 	return QByteArrayLiteral("contract-pending:") + contractId;
@@ -252,6 +261,11 @@ Plan CreatePlan(const QVariantMap& event, const imtauth::IContractInfo& contract
 		groupKey = GetNoticeGroupKey(contractId, actorTenantId);
 	}
 
+	// The documents of a user of the list go to the organization, its refusal back to the user: a side that is no
+	// organization of the contract is such a user
+	const bool isDocumentEvent = IsDocumentShareEvent(type);
+	const QByteArrayList partyTenantIds = isDocumentEvent ? imtauth::GetContractPartyTenantIds(contract) : QByteArrayList();
+
 	for (const QByteArray& tenantId : recipientTenantIds){
 		Delivery delivery;
 		delivery.tenantId = tenantId;
@@ -261,6 +275,10 @@ Plan CreatePlan(const QVariantMap& event, const imtauth::IContractInfo& contract
 		delivery.partnerTenantId = actorTenantId;
 		delivery.isSubjectLinked = kind.isSubjectLinked;
 		delivery.date = date;
+		if (isDocumentEvent){
+			delivery.isUserRecipient = !partyTenantIds.contains(tenantId);
+			delivery.isPartnerUser = !actorTenantId.isEmpty() && !partyTenantIds.contains(actorTenantId);
+		}
 		retVal.deliveries.append(delivery);
 	}
 

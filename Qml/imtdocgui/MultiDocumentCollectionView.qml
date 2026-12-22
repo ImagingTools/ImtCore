@@ -80,6 +80,7 @@ Item {
 		}
 
 		tabView.setTabName(documentId, documentName)
+		EntityContext.rememberName(documentManager.getDocumentObjectId(documentId), documentName)
 		tabView.setTabDirty(documentId, documentManager.documentIsDirty(documentId))
 	}
 
@@ -269,6 +270,10 @@ Item {
 					if (documentInfo.m_isLoading === false){
 						workspaceView.documentManager.setDocumentIsLoading(String(documentId), false)
 					}
+					continue
+				}
+
+				if (workspaceView.documentManager.documentIsClosingOnServer(String(documentId))){
 					continue
 				}
 

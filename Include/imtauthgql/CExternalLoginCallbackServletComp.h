@@ -40,7 +40,7 @@ protected:
 
 private:
 	imtrest::ConstResponsePtr ProcessCallback(const imtrest::IRequest::CommandParams& params, const imtrest::CHttpRequest& request) const;
-	imtrest::ConstResponsePtr CreatePageResponse(bool isSuccessful, const QString& message, const imtrest::CHttpRequest& request) const;
+	imtrest::ConstResponsePtr CreatePageResponse(bool isSuccessful, const QString& message, const QByteArray& browserKey, const imtrest::CHttpRequest& request) const;
 
 private:
 	I_REF(imtauth::IExternalLoginCallbackHandler, m_callbackHandlerCompPtr);

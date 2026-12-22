@@ -15,6 +15,9 @@ const OPTIONS = [
     ['r', 'root', '<string>', 'root path (default: "/")'],
     ['m', 'mode', '<string>', 'compile mode (choices: "js", "html")'],
     ['', 'list-qml', '', 'print qml files declared by config qmldirs, one path per line'],
+    ['', 'cache', '<dir>', 'reuse unchanged QML parse results and minified applications in a local build directory'],
+    ['', 'shared-runtime', '', 'write a separate versioned runtime (pass for both html and js)'],
+    ['', 'compact', '', 'omit optional runtime modules unused by static QML applications'],
     ['', 'minify', '', 'minify the compiled QML (names of functions and classes are kept)'],
 ]
 
@@ -33,7 +36,7 @@ function parse(args){
         if(arg === '-h' || arg === '--help') return null
         let option = OPTIONS.find(([s, l]) => arg === '--' + l || (s && arg === '-' + s))
         if(!option) throw new Error("unknown option '" + arg + "'")
-        let key = option[1] === 'list-qml' ? 'listQml' : option[1]
+        let key = option[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase())
         if(!option[2]){
             options[key] = true
             continue

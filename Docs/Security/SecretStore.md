@@ -158,12 +158,33 @@ Behaviour of `SecretParam`:
 `JwtSessionController` refuses to sign or accept tokens while its key is empty, e.g. when the store cannot be read
 at the start; before, an empty key would have made tokens with an empty signature valid.
 
+## `SystemSecretProtector` on Linux and macOS
+
+`ImtCryptPck/SystemSecretProtector` (`imtcrypt::CSystemSecretProtectorComp`) protects with DPAPI on Windows.
+On Linux and macOS it used to return the secret unchanged, so the secret was stored in clear text. Now
+`Protect` and `Unprotect` fail there. Windows is unchanged.
+
+Effect on a server on Linux or macOS that uses it: a component that stores secrets through it can no longer
+store a new secret, and can no longer read one it stored before (in clear text).
+
+Check a product: search its compositions (`*.acc`, `*.accl`) and code for `SystemSecretProtector`. If it is
+used only on Windows, nothing changes.
+
+Migration:
+
+1. Replace it by `ImtCryptPck/AesGcmSecretProtector`. Its key is 32 bytes, Base64, in the environment variable
+   named by `KeyEnvironmentVariable` (default `IMT_SECRET_KEY`), e.g. `openssl rand -base64 32`. Keep the key
+   outside the data it protects and back it up: without it the secrets cannot be read.
+2. Set every secret again after the update (e.g. on the settings page). Values stored before are clear text and
+   are refused by `AesGcmSecretProtector` as well; note them before the update if they are not known elsewhere.
+
+Secrets of servers (database, SMTP, JWT, OIDC) belong in the secret store (`SecretParam`, above) instead.
+
 ## Existing code this replaces later
 
 | Today | Problem |
 | --- | --- |
 | `imtbase::CPasswordObfuscator` (database password in the settings) | Obfuscation, not encryption; not used with `PasswordParam` |
-| `CSystemSecretProtectorComp` on Linux and macOS | Returns the secret unchanged |
 | `CAesEncryption` with `StaticEncryptionKeyProvider` (licenses) | AES-CBC without authentication, fixed key and IV in the configuration |
 | SMTP password, OIDC client secrets, JWT key (`key.xml`) | Plain text in configuration and settings files; `SecretParam` replaces them |
 

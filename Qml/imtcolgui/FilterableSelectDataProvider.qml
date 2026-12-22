@@ -36,6 +36,9 @@ QtObject {
 	readonly property bool isPageLoading: __internal.isPageLoading
 	readonly property bool hasMore: __internal.hasMore
 	readonly property var error: __internal.error
+	// The text of the last fetch, and whether anything was asked for yet
+	readonly property string currentFilter: __internal.currentFilter
+	readonly property bool hasRequested: __internal.requestId > 0
 
 	// --- Signals ---
 	signal dataChanged()
@@ -419,6 +422,15 @@ QtObject {
 		}
 		updated[String(id)] = item
 		__internal.selectedItems = updated
+	}
+
+	/*!
+		True if \a requestId is the request the provider waits for: the answer of any other one is outdated.
+		A subclass checks it before it takes anything from an answer besides its rows (counts, for example);
+		onRequestSuccess and onRequestError drop the outdated rows themselves.
+	*/
+	function isCurrentRequest(requestId){
+		return requestId === __internal.requestId
 	}
 
 	// =============================================

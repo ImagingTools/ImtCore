@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// Qt includes
+#include <QtCore/QObject>
+#include <QtTest/QtTest>
+
+
+/**
+	UserUpdate of CUserCollectionControllerComp: within an organization only the roles and the groups of it are edited, as
+	its user editor shows only these; the roles and the groups given outside of it stay. A user saved without roles keeps
+	the direct permissions of the product.
+*/
+class CUserCollectionControllerTest: public QObject
+{
+	Q_OBJECT
+
+private slots:
+	void testUpdateInOrganization_KeepsTheRolesOutsideOfIt();
+	void testUpdateInOrganization_KeepsTheGroupsOutsideOfIt();
+	void testUpdateWithoutRoles_KeepsTheDirectPermissions();
+	void testUpdateInPersonalSpace_SetsAllRoles();
+};
+
+

@@ -44,9 +44,12 @@ Rectangle {
 		Events.subscribeEvent("StartLoading", thumbnailDecoratorContainer.startLoading);
 		Events.subscribeEvent("StopLoading", thumbnailDecoratorContainer.stopLoading);
 		Events.subscribeEvent("ShowPreferencePage", thumbnailDecoratorContainer.showPreferencePage);
+		Events.subscribeEvent("AssistantStateChanged", thumbnailDecoratorContainer.onAssistantStateChanged);
 		Events.subscribeEvent("UpdatePreferencePage", thumbnailDecoratorContainer.updatePreferencePage);
 		
 		PopupManager.popupContainer = popupContainer;
+
+		Events.sendEvent("AssistantStateRequested");
 	}
 	
 	Component.onDestruction: {
@@ -54,11 +57,22 @@ Rectangle {
 		Events.unSubscribeEvent("StopLoading", thumbnailDecoratorContainer.stopLoading);
 		
 		Events.unSubscribeEvent("ShowPreferencePage", thumbnailDecoratorContainer.showPreferencePage);
+		Events.unSubscribeEvent("AssistantStateChanged", thumbnailDecoratorContainer.onAssistantStateChanged);
 		Events.unSubscribeEvent("UpdatePreferencePage", thumbnailDecoratorContainer.updatePreferencePage);
+	}
+
+	// State of the assistant of the application (imtassistgui AssistantCenter)
+	function onAssistantStateChanged(state){
+		assistantDrawerLoader.active = state.active;
+		assistantDrawerLoader.panelVisible = state.panelVisible;
 	}
 	
 	function updateModels(){
 		pagesManager.updateModel();
+	}
+
+	function pagesPermissionsChanged(){
+		return pagesManager.pagesPermissions !== pagesManager.currentPermissions();
 	}
 	
 	function onLogout(){
@@ -173,7 +187,7 @@ Rectangle {
 		id: pagesManager;
 		
 		anchors.left: menuPanel.visible ? menuPanel.right : parent.left;
-		anchors.right: thumbnailDecoratorContainer.right;
+		anchors.right: assistantDrawerLoader.visible ? assistantDrawerLoader.left : thumbnailDecoratorContainer.right;
 		anchors.top: topPanelLoader_.bottom;
 		anchors.bottom: thumbnailDecoratorContainer.bottom;
 		
@@ -183,6 +197,23 @@ Rectangle {
 		anchors.rightMargin: thumbnailDecoratorContainer.pageMargin;
 		
 		activePageIndex: menuPanel.activePageIndex;
+	}
+	
+	// The assistant beside the pages, loaded by URL only while it is enabled: applications without it do not need imtassistgui
+	Loader {
+		id: assistantDrawerLoader;
+
+		property bool panelVisible: false;
+
+		anchors.right: parent.right;
+		anchors.top: topPanelLoader_.bottom;
+		anchors.bottom: parent.bottom;
+
+		width: Math.min(Math.round(parent.width * 0.4), Style.sizeHintXXL * 0.6);
+		visible: active && panelVisible;
+
+		active: false;
+		source: "qrc:/qml/imtassistgui/AssistantDrawer.qml";
 	}
 	
 	DrawingContainer{
@@ -283,6 +314,20 @@ Rectangle {
 		}
 	}
 	
+	// Help that floats over every page (e.g. imtdeskgui's SupportAssistant). Declared before the dialogs,
+	// so a modal dialog still covers it; the popup messages stay on top of both.
+	property Component assistantComp: null;
+
+	Loader {
+		id: assistantLoader;
+
+		anchors.fill: parent;
+		z: topPanelLoader_.z + 1;
+
+		active: thumbnailDecoratorContainer.assistantComp !== null;
+		sourceComponent: thumbnailDecoratorContainer.assistantComp;
+	}
+
 	DialogManagerView {
 		anchors.fill: parent;
 		
@@ -307,9 +352,14 @@ Rectangle {
 			canRecoveryPassword: thumbnailDecoratorContainer.canRecoveryPassword;
 			passwordPolicy: passwordPolicyProvider;
 			mfaApiClient: gqlMfaApiClient;
+			profileApiClient: gqlProfileApiClient;
 
 			GqlBasedMfaApiClient {
 				id: gqlMfaApiClient;
+			}
+
+			GqlBasedProfileApiClient {
+				id: gqlProfileApiClient;
 			}
 			
 			Component.onCompleted: {
@@ -347,13 +397,13 @@ Rectangle {
 		}
 	}
 	
+	// The messages stay at the bottom right; over a dialog they go to the top centre, away from its buttons and its title
 	PopupContainer {
 		id: popupContainer;
 		z: 10000
-		anchors.right: parent.right;
-		anchors.rightMargin: Style.marginM;
+		x: ModalDialogManager.count > 0 ? (parent.width - width) / 2 : parent.width - width - Style.marginM;
 		anchors.bottom: parent.bottom;
-		anchors.bottomMargin: Style.marginM;
+		anchors.bottomMargin: ModalDialogManager.count > 0 ? Math.max(Style.marginM, parent.height - popupContainer.messagesHeight - Style.marginM) : Style.marginM;
 	}
 	
 	Loader {

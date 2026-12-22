@@ -1,15 +1,15 @@
 // The runtime, exposed as window.JQ: the QML types by name and what generated code calls.
 const engine = require('./Core/engine')
-const { defineType, scopedView } = require('./Core/type')
+const { defineType, scopedView, methodValue, methodNames } = require('./Core/type')
 const { QtObject, GroupObject, QtBinding } = require('./Core/QtObject')
 const { setRootProvider } = require('./Core/Resources')
-const { Qt } = require('./Qt/Qt')
+const { Qt, callLaterMember } = require('./Qt/Qt')
 const { files, load } = require('./QtQml/files')
 const { Component } = require('./QtQml/Component')
 const { Timer } = require('./QtQml/Timer')
 const { Connections } = require('./QtQml/Connections')
 const { Binding } = require('./QtQml/Binding')
-const { aliasValue, withAliasField, bindAliasField } = require('./QtQml/AliasValue')
+const { aliasValue, withAliasField, bindAliasField, resolveAliasTarget } = require('./QtQml/AliasValue')
 const { ListModel } = require('./QtQml/Models/ListModel')
 const { Instantiator } = require('./QtQml/Models/Instantiator')
 const { ItemSelectionModel } = require('./QtQml/Models/ItemSelectionModel')
@@ -173,11 +173,12 @@ function writeAliasField(target, name, field, kind, next){
     owner.$write(id, withAliasField(aliasValue(owner.$v[id], kind), field, next))
 }
 
-// Binding written on an alias goes to the aliased property, evaluated with the alias owner as self
-function bindAlias(owner, name, fn, scope){
+// Binding written on an alias goes to the aliased property, evaluated with the alias owner as self, or with the object
+// whose document writes it (subAssign)
+function bindAlias(owner, name, fn, scope, self = owner){
     let [target, id, field, kind] = owner.constructor.$aliases[name](owner)
-    if(field === undefined) return target.$bind(id, fn, scope, owner)
-    return bindAliasField(target, id, field, kind, fn, scope, owner)
+    if(field === undefined) return target.$bind(id, fn, scope, self)
+    return bindAliasField(target, id, field, kind, fn, scope, self)
 }
 
 // QML methods are bound to their object, also when read as a value: obj.ping.connect(handler).
@@ -190,7 +191,11 @@ function defineMethod(Class, name, fn, params){
     }
     Object.defineProperty(Class.prototype, name, {
         get(){
-            return Object.prototype.hasOwnProperty.call(this, key) ? this[key] : (this[key] = fn.bind(this))
+            if(Object.prototype.hasOwnProperty.call(this, key)) return this[key]
+            // the object is the scope of the method (its QML context): Qt.callLater drops its call once the object is gone
+            let bound = this[key] = fn.bind(this)
+            bound.$scopeObject = this
+            return bound
         },
         set(value){
             this[key] = value
@@ -215,7 +220,8 @@ function aliasAssign(obj, name, child, array = false){
     let [owner, prop, typed] = list
     let items = array ? child : [child]
     if(typed){
-        owner[prop].push(...items.map(item => ownValue(owner, item)))
+        const target = owner[prop]
+        for(const item of items) target.push(ownValue(owner, item))
         return
     }
     for(const item of items){
@@ -341,7 +347,8 @@ const moduleScripts = {}    // module -> its qmldir scripts
 // a script imported by a script: a library is shared, another script gets an instance of its own in the same context
 function instantiate(ref, s){
     let imports = ref.imports().map(i => i && i.factory ? (i.library ? si(i, null) : instantiate(i, s)) : i)
-    return ref.factory(Qt.$at(ref.url), s, ...imports)
+    // `this` at the top level of a script is the global object: a UMD library (moment.js) sets its name there
+    return ref.factory.call(globalThis, Qt.$at(ref.url), s, ...imports)
 }
 
 // a free name of a script: the importing context, then the global object
@@ -383,6 +390,7 @@ function ns(name){
     if(!namespaces[name]){
         let types = qmlModule(name)
         namespaces[name] = new Proxy(types, {
+            has(target, key){ return typeof key === 'string' && !!(types[key] || JQ.types[key]) },
             get(target, key){
                 if(typeof key !== 'string') return undefined
                 let Class = load(types[key]) || JQ.types[key]
@@ -401,6 +409,12 @@ function subAssign(owner, name, entries, scope){
     if(target && target.constructor && target.constructor.$type && target.$v){
         for(let [key, isExpression, value] of entries){
             let prop = target.constructor.$type.propByName.get(key)
+            // an alias of the type of the object: table.cacheBuffer, an alias of the property of a view inside the table
+            if(!prop && resolveAliasTarget(target, key)){
+                if(isExpression) bindAlias(target, key, value, scope, owner)
+                else target[key] = value
+                continue
+            }
             if(!prop){
                 engine.reportError('Cannot assign to non-existent property "' + key + '"', owner.constructor.name + '.' + name)
                 continue
@@ -474,6 +488,13 @@ const JQ = {
     batch: engine.batch,
     stats: engine.stats,
     Qt,
+    Promise: require('./Core/QmlPromise').QmlPromise,
+    // Qt.callLater(obj.name, ...) in the code of a QML document (codegen)
+    qtCallLaterMember: (obj, key, ...args) => callLaterMember(obj, key, args),
+    // obj.name of a method of a type, read as a value in the code of a QML document (codegen): bound to obj
+    methodValue,
+    // the names the compiler reads with methodValue
+    methodNames: () => methodNames(module.exports.types),
     // QML types by name
     types: {
         QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator, ItemSelectionModel, TableModel, TableModelColumn, TreeModel,
@@ -504,6 +525,8 @@ const JQ = {
         BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
         Locale: require('./Qt/Locale').Locale,
+        ...require('./QtPositioning/Coordinate'),
+        ...require('./QtLocation/Map'),
         // QtQuick.Controls (Basic) and QtQuick.Templates ('T.Button')
         ...require('./QtQuick/Controls/index').types(),
         'T.HeaderViewDelegate': HeaderViewDelegate,
@@ -524,6 +547,11 @@ const JQ = {
     textLayout: require('./QtQuick/TextLayout'),
     QtObject, GroupObject, Item, Anchors, Rectangle, Text, MouseArea, Column, Row, Component, Timer, FocusScope,
 }
+
+// QtLocation and QtPositioning are imported QML modules. The namespace functions/constructors are
+// exposed through the same module lookup as their creatable QML types.
+Object.assign(qmlModule('QtPositioning'), require('./QtPositioning/Coordinate'))
+Object.assign(qmlModule('QtLocation'), require('./QtLocation/Map'))
 
 if(typeof globalThis !== 'undefined'){
     // the web context translates (and makes qsTr bindings follow the language)

@@ -18,6 +18,13 @@
         <Element Id="CollectionHeadersProvider" PackageId="ImtColPck" ComponentId="CollectionHeadersProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="DateTimeHeaderIds" Type="Id[]" ExportId="">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>lastConnection</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
                     <AttributeInfo Id="FilterableHeaderIds" Type="Id[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -305,6 +312,9 @@
                     <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PasswordPolicy"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="PendingConfirmationStore" Type="Reference" ExportId="PendingConfirmationStore">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RegistrationCodeSender" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="RegistrationMail/RegistrationCodeSender"/>
                     </AttributeInfo>
@@ -321,6 +331,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SessionCollection" Type="Reference" ExportId="SessionCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SetupToken" Type="Reference" ExportId="SetupToken">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
@@ -533,6 +546,9 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="CodeValidityPeriod" Type="Integer" ExportId="">
                         <Data IsEnabled="true" Value="180"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SharedController" Type="Reference" ExportId="SharedUserVerificationController">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="UserVerificationCollection" Type="Reference" ExportId="UserVerificationCollection">
                         <Data IsEnabled="false"/>

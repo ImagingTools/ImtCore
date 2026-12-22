@@ -43,26 +43,22 @@ QByteArray CParticipantDbDelegateComp::CreateAddParticipantQuery(
 		return QByteArray();
 	}
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid()
-		&& m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		const QString newId = QUuid::createUuid().toString(QUuid::WithoutBraces);
 		return QString(
 			"INSERT OR IGNORE INTO \"ConversationParticipants\" (\"Id\", \"ConversationId\", \"UserId\") "
 			"VALUES('%1', '%2', '%3');")
 			.arg(newId)
-			.arg(conversationId)
-			.arg(userId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+			.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 			.toUtf8();
 	}
 
 	return QString(
 		"INSERT INTO \"ConversationParticipants\" (\"ConversationId\", \"UserId\") "
 		"VALUES('%1', '%2') ON CONFLICT DO NOTHING;")
-		.arg(conversationId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.toUtf8();
 }
 
@@ -78,28 +74,9 @@ QByteArray CParticipantDbDelegateComp::CreateRemoveParticipantQuery(
 	return QString(
 		"DELETE FROM \"ConversationParticipants\" "
 		"WHERE \"ConversationId\"='%1' AND \"UserId\"='%2';")
-		.arg(conversationId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.toUtf8();
-}
-
-
-idoc::MetaInfoPtr CParticipantDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CParticipantDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
 }
 
 

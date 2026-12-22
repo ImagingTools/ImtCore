@@ -37,7 +37,7 @@ Item {
 		nameInput.text = draft.name || ""
 		typeCB.currentIndex = typeModel.fill(termsPage.editor.availableTypes(), "typeId", "name", draft.typeId || "")
 		descriptionInput.text = draft.description || ""
-		termsInput.text = draft.terms || ""
+		termsPage.__setTerms(draft.terms || "")
 		termsPage.__filling = false
 		termsPage.__shown = true
 	}
@@ -63,7 +63,17 @@ Item {
 		var draft = termsPage.editor.draft
 		draft.name = nameInput.text
 		draft.description = descriptionInput.text
-		draft.terms = termsInput.text
+		draft.terms = termsPage.termsText()
+	}
+
+	// The text agreed, as the field holds it
+	function termsText() {
+		return termsElement.controlItem ? termsElement.controlItem.text : ""
+	}
+
+	function __setTerms(text) {
+		if (termsElement.controlItem)
+			termsElement.controlItem.text = text
 	}
 
 	ChoiceModel {
@@ -141,14 +151,24 @@ Item {
 					readOnly: !termsPage.__isEditable
 				}
 
-				TextInputElementView {
-					id: termsInput
-					onTextChanged: {
-						termsPage.__changed()
-					}
+				// The text agreed runs over several lines: the field takes the whole row, under its name
+				ElementView {
+					id: termsElement
 					name: qsTr("Terms")
-					readOnly: !termsPage.__isEditable
-					placeHolderText: qsTr("The terms agreed, or attach the main text")
+					controlWidth: termsElement.contentWidth
+					controlComp: Component {
+						TextEditCustom {
+							objectName: "ContractTermsText"
+							width: termsElement.fittedControlWidth
+							height: 6 * Style.controlHeightS
+							isDinamicHeight: false
+							readOnly: !termsPage.__isEditable
+							placeHolderText: qsTr("The terms agreed, or attach the main text")
+							onTextChanged: {
+								termsPage.__changed()
+							}
+						}
+					}
 				}
 			}
 		}

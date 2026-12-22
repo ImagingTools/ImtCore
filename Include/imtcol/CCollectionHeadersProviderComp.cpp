@@ -55,6 +55,10 @@ bool CCollectionHeadersProviderComp::GetHeaderInfo(const QByteArray& headerId, H
 		}
 	}
 
+	if (m_dateTimeHeadersIdsAttrPtr.IsValid() && m_dateTimeHeadersIdsAttrPtr.FindValue(headerId) >= 0){
+		headerInfo.valueType = VT_DATE_TIME;
+	}
+
 	return true;
 }
 

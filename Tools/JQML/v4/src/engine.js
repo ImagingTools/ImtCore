@@ -6,7 +6,7 @@
 // and root of the enclosing components (delegates have a parent scope), and finally the globals
 // (Math, JSON, Date, console, Qt, Item, time).
 
-import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, FLEXBOX_ENUMS, GridPositioner, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
+import { readUnlaid, customDescriptor, signalDescriptor, Animation, ANIMATION_TYPES, FLEXBOX_ENUMS, GridPositioner, AnchorLine, BindingValue, BUILTIN_TYPES, COMPONENT_ENUM_VALUE, ComponentItem, Coordinate, createSdlObject, duringChange, FILE_DIALOG_MODES, flushDeclarativeFocus, FONT_FIELDS, getFocusItem, hooks, Item, ListModel, ListView, linkToOwner, Loader, MapItemView, modelCount, modelScopeData, modelVersion, Placeholder, POINTER_DEVICE, queueDeclarativeFocus, readRows, readUntracked, Repeater, Instantiator, resetDrags, resetFocus, updateDrags, setSceneActive, Stack, TestCase, TEXT_FORMAT, Timer, TRANSFORM_ORIGIN, TreeItemModel } from './items.js';
 import { fonts } from './fonts.js';
 import { md5 } from './md5.js';
 import { KEY, MODIFIERS, NAMED_KEY_HANDLERS, qtKeyEvent, STANDARD_KEYS } from './keys.js';
@@ -87,6 +87,13 @@ const VIEW_OF_CONTEXT = Symbol('view');
 const SCOPE_OF_CONTEXT = Symbol('scope');
 // `parent` of a Window: Qt's item tree ends at it.
 const WINDOW_PARENT = { get: () => null, set: Object.getOwnPropertyDescriptor(Item.prototype, 'parent').set, enumerable: true, configurable: true };
+// From now on `object[name] = null` is ignored.
+function keepWhenNull(object, name) {
+	let proto = object;
+	while (!Object.prototype.hasOwnProperty.call(proto, name)) proto = Object.getPrototypeOf(proto);
+	const { get, set } = Object.getOwnPropertyDescriptor(proto, name);
+	Object.defineProperty(object, name, { get, set(value) { if (value !== null && value !== undefined) set.call(this, value); }, configurable: true });
+}
 const NOT_CONSTANT = Symbol('not constant');
 // Qt's `QString::arg`: replaces every exact occurrence of the lowest `%N` marker. `%10` is marker 10, not marker 1.
 function replaceArgMarker(text, n, value) {
@@ -1121,6 +1128,8 @@ export class Engine {
 		this.documentScope = this.newScope(null, doc.path);
 		const root = this.createItem(doc.def, this.documentScope, host, [], undefined, 0);
 		root.anchors.fill = host;
+		// A root Window has no parent: the null of its `anchors.fill: parent` must not take the anchor away
+		if (root.parent === null) keepWhenNull(root.anchors, 'fill');
 		this.evaluateBindings();
 		this.runCompletedFrom(0);
 		return root;
@@ -1667,6 +1676,8 @@ ${js}
 	addBinding(owner, path, fn, line, file = '', scope = null, key = path.length === 1 ? path[0] : path.join('.')) {
 		if (owner.$bindings === null) owner.$bindings = [];
 		owner.$unrun = true;
+		// As in Qt, a binding of the whole font replaces the bindings of its fields
+		if (key === 'font') for (const name of FONT_FIELDS) this.dropBinding(owner, `font.${name}`);
 		const existing = this.bindingOf(owner, key);
 		if (existing !== undefined) {
 			{

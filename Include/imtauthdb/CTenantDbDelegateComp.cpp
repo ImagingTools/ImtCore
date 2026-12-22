@@ -3,7 +3,6 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QFile>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
@@ -20,7 +19,6 @@
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
@@ -223,12 +221,7 @@ QByteArray CTenantDbDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	QString idsJoined = escapedIds.join(", ");
+	const QString idsJoined = imtdb::SqlValueList(objectIds);
 
 	QByteArray result;
 	// Delete permissions first (explicit for DBs where FK CASCADE may not be enforced)
@@ -276,11 +269,11 @@ bool CTenantDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 		idoc::IDocumentMetaInfo& metaInfo) const
 {
 	if (record.contains("Name")){
-		metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_NAME, record.value("Name").toString());
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_TITLE, record.value("Name").toString());
 	}
 
 	if (record.contains("Description")){
-		metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_DESCRIPTION, record.value("Description").toString());
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, record.value("Description").toString());
 	}
 
 	if (record.contains("UpdatedAt")){
@@ -294,19 +287,6 @@ bool CTenantDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 	}
 
 	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 
@@ -433,10 +413,8 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 	}
 
 	QString baseQuery = QStringLiteral("SELECT * FROM (%1) AS _t").arg(GetTenantRelationScopeSubquery(userId, ExtractDelegatingTenantIds(paramsPtr)));
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId();
-	const bool isSQLite = (driverId == "QSQLITE");
 	QString retVal;
-	if (isSQLite){
+	if (IsSqliteDriver()){
 		// SQLite does not support parentheses around a top-level SELECT statement
 		retVal = baseQuery;
 		retVal += QStringLiteral(" ") + filterQuery;
@@ -572,59 +550,7 @@ bool CTenantDbDelegateComp::CreateAuxTableIfNeeded(bool autoCreate, const QStrin
 		return true;
 	}
 
-	QString resourcePath = QString::fromUtf8(scriptPath);
-	if (!resourcePath.startsWith(QStringLiteral(":/"))){
-		resourcePath = imtdb::GetSqlResourcePath(*m_databaseEngineCompPtr, resourcePath);
-	}
-
-	QFile scriptFile(resourcePath);
-	if (!scriptFile.open(QFile::ReadOnly)){
-		qWarning() << "CTenantDbDelegateComp: table creation script" << scriptFile.fileName() << "could not be loaded";
-		return false;
-	}
-
-	QByteArray createTableQuery = scriptFile.readAll();
-	scriptFile.close();
-
-	QByteArray tableScheme = GetTableScheme();
-	if (!tableScheme.isEmpty()){
-		createTableQuery.replace("${TableScheme}", tableScheme);
-	}
-	else{
-		createTableQuery.replace("${TableScheme}", "public");
-	}
-
-	QSqlError sqlError;
-	QByteArray executedQuery = createTableQuery;
-	const bool isSqlite = m_databaseEngineCompPtr->GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-	if (isSqlite){
-		sqlError = QSqlError();
-		const QList<QByteArray> statements = createTableQuery.split(';');
-		for (QByteArray statement : statements){
-			statement = statement.trimmed();
-			if (statement.isEmpty()){
-				continue;
-			}
-
-			executedQuery = statement;
-			m_databaseEngineCompPtr->ExecSqlQuery(statement, &sqlError);
-			if (sqlError.type() != QSqlError::NoError){
-				break;
-			}
-		}
-	}
-	else{
-		m_databaseEngineCompPtr->ExecSqlQuery(createTableQuery, &sqlError);
-	}
-
-	if (sqlError.type() != QSqlError::NoError){
-		qCritical() << "CTenantDbDelegateComp: table" << tableName << "could not be created."
-					<< "Error:" << sqlError
-					<< "Query:" << executedQuery;
-		return false;
-	}
-
-	return true;
+	return ExecuteTableScript(scriptPath, tableName);
 }
 
 

@@ -73,7 +73,6 @@ ImtCoreCustomConfigureSdlCppQml(CXX NO_OBJECTS
 2. **Один флаг для схем проекта, которые импортируют друг друга.** Например, если `Rs485.sdl` импортирует `FrameStructure.sdl`, то `NO_OBJECTS` должен быть либо у обеих схем, либо ни у одной.
 3. **Коллизии выходных файлов.** `FooObjects.h` — это Objects-заголовок схемы `Foo` и основной заголовок схемы с именем `FooObjects`. Если две схемы порождают один и тот же файл, CMake сообщает об ошибке `SDL output file collision`. Не называйте схему `<Другая>Objects`.
 4. **Суффикс `Objects`** задан в двух местах, значения должны совпадать: `ISdlProcessArgumentsParser::s_objectsFileSuffix` (C++) и `IMT_SDL_OBJECTS_SUFFIX` (`ImtCoreSdlCustomConfig.cmake`).
-5. **QMake.** Интеграция SDL для QMake (`Config/QMake/SdlConfiguration.pri`) не поддерживает Objects: `<Schema>Objects.h` не обрабатывается moc, режим `--cpp-mode=IMPL` не поддерживается.
 
 ## 4. Что изменилось для кода, использующего SDL
 

@@ -289,6 +289,42 @@ void CPermissionRequirementsTest::testRequirementsListIsNotTransitive()
 }
 
 
+void CPermissionRequirementsTest::testMergedRootKeepsOwnSubFeatures()
+{
+	const QByteArray customersView = "/Administration/Directory/Customers/View";
+	const QByteArray customersEdit = "/Administration/Directory/Customers/Edit";
+	const QByteArray customersAdd = "/Administration/Directory/Customers/Edit/Add";
+	const QByteArray usersView = "/Administration/Users/View";
+	const QByteArray usersOwn = "/Administration/Users/Own";
+
+	// The product declares Administration with its own directory and a leaf in the users of the authorization server.
+	const Requirements requirements = {{customersEdit, {customersView}}};
+	imtlic::IFeatureInfo::FeatureInfoPtr customersEditPtr = CreateFeature(customersEdit, requirements, {customersAdd});
+	imtlic::IFeatureInfo::FeatureInfoPtr customersPtr = CreateFeature("/Administration/Directory/Customers", requirements, {customersView});
+	customersPtr->InsertSubFeature(customersEditPtr);
+	imtlic::IFeatureInfo::FeatureInfoPtr directoryPtr = CreateFeature("/Administration/Directory", requirements);
+	directoryPtr->InsertSubFeature(customersPtr);
+
+	imtlic::CIdentifiableFeatureInfo ownAdministration;
+	FillFeature(ownAdministration, "/Administration", requirements);
+	ownAdministration.InsertSubFeature(directoryPtr);
+	ownAdministration.InsertSubFeature(CreateFeature("/Administration/Users", requirements, {usersOwn}));
+
+	// The authorization server declares the same root with the users.
+	imtlic::CIdentifiableFeatureInfo serverAdministration;
+	FillFeature(serverAdministration, "/Administration", Requirements());
+	serverAdministration.InsertSubFeature(CreateFeature("/Administration/Users", Requirements(), {usersView}));
+
+	imtlic::MergeSubFeatures(ownAdministration, serverAdministration);
+
+	imtlic::CProductInfo product;
+	QVERIFY(product.AddFeature("Administration", serverAdministration));
+
+	QCOMPARE(Sorted(imtlic::CollectProductPermissions(product)), Sorted({customersAdd, customersView, usersOwn, usersView}));
+	QCOMPARE(imtlic::CollectImpliedPermissions(product, {customersAdd}), QByteArrayList({customersView}));
+}
+
+
 void CPermissionRequirementsTest::testProductTakesRequiredGroup()
 {
 	imtlic::CProductInfo catalog;
