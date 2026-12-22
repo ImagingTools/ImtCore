@@ -8714,6 +8714,21 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+332"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
+    </message>
 </context>
 <context>
     <name>CReportDocumentViewComp</name>
@@ -8988,6 +9003,21 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+1"/>
         <source>No connection to the server</source>
         <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+267"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
     </message>
 </context>
 <context>
@@ -20767,6 +20797,21 @@ Fehler: 0</translation>
         <source>Create account</source>
         <translation>Konto erstellen</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="-98"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+2"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
+    </message>
 </context>
 <context>
     <name>SupportAssistant</name>
@@ -26870,6 +26915,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Password doesn&apos;t match</source>
         <translation>Passwörter stimmen nicht überein</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -26897,6 +26957,26 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+62"/>
         <source>Password doesn&apos;t match</source>
         <translation>Passwörter stimmen nicht überein</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
     </message>
 </context>
 <context>
