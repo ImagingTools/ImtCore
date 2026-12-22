@@ -173,10 +173,14 @@ Rectangle {
 	}
 
 	function removeDirect(itemIds){
+		let removedIds = {}
+		for (let k = 0; k < itemIds.length; k++){
+			removedIds[itemIds[k]] = true
+		}
 		let items = container.directItems()
 		let kept = []
 		for (let i = 0; i < items.length; i++){
-			if (itemIds.indexOf(items[i].id) < 0){
+			if (removedIds[items[i].id] !== true){
 				kept.push(items[i])
 			}
 		}
@@ -185,17 +189,17 @@ Rectangle {
 
 	// Unchecks the rows that are gone or no longer direct, e.g. after the assignments were re-read.
 	function keepSelectedDirectRows(){
-		let directIds = []
+		let directIds = {}
 		for (let i = 0; i < container.rows.length; i++){
 			if (container.rows[i].direct){
-				directIds.push(container.rows[i].id)
+				directIds[container.rows[i].id] = true
 			}
 		}
 
 		let selectedIds = itemsTable.selectionManager.selectedIds
 		let staleIds = []
 		for (let k = 0; k < selectedIds.length; k++){
-			if (directIds.indexOf(selectedIds[k]) < 0){
+			if (directIds[selectedIds[k]] !== true){
 				staleIds.push(selectedIds[k])
 			}
 		}
@@ -232,27 +236,26 @@ Rectangle {
 	 * are no longer there and returns the direct rows the caller has to add as new elements.
 	 */
 	function syncAssignments(assignments){
-		let present = []
+		let rowsById = {}
+		for (let k = 0; k < container.rows.length; k++){
+			rowsById[container.rows[k].id] = container.rows[k]
+		}
+		let presentIds = {}
 		for (let i = assignments.count - 1; i >= 0; i--){
 			let item = assignments.get(i).item
 			let itemId = String(item.m_id)
-			let row = null
-			for (let k = 0; k < container.rows.length; k++){
-				if (container.rows[k].id === itemId){
-					row = container.rows[k]
-				}
-			}
+			let row = rowsById[itemId]
 			if (!row){
 				assignments.removeElement(i)
 				continue
 			}
 			item.m_direct = row.direct
-			present.push(itemId)
+			presentIds[itemId] = true
 		}
 
 		let added = []
 		for (let n = 0; n < container.rows.length; n++){
-			if (container.rows[n].direct && present.indexOf(container.rows[n].id) < 0){
+			if (container.rows[n].direct && presentIds[container.rows[n].id] !== true){
 				added.push(container.rows[n])
 			}
 		}

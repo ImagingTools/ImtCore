@@ -59,6 +59,28 @@ TestCase {
 		compare(table.rows.length, 2)
 	}
 
+	// The stored list follows the rows: a removed one goes, a changed one changes, the new ones are given back to be added
+	function test_theStoredListFollowsTheRows(){
+		let table = createTemporaryObject(tableComp, testCase.parent)
+		let stored = [{"m_id": "a", "m_direct": true}, {"m_id": "gone", "m_direct": true}, {"m_id": "b", "m_direct": false}]
+		let assignments = {
+			"get": function(index){ return {"item": stored[index]} },
+			"removeElement": function(index){ stored.splice(index, 1) }
+		}
+		Object.defineProperty(assignments, "count", {"get": function(){ return stored.length }})
+		table.rows = [{"id": "a", "title": "A", "direct": true, "paths": []}, {"id": "b", "title": "B", "direct": true, "paths": ["Group G"]},
+			{"id": "c", "title": "C", "direct": true, "paths": []}, {"id": "d", "title": "D", "direct": false, "paths": ["Group G"]}]
+
+		let added = table.syncAssignments(assignments)
+		compare(stored.map(function(item){ return item.m_id }), ["a", "b"])
+		compare(stored[1].m_direct, true)
+		compare(added.map(function(row){ return row.id }), ["c"], "Only the direct new ones are added")
+
+		table.removeDirect(["a", "b"])
+		compare(directIds(table), ["c"])
+		compare(table.rows.length, 3, "The inherited ones stay")
+	}
+
 	function test_anItemIsAddedOnce(){
 		let table = createTemporaryObject(tableComp, testCase.parent)
 		table.setDirectItems([{"id": "a", "name": "A"}, {"id": "a", "name": "A"}, {"id": "n"}])

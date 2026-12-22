@@ -188,6 +188,8 @@ SimpleCollectionPage {
 		)
 	}
 
+	readonly property var __permissionsPopup: orgPermsPopup
+
 	function showMemberOrgPermissionsPopup(memberData) {
 		var tid = membersPage.model ? membersPage.model.m_id : ""
 		// The ticks of the member shown before must not stay under the new name
@@ -208,7 +210,6 @@ SimpleCollectionPage {
 
 	Popup {
 		id: orgPermsPopup
-		objectName: "MemberPermissionsPopup"
 		parent: ModalDialogManager.activeView
 		modal: true
 		dim: true

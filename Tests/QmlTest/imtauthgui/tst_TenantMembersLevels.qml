@@ -362,7 +362,7 @@ TestCase {
 		let context = createPage({})
 		context.apiClient.permissionReads = []
 		context.page.showMemberOrgPermissionsPopup({"id": userId, "name": userName, "organizationPermissions": ["/C"]})
-		context.popup = findChild(context.page, "MemberPermissionsPopup")
+		context.popup = context.page.__permissionsPopup
 		context.table = findChild(context.page, "MemberPermissionsTable")
 		verify(context.popup.opened)
 		return context

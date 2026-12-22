@@ -953,6 +953,19 @@ TestCase {
 		compare(view.responsibleUserName, "Hugo")
 	}
 
+	// A name that cannot be read is not replaced by an ID in the header
+	function test_aRefusedNameOfTheResponsibleIsNotShown(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let answers = []
+		let members = {"fetchOrganizationMemberPage": function(tenantId, request, callback){ answers.push(callback) }}
+		let view = testCase.loadEditable(client, 3)
+		view.tenantApiClient = members
+		view.privateInfo = {"responsibleUserId": "u7"}
+		answers[0](null, "Access denied")
+		compare(view.responsibleUserName, "")
+		verify(!findChild(view, "ContractResponsibleRow").visible)
+	}
+
 	// Cleared, the owner of the organization is responsible
 	function test_aClearedResponsibleIsTheOwner(){
 		let context = openResponsiblePage()

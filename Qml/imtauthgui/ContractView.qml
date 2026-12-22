@@ -87,6 +87,7 @@ ViewBase {
 
 	// The name of the responsible person, read by its ID; its ID when it is no member any more
 	property string responsibleUserName: ""
+	property bool isResponsibleReadFailed: false
 	property int __responsibleGeneration: 0
 
 	// A contract of the organization with its own groups or a list of users: the server links them, the users accept its terms
@@ -141,13 +142,19 @@ ViewBase {
 		var generation = ++contractView.__responsibleGeneration
 		var userId = contractView.responsibleUserId
 		contractView.responsibleUserName = ""
+		contractView.isResponsibleReadFailed = false
 		if (userId === "" || contractView.tenantId === "" || !contractView.tenantApiClient)
 			return
 		var request = {"text": "", "membersOnly": true, "userIds": [userId], "offset": 0, "count": 1}
 		contractView.tenantApiClient.fetchOrganizationMemberPage(contractView.tenantId, request, function(data, errorText) {
 			if (!contractView || generation !== contractView.__responsibleGeneration)
 				return
-			contractView.responsibleUserName = data && data.rows.length > 0 ? (data.rows[0].userName || userId) : userId
+			// Refused or failed: the ID is not passed for a name
+			if (!data) {
+				contractView.isResponsibleReadFailed = true
+				return
+			}
+			contractView.responsibleUserName = data.rows.length > 0 ? (data.rows[0].userName || userId) : userId
 		})
 	}
 
@@ -1438,6 +1445,8 @@ ViewBase {
 			visible: contractView.contract !== null && !contractView.isNew && text !== ""
 			wrapMode: Text.WordWrap
 			text: contractView.__periodLine(contractView.contract)
+			// The names and the comments of the parties are shown as they are, not as markup
+			textFormat: Text.PlainText
 			font.pixelSize: Style.fontSizeS
 			color: Style.inactiveTextColor
 		}
@@ -1449,6 +1458,7 @@ ViewBase {
 			readonly property string stepText: contractView.ownStepText()
 			// Internal data of the organization: neither a partner nor a member sees it
 			readonly property bool showsResponsible: !contractView.isNew && !contractView.isMemberView && contractView.privateInfo !== null
+				&& (contractView.responsibleUserId === "" || contractView.responsibleUserName !== "")
 
 			width: parent.width
 			height: Math.max(ownStepItem.stepText !== "" ? ownStepLabel.height : 0, ownStepItem.showsResponsible ? responsibleRow.height : 0)
@@ -1506,6 +1516,7 @@ ViewBase {
 			visible: text !== ""
 			wrapMode: Text.WordWrap
 			text: contractView.nextStepText()
+			textFormat: Text.PlainText
 			font.pixelSize: Style.fontSizeM
 			color: Style.textColor
 		}
@@ -1880,20 +1891,33 @@ ViewBase {
 			readonly property bool canAssign: contractView.canEdit && contractView.privateInfo !== null && !contractView.isBusy
 			// The chosen member; empty for the organization owner
 			property string chosenUserId: contractView.responsibleUserId
-			property string chosenUserName: contractView.responsibleUserName
+			property string chosenUserName: responsiblePage.assignedName()
+
+			// A person is assigned also when the name cannot be read: the field must not look empty
+			function assignedName() {
+				return contractView.isResponsibleReadFailed ? contractView.responsibleUserId : contractView.responsibleUserName
+			}
+
+			function showAssignedName() {
+				if (responsiblePage.chosenUserId === contractView.responsibleUserId)
+					responsiblePage.chosenUserName = responsiblePage.assignedName()
+			}
 
 			Connections {
 				target: contractView
 
 				function onResponsibleUserIdChanged() {
 					responsiblePage.chosenUserId = contractView.responsibleUserId
-					responsiblePage.chosenUserName = contractView.responsibleUserName
+					responsiblePage.showAssignedName()
 				}
 
 				// The name is read by the card; the members are offered here a portion at a time
 				function onResponsibleUserNameChanged() {
-					if (responsiblePage.chosenUserId === contractView.responsibleUserId)
-						responsiblePage.chosenUserName = contractView.responsibleUserName
+					responsiblePage.showAssignedName()
+				}
+
+				function onIsResponsibleReadFailedChanged() {
+					responsiblePage.showAssignedName()
 				}
 			}
 
