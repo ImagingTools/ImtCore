@@ -34,6 +34,10 @@ const qint64 s_maxSettingsFileSize = 4 * 1024 * 1024;
 const int s_writeAttempts = 20;
 const unsigned long s_writeRetryDelay = 50;
 
+// Reading the settings file is tried again for two seconds after it failed: another program may be writing it
+const qint64 s_readRetryPeriod = 2000;
+const int s_readRetryDelay = 100;
+
 
 bool ReadSmallFile(const QString& filePath, QByteArray& content, QString& errorMessage)
 {
@@ -86,8 +90,13 @@ bool CScriptedSettingsComp::SetValue(const QByteArray& path, const QJsonValue& v
 	{
 		QMutexLocker locker(&m_mutex);
 
-		if (!EnsureLoaded()){
-			errorMessage = QStringLiteral("the settings described by a schema are not available");
+		const bool isLoaded = EnsureLoaded();
+		// The values in memory would be written over those of the file, which another program may have changed
+		const bool isReadPending = isLoaded && (m_isFirstReadPending || m_isReadRetrying);
+		if (!isLoaded || isReadPending){
+			errorMessage = isReadPending
+						? QStringLiteral("the settings file '%1' could not be read yet").arg(QDir::toNativeSeparators(m_filePath))
+						: QStringLiteral("the settings described by a schema are not available");
 			SendErrorMessage(0, QStringLiteral("Unable to set '%1': %2").arg(QString::fromUtf8(path), errorMessage), s_messageSource);
 			if (errorMessagePtr != nullptr){
 				*errorMessagePtr = errorMessage;
@@ -173,6 +182,12 @@ void CScriptedSettingsComp::OnComponentCreated()
 
 void CScriptedSettingsComp::OnComponentDestroyed()
 {
+	{
+		QMutexLocker locker(&m_mutex);
+
+		m_readRetryTimerPtr.reset();
+	}
+
 	m_watcherPtr.reset();
 
 	BaseClass::OnComponentDestroyed();
@@ -225,11 +240,12 @@ void CScriptedSettingsComp::Load()
 
 	m_loadState = LS_LOADED;
 
-	ReadSettingsFile(true);
-
+	// Before the first read: a settings file that cannot be read yet is read again by the timer of the watcher
 	if (*m_autoReloadAttrPtr){
 		WatchSettingsFile();
 	}
+
+	ReadSettingsFile(true);
 }
 
 
@@ -314,24 +330,30 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 	QByteArray fileContent;
 	QString errorMessage;
 	if (!ReadSmallFile(m_filePath, fileContent, errorMessage)){
-		SendErrorMessage(0, errorMessage, s_messageSource);
+		RetryReadSettingsFile(QStringLiteral("%1, the settings are not changed").arg(errorMessage));
 
 		return;
 	}
 
-	if (!isInitial){
+	{
 		QMutexLocker locker(&m_mutex);
 
-		// Written by this process, or removed: nothing to read
-		if (fileContent == m_fileContent || fileContent.isEmpty()){
+		// Written by this process, or removed: nothing to read. Until a first read succeeded the file is read as
+		// at the start (e.g. it could not be read then): its settings are taken from the legacy file if it is empty
+		if (!isInitial && !m_isFirstReadPending && (fileContent == m_fileContent || fileContent.isEmpty())){
+			m_isReadRetrying = false;
+
 			return;
 		}
 	}
 
 	QByteArray legacyContent;
 	if (fileContent.isEmpty() && !m_legacyFilePath.isEmpty()){
+		// Not the defaults instead: they would be written and the legacy settings lost
 		if (!ReadSmallFile(m_legacyFilePath, legacyContent, errorMessage)){
-			SendWarningMessage(0, errorMessage, s_messageSource);
+			RetryReadSettingsFile(QStringLiteral("%1, the settings are not taken from it").arg(errorMessage));
+
+			return;
 		}
 	}
 
@@ -341,9 +363,10 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 	{
 		QMutexLocker locker(&m_mutex);
 
+		// Also the content of a file being written in place by another program: it is read again
 		if (!m_script.LoadValues(fileContent, legacyContent, values, source, warnings, errorMessage)){
-			SendErrorMessage(0, QStringLiteral("Unable to read the settings file '%1', the settings are not changed: %2")
-						.arg(QDir::toNativeSeparators(m_filePath), errorMessage), s_messageSource);
+			RetryReadSettingsFile(QStringLiteral("Unable to read the settings file '%1', the settings are not changed: %2")
+						.arg(QDir::toNativeSeparators(m_filePath), errorMessage));
 
 			return;
 		}
@@ -360,6 +383,8 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 
 		m_values = values;
 		m_fileContent = fileContent;
+		m_isFirstReadPending = false;
+		m_isReadRetrying = false;
 
 		if (source != CSettingsScript::VS_FILE){
 			// The settings file is written at once: from now on it holds the settings
@@ -379,6 +404,38 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 	if (!isInitial){
 		SendInfoMessage(0, QStringLiteral("The settings file '%1' was changed and read again").arg(QDir::toNativeSeparators(m_filePath)), s_messageSource);
 	}
+}
+
+
+void CScriptedSettingsComp::RetryReadSettingsFile(const QString& errorMessage)
+{
+	QTimer* timerPtr = nullptr;
+	{
+		QMutexLocker locker(&m_mutex);
+
+		// From the first failure: the changes notified meanwhile (several for one write) do not shorten it
+		if (m_readRetryTimerPtr != nullptr && !m_isReadRetrying){
+			m_isReadRetrying = true;
+			m_readRetryDeadline = QDeadlineTimer(s_readRetryPeriod);
+		}
+
+		if (m_isReadRetrying && !m_readRetryDeadline.hasExpired()){
+			timerPtr = m_readRetryTimerPtr.get();
+		}
+		else{
+			// The next change of the file is read again as long
+			m_isReadRetrying = false;
+		}
+	}
+
+	if (timerPtr != nullptr){
+		// Also from another thread (the first read): the timer is started in its own
+		QMetaObject::invokeMethod(timerPtr, [timerPtr](){ timerPtr->start(); }, Qt::QueuedConnection);
+
+		return;
+	}
+
+	SendErrorMessage(0, errorMessage, s_messageSource);
 }
 
 
@@ -444,6 +501,20 @@ void CScriptedSettingsComp::WatchSettingsFile()
 
 	QObject::connect(watcherPtr, &QFileSystemWatcher::fileChanged, watcherPtr, onChanged);
 	QObject::connect(watcherPtr, &QFileSystemWatcher::directoryChanged, watcherPtr, onChanged);
+
+	// Not a sleep in the handler of the watcher: it runs in the event loop of the application
+	auto timerPtr = std::make_unique<QTimer>();
+	timerPtr->setSingleShot(true);
+	timerPtr->setInterval(s_readRetryDelay);
+	if (timerPtr->thread() != applicationThreadPtr){
+		timerPtr->moveToThread(applicationThreadPtr);
+	}
+
+	QObject::connect(timerPtr.get(), &QTimer::timeout, watcherPtr, onChanged);
+
+	QMutexLocker locker(&m_mutex);
+
+	m_readRetryTimerPtr = std::move(timerPtr);
 }
 
 

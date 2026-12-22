@@ -6,10 +6,12 @@
 #include <memory>
 
 // Qt includes
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QFileSystemWatcher>
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRecursiveMutex>
+#include <QtCore/QTimer>
 
 // ACF includes
 #include <ifile/IFileNameParam.h>
@@ -84,6 +86,11 @@ private:
 	bool LoadScripts(QString& errorMessage);
 	QString GetAbsolutePath(const QString& relativePath) const;
 	void ReadSettingsFile(bool isInitial);
+	/**
+		The settings file could not be read: it is read again a moment later, it may be being written by another
+		program (e.g. Agentino or an editor that writes it in place). The error is reported when no attempt is left.
+	*/
+	void RetryReadSettingsFile(const QString& errorMessage);
 	bool WriteSettingsFile(const QByteArray& content, QString& errorMessage);
 	void WatchSettingsFile();
 
@@ -107,7 +114,14 @@ private:
 	QJsonObject m_values;
 	/// Content of the settings file as last read or written: a change notified by the watcher is ours if equal
 	QByteArray m_fileContent;
+	/// The settings file was not read yet: the first read that succeeds takes the settings as at the start
+	bool m_isFirstReadPending = true;
+	/// The settings file could not be read and is read again until m_readRetryDeadline
+	bool m_isReadRetrying = false;
+	QDeadlineTimer m_readRetryDeadline;
 	std::unique_ptr<QFileSystemWatcher> m_watcherPtr;
+	/// Reads the settings file again after it could not be read; in the thread of the application, as the watcher
+	std::unique_ptr<QTimer> m_readRetryTimerPtr;
 };
 
 
