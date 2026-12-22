@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel } = require('../QtQml/Models/ModelContext')
+const { ModelContext, modelRows, modelChanged } = require('../QtQml/Models/ModelContext')
 const { GroupObject } = require('../Core/QtObject')
 const { installFlick, flickDirection, flickState, wheelScroll, externalMove, fixup, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const { SmoothedAnimation } = require('./SmoothedAnimation')
@@ -1658,7 +1658,7 @@ class ListView extends Item {
 installFlick(ListView)
 
 const resync = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
-const modelSet = (view, value, old) => { if(!sameModel(value, old) && view.$f & engine.COMPLETED) view.$sync('model') }
+const modelSet = (view, value, old) => { if(modelChanged(view, value, old) && view.$f & engine.COMPLETED) view.$sync('model') }
 // QQuickItemViewPrivate::forceLayoutPolish (setSpacing, setCacheBuffer, setHighlightRangeMode ...)
 const refill = (view) => view.$forceLayoutPolish()
 const scrolled = (view) => {

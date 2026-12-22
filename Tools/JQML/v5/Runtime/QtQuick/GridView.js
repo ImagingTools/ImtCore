@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel, movedIndex } = require('../QtQml/Models/ModelContext')
+const { ModelContext, modelRows, modelChanged, movedIndex } = require('../QtQml/Models/ModelContext')
 const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const QtEnums = require('../Qt/enums')
@@ -526,7 +526,7 @@ class GridView extends Item {
 installFlick(GridView)
 
 const regrid = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
-const modelSet = (view, value, old) => { if(!sameModel(value, old)) regrid(view) }
+const modelSet = (view, value, old) => { if(modelChanged(view, value, old)) regrid(view) }
 const relayout = (view) => { if(view.$entries) engine.queuePolish(view) }
 const scrolled = (view) => {
     view.$content.$write(Item.X, -view.$v[GridView.CONTENTX])
