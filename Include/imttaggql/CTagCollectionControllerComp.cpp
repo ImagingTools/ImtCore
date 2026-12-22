@@ -14,7 +14,7 @@
 #include <imtauth/CTenantFilterParam.h>
 #include <imtbase/COperationContext.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imttag/CTagNameLookup.h>
 #include <imttaggql/imttaggql.h>
 #include <GeneratedFiles/imttagsdl/SDL/1.0/CPP/Tags.h>
@@ -108,15 +108,15 @@ bool CTagCollectionControllerComp::IsTagVisible(const QByteArray& tagId, const i
 		return true;
 	}
 
-	imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter;
-	documentIdFilterPtr->SetDocumentIds(QByteArrayList() << tagId);
-	documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
+	imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter;
+	objectIdFilterPtr->SetObjectIds(QByteArrayList() << tagId);
+	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
 
 	imtauth::CTenantFilterParam* tenantFilterPtr = new imtauth::CTenantFilterParam;
 	tenantFilterPtr->SetTenantId(GetRequestTenantId(gqlRequest));
 
 	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 	filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 
 	if (includeDeleted){

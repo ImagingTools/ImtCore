@@ -1979,7 +1979,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 {
 	// A parameter of another type is refused: without its condition the selection would take more documents.
 	if (imtbase::HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(filterParams, QByteArrayLiteral("ObjectTypeIdFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, QByteArrayLiteral("DocumentIdFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("DocumentFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID)
 				|| imtbase::HasParameterOfAnotherType<imtauth::ITenantFilterParam>(filterParams, QByteArrayLiteral("TenantFilter"))
@@ -1991,16 +1990,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
 		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));
-	}
-
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentIdFilterPtr(&filterParams, QByteArrayLiteral("DocumentIdFilter"), false);
-	if (documentIdFilterPtr.IsValid()){
-		QString documentIdFilterQuery;
-		if (!CreateDocumentIdFilterQuery(*documentIdFilterPtr, documentIdFilterQuery)){
-			return false;
-		}
-
-		conditions << documentIdFilterQuery;
 	}
 
 	// Without a document filter only the active documents are selected
@@ -2598,39 +2587,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentCollectionFilterQuery(
 
 	documentFilterQuery.clear();
 	return false;
-}
-
-
-bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
-			const imtcol::IDocumentIdFilter& documentIdFilter,
-			QString& documentIdFilterQuery) const
-{
-	imtcol::IDocumentIdFilter::ConditionType conditionType = documentIdFilter.GetConditionType();
-	if (conditionType == imtcol::IDocumentIdFilter::CT_NONE){
-		// No filter requested — caller skips adding the clause.
-		return true;
-	}
-
-	const QByteArrayList documentIds = documentIdFilter.GetDocumentIds();
-	if (documentIds.isEmpty()){
-		return true;
-	}
-
-	QString conditionStr;
-	switch (conditionType){
-	case imtcol::IDocumentIdFilter::CT_IN:
-		conditionStr = QStringLiteral("IN");
-		break;
-	case imtcol::IDocumentIdFilter::CT_NOT_IN:
-		conditionStr = QStringLiteral("NOT IN");
-		break;
-	default:
-		break;
-	}
-	
-	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, SqlValueList(documentIds));
-
-	return true;
 }
 
 
