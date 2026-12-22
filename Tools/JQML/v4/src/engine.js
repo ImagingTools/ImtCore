@@ -1120,8 +1120,9 @@ export class Engine {
 		const doc = project.docs.get(project.mainPath);
 		this.documentScope = this.newScope(null, doc.path);
 		const root = this.createItem(doc.def, this.documentScope, host, [], undefined, 0);
-		root.anchors.fill = host;
 		this.evaluateBindings();
+		// Set after the bindings: a root Window has no parent, its `anchors.fill: parent` must not leave it 0x0
+		root.anchors.fill = host;
 		this.runCompletedFrom(0);
 		return root;
 	}
