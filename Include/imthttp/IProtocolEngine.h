@@ -21,6 +21,32 @@ namespace imthttp
 class IProtocolEngine: virtual public istd::IPolymorphic
 {
 public:
+	/**
+		How the messages of a protocol are exchanged.
+	*/
+	enum ProtocolPattern
+	{
+		/**
+			Each request has exactly one response (HTTP).
+		*/
+		PP_REQUEST_RESPONSE,
+
+		/**
+			Messages are sent to a topic and delivered to its subscribers (for example MQTT).
+		*/
+		PP_PUBLISH_SUBSCRIBE,
+
+		/**
+			A channel that is open in both directions, a message can have no response or many (TCP, WebSocket).
+		*/
+		PP_STREAMING,
+
+		/**
+			Independent messages without a connection, a message can be lost and has no guaranteed response (UDP).
+		*/
+		PP_DATAGRAM
+	};
+
 	enum StatusCode
 	{
 		/**
@@ -133,6 +159,12 @@ public:
 		can use their own IDs.
 	*/
 	virtual QByteArray GetProtocolTypeId() const = 0;
+
+	/**
+		Get the pattern of the exchange of the messages. The code that processes the messages asks for the pattern, not for
+		the type of the protocol, so it works with the protocols it does not know.
+	*/
+	virtual ProtocolPattern GetProtocolPattern() const = 0;
 
 	/**
 		Get the protocol version.

@@ -25,6 +25,12 @@ QByteArray CWebSocketProtocolEngineComp::GetProtocolTypeId() const
 }
 
 
+IProtocolEngine::ProtocolPattern CWebSocketProtocolEngineComp::GetProtocolPattern() const
+{
+	return PP_STREAMING;
+}
+
+
 const iser::IVersionInfo* CWebSocketProtocolEngineComp::GetProtocolVersion() const
 {
 	return nullptr;

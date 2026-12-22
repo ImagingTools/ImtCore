@@ -22,6 +22,12 @@ QByteArray CTcpProtocolEngineComp::GetProtocolTypeId() const
 }
 
 
+IProtocolEngine::ProtocolPattern CTcpProtocolEngineComp::GetProtocolPattern() const
+{
+	return PP_STREAMING;
+}
+
+
 const iser::IVersionInfo* CTcpProtocolEngineComp::GetProtocolVersion() const
 {
 	return nullptr;

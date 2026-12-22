@@ -11,6 +11,7 @@
 #include <imthttp/CTcpRequest.h>
 #include <imthttp/CWorker.h>
 #include <imthttp/IProtocolEngine.h>
+#include <imthttp/ProtocolTypeIds.h>
 
 
 namespace
@@ -35,6 +36,11 @@ public:
 	QByteArray GetProtocolTypeId() const override
 	{
 		return m_protocolTypeId;
+	}
+
+	imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return (m_protocolTypeId == imthttp::ProtocolTypeIds::s_http) ? PP_REQUEST_RESPONSE : PP_STREAMING;
 	}
 
 	const iser::IVersionInfo* GetProtocolVersion() const override

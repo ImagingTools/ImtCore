@@ -22,6 +22,12 @@ QByteArray CHttpProtocolEngineComp::GetProtocolTypeId() const
 }
 
 
+IProtocolEngine::ProtocolPattern CHttpProtocolEngineComp::GetProtocolPattern() const
+{
+	return PP_REQUEST_RESPONSE;
+}
+
+
 const iser::IVersionInfo* CHttpProtocolEngineComp::GetProtocolVersion() const
 {
 	return nullptr;

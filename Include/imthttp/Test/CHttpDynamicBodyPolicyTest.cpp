@@ -81,6 +81,11 @@ public:
 		return QByteArrayLiteral("http");
 	}
 
+	imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_REQUEST_RESPONSE;
+	}
+
 	const iser::IVersionInfo* GetProtocolVersion() const override
 	{
 		return nullptr;

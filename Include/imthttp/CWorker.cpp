@@ -4,7 +4,6 @@
 
 // ImtCore includes
 #include <imthttp/ITransport.h>
-#include <imthttp/CConnectionTimeoutBehavior.h>
 #include <imthttp/CWorkerThread.h>
 #include <imthttp/CWebSocketRequest.h>
 #include <imthttp/IProtocolEngine.h>
@@ -90,7 +89,7 @@ ConstResponsePtr CWorker::CreateInternalErrorResponse(const IRequest& request)
 	const IProtocolEngine& engine = request.GetProtocolEngine();
 
 	// Messages of a channel (TCP, WebSocket) can have no response or many, only a request of HTTP always has one
-	if (!CConnectionTimeoutBehavior::CreateForProtocol(engine.GetProtocolTypeId()).IsRequestResponseCycle()){
+	if (engine.GetProtocolPattern() != IProtocolEngine::PP_REQUEST_RESPONSE){
 		return {};
 	}
 

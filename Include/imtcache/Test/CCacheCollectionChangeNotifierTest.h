@@ -32,6 +32,11 @@ public:
 		return QByteArrayLiteral("websocket");
 	}
 
+	virtual imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_STREAMING;
+	}
+
 	virtual const iser::IVersionInfo* GetProtocolVersion() const override
 	{
 		return nullptr;

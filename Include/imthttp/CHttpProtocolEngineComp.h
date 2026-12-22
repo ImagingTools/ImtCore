@@ -32,6 +32,7 @@ public:
 
 	// reimplemented (IProtocolEngine)
 	virtual QByteArray GetProtocolTypeId() const override;
+	virtual ProtocolPattern GetProtocolPattern() const override;
 	virtual const iser::IVersionInfo* GetProtocolVersion() const override;
 	virtual bool GetProtocolStatusCode(int statusCode, int& protocolStatusCode, QByteArray& statusCodeLiteral) const override;
 	virtual IRequestUniquePtr CreateRequest(const IRequestServlet& requestHandler) const override;
