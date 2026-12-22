@@ -4,6 +4,8 @@
 
 // Qt includes
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtQml/QJSEngine>
@@ -80,6 +82,13 @@ QString CSettingsScript::GetSecretStoreFilePath() const
 QString CSettingsScript::GetMasterKeyFilePath() const
 {
 	return m_schemaObject.value(QStringLiteral("secretStore")).toObject().value(QStringLiteral("masterKeyFile")).toString();
+}
+
+
+void CSettingsScript::SetLocations(const QString& dataLocation, const QString& legacyFilePath)
+{
+	m_dataLocation = dataLocation.isEmpty() ? QString() : QDir::cleanPath(QDir::fromNativeSeparators(dataLocation));
+	m_legacyFolder = legacyFilePath.isEmpty() ? QString() : QDir::cleanPath(QFileInfo(QDir::fromNativeSeparators(legacyFilePath)).path());
 }
 
 
@@ -264,10 +273,20 @@ bool CSettingsScript::Invoke(const QString& functionName, const QJsonObject& arg
 		return false;
 	}
 
+	// The locations of the paths for every call
+	QJsonObject callArguments = arguments;
+	if (!m_dataLocation.isEmpty() && !callArguments.contains(QStringLiteral("dataLocation"))){
+		callArguments.insert(QStringLiteral("dataLocation"), m_dataLocation);
+	}
+
+	if (!m_legacyFolder.isEmpty() && !callArguments.contains(QStringLiteral("legacyFolder"))){
+		callArguments.insert(QStringLiteral("legacyFolder"), m_legacyFolder);
+	}
+
 	const QJSValue returned = invoke.call(QJSValueList{
 				QJSValue(functionName),
 				QJSValue(QString::fromUtf8(m_schema)),
-				QJSValue(QString::fromUtf8(QJsonDocument(arguments).toJson(QJsonDocument::Compact)))});
+				QJSValue(QString::fromUtf8(QJsonDocument(callArguments).toJson(QJsonDocument::Compact)))});
 	if (returned.isError()){
 		errorMessage = QStringLiteral("SettingsModel.%1() failed: %2").arg(functionName, returned.toString());
 

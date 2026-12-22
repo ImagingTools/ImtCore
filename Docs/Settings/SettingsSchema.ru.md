@@ -133,6 +133,7 @@ SecurityAudit) и пароль БД.
 | `text` | `default` | JSON | TextParam |
 | `enum` | `options` — варианты, `default` — `id` варианта | JSON, `id` варианта | SelectionParam |
 | `password` | `secret` — имя секрета в хранилище | хранилище секретов, в JSON никогда | PasswordParam |
+| `path` | `pathType`, `default`, `allowEmpty`, `allowAbsolute`, `allowNetwork` | JSON, путь с `/` | FileNameParam |
 
 У любого узла со значением может быть `legacyPath` — путь параметра в старом XML, и `legacyAttribute` — атрибут
 в XML, если он не обычный для типа (раздел 9).
@@ -159,15 +160,59 @@ SecurityAudit) и пароль БД.
 }
 ```
 
+**Пути к файлам и папкам (`path`).**
+
+```json
+{
+	"id": "BackupFolder",
+	"name": "Backup folder",
+	"type": "path",
+	"pathType": "directory",
+	"default": "Puma/Puma Server/Backups",
+	"allowAbsolute": true,
+	"legacyPath": "Backup/BackupFolder"
+}
+```
+
+| Поле | Значение |
+|---|---|
+| `pathType` | `file` (по умолчанию) или `directory`. Передаётся в GUI (`pathType` у FileNameParam: 1 или 2), существование пути не проверяется |
+| `default` | Путь относительно папки данных или абсолютный. Обязателен, если нет `allowEmpty` |
+| `allowEmpty` | Пустой путь допустим (по умолчанию `false`) |
+| `allowAbsolute` | Допустим путь вне папки данных на локальном диске (по умолчанию `false`) |
+| `allowNetwork` | Допустим сетевой путь `\\server\share\...` (по умолчанию `false`) |
+
+- **Хранение.** Путь внутри папки данных (атрибут `DataLocation`, раздел 6.1) хранится относительно неё:
+  `Puma/Puma Server/Backups`, сама папка — `.`. Любой другой путь хранится абсолютным: `D:/Backups`,
+  `//server/share/Backups`. Разделитель всегда `/`. Из пути убираются `.`, `..` и повторные `/`. Буква диска
+  переводится в верхний регистр.
+- **Сравнение с папкой данных.** Пути с буквой диска и сетевые сравниваются без учёта регистра (Windows), пути от
+  `/` — с учётом (Linux). Поэтому `c:\users\public\imagingtools\Backups` хранится как `Backups`.
+- **Отклоняются:**
+  - относительный путь, выходящий из папки данных через `..`, если нет `allowAbsolute`; с ним такой путь хранится
+    абсолютным;
+  - путь вне папки данных без `allowAbsolute`;
+  - сетевой путь без `allowNetwork`, неполный сетевой путь (`\\server`);
+  - путь от текущей папки диска (`C:Backups`) и путь выше корня (`C:/../Backups`);
+  - символы `<>:"|?*` и управляющие символы в именах;
+  - пустой путь без `allowEmpty`.
+- **В GUI** — FileNameParam с абсолютным путём, как его показывает конфигуратор. Принятый от GUI абсолютный путь
+  внутри папки данных снова хранится относительным.
+- **Папка данных** приходит модулю от хоста: `ScriptedSettings` передаёт свой `DataLocation`, агент — папку
+  данных сервиса (раздел 10). Без неё абсолютные пути не переводятся в относительные, а GUI показывает путь, как
+  он хранится.
+
 **Путь параметра** складывается из `id` по дереву через `/`: `Sessions/SessionLifetime`. По нему к параметру
 обращаются адаптеры (`Path`) и код (`IScriptedSettings`). `id` должны быть уникальны в пределах группы.
 
 **Умолчания.** Если у `integer` нет `default`, умолчание — `min`, а без `min` — `0`. У `boolean` — `false`, у
-`text` — пустая строка, у `enum` — первый вариант.
+`text` — пустая строка, у `enum` — первый вариант. У `path` без `default` умолчание — пустой путь, и тогда нужен
+`allowEmpty`.
 
 **Проверка при загрузке.** `ScriptedSettings` и агент при загрузке схемы вызывают `describe` из
 `SettingsModel.js`. У `enum` он проверяет, что варианты есть, их `id` непусты и уникальны, а `default` — один из
-вариантов. Ошибка в схеме делает настройки недоступными (раздел 13).
+вариантов. У `path` — что `pathType` равен `file` или `directory`, а `default` допустим по правилам узла. Ошибка
+в схеме делает настройки недоступными (раздел 13).
 
 Для параметров, которые показываются в конфигураторе через адаптер `ScriptedNumericParam`, задавайте у `integer`
 и `min`, и `max`: контроллер представления ConstrainedIntegerParam без пределов параметр не покажет.
@@ -446,6 +491,10 @@ const QJsonObject info = m_settingsCompPtr->GetParameterInfo("Sessions/SessionLi
 
 Такой параметр не виден в GUI самого конфигуратора: для этого нужен адаптер.
 
+Адаптера для `path` пока нет. `GetValue` отдаёт путь, как он хранится: относительный путь отсчитывается от
+`DataLocation`, например `QDir(dataLocation).absoluteFilePath(value)`. `SetValue` принимает и абсолютный путь и
+хранит его по правилам `path` (раздел 4.2).
+
 ### 6.7. Конфигуратор для нескольких сервисов папки
 
 Один конфигуратор обслуживает все сервисы своей папки. У Puma это PumaServerConfigurator для PumaServerPg,
@@ -553,10 +602,18 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 ```
 
 соответствует `"legacyPath": "Sessions/SessionLifetime"`. Значение берётся из атрибута `Text` (или `Value`) для
-`integer` и `text` и из `IsEnabled` для `boolean`. Другой атрибут задаёт `legacyAttribute`: у уровня
+`integer` и `text`, из `IsEnabled` для `boolean` и из `Path` для `path`. Другой атрибут задаёт `legacyAttribute`: у уровня
 трассировки это `TracingLevel` (`<Parameter Id="TracingLevel" TracingLevel="1"/>`). Для `enum` в атрибуте ищется
 `id` варианта, а затем `value` (так `1` становится `steps`). Недопустимое значение заменяется умолчанием с
 предупреждением.
+
+Относительный путь в XML (`RelativeFileNameParam` ACF) отсчитывается от папки самого XML. Модуль переводит его в
+абсолютный, а затем по правилам `path` — в относительный к папке данных. Пустой `Path` оставляет умолчание без
+предупреждения. Если папка XML неизвестна, относительный путь не переносится (предупреждение, умолчание).
+
+ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopersistence-temp-in-target-folder`) писал такие пути
+относительно папки временных файлов процесса. Если TEMP и папка XML на разной глубине (служба под LocalSystem),
+путь в XML искажён, и перенос возьмёт искажённый путь. Проверьте значение перед переносом.
 Пароли не переносятся: они и раньше были в хранилище секретов.
 
 **Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптеры пишут туда копию текущего
@@ -580,6 +637,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 - **`VIEW_QML` в архиве.** Если в архиве есть схема и `settingsViewMain.qml`, конфигуратор не обязателен. Без
   конфигуратора агент показывает и сохраняет только параметры схемы.
 - **Учётная запись.** Для паролей агент должен работать под той же учётной записью, что и сервис (раздел 8).
+
+Папку данных для параметров `path` агент берёт ту же, что для поиска файла значений: `SettingsPath` минус
+`legacyFile`. Папка XML — папка `SettingsPath`. Поэтому агент хранит и показывает пути так же, как сам сервис.
 
 **Чтение (GetServiceConfigurator):**
 
@@ -633,7 +693,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 На копии данных или на тестовой машине. Перед проверкой сохраните старый XML и файл секретов.
 
 1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
-   (перенос, проверка, представление и применение `enum`, проверка схемы).
+   (перенос, проверка, представление и применение `enum` и `path`, проверка схемы).
    Адаптер `ScriptedSelectionParam`: тест `ScriptedSettingsTest`, собирается при `BUILD_TESTING=ON`.
 2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
 3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
@@ -664,6 +724,11 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 | ...: <путь>: 'x' is none of the options a, b, c, the default is used | У `enum` в JSON (или в XML) нет такого варианта |
 | <имя>: no option is selected | Агент: в присланном SelectionParam индекс не указывает на вариант; ничего не сохранено |
 | ... the enum '<путь>' has no options / ... an option without an ID ... / the default '...' ... is none of its options | Ошибка в `enum` схемы, найдена при загрузке (`describe`) |
+| ... the path '<путь>' has the path type '...', not file or directory / the default of the path '<путь>' is not allowed: ... | Ошибка в `path` схемы, найдена при загрузке (`describe`) |
+| ...: '<значение>' is out of the settings location | Путь вне папки данных, а у узла нет `allowAbsolute` |
+| ...: '<значение>' is a network path, it is not allowed | Сетевой путь, а у узла нет `allowNetwork` |
+| ...: '<значение>' is not a complete network path / is relative to the current folder of the drive C: / leads out of the root ... / has a character not allowed in a path / no path is given | Недопустимый путь (раздел 4.2) |
+| ...: '<значение>' is relative to the unknown folder of the legacy settings, the default is used | Перенос: хост не сообщил папку XML, относительный путь из XML не взят |
 | Unable to read the settings file '...', the settings are not changed: ... | JSON повреждён или более новой версии формата (после повторов в течение 2 с) |
 | Unable to read '...': ..., the settings are not changed | JSON занят другим процессом дольше 2 с; значения прочитаются при следующем изменении файла |
 | Unable to read '...xml': ..., the settings are not taken from it | Старый XML занят при переносе дольше 2 с; JSON не создан, перенос повторится при следующем изменении папки или запуске |
@@ -679,11 +744,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 ## 14. Ограничения прототипа
 
-- **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password` и `group`. Нет дробных чисел, путей к файлам
-  и соединений: соединения остаются в SettingsConfigurator.qml.
+- **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password`, `path` и `group`. Нет дробных чисел и
+  соединений: соединения остаются в SettingsConfigurator.qml.
 - **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`,
   `ScriptedSelectionParam` и `ScriptedTracingConfiguration`. Пароли код читает через хранилище секретов,
-  остальное — через `IScriptedSettings`.
+  остальное — через `IScriptedSettings`. Для `path` адаптера (`ifile::IFileNameParam`) ещё нет (раздел 6.6).
+- **Редактор пути в браузере.** FileNameParamEditor открывает диалог выбора файла или папки. В веб-интерфейсе
+  Агентино он показывает файлы машины браузера, а не сервиса; ввода пути текстом нет. Так было и для путей из
+  конфигуратора.
 - **Отказ копирования.** Адаптеры собраны через `TModelCompWrap`. Если адаптер отклоняет `CopyFrom` (например,
   варианта нет в схеме), обёртка копирует объект через архив. Прочитанное значение адаптер игнорирует, поэтому
   настройки не меняются, но `CopyFrom` возвращает `true`.
@@ -693,7 +761,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
   нет в `GetServerSettings` / `SetServerSettings` самого сервера (не было и раньше).
 - **Умолчание на приложение.** Одно умолчание схемы на все приложения; параметры с разными умолчаниями у
   разных приложений остаются в ACC (раздел 6.3).
-- **Проверка схемы.** При загрузке проверяются корректность JSON, `schemaVersion` и узлы `enum`. Неизвестный тип
+- **Проверка схемы.** При загрузке проверяются корректность JSON, `schemaVersion` и узлы `enum` и `path`. Неизвестный тип
   или другая ошибка в узле обнаружится при первом построении GUI, а не при сборке.
 - **Дублирование.** Путь и умолчание записаны и в схеме, и в адаптере (`DefaultValue`). Имена и описания — и в
   схеме, и в композите ACC.

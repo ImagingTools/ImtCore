@@ -8,7 +8,8 @@
 
 /**
 	Test of the adapters of the settings described by a schema (imtsettings) over settings given by the test:
-	the enum parameter as a selection (CScriptedSelectionParamComp).
+	the enum parameter as a selection (CScriptedSelectionParamComp); the paths of SettingsModel.js by the locations
+	CSettingsScript gives it.
 */
 class CScriptedSettingsTest: public QObject
 {
@@ -24,6 +25,7 @@ private slots:
 	void testSelection_ChangeIsNotified();
 	void testSelection_SerializedAsSelectionParam();
 	void testSelection_CopyFromById();
+	void testScript_PathsByTheLocations();
 };
 
 

@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 
@@ -21,6 +22,7 @@
 
 // ImtCore includes
 #include <imtsettings/CScriptedSelectionParamComp.h>
+#include <imtsettings/CSettingsScript.h>
 #include <imtsettings/IScriptedSettings.h>
 
 
@@ -427,6 +429,55 @@ void CScriptedSettingsTest::testSelection_CopyFromById()
 	QVERIFY(indexSource.SetSelectedOptionIndex(2));
 	QVERIFY(selectionPtr->CopyFrom(indexSource));
 	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("startTls"));
+}
+
+
+void CScriptedSettingsTest::testScript_PathsByTheLocations()
+{
+	QFile scriptFile(QStringLiteral(SETTINGS_MODEL_SCRIPT_PATH));
+	QVERIFY2(scriptFile.open(QIODevice::ReadOnly), SETTINGS_MODEL_SCRIPT_PATH);
+
+	const QByteArray schema = R"({"schemaVersion": 1, "file": "Product/Server/Settings.json", "parameters": [
+		{"id": "Backup", "type": "group", "parameters": [
+			{"id": "Folder", "type": "path", "pathType": "directory", "default": "Product/Backups", "legacyPath": "Backup/Folder"}
+		]}
+	]})";
+
+	imtsettings::CSettingsScript script;
+	QString errorMessage;
+	QVERIFY2(script.SetScripts(QString::fromUtf8(scriptFile.readAll()), schema, errorMessage), qPrintable(errorMessage));
+
+	// Native separators, as the hosts can give them
+	script.SetLocations(QStringLiteral("C:\\Data"), QStringLiteral("C:\\Data\\Product\\Server\\Settings.xml"));
+
+	// A relative path of the legacy settings is relative to their folder
+	const QByteArray legacy = R"(<?xml version="1.0"?><Acf><Parameters><Parameter Id="Backup"><Parameters>)"
+				R"(<Parameter Id="Folder" Path="../Backups/Daily"/></Parameters></Parameter></Parameters></Acf>)";
+	QJsonObject values;
+	imtsettings::CSettingsScript::ValuesSource source = imtsettings::CSettingsScript::VS_DEFAULTS;
+	QStringList warnings;
+	QVERIFY2(script.LoadValues(QByteArray(), legacy, values, source, warnings, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(source, imtsettings::CSettingsScript::VS_LEGACY);
+	QCOMPARE(warnings, QStringList());
+	QCOMPARE(values.value("Backup").toObject().value("Folder").toString(), QStringLiteral("Product/Backups/Daily"));
+
+	// An absolute path in the settings location is kept relative to it
+	QVERIFY2(script.SetValue(values, "Backup/Folder", QStringLiteral("c:\\data\\Archive"), errorMessage), qPrintable(errorMessage));
+	QCOMPARE(values.value("Backup").toObject().value("Folder").toString(), QStringLiteral("Archive"));
+
+	QVERIFY(!script.SetValue(values, "Backup/Folder", QStringLiteral("D:\\Archive"), errorMessage));
+	QVERIFY2(errorMessage.contains(QStringLiteral("is out of the settings location")), qPrintable(errorMessage));
+	QCOMPARE(values.value("Backup").toObject().value("Folder").toString(), QStringLiteral("Archive"));
+
+	// The GUI gets the absolute path
+	QJsonObject representation;
+	QVERIFY2(script.GetRepresentation(values, representation, errorMessage), qPrintable(errorMessage));
+	const QJsonObject group = QJsonDocument::fromJson(representation.value("parameters").toArray().at(0).toObject().value("data").toString().toUtf8()).object();
+	const QJsonObject parameter = group.value("parameters").toArray().at(0).toObject();
+	QCOMPARE(parameter.value("typeId").toString(), QStringLiteral("FileNameParam"));
+	const QJsonObject data = QJsonDocument::fromJson(parameter.value("data").toString().toUtf8()).object();
+	QCOMPARE(data.value("path").toString(), QStringLiteral("C:/Data/Archive"));
+	QCOMPARE(data.value("pathType").toInt(), 2);
 }
 
 

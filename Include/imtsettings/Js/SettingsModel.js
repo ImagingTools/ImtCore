@@ -24,14 +24,19 @@
 //		enum:		"options": [{"id", "name", "description", "value"}, ...], "default": "<option id>"; the settings
 //					file keeps the option ID, "value" is for the adapters of the application (e.g. a tracing level)
 //		password:	"secret": name of the secret in the secret store; never in the settings file
+//		path:		"pathType": "file" (default) or "directory", "default", "allowEmpty", "allowAbsolute" (a path out
+//					of the settings location), "allowNetwork" (a network path \\server\share); the settings file keeps
+//					a path in the settings location relative to it, any other path absolute, both with "/"
 //		Any value node: "legacyPath": "<Id>/<Id>/..." of the parameter in the ACF settings file, "legacyAttribute":
-//		its attribute there when it is not the usual one (Text or Value, IsEnabled); for an enum the attribute holds
-//		the option ID or the "value" of an option
+//		its attribute there when it is not the usual one (Text or Value, IsEnabled, Path); for an enum the attribute
+//		holds the option ID or the "value" of an option; a relative path there is relative to the folder of that file
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
 // The hosts call invoke(functionName, schemaText, argumentsText) and get the JSON text
 // {"successful": true, "result": ...} or {"successful": false, "message": "..."}.
+// The arguments of every call can give "dataLocation", the absolute settings location of the application, and
+// "legacyFolder", the absolute folder of its ACF settings file: the paths are resolved by them.
 
 var SettingsModel = (function(){
 	"use strict";
@@ -97,6 +102,192 @@ var SettingsModel = (function(){
 		return -1;
 	}
 
+	// Paths: "/" as separator, as the hosts (Qt) give and take them
+
+	// {"kind": "relative" | "absolute" | "network", "root": ..., "segments": [...]} or {"error": "..."}; the segments
+	// without "." and resolved "..": a relative path keeps the ".." leading out of its folder
+	function parsePath(text){
+		var path = String(text).replace(/\\/g, "/");
+		var kind = "relative";
+		var root = "";
+		var rest = path;
+		if (/^\/\//.test(path)){
+			var names = path.replace(/^\/+/, "").split("/");
+			if (names.length < 2 || names[0] === "" || names[1] === ""){
+				return {"error": "is not a complete network path (\\\\server\\share)"};
+			}
+
+			kind = "network";
+			root = "//" + names[0] + "/" + names[1];
+			rest = names.slice(2).join("/");
+		}
+		else if (/^[A-Za-z]:/.test(path)){
+			if (path.length > 2 && path.charAt(2) !== "/"){
+				return {"error": "is relative to the current folder of the drive " + path.substring(0, 2)};
+			}
+
+			kind = "absolute";
+			root = path.charAt(0).toUpperCase() + ":";
+			rest = path.substring(2);
+		}
+		else if (path.charAt(0) === "/"){
+			kind = "absolute";
+		}
+
+		var segments = [];
+		var parts = rest.split("/");
+		for (var index = 0; index < parts.length; ++index){
+			var part = parts[index];
+			if (part === "" || part === "."){
+				continue;
+			}
+
+			if (/[\u0000-\u001f<>:"|?*]/.test(part)){
+				return {"error": "has a character not allowed in a path"};
+			}
+
+			if (part === ".."){
+				if (segments.length > 0 && segments[segments.length - 1] !== ".."){
+					segments.pop();
+					continue;
+				}
+
+				if (kind !== "relative"){
+					return {"error": "leads out of the root " + (root === "" ? "/" : root + "/")};
+				}
+			}
+
+			segments.push(part);
+		}
+
+		return {"kind": kind, "root": root, "segments": segments};
+	}
+
+	function formatPath(parsed){
+		if (parsed.kind === "relative"){
+			return parsed.segments.length > 0 ? parsed.segments.join("/") : ".";
+		}
+
+		if (parsed.kind === "network"){
+			return parsed.segments.length > 0 ? parsed.root + "/" + parsed.segments.join("/") : parsed.root;
+		}
+
+		return parsed.root + "/" + parsed.segments.join("/");
+	}
+
+	// The absolute path of a relative one in the folder; null without a valid absolute folder
+	function resolvePath(parsed, folder){
+		var base = (typeof folder === "string" && folder !== "") ? parsePath(folder) : null;
+		if (base === null || base.error !== undefined || base.kind === "relative"){
+			return null;
+		}
+
+		var segments = base.segments.slice();
+		for (var index = 0; index < parsed.segments.length; ++index){
+			if (parsed.segments[index] !== ".."){
+				segments.push(parsed.segments[index]);
+			}
+			else if (segments.length > 0){
+				segments.pop();
+			}
+			else{
+				return {"error": "leads out of the root " + (base.root === "" ? "/" : base.root + "/")};
+			}
+		}
+
+		return {"kind": base.kind, "root": base.root, "segments": segments};
+	}
+
+	// The path relative to the folder if it is in the folder; else null. Paths on Windows drives and network paths
+	// are compared ignoring the case
+	function relativePath(parsed, folder){
+		var base = (typeof folder === "string" && folder !== "") ? parsePath(folder) : null;
+		if (base === null || base.error !== undefined || base.kind !== parsed.kind || base.segments.length > parsed.segments.length){
+			return null;
+		}
+
+		var ignoreCase = parsed.root !== "";
+		function same(first, second){
+			return ignoreCase ? first.toLowerCase() === second.toLowerCase() : first === second;
+		}
+
+		if (!same(base.root, parsed.root)){
+			return null;
+		}
+
+		for (var index = 0; index < base.segments.length; ++index){
+			if (!same(base.segments[index], parsed.segments[index])){
+				return null;
+			}
+		}
+
+		return {"kind": "relative", "root": "", "segments": parsed.segments.slice(base.segments.length)};
+	}
+
+	// The value of a path node as the settings file keeps it: {"value": ...} or {"error": "..."}
+	function checkPath(node, value, locations){
+		if (typeof value !== "string"){
+			return {"error": "the value is not a path"};
+		}
+
+		var text = value.trim();
+		if (text === ""){
+			return node.allowEmpty === true ? {"value": ""} : {"error": "no path is given"};
+		}
+
+		var parsed = parsePath(text);
+		if (parsed.error !== undefined){
+			return {"error": "'" + value + "' " + parsed.error};
+		}
+
+		var dataLocation = locations ? locations.dataLocation : undefined;
+		if (parsed.kind === "relative"){
+			if (parsed.segments[0] !== ".."){
+				return {"value": formatPath(parsed)};
+			}
+
+			// Out of the settings location: allowed as an absolute path only
+			var resolved = resolvePath(parsed, dataLocation);
+			if (resolved === null || resolved.error !== undefined || node.allowAbsolute !== true){
+				return {"error": "'" + value + "' is out of the settings location"};
+			}
+
+			parsed = resolved;
+		}
+
+		var inLocation = relativePath(parsed, dataLocation);
+		if (inLocation !== null){
+			return {"value": formatPath(inLocation)};
+		}
+
+		if (parsed.kind === "network"){
+			if (node.allowNetwork !== true){
+				return {"error": "'" + value + "' is a network path, it is not allowed"};
+			}
+		}
+		else if (node.allowAbsolute !== true){
+			return {"error": "'" + value + "' is out of the settings location"};
+		}
+
+		return {"value": formatPath(parsed)};
+	}
+
+	// The absolute path of a value of the settings file in the settings location; the value without it
+	function absolutePath(value, dataLocation){
+		if (typeof value !== "string" || value === ""){
+			return "";
+		}
+
+		var parsed = parsePath(value);
+		if (parsed.error !== undefined || parsed.kind !== "relative"){
+			return value;
+		}
+
+		var resolved = resolvePath(parsed, dataLocation);
+
+		return (resolved === null || resolved.error !== undefined) ? value : formatPath(resolved);
+	}
+
 	function defaultValue(node){
 		switch (node.type){
 		case "integer":
@@ -111,6 +302,12 @@ var SettingsModel = (function(){
 			}
 
 			return (node.options && node.options.length > 0) ? node.options[0].id : undefined;
+		case "path": {
+			// describe() has checked it; relative to the settings location or absolute, so no location is needed
+			var checked = checkPath(node, node.default !== undefined ? node.default : "", null);
+
+			return checked.error === undefined ? checked.value : "";
+		}
 		default:
 			return undefined;
 		}
@@ -144,8 +341,9 @@ var SettingsModel = (function(){
 		current[ids[ids.length - 1]] = value;
 	}
 
-	// The value converted to the type of the node: {"value": ...} or {"error": "..."}
-	function checkValue(node, value){
+	// The value converted to the type of the node: {"value": ...} or {"error": "..."}; locations: the arguments of
+	// the call with "dataLocation"
+	function checkValue(node, value, locations){
 		switch (node.type){
 		case "integer": {
 			var number = typeof value === "string" ? Number(value.trim()) : value;
@@ -192,6 +390,9 @@ var SettingsModel = (function(){
 
 			return {"error": "'" + value + "' is none of the options " + ids.join(", ")};
 		}
+
+		case "path":
+			return checkPath(node, value, locations);
 
 		default:
 			return {"error": "the type '" + node.type + "' is not supported"};
@@ -290,6 +491,8 @@ var SettingsModel = (function(){
 			return attributes.Text !== undefined ? attributes.Text : attributes.Value;
 		case "boolean":
 			return attributes.IsEnabled;
+		case "path":
+			return attributes.Path;
 		default:
 			return undefined;
 		}
@@ -340,7 +543,7 @@ var SettingsModel = (function(){
 					return;
 				}
 
-				var checked = checkValue(node, stored);
+				var checked = checkValue(node, stored, args);
 				if (checked.error !== undefined){
 					warnings.push(path + ": " + checked.error + ", the default is used");
 				}
@@ -367,7 +570,29 @@ var SettingsModel = (function(){
 					return;
 				}
 
-				var checked = checkValue(node, legacy);
+				if (node.type === "path"){
+					// No path there: the default
+					if (legacy.trim() === ""){
+						return;
+					}
+
+					// ACF keeps a relative path relative to the folder of its settings file
+					var parsed = parsePath(legacy);
+					if (parsed.error === undefined && parsed.kind === "relative"){
+						var resolved = resolvePath(parsed, args.legacyFolder);
+						if (resolved === null){
+							warnings.push(path + ": '" + legacy + "' is relative to the unknown folder of the legacy settings, the default is used");
+
+							return;
+						}
+
+						if (resolved.error === undefined){
+							legacy = formatPath(resolved);
+						}
+					}
+				}
+
+				var checked = checkValue(node, legacy, args);
 				if (checked.error !== undefined){
 					warnings.push(path + ": " + checked.error + " in the legacy settings, the default is used");
 				}
@@ -404,7 +629,7 @@ var SettingsModel = (function(){
 			throw new Error("'" + args.path + "' is not kept in the settings file");
 		}
 
-		var checked = checkValue(node, args.value);
+		var checked = checkValue(node, args.value, args);
 		if (checked.error !== undefined){
 			throw new Error((node.name || args.path) + ": " + checked.error);
 		}
@@ -445,9 +670,9 @@ var SettingsModel = (function(){
 		};
 	}
 
-	function nodeRepresentation(node, values, path){
+	function nodeRepresentation(node, values, path, locations){
 		if (isGroup(node)){
-			return parameterRepresentation(node, groupRepresentation(node.parameters || [], values, path), "ParamsSet");
+			return parameterRepresentation(node, groupRepresentation(node.parameters || [], values, path, locations), "ParamsSet");
 		}
 
 		var value = getAt(values, path);
@@ -498,23 +723,31 @@ var SettingsModel = (function(){
 			// The secret is never shown: an empty text keeps it
 			return parameterRepresentation(node, {"__typename": "TextParam", "text": ""}, "PasswordParam");
 
+		case "path":
+			// The absolute path, as the configurator gives a FileNameParam; the path types of ACF: 1 file, 2 directory
+			return parameterRepresentation(node, {
+				"__typename": "FileNameParam",
+				"path": absolutePath(value, locations ? locations.dataLocation : undefined),
+				"pathType": node.pathType === "directory" ? 2 : 1
+			}, "FileNameParam");
+
 		default:
 			throw new Error("the type '" + node.type + "' of '" + path + "' is not supported");
 		}
 	}
 
-	function groupRepresentation(nodes, values, prefix){
+	function groupRepresentation(nodes, values, prefix, locations){
 		var parameters = [];
 		for (var index = 0; index < nodes.length; ++index){
 			var path = prefix === "" ? nodes[index].id : prefix + "/" + nodes[index].id;
-			parameters.push(nodeRepresentation(nodes[index], values, path));
+			parameters.push(nodeRepresentation(nodes[index], values, path, locations));
 		}
 
 		return {"__typename": "ParamsSet", "parameters": parameters};
 	}
 
 	function toRepresentation(schema, args){
-		return groupRepresentation(schema.parameters || [], args.values || {}, "");
+		return groupRepresentation(schema.parameters || [], args.values || {}, "", args);
 	}
 
 	function findRepresentationParameter(representation, id){
@@ -537,7 +770,7 @@ var SettingsModel = (function(){
 	}
 
 	// Values and secrets of the representation; parameters missing in it are kept
-	function applyGroup(nodes, representation, values, secrets, errors, prefix){
+	function applyGroup(nodes, representation, values, secrets, errors, prefix, locations){
 		for (var index = 0; index < nodes.length; ++index){
 			var node = nodes[index];
 			var path = prefix === "" ? node.id : prefix + "/" + node.id;
@@ -556,11 +789,11 @@ var SettingsModel = (function(){
 			}
 
 			if (isGroup(node)){
-				applyGroup(node.parameters || [], data, values, secrets, errors, path);
+				applyGroup(node.parameters || [], data, values, secrets, errors, path, locations);
 				continue;
 			}
 
-			var value = (node.type === "text" || node.type === "password") ? data.text : data.value;
+			var value = (node.type === "text" || node.type === "password") ? data.text : (node.type === "path" ? data.path : data.value);
 			if (node.type === "enum"){
 				// The index of the option in the representation
 				var selectedIndex = data.selectedIndex;
@@ -589,7 +822,7 @@ var SettingsModel = (function(){
 				continue;
 			}
 
-			var checked = checkValue(node, value);
+			var checked = checkValue(node, value, locations);
 			if (checked.error !== undefined){
 				errors.push((node.name || path) + ": " + checked.error);
 			}
@@ -603,7 +836,7 @@ var SettingsModel = (function(){
 		var values = copyObject(args.values || {});
 		var secrets = {};
 		var errors = [];
-		applyGroup(schema.parameters || [], args.representation || {}, values, secrets, errors, "");
+		applyGroup(schema.parameters || [], args.representation || {}, values, secrets, errors, "", args);
 		if (errors.length > 0){
 			throw new Error(errors.join("; "));
 		}
@@ -708,6 +941,18 @@ var SettingsModel = (function(){
 
 				if (node.default !== undefined && !ids.hasOwnProperty(node.default)){
 					throw new Error("the default '" + node.default + "' of the enum '" + path + "' is none of its options");
+				}
+			}
+
+			if (node.type === "path"){
+				if (node.pathType !== undefined && node.pathType !== "file" && node.pathType !== "directory"){
+					throw new Error("the path '" + path + "' has the path type '" + node.pathType + "', not file or directory");
+				}
+
+				// The default is relative to the settings location or absolute: no location is needed
+				var checked = checkPath(node, node.default !== undefined ? node.default : "", null);
+				if (checked.error !== undefined){
+					throw new Error("the default of the path '" + path + "' is not allowed: " + checked.error);
 				}
 			}
 		});

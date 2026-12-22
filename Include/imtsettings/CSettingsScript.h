@@ -53,6 +53,13 @@ public:
 	QString GetMasterKeyFilePath() const;
 
 	/**
+		Locations the paths of the settings (type path) are resolved by; every later call gives them to SettingsModel.js.
+		\param dataLocation		Absolute settings location of the application: the paths in it are kept relative to it.
+		\param legacyFilePath	Absolute legacy settings file: its relative paths are relative to its folder.
+	*/
+	void SetLocations(const QString& dataLocation, const QString& legacyFilePath);
+
+	/**
 		Values of the settings file, else of the legacy settings file, else the defaults.
 		\param warnings	Values refused and replaced by their defaults.
 	*/
@@ -93,6 +100,8 @@ private:
 	QString m_modelScript;
 	QByteArray m_schema;
 	QJsonObject m_schemaObject;
+	QString m_dataLocation;
+	QString m_legacyFolder;
 };
 
 

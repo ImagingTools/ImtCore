@@ -179,3 +179,181 @@ test("describe refuses an enum without options, with doubled IDs or with an unkn
 		assert.match(refused.message, expression);
 	}
 });
+
+// Paths
+
+const backupFolder = {
+	"id": "BackupFolder",
+	"name": "Backup folder",
+	"type": "path",
+	"pathType": "directory",
+	"default": "Puma\\Puma Server\\Backups",
+	"legacyPath": "Backup/BackupFolder"
+};
+
+const dataLocation = "C:/Users/Public/ImagingTools";
+const legacyFolder = "C:/Users/Public/ImagingTools/Puma/Puma Server";
+
+function withPath(changes){
+	return {"schemaVersion": 1, "parameters": [{"id": "Backup", "type": "group", "parameters": [Object.assign({}, backupFolder, changes)]}]};
+}
+
+function setPath(changes, value, args){
+	return invoke("setValue", withPath(changes), Object.assign({"values": {}, "path": "Backup/BackupFolder", "value": value}, args));
+}
+
+function legacyPathText(value){
+	return `<?xml version="1.0"?><Acf><Parameters><Parameter Id="Backup"><Parameters><Parameter Id="BackupFolder" Path="${value}"/></Parameters></Parameter></Parameters></Acf>`;
+}
+
+test("a path keeps its default relative to the settings location, with /", () => {
+	const loaded = result("load", withPath({}), {});
+	assert.equal(loaded.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+	assert.equal(result("parameterInfo", withPath({}), {"path": "Backup/BackupFolder"}).default, "Puma/Puma Server/Backups");
+});
+
+test("a path in the settings location is kept relative to it, also given absolute in another case", () => {
+	const cases = [
+		["Puma/./Puma Server//Backups/", "Puma/Puma Server/Backups"],
+		["Puma/Other/../Puma Server/Backups", "Puma/Puma Server/Backups"],
+		["c:\\users\\public\\imagingtools\\Puma\\Backups", "Puma/Backups"],
+		["C:/Users/Public/ImagingTools", "."]
+	];
+	for (const [value, expected] of cases){
+		const answer = setPath({}, value, {"dataLocation": dataLocation});
+		assert.equal(answer.successful, true, answer.message);
+		assert.equal(answer.result.Backup.BackupFolder, expected, value);
+	}
+});
+
+test("a path out of the settings location needs allowAbsolute, a network path allowNetwork", () => {
+	const refused = [
+		[{}, "D:/Backups", /is out of the settings location/],
+		[{}, "../Backups", /is out of the settings location/],
+		[{}, "C:/Users/Public/ImagingToolsOther/Backups", /is out of the settings location/],
+		[{"allowAbsolute": true}, "\\\\server\\share\\Backups", /is a network path, it is not allowed/],
+		[{"allowAbsolute": true}, "\\\\server", /is not a complete network path/],
+		[{"allowAbsolute": true}, "C:Backups", /is relative to the current folder of the drive C:/],
+		[{"allowAbsolute": true}, "C:/../Backups", /leads out of the root C:\//],
+		[{}, "Back|ups", /has a character not allowed in a path/],
+		[{}, "  ", /no path is given/],
+		[{}, 5, /is not a path/]
+	];
+	for (const [changes, value, expression] of refused){
+		const answer = setPath(changes, value, {"dataLocation": dataLocation});
+		assert.equal(answer.successful, false, String(value));
+		assert.match(answer.message, expression);
+	}
+
+	const allowed = [
+		[{"allowAbsolute": true}, "d:\\Backups\\", "D:/Backups"],
+		[{"allowAbsolute": true}, "../Backups", "C:/Users/Public/Backups"],
+		[{"allowNetwork": true}, "\\\\server\\share\\Backups", "//server/share/Backups"],
+		[{"allowEmpty": true}, " ", ""]
+	];
+	for (const [changes, value, expected] of allowed){
+		const answer = setPath(changes, value, {"dataLocation": dataLocation});
+		assert.equal(answer.successful, true, answer.message);
+		assert.equal(answer.result.Backup.BackupFolder, expected, value);
+	}
+});
+
+test("paths without a drive are compared with their case", () => {
+	const location = {"dataLocation": "/var/lib/imagingtools"};
+	assert.equal(setPath({}, "/var/lib/imagingtools/Puma/Backups", location).result.Backup.BackupFolder, "Puma/Backups");
+	assert.equal(setPath({}, "/VAR/lib/imagingtools/Puma/Backups", location).successful, false);
+	assert.equal(setPath({"allowAbsolute": true}, "/srv/backups/", location).result.Backup.BackupFolder, "/srv/backups");
+});
+
+test("the settings file keeps the path; a path not allowed there gives the default with a warning", () => {
+	const fileText = (value) => JSON.stringify({"formatVersion": 1, "values": {"Backup": {"BackupFolder": value}}});
+
+	const kept = result("load", withPath({}), {"fileText": fileText("Backups/Daily"), "dataLocation": dataLocation});
+	assert.equal(kept.values.Backup.BackupFolder, "Backups/Daily");
+	assert.equal(kept.warnings.length, 0);
+
+	const absolute = result("load", withPath({}), {"fileText": fileText("C:/Users/Public/ImagingTools/Backups"), "dataLocation": dataLocation});
+	assert.equal(absolute.values.Backup.BackupFolder, "Backups");
+
+	const refused = result("load", withPath({}), {"fileText": fileText("D:/Backups"), "dataLocation": dataLocation});
+	assert.equal(refused.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+	assert.equal(refused.warnings.length, 1);
+	assert.match(refused.warnings[0], /^Backup\/BackupFolder: 'D:\/Backups' is out of the settings location, the default is used$/);
+});
+
+test("a relative path of the legacy settings is relative to their folder", () => {
+	const args = {"dataLocation": dataLocation, "legacyFolder": legacyFolder};
+
+	const relative = result("load", withPath({}), Object.assign({"legacyText": legacyPathText("../../Backups")}, args));
+	assert.equal(relative.source, "legacy");
+	assert.equal(relative.values.Backup.BackupFolder, "Backups");
+
+	// As ACF stored it relative to the temporary folder of the user, of the same depth
+	const viaRoot = result("load", withPath({}), Object.assign({"legacyText": legacyPathText("../../../../Public/ImagingTools/Logs")}, args));
+	assert.equal(viaRoot.values.Backup.BackupFolder, "Logs");
+
+	const absolute = result("load", withPath({}), Object.assign({"legacyText": legacyPathText("C:\\Users\\Public\\ImagingTools\\Puma\\Backups")}, args));
+	assert.equal(absolute.values.Backup.BackupFolder, "Puma/Backups");
+
+	const empty = result("load", withPath({}), Object.assign({"legacyText": legacyPathText("")}, args));
+	assert.equal(empty.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+	assert.equal(empty.warnings.length, 0);
+
+	const outside = result("load", withPath({}), Object.assign({"legacyText": legacyPathText("D:/Backups")}, args));
+	assert.equal(outside.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+	assert.match(outside.warnings[0], /is out of the settings location in the legacy settings, the default is used/);
+
+	const unknownFolder = result("load", withPath({}), {"legacyText": legacyPathText("../../Backups"), "dataLocation": dataLocation});
+	assert.equal(unknownFolder.values.Backup.BackupFolder, "Puma/Puma Server/Backups");
+	assert.match(unknownFolder.warnings[0], /is relative to the unknown folder of the legacy settings/);
+
+	const otherAttribute = result("load", withPath({"legacyAttribute": "Folder"}), Object.assign({"legacyText": legacyPathText("x\" Folder=\"Backups/Other")}, args));
+	assert.equal(otherAttribute.values.Backup.BackupFolder, "Puma/Puma Server/Backups/Other");
+});
+
+test("the representation is a FileNameParam with the absolute path", () => {
+	const values = {"Backup": {"BackupFolder": "Backups"}};
+	const data = (representation) => JSON.parse(JSON.parse(representation.parameters[0].data).parameters[0].data);
+
+	const representation = result("toRepresentation", withPath({}), {"values": values, "dataLocation": dataLocation});
+	const parameter = JSON.parse(representation.parameters[0].data).parameters[0];
+	assert.equal(parameter.typeId, "FileNameParam");
+	assert.deepEqual(data(representation), {"__typename": "FileNameParam", "path": "C:/Users/Public/ImagingTools/Backups", "pathType": 2});
+
+	// Without the settings location: as the settings file keeps it
+	assert.equal(data(result("toRepresentation", withPath({"pathType": "file"}), {"values": values})).path, "Backups");
+	assert.equal(data(result("toRepresentation", withPath({"pathType": "file"}), {"values": values})).pathType, 1);
+	assert.equal(data(result("toRepresentation", withPath({"allowAbsolute": true}), {"values": {"Backup": {"BackupFolder": "D:/Backups"}}, "dataLocation": dataLocation})).path, "D:/Backups");
+});
+
+test("applyRepresentation takes the path of the FileNameParam", () => {
+	const representation = (value) => ({"__typename": "ParamsSet", "parameters": [{
+		"id": "Backup", "typeId": "ParamsSet",
+		"data": JSON.stringify({"__typename": "ParamsSet", "parameters": [{"id": "BackupFolder", "typeId": "FileNameParam", "data": JSON.stringify({"__typename": "FileNameParam", "path": value, "pathType": 2})}]})
+	}]});
+
+	const applied = result("applyRepresentation", withPath({}), {"values": {}, "representation": representation("C:/Users/Public/ImagingTools/Backups/Daily"), "dataLocation": dataLocation});
+	assert.equal(applied.values.Backup.BackupFolder, "Backups/Daily");
+
+	const refused = invoke("applyRepresentation", withPath({}), {"values": {}, "representation": representation("D:/Backups"), "dataLocation": dataLocation});
+	assert.equal(refused.successful, false);
+	assert.match(refused.message, /^Backup folder: 'D:\/Backups' is out of the settings location$/);
+});
+
+test("describe refuses a path of an unknown type or with a default not allowed", () => {
+	assert.equal(result("describe", withPath({})).parametersCount, 1);
+	assert.equal(result("describe", withPath({"default": "D:/Backups", "allowAbsolute": true})).parametersCount, 1);
+	assert.equal(result("describe", withPath({"default": undefined, "allowEmpty": true})).parametersCount, 1);
+
+	const cases = [
+		[withPath({"pathType": "url"}), /has the path type 'url', not file or directory/],
+		[withPath({"default": "D:/Backups"}), /the default of the path 'Backup\/BackupFolder' is not allowed: 'D:\/Backups' is out of the settings location/],
+		[withPath({"default": undefined}), /the default of the path 'Backup\/BackupFolder' is not allowed: no path is given/],
+		[withPath({"default": "../Backups", "allowAbsolute": true}), /is out of the settings location/]
+	];
+	for (const [badSchema, expression] of cases){
+		const refused = invoke("describe", badSchema);
+		assert.equal(refused.successful, false);
+		assert.match(refused.message, expression);
+	}
+});

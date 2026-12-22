@@ -259,6 +259,10 @@ void CScriptedSettingsComp::Load()
 		m_legacyFilePath = GetAbsolutePath(legacyFilePath);
 	}
 
+	// Paths of the settings in the settings location are kept relative to it; relative paths of the legacy file
+	// are relative to its folder
+	m_script.SetLocations(GetAbsolutePath(QStringLiteral(".")), m_legacyFilePath);
+
 	m_loadState = LS_LOADED;
 
 	// Before the first read: a settings file that cannot be read yet is read again by the timer of the watcher
