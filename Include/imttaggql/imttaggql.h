@@ -13,11 +13,6 @@
 
 
 /**
-	\file imttaggql.h
-	\brief Main header file for the imttaggql module - GraphQL API of tags
-*/
-
-/**
 	\namespace imttaggql
 	\brief GraphQL API of the tag catalog and tag assignments (Sdl/imttag/1.0/Tags.sdl).
 */

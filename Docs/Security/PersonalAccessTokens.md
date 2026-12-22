@@ -58,7 +58,6 @@ The Personal Access Token (PAT) management system provides secure, long-lived AP
   - Handles list, get, update, delete operations
 
 #### Metadata
-- **CPersonalAccessTokenMetaInfoCreatorComp**: Creates metadata for tokens
 - **CPersonalAccessTokenMetaInfoDelegateComp**: Metadata delegate for GraphQL
 
 ## API Usage

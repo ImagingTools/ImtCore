@@ -4,11 +4,9 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QTimeZone>
 #include <QtSql/QSqlRecord>
 
 // ACF includes
-#include <idoc/CStandardDocumentMetaInfo.h>
 #include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
@@ -35,27 +33,6 @@ QVariant NullableText(const QString& value)
 QVariant NullableTime(const QDateTime& value)
 {
 	return value.isValid() ? QVariant(value.toUTC()) : QVariant(QMetaType(QMetaType::QDateTime));
-}
-
-
-QDateTime RecordDateTime(const QSqlRecord& record, const char* field)
-{
-	const QVariant value = record.value(field);
-	if (value.isNull()){
-		return QDateTime();
-	}
-
-	QDateTime dateTime = value.toDateTime();
-	if (!dateTime.isValid()){
-		dateTime = QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-	}
-
-	// The columns hold UTC times without a time zone
-	if (dateTime.isValid() && dateTime.timeSpec() == Qt::LocalTime){
-		dateTime.setTimeZone(QTimeZone::UTC);
-	}
-
-	return dateTime;
 }
 
 
@@ -105,11 +82,11 @@ istd::IChangeableUniquePtr CDocumentShareDbDelegateComp::CreateObjectFromRecord(
 	sharePtr->SetContractId(imtdb::VariantToByteArray(record.value("ContractId")));
 	sharePtr->SetAccessLevel(static_cast<imtauth::IDocumentShareInfo::AccessLevel>(record.value("AccessLevel").toInt()));
 	sharePtr->SetStatus(static_cast<imtauth::IDocumentShareInfo::ShareStatus>(record.value("Status").toInt()));
-	sharePtr->SetValidUntil(RecordDateTime(record, "ValidUntil"));
+	sharePtr->SetValidUntil(imtdb::ReadUtcTime(record.value("ValidUntil")));
 	sharePtr->SetMessage(record.value("Message").toString());
 	sharePtr->SetCreatedByUserId(imtdb::VariantToByteArray(record.value("CreatedByUserId")));
-	sharePtr->SetCreatedAt(RecordDateTime(record, "CreatedAt"));
-	sharePtr->SetUpdatedAt(RecordDateTime(record, "UpdatedAt"));
+	sharePtr->SetCreatedAt(imtdb::ReadUtcTime(record.value("CreatedAt")));
+	sharePtr->SetUpdatedAt(imtdb::ReadUtcTime(record.value("UpdatedAt")));
 
 	return sharePtr;
 }
@@ -145,18 +122,6 @@ CDocumentShareDbDelegateComp::NewObjectQuery CDocumentShareDbDelegateComp::Creat
 	result.bindValues = CreateBindValues(*sharePtr, shareId);
 
 	return result;
-}
-
-
-QByteArray CDocumentShareDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	// Updates need bind values, see CreateUpdateObjectQueryWithParameters
-	return QByteArray();
 }
 
 
@@ -233,18 +198,6 @@ bool CDocumentShareDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 
 
 // protected methods
-
-idoc::MetaInfoPtr CDocumentShareDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-}
-
-
-bool CDocumentShareDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
-}
-
 
 bool CDocumentShareDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {

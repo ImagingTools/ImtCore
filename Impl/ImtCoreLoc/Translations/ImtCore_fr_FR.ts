@@ -4241,13 +4241,6 @@
     </message>
 </context>
 <context>
-    <name>CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Utilisateur</translation>
-    </message>
-</context>
-<context>
     <name>CFileRepositoryComp</name>
     <message>
         <location filename="../../../Include/imtrepo/CFileRepositoryComp.cpp" line="+209"/>
@@ -5320,18 +5313,10 @@
         <translation>Fermer</translation>
     </message>
     <message>
-        <source>Log</source>
-        <translation type="vanished">Journal</translation>
-    </message>
-    <message>
         <location line="-312"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="-10"/>
         <source>Log out</source>
         <translation>Déconnexion</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation type="vanished">Paramètres</translation>
     </message>
     <message>
         <location line="+19"/>
@@ -5344,18 +5329,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+2"/>
         <source>Quit</source>
         <translation>Quitter</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Utilisateur</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="vanished">Mot de passe</translation>
-    </message>
-    <message>
-        <source>Login</source>
-        <translation type="vanished">Connexion</translation>
     </message>
 </context>
 <context>
@@ -6967,13 +6940,6 @@
     </message>
 </context>
 <context>
-    <name>LoginDialog</name>
-    <message>
-        <source>Login</source>
-        <translation type="obsolete">Connexion</translation>
-    </message>
-</context>
-<context>
     <name>MacAddressElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/MacAddressElementView.qml" line="+10"/>
@@ -7227,10 +7193,6 @@
         <location line="+2"/>
         <source>Enter the new password</source>
         <translation>Saisir le nouveau mot de passe</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Mot de passe</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -8876,10 +8838,6 @@ Erreurs : 0</translation>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Password</source>
-        <translation type="obsolete">Mot de passe</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Please fill in the information for the system administrator</source>
         <translation>Veuillez remplir les informations pour l'administrateur système</translation>
@@ -9223,13 +9181,6 @@ ID d'entrée : </translation>
     </message>
 </context>
 <context>
-    <name>UserEditor</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Mot de passe</translation>
-    </message>
-</context>
-<context>
     <name>UserGeneralEditor</name>
     <message>
         <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+50"/>
@@ -9401,10 +9352,6 @@ ID d'entrée : </translation>
         <location filename="../../../Qml/imtauthgui/UserView.qml" line="+184"/>
         <source>General</source>
         <translation>Général</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Mot de passe</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -10072,13 +10019,6 @@ ID d'entrée : </translation>
     </message>
 </context>
 <context>
-    <name>imtbase::CDatabaseAccessSettingsRepresentationControllerComp</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Mot de passe</translation>
-    </message>
-</context>
-<context>
     <name>imtbase::CDocumentChangeGeneratorCompBase</name>
     <message>
         <location filename="../../../Include/imtbase/CDocumentChangeGeneratorCompBase.cpp" line="+121"/>
@@ -10253,13 +10193,6 @@ ID d'entrée : </translation>
         <location line="+1"/>
         <source>Please enter comment for your changes</source>
         <translation>Veuillez saisir un commentaire pour vos modifications</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiComp</name>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">Erreur</translation>
     </message>
 </context>
 <context>
@@ -10749,14 +10682,6 @@ ID d'entrée : </translation>
         <location line="+0"/>
         <source>Do you really want to quit?</source>
         <translation>Voulez-vous vraiment fermer l&apos;application ?</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">Erreur</translation>
-    </message>
-    <message>
-        <source>Wrong password</source>
-        <translation type="vanished">Mot de passe incorrect</translation>
     </message>
     <message>
         <location line="+416"/>
@@ -11384,13 +11309,6 @@ ID d'entrée : </translation>
     </message>
 </context>
 <context>
-    <name>imtqml::CQuickApplicationComp</name>
-    <message>
-        <source>Quit</source>
-        <translation type="vanished">Quitter</translation>
-    </message>
-</context>
-<context>
     <name>imtrepo::CFileCollectionComp</name>
     <message>
         <location filename="../../../Include/imtrepo/CFileCollectionComp.cpp" line="+704"/>
@@ -11470,13 +11388,6 @@ ID d'entrée : </translation>
         <location line="+0"/>
         <source>Set grid visible/unvisible</source>
         <translation>Grille visible/invisible</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::CDatabaseAccessSettingsRepresentationControllerComp</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Mot de passe</translation>
     </message>
 </context>
 <context>

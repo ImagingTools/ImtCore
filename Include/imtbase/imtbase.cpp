@@ -2,6 +2,10 @@
 #include <imtbase/imtbase.h>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
+
 // ACF includes
 #include <iqt/iqt.h>
 
@@ -30,6 +34,21 @@ QString GetWriteFailureMessage(const IObjectCollection& collection, const QStrin
 	}
 
 	return failureMessage;
+}
+
+
+QByteArrayList UniqueIds(const QByteArrayList& ids)
+{
+	QByteArrayList retVal;
+	QSet<QByteArray> seen;
+	for (const QByteArray& id : ids){
+		if (!id.isEmpty() && !seen.contains(id)){
+			seen.insert(id);
+			retVal.append(id);
+		}
+	}
+
+	return retVal;
 }
 
 

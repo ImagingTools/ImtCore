@@ -149,18 +149,6 @@ public:
 	virtual ContractInfoList GetAudienceContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
 
 	/**
-		The sent contracts with a link of the two organizations.
-		\param isReadPtr [optional] False when the contracts could not be read completely.
-	*/
-	virtual ContractInfoList GetContractsOfPair(const QByteArray& tenantId, const QByteArray& otherTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const = 0;
-
-	/**
-		The contracts that did not end: negotiated, signed or in force.
-		\param isReadPtr [optional] False when the contracts could not be read completely.
-	*/
-	virtual ContractInfoList GetOpenContracts(bool* isReadPtr = nullptr) const = 0;
-
-	/**
 		A portion of the contracts in force whose end or renewal can come within the days: the ones that end in them and the
 		renewing ones. Selected in the database by their IDs, after the cursor: every renewing contract is one of them.
 		\param cursor	[in, out] The ID the portion follows, empty for the first; set to the last ID of the portion, and

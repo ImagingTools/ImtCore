@@ -441,25 +441,4 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDescriptionObjectQuer
 }
 
 
-idoc::MetaInfoPtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CPersonalAccessTokenDatabaseDelegateComp::SetObjectMetaInfoFromRecord(
-	const QSqlRecord& record,
-	idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-
-	// No extra meta fields for PersonalAccessToken beyond BaseClass at the moment.
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-
-	return true;
-}
-
 } // namespace imtauthdb

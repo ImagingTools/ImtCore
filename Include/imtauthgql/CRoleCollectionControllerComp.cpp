@@ -128,22 +128,13 @@ sdl::V1_0::imtbase::CVisualStatus CRoleCollectionControllerComp::OnGetObjectVisu
 		return response;
 	}
 
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
-
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
-
-	QString translation = iqt::GetTranslation(
+	response.text = CreateVisualStatusText(
 				m_translationManagerCompPtr.GetPtr(),
-				QString(QT_TR_NOOP("Roles")).toUtf8(),
-				languageId,
-				"CRoleCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Roles"),
+				"imtauthgql::CRoleCollectionControllerComp",
+				*response.text);
+
 	return response;
 }
 

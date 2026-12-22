@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <functional>
+
 // Qt includes
 #include <QtCore/QReadWriteLock>
 #include <QtSql/QtSql>
@@ -157,6 +160,17 @@ protected:
 private:
 	void AddOperationContextToChangeSet(const imtbase::IOperationContext& operationContext, istd::IChangeable::ChangeSet& changeSet) const;
 	void SetLastOperationStatus(OperationStatus status) const;
+	/**
+		Executes \c query, a removal or restoration of several elements created by the delegate, and notifies the observers
+		with \c changeFlag and \c changeInfoId about the elements \c elementIdsGetter gives; it is called only if there is
+		a query.
+	*/
+	bool ExecuteElementsChange(
+				QByteArray query,
+				int changeFlag,
+				const QByteArray& changeInfoId,
+				const std::function<Ids()>& elementIdsGetter,
+				const imtbase::IOperationContext* operationContextPtr);
 	/**
 		Logs a failed statement; a refusal by a unique index of the document revisions is a conflict, see GetLastOperationStatus().
 	*/

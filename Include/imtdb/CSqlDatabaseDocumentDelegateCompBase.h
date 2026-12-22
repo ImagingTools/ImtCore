@@ -283,6 +283,10 @@ protected:
 		Entry marking a write of a selection of documents, which the journal cannot roll back; empty without a document action.
 	*/
 	QString CreateUnrecordedDocumentActionEntryQuery(const imtbase::IOperationContext* operationContextPtr) const;
+	/**
+		Sets \c column of the current revision of the document \c objectId to the text \c value.
+	*/
+	QByteArray CreateCurrentRevisionUpdateQuery(const QByteArray& objectId, const QByteArray& column, const QString& value) const;
 
 protected:
 	I_ATTR(bool, m_useDataMetaInfoAttrPtr);

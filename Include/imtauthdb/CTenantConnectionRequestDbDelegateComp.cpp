@@ -8,43 +8,11 @@
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
 {
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
-
-
-static QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
-static QString NullableSqlDateTime(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
 
 
 istd::IChangeableUniquePtr CTenantConnectionRequestDbDelegateComp::CreateObjectFromRecord(
@@ -78,8 +46,8 @@ istd::IChangeableUniquePtr CTenantConnectionRequestDbDelegateComp::CreateObjectF
 	if (record.contains("Status")){
 		requestPtr->SetStatus(static_cast<imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus>(record.value("Status").toInt()));
 	}
-	requestPtr->SetCreatedAt(RecordDateTimeToString(record, "CreatedAt"));
-	requestPtr->SetRespondedAt(RecordDateTimeToString(record, "RespondedAt"));
+	requestPtr->SetCreatedAt(imtdb::RecordDateTimeToString(record, "CreatedAt"));
+	requestPtr->SetRespondedAt(imtdb::RecordDateTimeToString(record, "RespondedAt"));
 
 	return requestPtr;
 }
@@ -102,12 +70,12 @@ CTenantConnectionRequestDbDelegateComp::NewObjectQuery CTenantConnectionRequestD
 
 	QString id = imtdb::EscapeSql(QString::fromUtf8(!proposedObjectId.isEmpty() ? proposedObjectId : requestPtr->GetRequestId()));
 	QString sourceTenantId = imtdb::EscapeSql(QString::fromUtf8(requestPtr->GetSourceTenantId()));
-	QString targetTenantId = NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId()));
-	QString connectionCode = NullableSqlText(requestPtr->GetConnectionCode());
-	QString message = NullableSqlText(requestPtr->GetMessage());
+	QString targetTenantId = imtdb::SqlLiteralOrNull(QString::fromUtf8(requestPtr->GetTargetTenantId()));
+	QString connectionCode = imtdb::SqlLiteralOrNull(requestPtr->GetConnectionCode());
+	QString message = imtdb::SqlLiteralOrNull(requestPtr->GetMessage());
 	int status = static_cast<int>(requestPtr->GetStatus());
 	QString createdAt = !requestPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(requestPtr->GetCreatedAt()) : imtdb::UtcNow();
-	QString respondedAt = NullableSqlDateTime(requestPtr->GetRespondedAt());
+	QString respondedAt = imtdb::SqlLiteralOrNull(requestPtr->GetRespondedAt());
 
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"SourceTenantId\", \"TargetTenantId\", \"ConnectionCode\", \"Message\", \"Status\", \"CreatedAt\", \"RespondedAt\") "
@@ -147,33 +115,11 @@ QByteArray CTenantConnectionRequestDbDelegateComp::CreateUpdateObjectQuery(
 		"\"RespondedAt\"=%5 "
 		"WHERE \"Id\"='%6';")
 		.arg(*m_tableNameAttrPtr)
-		.arg(NullableSqlText(QString::fromUtf8(requestPtr->GetTargetTenantId())))
+		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(requestPtr->GetTargetTenantId())))
 		.arg(QString::number(static_cast<int>(requestPtr->GetStatus())))
-		.arg(NullableSqlText(requestPtr->GetMessage()))
-		.arg(NullableSqlDateTime(requestPtr->GetRespondedAt()))
+		.arg(imtdb::SqlLiteralOrNull(requestPtr->GetMessage()))
+		.arg(imtdb::SqlLiteralOrNull(requestPtr->GetRespondedAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
-}
-
-
-bool CTenantConnectionRequestDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (record.contains("CreatedAt")){
-		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value("CreatedAt").toDateTime());
-	}
-	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantConnectionRequestDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantConnectionRequestDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

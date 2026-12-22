@@ -53,7 +53,6 @@ private:
 	QString CreateMemberRows(const imtauth::ContractGroupMemberScope& scope, const QByteArrayList* userIdsPtr = nullptr) const;
 	bool ReadEntries(const QString& query, imtauth::ContractGroupMemberEntries& entries) const;
 	bool SelectIds(const QString& query, QByteArrayList& ids) const;
-	QString Table(const QByteArray& tableName) const;
 	bool IsPostgres() const;
 
 	I_REF(imtdb::IDatabaseEngine, m_databaseEngineCompPtr);

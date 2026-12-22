@@ -2,13 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="sv_SE">
 <context>
-    <name>AccountCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
     <name>AccountLockBanner</name>
     <message>
         <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+52"/>
@@ -170,18 +163,6 @@
 <context>
     <name>ApplicationMain</name>
     <message>
-        <source>Try connecting to authorization server ...</source>
-        <translation type="vanished">Försöker ansluta till auktoriseringsservern ...</translation>
-    </message>
-    <message>
-        <source>Try connecting to </source>
-        <translation type="vanished">Försöker ansluta till </translation>
-    </message>
-    <message>
-        <source>Server connection error</source>
-        <translation type="vanished">Serveranslutningsfel</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+79"/>
         <source>Connecting to the authorization server...</source>
         <translation>Ansluter till auktoriseringsservern...</translation>
@@ -232,14 +213,6 @@
         <location line="+1"/>
         <source>About</source>
         <translation>Om</translation>
-    </message>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT-tokens</translation>
-    </message>
-    <message>
-        <source>Authorization server connection error</source>
-        <translation type="vanished">Anslutningsfel till auktoriseringsservern</translation>
     </message>
     <message>
         <source>Server</source>
@@ -972,18 +945,6 @@
     <message>
         <source>465</source>
         <translation>465</translation>
-    </message>
-    <message>
-        <source>qqmbxszuzxnylorx</source>
-        <translation type="vanished">qqmbxszuzxnylorx</translation>
-    </message>
-    <message>
-        <source>smtp.gmail.com</source>
-        <translation type="vanished">smtp.gmail.com</translation>
-    </message>
-    <message>
-        <source>kucherenkord@gmail.com</source>
-        <translation type="vanished">kucherenkord@gmail.com</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -6569,10 +6530,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Admin</translation>
     </message>
     <message>
-        <source>System Name</source>
-        <translation type="vanished">Systemnamn</translation>
-    </message>
-    <message>
         <location line="+526"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+554"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+570"/>
@@ -7192,17 +7149,9 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Välkommen</translation>
     </message>
     <message>
-        <source>Login</source>
-        <translation type="vanished">Logga in</translation>
-    </message>
-    <message>
         <location line="+0"/>
         <source>Welcome to</source>
         <translation>Välkommen till</translation>
-    </message>
-    <message>
-        <source>Enter the login</source>
-        <translation type="vanished">Ange inloggningsnamnet</translation>
     </message>
     <message>
         <location line="+154"/>
@@ -7210,25 +7159,9 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Lösenord</translation>
     </message>
     <message>
-        <source>Enter the password</source>
-        <translation type="vanished">Ange lösenordet</translation>
-    </message>
-    <message>
-        <source>Password recovery</source>
-        <translation type="vanished">Återställning av lösenord</translation>
-    </message>
-    <message>
         <location line="+115"/>
         <source>Remember me</source>
         <translation>Kom ihåg mig</translation>
-    </message>
-    <message>
-        <source>Register</source>
-        <translation type="vanished">Registrera</translation>
-    </message>
-    <message>
-        <source>User Registration</source>
-        <translation type="vanished">Användarregistrering</translation>
     </message>
     <message>
         <location line="+369"/>
@@ -7958,10 +7891,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>CDesignTokenBasedResourceProviderComp</name>
-    <message>
-        <source>Palette file parsing error</source>
-        <translation type="vanished">Fel vid tolkning av palettfil</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtstyle/CDesignTokenBasedResourceProviderComp.cpp" line="+242"/>
         <source>Light</source>
@@ -9866,10 +9795,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Tar bort ett valt element</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Ta bort valt objekt från samlingen ?</translation>
-    </message>
-    <message>
         <location line="+129"/>
         <source>Delete &quot;%1&quot;?</source>
         <translation>Ta bort &quot;%1&quot;?</translation>
@@ -9920,14 +9845,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>CollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>Please select an item for showing additional informations</source>
-        <translation type="vanished">Välj ett objekt för att visa ytterligare information</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+756"/>
         <source>Select an item to view additional information</source>
@@ -9990,10 +9907,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Tar bort ett valt element</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Ta bort valt objekt från samlingen ?</translation>
-    </message>
-    <message>
         <location line="+125"/>
         <source>The object has been successfully imported</source>
         <translation>Objektet har importerats</translation>
@@ -10042,14 +9955,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+105"/>
         <source>Save file</source>
         <translation>Spara fil</translation>
-    </message>
-    <message>
-        <source>Delete all items with the current filter ?</source>
-        <translation type="vanished">Ta bort alla objekt med det aktuella filtret ?</translation>
-    </message>
-    <message>
-        <source>Delete all data from this collection ?</source>
-        <translation type="vanished">Ta bort alla data från den här samlingen ?</translation>
     </message>
     <message>
         <location line="+63"/>
@@ -12735,26 +12640,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>DatabaseAccessSettingsEditor</name>
     <message>
-        <source>Database restore was successful</source>
-        <translation type="vanished">Databasåterställningen lyckades</translation>
-    </message>
-    <message>
-        <source>Error when trying to restore the database</source>
-        <translation type="vanished">Fel vid försök att återställa databasen</translation>
-    </message>
-    <message>
-        <source>Error when trying to create a database backup</source>
-        <translation type="vanished">Fel vid försök att skapa en säkerhetskopia av databasen</translation>
-    </message>
-    <message>
-        <source>Select backup file</source>
-        <translation type="vanished">Välj säkerhetskopieringsfil</translation>
-    </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Spara fil</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+41"/>
         <source>Database name</source>
         <translation>Databasnamn</translation>
@@ -12804,30 +12689,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Test connection successfully</source>
         <translation>Testanslutningen lyckades</translation>
     </message>
-    <message>
-        <source>Backup Information</source>
-        <translation type="vanished">Information om säkerhetskopia</translation>
-    </message>
-    <message>
-        <source>Backup data</source>
-        <translation type="vanished">Säkerhetskopiera data</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Kontrollera anslutningen till servern innan åtgärden utförs</translation>
-    </message>
-    <message>
-        <source>Backup</source>
-        <translation type="vanished">Säkerhetskopia</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">Återställ data från säkerhetskopia</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">Återställ</translation>
-    </message>
 </context>
 <context>
     <name>DatabaseBackupController</name>
@@ -12840,10 +12701,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+11"/>
         <source>Backup data</source>
         <translation>Säkerhetskopiera data</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Kontrollera anslutningen till servern innan åtgärden utförs</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -12864,10 +12721,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+1"/>
         <source>Restore</source>
         <translation>Återställ</translation>
-    </message>
-    <message>
-        <source>Restore successful</source>
-        <translation type="vanished">Återställningen lyckades</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -12926,25 +12779,9 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation>Säkerhetskopian skapas på den här datorn med PostgreSQL-verktygen (pg_dump)</translation>
     </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Spara fil</translation>
-    </message>
 </context>
 <context>
     <name>DateInput</name>
-    <message>
-        <source>Wrong date format!</source>
-        <translation type="vanished">Felaktigt datumformat!</translation>
-    </message>
-    <message>
-        <source>Invalid month value!</source>
-        <translation type="vanished">Ogiltigt månadsvärde!</translation>
-    </message>
-    <message>
-        <source>Invalid day value!</source>
-        <translation type="vanished">Ogiltigt dagvärde!</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+286"/>
         <source>Date:</source>
@@ -13206,61 +13043,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
-    <name>DocumentCollectionViewDelegate</name>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Användare</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">Revision</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Aktiv</translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation type="vanished">Tid</translation>
-    </message>
-    <message>
-        <source>Revision Manager</source>
-        <translation type="vanished">Revisionshanterare</translation>
-    </message>
-    <message>
-        <source>Set this revision</source>
-        <translation type="vanished">Ange denna revision</translation>
-    </message>
-    <message>
-        <source>Delete revision</source>
-        <translation type="vanished">Ta bort revision</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Stäng</translation>
-    </message>
-    <message>
-        <source>The document revision has been successfully delete</source>
-        <translation type="vanished">Dokumentrevisionen har tagits bort</translation>
-    </message>
-    <message>
-        <source>The document revision has been successfully set</source>
-        <translation type="vanished">Dokumentrevisionen har angetts</translation>
-    </message>
-    <message>
-        <source>Remove revision</source>
-        <translation type="vanished">Ta bort revision</translation>
-    </message>
-    <message>
-        <source>Delete the selected revision ?</source>
-        <translation type="vanished">Ta bort den valda revisionen ?</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beskrivning</translation>
-    </message>
-</context>
-<context>
     <name>DocumentHistoryDialog</name>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentHistoryDialog.qml" line="+18"/>
@@ -13317,14 +13099,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+7"/>
         <source>Error loading document history</source>
         <translation>Fel vid inläsning av dokumenthistorik</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Aktiv</translation>
-    </message>
-    <message>
-        <source>There is no history for this document</source>
-        <translation type="vanished">Det finns ingen historik för det här dokumentet</translation>
     </message>
 </context>
 <context>
@@ -13468,10 +13242,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>DocumentWorkspaceCommandsDelegate</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentWorkspaceCommandsDelegate.qml" line="+12"/>
         <source>Document history</source>
@@ -14219,24 +13989,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
-    <name>FeatureCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Funktionsnamn</translation>
-    </message>
-</context>
-<context>
-    <name>FeatureCollectionView2</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
     <name>FeatureEditor</name>
     <message>
         <location filename="../../../Qml/imtlicgui/FeatureEditor.qml" line="+341"/>
@@ -14248,10 +14000,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+3"/>
         <source>Enter the feature name</source>
         <translation>Ange funktionsnamnet</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Funktions-ID</translation>
     </message>
     <message>
         <location line="-1115"/>
@@ -14530,22 +14278,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>och %1 till</translation>
     </message>
     <message>
-        <source>Is Optional</source>
-        <translation type="vanished">Är valfri</translation>
-    </message>
-    <message>
-        <source>Feature Description</source>
-        <translation type="vanished">Funktionsbeskrivning</translation>
-    </message>
-    <message>
-        <source>Is Permission</source>
-        <translation type="vanished">Är behörighet</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Beroenden</translation>
-    </message>
-    <message>
         <location line="-1155"/>
         <location line="+322"/>
         <source>Optional</source>
@@ -14608,10 +14340,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+0"/>
         <source>Select all</source>
         <translation>Markera alla</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Funktionsnamn</translation>
     </message>
 </context>
 <context>
@@ -15044,37 +14772,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
-    <name>GqlBasedCollectionDocumentService</name>
-    <message>
-        <source>Invalid user-ID</source>
-        <translation type="vanished">Ogiltigt användar-ID</translation>
-    </message>
-    <message>
-        <source>Invalid document-ID</source>
-        <translation type="vanished">Ogiltigt dokument-ID</translation>
-    </message>
-    <message>
-        <source>Save document failed</source>
-        <translation type="vanished">Det gick inte att spara dokumentet</translation>
-    </message>
-    <message>
-        <source>Close document failed</source>
-        <translation type="vanished">Det gick inte att stänga dokumentet</translation>
-    </message>
-    <message>
-        <source>Undo failed</source>
-        <translation type="vanished">Ångra misslyckades</translation>
-    </message>
-    <message>
-        <source>Invalid step count</source>
-        <translation type="vanished">Ogiltigt antal steg</translation>
-    </message>
-    <message>
-        <source>Redo failed</source>
-        <translation type="vanished">Gör om misslyckades</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedContractsApiClient</name>
     <message>
         <location filename="../../../Qml/imtguigql/GqlBasedContractsApiClient.qml" line="+263"/>
@@ -15328,33 +15025,11 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
-    <name>LicenseCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
-    <name>LicenseCollectionView2</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
     <name>LicenseEditor</name>
-    <message>
-        <source>License Name</source>
-        <translation type="vanished">Licensnamn</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtlicgui/LicenseEditor.qml" line="+599"/>
         <source>Enter the license name</source>
         <translation>Ange licensnamnet</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="vanished">Licens-ID</translation>
     </message>
     <message>
         <location line="-258"/>
@@ -15565,10 +15240,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Rensa</translation>
     </message>
     <message>
-        <source>Enter the license description</source>
-        <translation type="vanished">Ange licensbeskrivningen</translation>
-    </message>
-    <message>
         <location line="-463"/>
         <source>Product</source>
         <translation>Produkt</translation>
@@ -15577,14 +15248,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="-105"/>
         <source>Features</source>
         <translation>Funktioner</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Beroenden</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Funktionsnamn</translation>
     </message>
 </context>
 <context>
@@ -15917,10 +15580,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 <context>
     <name>MultiDocWorkspaceView</name>
     <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="obsolete">Please enter the name of the product</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+252"/>
         <source>Save document</source>
         <translation>Spara dokument</translation>
@@ -16113,10 +15772,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>Deleting a feature</source>
         <translation>Tar bort en funktion</translation>
     </message>
-    <message>
-        <source>Delete the selected feature ?</source>
-        <translation type="vanished">Ta bort den valda funktionen ?</translation>
-    </message>
 </context>
 <context>
     <name>PackageViewItemDelegate</name>
@@ -16133,14 +15788,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>PageAboutProvider</name>
-    <message>
-        <source>Server Version</source>
-        <translation type="vanished">Serverversion</translation>
-    </message>
-    <message>
-        <source>Server Log</source>
-        <translation type="vanished">Serverlogg</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+90"/>
         <source>Services</source>
@@ -16165,10 +15812,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
 </context>
 <context>
     <name>Pagination</name>
-    <message>
-        <source>Per page: </source>
-        <translation type="vanished">Per sida: </translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+118"/>
         <source>No items</source>
@@ -16786,10 +16429,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Kontrollera e-posten</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation type="vanished">Ja</translation>
-    </message>
-    <message>
         <location line="-29"/>
         <source>Check the code</source>
         <translation>Kontrollera koden</translation>
@@ -16860,14 +16499,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Den nya koden kan erhållas via</translation>
     </message>
     <message>
-        <source>Username</source>
-        <translation type="vanished">Användarnamn</translation>
-    </message>
-    <message>
-        <source>For this email this account has been found, is that you?</source>
-        <translation type="vanished">För den här e-posten hittades det här kontot, är det du?</translation>
-    </message>
-    <message>
         <location line="+169"/>
         <source>Password changed successfully</source>
         <translation>Lösenordet har ändrats</translation>
@@ -16876,108 +16507,6 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+7"/>
         <source>Unable to change the password.</source>
         <translation>Det gick inte att ändra lösenordet.</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenParamEditor</name>
-    <message>
-        <source>Token Created Successfully</source>
-        <translation type="vanished">Token skapades</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">OK</translation>
-    </message>
-    <message>
-        <source>Please copy and save the token:</source>
-        <translation type="vanished">Kopiera och spara token:</translation>
-    </message>
-    <message>
-        <source>The token is copied</source>
-        <translation type="vanished">Token har kopierats</translation>
-    </message>
-    <message>
-        <source>Copy the token</source>
-        <translation type="vanished">Kopiera token</translation>
-    </message>
-    <message>
-        <source>New Token</source>
-        <translation type="vanished">Ny token</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">Utgår aldrig</translation>
-    </message>
-    <message>
-        <source>Delete Token</source>
-        <translation type="vanished">Ta bort token</translation>
-    </message>
-    <message>
-        <source>Revoke Token</source>
-        <translation type="vanished">Återkalla token</translation>
-    </message>
-    <message>
-        <source>Revoked</source>
-        <translation type="vanished">Återkallad</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete this token?</source>
-        <translation type="vanished">Är du säker på att du vill ta bort den här token?</translation>
-    </message>
-    <message>
-        <source>Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.</source>
-        <translation type="vanished">Alla program eller skript som använder den här token kommer inte längre att kunna komma åt API:et. Du kan inte ångra den här åtgärden.</translation>
-    </message>
-    <message>
-        <source>Add PAT Token</source>
-        <translation type="vanished">Lägg till PAT-token</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="vanished">Lägg till</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Avbryt</translation>
-    </message>
-    <message>
-        <source>Token Name</source>
-        <translation type="vanished">Tokennamn</translation>
-    </message>
-    <message>
-        <source>A descriptive name for this token</source>
-        <translation type="vanished">Ett beskrivande namn för den här token</translation>
-    </message>
-    <message>
-        <source>Please enter the token name</source>
-        <translation type="vanished">Ange tokennamnet</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beskrivning</translation>
-    </message>
-    <message>
-        <source>Optional description for this token</source>
-        <translation type="vanished">Valfri beskrivning för den här token</translation>
-    </message>
-    <message>
-        <source>Expiration</source>
-        <translation type="vanished">Utgångsdatum</translation>
-    </message>
-    <message>
-        <source>The token will expire on the selected date</source>
-        <translation type="vanished">Token upphör att gälla det valda datumet</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenSettingsController</name>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT-tokens</translation>
-    </message>
-    <message>
-        <source>Personal Access Tokens for API authentication</source>
-        <translation type="vanished">Personliga åtkomsttokens för API-autentisering</translation>
     </message>
 </context>
 <context>
@@ -17241,22 +16770,6 @@ Produkten från filen (XML eller C++-headern som Lisa exporterar) läggs till i 
 Välj en fil och importera?</translation>
     </message>
     <message>
-        <source>Delete the selected product ?</source>
-        <translation type="vanished">Ta bort den valda produkten ?</translation>
-    </message>
-    <message>
-        <source>Select product</source>
-        <translation type="vanished">Välj produkt</translation>
-    </message>
-    <message>
-        <source>Feature overwriting</source>
-        <translation type="vanished">Överskrivning av funktioner</translation>
-    </message>
-    <message>
-        <source>Overwrite features ?</source>
-        <translation type="vanished">Skriva över funktioner ?</translation>
-    </message>
-    <message>
         <location line="+20"/>
         <source>Please enter the name of the document:</source>
         <translation>Ange dokumentets namn:</translation>
@@ -17265,21 +16778,9 @@ Välj en fil och importera?</translation>
 <context>
     <name>ProductView</name>
     <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Funktionsnamn</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Funktions-ID</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+1186"/>
         <source>Description</source>
         <translation>Beskrivning</translation>
-    </message>
-    <message>
-        <source>Product Name</source>
-        <translation type="vanished">Produktnamn</translation>
     </message>
     <message>
         <location line="-694"/>
@@ -18017,58 +17518,6 @@ Välj en fil och importera?</translation>
         <source>Linked Accounts</source>
         <translation>Kopplade konton</translation>
     </message>
-    <message>
-        <source>Username</source>
-        <translation type="vanished">Användarnamn</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Namn</translation>
-    </message>
-    <message>
-        <source>Enter the name</source>
-        <translation type="vanished">Ange namnet</translation>
-    </message>
-    <message>
-        <source>Email Address</source>
-        <translation type="vanished">E-postadress</translation>
-    </message>
-    <message>
-        <source>Enter the email</source>
-        <translation type="vanished">Ange e-postadressen</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Spara</translation>
-    </message>
-    <message>
-        <source>Change password</source>
-        <translation type="vanished">Ändra lösenord</translation>
-    </message>
-    <message>
-        <source>Change</source>
-        <translation type="vanished">Ändra</translation>
-    </message>
-    <message>
-        <source>Change Password</source>
-        <translation type="vanished">Ändra lösenord</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Roller</translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="vanished">Grupper</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Behörigheter</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Beskrivning</translation>
-    </message>
 </context>
 <context>
     <name>ProgressBar</name>
@@ -18317,22 +17766,6 @@ Fel: 0</translation>
         <location line="+2"/>
         <source>Account Name</source>
         <translation>Kontonamn</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="vanished">Land</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="vanished">Ort</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="vanished">Postnummer</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="vanished">Gata</translation>
     </message>
     <message>
         <location filename="../../../Include/imtaccount/CContactInfoMetaInfoCreatorComp.cpp" line="+58"/>
@@ -18671,10 +18104,6 @@ Fel: 0</translation>
         <translation>Internt fel</translation>
     </message>
     <message>
-        <source>Can not insert object: %1</source>
-        <translation type="vanished">Det gick inte att infoga objektet: %1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgeo/CAddressControllerComp.cpp" line="+30"/>
         <source>Unable to get an address info</source>
         <translation>Det gick inte att hämta adressinformation</translation>
@@ -18698,14 +18127,6 @@ Fel: 0</translation>
         <location line="+7"/>
         <source>Invalid JSON input!</source>
         <translation>Ogiltig JSON-indata!</translation>
-    </message>
-    <message>
-        <source>Can not update object: %1</source>
-        <translation type="vanished">Det gick inte att uppdatera objektet: %1</translation>
-    </message>
-    <message>
-        <source>Can not create object for update: %1</source>
-        <translation type="vanished">Det gick inte att skapa objekt för uppdatering: %1</translation>
     </message>
     <message>
         <location filename="../../../Include/imtimg/CBitmapMetaInfo.cpp" line="+17"/>
@@ -18808,14 +18229,6 @@ Fel: 0</translation>
         <location filename="../../../Include/imtserverapp/CSystemStatusComp.cpp" line="+185"/>
         <source>The %1 server cannot be connected at %2.</source>
         <translation>Det går inte att ansluta till %1-servern på %2.</translation>
-    </message>
-    <message>
-        <source>Token</source>
-        <translation type="vanished">Token</translation>
-    </message>
-    <message>
-        <source>User-ID</source>
-        <translation type="vanished">Användar-ID</translation>
     </message>
     <message>
         <location filename="../../../Include/imtcol/imtcol.h" line="+190"/>
@@ -19155,10 +18568,6 @@ Fel: 0</translation>
         <source>Deleting a role</source>
         <translation>Tar bort en roll</translation>
     </message>
-    <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Ta bort den valda rollen ?</translation>
-    </message>
 </context>
 <context>
     <name>RoleView</name>
@@ -19264,18 +18673,10 @@ Fel: 0</translation>
         <translation>Överordnade roller</translation>
     </message>
     <message>
-        <source>Adding Parent Role</source>
-        <translation type="vanished">Lägger till överordnad roll</translation>
-    </message>
-    <message>
         <location line="-285"/>
         <location line="+364"/>
         <source>Permissions</source>
         <translation>Behörigheter</translation>
-    </message>
-    <message>
-        <source>Permission</source>
-        <translation type="vanished">Behörighet</translation>
     </message>
 </context>
 <context>
@@ -20299,14 +19700,6 @@ Fel: 0</translation>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Please fill in the information for the system administrator</source>
-        <translation type="vanished">Fyll i informationen för systemadministratören</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">OK</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Unable to create the administrator account</source>
         <translation>Det gick inte att skapa administratörskontot</translation>
@@ -20334,12 +19727,6 @@ Fel: 0</translation>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="obsolete">Do you want to save your changes made in the product
-%1</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
@@ -20380,10 +19767,6 @@ Fel: 0</translation>
         <location line="+0"/>
         <source>The task name contains some not allowed characters</source>
         <translation>Uppgiftsnamnet innehåller några otillåtna tecken</translation>
-    </message>
-    <message>
-        <source>Task Input Manager</source>
-        <translation type="vanished">Hanterare för uppgiftsindata</translation>
     </message>
     <message>
         <location line="-147"/>
@@ -20429,14 +19812,6 @@ Indata-ID: </translation>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
         <source>Table configuration</source>
         <translation>Tabellkonfiguration</translation>
-    </message>
-    <message>
-        <source>Select at least one column</source>
-        <translation type="vanished">Välj minst en kolumn</translation>
-    </message>
-    <message>
-        <source>Available Columns</source>
-        <translation type="vanished">Tillgängliga kolumner</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -23784,10 +23159,6 @@ Indata-ID: </translation>
         <source>Time:</source>
         <translation>Tid:</translation>
     </message>
-    <message>
-        <source>Wrong time format!</source>
-        <translation type="vanished">Felaktigt tidsformat!</translation>
-    </message>
 </context>
 <context>
     <name>TimeIntervalPicker</name>
@@ -24338,14 +23709,6 @@ Indata-ID: </translation>
 <context>
     <name>UserCollectionView</name>
     <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>System Info</source>
-        <translation type="vanished">Systeminfo</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+30"/>
         <source>User</source>
         <translation>Användare</translation>
@@ -24369,38 +23732,6 @@ Indata-ID: </translation>
         <location line="+53"/>
         <source>Never</source>
         <translation>Aldrig</translation>
-    </message>
-    <message>
-        <source>View roles</source>
-        <translation type="vanished">Visa roller</translation>
-    </message>
-    <message>
-        <source>has been assigned</source>
-        <translation type="vanished">har tilldelats</translation>
-    </message>
-    <message>
-        <source>roles:</source>
-        <translation type="vanished">roller:</translation>
-    </message>
-    <message>
-        <source>No roles</source>
-        <translation type="vanished">Inga roller</translation>
-    </message>
-    <message>
-        <source>View groups</source>
-        <translation type="vanished">Visa grupper</translation>
-    </message>
-    <message>
-        <source>is included into</source>
-        <translation type="vanished">ingår i</translation>
-    </message>
-    <message>
-        <source>groups</source>
-        <translation type="vanished">grupper</translation>
-    </message>
-    <message>
-        <source>No groups</source>
-        <translation type="vanished">Inga grupper</translation>
     </message>
 </context>
 <context>
@@ -24530,10 +23861,6 @@ Indata-ID: </translation>
 </context>
 <context>
     <name>UserGroupCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/UserGroupCollectionView.qml" line="+24"/>
         <source>Group</source>
@@ -24679,21 +24006,9 @@ Indata-ID: </translation>
         <translation>Överordnade grupper</translation>
     </message>
     <message>
-        <source>Adding Parent Group</source>
-        <translation type="vanished">Lägger till överordnad grupp</translation>
-    </message>
-    <message>
         <location line="+145"/>
         <source>Users</source>
         <translation>Användare</translation>
-    </message>
-    <message>
-        <source>Adding Users</source>
-        <translation type="vanished">Lägger till användare</translation>
-    </message>
-    <message>
-        <source>Adding Roles</source>
-        <translation type="vanished">Lägger till roller</translation>
     </message>
     <message>
         <location line="+81"/>
@@ -24904,14 +24219,6 @@ Indata-ID: </translation>
         <location line="+20"/>
         <source>The user gets no permissions from roles or groups.</source>
         <translation>Användaren får inga behörigheter från roller eller grupper.</translation>
-    </message>
-    <message>
-        <source>Adding Role</source>
-        <translation type="vanished">Lägger till roll</translation>
-    </message>
-    <message>
-        <source>Adding Group</source>
-        <translation type="vanished">Lägger till grupp</translation>
     </message>
     <message>
         <location line="-102"/>
@@ -25393,14 +24700,6 @@ Indata-ID: </translation>
         <translation>Användarnamnet får inte vara tomt!</translation>
     </message>
     <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Användarnamnet finns redan</translation>
-    </message>
-    <message>
-        <source>Email already exists</source>
-        <translation type="vanished">E-postadressen finns redan</translation>
-    </message>
-    <message>
         <location line="+128"/>
         <source>Users</source>
         <translation>Användare</translation>
@@ -25425,10 +24724,6 @@ Indata-ID: </translation>
         <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+46"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Användarnamnet får inte vara tomt!</translation>
-    </message>
-    <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Användarnamnet finns redan</translation>
     </message>
 </context>
 <context>
@@ -25686,24 +24981,6 @@ Indata-ID: </translation>
     </message>
 </context>
 <context>
-    <name>imtbase::CSystemStatusComp</name>
-    <message>
-        <source>Try connect to: &apos;%1&apos; ...</source>
-        <translation type="vanished">Försöker ansluta till: &apos;%1&apos; ...</translation>
-    </message>
-</context>
-<context>
-    <name>imtdb::CDatabaseEngineComp</name>
-    <message>
-        <source>Maintenance database name was not set</source>
-        <translation type="vanished">Namnet på underhållsdatabasen angavs inte</translation>
-    </message>
-    <message>
-        <source>Database file path incorrect</source>
-        <translation type="vanished">Felaktig sökväg till databasfil</translation>
-    </message>
-</context>
-<context>
     <name>imtdb::CSqlDatabaseObjectDelegateCompBase</name>
     <message>
         <location filename="../../../Include/imtdb/CSqlDatabaseObjectDelegateCompBase.cpp" line="+815"/>
@@ -25766,17 +25043,6 @@ Indata-ID: </translation>
         <location line="+7"/>
         <source>The template dir path is invalid</source>
         <translation>Sökvägen till mallkatalogen är ogiltig</translation>
-    </message>
-</context>
-<context>
-    <name>imtgeo::CAddressControllerComp</name>
-    <message>
-        <source>Unable to get an address info</source>
-        <translation type="vanished">Det gick inte att hämta adressinformation</translation>
-    </message>
-    <message>
-        <source>Unable to get an address info!</source>
-        <translation type="vanished">Det gick inte att hämta adressinformation!</translation>
     </message>
 </context>
 <context>
@@ -25846,10 +25112,6 @@ Indata-ID: </translation>
         <translation>Ta bort</translation>
     </message>
     <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="obsolete">Remove selected file from the database</translation>
-    </message>
-    <message>
         <location line="+551"/>
         <source>Initial Revision</source>
         <translation>Ursprunglig revision</translation>
@@ -25863,50 +25125,6 @@ Indata-ID: </translation>
         <location line="+1"/>
         <source>Please enter comment for your changes</source>
         <translation>Ange en kommentar för dina ändringar</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiComp</name>
-    <message>
-        <source>Document Name</source>
-        <translation type="vanished">Product Name</translation>
-    </message>
-    <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="vanished">Please enter the name of the product</translation>
-    </message>
-    <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">The product name contains some not allowed characters</translation>
-    </message>
-    <message>
-        <source>The document name cannot be empty!</source>
-        <translation type="vanished">The product name cannot be empty!</translation>
-    </message>
-    <message>
-        <source>Undo last document changes</source>
-        <translation type="vanished">Undo last product changes</translation>
-    </message>
-    <message>
-        <source>Redo last document changes</source>
-        <translation type="vanished">Redo last product changes</translation>
-    </message>
-    <message>
-        <source>Save the document changes</source>
-        <translation type="vanished">Save the product changes</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Do you want to save your changes made in the product
-%1</translation>
-    </message>
-    <message>
-        <source>Document could not be opened</source>
-        <translation type="vanished">Product could not be opened for editing</translation>
     </message>
 </context>
 <context>
@@ -26035,12 +25253,6 @@ Indata-ID: </translation>
         <translation>%1 &lt;%2&gt;</translation>
     </message>
     <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="obsolete">Do you want to save your changes made in the product
-%1</translation>
-    </message>
-    <message>
         <location line="+230"/>
         <source>Tab %1</source>
         <translation>Flik %1</translation>
@@ -26086,13 +25298,6 @@ Indata-ID: </translation>
         <location line="+0"/>
         <source>Document could not be exported</source>
         <translation>Dokumentet kunde inte exporteras</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CObjectCollectionViewComp</name>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="vanished">Enter new product name</translation>
     </message>
 </context>
 <context>
@@ -26145,10 +25350,6 @@ Indata-ID: </translation>
         <translation>Fel</translation>
     </message>
     <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">The product name contains some not allowed characters</translation>
-    </message>
-    <message>
         <location line="+192"/>
         <source>Name</source>
         <translation>Namn</translation>
@@ -26157,10 +25358,6 @@ Indata-ID: </translation>
         <location line="-462"/>
         <source>Edit</source>
         <translation>Redigera</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="obsolete">Enter new product name</translation>
     </message>
     <message>
         <location line="+395"/>
@@ -26283,10 +25480,6 @@ Indata-ID: </translation>
         <location line="+135"/>
         <source>Enter object description</source>
         <translation>Ange objektbeskrivning</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Remove selected file from the database</translation>
     </message>
     <message>
         <location line="-995"/>
@@ -26491,14 +25684,6 @@ Indata-ID: </translation>
         <translation>Ta bort</translation>
     </message>
     <message>
-        <source>Show Input Manager...</source>
-        <translation type="vanished">Visa indatahanterare...</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation type="vanished">Inställningar</translation>
-    </message>
-    <message>
         <location line="+7"/>
         <source>Acquisition Manager...</source>
         <translation>Insamlingshanterare...</translation>
@@ -26635,14 +25820,6 @@ Indata-ID: </translation>
         <translation>Visa redigeraren för triggrarna</translation>
     </message>
     <message>
-        <source>&amp;Show Input Manager</source>
-        <translation type="vanished">&amp;Visa indatahanterare</translation>
-    </message>
-    <message>
-        <source>Show Input Manager</source>
-        <translation type="vanished">Visa indatahanterare</translation>
-    </message>
-    <message>
         <location line="-1"/>
         <source>Show editor of the task inputs</source>
         <translation>Visa redigeraren för uppgiftsindata</translation>
@@ -26664,10 +25841,6 @@ Indata-ID: </translation>
         <location line="+109"/>
         <source>Acquisition Manager</source>
         <translation>Insamlingshanterare</translation>
-    </message>
-    <message>
-        <source>Task Input Manager</source>
-        <translation type="vanished">Hanterare för uppgiftsindata</translation>
     </message>
 </context>
 <context>
@@ -26826,17 +25999,6 @@ Indata-ID: </translation>
         <location line="+98"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>Det gick inte att hämta objektet. GQL-indataparametrarna är ogiltiga.</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CProductCollectionControllerComp</name>
-    <message>
-        <source>Product Name cannot be empty</source>
-        <translation type="vanished">Produktnamnet får inte vara tomt</translation>
-    </message>
-    <message>
-        <source>Product Name is empty</source>
-        <translation type="vanished">Produktnamnet är tomt</translation>
     </message>
 </context>
 <context>
@@ -27165,54 +26327,6 @@ Indata-ID: </translation>
     </message>
 </context>
 <context>
-    <name>imtrepogui::CDocumentBasedFileCollectionDelegateComp</name>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Remove</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Remove selected file from the database</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionViewDelegateComp</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="obsolete">Remove selected file from the database</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">Database</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">Product could not be exported</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionViewDelegate</name>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">Database</translation>
-    </message>
-    <message>
-        <source>Document could not be imported</source>
-        <translation type="vanished">Product could not be imported</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">Product could not be exported</translation>
-    </message>
-</context>
-<context>
     <name>imtreportgui::CReportDocumentViewComp</name>
     <message>
         <location filename="../../../Include/imtreportgui/CReportDocumentViewComp.cpp" line="+75"/>
@@ -27265,27 +26379,6 @@ Indata-ID: </translation>
         <location line="+0"/>
         <source>Set grid visible/unvisible</source>
         <translation>Ange rutnät synligt/dolt</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::CSdlJsonServletBaseComp</name>
-    <message>
-        <source>The request does not match the scheme</source>
-        <translation type="vanished">Begäran matchar inte schemat</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::CSdlJsonServletBaseComp::SdlClass</name>
-    <message>
-        <source>The request is not a valid json object</source>
-        <translation type="vanished">Begäran är inte ett giltigt json-objekt</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::SdlClass</name>
-    <message>
-        <source>Unable to convert reply to json</source>
-        <translation type="vanished">Det gick inte att konvertera svaret till json</translation>
     </message>
 </context>
 <context>

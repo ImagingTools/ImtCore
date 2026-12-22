@@ -18,7 +18,7 @@ namespace imtauthdb
 	The parameter "PartyTenantId" selects the contracts of a party, "GranteeTenantIds" (IDs separated by commas) the
 	contracts that give permissions to one of the grantees, and "GrantorTenantId" narrows those to one grantor;
 	"AudienceTenantId" the concluded contracts of the organization with a list of users.
-	The state is saved with its schedule: the lists read the state at their time, see authsql::ContractStateAt.
+	The state is saved with its schedule: the lists read the state at their time, see imtauthdb::ContractStateAt.
 */
 class CContractDbDelegateComp: public CSerializedObjectDbDelegateCompBase
 {

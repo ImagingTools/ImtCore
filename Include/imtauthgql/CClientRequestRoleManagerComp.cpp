@@ -135,30 +135,12 @@ QByteArrayList CClientRequestRoleManagerComp::GetRolePermissions(const QByteArra
 
 bool CClientRequestRoleManagerComp::AddPermissionsToRole(const QByteArray& roleId, const QByteArrayList& permissions)
 {
-	if (permissions.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CRoleData roleData;
-	bool ok = GetRoleDataSdl(roleId, roleData);
-	if (!ok){
+	if (permissions.isEmpty() || !GetRoleDataSdl(roleId, roleData) || !roleData.permissions.HasValue()){
 		return false;
 	}
 
-	if (!roleData.permissions.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentPermissions = CAssignmentCollector::GetDirectIds(roleData.permissions);
-
-	QByteArrayList result = currentPermissions;
-	for (const QByteArray& permissionId : permissions){
-		if (!result.contains(permissionId)){
-			result << permissionId;
-		}
-	}
-
-	roleData.permissions = CAssignmentCollector::CreateDirectAssignments(result);
+	roleData.permissions = CAssignmentCollector::ChangeDirectIds(roleData.permissions, permissions, true);
 
 	return SetRoleDataSdl(roleId, roleData);
 }
@@ -166,30 +148,12 @@ bool CClientRequestRoleManagerComp::AddPermissionsToRole(const QByteArray& roleI
 
 bool CClientRequestRoleManagerComp::RemovePermissionsFromRole(const QByteArray& roleId, const QByteArrayList& permissions)
 {
-	if (permissions.isEmpty()){
-		return false;
-	}
-
 	sdl::V1_0::imtauth::CRoleData roleData;
-	bool ok = GetRoleDataSdl(roleId, roleData);
-	if (!ok){
+	if (permissions.isEmpty() || !GetRoleDataSdl(roleId, roleData) || !roleData.permissions.HasValue()){
 		return false;
 	}
 
-	if (!roleData.permissions.HasValue()){
-		return false;
-	}
-
-	QByteArrayList currentPermissions = CAssignmentCollector::GetDirectIds(roleData.permissions);
-
-	QByteArrayList result = currentPermissions;
-	for (const QByteArray& permissionId : permissions){
-		if (result.contains(permissionId)){
-			result.removeAll(permissionId);
-		}
-	}
-
-	roleData.permissions = CAssignmentCollector::CreateDirectAssignments(result);
+	roleData.permissions = CAssignmentCollector::ChangeDirectIds(roleData.permissions, permissions, false);
 
 	return SetRoleDataSdl(roleId, roleData);
 }
