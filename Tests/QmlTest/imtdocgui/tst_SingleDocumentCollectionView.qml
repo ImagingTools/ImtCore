@@ -131,6 +131,10 @@ TestCase {
 	// The sender of the path knows the access only, not that the document is a system one: the mark of the list stays
 	function test_navigationKeepsTheMarkOfASystemDocument(){
 		let context = createWorkspace()
+		context.service.openDocumentOverride = function(objectTypeId, objectId){}
+		// The view takes the paths when a type is registered, createWorkspace() registers it before the view exists
+		context.service.documentViewRegistered(typeId, viewTypeId)
+
 		let navigableItem = null
 		tryVerify(function(){
 			navigableItem = findNavigableItem(context.workspace)
