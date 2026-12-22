@@ -51,7 +51,7 @@ SimpleCollectionPage {
 		: false
 
 	columnIds: ["name", "role", "status", "details", "actions"]
-	columnNames: [qsTr("Name"), qsTr("Role"), qsTr("Status"), qsTr("Details"), ""]
+	columnNames: [qsTr("Name"), qsTr("Access level"), qsTr("Status"), qsTr("Details"), ""]
 	columnDelegateIds: ["actions"]
 	columnDelegateComponents: [memberActionsCellComp]
 
@@ -84,7 +84,7 @@ SimpleCollectionPage {
 	function confirmTransferOwnership() {
 		ModalDialogManager.showConfirmationDialog(
 			qsTr("Transfer Ownership"),
-			qsTr("Are you sure you want to transfer ownership to \"%1\"?").arg(memberActionMenu.targetUserName),
+			qsTr("Transfer the ownership of the organization to \"%1\"? The owner holds every permission of the organization, and only the owner can give the ownership back.").arg(memberActionMenu.targetUserName),
 			function(result) {
 				if (result === Enums.yes && membersPage.apiClient) {
 					var tid = membersPage.model ? membersPage.model.m_id : ""
@@ -137,15 +137,44 @@ SimpleCollectionPage {
 
 	// The member whose permissions are being written, kept until the server answers
 	property string __pendingPermissionsUserId: ""
+	property string __pendingPermissionsUserName: ""
 	property var __pendingPermissions: []
 
-	function applyMemberPermissions(userId, permissions) {
+	function applyMemberPermissions(userId, permissions, userName) {
 		var tid = membersPage.model ? membersPage.model.m_id : ""
 		if (!userId || !tid || !membersPage.apiClient)
 			return
 		membersPage.__pendingPermissionsUserId = userId
+		membersPage.__pendingPermissionsUserName = userName || ""
 		membersPage.__pendingPermissions = permissions
 		membersPage.apiClient.setMemberOrganizationPermissionsByUser(tid, userId, permissions)
+	}
+
+	// A level changes the permissions of the member at once: what it gives or takes is said before
+	function confirmMakeAdministrator(userId, userName) {
+		var permissions = membersPage.apiClient ? membersPage.__toList(membersPage.apiClient.administratorOrganizationPermissions) : []
+		if (permissions.length === 0)
+			return
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Make Administrator"),
+			qsTr("\"%1\" gets the %2 permission(s) of an administrator of the organization. The change applies at once.").arg(userName).arg(permissions.length),
+			function(result) {
+				if (result === Enums.yes)
+					membersPage.applyMemberPermissions(userId, permissions, userName)
+			}
+		)
+	}
+
+	function confirmMakeMember(userId, userName) {
+		var current = membersPage.__toList(membersPage.__findMemberData(userId).organizationPermissions)
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Make Member"),
+			qsTr("\"%1\" loses the %2 permission(s) of the organization given to it. The permissions of its roles and groups stay. The change applies at once.").arg(userName).arg(current.length),
+			function(result) {
+				if (result === Enums.yes)
+					membersPage.applyMemberPermissions(userId, [], userName)
+			}
+		)
 	}
 
 	function showMemberOrgPermissionsPopup(memberData) {
@@ -171,7 +200,8 @@ SimpleCollectionPage {
 		x: parent ? Math.round((parent.width - width) / 2) : 0
 		y: parent ? Math.round((parent.height - height) / 2) : 0
 		padding: 0
-		closePolicy: Enums.popupCloseOnEscape | Enums.popupCloseOnPressOutside
+		// A press beside the popup would drop the ticked permissions unseen: it closes by Cancel or Escape only
+		closePolicy: Enums.popupCloseOnEscape
 
 		property var currentMember: null
 		property int __checkedCount: 0
@@ -337,7 +367,8 @@ SimpleCollectionPage {
 						onClicked: {
 							var selected = orgPermsTable.getCheckedIds ? orgPermsTable.getCheckedIds() : []
 							var uid = orgPermsPopup.currentMember ? orgPermsPopup.currentMember.id : ""
-							membersPage.applyMemberPermissions(uid, selected)
+							var uname = orgPermsPopup.currentMember ? (orgPermsPopup.currentMember.name || "") : ""
+							membersPage.applyMemberPermissions(uid, selected, uname)
 							orgPermsPopup.close()
 						}
 					}
@@ -366,15 +397,20 @@ SimpleCollectionPage {
 		}
 
 		function onMemberPermissionsUpdated() {
-			if (membersPage.__pendingPermissionsUserId !== "")
+			if (membersPage.__pendingPermissionsUserId !== "") {
 				membersProvider.reload()
+				var name = membersPage.__pendingPermissionsUserName
+				PopupManager.addSuccessMessage(name !== "" ? qsTr("The permissions of \"%1\" were saved").arg(name) : qsTr("The permissions were saved"), true)
+			}
 			membersPage.__pendingPermissionsUserId = ""
+			membersPage.__pendingPermissionsUserName = ""
 			membersPage.__pendingPermissions = []
 		}
 
 		function onRequestFailed(message) {
 			permsLoading.stop()
 			membersPage.__pendingPermissionsUserId = ""
+			membersPage.__pendingPermissionsUserName = ""
 			membersPage.__pendingPermissions = []
 		}
 	}
@@ -438,6 +474,7 @@ SimpleCollectionPage {
 		}
 		function onInvitationResent(invitationId) {
 			membersProvider.reload()
+			PopupManager.addSuccessMessage(qsTr("The invitation was sent again"), true)
 		}
 		function onOwnershipTransferred() {
 			membersProvider.reload()
@@ -907,10 +944,10 @@ SimpleCollectionPage {
 			id: memberActionPopupDialog
 			onFinished: {
 				if (commandId === "MakeAdministrator") {
-					membersPage.applyMemberPermissions(memberActionMenu.targetUserId, membersPage.apiClient ? (membersPage.apiClient.administratorOrganizationPermissions || []) : [])
+					membersPage.confirmMakeAdministrator(memberActionMenu.targetUserId, memberActionMenu.targetUserName)
 				}
 				else if (commandId === "MakeMember") {
-					membersPage.applyMemberPermissions(memberActionMenu.targetUserId, [])
+					membersPage.confirmMakeMember(memberActionMenu.targetUserId, memberActionMenu.targetUserName)
 				}
 				else if (commandId === "ManagePermissions") {
 					var item = membersPage.__findItemById(memberActionMenu.targetUserId)
@@ -959,8 +996,8 @@ SimpleCollectionPage {
 		}
 	}
 
-	// --- Menus ---
-	Menu {
+	// --- The row the menu was opened for ---
+	QtObject {
 		id: memberActionMenu
 		property string targetUserId: ""
 		property string targetUserName: ""
@@ -970,58 +1007,13 @@ SimpleCollectionPage {
 		property bool showExclude: false
 		property bool showTransfer: false
 		property bool showLeave: false
-
-		closePolicy: Enums.popupCloseOnEscape | Enums.popupCloseOnPressOutside
-
-		MenuItem {
-			text: qsTr("Exclude from Organization")
-			visible: memberActionMenu.showExclude
-			height: visible ? implicitHeight : 0
-			onTriggered: {
-				membersPage.confirmExcludeMember(memberActionMenu.targetUserId, memberActionMenu.targetUserName)
-			}
-		}
-
-		MenuItem {
-			text: qsTr("Transfer Ownership")
-			visible: memberActionMenu.showTransfer
-			height: visible ? implicitHeight : 0
-			onTriggered: {
-				membersPage.confirmTransferOwnership()
-			}
-		}
-
-		MenuItem {
-			text: qsTr("Leave Organization")
-			visible: memberActionMenu.showLeave
-			height: visible ? implicitHeight : 0
-			onTriggered: {
-				membersPage.confirmLeave()
-			}
-		}
 	}
 
-	Menu {
+	QtObject {
 		id: inviteActionMenu
 		property var menuItems: []
 		property string targetInvitationId: ""
 		property string targetUserName: ""
-
-		Instantiator {
-			model: inviteActionMenu.menuItems
-			delegate: MenuItem {
-				text: modelData.text || ""
-				onTriggered: {
-					var action = modelData.action
-					if (action === "resend" && membersPage.apiClient)
-						membersPage.apiClient.resendInvitation(inviteActionMenu.targetInvitationId)
-					else if (action === "revoke" && membersPage.apiClient)
-						membersPage.confirmRevokeInvitation(inviteActionMenu.targetInvitationId, inviteActionMenu.targetUserName)
-				}
-			}
-			onObjectAdded: inviteActionMenu.insertItem(index, object)
-			onObjectRemoved: inviteActionMenu.removeItem(object)
-		}
 	}
 
 	// --- Invite-user popup ---

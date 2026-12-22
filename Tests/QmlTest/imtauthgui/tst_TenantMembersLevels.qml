@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
 import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 TestCase {
@@ -8,6 +9,13 @@ TestCase {
 
 	name: "TenantMembersLevels"
 	when: windowShown
+
+	// A failed test must not leave its confirmation to the next one
+	function cleanup(){
+		while (ModalDialogManager.count > 0){
+			ModalDialogManager.closeDialog()
+		}
+	}
 
 	readonly property var administratorPermissions: ["/OrganizationManagement/Members/View", "/OrganizationManagement/Members/Edit/Invite"]
 
@@ -224,5 +232,68 @@ TestCase {
 		tryVerify(function(){ return page.__findItemById("plain") !== null }, 3000)
 
 		compare(page.__memberMenuItems("plain"), ["managePermissions"])
+	}
+
+	// The column holds the level, not a role of the page Roles
+	function test_theColumnIsTheAccessLevel(){
+		let context = createPage({})
+
+		compare(context.page.columnNames[1], "Access level")
+	}
+
+	// Making an administrator says what the member gets and changes nothing before the yes
+	function test_makeAdministratorAsksFirst(){
+		let context = createPage({})
+
+		context.page.confirmMakeAdministrator("plain", "Plain")
+		tryCompare(ModalDialogManager, "count", 1)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog.message.indexOf("\"Plain\" gets the 2 permission(s)") === 0, dialog.message)
+		dialog.finished(Enums.no)
+		compare(context.apiClient.sent.length, 0, "Not confirmed, nothing sent")
+
+		ModalDialogManager.closeDialog()
+		context.page.confirmMakeAdministrator("plain", "Plain")
+		tryCompare(ModalDialogManager, "count", 1)
+		ModalDialogManager.topItem.finished(Enums.yes)
+		compare(context.apiClient.sent.length, 1)
+		compare(context.apiClient.sent[0].userId, "plain")
+		compare(context.apiClient.sent[0].permissions, administratorPermissions)
+	}
+
+	// Making a member says how many permissions of the organization it loses
+	function test_makeMemberAsksFirst(){
+		let context = createPage({})
+
+		context.page.confirmMakeMember("special", "Special")
+		tryCompare(ModalDialogManager, "count", 1)
+		let dialog = ModalDialogManager.topItem
+		verify(dialog.message.indexOf("\"Special\" loses the 1 permission(s)") === 0, dialog.message)
+		dialog.finished(Enums.yes)
+		compare(context.apiClient.sent.length, 1)
+		compare(context.apiClient.sent[0].userId, "special")
+		compare(context.apiClient.sent[0].permissions, [])
+	}
+
+	// Without the set of the server there is no administrator to make, and nothing is asked
+	function test_noConfirmationWithoutTheSetOfTheServer(){
+		let context = createPage({})
+		context.apiClient.administratorOrganizationPermissions = []
+
+		context.page.confirmMakeAdministrator("plain", "Plain")
+		wait(50)
+		compare(ModalDialogManager.count, 0)
+		compare(context.apiClient.sent.length, 0)
+	}
+
+	// The saved change is told by name; the name is kept only until the answer
+	function test_theSavedMemberIsForgottenAfterTheAnswer(){
+		let context = createPage({})
+
+		context.page.applyMemberPermissions("plain", [], "Plain")
+		compare(context.page.__pendingPermissionsUserName, "Plain")
+		context.apiClient.agree()
+		compare(context.page.__pendingPermissionsUserId, "")
+		compare(context.page.__pendingPermissionsUserName, "")
 	}
 }
