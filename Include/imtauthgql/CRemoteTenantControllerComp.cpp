@@ -261,6 +261,21 @@ QByteArray CRemoteTenantControllerComp::CreateTenant(
 }
 
 
+QByteArray CRemoteTenantControllerComp::CreatePartnerTenant(
+			const QByteArray& /*tenantId*/,
+			const QString& /*tenantName*/,
+			const QString& /*description*/,
+			const QByteArray& /*ownerId*/,
+			const QByteArray& /*creatorTenantId*/,
+			const QByteArrayList& /*permissions*/)
+{
+	// The authorization server sets up the organization together with its contract
+	SendErrorMessage(0, QStringLiteral("A partner organization is set up by the request CreatePartnerTenant"), QStringLiteral("CRemoteTenantControllerComp"));
+
+	return QByteArray();
+}
+
+
 bool CRemoteTenantControllerComp::RemoveTenant(const QByteArray& tenantId)
 {
 	namespace tenantsdl = sdl::V1_0::imtauth;
@@ -472,6 +487,35 @@ sdl::V1_0::imtauth::CEnsureSystemTenantPayload CRemoteTenantControllerComp::OnEn
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CEnsureSystemTenantPayload>(gqlRequest, errorMessage);
+}
+
+
+// --- Organizations of partners ---
+
+sdl::V1_0::imtauth::CGetPartnerTenantPayload CRemoteTenantControllerComp::OnGetPartnerTenant(
+			const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& /*getPartnerTenantRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CGetPartnerTenantPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CCreatePartnerTenantPayload CRemoteTenantControllerComp::OnCreatePartnerTenant(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& /*createPartnerTenantRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CCreatePartnerTenantPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload CRemoteTenantControllerComp::OnSetPartnerTenantPermissions(
+			const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& /*setPartnerTenantPermissionsRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload>(gqlRequest, errorMessage);
 }
 
 

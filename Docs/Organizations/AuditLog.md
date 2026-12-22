@@ -56,6 +56,8 @@ Written after the action succeeded, by `TenantManagerController`, `TenantMembers
 | `InvitationAccepted`, `InvitationRejected` | the invited user answered |
 | `ConnectionRequested`, `ConnectionApproved`, `ConnectionRejected`, `ConnectionRequestCancelled`, `ConnectionRemoved` | connections to other organizations |
 | `ConnectionCodeRenewed`, `ConnectionsByCodeChanged` | the connection code |
+| `PartnerOrganizationCreated` | the organization set up a partner organization (the partner is the subject); written to the log of the organization that set it up |
+| `PartnerPermissionsChanged` | the permission scope of a partner organization was changed from the organization that set it up; written to the logs of both |
 
 An event is written as soon as its change is made: when a request changes several things and fails on a later step, the
 changes already made are in the log. `UpdateTenant`, for example, writes `OrganizationChanged` and `OwnershipTransferred`

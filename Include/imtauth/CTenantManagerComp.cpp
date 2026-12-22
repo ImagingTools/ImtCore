@@ -227,32 +227,18 @@ QByteArray CTenantManagerComp::CreateTenant(
 			const QByteArray& creatorId,
 			const QByteArray& parentTenantId)
 {
-	if (!m_tenantCollectionCompPtr.IsValid() || !m_tenantFactoryCompPtr.IsValid()){
-		SendErrorMessage(0, "Tenant collection or factory not configured", "CTenantManagerComp");
-		return QByteArray();
-	}
-
-	istd::CChangeNotifier changeNotifier(this);
-
-	QByteArray tenantId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
-
-	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.CreateInstance();
+	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.IsValid() ? m_tenantFactoryCompPtr.CreateInstance() : ITenantInfoUniquePtr();
 	if (!tenantPtr.IsValid()){
 		SendErrorMessage(0, "Failed to create tenant object", "CTenantManagerComp");
 		return QByteArray();
 	}
 
-	QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
-
-	tenantPtr->SetTenantId(tenantId);
+	tenantPtr->SetTenantId(QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
 	tenantPtr->SetTenantName(tenantName);
 	tenantPtr->SetTenantDescription(description);
 	tenantPtr->SetOwnerId(ownerId);
 	tenantPtr->SetCreatorId(creatorId.isEmpty() ? ownerId : creatorId);
 	tenantPtr->SetParentTenantId(parentTenantId);
-	tenantPtr->SetActive(true);
-	tenantPtr->SetCreatedAt(now);
-	tenantPtr->SetUpdatedAt(now);
 
 	// Grant the tenant a default set of permissions that its roles are allowed to
 	// use. Roles created within a tenant context may only reference permissions
@@ -275,15 +261,38 @@ QByteArray CTenantManagerComp::CreateTenant(
 				? defaultTenantPermissions
 				: RestrictPermissions(defaultTenantPermissions, GetTenantPermissions(parentTenantId)));
 
-	QByteArray retVal = m_tenantCollectionCompPtr->InsertNewObject("Tenant", tenantName, description, tenantPtr.GetPtr(), tenantId);
-	if (retVal.isEmpty()){
-		SendErrorMessage(0, "Failed to store tenant in collection", "CTenantManagerComp");
+	return InsertTenant(*tenantPtr);
+}
+
+
+QByteArray CTenantManagerComp::CreatePartnerTenant(
+			const QByteArray& tenantId,
+			const QString& tenantName,
+			const QString& description,
+			const QByteArray& ownerId,
+			const QByteArray& creatorTenantId,
+			const QByteArrayList& permissions)
+{
+	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.IsValid() ? m_tenantFactoryCompPtr.CreateInstance() : ITenantInfoUniquePtr();
+	if (!tenantPtr.IsValid()){
+		SendErrorMessage(0, QStringLiteral("Failed to create tenant object"), QStringLiteral("CTenantManagerComp"));
 		return QByteArray();
 	}
 
-	SendInfoMessage(0, QStringLiteral("Created tenant '%1' (id: %2)").arg(tenantName, tenantId), QStringLiteral("CTenantManagerComp"));
+	if (ownerId.isEmpty() || creatorTenantId.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("A partner organization needs an owner and the organization that sets it up"), QStringLiteral("CTenantManagerComp"));
+		return QByteArray();
+	}
 
-	return tenantId;
+	tenantPtr->SetTenantId(tenantId.isEmpty() ? QUuid::createUuid().toByteArray(QUuid::WithoutBraces) : tenantId);
+	tenantPtr->SetTenantName(tenantName);
+	tenantPtr->SetTenantDescription(description);
+	tenantPtr->SetOwnerId(ownerId);
+	tenantPtr->SetCreatorId(ownerId);
+	tenantPtr->SetCreatorTenantId(creatorTenantId);
+	tenantPtr->SetTenantPermissions(permissions);
+
+	return InsertTenant(*tenantPtr);
 }
 
 
@@ -452,6 +461,38 @@ QByteArray CTenantManagerComp::GetSystemTenantId() const
 
 
 // private methods
+
+QByteArray CTenantManagerComp::InsertTenant(ITenantInfo& tenant)
+{
+	if (!m_tenantCollectionCompPtr.IsValid()){
+		SendErrorMessage(0, QStringLiteral("Tenant collection not configured"), QStringLiteral("CTenantManagerComp"));
+		return QByteArray();
+	}
+
+	const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+	tenant.SetActive(true);
+	tenant.SetCreatedAt(now);
+	tenant.SetUpdatedAt(now);
+
+	istd::CChangeNotifier changeNotifier(this);
+
+	const QByteArray tenantId = tenant.GetTenantId();
+	const QByteArray storedId = m_tenantCollectionCompPtr->InsertNewObject(
+				QByteArrayLiteral("Tenant"),
+				tenant.GetTenantName(),
+				tenant.GetTenantDescription(),
+				&tenant,
+				tenantId);
+	if (storedId.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("Failed to store tenant in collection"), QStringLiteral("CTenantManagerComp"));
+		return QByteArray();
+	}
+
+	SendInfoMessage(0, QStringLiteral("Created tenant '%1' (id: %2)").arg(tenant.GetTenantName(), tenantId), QStringLiteral("CTenantManagerComp"));
+
+	return tenantId;
+}
+
 
 bool CTenantManagerComp::SetTenantPermissionsTree(const QByteArray& tenantId, const QByteArrayList& permissions, QSet<QByteArray>& visitedTenantIds)
 {

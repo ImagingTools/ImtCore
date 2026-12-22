@@ -45,6 +45,14 @@ private slots:
 	void testContracts_RemovingFromTheListKeepsTheAnswersOfOthers();
 	void testContracts_UsersRemovedBeforeAFailureAreJournaled();
 	void testContracts_AUserOfTheListWhoAcceptsIsConnected();
+	// Organizations of partners
+	void testPartners_SetUpWithTheContractInForce();
+	void testPartners_ARepeatedRequestMakesNothingNew();
+	void testPartners_NothingBeyondTheScopeOfTheCreatorOrganization();
+	void testPartners_TheScopeIsChangedFromTheCreatorOrganizationOnly();
+	void testPartners_ThePersonNeedsBothRightsToTheContracts();
+	void testPartners_NoOrganizationIsLeftWithoutTheContract();
+	// Proposals
 	void testProposals_AUserProposesToAnOrganizationThatKnowsIt();
 	void testProposals_TheOrganizationAcceptsADraftOfAContractWithPeople();
 	void testProposals_DeclinedByTheOrganizationOrWithdrawnByTheUser();

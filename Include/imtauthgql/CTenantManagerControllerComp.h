@@ -15,6 +15,7 @@
 #include <imtauth/IUserManager.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/IAddressBookProvider.h>
+#include <imtauth/IContractManager.h>
 #include <imtauth/IAuditLog.h>
 #include <imtbase/IObjectCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants_fwd.h>
@@ -36,6 +37,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
 		I_ASSIGN(m_connectionRequestManagerCompPtr, "TenantConnectionRequestManager", "Manager for tenant connection requests", false, "TenantConnectionRequestManager");
 		I_ASSIGN(m_addressBookProviderCompPtr, "AddressBookProvider", "Address book of an organization searched and cut into portions in the database", true, "AddressBookProvider");
+		I_ASSIGN(m_contractManagerCompPtr, "ContractManager", "Contracts of the organizations, concludes the contract with a partner organization set up here", false, "ContractManager");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: read by GetAuditMessages, written by the changes of the organizations", false, "AuditLog");
 	I_END_COMPONENT;
 
@@ -71,6 +73,20 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CEnsureSystemTenantPayload OnEnsureSystemTenant(
 				const sdl::V1_0::imtauth::CEnsureSystemTenantGqlRequest& ensureSystemTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+
+	// --- Organizations of partners ---
+	virtual sdl::V1_0::imtauth::CGetPartnerTenantPayload OnGetPartnerTenant(
+				const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& getPartnerTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CCreatePartnerTenantPayload OnCreatePartnerTenant(
+				const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& createPartnerTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload OnSetPartnerTenantPermissions(
+				const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& setPartnerTenantPermissionsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 
@@ -123,12 +139,44 @@ protected:
 				QString& errorMessage) const override;
 
 private:
+	/**
+		Check that the user of the request sets up the organizations of partners for the organization of the session.
+		\param actor The user on behalf of that organization.
+	*/
+	bool CheckPartnerAccess(const ::imtgql::CGqlRequest& gqlRequest, imtauth::ContractActor& actor, QString& errorMessage) const;
+
+	/**
+		Read an organization the organization of the session set up; any other one counts as absent.
+	*/
+	imtauth::ITenantInfoUniquePtr ReadPartnerTenant(const QByteArray& creatorTenantId, const QByteArray& tenantId, QString& errorMessage) const;
+
+	/**
+		The contract of an organization set up by an earlier request. An organization that never had a contract gets it now;
+		one that had others is not bound again, as it decides on its contracts itself.
+	*/
+	QByteArray FindPartnerContract(
+				const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+				const imtauth::ContractActor& actor,
+				const QByteArray& partnerTenantId,
+				QString& errorMessage) const;
+
+	/**
+		Connect the two organizations and conclude the contract; the actor signs for both. A contract that could not be concluded is withdrawn.
+		\return The contract, empty when it was not concluded.
+	*/
+	QByteArray ConcludePartnerContract(
+				const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+				const imtauth::ContractActor& actor,
+				const QByteArray& partnerTenantId,
+				QString& errorMessage) const;
+
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtauth::ITenantInvitationManager, m_invitationManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionRequestManagerCompPtr);
 	I_REF(imtauth::IAddressBookProvider, m_addressBookProviderCompPtr);
+	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 

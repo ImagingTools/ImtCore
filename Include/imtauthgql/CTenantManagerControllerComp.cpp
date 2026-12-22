@@ -13,11 +13,14 @@
 
 // ImtCore includes
 #include <imtauth/AuditLog.h>
+#include <imtauth/CContractInfo.h>
+#include <imtauth/ContractState.h>
 #include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantMembership.h>
 #include <iqt/iqt.h>
 #include <imtgql/IGqlContext.h>
+#include <imtgql/imtgql.h>
 #include <imtbase/imtbase.h>
 #include <imtsdl/TElementList.h>
 
@@ -843,6 +846,274 @@ sdl::V1_0::imtauth::CEnsureSystemTenantPayload CTenantManagerControllerComp::OnE
 }
 
 
+// --- Organizations of partners ---
+
+sdl::V1_0::imtauth::CGetPartnerTenantPayload CTenantManagerControllerComp::OnGetPartnerTenant(
+			const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& getPartnerTenantRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CGetPartnerTenantPayload response;
+
+	QString error;
+	imtauth::ContractActor actor;
+	if (!CheckPartnerAccess(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const sdl::V1_0::imtauth::GetPartnerTenantRequestArguments arguments = getPartnerTenantRequest.GetRequestedArguments();
+	const imtauth::ITenantInfoUniquePtr tenantPtr = ReadPartnerTenant(actor.tenantId, arguments.input->tenantId.value_or(QByteArray()), error);
+	if (!tenantPtr.IsValid()){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	sdl::V1_0::imtauth::CPartnerTenantData tenantData;
+	tenantData.id = tenantPtr->GetTenantId();
+	tenantData.name = tenantPtr->GetTenantName();
+	tenantData.description = tenantPtr->GetTenantDescription();
+	tenantData.ownerId = tenantPtr->GetOwnerId();
+	if (m_userCollectionCompPtr.IsValid()){
+		tenantData.ownerName = imtauth::GetUserName(*m_userCollectionCompPtr, tenantPtr->GetOwnerId());
+	}
+
+	tenantData.isActive = tenantPtr->IsActive();
+	tenantData.tenantPermissions.Emplace().FromList(tenantPtr->GetTenantPermissions());
+	tenantData.availablePermissions.Emplace().FromList(m_tenantManagerCompPtr->GetTenantPermissions(actor.tenantId));
+
+	response.tenant = tenantData;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CCreatePartnerTenantPayload CTenantManagerControllerComp::OnCreatePartnerTenant(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& createPartnerTenantRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CCreatePartnerTenantPayload response;
+
+	if (!m_contractManagerCompPtr.IsValid() || !m_connectionRequestManagerCompPtr.IsValid()){
+		response.errorMessage = QStringLiteral("Contracts are not available on this server");
+
+		return response;
+	}
+
+	QString error;
+	imtauth::ContractActor actor;
+	if (!CheckPartnerAccess(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	// The contract is made and signed for the organization of the session
+	const QByteArrayList contractPermissions = {s_editContractsPermission, s_signContractsPermission};
+	for (const QByteArray& permission : contractPermissions){
+		if (!HasTenantManageAccess(
+					*m_tenantManagerCompPtr,
+					m_membershipManagerCompPtr.GetPtr(),
+					gqlRequest,
+					actor.tenantId,
+					{permission},
+					error)){
+			response.errorMessage = error;
+
+			return response;
+		}
+	}
+
+	const sdl::V1_0::imtauth::CreatePartnerTenantRequestArguments arguments = createPartnerTenantRequest.GetRequestedArguments();
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input = *arguments.input;
+
+	const QByteArray requestedTenantId = input.tenantId.value_or(QByteArray());
+	if (!requestedTenantId.isEmpty()){
+		if (!imtbase::isValidUuid(requestedTenantId)){
+			response.errorMessage = QStringLiteral("Invalid tenant ID format");
+
+			return response;
+		}
+
+		bool isRead = false;
+		const imtauth::ITenantInfoUniquePtr storedTenantPtr = m_tenantManagerCompPtr->GetTenant(requestedTenantId, &isRead);
+		if (!isRead){
+			response.errorMessage = QStringLiteral("The organization could not be read. Try again.");
+
+			return response;
+		}
+
+		if (storedTenantPtr.IsValid()){
+			if (storedTenantPtr->GetCreatorTenantId() != actor.tenantId){
+				response.errorMessage = QStringLiteral("An organization with this ID already exists");
+
+				return response;
+			}
+
+			const QByteArray contractId = FindPartnerContract(input, actor, requestedTenantId, error);
+			if (contractId.isEmpty()){
+				response.errorMessage = error;
+
+				return response;
+			}
+
+			response.tenantId = requestedTenantId;
+			response.contractId = contractId;
+
+			return response;
+		}
+	}
+
+	const QString name = NormalizeTenantName(input.name.value_or(QString()));
+	const QByteArray ownerId = input.ownerId.value_or(QByteArray());
+	if (name.isEmpty()){
+		response.errorMessage = QStringLiteral("Organization name is required");
+
+		return response;
+	}
+
+	if (!input.tenantPermissions.HasValue()){
+		response.errorMessage = QStringLiteral("The permissions of the organization are required");
+
+		return response;
+	}
+
+	if (!m_userCollectionCompPtr.IsValid() || !UserExists(m_userCollectionCompPtr.GetPtr(), ownerId)){
+		response.errorMessage = QStringLiteral("Owner user not found");
+
+		return response;
+	}
+
+	if (HasTenantNameConflict(*m_tenantManagerCompPtr, name, QByteArray())){
+		response.errorMessage = QStringLiteral("An organization with this name already exists");
+
+		return response;
+	}
+
+	const QByteArrayList permissions = input.tenantPermissions->ToList();
+	if (!CheckPartnerTenantPermissions(*m_tenantManagerCompPtr, actor.tenantId, permissions, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const QByteArray tenantId = m_tenantManagerCompPtr->CreatePartnerTenant(
+				requestedTenantId,
+				name,
+				input.description.value_or(QString()),
+				ownerId,
+				actor.tenantId,
+				permissions);
+	if (tenantId.isEmpty()){
+		response.errorMessage = QStringLiteral("Failed to create tenant");
+
+		return response;
+	}
+
+	const bool isOwnerMember = !m_membershipManagerCompPtr->AddMembership(ownerId, tenantId).isEmpty();
+	const QByteArray contractId = isOwnerMember ? ConcludePartnerContract(input, actor, tenantId, error) : QByteArray();
+	if (contractId.isEmpty()){
+		if (!isOwnerMember){
+			error = QStringLiteral("The owner could not be made a member of the organization");
+		}
+
+		// An organization without the contract is of no use and would keep the name
+		const QList<QVariantMap> membershipRemovals = CollectMembershipRemovals(*m_membershipManagerCompPtr, tenantId, name);
+		if (m_tenantManagerCompPtr->RemoveTenant(tenantId)){
+			PublishMembershipRemovals(*m_membershipManagerCompPtr, membershipRemovals);
+			response.errorMessage = error;
+		}
+		else{
+			response.errorMessage = QStringLiteral("%1. The organization '%2' was left without a contract, remove it.").arg(error, name);
+		}
+
+		return response;
+	}
+
+	WriteApplicationAuditMessage(
+				m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr,
+				gqlRequest,
+				actor.tenantId,
+				imtauth::ApplicationAuditEvents::s_partnerOrganizationCreated,
+				tenantId,
+				name);
+
+	response.tenantId = tenantId;
+	response.contractId = contractId;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload CTenantManagerControllerComp::OnSetPartnerTenantPermissions(
+			const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& setPartnerTenantPermissionsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload response;
+	response.success = false;
+
+	QString error;
+	imtauth::ContractActor actor;
+	if (!CheckPartnerAccess(gqlRequest, actor, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	const sdl::V1_0::imtauth::SetPartnerTenantPermissionsRequestArguments arguments = setPartnerTenantPermissionsRequest.GetRequestedArguments();
+	const QByteArray tenantId = arguments.input->tenantId.value_or(QByteArray());
+	const imtauth::ITenantInfoUniquePtr tenantPtr = ReadPartnerTenant(actor.tenantId, tenantId, error);
+	if (!tenantPtr.IsValid()){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	// A request without the list must not empty the scope
+	if (!arguments.input->tenantPermissions.HasValue()){
+		response.errorMessage = QStringLiteral("The permissions of the organization are required");
+
+		return response;
+	}
+
+	const QByteArrayList permissions = arguments.input->tenantPermissions->ToList();
+	if (!CheckPartnerTenantPermissions(*m_tenantManagerCompPtr, actor.tenantId, permissions, error)){
+		response.errorMessage = error;
+
+		return response;
+	}
+
+	if (!m_tenantManagerCompPtr->SetTenantPermissions(tenantId, permissions)){
+		response.errorMessage = QStringLiteral("The permissions of the organization could not be changed. Try again.");
+
+		return response;
+	}
+
+	response.success = true;
+
+	const QByteArrayList previousPermissions = tenantPtr->GetTenantPermissions();
+	if (QSet<QByteArray>(permissions.begin(), permissions.end()) != QSet<QByteArray>(previousPermissions.begin(), previousPermissions.end())){
+		// Both organizations read about it in their own log
+		const QByteArrayList logTenantIds = {actor.tenantId, tenantId};
+		for (const QByteArray& logTenantId : logTenantIds){
+			WriteApplicationAuditMessage(
+						m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr,
+						gqlRequest,
+						logTenantId,
+						imtauth::ApplicationAuditEvents::s_partnerPermissionsChanged,
+						tenantId,
+						tenantPtr->GetTenantName());
+		}
+	}
+
+	return response;
+}
+
+
 sdl::V1_0::imtauth::CGetConnectionCodePayload CTenantManagerControllerComp::OnGetConnectionCode(
 		const sdl::V1_0::imtauth::CGetConnectionCodeGqlRequest& request,
 		const ::imtgql::CGqlRequest& gqlRequest,
@@ -1547,5 +1818,160 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGet
 
 
 // private methods
+
+bool CTenantManagerControllerComp::CheckPartnerAccess(const ::imtgql::CGqlRequest& gqlRequest, imtauth::ContractActor& actor, QString& errorMessage) const
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || !CanCreateOrganization(*contextPtr)){
+		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Add");
+
+		return false;
+	}
+
+	if (contextPtr->GetTenantId().isEmpty()){
+		errorMessage = QStringLiteral("The organization of a partner is managed from the organization that sets it up. Switch to that organization first.");
+
+		return false;
+	}
+
+	actor.tenantId = contextPtr->GetTenantId();
+	actor.userId = contextPtr->GetUserId();
+	actor.userName = contextPtr->GetUserInfo()->GetName();
+	actor.productId = imtgql::GetRequestProductId(gqlRequest);
+
+	return true;
+}
+
+
+imtauth::ITenantInfoUniquePtr CTenantManagerControllerComp::ReadPartnerTenant(const QByteArray& creatorTenantId, const QByteArray& tenantId, QString& errorMessage) const
+{
+	if (!imtbase::isValidUuid(tenantId)){
+		errorMessage = QStringLiteral("Invalid tenant ID format");
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+
+	bool isRead = false;
+	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The organization could not be read. Try again.");
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+
+	// Whether an organization set up by another one exists is not told
+	if (!tenantPtr.IsValid() || tenantPtr->GetCreatorTenantId() != creatorTenantId){
+		errorMessage = QStringLiteral("Organization not found");
+
+		return imtauth::ITenantInfoUniquePtr();
+	}
+
+	return tenantPtr;
+}
+
+
+QByteArray CTenantManagerControllerComp::FindPartnerContract(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+			const imtauth::ContractActor& actor,
+			const QByteArray& partnerTenantId,
+			QString& errorMessage) const
+{
+	bool isRead = false;
+	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(partnerTenantId, QByteArray(), &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The contracts of the organization could not be read. Try again.");
+
+		return QByteArray();
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	const QByteArray partnerRoleId = input.partnerRoleId.value_or(QByteArray());
+	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
+		const imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		const int partnerIndex = imtauth::FindContractParty(parties, partnerTenantId);
+		if (contractPtr->GetInitiatorTenantId() == actor.tenantId
+					&& contractPtr->GetProductId() == actor.productId
+					&& partnerIndex >= 0
+					&& parties[partnerIndex].roleId == partnerRoleId
+					&& imtauth::IsContractInForce(*contractPtr, now)){
+			return contractPtr->GetContractId();
+		}
+	}
+
+	if (!contracts.isEmpty()){
+		errorMessage = QStringLiteral("The organization is set up already, but has no such contract in force. Offer it a contract.");
+
+		return QByteArray();
+	}
+
+	return ConcludePartnerContract(input, actor, partnerTenantId, errorMessage);
+}
+
+
+QByteArray CTenantManagerControllerComp::ConcludePartnerContract(
+			const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+			const imtauth::ContractActor& actor,
+			const QByteArray& partnerTenantId,
+			QString& errorMessage) const
+{
+	// Only an organization of the address book becomes a party
+	if (m_connectionRequestManagerCompPtr->EnsureConnection(actor.tenantId, partnerTenantId).isEmpty()){
+		errorMessage = QStringLiteral("The organizations could not be connected");
+
+		return QByteArray();
+	}
+
+	imtauth::IContractInfo::Party ownParty;
+	ownParty.tenantId = actor.tenantId;
+	ownParty.roleId = input.roleId.value_or(QByteArray());
+
+	imtauth::IContractInfo::Party partnerParty;
+	partnerParty.tenantId = partnerTenantId;
+	partnerParty.roleId = input.partnerRoleId.value_or(QByteArray());
+
+	imtauth::IContractInfo::Link link;
+	link.tenantAId = actor.tenantId;
+	link.tenantBId = partnerTenantId;
+
+	// Neither a term nor an end: the contract is in force until a party leaves it
+	const QString contractName = input.contractName.value_or(QString()).trimmed();
+	imtauth::CContractInfo draft;
+	draft.SetName(contractName.isEmpty() ? input.name.value_or(QString()) : contractName);
+	draft.SetTypeId(input.contractTypeId.value_or(QByteArray()));
+	draft.SetParties({ownParty, partnerParty});
+	draft.SetLinks({link});
+
+	const QByteArray contractId = m_contractManagerCompPtr->CreateContract(actor, draft, errorMessage);
+	if (contractId.isEmpty()){
+		return QByteArray();
+	}
+
+	const imtauth::IContractInfoUniquePtr contractPtr = m_contractManagerCompPtr->GetContract(contractId);
+	const int revision = contractPtr.IsValid() ? contractPtr->GetRevision() : 0;
+
+	// The partner has no user of its own yet: the contract says who signed for it
+	const imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(actor.tenantId);
+	imtauth::ContractSignatureRequest partnerSignature;
+	partnerSignature.position = QStringLiteral("Signed by the organization that set the partner up: %1")
+				.arg(creatorTenantPtr.IsValid() ? creatorTenantPtr->GetTenantName() : QString(actor.tenantId));
+
+	imtauth::ContractActor partnerActor = actor;
+	partnerActor.tenantId = partnerTenantId;
+
+	if (m_contractManagerCompPtr->SubmitContract(actor, contractId, revision, errorMessage)
+				&& m_contractManagerCompPtr->SignContract(actor, contractId, revision, imtauth::ContractSignatureRequest(), errorMessage)
+				&& m_contractManagerCompPtr->SignContract(partnerActor, contractId, revision, partnerSignature, errorMessage)){
+		return contractId;
+	}
+
+	// A sent offer is withdrawn, one that was not sent is removed
+	QString withdrawalError;
+	if (!m_contractManagerCompPtr->CancelContract(actor, contractId, errorMessage, withdrawalError)){
+		m_contractManagerCompPtr->RemoveContract(actor, contractId, withdrawalError);
+	}
+
+	return QByteArray();
+}
+
 
 } // namespace imtauthgql

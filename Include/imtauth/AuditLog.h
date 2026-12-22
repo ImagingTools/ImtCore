@@ -25,6 +25,10 @@ static const inline QByteArray s_memberAdded = QByteArrayLiteral("MemberAdded");
 static const inline QByteArray s_memberRemoved = QByteArrayLiteral("MemberRemoved");
 static const inline QByteArray s_memberPermissionsChanged = QByteArrayLiteral("MemberPermissionsChanged");
 static const inline QByteArray s_ownershipTransferred = QByteArrayLiteral("OwnershipTransferred");
+/// The organization set another one up for its partner
+static const inline QByteArray s_partnerOrganizationCreated = QByteArrayLiteral("PartnerOrganizationCreated");
+/// The permission scope of an organization was changed by the one that set it up
+static const inline QByteArray s_partnerPermissionsChanged = QByteArrayLiteral("PartnerPermissionsChanged");
 static const inline QByteArray s_invitationCreated = QByteArrayLiteral("InvitationCreated");
 static const inline QByteArray s_invitationResent = QByteArrayLiteral("InvitationResent");
 static const inline QByteArray s_invitationRevoked = QByteArrayLiteral("InvitationRevoked");

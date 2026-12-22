@@ -38,6 +38,13 @@ public:
 				const QByteArray& ownerId = QByteArray(),
 				const QByteArray& creatorId = QByteArray(),
 				const QByteArray& parentTenantId = QByteArray()) override;
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& tenantId,
+				const QString& tenantName,
+				const QString& description,
+				const QByteArray& ownerId,
+				const QByteArray& creatorTenantId,
+				const QByteArrayList& permissions) override;
 	virtual bool RemoveTenant(const QByteArray& tenantId) override;
 	virtual bool UpdateTenant(const QByteArray& tenantId, const QString& tenantName, const QString& description, const QByteArray& ownerId = QByteArray(), bool updateOwner = false) override;
 	virtual bool SetTenantActive(const QByteArray& tenantId, bool isActive) override;
@@ -78,6 +85,20 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CEnsureSystemTenantPayload OnEnsureSystemTenant(
 				const sdl::V1_0::imtauth::CEnsureSystemTenantGqlRequest& ensureSystemTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+
+	// --- Organizations of partners ---
+	virtual sdl::V1_0::imtauth::CGetPartnerTenantPayload OnGetPartnerTenant(
+				const sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest& getPartnerTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CCreatePartnerTenantPayload OnCreatePartnerTenant(
+				const sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest& createPartnerTenantRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload OnSetPartnerTenantPermissions(
+				const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest& setPartnerTenantPermissionsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 

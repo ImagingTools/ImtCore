@@ -43,6 +43,13 @@ public:
 				const QByteArray& ownerId = QByteArray(),
 				const QByteArray& creatorId = QByteArray(),
 				const QByteArray& parentTenantId = QByteArray()) override;
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& tenantId,
+				const QString& tenantName,
+				const QString& description,
+				const QByteArray& ownerId,
+				const QByteArray& creatorTenantId,
+				const QByteArrayList& permissions) override;
 	virtual bool RemoveTenant(const QByteArray& tenantId) override;
 	virtual bool UpdateTenant(const QByteArray& tenantId, const QString& tenantName, const QString& description, const QByteArray& ownerId = QByteArray(), bool updateOwner = false) override;
 	virtual bool SetTenantActive(const QByteArray& tenantId, bool isActive) override;
@@ -51,6 +58,8 @@ public:
 	virtual bool EnsureSystemTenant() override;
 
 private:
+	/// Store a new organization that has its fields set: it becomes active now
+	QByteArray InsertTenant(ITenantInfo& tenant);
 	bool SetTenantPermissionsTree(const QByteArray& tenantId, const QByteArrayList& permissions, QSet<QByteArray>& visitedTenantIds);
 
 	I_REF(imtbase::IObjectCollection, m_tenantCollectionCompPtr);

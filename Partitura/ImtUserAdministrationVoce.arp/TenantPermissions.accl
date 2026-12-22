@@ -113,6 +113,18 @@
         <Element ComponentName="GetAudienceSharingContracts" X="850" Y="3900" Note=""/>
         <Element ComponentName="GetPersonalShareTargets" X="100" Y="4050" Note=""/>
         <Element ComponentName="FilterBoundAudience" X="350" Y="4050" Note=""/>
+        <Element ComponentName="GetAuditMessages" X="600" Y="4050" Note=""/>
+        <Element ComponentName="PartnerTenantPermissions" X="875" Y="125" Note=""/>
     </PositionMap>
-    <EmbeddedRegistries/>
+    <EmbeddedRegistries>
+        <EmbededRegistry Id="PartnerTenantPermissions">
+            <PositionMap>
+                <Element ComponentName="PermissionsJoiner" X="500" Y="125" Note=""/>
+                <Element ComponentName="GetPartnerTenant" X="250" Y="275" Note=""/>
+                <Element ComponentName="CreatePartnerTenant" X="500" Y="275" Note=""/>
+                <Element ComponentName="SetPartnerTenantPermissions" X="750" Y="275" Note=""/>
+            </PositionMap>
+            <EmbeddedRegistries/>
+        </EmbededRegistry>
+    </EmbeddedRegistries>
 </Acf>

@@ -64,11 +64,14 @@
 #include <imtauth/CUserVerificationControllerComp.h>
 #include <imtauthgql/CContractNotificationPublisherComp.h>
 #include <imtauthgql/CContractProposalControllerComp.h>
+#include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/IUserContractProposals.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ContractProposals.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 #include <imtauthgql/TenantNotifications.h>
 #include <imtauthgql/ContractNotificationPlan.h>
 #include <imtnotify/INotificationSender.h>
@@ -2711,14 +2714,70 @@ public:
 };
 
 
+/**
+	The connections of the organizations in memory. Nobody has a connection code, and nobody asks for a connection.
+*/
+class CTestConnectionManagerComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ITenantConnectionRequestManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestConnectionManagerComp);
+		I_REGISTER_INTERFACE(imtauth::ITenantConnectionRequestManager);
+	I_END_COMPONENT;
+
+	// reimplemented (imtauth::ITenantConnectionRequestManager)
+	virtual QString GetConnectionCode(const QByteArray& /*tenantId*/) override { return QString(); }
+	virtual bool GetAllowConnectionsByCode(const QByteArray& /*tenantId*/) override { return false; }
+	virtual QString RegenerateConnectionCode(const QByteArray& /*tenantId*/) override { return QString(); }
+	virtual bool SetAllowConnectionsByCode(const QByteArray& /*tenantId*/, bool /*allow*/) override { return false; }
+	virtual QByteArray FindTenantByConnectionCode(const QString& /*connectionCode*/) const override { return QByteArray(); }
+	virtual QByteArray CreateConnectionRequest(const QByteArray&, const QString&, const QString& = QString(), QString* = nullptr) override { return QByteArray(); }
+	virtual QByteArray CreateConnectionRequestToTenant(const QByteArray&, const QByteArray&, const QString& = QString(), QString* = nullptr) override { return QByteArray(); }
+	virtual QByteArray ApproveConnectionRequest(const QByteArray& /*requestId*/, const QByteArray& /*approvingTenantId*/) override { return QByteArray(); }
+	virtual bool RejectConnectionRequest(const QByteArray& /*requestId*/, const QByteArray& /*tenantId*/) override { return false; }
+	virtual bool CancelConnectionRequest(const QByteArray& /*requestId*/, const QByteArray& /*tenantId*/) override { return false; }
+	virtual QByteArrayList GetConnectionRequestIds(const QByteArray& /*tenantId*/) const override { return QByteArrayList(); }
+	virtual bool GetConnectionRequest(const QByteArray& /*requestId*/, imtauth::TenantConnectionRequest& /*request*/) const override { return false; }
+	virtual QByteArrayList GetConnectionIds(const QByteArray& /*tenantId*/) const override { return QByteArrayList(); }
+	virtual QByteArrayList GetConnectedTenantIds(const QByteArray& /*tenantId*/) const override { return QByteArrayList(); }
+	virtual bool GetConnection(const QByteArray& /*connectionId*/, imtauth::TenantConnection& /*connection*/) const override { return false; }
+	virtual bool RemoveConnection(const QByteArray& /*connectionId*/, const QByteArray& /*tenantId*/) override { return false; }
+
+	virtual bool AreConnected(const QByteArray& tenantId, const QByteArray& otherTenantId) const override
+	{
+		return connections.contains({qMin(tenantId, otherTenantId), qMax(tenantId, otherTenantId)});
+	}
+
+	virtual QByteArray EnsureConnection(const QByteArray& tenantId, const QByteArray& otherTenantId) override
+	{
+		if (tenantId == otherTenantId){
+			return QByteArray();
+		}
+
+		QByteArray& connectionId = connections[{qMin(tenantId, otherTenantId), qMax(tenantId, otherTenantId)}];
+		if (connectionId.isEmpty()){
+			connectionId = NewId();
+		}
+
+		return connectionId;
+	}
+
+	QHash<QPair<QByteArray, QByteArray>, QByteArray> connections;
+};
+
+
 class CContractFixture
 
 {
 public:
 	/**
 		\param cacheSize	CacheSize of the manager; its default when 0.
+		\param connectionManagerPtr	The connections of the organizations; the manager has none when not set.
 	*/
-	explicit CContractFixture(int cacheSize = 0)
+	explicit CContractFixture(int cacheSize = 0, icomp::TSimSharedComponentPtr<CTestConnectionManagerComp>* connectionManagerPtr = nullptr)
 	{
 		users->InitComponent();
 		groups->InitComponent();
@@ -2788,6 +2847,9 @@ public:
 		manager->SetRef("MembershipManager", memberships.manager);
 		journal->InitComponent();
 		manager->SetRef("ContractJournal", journal);
+		if (connectionManagerPtr != nullptr){
+			manager->SetRef("ConnectionManager", *connectionManagerPtr);
+		}
 		manager->InitComponent();
 	}
 
@@ -3296,6 +3358,183 @@ public:
 	icomp::TSimSharedComponentPtr<CTestContractProposalsComp> proposals;
 	icomp::TSimSharedComponentPtr<CTestProposalMembershipsComp> memberships;
 	icomp::TSimSharedComponentPtr<CTestContractProposalControllerComp> controller;
+	QMap<QByteArray, imtauth::CUserInfo> users;
+};
+
+
+class CTestTenantManagerControllerComp: public imtauthgql::CTenantManagerControllerComp
+{
+public:
+	using imtauthgql::CTenantManagerControllerComp::OnCreatePartnerTenant;
+	using imtauthgql::CTenantManagerControllerComp::OnGetPartnerTenant;
+	using imtauthgql::CTenantManagerControllerComp::OnSetPartnerTenantPermissions;
+};
+
+
+/**
+	The organization that sets up partners, over the real managers. Its administrator may create organizations, make contracts
+	and sign them; the owner of the partner may create organizations as well. The requests are sent from the organization given.
+*/
+class CPartnerFixture
+{
+public:
+	struct Answer
+	{
+		QByteArray tenantId;
+		QByteArray contractId;
+		QString errorMessage;
+	};
+
+	CPartnerFixture()
+		:contracts(0, &connectionManager)
+	{
+		connectionManager->InitComponent();
+		contracts.tenantManager->SetTenantPermissions(s_tenantId, s_scope);
+		AddUser(administratorId, QStringLiteral("Administrator"));
+		AddUser(partnerOwnerId, QStringLiteral("Owner of the partner"));
+		SetMember(administratorId, s_tenantId, {
+					QByteArrayLiteral("/OrganizationManagement/Contracts/Edit"),
+					QByteArrayLiteral("/OrganizationManagement/Contracts/Sign")});
+
+		controller->SetRef("TenantManager", contracts.tenantManager);
+		controller->SetRef("MembershipManager", contracts.memberships.manager);
+		controller->SetRef("UserCollection", contracts.users);
+		controller->SetRef("TenantConnectionRequestManager", connectionManager);
+		controller->SetRef("ContractManager", contracts.manager);
+		controller->InitComponent();
+	}
+
+	void AddUser(const QByteArray& userId, const QString& name)
+	{
+		imtauth::CIdentifiableUserInfo user;
+		user.SetId(userId);
+		user.SetName(name);
+		QVERIFY(!contracts.users->AddObject("User", user, userId).isEmpty());
+
+		users[userId].SetId(userId);
+		users[userId].SetName(name);
+		users[userId].SetLocalPermissions(s_productId, {imtauth::s_addOrganizationPermission});
+	}
+
+	void SetMember(const QByteArray& userId, const QByteArray& tenantId, const QByteArrayList& organizationPermissions)
+	{
+		imtauth::ITenantMembershipManager& manager = contracts.memberships.Manager();
+		const imtauth::ITenantMembershipUniquePtr membershipPtr = manager.FindMembership(userId, tenantId);
+		const QByteArray membershipId = membershipPtr.IsValid() ? membershipPtr->GetMembershipId() : manager.AddMembership(userId, tenantId);
+		QVERIFY(manager.UpdateMembershipOrganizationPermissions(membershipId, organizationPermissions));
+	}
+
+	template <typename Input>
+	void SetupRequest(
+				imtgql::CGqlRequest& request,
+				const QByteArray& commandId,
+				const Input& input,
+				const QByteArray& userId,
+				const QByteArray& tenantId)
+	{
+		imtgql::CGqlParamObject inputObject;
+		QVERIFY(input.WriteToGraphQlObject(inputObject));
+
+		request.SetCommandId(commandId);
+		request.AddParam("input", inputObject);
+
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetProductId(s_productId);
+		contextPtr->SetUserInfo(&users[userId]);
+		contextPtr->SetUserId(userId);
+		contextPtr->SetTenantId(tenantId);
+		contextPtr->SetTenantPermissions(contracts.tenantManager->GetTenantPermissions(tenantId));
+
+		request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+	}
+
+	sdl::V1_0::imtauth::CCreatePartnerTenantInput MakeInput(const QString& name, const QByteArrayList& permissions, const QByteArray& tenantId = QByteArray()) const
+	{
+		sdl::V1_0::imtauth::CCreatePartnerTenantInput retVal;
+		if (!tenantId.isEmpty()){
+			retVal.tenantId = tenantId;
+		}
+
+		retVal.name = name;
+		retVal.ownerId = partnerOwnerId;
+		retVal.tenantPermissions.Emplace().FromList(permissions);
+		retVal.roleId = QByteArrayLiteral("partnerRole");
+		retVal.partnerRoleId = QByteArrayLiteral("partnerRole");
+
+		return retVal;
+	}
+
+	Answer Create(const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input, const QByteArray& userId, const QByteArray& tenantId = s_tenantId)
+	{
+		imtgql::CGqlRequest request;
+		SetupRequest(request, sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest::GetCommandId(), input, userId, tenantId);
+
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CCreatePartnerTenantPayload payload = controller->OnCreatePartnerTenant(
+					sdl::V1_0::imtauth::CCreatePartnerTenantGqlRequest(request, false),
+					request,
+					errorMessage);
+
+		return {
+					payload.tenantId.value_or(QByteArray()),
+					payload.contractId.value_or(QByteArray()),
+					payload.errorMessage.value_or(QString())};
+	}
+
+	/**
+		The error of the command, empty when the scope was changed.
+	*/
+	QString SetPermissions(
+				const QByteArray& partnerTenantId,
+				const QByteArrayList& permissions,
+				const QByteArray& userId,
+				const QByteArray& tenantId = s_tenantId)
+	{
+		sdl::V1_0::imtauth::CSetPartnerTenantPermissionsInput input;
+		input.tenantId = partnerTenantId;
+		input.tenantPermissions.Emplace().FromList(permissions);
+
+		imtgql::CGqlRequest request;
+		SetupRequest(request, sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest::GetCommandId(), input, userId, tenantId);
+
+		QString errorMessage;
+		const sdl::V1_0::imtauth::CSetPartnerTenantPermissionsPayload payload = controller->OnSetPartnerTenantPermissions(
+					sdl::V1_0::imtauth::CSetPartnerTenantPermissionsGqlRequest(request, false),
+					request,
+					errorMessage);
+		if (payload.errorMessage && !payload.errorMessage->isEmpty()){
+			return *payload.errorMessage;
+		}
+
+		return payload.success.value_or(false) ? QString() : QStringLiteral("<no success>");
+	}
+
+	sdl::V1_0::imtauth::CGetPartnerTenantPayload Get(const QByteArray& partnerTenantId, const QByteArray& userId, const QByteArray& tenantId = s_tenantId)
+	{
+		sdl::V1_0::imtauth::CGetPartnerTenantInput input;
+		input.tenantId = partnerTenantId;
+
+		imtgql::CGqlRequest request;
+		SetupRequest(request, sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest::GetCommandId(), input, userId, tenantId);
+
+		QString errorMessage;
+		return controller->OnGetPartnerTenant(sdl::V1_0::imtauth::CGetPartnerTenantGqlRequest(request, false), request, errorMessage);
+	}
+
+	int CountTenants() const
+	{
+		return contracts.tenantCollection.GetImpl().GetElementsCount();
+	}
+
+	static inline const QByteArray s_tenantId = "11111111-1111-4111-8111-111111111111";
+	static inline const QByteArray s_productId = "ProLife";
+	static inline const QByteArrayList s_scope = {"/OrganizationManagement/Add", "/Devices/View", "/Devices/Edit"};
+
+	const QByteArray administratorId = NewId();
+	const QByteArray partnerOwnerId = NewId();
+	icomp::TSimSharedComponentPtr<CTestConnectionManagerComp> connectionManager;
+	CContractFixture contracts;
+	icomp::TSimSharedComponentPtr<CTestTenantManagerControllerComp> controller;
 	QMap<QByteArray, imtauth::CUserInfo> users;
 };
 
@@ -4725,6 +4964,180 @@ void COrganizationLookupTest::testContracts_AUserOfTheListWhoAcceptsIsConnected(
 	QVERIFY2(fixture.manager->AnswerContract(external, contractId, revision, false, QStringLiteral("No"), error), qPrintable(error));
 	QVERIFY2(fixture.manager->AnswerContract(external, contractId, revision, true, QString(), error), qPrintable(error));
 	QVERIFY(fixture.manager->GetMemberAcceptance(contractId, "external")->IsAccepted());
+}
+
+
+void COrganizationLookupTest::testPartners_SetUpWithTheContractInForce()
+{
+	CPartnerFixture fixture;
+
+	const CPartnerFixture::Answer answer = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}),
+				fixture.administratorId);
+	QCOMPARE(answer.errorMessage, QString());
+
+	const imtauth::ITenantInfoUniquePtr tenantPtr = fixture.contracts.tenantManager->GetTenant(answer.tenantId);
+	QVERIFY(tenantPtr.IsValid());
+	QVERIFY(tenantPtr->IsActive());
+	QCOMPARE(tenantPtr->GetTenantName(), QStringLiteral("Supplier"));
+	QCOMPARE(tenantPtr->GetOwnerId(), fixture.partnerOwnerId);
+	QCOMPARE(tenantPtr->GetCreatorId(), fixture.partnerOwnerId);
+	QCOMPARE(tenantPtr->GetCreatorTenantId(), CPartnerFixture::s_tenantId);
+	QVERIFY(tenantPtr->GetParentTenantId().isEmpty());
+	QCOMPARE(tenantPtr->GetTenantPermissions(), QByteArrayList({"/Devices/View"}));
+	QVERIFY(fixture.contracts.memberships.Manager().IsMember(fixture.partnerOwnerId, answer.tenantId));
+	QVERIFY(!fixture.contracts.memberships.Manager().IsMember(fixture.administratorId, answer.tenantId));
+	QVERIFY(fixture.connectionManager->AreConnected(CPartnerFixture::s_tenantId, answer.tenantId));
+
+	const imtauth::IContractInfoUniquePtr contractPtr = fixture.contracts.manager->GetContract(answer.contractId);
+	QVERIFY(contractPtr.IsValid());
+	QVERIFY(imtauth::IsContractInForce(*contractPtr, QDateTime::currentDateTimeUtc()));
+	QVERIFY(!contractPtr->GetValidUntil().isValid());
+	QCOMPARE(contractPtr->GetTermDays(), 0);
+	QCOMPARE(contractPtr->GetInitiatorTenantId(), CPartnerFixture::s_tenantId);
+	QCOMPARE(contractPtr->GetProductId(), CPartnerFixture::s_productId);
+
+	// The contract says who signed for the partner
+	const imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+	const int partnerIndex = imtauth::FindContractParty(parties, answer.tenantId);
+	QVERIFY(partnerIndex >= 0);
+	QCOMPARE(parties[partnerIndex].signatures.size(), 1);
+	QCOMPARE(parties[partnerIndex].signatures.first().userId, fixture.administratorId);
+	QVERIFY(!parties[partnerIndex].signatures.first().position.isEmpty());
+}
+
+
+void COrganizationLookupTest::testPartners_ARepeatedRequestMakesNothingNew()
+{
+	CPartnerFixture fixture;
+	const QByteArray tenantId = NewId();
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}, tenantId);
+
+	const CPartnerFixture::Answer first = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(first.errorMessage, QString());
+	QCOMPARE(first.tenantId, tenantId);
+	const int tenantCount = fixture.CountTenants();
+
+	const CPartnerFixture::Answer second = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(second.errorMessage, QString());
+	QCOMPARE(second.tenantId, tenantId);
+	QCOMPARE(second.contractId, first.contractId);
+	QCOMPARE(fixture.CountTenants(), tenantCount);
+	QCOMPARE(fixture.contracts.contracts->GetElementsCount(), 1);
+
+	// The partner left the contract: it is not signed for it again
+	imtauth::ContractActor partnerActor;
+	partnerActor.tenantId = tenantId;
+	partnerActor.userId = fixture.partnerOwnerId;
+	partnerActor.productId = CPartnerFixture::s_productId;
+	QString error;
+	QVERIFY2(fixture.contracts.manager->GiveNotice(partnerActor, first.contractId, QStringLiteral("Breach"), true, error), qPrintable(error));
+	const CPartnerFixture::Answer third = fixture.Create(input, fixture.administratorId);
+	QVERIFY(!third.errorMessage.isEmpty());
+	QVERIFY(third.contractId.isEmpty());
+	QCOMPARE(fixture.contracts.contracts->GetElementsCount(), 1);
+
+	// The ID of an organization nobody set up from here
+	const CPartnerFixture::Answer foreign = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Other"), {"/Devices/View"}, CPartnerFixture::s_tenantId),
+				fixture.administratorId);
+	QCOMPARE(foreign.errorMessage, QStringLiteral("An organization with this ID already exists"));
+}
+
+
+void COrganizationLookupTest::testPartners_NothingBeyondTheScopeOfTheCreatorOrganization()
+{
+	CPartnerFixture fixture;
+	const int tenantCount = fixture.CountTenants();
+
+	const CPartnerFixture::Answer refused = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View", "/Devices/Control"}),
+				fixture.administratorId);
+	QCOMPARE(refused.errorMessage, QStringLiteral("Permission '/Devices/Control' is not available to the organization that set this one up"));
+	QCOMPARE(fixture.CountTenants(), tenantCount);
+
+	const CPartnerFixture::Answer answer = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}),
+				fixture.administratorId);
+	QCOMPARE(answer.errorMessage, QString());
+
+	QVERIFY(!fixture.SetPermissions(answer.tenantId, {"/Devices/View", "/Devices/Control"}, fixture.administratorId).isEmpty());
+	QCOMPARE(fixture.contracts.tenantManager->GetTenantPermissions(answer.tenantId), QByteArrayList({"/Devices/View"}));
+
+	QCOMPARE(fixture.SetPermissions(answer.tenantId, {"/Devices/View", "/Devices/Edit"}, fixture.administratorId), QString());
+	QCOMPARE(fixture.contracts.tenantManager->GetTenantPermissions(answer.tenantId), QByteArrayList({"/Devices/View", "/Devices/Edit"}));
+
+	const sdl::V1_0::imtauth::CGetPartnerTenantPayload payload = fixture.Get(answer.tenantId, fixture.administratorId);
+	QVERIFY(payload.tenant.HasValue());
+	QCOMPARE(payload.tenant->tenantPermissions->ToList(), QByteArrayList({"/Devices/View", "/Devices/Edit"}));
+	QCOMPARE(payload.tenant->availablePermissions->ToList(), CPartnerFixture::s_scope);
+}
+
+
+void COrganizationLookupTest::testPartners_TheScopeIsChangedFromTheCreatorOrganizationOnly()
+{
+	CPartnerFixture fixture;
+	const CPartnerFixture::Answer answer = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/OrganizationManagement/Add", "/Devices/View"}),
+				fixture.administratorId);
+	QCOMPARE(answer.errorMessage, QString());
+
+	// From its own organization, from none and from one it is no member of
+	const QByteArrayList permissions = {"/OrganizationManagement/Add", "/Devices/View", "/Devices/Edit"};
+	QCOMPARE(fixture.SetPermissions(answer.tenantId, permissions, fixture.partnerOwnerId, answer.tenantId), QStringLiteral("Organization not found"));
+	QVERIFY(!fixture.SetPermissions(answer.tenantId, permissions, fixture.partnerOwnerId, QByteArray()).isEmpty());
+	QCOMPARE(fixture.Get(answer.tenantId, fixture.partnerOwnerId, answer.tenantId).errorMessage.value_or(QString()), QStringLiteral("Organization not found"));
+
+	// The organization that sets up partners is not a partner of itself
+	QCOMPARE(fixture.SetPermissions(CPartnerFixture::s_tenantId, permissions, fixture.administratorId), QStringLiteral("Organization not found"));
+
+	// A user who may not create organizations
+	fixture.users[fixture.administratorId].SetLocalPermissions(CPartnerFixture::s_productId, {"/Devices/View"});
+	QCOMPARE(fixture.SetPermissions(answer.tenantId, permissions, fixture.administratorId), QStringLiteral("Permission denied: /OrganizationManagement/Add"));
+
+	QCOMPARE(fixture.contracts.tenantManager->GetTenantPermissions(answer.tenantId), QByteArrayList({"/OrganizationManagement/Add", "/Devices/View"}));
+}
+
+
+void COrganizationLookupTest::testPartners_ThePersonNeedsBothRightsToTheContracts()
+{
+	CPartnerFixture fixture;
+	const int tenantCount = fixture.CountTenants();
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"});
+
+	fixture.SetMember(fixture.administratorId, CPartnerFixture::s_tenantId, {QByteArrayLiteral("/OrganizationManagement/Contracts/Edit")});
+	QVERIFY(!fixture.Create(input, fixture.administratorId).errorMessage.isEmpty());
+
+	fixture.SetMember(fixture.administratorId, CPartnerFixture::s_tenantId, {QByteArrayLiteral("/OrganizationManagement/Contracts/Sign")});
+	QVERIFY(!fixture.Create(input, fixture.administratorId).errorMessage.isEmpty());
+
+	QCOMPARE(fixture.CountTenants(), tenantCount);
+	QCOMPARE(fixture.contracts.contracts->GetElementsCount(), 0);
+}
+
+
+void COrganizationLookupTest::testPartners_NoOrganizationIsLeftWithoutTheContract()
+{
+	CPartnerFixture fixture;
+	const int tenantCount = fixture.CountTenants();
+
+	sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"});
+	input.partnerRoleId = QByteArrayLiteral("unknownRole");
+	const CPartnerFixture::Answer refused = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(refused.errorMessage, QStringLiteral("The role 'unknownRole' is not available for a party"));
+	QVERIFY(refused.tenantId.isEmpty());
+	QCOMPARE(fixture.CountTenants(), tenantCount);
+
+	// The name is free again
+	const CPartnerFixture::Answer answer = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}),
+				fixture.administratorId);
+	QCOMPARE(answer.errorMessage, QString());
+
+	const CPartnerFixture::Answer sameName = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}),
+				fixture.administratorId);
+	QCOMPARE(sameName.errorMessage, QStringLiteral("An organization with this name already exists"));
 }
 
 
