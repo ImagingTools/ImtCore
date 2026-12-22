@@ -239,7 +239,7 @@ SecurityAudit) и пароль БД.
 | `FindArchiveInFolder` | Без своего архива взять первый архив со схемой в папке exe (по умолчанию `false`). Включают только у конфигуратора: так он находит архив своего сервера. Сервер с этим флагом взял бы архив другого сервера папки, например тестовый сервер — архив рабочего, и работал бы с его файлом |
 | `LegacyFilePath` | Необязательно. XML старой сериализации приложения относительно `DataLocation` вместо `legacyFile` схемы. Тогда файл значений — файл того же имени с расширением `.json` в той же папке. У Puma сюда приходит тот же экспорт `SettingsFilePath`, что у `FileAutoPersistence`, поэтому у каждого сервера свой JSON рядом со своим XML |
 | `AutoReload` | Перечитывать файл, если его изменил другой процесс (по умолчанию `true`) |
-| `FromCommandLine` | Взять старый XML и архив из командной строки, если они там заданы (по умолчанию `false`). Включают только у конфигуратора (раздел 6.6) |
+| `FromCommandLine` | Взять старый XML и архив из командной строки, если они там заданы (по умолчанию `false`). Включают только у конфигуратора (раздел 6.7) |
 | `Log` | Лог для сообщений раздела 13 |
 
 Загрузка отложена до первого обращения: компоненты создаются раньше QCoreApplication, а QJSEngine без него не
@@ -278,7 +278,7 @@ PumaServerPgTest и PumaServerSlTest пишут `PumaServerPgTestSettings.json` 
 ```
 
 Конфигуратор включает поиск архива у своего экземпляра настроек (`PumaServerConfigurator.acc`, элемент
-`PumaSettings`): `FindSettingsResourcesInFolder` = `true`. Агент сообщает конфигуратору сервис (раздел 6.6).
+`PumaSettings`): `FindSettingsResourcesInFolder` = `true`. Агент сообщает конфигуратору сервис (раздел 6.7).
 Тогда архив берётся у сервиса, а поиск в папке нужен, только если конфигуратор запущен сам по себе.
 
 ### 6.2. ScriptedNumericParam
@@ -386,9 +386,44 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 </Element>
 ```
 
-### 6.5. Параметры без адаптера
+### 6.5. ScriptedSelectionParam
 
-Адаптеры есть для `integer`, `boolean`, `text` и уровня трассировки (`enum`). Параметр без адаптера (например, нужен только Агентино) код
+Параметр `enum` как `iprm::ISelectionParam`. Это замена `BasePck/SelectionParam` с его списком вариантов.
+Варианты берутся из схемы в её порядке, а сам адаптер служит их списком (`iprm::IOptionsList`, с `id`
+вариантов). В JSON хранится `id` выбранного варианта. Представление `SelectionParam` конфигуратора
+(`CSelectionParamRepresentationControllerComp`) работает с адаптером как с любым `ISelectionParam`.
+
+| Атрибут | Значение |
+|---|---|
+| `Settings` | Ссылка на `ScriptedSettings` |
+| `Path` | Путь параметра в схеме, например `SmtpServer/Encryption` |
+| `DefaultOptionId` | Необязательно. Вариант, выбранный, если настройки недоступны |
+| `FallbackOptions` | Необязательно. Варианты (`iprm::IOptionsList`), если настройки недоступны: например, прежний список параметра |
+
+- `SetSelectedOptionIndex` записывает `id` варианта. Повторный выбор того же варианта файл не трогает.
+  Отклоняются `NO_SELECTION` (у `enum` всегда есть значение), индекс вне вариантов и любой выбор, пока
+  настройки недоступны.
+- Если в JSON неизвестный вариант, выбран вариант `default` схемы. Обычно такое значение заменяет уже
+  `ScriptedSettings` при чтении.
+- Без настроек варианты берутся из `FallbackOptions` и выбран `DefaultOptionId`. Без `FallbackOptions`
+  вариантов нет, выбор — `NO_SELECTION`.
+- `CopyFrom` берёт вариант по `id`, если у выбранного варианта источника есть `id`, иначе по индексу. Вариант, которого
+  нет в схеме, отклоняется.
+- В XML старой сериализации адаптер пишет копию выбора с тегами `iprm::CSelectionParam` (`Index`, `OptionId`),
+  а при чтении её игнорирует. Если у `id` вариантов схемы те же значения, что у прежнего списка, старая версия
+  приложения прочитает выбор, а перенос из XML найдёт его по `legacyAttribute` = `OptionId`.
+
+```xml
+<Element Id="SmtpEncryption" PackageId="ImtSettingsPck" ComponentId="ScriptedSelectionParam">
+	<!-- Settings: ScriptedSettings, Path: SmtpServer/Encryption -->
+</Element>
+```
+
+Проверка — тест `Tests/ScriptedSettingsTest` (ImtCore, нужен `BUILD_TESTING`).
+
+### 6.6. Параметры без адаптера
+
+Адаптеры есть для `integer`, `boolean`, `text` и `enum` (выбор и уровень трассировки). Параметр без адаптера (например, нужен только Агентино) код
 приложения читает напрямую:
 
 ```cpp
@@ -407,7 +442,7 @@ const QJsonObject info = m_settingsCompPtr->GetParameterInfo("Sessions/SessionLi
 
 Такой параметр не виден в GUI самого конфигуратора: для этого нужен адаптер.
 
-### 6.6. Конфигуратор для нескольких сервисов папки
+### 6.7. Конфигуратор для нескольких сервисов папки
 
 Один конфигуратор обслуживает все сервисы своей папки. У Puma это PumaServerConfigurator для PumaServerPg,
 PumaServerSl и тестовых серверов. У тестовых серверов свой XML. Свой путь у конфигуратора один, и это файл
@@ -557,7 +592,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 4. затем пишутся секреты и JSON.
 
 Конфигуратору агент передаёт exe сервиса и его `SettingsPath` (`--settings-service`, `--settings-file`,
-раздел 6.6). Так тестовый сервер показывает и сохраняет свои настройки, а не настройки основного сервера.
+раздел 6.7). Так тестовый сервер показывает и сохраняет свои настройки, а не настройки основного сервера.
 Конфигуратор, который не может работать с другим файлом, отклоняет команду. Конфигуратор, собранный до этого,
 ключи пропускает и работает со своим файлом, как раньше. Если у сервиса нет `SettingsPath`, ключи не передаются.
 
@@ -595,6 +630,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
    (перенос, проверка, представление и применение `enum`, проверка схемы).
+   Адаптер `ScriptedSelectionParam`: тест `ScriptedSettingsTest`, собирается при `BUILD_TESTING=ON`.
 2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
 3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
    - JSON создан;
@@ -641,9 +677,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 - **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password` и `group`. Нет дробных чисел, путей к файлам
   и соединений: соединения остаются в SettingsConfigurator.qml.
-- **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam` и
-  `ScriptedTracingConfiguration`. Общего адаптера `enum` как `iprm::ISelectionParam` пока нет. Пароли код читает
-  через хранилище секретов, остальное — через `IScriptedSettings`.
+- **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`,
+  `ScriptedSelectionParam` и `ScriptedTracingConfiguration`. Пароли код читает через хранилище секретов,
+  остальное — через `IScriptedSettings`.
+- **Отказ копирования.** Адаптеры собраны через `TModelCompWrap`. Если адаптер отклоняет `CopyFrom` (например,
+  варианта нет в схеме), обёртка копирует объект через архив. Прочитанное значение адаптер игнорирует, поэтому
+  настройки не меняются, но `CopyFrom` возвращает `true`.
 - **Уровни трассировки.** В редакторе сервиса Агентино уровни от 0 до 4, а в схеме Puma — до 2. Уровень без
   варианта агент заменяет ближайшим меньшим (раздел 10).
 - **Группа Log в GraphQL сервера.** Для `ITracingConfiguration` нет контроллера представления, поэтому раздела Log
@@ -659,7 +698,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 - **Выбор архива конфигуратором без агента.** Запущенный сам по себе, конфигуратор работает с файлом основного
   сервера. Если в папке несколько архивов со схемой (у Puma — PumaServerPg, PumaServerPgTest, PumaServerSl и
   PumaServerSlTest), он берёт первый по имени. Задайте `ArchivePath`, если схемы различаются. Агент передаёт
-  сервис сам (раздел 6.6).
+  сервис сам (раздел 6.7).
 - **Старый конфигуратор.** Собранный до `--settings-file`, конфигуратор пропускает этот ключ. Для тестового
   сервера он покажет и сохранит настройки основного сервера, как раньше.
 - **Плагины в агенте.** Плагин настроек, загруженный внутри агента (PumaSettingsPlugin), архив сервиса не находит.

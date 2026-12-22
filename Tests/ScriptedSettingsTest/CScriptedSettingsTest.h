@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+// Qt includes
+#include <QtCore/QObject>
+#include <QtTest/QtTest>
+
+
+/**
+	Test of the adapters of the settings described by a schema (imtsettings) over settings given by the test:
+	the enum parameter as a selection (CScriptedSelectionParamComp).
+*/
+class CScriptedSettingsTest: public QObject
+{
+	Q_OBJECT
+
+private slots:
+	void testSelection_OptionsOfTheSchema();
+	void testSelection_ReadAndWrite();
+	void testSelection_RefusedIndex();
+	void testSelection_DefaultForUnknownValue();
+	void testSelection_FallbackWithoutSettings();
+	void testSelection_NoOptionsWithoutSettings();
+	void testSelection_ChangeIsNotified();
+	void testSelection_SerializedAsSelectionParam();
+	void testSelection_CopyFromById();
+};
+
+

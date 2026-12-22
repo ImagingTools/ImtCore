@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include "CScriptedSettingsTest.h"
+
+
+// Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+
+// ACF includes
+#include <icomp/CComponentBase.h>
+#include <icomp/TModelCompWrap.h>
+#include <icomp/TSimComponentWrap.h>
+#include <imod/CSingleModelObserverBase.h>
+#include <imod/IModel.h>
+#include <iprm/COptionsManager.h>
+#include <iprm/CSelectionParam.h>
+#include <iser/CMemoryReadArchive.h>
+#include <iser/CMemoryWriteArchive.h>
+#include <istd/CChangeNotifier.h>
+#include <itest/CStandardTestExecutor.h>
+
+// ImtCore includes
+#include <imtsettings/CScriptedSelectionParamComp.h>
+#include <imtsettings/IScriptedSettings.h>
+
+
+namespace
+{
+
+
+const QByteArray s_path = QByteArrayLiteral("Smtp/Encryption");
+
+
+/**
+	Settings with one enum parameter, as ScriptedSettings gives it: the value of the settings file (the default for
+	an unknown option is the business of the settings) and the description of the schema.
+*/
+class CTestScriptedSettingsComp:
+			public icomp::CComponentBase,
+			virtual public imtsettings::IScriptedSettings
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestScriptedSettingsComp);
+		I_REGISTER_INTERFACE(imtsettings::IScriptedSettings);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+
+	CTestScriptedSettingsComp()
+	{
+		m_info = QJsonDocument::fromJson(R"({
+			"id": "Encryption",
+			"type": "enum",
+			"default": "startTls",
+			"options": [
+				{"id": "none", "name": "None"},
+				{"id": "ssl", "name": "SSL/TLS", "description": "Implicit TLS"},
+				{"id": "startTls"}
+			]
+		})").object();
+		m_value = QJsonValue(QStringLiteral("ssl"));
+	}
+
+	// reimplemented (imtsettings::IScriptedSettings)
+	virtual QJsonValue GetValue(const QByteArray& path) const override
+	{
+		return (isAvailable && (path == s_path)) ? m_value : QJsonValue(QJsonValue::Undefined);
+	}
+
+	virtual bool SetValue(const QByteArray& path, const QJsonValue& value, QString* /*errorMessagePtr*/ = nullptr) override
+	{
+		if (!isAvailable || (path != s_path)){
+			return false;
+		}
+
+		++setCount;
+
+		istd::CChangeNotifier notifier(this);
+
+		m_value = value;
+
+		return true;
+	}
+
+	virtual QJsonObject GetParameterInfo(const QByteArray& path) const override
+	{
+		return (isAvailable && (path == s_path)) ? m_info : QJsonObject();
+	}
+
+	/// The value as the settings file holds it, without a notification
+	void SetFileValue(const QJsonValue& value)
+	{
+		m_value = value;
+	}
+
+	QJsonValue GetFileValue() const
+	{
+		return m_value;
+	}
+
+	bool isAvailable = true;
+	int setCount = 0;
+
+private:
+	QJsonObject m_info;
+	QJsonValue m_value;
+};
+
+
+/// Options of a parameter before the schema
+class CTestOptionsComp:
+			public icomp::CComponentBase,
+			public iprm::COptionsManager
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestOptionsComp);
+		I_REGISTER_INTERFACE(iprm::IOptionsList);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+};
+
+
+class CChangeCounter: public imod::CSingleModelObserverBase
+{
+public:
+	int count = 0;
+
+protected:
+	// reimplemented (imod::CSingleModelObserverBase)
+	virtual void OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/) override
+	{
+		++count;
+	}
+};
+
+
+/**
+	Ends a simulated component while its wrapper is whole. TSimComponentWrap is destroyed before TComponentWrap ends
+	the component (OnComponentDestroyed); a component observing a model through a virtual base (the adapters) is then
+	called with a wrong this (MSVC, no vtordisp). A component of an application is a TComponentWrap.
+*/
+class CComponentEnd
+{
+public:
+	explicit CComponentEnd(icomp::IComponent& component)
+		:m_component(component)
+	{
+	}
+
+	~CComponentEnd()
+	{
+		m_component.SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+	}
+
+private:
+	icomp::IComponent& m_component;
+};
+
+
+typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTestScriptedSettingsComp>> SettingsPtr;
+typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedSelectionParamComp>> SelectionPtr;
+typedef icomp::TSimSharedComponentPtr<CTestOptionsComp> OptionsPtr;
+
+
+SelectionPtr CreateSelection(SettingsPtr& settingsPtr, const QByteArray& defaultOptionId = QByteArray(), OptionsPtr* fallbackPtr = nullptr)
+{
+	SelectionPtr retVal;
+	retVal->SetRef("Settings", settingsPtr);
+	retVal->SetIdAttr("Path", s_path);
+	if (!defaultOptionId.isEmpty()){
+		retVal->SetIdAttr("DefaultOptionId", defaultOptionId);
+	}
+
+	if (fallbackPtr != nullptr){
+		retVal->SetRef("FallbackOptions", *fallbackPtr);
+	}
+
+	retVal->InitComponent();
+
+	return retVal;
+}
+
+
+QByteArray Write(iser::ISerializable& object)
+{
+	iser::CMemoryWriteArchive archive;
+	if (!object.Serialize(archive)){
+		return QByteArray();
+	}
+
+	return QByteArray(static_cast<const char*>(archive.GetBuffer()), archive.GetBufferSize());
+}
+
+
+bool Read(iser::ISerializable& object, const QByteArray& data)
+{
+	iser::CMemoryReadArchive archive(data.constData(), data.size());
+
+	return object.Serialize(archive);
+}
+
+
+} // namespace
+
+
+void CScriptedSettingsTest::testSelection_OptionsOfTheSchema()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	const iprm::IOptionsList* optionsPtr = selectionPtr->GetSelectionConstraints();
+	QVERIFY(optionsPtr != nullptr);
+	QCOMPARE(optionsPtr->GetOptionsCount(), 3);
+	QVERIFY((optionsPtr->GetOptionsFlags() & iprm::IOptionsList::SCF_SUPPORT_UNIQUE_ID) != 0);
+
+	QCOMPARE(optionsPtr->GetOptionId(0), QByteArray("none"));
+	QCOMPARE(optionsPtr->GetOptionId(1), QByteArray("ssl"));
+	QCOMPARE(optionsPtr->GetOptionName(1), QStringLiteral("SSL/TLS"));
+	QCOMPARE(optionsPtr->GetOptionDescription(1), QStringLiteral("Implicit TLS"));
+	QVERIFY(optionsPtr->IsOptionEnabled(2));
+
+	// Without a name the ID is shown
+	QCOMPARE(optionsPtr->GetOptionName(2), QStringLiteral("startTls"));
+
+	// Out of the options
+	QVERIFY(optionsPtr->GetOptionId(3).isEmpty());
+	QVERIFY(!optionsPtr->IsOptionEnabled(-1));
+}
+
+
+void CScriptedSettingsTest::testSelection_ReadAndWrite()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+
+	// The ID of the option is written
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(2));
+	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("startTls"));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 2);
+	QCOMPARE(settingsPtr->setCount, 1);
+
+	// The selected option again writes nothing
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(2));
+	QCOMPARE(settingsPtr->setCount, 1);
+
+	// A change of the settings file is seen at once
+	settingsPtr->SetFileValue(QJsonValue(QStringLiteral("none")));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 0);
+	QVERIFY(selectionPtr->GetSubselection(0) == nullptr);
+}
+
+
+void CScriptedSettingsTest::testSelection_RefusedIndex()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	// An enum always has an option
+	QVERIFY(!selectionPtr->SetSelectedOptionIndex(iprm::ISelectionParam::NO_SELECTION));
+	QVERIFY(!selectionPtr->SetSelectedOptionIndex(3));
+	QVERIFY(!selectionPtr->SetSelectedOptionIndex(-5));
+	QCOMPARE(settingsPtr->setCount, 0);
+	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("ssl"));
+}
+
+
+void CScriptedSettingsTest::testSelection_DefaultForUnknownValue()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	// The default of the schema, e.g. for a damaged value given by the settings
+	settingsPtr->SetFileValue(QJsonValue(QStringLiteral("tls13")));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 2);
+
+	settingsPtr->SetFileValue(QJsonValue(7));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 2);
+}
+
+
+void CScriptedSettingsTest::testSelection_FallbackWithoutSettings()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->isAvailable = false;
+	settingsPtr->InitComponent();
+
+	OptionsPtr fallbackPtr;
+	fallbackPtr->InitComponent();
+	fallbackPtr->InsertOption(QStringLiteral("No encryption"), "none");
+	fallbackPtr->InsertOption(QStringLiteral("STARTTLS"), "startTls");
+
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr, "startTls", &fallbackPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	const iprm::IOptionsList* optionsPtr = selectionPtr->GetSelectionConstraints();
+	QCOMPARE(optionsPtr->GetOptionsCount(), 2);
+	QCOMPARE(optionsPtr->GetOptionName(0), QStringLiteral("No encryption"));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+
+	// Nothing can be selected without the settings
+	QVERIFY(!selectionPtr->SetSelectedOptionIndex(0));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+
+	// The settings available later: their options
+	settingsPtr->isAvailable = true;
+	QCOMPARE(optionsPtr->GetOptionsCount(), 3);
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+	QCOMPARE(optionsPtr->GetOptionId(1), QByteArray("ssl"));
+}
+
+
+void CScriptedSettingsTest::testSelection_NoOptionsWithoutSettings()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->isAvailable = false;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr, "ssl");
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	QCOMPARE(selectionPtr->GetSelectionConstraints()->GetOptionsCount(), 0);
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), int(iprm::ISelectionParam::NO_SELECTION));
+	QVERIFY(!selectionPtr->SetSelectedOptionIndex(0));
+}
+
+
+void CScriptedSettingsTest::testSelection_ChangeIsNotified()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(selectionPtr.get());
+	QVERIFY(modelPtr != nullptr);
+
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+
+	// A change of the settings, also by another adapter or by the file, is a change of the parameter
+	QVERIFY(settingsPtr->SetValue(s_path, QJsonValue(QStringLiteral("none"))));
+	QVERIFY(counter.count > 0);
+
+	const int count = counter.count;
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(2));
+	QVERIFY(counter.count > count);
+
+	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testSelection_SerializedAsSelectionParam()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	// An older version reads the selection as iprm::CSelectionParam
+	iprm::COptionsManager options;
+	options.InsertOption(QStringLiteral("None"), "none");
+	options.InsertOption(QStringLiteral("SSL/TLS"), "ssl");
+	options.InsertOption(QStringLiteral("STARTTLS"), "startTls");
+
+	iprm::CSelectionParam legacy;
+	legacy.SetSelectionConstraints(&options);
+	QVERIFY(Read(legacy, Write(*selectionPtr)));
+	QCOMPARE(legacy.GetSelectedOptionIndex(), 1);
+
+	// A selection read from such a file is ignored: the settings file holds the selection
+	legacy.SetSelectedOptionIndex(0);
+	QVERIFY(Read(*selectionPtr, Write(legacy)));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+	QCOMPARE(settingsPtr->setCount, 0);
+}
+
+
+void CScriptedSettingsTest::testSelection_CopyFromById()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	// The options of the source in another order
+	iprm::COptionsManager options;
+	options.InsertOption(QStringLiteral("STARTTLS"), "startTls");
+	options.InsertOption(QStringLiteral("None"), "none");
+
+	iprm::CSelectionParam source;
+	source.SetSelectionConstraints(&options);
+	QVERIFY(source.SetSelectedOptionIndex(1));
+
+	QVERIFY(selectionPtr->CopyFrom(source));
+	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("none"));
+
+	// An option the schema does not have is refused
+	iprm::COptionsManager otherOptions;
+	otherOptions.InsertOption(QStringLiteral("TLS 1.3"), "tls13");
+	iprm::CSelectionParam otherSource;
+	otherSource.SetSelectionConstraints(&otherOptions);
+	QVERIFY(otherSource.SetSelectedOptionIndex(0));
+	imtsettings::CScriptedSelectionParamComp& adapter = *selectionPtr;
+	QVERIFY(!adapter.imtsettings::CScriptedSelectionParamComp::CopyFrom(otherSource));
+	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("none"));
+
+	// The model wrapper (TCopySerializedWrap) copies a refused object by the archive then: the selection read is
+	// ignored, nothing is changed
+	selectionPtr->CopyFrom(otherSource);
+	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("none"));
+	QCOMPARE(settingsPtr->setCount, 1);
+
+	// Without options of the source by the index
+	iprm::CSelectionParam indexSource;
+	QVERIFY(indexSource.SetSelectedOptionIndex(2));
+	QVERIFY(selectionPtr->CopyFrom(indexSource));
+	QCOMPARE(settingsPtr->GetFileValue().toString(), QStringLiteral("startTls"));
+}
+
+
+I_ADD_TEST(CScriptedSettingsTest);
+
+

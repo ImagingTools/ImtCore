@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtsettings/CScriptedEnableableParamComp.h>
 #include <imtsettings/CScriptedNumericParamComp.h>
+#include <imtsettings/CScriptedSelectionParamComp.h>
 #include <imtsettings/CScriptedSettingsComp.h>
 #include <imtsettings/CScriptedTextParamComp.h>
 #include <imtsettings/CScriptedTracingConfigurationComp.h>
@@ -25,6 +26,7 @@ typedef icomp::TModelCompWrap<imtsettings::CScriptedSettingsComp> ScriptedSettin
 typedef icomp::TModelCompWrap<imtsettings::CScriptedNumericParamComp> ScriptedNumericParam;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedEnableableParamComp> ScriptedEnableableParam;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedTextParamComp> ScriptedTextParam;
+typedef icomp::TModelCompWrap<imtsettings::CScriptedSelectionParamComp> ScriptedSelectionParam;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedTracingConfigurationComp> ScriptedTracingConfiguration;
 typedef icomp::TModelCompWrap<imtsettings::CSettingsFilePathComp> SettingsFilePath;
 

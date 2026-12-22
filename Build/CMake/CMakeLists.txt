@@ -773,6 +773,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${TESTS_DIR}/SecretStoreTest/CMake" "${AUX_INCLUDE_DIR}/SecretStoreTest")
 		add_dependencies(SecretStoreTest imtbase imtcrypt)
 
+		add_subdirectory("${TESTS_DIR}/ScriptedSettingsTest/CMake" "${AUX_INCLUDE_DIR}/ScriptedSettingsTest")
+		add_dependencies(ScriptedSettingsTest imtbase imtsettings)
+
 		add_subdirectory("${TESTS_DIR}/CollectionDocumentServiceTest/CMake" "${AUX_INCLUDE_DIR}/CollectionDocumentServiceTest")
 		add_dependencies(CollectionDocumentServiceTest imtbase imtdoc)
 

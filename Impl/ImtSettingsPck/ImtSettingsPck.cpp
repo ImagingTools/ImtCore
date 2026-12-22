@@ -36,6 +36,11 @@ I_EXPORT_COMPONENT(
 			"Settings Schema Text Parameter");
 
 I_EXPORT_COMPONENT(
+			ScriptedSelectionParam,
+			"Enum parameter of the settings described by a schema as a selection of its options",
+			"Settings Schema Enum Selection Options Parameter");
+
+I_EXPORT_COMPONENT(
 			ScriptedTracingConfiguration,
 			"Tracing level as an enum parameter of the settings described by a schema",
 			"Settings Schema Enum Tracing Level Log");
