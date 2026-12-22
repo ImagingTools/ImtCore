@@ -1733,4 +1733,18 @@ TestCase {
 		wait(50)
 		compare(ModalDialogManager.count, 0)
 	}
+
+	// The type shows its pages as tabs, as the other editors of the organization
+	function test_theTypeShowsItsPagesAsTabs(){
+		let client = createTemporaryObject(typesClientComp, testCase)
+		let type = {"typeId": "Supply", "name": "Supply", "isSystem": false, "ownerTenantId": "me", "linkScheme": "Mesh",
+					"roleSlots": [], "hasOwnRoles": false}
+		let view = createTemporaryObject(typeViewComp, testCase.parent, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "contractType": type})
+		let partiesTab = null
+		tryVerify(function(){
+			partiesTab = findChild(view, "Tab_Parties")
+			return partiesTab !== null
+		}, 2000)
+		verify(partiesTab.visible)
+	}
 }

@@ -214,6 +214,8 @@ Item {
 	MultiPageView {
 		id: multiPageView
 
+		// Its few pages are tabs, as in the other editors of the organization
+		tabsOnTop: true
 		anchors.top: hintLabel.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left

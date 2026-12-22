@@ -310,6 +310,8 @@ Item {
 	MultiPageView {
 		id: multiPageView
 
+		// Its few pages are tabs, as in the other editors of the organization
+		tabsOnTop: true
 		anchors.top: hintLabel.visible ? hintLabel.bottom : parent.top
 		anchors.topMargin: hintLabel.visible ? Style.marginM : 0
 		anchors.left: parent.left
