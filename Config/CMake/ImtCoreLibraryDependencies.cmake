@@ -63,15 +63,17 @@ declare_target_dependencies(imtsdlgenqml			imtsdl)
 declare_target_dependencies(imtoas					Acf::istd)
 
 #-------- SDL generated libraries --------
+# imtservergql: the generated collection controllers are derived from its CObjectCollectionControllerCompBase.
+# A linker that reads the static libraries once and in order (GNU ld) needs this edge to put imtservergql behind them.
 declare_target_dependencies(imtbasesdl				imtsdl)
 declare_target_dependencies(imt2dsdl				imtbasesdl imtcolorsdl)
-declare_target_dependencies(imtauthsdl				imtbasesdl imtauth)
+declare_target_dependencies(imtauthsdl				imtbasesdl imtauth imtservergql)
 declare_target_dependencies(imtappsdl				imtbasesdl imtapp)
-declare_target_dependencies(imtchatsdl				imtbasesdl imtchat)
+declare_target_dependencies(imtchatsdl				imtbasesdl imtchat imtservergql)
 declare_target_dependencies(imtcolorsdl				imtbasesdl imtcol)
-declare_target_dependencies(imtdesksdl				imtbasesdl imtdesk)
-declare_target_dependencies(imttagsdl				imtbasesdl imttag)
-declare_target_dependencies(imtlicsdl				imtbasesdl imtlic)
+declare_target_dependencies(imtdesksdl				imtbasesdl imtdesk imtservergql)
+declare_target_dependencies(imttagsdl				imtbasesdl imttag imtservergql)
+declare_target_dependencies(imtlicsdl				imtbasesdl imtlic imtservergql)
 declare_target_dependencies(imtnotifysdl			imtbasesdl imtnotify)
 declare_target_dependencies(imtpaysdl				imtbasesdl)
 declare_target_dependencies(controlsgallerysdl		imtbasesdl imtservergql)
