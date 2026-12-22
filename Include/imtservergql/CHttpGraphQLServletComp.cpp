@@ -197,6 +197,22 @@ imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 				errorType = QStringLiteral("Unauthorized");
 			}
 
+			// The access cached here may be older than the refusal of the upstream, for example when the organization of the
+			// session was closed meanwhile. It is read again: only a session refused here too is answered as forbidden.
+			if (forwardedError.IsForbidden() && m_gqlContextCreatorCompPtr.IsValid()){
+				m_gqlContextCreatorCompPtr->InvalidateTokenCache(token);
+				imtgql::IGqlContextCreator::ContextCreationError contextError;
+				const imtgql::IGqlContextUniquePtr currentContextPtr = m_gqlContextCreatorCompPtr->CreateGqlContext(headers, contextError);
+				if (!currentContextPtr.IsValid() && contextError.status == imtgql::IGqlContextCreator::CCS_FORBIDDEN){
+					SendWarningMessage(
+								0,
+								QStringLiteral("HTTP GraphQL auth rejected (403 Forbidden) by the upstream for Command-ID '%1', token %2: %3")
+										.arg(gqlCommand, MaskToken(token), contextError.message),
+								QStringLiteral("GraphQL - servlet"));
+					return CreateResponse(StatusCode::SC_FORBIDDEN, BuildGqlErrorJson(gqlCommand, contextError.message, QStringLiteral("Forbidden")), request, QByteArrayLiteral("application/json; charset=utf-8"));
+				}
+			}
+
 			// Permission handler reports unauthenticated callers as type Unauthorized.
 			// Map to HTTP 401 so clients run the same reactive refresh path as expired JWT.
 			if (errorType.compare(QStringLiteral("Unauthorized"), Qt::CaseInsensitive) == 0){

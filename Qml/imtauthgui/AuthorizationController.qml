@@ -102,6 +102,10 @@ QtObject {
 	property bool __tenantRemovalSwitchInProgress: false
 	// The refresh asked to leave the closed organization is under way: answered still in it, the server cannot continue without it
 	property bool __removalRefreshSent: false
+	// The refresh asks whether the refused organization is closed: a refusal came, no notification told it
+	property bool __organizationRefused: false
+	// A kept session is being restored: the application opens when its permissions are known
+	property bool __restorePending: false
 	// The organization the user leaves or removes now (setOrganizationClosedByUser)
 	property string organizationClosedByUser: ""
 	property bool __tenantSwitchInProgress: false
@@ -486,11 +490,10 @@ QtObject {
 					(gqlRequestRef.detachedLogout || !gqlRequestRef.isCurrent())) {
 				return
 			}
-			// The token of the closed organization: the request ends, the session goes on without the organization
-			if (root.__tenantRemovalSwitchInProgress)
+			let owner = gqlRequestRef ? gqlRequestRef.sessionOwner : null
+			let isRefreshRefused = owner && (owner === root.refreshTokenGqlSender || owner === root.refreshTokenForLoginGqlSender)
+			if (!isRefreshRefused && root.__leaveRefusedOrganization())
 				return
-			// Access denied by permissions/role — session itself is not stale, so a
-			// token refresh cannot fix it. Log out immediately, no retry.
 			console.warn("Auth: HTTP 403 Forbidden — logout")
 			root.logoutForce(qsTr("Access denied. Please sign in again."))
 		}
@@ -525,7 +528,7 @@ QtObject {
 
 	function onAccessTokenForbiddenEvent(parameters) {
 		// The subscriptions register again with the session that goes on without the closed organization
-		if (root.__tenantRemovalSwitchInProgress)
+		if (root.__leaveRefusedOrganization())
 			return
 		console.warn("Auth: WebSocket auth failure (403) — logout")
 		root.logoutForce(qsTr("Access denied. Please sign in again."))
@@ -981,7 +984,11 @@ QtObject {
 						root.readDataFromStorage()
 						root.setAccessToken(root.getAccessToken())
 						root.setRefreshToken(root.userTokenProvider.refreshToken)
-						root.refreshPermissions(function(){ root.loggedIn() })
+						root.__restorePending = true
+						root.refreshPermissions(function(){
+							root.__restorePending = false
+							root.loggedIn()
+						})
 
 						return;
 					}
@@ -1220,6 +1227,8 @@ QtObject {
 		root.__refreshRetryTimer.stop()
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
+		root.__organizationRefused = false
+		root.__restorePending = false
 		root.organizationClosedByUser = ""
 		root.__tenantSwitchInProgress = false
 		root.__switchAwaitingPermissions = false
@@ -1404,6 +1413,21 @@ QtObject {
 			root.__sendRemovalRefresh()
 	}
 
+	// Refused as Forbidden inside an organization: it may be closed to the user meanwhile, and its notification does not
+	// reach a session refused with it. The refresh tells: the session goes on without the organization, or it ends.
+	// Returns false when there is nothing to ask: the session ends at once.
+	function __leaveRefusedOrganization() {
+		if (root.__tenantRemovalSwitchInProgress)
+			return true
+		if (root.currentTenantId === "" || !root.userTokenProvider.refreshToken)
+			return false
+
+		console.warn("Auth: refused inside the organization — asking for a session without it")
+		root.__organizationRefused = root.currentTenantId !== root.organizationClosedByUser
+		root.leaveClosedOrganization(root.currentTenantId, "")
+		return true
+	}
+
 	// A selection made with the token of the closed organization is refused: the refresh opens the session without it
 	function __onTenantSelectionRefused(message) {
 		if (!root.__tenantRemovalSwitchInProgress)
@@ -1418,7 +1442,7 @@ QtObject {
 
 	// The server continued the session without its organization: removed, deactivated or left meanwhile
 	function __continueWithoutOrganization(userSession) {
-		let isTold = root.__tenantRemovalSwitchInProgress
+		let isTold = root.__tenantRemovalSwitchInProgress && !root.__organizationRefused
 		let tenantName = root.currentTenantName
 		root.__refreshInProgress = false
 		root.__tenantSwitchInProgress = true
@@ -1438,7 +1462,13 @@ QtObject {
 		root.userTokenProvider.permissions = []
 		root.__tenantRemovalSwitchInProgress = false
 		root.__removalRefreshSent = false
+		root.__organizationRefused = false
 		root.organizationClosedByUser = ""
+		// The callback that opens the application was dropped above: it opens when the switch is complete
+		if (root.__restorePending) {
+			root.__restorePending = false
+			root.__loginOrganizationPending = true
+		}
 		root.userTokenProvider.accessToken = userSession.m_accessToken;
 		root.userTokenProvider.refreshToken = userSession.m_refreshToken;
 		root.currentTenantId = userSession.m_tenantId || "";
@@ -1726,6 +1756,15 @@ QtObject {
 
 		function onError(message, type) {
 			console.warn("Auth: getPermissions request error:", message, type)
+			// A session kept from before may be of an organization closed meanwhile: the refresh continues it without the
+			// organization, or the permissions are asked once more
+			if (root.__restorePending && root.currentTenantId !== "" && !root.__permissionsRetried && root.userTokenProvider.refreshToken) {
+				root.__permissionsRetried = true
+				root.__permissionsInFlight = false
+				if (!root.__refreshInProgress)
+					root.__startRefresh()
+				return
+			}
 			root.userTokenProvider.permissions = []
 			root.__completePermissionsRefresh()
 		}
@@ -1762,7 +1801,8 @@ QtObject {
 						let isRemovalRefreshDue = root.__tenantRemovalSwitchInProgress && refreshedTenantId === root.currentTenantId
 						if (isRemovalRefreshDue && root.__removalRefreshSent) {
 							// The server did not continue the session without the organization
-							root.logoutForce(qsTr("The current organization was removed. Please sign in again."))
+							root.logoutForce(root.__organizationRefused ? qsTr("Access denied. Please sign in again.")
+									: qsTr("The current organization was removed. Please sign in again."))
 							return
 						}
 						let key = root.__sessionKey(root.getAccessToken())

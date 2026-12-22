@@ -696,6 +696,73 @@ TestCase {
 		compare(testCase.loggedOutCount, 0)
 	}
 
+	// Somebody else closed the organization and no notification told it: the first refusal leaves it, no sign-out
+	function test_refusalInsideTheClosedOrganization_data(){
+		return [
+			{tag: "request", isSubscription: false},
+			{tag: "subscription", isSubscription: true}
+		]
+	}
+
+	function test_refusalInsideTheClosedOrganization(data){
+		enterOrganization()
+		answerRefresh(true, "personal-access", "")
+		if (data.isSubscription) {
+			AuthorizationController.onAccessTokenForbiddenEvent({})
+		}
+		else {
+			GqlTestTransport.queueStatus("DevicesList", 403)
+			let sender = createTemporaryObject(endingSenderComp, testCase)
+			sender.send()
+			tryCompare(sender, "statuses", [-1])
+		}
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		compare(AuthorizationController.getAccessToken(), "personal-access")
+		compare(requestsOf("RefreshToken").length, 1)
+		compare(testCase.loggedOutCount, 0)
+		verify(!AuthorizationController.__organizationRefused)
+	}
+
+	// The organization is open: the refusal has another cause and ends the session
+	function test_refusalInsideAnOpenOrganizationSignsOut(){
+		enterOrganization()
+		answerRefresh(true, "org-access", "org")
+
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+
+		tryCompare(testCase, "loggedOutCount", 1)
+		compare(requestsOf("RefreshToken").length, 1)
+	}
+
+	// The refresh itself is refused: nothing is left to ask, the session ends
+	function test_forbiddenRefreshSignsOut(){
+		enterOrganization()
+		GqlTestTransport.queueStatus("RefreshToken", 403)
+
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+
+		tryCompare(testCase, "loggedOutCount", 1)
+	}
+
+	// A page opened with the kept session of an organization closed meanwhile opens the application without it
+	function test_restoringTheSessionOfTheClosedOrganization(){
+		AuthorizationController.currentTenantId = "org"
+		GqlTestTransport.queueResponse("GetPermissions", JSON.stringify({"errors": [{"message": "The organization of the token is not open to its user."}]}))
+		GqlTestTransport.queueResponse("GetPermissions", JSON.stringify({"data": {"GetPermissions": {"permissions": "/Personal"}}}))
+		answerRefresh(true, "personal-access", "")
+		let openedSpy = createTemporaryObject(spyComp, testCase, {"target": AuthorizationController, "signalName": "loggedIn"})
+
+		AuthorizationController.__restorePending = true
+		AuthorizationController.refreshPermissions(function(){ AuthorizationController.loggedIn() })
+
+		tryCompare(openedSpy, "count", 1)
+		compare(AuthorizationController.currentTenantId, "")
+		compare(AuthorizationController.getAccessToken(), "personal-access")
+		compare(testCase.loggedOutCount, 0)
+		verify(!AuthorizationController.__restorePending)
+	}
+
 	// A refresh asked before the organization was closed is answered in it: asked again to leave it
 	function test_refreshUnderWayIsAskedAgain(){
 		enterOrganization()
