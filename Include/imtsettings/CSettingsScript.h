@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#pragma once
+
+
+// Qt includes
+#include <QtCore/QByteArray>
+#include <QtCore/QJsonObject>
+#include <QtCore/QJsonValue>
+#include <QtCore/QMap>
+#include <QtCore/QString>
+#include <QtCore/QStringList>
+
+
+namespace imtsettings
+{
+
+
+/**
+	Calls of SettingsModel.js with a schema: loading, checking and saving the values of the settings and their
+	representation for the GUI of the settings (see SettingsModel.js for the schema and the settings file).
+
+	Every call runs in a new script engine of the calling thread: the class can be used from any thread, the
+	engine is never shared. The calls are rare (start, a change of the settings), a new engine costs milliseconds.
+*/
+class CSettingsScript
+{
+public:
+	/// Name of the files in the settings resources
+	static const QString s_modelFileName;
+	static const QString s_schemaFileName;
+
+	enum ValuesSource
+	{
+		/// The settings file was read
+		VS_FILE,
+		/// There was no settings file: the values were taken from the legacy settings file
+		VS_LEGACY,
+		/// Neither file was there: the defaults of the schema
+		VS_DEFAULTS
+	};
+
+	/**
+		\param modelScript	SettingsModel.js
+		\param schema		schema.json
+	*/
+	bool SetScripts(const QString& modelScript, const QByteArray& schema, QString& errorMessage);
+	bool IsValid() const;
+
+	/// Relative paths of the schema: the settings file, the legacy settings file and the files of the secret store
+	QString GetFilePath() const;
+	QString GetLegacyFilePath() const;
+	QString GetSecretStoreFilePath() const;
+	QString GetMasterKeyFilePath() const;
+
+	/**
+		Values of the settings file, else of the legacy settings file, else the defaults.
+		\param warnings	Values refused and replaced by their defaults.
+	*/
+	bool LoadValues(
+				const QByteArray& fileContent,
+				const QByteArray& legacyContent,
+				QJsonObject& values,
+				ValuesSource& source,
+				QStringList& warnings,
+				QString& errorMessage) const;
+	bool SerializeValues(const QJsonObject& values, QByteArray& fileContent, QString& errorMessage) const;
+	bool SetValue(QJsonObject& values, const QByteArray& path, const QJsonValue& value, QString& errorMessage) const;
+	bool GetParameterInfo(const QByteArray& path, QJsonObject& info, QString& errorMessage) const;
+
+	/// Representation of the GUI of the settings: the JSON of the representation controllers of ImtCore (ParamsSet)
+	bool GetRepresentation(const QJsonObject& values, QJsonObject& representation, QString& errorMessage) const;
+
+	/**
+		Values and secrets given by the representation; parameters missing in it keep their values.
+		\param secrets	Secrets to put into the secret store, by their names; a secret left empty is not changed.
+	*/
+	bool ApplyRepresentation(
+				const QJsonObject& representation,
+				QJsonObject& values,
+				QMap<QByteArray, QByteArray>& secrets,
+				QString& errorMessage) const;
+
+	/// The representation of the schema put into another one (e.g. of a configurator), see SettingsModel.js
+	bool MergeRepresentation(const QJsonObject& values, const QJsonObject& base, QJsonObject& merged, QString& errorMessage) const;
+
+	/// The representation without the parameters of the schema
+	bool RemoveRepresentation(const QJsonObject& representation, QJsonObject& rest, QString& errorMessage) const;
+
+private:
+	bool Invoke(const QString& functionName, const QJsonObject& arguments, QJsonValue& result, QString& errorMessage) const;
+
+private:
+	QString m_modelScript;
+	QByteArray m_schema;
+	QJsonObject m_schemaObject;
+};
+
+
+} // namespace imtsettings
+
+

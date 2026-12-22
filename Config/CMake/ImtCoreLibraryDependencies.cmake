@@ -96,6 +96,11 @@ declare_target_dependencies(imtclientgql			imtbasesdl imtservergql Qt${QT_VERSIO
 declare_target_dependencies(imtcol					imtbasesdl)
 declare_target_dependencies(imtcom					imtrest)
 declare_target_dependencies(imtcrypt				Acf::ifile Acf::iprm Acf::ilog)
+declare_target_dependencies(imtsettings			Acf::ifile Acf::ilog Acf::imod AcfSln::imeas Qt${QT_VERSION_MAJOR}::Qml)
+if(QT_VERSION_MAJOR EQUAL 6)
+	# QuaZip
+	declare_target_dependencies(imtsettings		Qt${QT_VERSION_MAJOR}::Core5Compat)
+endif()
 declare_target_dependencies(imtdb					imtapp imtauth imtcol Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtduckdb				imtdb Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtcache				imtduckdb imtservergql Qt${QT_VERSION_MAJOR}::Concurrent)

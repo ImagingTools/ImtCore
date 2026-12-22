@@ -8,6 +8,7 @@
 #     [CONNECTIONS_ELEMENT <element id>] [PARTITURA_DIRS <dir>...]
 #     [SERVICE_VERSION <version>]
 #     [VIEW_QML <qml file>]
+#     [SETTINGS_SCHEMA <json file>]
 #     [OUTPUT_DIR <dir>]
 #     [INSTALL_DESTINATION <dir> [INSTALL_COMPONENT <component>]])
 #
@@ -20,6 +21,10 @@
 #       GenerateSettingsConfiguratorQml.cmake for the ACC attributes);
 #   settingsViewMain.qml - a copy of VIEW_QML, the main QML of the GUI of the
 #       settings (the imtgui Configurator of the configurator of the application).
+#   settings/schema.json, settings/SettingsModel.js - with SETTINGS_SCHEMA: settings
+#       described by a schema instead of ACC files, read and written by
+#       SettingsModel.js of ImtCore (Include/imtsettings/Js) by the application
+#       (imtsettings), its configurator and Agentino alike.
 #
 # The files are not compiled into the binary: Agentino reads them from the archive
 # without unpacking it, so the binary may be packed or encrypted.
@@ -31,9 +36,10 @@
 # other packages are looked up in PARTITURA_DIRS (default: the Partitura of
 # SETTINGS_ACC and of ImtCore).
 #
-# The archive is created again when one of the ACC files, VIEW_QML, the template or
-# the generator changes. With INSTALL_DESTINATION it is installed there next to the
-# binary (named after OUTPUT_NAME of TARGET, else after TARGET).
+# The archive is created again when one of the ACC files, VIEW_QML, SETTINGS_SCHEMA,
+# SettingsModel.js, the template or the generator changes. With INSTALL_DESTINATION
+# it is installed there next to the binary (named after OUTPUT_NAME of TARGET, else
+# after TARGET).
 #
 # Usage in an application:
 #   - call it after ${ACFDIR}/Config/CMake/ApplicationConfig.cmake (TARGET and its
@@ -59,7 +65,7 @@ set(IMT_SETTINGS_RESOURCES_DIR "${CMAKE_CURRENT_LIST_DIR}")
 function(imt_add_settings_resources)
 	cmake_parse_arguments(ARG
 		""
-		"TARGET;SETTINGS_ACC;SETTINGS_ELEMENT;APPLICATION_ACC;APPLICATION_ELEMENT;SETTINGS_INSTANCE_ELEMENT;CONNECTIONS_ELEMENT;SERVICE_VERSION;VIEW_QML;OUTPUT_DIR;INSTALL_DESTINATION;INSTALL_COMPONENT"
+		"TARGET;SETTINGS_ACC;SETTINGS_ELEMENT;APPLICATION_ACC;APPLICATION_ELEMENT;SETTINGS_INSTANCE_ELEMENT;CONNECTIONS_ELEMENT;SERVICE_VERSION;VIEW_QML;SETTINGS_SCHEMA;OUTPUT_DIR;INSTALL_DESTINATION;INSTALL_COMPONENT"
 		"PARTITURA_DIRS"
 		${ARGN})
 
@@ -140,6 +146,24 @@ function(imt_add_settings_resources)
 		set(copyViewCommand COMMAND "${CMAKE_COMMAND}" -E copy "${viewQml}" "${contentDir}/settingsViewMain.qml")
 	endif()
 
+	set(copySchemaCommand "")
+	if(ARG_SETTINGS_SCHEMA)
+		get_filename_component(settingsSchema "${ARG_SETTINGS_SCHEMA}" ABSOLUTE)
+		if(NOT EXISTS "${settingsSchema}")
+			message(FATAL_ERROR "imt_add_settings_resources: SETTINGS_SCHEMA '${settingsSchema}' does not exist")
+		endif()
+
+		set(settingsModel "${IMT_SETTINGS_RESOURCES_DIR}/../../Include/imtsettings/Js/SettingsModel.js")
+		get_filename_component(settingsModel "${settingsModel}" ABSOLUTE)
+
+		list(APPEND archiveFiles "settings/schema.json" "settings/SettingsModel.js")
+		list(APPEND archiveDepends "${settingsSchema}" "${settingsModel}")
+		set(copySchemaCommand
+			COMMAND "${CMAKE_COMMAND}" -E make_directory "${contentDir}/settings"
+			COMMAND "${CMAKE_COMMAND}" -E copy "${settingsSchema}" "${contentDir}/settings/schema.json"
+			COMMAND "${CMAKE_COMMAND}" -E copy "${settingsModel}" "${contentDir}/settings/SettingsModel.js")
+	endif()
+
 	# Name of the binary without .exe (the postfixes of the configurations are not used by ACF)
 	get_target_property(binaryName ${ARG_TARGET} OUTPUT_NAME)
 	if(NOT binaryName)
@@ -164,6 +188,7 @@ function(imt_add_settings_resources)
 	add_custom_command(
 		OUTPUT "${archive}"
 		${copyViewCommand}
+		${copySchemaCommand}
 		COMMAND "${CMAKE_COMMAND}" -E make_directory "${archiveDir}"
 		COMMAND "${CMAKE_COMMAND}" -E rm -f "${archive}"
 		COMMAND "${CMAKE_COMMAND}" -E tar cf "${archive}" --format=zip -- ${archiveFiles}

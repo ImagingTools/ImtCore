@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include "ImtSettingsPck.h"
+
+
+// ACF includes
+#include <icomp/export.h>
+
+
+namespace ImtSettingsPck
+{
+
+
+I_EXPORT_PACKAGE(
+			"ImtSettingsPck",
+			"Settings described by a schema in the settings resources of the application",
+			IM_PROJECT("\"ImagingTools Core Framework\"") IM_COMPANY("ImagingTools"));
+
+I_EXPORT_COMPONENT(
+			ScriptedSettings,
+			"Settings described by the schema in the settings resources, read and written by SettingsModel.js",
+			"Settings Schema Script Json");
+
+I_EXPORT_COMPONENT(
+			ScriptedNumericParam,
+			"Numeric parameter of the settings described by a schema",
+			"Settings Schema Numeric Parameter");
+
+
+} // namespace ImtSettingsPck
+
+
