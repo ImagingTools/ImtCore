@@ -41,7 +41,6 @@ private:
 	// PartnerName, Message, Since
 	QString CreateRowsQuery(const QByteArray& tenantId) const;
 	QString AsText(const QString& column) const;
-	QString TableName(const QByteArray& tableName) const;
 	bool IsPostgres() const;
 
 private:

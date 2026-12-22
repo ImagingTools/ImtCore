@@ -13,7 +13,6 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/CObjectCollection.h>
-#include <imtcol/IDocumentIdFilter.h>
 #include <imtcol/IObjectIdFilter.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
@@ -71,13 +70,13 @@ public:
 	int GetElementsCount(const iprm::IParamsSet* selectionParamsPtr, ilog::IMessageConsumer* /*logPtr*/) const override
 	{
 		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(selectionParamsPtr, QByteArrayLiteral("TenantFilter"), false);
-		iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentIdFilterPtr(selectionParamsPtr, QByteArrayLiteral("DocumentIdFilter"), false);
-		if (!tenantFilterPtr.IsValid() || !documentIdFilterPtr.IsValid()){
+		iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(selectionParamsPtr, imtcol::IObjectIdFilter::PARAM_ID, false);
+		if (!tenantFilterPtr.IsValid() || !objectIdFilterPtr.IsValid()){
 			return 0;
 		}
 
 		int retVal = 0;
-		for (const QByteArray& documentId : documentIdFilterPtr->GetDocumentIds()){
+		for (const QByteArray& documentId : objectIdFilterPtr->GetObjectIds()){
 			if (IsSelected(*tenantFilterPtr, documentId)){
 				++retVal;
 			}

@@ -78,6 +78,8 @@ private slots:
 	void SessionAuthorizationHttpTransportFailure();
 	void TenantLookupReportsCompleteness_data();
 	void TenantLookupReportsCompleteness();
+	void RefreshOutOfClosedOrganization_data();
+	void RefreshOutOfClosedOrganization();
 	void PersonalTokenKeepsItsRoute();
 	void PersonalTokenOfOrganization_data();
 	void PersonalTokenOfOrganization();

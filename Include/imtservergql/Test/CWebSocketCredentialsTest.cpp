@@ -85,11 +85,18 @@ public:
 	mutable std::atomic<int> maxRunningChecks{0};
 	QDateTime sessionExpiresAt;
 	mutable QByteArrayList invalidatedTokens;
+	// The request contexts are refused from this one on, none for 0
+	int refusedFromContext = 0;
 	QByteArray requestContextToken;
 
 	imtgql::IGqlContextUniquePtr CreateGqlContext(const imtgql::IGqlContext::Headers& headers, ContextCreationError& error) const override
 	{
 		++requestContexts;
+		if (refusedFromContext > 0 && requestContexts.load() >= refusedFromContext){
+			error.status = static_cast<ContextCreationStatus>(refusal.load());
+			error.message = QStringLiteral("Credential refused");
+			return nullptr;
+		}
 		error.status = CCS_OK;
 		auto contextPtr = CreateAccessContext(access.load());
 		contextPtr->SetToken(requestContextToken.isEmpty() ? headers.value(imtbase::s_authenticationTokenHeaderId) : requestContextToken);
@@ -2310,10 +2317,18 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal_data()
 {
 	QTest::addColumn<int>("upstreamStatus");
 	QTest::addColumn<QByteArray>("requestContextToken");
+	QTest::addColumn<int>("checkedAgain");
 	QTest::addColumn<int>("expectedStatus");
-	QTest::newRow("unauthorized") << 401 << QByteArray() << int(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
-	QTest::newRow("forbidden") << 403 << QByteArray() << int(imtrest::IProtocolEngine::SC_OK);
-	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << int(imtrest::IProtocolEngine::SC_OK);
+	const int allowed = imtgql::IGqlContextCreator::CCS_OK;
+	const int forbidden = imtgql::IGqlContextCreator::CCS_FORBIDDEN;
+	const int unreadable = imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR;
+	QTest::newRow("unauthorized") << 401 << QByteArray() << allowed << int(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
+	QTest::newRow("forbidden") << 403 << QByteArray() << allowed << int(imtrest::IProtocolEngine::SC_OK);
+	// The access cached here was older than the refusal, for example of an organization closed meanwhile
+	QTest::newRow("forbidden here too") << 403 << QByteArray() << forbidden << int(imtrest::IProtocolEngine::SC_FORBIDDEN);
+	QTest::newRow("forbidden, not checked again") << 403 << QByteArray() << unreadable << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("forbidden for another token") << 403 << QByteArray("upstream-credential-test") << forbidden << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << allowed << int(imtrest::IProtocolEngine::SC_OK);
 }
 
 
@@ -2321,9 +2336,12 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal()
 {
 	QFETCH(int, upstreamStatus);
 	QFETCH(QByteArray, requestContextToken);
+	QFETCH(int, checkedAgain);
 	QFETCH(int, expectedStatus);
 	icomp::TSimSharedComponentPtr<CCredentialContextComp> creator;
 	creator->requestContextToken = requestContextToken;
+	creator->refusal = checkedAgain;
+	creator->refusedFromContext = checkedAgain == imtgql::IGqlContextCreator::CCS_OK ? 0 : 2;
 	creator->InitComponent();
 	icomp::TSimSharedComponentPtr<CUpstreamHttpRefusalComp> client;
 	client->httpStatus = upstreamStatus;
@@ -2345,7 +2363,7 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal()
 	QVERIFY(response.IsValid());
 	QCOMPARE(client->forwardedToken, requestContextToken.isEmpty() ? token : requestContextToken);
 	QCOMPARE(response->GetStatusCode(), expectedStatus);
-	const QByteArrayList expectedInvalidations = expectedStatus == imtrest::IProtocolEngine::SC_UNAUTHORIZED ? QByteArrayList{token} : QByteArrayList();
+	const QByteArrayList expectedInvalidations = requestContextToken.isEmpty() ? QByteArrayList{token} : QByteArrayList();
 	QCOMPARE(creator->invalidatedTokens, expectedInvalidations);
 	if (expectedStatus == imtrest::IProtocolEngine::SC_OK){
 		const auto errors = QJsonDocument::fromJson(response->GetData()).object().value("errors").toArray();

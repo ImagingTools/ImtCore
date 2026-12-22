@@ -66,7 +66,6 @@ protected:
 		True if a sign-in needs the acceptance of the system use notification: there is a text and its acceptance is enabled.
 	*/
 	bool IsSystemUseNotificationAcknowledgmentRequired() const;
-	bool ParseDataFromGqlRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& login, QByteArray& password, QByteArray& productId) const;
 	QByteArray GetUserObjectId(const QByteArray& login) const;
 	bool CheckCredential(const QByteArray& systemId, const QByteArray& login, const QByteArray& password) const;
 	/**

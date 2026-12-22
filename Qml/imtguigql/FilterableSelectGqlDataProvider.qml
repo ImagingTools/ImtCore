@@ -16,7 +16,7 @@ import imtbaseImtBaseTypesSdl 1.0
 	before passing to the base provider.
 
 	Passes currently selected IDs as \c excludeIds so the server excludes them
-	from the result set via \c CDocumentIdFilter with \c CT_NOT_IN.
+	from the result set via \c CObjectIdFilter with \c CT_NOT_IN.
 
 	Preselected items are resolved via \c knownItems passed on popup open.
 

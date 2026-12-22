@@ -28,7 +28,6 @@
         <file alias="imtbase/Commands.sdl">../../Sdl/imtbase/1.0/Commands.sdl</file>
         <file alias="imtbase/ComplexCollectionFilter.sdl">../../Sdl/imtbase/1.0/ComplexCollectionFilter.sdl</file>
         <file alias="imtbase/DocumentCollectionFilter.sdl">../../Sdl/imtbase/1.0/DocumentCollectionFilter.sdl</file>
-        <file alias="imtbase/DocumentIdFilter.sdl">../../Sdl/imtbase/1.0/DocumentIdFilter.sdl</file>
         <file alias="imtbase/DocumentRevision.sdl">../../Sdl/imtbase/1.0/DocumentRevision.sdl</file>
         <file alias="imtbase/DocumentShares.sdl">../../Sdl/imtbase/1.0/DocumentShares.sdl</file>
         <file alias="imtbase/FileSystem.sdl">../../Sdl/imtbase/1.0/FileSystem.sdl</file>

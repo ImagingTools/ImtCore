@@ -24,10 +24,8 @@
 #include <imtserverapp/CParamSetRepresentationController.h>
 #include <imtserverapp/CComplexCollectionFilterRepresentationController.h>
 #include <imtserverapp/CDocumentFilterRepresentationController.h>
-#include <imtserverapp/CDocumentIdFilterRepresentationController.h>
 #include <imtserverapp/CObjectIdFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IUserActionManager.h>
@@ -644,13 +642,11 @@ protected:
 private:
 	iprm::CParamsSet m_selectionParams;
 	imtcol::CDocumentCollectionFilter m_documentCollectionFilter;
-	imtcol::CDocumentIdFilter m_documentIdFilter;
 	imtcol::CObjectIdFilter m_objectIdFilter;
 	imtbase::CComplexCollectionFilter m_complexCollectionFilter;
 	imtserverapp::CParamSetRepresentationController m_paramSetRepresentationController;
 	imtserverapp::CDocumentFilterRepresentationController m_documentFilterRepresentationController;
 	imtserverapp::CComplexCollectionFilterRepresentationController m_complexCollectionFilterRepresentationController;
-	imtserverapp::CDocumentIdFilterRepresentationController m_documentIdFilterRepresentationController;
 	imtserverapp::CObjectIdFilterRepresentationController m_objectIdFilterRepresentationController;
 
 protected:

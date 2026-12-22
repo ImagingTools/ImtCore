@@ -837,7 +837,14 @@ void COrganizationLookupTest::testRevokeInvitationsSentBy_RevokesOnlyPendingInvi
 	const QByteArray acceptedId = fixture.Add(tenantId, inviterId, imtauth::ITenantInvitation::TIS_ACCEPTED);
 	const QByteArray expiredId = fixture.Add(tenantId, inviterId, imtauth::ITenantInvitation::TIS_PENDING, -1);
 
-	QVERIFY(fixture.Manager().RevokeInvitationsSentBy(tenantId, inviterId, adminId));
+	QByteArrayList revokedUserIds;
+	QVERIFY(fixture.Manager().RevokeInvitationsSentBy(tenantId, inviterId, adminId, &revokedUserIds));
+
+	// The invited users of exactly the revoked invitations are returned, for the audit log
+	QByteArrayList expectedUserIds{fixture.Get(firstPendingId)->GetUserId(), fixture.Get(secondPendingId)->GetUserId()};
+	std::sort(revokedUserIds.begin(), revokedUserIds.end());
+	std::sort(expectedUserIds.begin(), expectedUserIds.end());
+	QCOMPARE(revokedUserIds, expectedUserIds);
 
 	for (const QByteArray& invitationId : {firstPendingId, secondPendingId}){
 		imtauth::ITenantInvitationUniquePtr invitationPtr = fixture.Get(invitationId);
@@ -851,7 +858,10 @@ void COrganizationLookupTest::testRevokeInvitationsSentBy_RevokesOnlyPendingInvi
 	QCOMPARE(fixture.Get(acceptedId)->GetStatus(), imtauth::ITenantInvitation::TIS_ACCEPTED);
 	QCOMPARE(fixture.Manager().GetEffectiveStatus(*fixture.Get(expiredId)), imtauth::ITenantInvitation::TIS_EXPIRED);
 
-	QVERIFY(fixture.Manager().RevokeInvitationsSentBy(tenantId, inviterId, adminId));
+	// Nothing is left to revoke, so nothing is returned
+	revokedUserIds.clear();
+	QVERIFY(fixture.Manager().RevokeInvitationsSentBy(tenantId, inviterId, adminId, &revokedUserIds));
+	QVERIFY(revokedUserIds.isEmpty());
 	QVERIFY(fixture.Manager().RevokeInvitationsSentBy(tenantId, QByteArray(), adminId));
 	QCOMPARE(fixture.Get(otherInviterPendingId)->GetStatus(), imtauth::ITenantInvitation::TIS_PENDING);
 }

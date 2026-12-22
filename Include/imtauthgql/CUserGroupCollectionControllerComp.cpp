@@ -217,24 +217,18 @@ sdl::V1_0::imtbase::CVisualStatus CUserGroupCollectionControllerComp::OnGetObjec
 	if (!errorMessage.isEmpty()){
 		return sdl::V1_0::imtbase::CVisualStatus();
 	}
-	
+
 	if (!response.text.has_value()){
 		Q_ASSERT(false);
 		return response;
 	}
-	
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
-	
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
 
-	QString translation = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), QString(QT_TR_NOOP("Groups")).toUtf8(), languageId, "CRoleCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
+	response.text = CreateVisualStatusText(
+				m_translationManagerCompPtr.GetPtr(),
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Groups"),
+				"imtauthgql::CUserGroupCollectionControllerComp",
+				*response.text);
 
 	return response;
 }

@@ -18,7 +18,7 @@
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtbase/ICollectionInfo.h>
 #include <imtbase/CComplexCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtservergql/DocumentSharing.h>
@@ -81,21 +81,21 @@ sdl::V1_0::imtbase::CGetSelectableItemsPayload CFilterableSelectControllerComp::
 		}
 	}
 
-	// Exclude selected IDs: create CDocumentIdFilter with CT_NOT_IN
+	// Exclude selected IDs: create CObjectIdFilter with CT_NOT_IN
 	if (arguments.input && arguments.input->excludeIds && !arguments.input->excludeIds->empty()){
 		const auto& excludeIdsList = *arguments.input->excludeIds;
-		QByteArrayList documentIds;
+		QByteArrayList objectIds;
 		for (size_t i = 0; i < excludeIdsList.size(); ++i){
 			QByteArray docId = *excludeIdsList[i];
 			if (!docId.isEmpty()){
-				documentIds.append(docId);
+				objectIds.append(docId);
 			}
 		}
-		if (!documentIds.isEmpty()){
-			imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter();
-			documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_NOT_IN);
-			documentIdFilterPtr->SetDocumentIds(documentIds);
-			filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+		if (!objectIds.isEmpty()){
+			imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter();
+			objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_NOT_IN);
+			objectIdFilterPtr->SetObjectIds(objectIds);
+			filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 		}
 	}
 

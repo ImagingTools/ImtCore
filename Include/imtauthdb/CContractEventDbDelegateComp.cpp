@@ -172,8 +172,7 @@ bool CContractEventDbDelegateComp::EnsureSelectionColumns()
 
 bool CContractEventDbDelegateComp::HasColumn(const QString& columnName) const
 {
-	const bool isSqlite = m_databaseEngineCompPtr->GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-	const QString query = isSqlite
+	const QString query = IsSqliteDriver()
 				? QStringLiteral("PRAGMA table_info(%1)").arg(GetQuotedTableName())
 				: QStringLiteral("SELECT column_name AS name FROM information_schema.columns WHERE table_name = %1")
 							.arg(TextLiteral(QString::fromUtf8(*m_tableNameAttrPtr)));

@@ -11,7 +11,7 @@
 // ImtCore includes
 #include <imtauth/ContractState.h>
 #include <imtauth/ITenantConnectionInfo.h>
-#include <imtauthdb/AuthSql.h>
+#include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
 
 
@@ -83,15 +83,7 @@ bool CContractPartyCandidateProviderComp::ListPartyCandidates(
 		return true;
 	}
 
-	const int offset = qMax(0, request.offset);
-	QString portion;
-	if (request.count > 0){
-		portion = QStringLiteral(" LIMIT %1 OFFSET %2").arg(request.count).arg(offset);
-	}
-	else if (offset > 0){
-		// SQLite takes no OFFSET without a LIMIT
-		portion = IsPostgres() ? QStringLiteral(" OFFSET %1").arg(offset) : QStringLiteral(" LIMIT -1 OFFSET %1").arg(offset);
-	}
+	const QString portion = imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres());
 
 	QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "Id", "Name" FROM %1 WHERE %2 ORDER BY "Name", "Id"%3;)").arg(tenantsTableName, condition, portion).toUtf8(),
@@ -141,8 +133,8 @@ bool CContractPartyCandidateProviderComp::ReadPartners(const QByteArray& tenantI
 							QString::fromUtf8(*m_contractsTableNameAttrPtr),
 							tenantLiteral,
 							imtdb::SqlLiteral(QString::fromUtf8(productId)),
-							authsql::ContractStateAt(QStringLiteral("contract."), authsql::TimeLiteral(QDateTime::currentDateTimeUtc())),
-							authsql::StateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}));
+							imtauthdb::ContractStateAt(QStringLiteral("contract."), imtdb::SqlTimeLiteral(QDateTime::currentDateTimeUtc())),
+							imtauthdb::ContractStateList({imtauth::CS_SIGNED, imtauth::CS_ACTIVE}));
 
 	const QList<std::pair<QString, bool>> queries = {{connectionsQuery, true}, {partiesQuery, false}};
 	for (const std::pair<QString, bool>& query : queries){

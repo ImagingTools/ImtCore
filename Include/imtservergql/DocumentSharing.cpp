@@ -13,7 +13,6 @@
 #include <imtauth/CTenantFilterParam.h>
 #include <imtbase/COperationContext.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtgql/imtgql.h>
@@ -246,13 +245,13 @@ bool AreObjectsInSharingScope(
 	tenantFilterPtr->SetSharingScope(sharingScope);
 	tenantFilterPtr->SetMinimumAccessLevel(accessLevel);
 
-	istd::TDelPtr<imtcol::CDocumentIdFilter> documentIdFilterPtr(new imtcol::CDocumentIdFilter);
-	documentIdFilterPtr->SetDocumentIds(uniqueIds);
-	documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
+	istd::TDelPtr<imtcol::CObjectIdFilter> objectIdFilterPtr(new imtcol::CObjectIdFilter);
+	objectIdFilterPtr->SetObjectIds(uniqueIds);
+	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
 
 	iprm::CParamsSet filterParams;
 	filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr.PopPtr(), true);
-	filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr.PopPtr(), true);
+	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr.PopPtr(), true);
 
 	// The count is never cached, so a revoked share takes effect immediately
 	return collection.GetElementsCount(&filterParams) == uniqueIds.size();

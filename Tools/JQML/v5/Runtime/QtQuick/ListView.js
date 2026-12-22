@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel } = require('../QtQml/Models/ModelContext')
+const { ModelContext, modelRows, modelChanged } = require('../QtQml/Models/ModelContext')
 const { GroupObject } = require('../Core/QtObject')
 const { installFlick, flickDirection, flickState, wheelScroll, externalMove, fixup, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const { SmoothedAnimation } = require('./SmoothedAnimation')
@@ -567,16 +567,18 @@ class ListView extends Item {
         return 0
     }
 
-    // updateViewport: the size along the flow; across it the content item follows the view (Flickable contentWidth -1)
+    // updateViewport: the size along the flow; across it the content item has the contentWidth (contentHeight) set, or
+    // follows the view when it is -1, as a Flickable's (QQuickFlickable::setContentWidth)
     $syncContentItem(){
         let content = this.$content
         if(!content) return
+        let width = this.$v[ListView.CONTENTWIDTH], height = this.$v[ListView.CONTENTHEIGHT]
         if(this.$vertical()){
-            content.$write(Item.WIDTH, this.$v[Item.WIDTH])
-            content.$write(Item.HEIGHT, this.$v[ListView.CONTENTHEIGHT])
+            content.$write(Item.WIDTH, width < 0 ? this.$v[Item.WIDTH] : width)
+            content.$write(Item.HEIGHT, height)
         } else {
-            content.$write(Item.HEIGHT, this.$v[Item.HEIGHT])
-            content.$write(Item.WIDTH, this.$v[ListView.CONTENTWIDTH])
+            content.$write(Item.HEIGHT, height < 0 ? this.$v[Item.HEIGHT] : height)
+            content.$write(Item.WIDTH, width)
         }
     }
 
@@ -1656,7 +1658,7 @@ class ListView extends Item {
 installFlick(ListView)
 
 const resync = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
-const modelSet = (view, value, old) => { if(!sameModel(value, old) && view.$f & engine.COMPLETED) view.$sync('model') }
+const modelSet = (view, value, old) => { if(modelChanged(view, value, old) && view.$f & engine.COMPLETED) view.$sync('model') }
 // QQuickItemViewPrivate::forceLayoutPolish (setSpacing, setCacheBuffer, setHighlightRangeMode ...)
 const refill = (view) => view.$forceLayoutPolish()
 const scrolled = (view) => {
@@ -1673,7 +1675,9 @@ const scrolled = (view) => {
     view.$strictViewportMoved()
 }
 // QQuickListView::setOrientation: the flick direction follows the orientation unless it was set
+// QQuickListView::setOrientation: the size across the new flow follows the view again
 const orientationChanged = (view) => {
+    view.$write(view.$vertical() ? ListView.CONTENTWIDTH : ListView.CONTENTHEIGHT, -1)
     if(!view.$flickDirectionSet){
         view.$settingDirection = true
         view.$write(ListView.FLICKABLEDIRECTION, view.$vertical() ? 2 : 1)
@@ -1697,8 +1701,8 @@ defineType(ListView, {
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(ListView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(ListView.CONTENTY, value) } },
         // -1 across the flow, as a Flickable's (QQuickItemView sets the size along it)
-        contentWidth: { kind: 'real', initial: -1 },
-        contentHeight: { kind: 'real', initial: -1 },
+        contentWidth: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
+        contentHeight: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
         keyNavigationEnabled: { kind: 'bool', initial: true },
         keyNavigationWraps: 'bool',
         highlightFollowsCurrentItem: { kind: 'bool', initial: true },

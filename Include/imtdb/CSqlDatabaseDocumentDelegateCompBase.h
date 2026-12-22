@@ -16,7 +16,6 @@
 #include <imtdb/IDependentMetaInfoController.h>
 #include <imtdb/ISqlJsonXPathExtractor.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 
 
 namespace imtdb
@@ -265,7 +264,6 @@ protected:
 	virtual QByteArray CreateJoinTablesQuery() const;
 	virtual QByteArray GetCustomColumnsQuery() const;
 	virtual bool CreateDocumentCollectionFilterQuery(const imtcol::IDocumentCollectionFilter& documentCollectionFilter, QString& documentFilterQuery) const;
-	virtual bool CreateDocumentIdFilterQuery(const imtcol::IDocumentIdFilter& documentIdFilter, QString& documentIdFilterQuery) const;
 	/**
 		Creates the selection of the IDs of the documents of \a documentState that the removal or the restore of a set
 		takes with \a selectionParams, see CreateObjectSetSelection(): the selection of a list with the parameter of the
@@ -293,6 +291,10 @@ protected:
 		Entry marking a write of a selection of documents, which the journal cannot roll back; empty without a document action.
 	*/
 	QString CreateUnrecordedDocumentActionEntryQuery(const imtbase::IOperationContext* operationContextPtr) const;
+	/**
+		Sets \c column of the current revision of the document \c objectId to the text \c value.
+	*/
+	QByteArray CreateCurrentRevisionUpdateQuery(const QByteArray& objectId, const QByteArray& column, const QString& value) const;
 
 protected:
 	I_ATTR(bool, m_useDataMetaInfoAttrPtr);

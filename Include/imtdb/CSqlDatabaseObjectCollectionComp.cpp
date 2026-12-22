@@ -228,35 +228,12 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, con
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateDeleteObjectsQuery(*this, elementIds, operationContextPtr);
-	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = elementIds;
-
-	istd::IChangeable::ChangeSet changeSet(CF_REMOVED);
-	changeSet.SetChangeInfo(CN_ELEMENTS_REMOVED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		SetLastOperationStatus(OS_OK);
-
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateDeleteObjectsQuery(*this, elementIds, operationContextPtr),
+				CF_REMOVED,
+				CN_ELEMENTS_REMOVED,
+				[&elementIds](){ return elementIds; },
+				operationContextPtr);
 }
 
 
@@ -270,35 +247,12 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this, selectionParamsPtr, operationContextPtr);
-	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = GetElementIds(0, -1, selectionParamsPtr);
-
-	istd::IChangeable::ChangeSet changeSet(CF_REMOVED);
-	changeSet.SetChangeInfo(CN_ELEMENTS_REMOVED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		SetLastOperationStatus(OS_OK);
-
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this, selectionParamsPtr, operationContextPtr),
+				CF_REMOVED,
+				CN_ELEMENTS_REMOVED,
+				[this, selectionParamsPtr](){ return GetElementIds(0, -1, selectionParamsPtr); },
+				operationContextPtr);
 }
 
 
@@ -312,35 +266,12 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateRestoreObjectsQuery(*this, objectIds, operationContextPtr);
-	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = objectIds;
-
-	istd::IChangeable::ChangeSet changeSet(CF_RESTORED);
-	changeSet.SetChangeInfo(CN_ELEMENTS_RESTORED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		SetLastOperationStatus(OS_OK);
-
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateRestoreObjectsQuery(*this, objectIds, operationContextPtr),
+				CF_RESTORED,
+				CN_ELEMENTS_RESTORED,
+				[&objectIds](){ return objectIds; },
+				operationContextPtr);
 }
 
 
@@ -354,35 +285,12 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this, selectionParamsPtr, operationContextPtr);
-	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = imtbase::ICollectionInfo::Ids();
-
-	istd::IChangeable::ChangeSet changeSet(CF_RESTORED);
-	changeSet.SetChangeInfo(CN_ALL_CHANGED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		SetLastOperationStatus(OS_OK);
-
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this, selectionParamsPtr, operationContextPtr),
+				CF_RESTORED,
+				CN_ALL_CHANGED,
+				[](){ return Ids(); },
+				operationContextPtr);
 }
 
 
@@ -1318,6 +1226,44 @@ void CSqlDatabaseObjectCollectionComp::AddOperationContextToChangeSet(const imtb
 	changeSet.SetChangeInfo(
 				imtbase::IOperationContext::OPERATION_CONTEXT_INFO,
 				QVariant::fromValue<imtbase::IOperationContext::OperationContextInfo>(info));
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::ExecuteElementsChange(
+			QByteArray query,
+			int changeFlag,
+			const QByteArray& changeInfoId,
+			const std::function<Ids()>& elementIdsGetter,
+			const imtbase::IOperationContext* operationContextPtr)
+{
+	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
+	if (query.isEmpty()){
+		SendErrorMessage(0, "Database query could not be created", "Database collection");
+
+		return false;
+	}
+
+	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
+	notifierInfo.elementIds = elementIdsGetter();
+
+	istd::IChangeable::ChangeSet changeSet(changeFlag);
+	changeSet.SetChangeInfo(changeInfoId, QVariant::fromValue(notifierInfo));
+
+	if (operationContextPtr != nullptr){
+		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
+	}
+
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
+		return true;
+	}
+
+	changeNotifier.Abort();
+
+	return false;
 }
 
 

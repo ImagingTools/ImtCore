@@ -44,11 +44,7 @@ QByteArray CMessageStatusDbDelegateComp::CreateUpsertStatusQuery(
 		return QByteArray();
 	}
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid()
-		&& m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		// SQLite uses INSERT OR REPLACE with a generated ID
 		const QString newId = QUuid::createUuid().toString(QUuid::WithoutBraces);
 		return QString(
@@ -70,25 +66,6 @@ QByteArray CMessageStatusDbDelegateComp::CreateUpsertStatusQuery(
 		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.arg(status)
 		.toUtf8();
-}
-
-
-idoc::MetaInfoPtr CMessageStatusDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CMessageStatusDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
 }
 
 

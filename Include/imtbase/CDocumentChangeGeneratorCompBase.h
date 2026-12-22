@@ -59,6 +59,13 @@ protected:
 	bool IsUuid(const QByteArray& data) const;
 
 	/**
+		The name of the element \a objectId of \a collectionPtr, as the collection keeps it, without loading the object.
+		Gives the ID itself when it is no UUID or the element has no name or is not found, so that a deleted object stays
+		traceable in the history.
+	*/
+	QString FindObjectName(const imtbase::ICollectionInfo* collectionPtr, const QByteArray& objectId) const;
+
+	/**
 		Read the text of the parameter \a paramId, or an empty string when it is not available.
 	*/
 	static QString GetTextParamValue(const iprm::IParamsSet* paramsPtr, const QByteArray& paramId);

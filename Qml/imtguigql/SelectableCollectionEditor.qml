@@ -4,7 +4,7 @@ import imtcontrols 1.0
 import imtguigql 1.0
 import imtgui 1.0
 import imtbaseComplexCollectionFilterSdl 1.0
-import imtbaseDocumentIdFilterSdl 1.0
+import imtbaseObjectIdFilterSdl 1.0
 
 ElementView {
 	id: container
@@ -161,15 +161,15 @@ ElementView {
 		updateSourceCollection()
 	}
 
-	DocumentIdFilter {
-		id: documentIdFilter1
-		m_documentIds: container.selectedIds
+	ObjectIdFilter {
+		id: targetIdFilter
+		m_objectIds: container.selectedIds
 		m_conditionType: "In"
 	}
 
-	DocumentIdFilter {
-		id: documentIdFilter2
-		m_documentIds: container.selectedIds
+	ObjectIdFilter {
+		id: sourceIdFilter
+		m_objectIds: container.selectedIds
 		m_conditionType: "NotIn"
 	}
 
@@ -182,9 +182,9 @@ ElementView {
 
 		sourceCollectionView.collectionFilter.clearAllFilters()
 		
-		sourceCollectionView.registerFilter("DocumentIdFilter", documentIdFilter2)
-		sourceCollectionView.filterMenu.setFilterIsEnabled("DocumentIdFilter", true)
-		documentIdFilter1.m_documentIds = selectedIds
+		sourceCollectionView.registerFilter("ObjectIdFilter", sourceIdFilter)
+		sourceCollectionView.filterMenu.setFilterIsEnabled("ObjectIdFilter", true)
+		sourceIdFilter.m_objectIds = selectedIds
 	
 		setSourceAdditionalFilters(sourceCollectionView)
 
@@ -201,11 +201,20 @@ ElementView {
 		targetCollectionView.hasPagination = selectedIds.length > 25
 		targetCollectionView.collectionFilter.clearAllFilters()
 		
-		targetCollectionView.registerFilter("DocumentIdFilter", documentIdFilter1)
-		targetCollectionView.filterMenu.setFilterIsEnabled("DocumentIdFilter", true)
-		documentIdFilter1.m_documentIds = selectedIds
+		targetCollectionView.registerFilter("ObjectIdFilter", targetIdFilter)
+		targetCollectionView.filterMenu.setFilterIsEnabled("ObjectIdFilter", true)
+		targetIdFilter.m_objectIds = selectedIds
 
 		setTargetAdditionalFilters(targetCollectionView.collectionFilter)
+
+		// Without selected elements there is nothing to load: the server refuses an empty list of IDs
+		if (selectedIds.length === 0){
+			if (targetCollectionView.dataController){
+				targetCollectionView.dataController.clearElements()
+			}
+
+			return
+		}
 
 		targetCollectionView.doUpdateGui()
 	}
