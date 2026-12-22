@@ -62,6 +62,11 @@ TestCase {
 			property bool nextUserIsExternal: false
 			property string userObjectId: ""
 			property var administratorOrganizationPermissions: []
+			property var organizationPermissions: []
+			property var memberOrganizationPermissions: []
+			property string memberOrganizationPermissionsUserId: ""
+			property string memberOrganizationPermissionsTenantId: ""
+			property var permissionReads: []
 			property var sent: []
 			// The members as the server keeps them
 			property var members: []
@@ -85,7 +90,18 @@ TestCase {
 					callback({"rows": rows.slice(request.offset, request.offset + request.count), "totalCount": rows.length}, "")
 				})
 			}
-			function fetchOrganizationPermissions(tenantId, userId){}
+			function fetchOrganizationPermissions(tenantId, userId){
+				permissionReads.push([tenantId, userId || ""])
+			}
+			// The answer to a read of the permissions of a member
+			function givePermissions(tenantId, userId, permissions){
+				organizationPermissions = [{"groupId": "Members", "groupName": "Members", "entries": [
+					{"permissionId": "/A", "displayName": "A"}, {"permissionId": "/B", "displayName": "B"}, {"permissionId": "/C", "displayName": "C"}]}]
+				memberOrganizationPermissionsTenantId = tenantId
+				memberOrganizationPermissionsUserId = userId
+				memberOrganizationPermissions = permissions
+				organizationPermissionsReceived()
+			}
 			function setMemberOrganizationPermissionsByUser(tenantId, userId, permissions){
 				sent.push({"tenantId": tenantId, "userId": userId, "permissions": permissions})
 			}
@@ -338,6 +354,103 @@ TestCase {
 		wait(50)
 		compare(ModalDialogManager.count, 0)
 		compare(context.apiClient.sent.length, 0)
+	}
+
+	// The window of the permissions of a member, opened and not loaded yet
+	function openPermissions(userId, userName){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let context = createPage({})
+		context.apiClient.permissionReads = []
+		context.page.showMemberOrgPermissionsPopup({"id": userId, "name": userName, "organizationPermissions": ["/C"]})
+		context.popup = findChild(context.page, "MemberPermissionsPopup")
+		context.table = findChild(context.page, "MemberPermissionsTable")
+		verify(context.popup.opened)
+		return context
+	}
+
+	// Escape asks before the changes are lost, a second one goes back to them; without changes the window closes at once
+	function test_escapeAsksAboutTheChangedPermissions(){
+		let context = openPermissions("plain", "Plain")
+		context.apiClient.givePermissions("tenant", "plain", ["/A"])
+		verify(context.popup.isLoaded)
+		compare(context.popup.changeCount, 0)
+
+		context.table.checkAll()
+		compare(context.popup.changeCount, 2, "Two permissions are given")
+		verify(context.popup._tryEscape())
+		verify(context.popup.isAskingToClose, "The question is asked")
+		verify(context.popup._tryEscape())
+		verify(!context.popup.isAskingToClose, "Escape goes back to the changes")
+		wait(200)
+		verify(context.popup.opened)
+		compare(context.popup.changeCount, 2, "The changes are kept")
+
+		context.popup._tryEscape()
+		findChild(context.page, "MemberPermissionsDiscard").clicked()
+		tryCompare(context.popup, "opened", false, 3000)
+		compare(context.apiClient.sent.length, 0)
+
+		context.page.showMemberOrgPermissionsPopup({"id": "plain", "name": "Plain"})
+		context.apiClient.givePermissions("tenant", "plain", ["/A"])
+		context.table.uncheckAll()
+		compare(context.popup.changeCount, 1, "One permission is taken")
+		context.table.applySelection(["/A"])
+		context.popup.updateCounts()
+		context.popup._tryEscape()
+		tryCompare(context.popup, "opened", false, 3000, "Nothing changed, nothing asked")
+	}
+
+	// The permissions of another member never come into the window, and nothing is applied before its own are read
+	function test_onlyThePermissionsOfTheMemberAreShown(){
+		let context = openPermissions("plain", "Plain")
+		compare(context.apiClient.permissionReads, [["tenant", "plain"]])
+		context.popup.apply()
+		compare(context.apiClient.sent.length, 0, "Not read, nothing to apply")
+		verify(!findChild(context.page, "MemberPermissionsApply").enabled)
+
+		context.apiClient.givePermissions("tenant", "admin", ["/A", "/B"])
+		verify(!context.popup.isLoaded, "The answer about another member is not shown")
+		compare(context.table.getCheckedIds(), [])
+		compare(context.apiClient.permissionReads.length, 2, "The own ones are asked again")
+		context.apiClient.givePermissions("other", "plain", ["/A", "/B"])
+		verify(!context.popup.isLoaded, "Neither the ones of another organization")
+		verify(context.popup.isLoadFailed)
+
+		// The server knows better than the row: no permission is no permission
+		context.apiClient.givePermissions("tenant", "plain", [])
+		verify(context.popup.isLoaded)
+		verify(!context.popup.isLoadFailed)
+		compare(context.table.getCheckedIds(), [])
+
+		// A later answer does not replace the ticks of the user
+		context.table.checkAll()
+		context.apiClient.givePermissions("tenant", "plain", [])
+		compare(context.table.getCheckedIds(), ["/A", "/B", "/C"])
+
+		// The change goes to the organization the window was opened in
+		context.page.model = {"m_id": "next", "m_ownerId": "owner", "m_creatorId": "", "m_currentUserId": "owner"}
+		context.popup.apply()
+		compare(context.apiClient.sent, [{"tenantId": "tenant", "userId": "plain", "permissions": ["/A", "/B", "/C"]}])
+	}
+
+	function test_permissionsThatCannotBeReadAreNotApplied(){
+		let context = openPermissions("plain", "Plain")
+		context.apiClient.requestFailed("Access denied")
+		verify(context.popup.isLoadFailed)
+		verify(findChild(context.page, "MemberPermissionsLoadFailed").visible)
+		context.popup.apply()
+		compare(context.apiClient.sent.length, 0)
+	}
+
+	// One change at a time: the next waits for the answer, its ticks stay
+	function test_aSecondChangeWaitsForTheFirst(){
+		let context = createPage({})
+		verify(context.page.applyMemberPermissions("plain", ["/A"], "Plain"))
+		verify(!context.page.applyMemberPermissions("special", ["/B"], "Special"))
+		compare(context.apiClient.sent.length, 1)
+		context.apiClient.agree()
+		verify(context.page.applyMemberPermissions("special", ["/B"], "Special"))
+		compare(context.apiClient.sent.length, 2)
 	}
 
 	// The saved change is told by name; the name is kept only until the answer

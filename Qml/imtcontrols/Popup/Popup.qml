@@ -119,6 +119,11 @@ FocusScope {
     /*! Bit-mask of close-policy flags. */
     property int closePolicy: Enums.popupDefaultClosePolicy
 
+    /*! While set, Escape and a press outside emit \l closeAttempted() instead
+        of closing, so the popup can ask about unsaved changes first.
+        \l close() still closes. */
+    property bool asksBeforeClose: false
+
     /*! Visual transform origin used by enter/exit transitions. */
     property int transformOrigin: Item.Center
 
@@ -144,6 +149,7 @@ FocusScope {
     signal aboutToShow()
     signal aboutToHide()
     signal closed()
+    signal closeAttempted()
 
     // -------------------------------------------------------------------- //
     //                              Public methods                           //
@@ -204,15 +210,21 @@ FocusScope {
 
     function _onOverlayPressOutside(mouse, source) {
         if (InputCoordinator.shouldClosePress(popup, mouse, source))
-            popup.close();
+            popup._closeByUser();
     }
     function _onOverlayReleaseOutside(mouse, source) {
         if (InputCoordinator.shouldCloseRelease(popup, mouse, source))
+            popup._closeByUser();
+    }
+    function _closeByUser() {
+        if (popup.asksBeforeClose)
+            popup.closeAttempted();
+        else
             popup.close();
     }
     function _tryEscape() {
         if (closePolicy & Enums.popupCloseOnEscape) {
-            close();
+            popup._closeByUser();
             return true;
         }
         return false;

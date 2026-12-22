@@ -38,6 +38,9 @@ QtObject {
     property var organizationPermissions: []
     // Assigned permissions for the last requested member (populated when userId passed to requestOrganizationPermissions)
     property var memberOrganizationPermissions: []
+    // The member and the organization the permissions above are of; the member is empty when none was requested
+    property string memberOrganizationPermissionsUserId: ""
+    property string memberOrganizationPermissionsTenantId: ""
     // The permissions of the level Administrator, given by the server with the tree
     property var administratorOrganizationPermissions: []
     signal organizationPermissionsReceived()
@@ -88,6 +91,8 @@ QtObject {
         tenantPermissionsTenantId = ""
         organizationPermissions = []
         memberOrganizationPermissions = []
+        memberOrganizationPermissionsUserId = ""
+        memberOrganizationPermissionsTenantId = ""
         administratorOrganizationPermissions = []
         lastError = ""
     }

@@ -86,6 +86,34 @@ TestCase {
 		compare(commands, ["FindMembership", "RemoveMembership", "FindMembership", "RemoveMembership"])
 	}
 
+	// A late answer about one member does not pass for the permissions of the member asked after it
+	function test_aLatePermissionAnswerIsDropped(){
+		let client = createTemporaryObject(clientComp, testCase)
+		let receivedSpy = createTemporaryObject(spyComp, testCase, {"target": client, "signalName": "organizationPermissionsReceived"})
+		GqlTestTransport.queueDelay("GetOrganizationPermissions", 300)
+		GqlTestTransport.queueResponse("GetOrganizationPermissions", JSON.stringify({"data": {"GetOrganizationPermissions": {"groups": [], "memberPermissions": ["/All"]}}}))
+		GqlTestTransport.queueResponse("GetOrganizationPermissions", JSON.stringify({"data": {"GetOrganizationPermissions": {"groups": [], "memberPermissions": ["/One"]}}}))
+
+		client.fetchOrganizationPermissions("tenant", "admin")
+		client.fetchOrganizationPermissions("tenant", "plain")
+		tryCompare(receivedSpy, "count", 1, 5000)
+		wait(400)
+		compare(receivedSpy.count, 1, "The late answer is dropped")
+		compare(client.memberOrganizationPermissionsUserId, "plain")
+		compare(client.memberOrganizationPermissionsTenantId, "tenant")
+		compare(client.memberOrganizationPermissions, ["/One"])
+	}
+
+	// The permissions go to the membership of their member only
+	function test_permissionsAreNotSavedToAnotherMembership(){
+		let client = createTemporaryObject(clientComp, testCase)
+		let failedSpy = createTemporaryObject(spyComp, testCase, {"target": client, "signalName": "requestFailed"})
+		GqlTestTransport.queueResponse("FindMembership", membershipResponse("membership-1", "user-1"))
+		client.setMemberOrganizationPermissionsByUser("tenant", "user-2", ["/All"])
+		tryCompare(failedSpy, "count", 1, 5000)
+		compare(GqlTestTransport.requestedCommands().indexOf("UpdateMembershipPermissions"), -1)
+	}
+
 	// A failed removal does not stop the members queued after it.
 	function test_failedRemovalContinuesWithTheNextMember(){
 		let client = createTemporaryObject(clientComp, testCase)

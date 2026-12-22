@@ -142,14 +142,21 @@ SimpleCollectionPage {
 	property string __pendingPermissionsUserName: ""
 	property var __pendingPermissions: []
 
-	function applyMemberPermissions(userId, permissions, userName) {
-		var tid = membersPage.model ? membersPage.model.m_id : ""
+	// tenantId: the organization the permissions were chosen in, the shown one when it is left out. True when the change was sent
+	function applyMemberPermissions(userId, permissions, userName, tenantId) {
+		var tid = tenantId || (membersPage.model ? membersPage.model.m_id : "")
 		if (!userId || !tid || !membersPage.apiClient)
-			return
+			return false
+		// The client keeps one change on its way: a second one would give its permissions to the first member
+		if (membersPage.__pendingPermissionsUserId !== "") {
+			PopupManager.addWarningMessage(qsTr("The permissions of another member are being saved. Try again in a moment."), true)
+			return false
+		}
 		membersPage.__pendingPermissionsUserId = userId
 		membersPage.__pendingPermissionsUserName = userName || ""
 		membersPage.__pendingPermissions = permissions
 		membersPage.apiClient.setMemberOrganizationPermissionsByUser(tid, userId, permissions)
+		return true
 	}
 
 	// A level changes the permissions of the member at once: what it gives or takes is said before
@@ -182,11 +189,17 @@ SimpleCollectionPage {
 	}
 
 	function showMemberOrgPermissionsPopup(memberData) {
+		var tid = membersPage.model ? membersPage.model.m_id : ""
+		// The ticks of the member shown before must not stay under the new name
+		orgPermsPopup.isLoaded = false
+		orgPermsPopup.isLoadFailed = false
+		orgPermsPopup.isAskedAgain = false
+		orgPermsTable.rebuildFromFlatArray([])
 		orgPermsPopup.currentMember = memberData
-		orgPermsPopup.__checkedCount = 0
+		orgPermsPopup.tenantId = tid || ""
+		orgPermsPopup.updateCounts()
 		permsLoading.start()
 		orgPermsPopup.open()
-		var tid = membersPage.model ? membersPage.model.m_id : ""
 		var uid = memberData ? (memberData.id || "") : ""
 		if (membersPage.apiClient && tid) {
 			membersPage.apiClient.fetchOrganizationPermissions(tid, uid)
@@ -195,6 +208,7 @@ SimpleCollectionPage {
 
 	Popup {
 		id: orgPermsPopup
+		objectName: "MemberPermissionsPopup"
 		parent: ModalDialogManager.activeView
 		modal: true
 		dim: true
@@ -204,11 +218,73 @@ SimpleCollectionPage {
 		x: parent ? Math.round((parent.width - width) / 2) : 0
 		y: parent ? Math.round((parent.height - height) / 2) : 0
 		padding: 0
-		// A press beside the popup would drop the ticked permissions unseen: it closes by Cancel or Escape only
+		// A press beside the popup would drop the ticked permissions unseen: it closes by Cancel or Escape only,
+		// and with changes it asks first
 		closePolicy: Enums.popupCloseOnEscape
+		asksBeforeClose: orgPermsPopup.changeCount > 0
 
 		property var currentMember: null
+		// The organization the popup was opened in
+		property string tenantId: ""
+		// The tree shows the permissions of currentMember: before that nothing can be applied
+		property bool isLoaded: false
+		property bool isLoadFailed: false
+		property bool isAskedAgain: false
+		// The footer asks whether the changes are dropped. A dialog would open under the popup
+		property bool isAskingToClose: false
+		// The permissions of the member as loaded
+		property var __loadedIds: []
 		property int __checkedCount: 0
+		// The permissions given and taken since
+		property int changeCount: 0
+
+		// Escape again goes back to the changes
+		onCloseAttempted: {
+			orgPermsPopup.isAskingToClose = !orgPermsPopup.isAskingToClose
+		}
+
+		function showLoaded(permissions) {
+			orgPermsTable.applySelection(permissions)
+			orgPermsPopup.__loadedIds = orgPermsTable.getCheckedIds()
+			orgPermsPopup.isLoaded = true
+			orgPermsPopup.isLoadFailed = false
+			orgPermsPopup.updateCounts()
+		}
+
+		function updateCounts() {
+			var checkedIds = orgPermsTable.getCheckedIds()
+			orgPermsPopup.__checkedCount = checkedIds.length
+			orgPermsPopup.isAskingToClose = false
+			if (!orgPermsPopup.isLoaded) {
+				orgPermsPopup.changeCount = 0
+				return
+			}
+			var loaded = {}
+			for (var i = 0; i < orgPermsPopup.__loadedIds.length; i++)
+				loaded[orgPermsPopup.__loadedIds[i]] = true
+			var keptCount = 0
+			for (var k = 0; k < checkedIds.length; k++) {
+				if (loaded[checkedIds[k]] === true)
+					keptCount++
+			}
+			orgPermsPopup.changeCount = (checkedIds.length - keptCount) + (orgPermsPopup.__loadedIds.length - keptCount)
+		}
+
+		function requestClose() {
+			if (orgPermsPopup.changeCount > 0)
+				orgPermsPopup.isAskingToClose = true
+			else
+				orgPermsPopup.close()
+		}
+
+		function apply() {
+			if (!orgPermsPopup.isLoaded || !orgPermsPopup.currentMember)
+				return
+			// While the change of another member is being saved the ticks stay
+			if (membersPage.applyMemberPermissions(orgPermsPopup.currentMember.id, orgPermsTable.getCheckedIds(),
+					orgPermsPopup.currentMember.name || "", orgPermsPopup.tenantId))
+				orgPermsPopup.close()
+		}
 
 		background: Rectangle {
 			color: Style.baseColor
@@ -293,6 +369,7 @@ SimpleCollectionPage {
 			// so when Loading stops the tree is already fully rendered.
 			PermissionsTableView {
 				id: orgPermsTable
+				objectName: "MemberPermissionsTable"
 				anchors.top: permsHeader.bottom
 				anchors.left: parent.left
 				anchors.right: parent.right
@@ -305,8 +382,20 @@ SimpleCollectionPage {
 				treeBottomMargin: Style.marginXS
 
 				onSelectionChanged: {
-					orgPermsPopup.__checkedCount = getCheckedIds().length
+					orgPermsPopup.updateCounts()
 				}
+			}
+
+			BaseText {
+				objectName: "MemberPermissionsLoadFailed"
+				anchors.centerIn: orgPermsTable
+				width: orgPermsTable.width - 2 * Style.marginXL
+				visible: orgPermsPopup.isLoadFailed
+				horizontalAlignment: Text.AlignHCenter
+				wrapMode: Text.WordWrap
+				text: qsTr("The permissions of the member could not be loaded. Close the window and open it again.")
+				font.pixelSize: Style.fontSizeM
+				color: Style.errorTextColor
 			}
 
 			// ─── Loading overlay ─────────────────────────────────────
@@ -343,11 +432,56 @@ SimpleCollectionPage {
 					anchors.left: parent.left
 					anchors.leftMargin: Style.marginM
 					anchors.verticalCenter: parent.verticalCenter
-					text: orgPermsPopup.__checkedCount > 0
+					visible: orgPermsPopup.isLoaded && !orgPermsPopup.isAskingToClose
+					text: (orgPermsPopup.__checkedCount > 0
 						? qsTr("%1 permission(s) selected").arg(orgPermsPopup.__checkedCount)
-						: qsTr("No permissions selected")
+						: qsTr("No permissions selected"))
+						+ (orgPermsPopup.changeCount > 0 ? " · " + qsTr("changes: %1").arg(orgPermsPopup.changeCount) : "")
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
+				}
+
+				BaseText {
+					objectName: "MemberPermissionsQuestion"
+					anchors.left: parent.left
+					anchors.leftMargin: Style.marginM
+					anchors.right: questionButtons.left
+					anchors.rightMargin: Style.marginM
+					anchors.verticalCenter: parent.verticalCenter
+					visible: orgPermsPopup.isAskingToClose
+					wrapMode: Text.WordWrap
+					text: qsTr("The changes are not saved. Close the window and lose them?")
+					font.pixelSize: Style.fontSizeM
+					color: Style.textColor
+				}
+
+				Row {
+					id: questionButtons
+
+					anchors.right: parent.right
+					anchors.rightMargin: Style.marginM
+					anchors.verticalCenter: parent.verticalCenter
+					spacing: Style.marginL
+					visible: orgPermsPopup.isAskingToClose
+
+					Button {
+						objectName: "MemberPermissionsKeep"
+						anchors.verticalCenter: parent.verticalCenter
+						text: qsTr("Keep editing")
+						onClicked: {
+							orgPermsPopup.isAskingToClose = false
+						}
+					}
+
+					Button {
+						objectName: "MemberPermissionsDiscard"
+						anchors.verticalCenter: parent.verticalCenter
+						text: qsTr("Discard changes")
+						variant: "danger"
+						onClicked: {
+							orgPermsPopup.close()
+						}
+					}
 				}
 
 				Row {
@@ -355,12 +489,15 @@ SimpleCollectionPage {
 					anchors.rightMargin: Style.marginM
 					anchors.verticalCenter: parent.verticalCenter
 					spacing: Style.marginL
+					visible: !orgPermsPopup.isAskingToClose
 
 					Button {
 						id: cancelBtn
 						anchors.verticalCenter: parent.verticalCenter
 						text: qsTr("Cancel")
-						onClicked: orgPermsPopup.close()
+						onClicked: {
+							orgPermsPopup.requestClose()
+						}
 					}
 
 					Button {
@@ -368,12 +505,10 @@ SimpleCollectionPage {
 						anchors.verticalCenter: parent.verticalCenter
 						text: qsTr("Apply")
 						variant: "primary"
+						objectName: "MemberPermissionsApply"
+						enabled: orgPermsPopup.isLoaded
 						onClicked: {
-							var selected = orgPermsTable.getCheckedIds ? orgPermsTable.getCheckedIds() : []
-							var uid = orgPermsPopup.currentMember ? orgPermsPopup.currentMember.id : ""
-							var uname = orgPermsPopup.currentMember ? (orgPermsPopup.currentMember.name || "") : ""
-							membersPage.applyMemberPermissions(uid, selected, uname)
-							orgPermsPopup.close()
+							orgPermsPopup.apply()
 						}
 					}
 				}
@@ -384,17 +519,24 @@ SimpleCollectionPage {
 	Connections {
 		target: membersPage.apiClient
 		function onOrganizationPermissionsReceived() {
-			if (orgPermsPopup.opened && orgPermsPopup.currentMember && orgPermsTable) {
-				var tree = membersPage.apiClient ? membersPage.apiClient.organizationPermissions : []
-				orgPermsTable.rebuildFromFlatArray(tree)
-				// Prefer server-fresh member permissions from response; fall back to locally cached
-				var serverPerms = membersPage.apiClient ? membersPage.apiClient.memberOrganizationPermissions : []
-				var cur = (serverPerms && serverPerms.length > 0)
-					? serverPerms
-					: (orgPermsPopup.currentMember.organizationPermissions || [])
-				orgPermsTable.applySelection(cur)
-				orgPermsPopup.__checkedCount = orgPermsTable.getCheckedIds().length
-				permsLoading.stop()
+			// Once shown, the tree keeps the ticks of the user: a later answer asked by another page does not replace them
+			if (orgPermsPopup.opened && orgPermsPopup.currentMember && !orgPermsPopup.isLoaded) {
+				var client = membersPage.apiClient
+				if (client.memberOrganizationPermissionsUserId === orgPermsPopup.currentMember.id
+						&& client.memberOrganizationPermissionsTenantId === orgPermsPopup.tenantId) {
+					orgPermsTable.rebuildFromFlatArray(client.organizationPermissions)
+					orgPermsPopup.showLoaded(membersPage.__toList(client.memberOrganizationPermissions))
+					permsLoading.stop()
+				}
+				else if (!orgPermsPopup.isAskedAgain) {
+					// The answer is of another request, sent after the one of the popup and in its place: asked again, once
+					orgPermsPopup.isAskedAgain = true
+					client.fetchOrganizationPermissions(orgPermsPopup.tenantId, orgPermsPopup.currentMember.id)
+				}
+				else {
+					orgPermsPopup.isLoadFailed = true
+					permsLoading.stop()
+				}
 			}
 			// The level Administrator comes with the tree
 			membersPage.__redrawRows()
@@ -413,6 +555,7 @@ SimpleCollectionPage {
 
 		function onRequestFailed(message) {
 			permsLoading.stop()
+			orgPermsPopup.isLoadFailed = orgPermsPopup.opened && !orgPermsPopup.isLoaded
 			membersPage.__pendingPermissionsUserId = ""
 			membersPage.__pendingPermissionsUserName = ""
 			membersPage.__pendingPermissions = []
