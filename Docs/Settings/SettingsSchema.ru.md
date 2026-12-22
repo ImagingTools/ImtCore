@@ -1,0 +1,452 @@
+# Настройки по схеме (imtsettings): инструкция для разработчиков
+
+Статус: **прототип**. Ветка `feature/settings-schema-prototype` в ImtCore, Puma и Агентино.
+Пример подключения — Puma: группа Sessions и пароль БД.
+
+Документ для разработчиков приложений на ImtCore (серверов и их конфигураторов), которые хотят описать
+часть настроек схемой, а не ParamSet в ACC, и для разработчиков Агентино.
+
+## Содержание
+
+1. [Зачем это нужно](#1-зачем-это-нужно)
+2. [Как это работает](#2-как-это-работает)
+3. [Подключение по шагам](#3-подключение-по-шагам)
+4. [Формат схемы](#4-формат-схемы)
+5. [Файл значений](#5-файл-значений)
+6. [Компоненты и ACC](#6-компоненты-и-acc)
+7. [CMake](#7-cmake)
+8. [Пароли и хранилище секретов](#8-пароли-и-хранилище-секретов)
+9. [Переход со старого XML и откат](#9-переход-со-старого-xml-и-откат)
+10. [Агентино](#10-агентино)
+11. [Изменение схемы в новой версии](#11-изменение-схемы-в-новой-версии)
+12. [Проверка](#12-проверка)
+13. [Сообщения и их причины](#13-сообщения-и-их-причины)
+14. [Ограничения прототипа](#14-ограничения-прототипа)
+
+---
+
+## 1. Зачем это нужно
+
+Обычные настройки приложения — это ParamSet в ACC, который `FileAutoPersistence` сериализует в XML. Прочитать
+или изменить такие настройки может только код самого приложения или его конфигуратор. Поэтому Агентино, чтобы
+показать и сохранить настройки сервиса, запускает конфигуратор (`--settings-export` / `--settings-import`).
+
+Настройки по схеме описываются файлом `schema.json`. Он лежит в архиве `<бинарник>.settingsResources.zip` рядом с
+бинарником, вместе с модулем `SettingsModel.js` из ImtCore. Этот модуль читает и пишет файл значений (JSON),
+проверяет значения и строит GUI-представление. Его выполняют все участники:
+
+- само приложение (компонент `ScriptedSettings`, движок QJSEngine);
+- его конфигуратор (тот же компонент, так как конфигуратор включает ACC настроек приложения);
+- агент Агентино — без запуска конфигуратора.
+
+Все трое работают одним кодом той версии приложения, которая установлена, поэтому формат файла не расходится.
+
+## 2. Как это работает
+
+```
+ <бинарник>.settingsResources.zip
+   settings/schema.json        — описание параметров (пишет разработчик)
+   settings/SettingsModel.js   — чтение, запись, проверка (из ImtCore)
+          │
+          ├── приложение и конфигуратор: ScriptedSettings ──► адаптеры в ACC (ScriptedNumericParam)
+          │                                                     └─► код приложения (imeas::INumericValue)
+          └── агент Агентино: CServiceControllerComp (GetServiceConfigurator / Save)
+
+ <папка данных>/<file из схемы>          — значения, JSON (мастер)
+ <папка данных>/<legacyFile из схемы>    — старый XML: источник при первом запуске, копия для отката
+ хранилище секретов из схемы             — пароли
+```
+
+- **Чтение.** При первом обращении к настройкам `ScriptedSettings` читает JSON. Если JSON нет, значения берутся
+  один раз из старого XML (`legacyPath` параметров) или из умолчаний схемы, и JSON сразу записывается.
+- **Запись.** Каждое изменение значения сразу записывается в JSON целиком, через временный файл. Отдельного
+  сохранения по таймеру или при завершении нет: значения в памяти всегда совпадают с файлом.
+- **Чужие изменения.** Если файл меняет другой процесс (агент, администратор), приложение перечитывает его само.
+  Адаптеры и код получают обычные уведомления ACF (`istd::IChangeable`).
+
+## 3. Подключение по шагам
+
+1. Написать схему: `Partitura/<Пакет>.arp/<Приложение>Settings.schema.json` (раздел 4).
+2. В ACC настроек добавить элемент `ImtSettingsPck/ScriptedSettings` и экспортировать его (раздел 6).
+3. Параметры, которые нужны коду через ACC, заменить адаптерами `ImtSettingsPck/ScriptedNumericParam` с `Path`
+   из схемы. Пределы и значения по умолчанию в ACC больше не нужны — они в схеме.
+4. В CMake сервера добавить `SETTINGS_SCHEMA` в `imt_add_settings_resources(...)` и `ImtCore::imtsettings` во
+   все цели, ACC которых включает ACC настроек: сервер, его тестовые варианты, конфигуратор, плагины (раздел 7).
+5. Для переноса старых значений указать `legacyFile` и `legacyPath` (раздел 9).
+6. Для паролей указать `secretStore` и параметры типа `password` (раздел 8).
+7. Проверить по разделу 12.
+
+## 4. Формат схемы
+
+### 4.1. Верхний уровень
+
+```json
+{
+	"schemaVersion": 1,
+	"file": "Puma/Puma Server/PumaServerSettings.json",
+	"legacyFile": "Puma/Puma Server/PumaServerSettings.xml",
+	"secretStore": {
+		"storeFile": "Secrets/secrets.json",
+		"masterKeyFile": "Keys/master.key"
+	},
+	"parameters": [ ... ]
+}
+```
+
+| Поле | Обязательно | Значение |
+|---|---|---|
+| `schemaVersion` | да | Версия формата схемы, сейчас только `1`. Другую версию `SettingsModel.js` отклоняет |
+| `file` | да | Файл значений |
+| `legacyFile` | для переноса и для Агентино | Старый XML (сериализация `FileAutoPersistence`). Значения из него берутся один раз, когда JSON ещё нет. Агенту путь нужен ещё и для поиска папки данных сервиса (раздел 10) |
+| `secretStore` | если есть `password` | Файлы хранилища секретов, которым пользуется приложение |
+| `parameters` | да | Дерево параметров |
+
+Все пути относительны папки данных приложения: атрибут `DataLocation` компонента `ScriptedSettings`, обычно
+`CompanyDataLocation` (`C:\Users\Public\ImagingTools` на Windows). Пути должны совпадать с теми, которыми
+пользуется само приложение: `legacyFile` — с `DefaultPath` его `FileAutoPersistence`, `secretStore` — с путями его
+хранилища секретов.
+
+### 4.2. Узлы
+
+Каждый узел: `id` (обязательно), `name` и `description` — их пользователь видит в GUI Агентино, `type` и поля
+типа.
+
+| `type` | Поля | Хранится | В GUI |
+|---|---|---|---|
+| `group` | `parameters` — вложенные узлы | — | группа (ParamsSet) |
+| `integer` | `default`, `min`, `max` | JSON | ConstrainedIntegerParam, если заданы `min` и `max`, иначе IntegerParam |
+| `boolean` | `default` | JSON | EnableableParam |
+| `text` | `default` | JSON | TextParam |
+| `password` | `secret` — имя секрета в хранилище | хранилище секретов, в JSON никогда | PasswordParam |
+
+У любого узла со значением может быть `legacyPath` — путь параметра в старом XML (раздел 9).
+
+**Путь параметра** складывается из `id` по дереву через `/`: `Sessions/SessionLifetime`. По нему к параметру
+обращаются адаптеры (`Path`) и код (`IScriptedSettings`). `id` должны быть уникальны в пределах группы.
+
+**Умолчания.** Если у `integer` нет `default`, умолчание — `min`, а без `min` — `0`. У `boolean` — `false`, у
+`text` — пустая строка.
+
+Для параметров, которые показываются в конфигураторе через адаптер `ScriptedNumericParam`, задавайте у `integer`
+и `min`, и `max`: контроллер представления ConstrainedIntegerParam без пределов параметр не покажет.
+
+### 4.3. Пример (Puma)
+
+```json
+{
+	"id": "Sessions",
+	"name": "Sessions",
+	"type": "group",
+	"parameters": [
+		{
+			"id": "SessionLifetime",
+			"name": "Session lifetime (s)",
+			"description": "Seconds a session lives after its last refresh; then the user signs in again",
+			"type": "integer",
+			"default": 86400,
+			"min": 1,
+			"max": 31536000,
+			"legacyPath": "Sessions/SessionLifetime"
+		}
+	]
+}
+```
+
+Полная схема: `Puma/Partitura/PumaVoce.arp/PumaSettings.schema.json`.
+
+## 5. Файл значений
+
+```json
+{
+	"formatVersion": 1,
+	"values": {
+		"Sessions": {
+			"AccessTokenLifetime": 3600,
+			"SessionLifetime": 86400
+		}
+	}
+}
+```
+
+- В файл попадают все параметры схемы, кроме паролей, — и изменённые, и со значением по умолчанию.
+- Ключи, которых нет в схеме, при чтении пропускаются и при следующей записи исчезают.
+- Файл можно править вручную. Работающее приложение перечитает его само.
+
+**Правила чтения** (`load` в `SettingsModel.js`):
+
+| Ситуация | Результат |
+|---|---|
+| Файла нет | Значения из `legacyFile` по `legacyPath`, иначе умолчания; файл сразу записывается |
+| Параметра нет в файле | Умолчание схемы |
+| Значение не того типа или вне пределов | Умолчание схемы и предупреждение в лог |
+| Файл — не JSON или не объект | Ошибка: настройки не меняются |
+| `formatVersion` больше поддерживаемого | Ошибка: файл не читается наугад |
+
+## 6. Компоненты и ACC
+
+Пакет `ImtSettingsPck` (ImtCore, `Impl/ImtSettingsPck`), библиотека `imtsettings` (`Include/imtsettings`).
+
+### 6.1. ScriptedSettings
+
+Настройки по схеме приложения, интерфейсы `imtsettings::IScriptedSettings` и `istd::IChangeable`.
+
+| Атрибут | Значение |
+|---|---|
+| `DataLocation` | Папка, от которой отсчитываются пути схемы (`ifile::IFileNameParam`), обычно `CompanyDataLocation` |
+| `ArchivePath` | Необязательно. Архив абсолютно или относительно папки exe. По умолчанию — свой `<exe>.settingsResources.zip`, иначе первый архив со схемой в папке exe: так конфигуратор находит архив своего сервера |
+| `AutoReload` | Перечитывать файл, если его изменил другой процесс (по умолчанию `true`) |
+| `Log` | Лог для сообщений раздела 13 |
+
+Загрузка отложена до первого обращения: компоненты создаются раньше QCoreApplication, а QJSEngine без него не
+работает. Поэтому JSON создаётся, когда приложение впервые читает параметр схемы, а не в момент запуска.
+
+Пример из `PumaSettings.acc`:
+
+```xml
+<Element Id="ScriptedSettings" PackageId="ImtSettingsPck" ComponentId="ScriptedSettings">
+    <Data IsEnabled="true" Flags="0">
+        <AttributeInfoMap>
+            <AttributeInfo Id="AutoReload" Type="Boolean" ExportId="">
+                <Data IsEnabled="true" Value="true"/>
+            </AttributeInfo>
+            <AttributeInfo Id="DataLocation" Type="Reference" ExportId="">
+                <Data IsEnabled="true" Value="CompanyDataLocation"/>
+            </AttributeInfo>
+            <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                <Data IsEnabled="false"/>
+            </AttributeInfo>
+        </AttributeInfoMap>
+    </Data>
+</Element>
+...
+<Component ExportedId="ScriptedSettings" ComponentId="ScriptedSettings"/>
+```
+
+### 6.2. ScriptedNumericParam
+
+Числовой параметр схемы как `imeas::INumericValue` (одно значение) с пределами из схемы: для кода приложения и для
+контроллеров представления конфигуратора (ConstrainedIntegerParam).
+
+| Атрибут | Значение |
+|---|---|
+| `Settings` | Ссылка на `ScriptedSettings` |
+| `Path` | Путь параметра в схеме, например `Sessions/SessionLifetime` |
+| `DefaultValue` | Значение, если настройки недоступны (например, нет архива) |
+
+- `SetValues` записывает значение через `ScriptedSettings`: с проверкой и сразу в JSON. Значение вне пределов
+  отклоняется.
+- Изменения настроек (в том числе из файла) передаются наблюдателям адаптера.
+- В XML старой сериализации адаптер пишет копию значения в тег `Text`, при чтении этот тег игнорирует (раздел 9).
+
+Пример из `PumaSessionSettings.acc` (было `ImtCorePck/TextStoredNumericParam` с `Values` и `Constraints`):
+
+```xml
+<Element Id="SessionLifetime" PackageId="ImtSettingsPck" ComponentId="ScriptedNumericParam">
+    <Data IsEnabled="true" Flags="0">
+        <AttributeInfoMap>
+            <AttributeInfo Id="DefaultValue" Type="Real" ExportId="">
+                <Data IsEnabled="true" Value="86400"/>
+            </AttributeInfo>
+            <AttributeInfo Id="Path" Type="Id" ExportId="">
+                <Data IsEnabled="true" Value="Sessions/SessionLifetime"/>
+            </AttributeInfo>
+            <AttributeInfo Id="Settings" Type="Reference" ExportId="ScriptedSettings">
+                <Data IsEnabled="false"/>
+            </AttributeInfo>
+        </AttributeInfoMap>
+    </Data>
+</Element>
+```
+
+Композит, в котором лежат адаптеры (у Puma — `Sessions`, `ComposedParamsSet`), остаётся в ACC. Его имена и
+описания параметров показывает GUI самого конфигуратора, а Агентино берёт имена из схемы. Держите их одинаковыми.
+
+### 6.3. Параметры без адаптера
+
+Сейчас адаптер есть только для чисел. Параметры `boolean` и `text` можно описать в схеме: Агентино покажет и
+сохранит их без конфигуратора. Код приложения читает их напрямую:
+
+```cpp
+// Backup/Enabled — условный параметр типа boolean в схеме
+I_REF(imtsettings::IScriptedSettings, m_settingsCompPtr);
+...
+const bool isEnabled = m_settingsCompPtr->GetValue("Backup/Enabled").toBool();
+
+QString errorMessage;
+if (!m_settingsCompPtr->SetValue("Backup/Enabled", true, &errorMessage)){
+	// значение отклонено схемой или не записано; в настройках осталось старое
+}
+
+const QJsonObject info = m_settingsCompPtr->GetParameterInfo("Sessions/SessionLifetime");	// name, min, max, default...
+```
+
+Если параметр должен быть виден и в GUI самого конфигуратора, нужен адаптер с контроллером представления.
+
+## 7. CMake
+
+В CMake сервера:
+
+```cmake
+include(${IMTCOREDIR}/Config/CMake/SettingsResources.cmake)
+imt_add_settings_resources(
+	TARGET ${PROJECT_NAME}
+	SETTINGS_ACC "${PROJECT_SOURCE_DIR}/../../../Partitura/PumaVoce.arp/PumaSettings.acc"
+	SETTINGS_ELEMENT FileAutoPersistence
+	APPLICATION_ACC "${PROJECT_SOURCE_DIR}/../${PROJECT_NAME}.acc"
+	APPLICATION_ELEMENT Application
+	CONNECTIONS_ELEMENT ConnectionCollection
+	VIEW_QML "${PROJECT_SOURCE_DIR}/../../PumaServerConfigurator/Qml/PumaServerConfigurator.qml"
+	SETTINGS_SCHEMA "${PROJECT_SOURCE_DIR}/../../../Partitura/PumaVoce.arp/PumaSettings.schema.json"
+	OUTPUT_DIR "${AUX_INCLUDE_DIR}/${PROJECT_NAME}/SettingsResources"
+)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
+```
+
+- `SETTINGS_SCHEMA` кладёт в архив `settings/schema.json` (копию схемы) и `settings/SettingsModel.js` из
+  ImtCore. При изменении схемы или модуля архив пересобирается.
+- `ImtCore::imtsettings` нужен **каждой** цели, ACC которой включает ACC настроек: иначе код, сгенерированный
+  ARXC для `ImtSettingsPck`, не слинкуется. У Puma это PumaServerPg, PumaServerSl, их тестовые варианты,
+  PumaServerConfigurator и PumaSettingsPlugin.
+- Архив поставляется вместе с бинарником. Без него настройки схемы недоступны (раздел 13).
+
+## 8. Пароли и хранилище секретов
+
+```json
+"secretStore": {"storeFile": "Secrets/secrets.json", "masterKeyFile": "Keys/master.key"},
+...
+{"id": "DatabasePassword", "name": "Database password", "type": "password", "secret": "database/password"}
+```
+
+- Пароль никогда не попадает в JSON и не возвращается в GUI: представление всегда содержит пустой текст.
+- Пустой пароль при сохранении означает «не менять».
+- Непустой пароль Агентино записывает в хранилище секретов приложения под именем `secret`.
+- Само приложение читает пароль как раньше — через свой `ImtCryptPck/SecretParam` с тем же `SecretName`. Имя
+  секрета в схеме и в ACC должно совпадать.
+- Мастер-ключ защищён DPAPI в области пользователя (Windows). Агент может записать пароль, только если работает
+  под той же учётной записью, что и сервис. Иначе он сообщит об ошибке и ничего не изменит.
+
+## 9. Переход со старого XML и откат
+
+**Перенос.** Когда JSON ещё нет, значения берутся из `legacyFile`. `legacyPath` — это путь из `Id` элементов
+`<Parameter Id="...">` в XML:
+
+```xml
+<Parameter Id="Sessions">
+    <Parameters>
+        <Parameter Id="SessionLifetime" Text="86400"/>
+```
+
+соответствует `"legacyPath": "Sessions/SessionLifetime"`. Значение берётся из атрибута `Text` (или `Value`) для
+`integer` и `text` и из `IsEnabled` для `boolean`. Недопустимое значение заменяется умолчанием с предупреждением.
+Пароли не переносятся: они и раньше были в хранилище секретов.
+
+**Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптер `ScriptedNumericParam` пишет
+туда копию текущего значения в тег `Text` — в том же формате, что прежний `TextStoredNumericParam`. Поэтому старая
+версия приложения, запущенная на тех же файлах, видит актуальные значения.
+
+Копия обновляется, когда XML сохраняют приложение или конфигуратор. Если значения меняет только агент при
+остановленном сервисе, копия отстаёт до следующего запуска сервиса.
+
+## 10. Агентино
+
+Агент (`CServiceControllerComp`) работает со схемой, если в архиве сервиса есть `settings/schema.json`.
+
+**Требования к сервису:**
+
+- **`SettingsPath` сервиса** в Агентино указывает на старый XML, и путь заканчивается на `legacyFile` схемы.
+  По нему агент находит папку данных: например, `C:/Users/Public/ImagingTools/Puma/Puma Server/PumaServerSettings.xml`
+  минус `Puma/Puma Server/PumaServerSettings.xml`.
+- **`VIEW_QML` в архиве.** Если в архиве есть схема и `settingsViewMain.qml`, конфигуратор не обязателен. Без
+  конфигуратора агент показывает и сохраняет только параметры схемы.
+- **Учётная запись.** Для паролей агент должен работать под той же учётной записью, что и сервис (раздел 8).
+
+**Чтение (GetServiceConfigurator):**
+
+1. экспорт через конфигуратор, если он есть;
+2. значения схемы из JSON (или из XML, если JSON нет; агент при чтении JSON не создаёт);
+3. объединение: группы схемы сливаются с группами конфигуратора, параметр с тем же `id` заменяется параметром
+   схемы.
+
+**Сохранение (Save, UpdateServiceConfiguratorSettings):**
+
+1. параметры схемы берутся из присланного представления и проверяются;
+2. если хоть одно значение отклонено, ничего не сохраняется;
+3. остальное представление импортируется через конфигуратор;
+4. затем пишутся секреты и JSON.
+
+Работающий сервис подхватывает новый JSON сам. Запись JSON повторяется до 1 с: сервис может читать файл в момент
+замены, потому что конфигуратор только что изменил его папку.
+
+В ACC агента для этого есть `ServiceSecretStore` и атрибут `ServiceSecretStoreFactory` у `ServiceController`
+(`Partitura/AgentinoAgentVoce.arp/Handlers.acc`). Для нового сервиса в Агентино ничего менять не нужно.
+
+## 11. Изменение схемы в новой версии
+
+| Изменение | Что произойдёт |
+|---|---|
+| Новый параметр | В JSON его нет — действует `default`; запишется при следующем сохранении |
+| Удалён параметр | Ключ игнорируется и исчезает из JSON при следующей записи |
+| Сужены пределы | Значение вне новых пределов заменяется умолчанием с предупреждением |
+| Изменено `default` | **Не действует**, если значение уже записано в JSON: файл хранит все значения |
+| Переименован `id` | Как удаление и добавление: значение теряется. Для переноса — отдельная миграция (пока нет) |
+| Несовместимый формат файла | Увеличить `formatVersion` в `SettingsModel.js` и добавить в `load` преобразование старой версии |
+
+Схема, `SettingsModel.js` и бинарник поставляются одним архивом одной версии. Поэтому агент всегда работает той
+версией модуля, которая соответствует установленному сервису.
+
+## 12. Проверка
+
+На копии данных или на тестовой машине. Перед проверкой сохраните старый XML и файл секретов.
+
+1. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
+2. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
+   - JSON создан;
+   - значения в нём взяты из XML;
+   - в экспорте группы схемы с пределами из схемы.
+3. **Импорт.** `--settings-import=<файл>` с допустимым значением меняет JSON. Недопустимое значение даёт
+   `successful: false`, файлы не меняются.
+4. **Сервер.** Запустите сервер, измените JSON вручную. Ожидается в логе «The settings file '...' was changed and
+   read again», и новое значение действует. У Puma: срок жизни токена (`exp - iat` в JWT) равен
+   `AccessTokenLifetime`.
+5. **Агентино.** Страница «Service Settings» сервиса:
+   - показывает группы схемы;
+   - Save меняет JSON, работающий сервис подхватывает изменение;
+   - значение вне пределов отклоняется с сообщением;
+   - без конфигуратора видны и сохраняются только группы схемы.
+6. **Откат.** Старая версия приложения на тех же файлах видит значения из XML-копии.
+
+## 13. Сообщения и их причины
+
+| Сообщение | Причина |
+|---|---|
+| The settings described by a schema are not available, their defaults are used: ... | Нет архива, в нём нет `schema.json` или `SettingsModel.js`, или схема не читается. Адаптеры отдают `DefaultValue` |
+| The schema of the settings gives no settings file | В схеме нет `file` |
+| The settings were taken from '...xml' into '...json' | Первый запуск: значения перенесены из XML |
+| The settings file '...' was created with the defaults | JSON и XML не найдены |
+| ...: <путь>: X is out of the allowed limits A...B, the default is used | Недопустимое значение в JSON (или `... in the legacy settings` — в XML) |
+| Unable to read the settings file '...', the settings are not changed: ... | JSON повреждён или более новой версии формата |
+| The settings file '...' was changed and read again | Файл изменил другой процесс, значения применены |
+| Unable to set '<путь>': ... | Значение отклонено схемой или файл не записан |
+| No description of '<путь>' in the schema | `Path` адаптера не найден в схеме |
+| Unable to write '...': ... / Unable to write the settings file '...': ... | Файл занят дольше 1 с или нет прав на папку |
+| The settings file '...' of the service is not the legacy settings file '...' of its schema | Агент: `SettingsPath` сервиса не заканчивается на `legacyFile` |
+| ... (the other settings were saved by the configurator) | Агент: группы конфигуратора сохранены, а параметры схемы — нет |
+| Unable to save the secret '...' ... cannot be used by the account of the agent | Агент работает под другой учётной записью, чем сервис (DPAPI) |
+| The schema of the settings of the service gives no secret store | В схеме есть `password`, но нет `secretStore` |
+
+## 14. Ограничения прототипа
+
+- **Типы.** Только `integer`, `boolean`, `text`, `password` и `group`. Нет дробных чисел, списков вариантов,
+  путей к файлам и соединений: соединения остаются в SettingsConfigurator.qml.
+- **Адаптеры.** Есть только `ScriptedNumericParam`. Остальные типы код читает через `IScriptedSettings`.
+- **Проверка схемы.** При загрузке проверяются только корректность JSON и `schemaVersion`. Неизвестный тип или
+  ошибка в узле обнаружится при первом построении GUI, а не при сборке.
+- **Дублирование.** Путь и умолчание записаны и в схеме, и в адаптере (`DefaultValue`). Имена и описания — и в
+  схеме, и в композите ACC.
+- **Без архива.** Параметры схемы недоступны: адаптеры отдают `DefaultValue`, а конфигуратор не показывает их
+  группу. Архив обязателен при развёртывании.
+- **Выбор архива конфигуратором.** Если в папке несколько архивов со схемой (у Puma — PumaServerPg и
+  PumaServerSl), конфигуратор берёт первый по имени. Задайте `ArchivePath`, если схемы различаются.
+- **Плагины в агенте.** Плагин настроек, загруженный внутри агента (PumaSettingsPlugin), архив сервиса не находит.
+- **Создание JSON.** Файл появляется при первом обращении к настройкам, а не при запуске приложения.
