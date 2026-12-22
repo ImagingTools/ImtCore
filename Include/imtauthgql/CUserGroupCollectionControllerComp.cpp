@@ -662,12 +662,6 @@ bool CUserGroupCollectionControllerComp::ConvertObject(const istd::IChangeable& 
 }
 
 
-bool CUserGroupCollectionControllerComp::IsNameStoredInDocument() const
-{
-	return true;
-}
-
-
 // reimplemented (imtservergql::CGqlRequestHandlerCompBase)
 
 QJsonObject CUserGroupCollectionControllerComp::CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const

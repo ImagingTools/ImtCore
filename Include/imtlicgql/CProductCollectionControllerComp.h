@@ -70,9 +70,6 @@ protected:
 	*/
 	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const override;
 
-	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
-	virtual bool IsNameStoredInDocument() const override;
-
 private:
 	bool BuildImportPreview(
 				const imtgql::CGqlRequest& gqlRequest,

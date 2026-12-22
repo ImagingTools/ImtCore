@@ -114,10 +114,10 @@ bool CRoleDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRe
 
 		if (!jsonDocument.isNull()){
 			QString description = jsonDocument["RoleDescription"].toString();
-			metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, description);
+			metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_DESCRIPTION, description);
 
 			QString name = jsonDocument["RoleName"].toString();
-			metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_TITLE, name);
+			metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_NAME, name);
 		}
 	}
 

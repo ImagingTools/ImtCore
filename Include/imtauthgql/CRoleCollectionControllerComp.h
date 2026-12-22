@@ -85,9 +85,6 @@ protected:
 				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
 				QString& errorMessage) const override;
 
-	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
-	virtual bool IsNameStoredInDocument() const override;
-
 	// reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 	virtual bool CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 

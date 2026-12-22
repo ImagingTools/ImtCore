@@ -657,12 +657,6 @@ bool CRoleCollectionControllerComp::CheckObjectAccess(
 }
 
 
-bool CRoleCollectionControllerComp::IsNameStoredInDocument() const
-{
-	return true;
-}
-
-
 // reimplemented (icomp::CComponentBase)
 
 void CRoleCollectionControllerComp::OnComponentCreated()

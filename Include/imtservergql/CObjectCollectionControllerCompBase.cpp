@@ -4081,13 +4081,8 @@ QString CObjectCollectionControllerCompBase::GetObjectNameFromRequest(const imtg
 		return QString();
 	}
 	QString name = gqlInputParamPtr->GetParamArgumentValue("name").toString();
-	if (!name.isEmpty() || !IsNameStoredInDocument()){
-		return name;
-	}
 
-	const imtgql::CGqlParamObject* itemParamPtr = gqlInputParamPtr->GetParamArgumentObjectPtr("item");
-
-	return itemParamPtr != nullptr ? itemParamPtr->GetParamArgumentValue("name").toString() : QString();
+	return name;
 }
 
 
@@ -4320,12 +4315,6 @@ void CObjectCollectionControllerCompBase::OnAfterSetObjectDescription(
 
 
 bool CObjectCollectionControllerCompBase::IsDescriptionStoredInDocument() const
-{
-	return false;
-}
-
-
-bool CObjectCollectionControllerCompBase::IsNameStoredInDocument() const
 {
 	return false;
 }

@@ -543,12 +543,6 @@ protected:
 	virtual bool IsDescriptionStoredInDocument() const;
 
 	/**
-		Tell whether the documents of the collection hold the element name as the field \c name of their representation.
-		If it returns true, a request without a name of its own names the element after its item.
-	*/
-	virtual bool IsNameStoredInDocument() const;
-
-	/**
 		Create an optionally adapted copy of the collection object before it is serialized
 		as payload of the \c GetObjectData request.
 		The default implementation returns an invalid pointer, meaning the original
