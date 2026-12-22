@@ -4,6 +4,7 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtcolgui 1.0
 import imtcontrols 1.0
+import imtgui 1.0
 import imtdocgui 1.0
 import imtauthgui 1.0
 
@@ -13,19 +14,24 @@ import imtauthgui 1.0
  * Members tab — list / create / edit / exclude tenant members.
  * Extends SimpleCollectionPage with custom header buttons, the standard table
  * of members and invitations, and member-specific commands (invite, exclude, role management).
+ * The server searches the invitations and the members and gives them a portion at a time
+ * (OrganizationMemberDataProvider); every command reads the loaded rows again.
  */
 SimpleCollectionPage {
 	id: membersPage
 
 	entityName: qsTr("User")
 	entityNamePlural: qsTr("Members")
-	descriptionText: qsTr("Manage the members of the organization. Users created here automatically become members.")
+	descriptionText: qsTr("Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both.")
 
 	documentManager: apiClient ? apiClient.userDocumentManager : null
 	objectTypeId: apiClient ? apiClient.userObjectTypeId : ""
 
-	// Members use stateManager-driven model, not a data provider
-	listModel: __combinedModel
+	dataProvider: OrganizationMemberDataProvider {
+		id: membersProvider
+		apiClient: membersPage.apiClient
+		tenantId: membersPage.model ? (membersPage.model.m_id || "") : ""
+	}
 	managePermissionIds: ["/OrganizationManagement/Members/Edit/Add", "/OrganizationManagement/Members/Edit/Change", "/OrganizationManagement/Members/Edit/Invite", "/OrganizationManagement/Members/Edit/Exclude", "/OrganizationManagement/Members/Edit/ChangeRole"]
 	createPermissionIds: ["/OrganizationManagement/Members/Edit/Add"]
 	editPermissionIds: ["/OrganizationManagement/Members/Edit/Change", "/OrganizationManagement/Members/Edit/ChangeRole"]
@@ -50,6 +56,20 @@ SimpleCollectionPage {
 	columnDelegateComponents: [memberActionsCellComp]
 
 	headerButtonsComponent: memberHeaderButtonsComp
+
+	// Creates a member of the organization, or an external user that stays outside of it
+	function createUser(isExternal) {
+		if (!membersPage.__canCreateMember || !membersPage.apiClient)
+			return
+		membersPage.apiClient.nextUserIsExternal = isExternal
+		membersPage.createTitle = isExternal ? qsTr("Create External User") : ""
+		membersPage.openCreate()
+	}
+
+	function __isExternalUser(itemId) {
+		var item = membersPage.__findItemById(itemId)
+		return item ? item.kind === "external" : false
+	}
 
 	function removeItem(id) {
 		if (membersPage.apiClient) {
@@ -145,10 +165,11 @@ SimpleCollectionPage {
 		parent: ModalDialogManager.activeView
 		modal: true
 		dim: true
-		width: Math.min(Style.sizeHintXXXL, Math.round(parent.width * 0.8))
-		height: Math.min(Style.sizeHintXXXL, Math.round(parent.height * 0.8))
-		x: Math.round((parent.width - width) / 2)
-		y: Math.round((parent.height - height) / 2)
+		// Without a dialog view yet the popup has no parent to measure
+		width: parent ? Math.min(Style.sizeHintXXXL, Math.round(parent.width * 0.8)) : 0
+		height: parent ? Math.min(Style.sizeHintXXXL, Math.round(parent.height * 0.8)) : 0
+		x: parent ? Math.round((parent.width - width) / 2) : 0
+		y: parent ? Math.round((parent.height - height) / 2) : 0
 		padding: 0
 		closePolicy: Enums.popupCloseOnEscape | Enums.popupCloseOnPressOutside
 
@@ -341,12 +362,12 @@ SimpleCollectionPage {
 				permsLoading.stop()
 			}
 			// The level Administrator comes with the tree
-			membersPage.__rebuildCombinedModel()
+			membersPage.__redrawRows()
 		}
 
 		function onMemberPermissionsUpdated() {
-			if (membersPage.__pendingPermissionsUserId !== "" && membersPage.stateManager)
-				membersPage.stateManager.setMemberOrganizationPermissions(membersPage.__pendingPermissionsUserId, membersPage.__pendingPermissions)
+			if (membersPage.__pendingPermissionsUserId !== "")
+				membersProvider.reload()
 			membersPage.__pendingPermissionsUserId = ""
 			membersPage.__pendingPermissions = []
 		}
@@ -358,86 +379,76 @@ SimpleCollectionPage {
 		}
 	}
 
-	// --- Combined model: invitations + active members ---
-	property var __combinedModel: []
-
-	function __rebuildCombinedModel() {
-		var result = []
-		var filterText = membersPage.filterText || ""
-		var lowerFilter = filterText.toLowerCase()
-
-		let matches = function(name) {
-			if (!lowerFilter)
-				return true
-			return (name || "").toLowerCase().indexOf(lowerFilter) >= 0
-		}
-
-		var invitations = membersPage.stateManager ? membersPage.stateManager.pendingInvitations : []
-		var members = membersPage.stateManager ? membersPage.stateManager.pendingMembers : []
-
-		for (var j = 0; j < invitations.length; j++) {
-			var invName = invitations[j].userName || invitations[j].name || invitations[j].id || ""
-			if (!matches(invName))
-				continue
-			result.push({
-				id: "inv_" + invitations[j].id,
-				title: invName,
-				description: qsTr("Invited"),
-				totalCount: invitations.length + members.length,
-				kind: "invitation",
-				sourceData: invitations[j]
-			})
-		}
-
-		for (var i = 0; i < members.length; i++) {
-			var memName = members[i].name || members[i].id || ""
-			if (!matches(memName))
-				continue
-			result.push({
-				id: members[i].id,
-				title: memName,
-				totalCount: invitations.length + members.length,
-				kind: "member",
-				sourceData: members[i]
-			})
-		}
-
-		membersPage.__combinedModel = result
+	// The rows are drawn again, as when the level Administrator becomes known
+	function __redrawRows() {
+		membersPage.__listItems = membersPage.__listItems.slice()
 	}
 
-	onFilterTextChanged: __rebuildCombinedModel()
+	// Invites the chosen users that are neither members nor invited yet: only they are read, not the whole organization
+	function inviteUsers(selectedItems) {
+		var tenantId = membersPage.model ? (membersPage.model.m_id || "") : ""
+		if (!membersPage.apiClient || tenantId === "" || selectedItems.length === 0)
+			return
 
-	Connections {
-		target: membersPage.stateManager
-		function onPendingMembersChanged() { membersPage.__rebuildCombinedModel() }
-		function onPendingInvitationsChanged() { membersPage.__rebuildCombinedModel() }
+		var userIds = []
+		for (var i = 0; i < selectedItems.length; i++)
+			userIds.push(selectedItems[i].id)
+
+		var request = {"text": "", "membersOnly": false, "userIds": userIds, "offset": 0, "count": userIds.length}
+		membersPage.apiClient.fetchOrganizationMemberPage(tenantId, request, function(data, errorText) {
+			if (!data) {
+				PopupManager.addErrorMessage(errorText || qsTr("Could not load the members"), true)
+				return
+			}
+
+			var knownIds = {}
+			for (var r = 0; r < data.rows.length; r++)
+				knownIds[data.rows[r].userId] = true
+
+			var skippedCount = 0
+			for (var k = 0; k < userIds.length; k++) {
+				if (knownIds[userIds[k]])
+					skippedCount++
+				else
+					membersPage.apiClient.createInvitation(tenantId, userIds[k])
+			}
+			if (skippedCount > 0)
+				PopupManager.addInfoMessage(qsTr("%1 of the chosen users are already members or invited.").arg(skippedCount), true)
+		})
 	}
 
 	Component.onCompleted: {
-		__rebuildCombinedModel()
 		if (membersPage.apiClient && membersPage.model) {
 			var tid = membersPage.model.m_id
 			membersPage.apiClient.fetchOrganizationPermissions(tid)
 		}
 	}
 
+	// A change of the members, by this page or by others, reads the loaded rows again
 	Connections {
-		target: membersPage.apiClient ? membersPage.apiClient.userDocumentManager : null
-		function onDocumentSaved(documentId) {
-			if (membersPage.stateManager)
-				membersPage.stateManager.loadMembersFromModel()
+		target: membersPage.apiClient
+		function onMemberRemoved(userId) {
+			membersProvider.reload()
+		}
+		function onInvitationCreated() {
+			membersProvider.reload()
+		}
+		function onInvitationRevoked(invitationId) {
+			membersProvider.reload()
+		}
+		function onInvitationResent(invitationId) {
+			membersProvider.reload()
+		}
+		function onOwnershipTransferred() {
+			membersProvider.reload()
 		}
 	}
 
 	Connections {
-		target: membersPage.apiClient
-		function onMemberRemoved(userId) {
-			if (membersPage.stateManager)
-				membersPage.stateManager.removeMemberById(userId)
-		}
-		function onInvitationRevoked(invitationId) {
-			if (membersPage.stateManager)
-				membersPage.stateManager.removePendingInvitation(invitationId)
+		target: AuthorizationController
+		function onTenantMembersChanged(tenantId) {
+			if (membersPage.model && tenantId === membersPage.model.m_id)
+				membersProvider.reload()
 		}
 	}
 
@@ -477,7 +488,7 @@ SimpleCollectionPage {
 						if (!membersPage.__canExcludeMember)
 							return
 
-						// The owner, the creator and the current user are not excluded by others.
+						// The owner, the creator and the current user are not excluded by others; an external user is no member
 						var tenant = membersPage.model
 						var ids = []
 						var selectedIds = membersPage.selectionManager.selectedIds
@@ -485,10 +496,12 @@ SimpleCollectionPage {
 							var selectedId = selectedIds[k]
 							if (tenant && (selectedId === tenant.m_ownerId || selectedId === tenant.m_creatorId || selectedId === tenant.m_currentUserId))
 								continue
+							if (membersPage.__isExternalUser(selectedId))
+								continue
 							ids.push(selectedId)
 						}
 						if (ids.length === 0) {
-							PopupManager.addInfoMessage(qsTr("The owner, the creator of the organization and you cannot be excluded here."), true)
+							PopupManager.addInfoMessage(qsTr("The owner, the creator of the organization, external users and you cannot be excluded here."), true)
 							return
 						}
 
@@ -533,13 +546,9 @@ SimpleCollectionPage {
 							return
 
 						var selId = membersPage.selectionManager.selectedIds[0]
-						var items = membersPage.__combinedModel
-						for (var i = 0; i < items.length; i++) {
-							if (items[i].id === selId) {
-								membersPage.openEdit(selId, items[i].title, items[i].description)
-								break
-							}
-						}
+						var item = membersPage.__findItemById(selId)
+						if (item)
+							membersPage.openEdit(selId, item.title, "")
 					}
 				}
 			}
@@ -559,8 +568,27 @@ SimpleCollectionPage {
 					cursorShape: membersPage.__canCreateMember ? Qt.PointingHandCursor : Qt.ArrowCursor
 					enabled: membersPage.__canCreateMember
 					onClicked: {
-						if (membersPage.__canCreateMember)
-							membersPage.openCreate()
+						membersPage.createUser(false)
+					}
+				}
+			}
+
+			Text {
+				text: "+ " + qsTr("Create External User")
+				width: Math.min(implicitWidth, membersPage.contentWidth)
+				elide: Text.ElideRight
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				visible: membersPage.__canCreateMember
+				color: membersPage.__canCreateMember ? Style.linkColor : Style.inactiveTextColor
+
+				MouseArea {
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: membersPage.__canCreateMember ? Qt.PointingHandCursor : Qt.ArrowCursor
+					enabled: membersPage.__canCreateMember
+					onClicked: {
+						membersPage.createUser(true)
 					}
 				}
 			}
@@ -584,22 +612,11 @@ SimpleCollectionPage {
 						if (!membersPage.__canInviteMember)
 							return
 
-						var ids = []
-						var members = membersPage.stateManager ? membersPage.stateManager.pendingMembers : []
-						for (var i = 0; i < members.length; i++)
-							ids.push(members[i].id)
-						// Also exclude users who already have a pending invitation
-						var invitations = membersPage.stateManager ? membersPage.stateManager.pendingInvitations : []
-						for (var j = 0; j < invitations.length; j++) {
-							var invUserId = invitations[j].userId || ""
-							if (invUserId && ids.indexOf(invUserId) < 0)
-								ids.push(invUserId)
-						}
+						// The server offers no members; who is invited already is checked when the invitations go
 						var point = inviteMemberBtn.mapToItem(null, 0, inviteMemberBtn.height)
 						ModalDialogManager.openDialog(membersSelectPopupComp, {
 														  "x": point.x,
-														  "y": point.y,
-														  "preselectedIds": ids
+														  "y": point.y
 													  })
 					}
 				}
@@ -696,6 +713,14 @@ SimpleCollectionPage {
 			return row
 		}
 
+		// Created by the organization, but no member of it
+		if (row.kind === "external") {
+			row.role = qsTr("External user")
+			row.status = qsTr("Not a member")
+			row.details = qsTr("Created by the organization")
+			return row
+		}
+
 		var userId = data.id || ""
 		var level = membersPage.memberLevel(data)
 		row.role = membersPage.memberLevelText(level)
@@ -771,6 +796,9 @@ SimpleCollectionPage {
 		var data = item.sourceData || item
 		if (item.kind === "invitation")
 			return membersPage.__invitationMenuItems(data).length > 0
+		// The commands of the members do not apply to an external user
+		if (item.kind === "external")
+			return false
 		return membersPage.__memberMenuItems(data.id || "").length > 0
 	}
 
@@ -794,6 +822,8 @@ SimpleCollectionPage {
 			})
 			return
 		}
+		if (item.kind === "external")
+			return
 
 		var actions = membersPage.__memberMenuItems(data.id || "")
 		if (actions.length === 0)
@@ -883,14 +913,9 @@ SimpleCollectionPage {
 					membersPage.applyMemberPermissions(memberActionMenu.targetUserId, [])
 				}
 				else if (commandId === "ManagePermissions") {
-					var uid = memberActionMenu.targetUserId
-					var items = membersPage.__combinedModel
-					for (var i = 0; i < items.length; i++) {
-						if (items[i].id === uid) {
-							membersPage.showMemberOrgPermissionsPopup(items[i].sourceData || items[i])
-							break
-						}
-					}
+					var item = membersPage.__findItemById(memberActionMenu.targetUserId)
+					if (item)
+						membersPage.showMemberOrgPermissionsPopup(item.sourceData || item)
 				}
 				else if (commandId === "Exclude") {
 					membersPage.confirmExcludeMember(memberActionMenu.targetUserId, memberActionMenu.targetUserName)
@@ -1029,8 +1054,7 @@ SimpleCollectionPage {
 						variant: "primary"
 						enabled: invitePopup.newSelection.length > 0
 						onClicked: {
-							if (membersPage.stateManager)
-								membersPage.stateManager.inviteSelectedUsers(invitePopup.newSelection)
+							membersPage.inviteUsers(invitePopup.newSelection)
 							invitePopup.closePopup()
 						}
 					}
@@ -1049,13 +1073,6 @@ SimpleCollectionPage {
 					arr.push({id: selId, name: selName})
 				}
 				invitePopup.newSelection = arr
-			}
-
-			Component.onDestruction: {
-				if (membersPage.stateManager && membersPage.stateManager.__membersModifiedLocally) {
-					membersPage.doUpdateModel()
-					membersPage.stateManager.__membersModifiedLocally = false
-				}
 			}
 		}
 	}

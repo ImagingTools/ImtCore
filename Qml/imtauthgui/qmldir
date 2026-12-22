@@ -7,6 +7,8 @@ singleton AuthorizationController 1.0 AuthorizationController.qml
 SuperuserPasswordPage 1.0 SuperuserPasswordPage.qml
 
 UserPanel 1.0 UserPanel.qml
+WorkspaceRow 1.0 WorkspaceRow.qml
+WorkspaceSwitcher 1.0 WorkspaceSwitcher.qml
 UserTokenProvider 1.0 UserTokenProvider.qml
 
 singleton PermissionsController 1.0 PermissionsController.qml
@@ -16,6 +18,7 @@ singleton CachedUserCollection 1.0 CachedUserCollection.qml
 singleton CachedGroupCollection 1.0 CachedGroupCollection.qml
 
 PasswordPolicyController 1.0 PasswordPolicyController.qml
+PasswordRequirementsView 1.0 PasswordRequirementsView.qml
 PermissionsProvider 1.0 PermissionsProvider.qml
 PermissionsTableView 1.0 PermissionsTableView.qml
 
@@ -32,6 +35,11 @@ ProfileApiClient 1.0 ProfileApiClient.qml
 GqlBasedProfileApiClient 1.0 GqlBasedProfileApiClient.qml
 ProfileGeneralPage 1.0 ProfileGeneralPage.qml
 ProfileTokensPage 1.0 ProfileTokensPage.qml
+UserConnectionsPage 1.0 UserConnectionsPage.qml
+ContractProposalsPage 1.0 ContractProposalsPage.qml
+ContractAnswerDialog 1.0 ContractAnswerDialog.qml
+ContractAnswerSender 1.0 ContractAnswerSender.qml
+PersonalSpaceDialog 1.0 PersonalSpaceDialog.qml
 ProfileAccessPage 1.0 ProfileAccessPage.qml
 PermissionDetailsPanel 1.0 PermissionDetailsPanel.qml
 PermissionDetailsRow 1.0 PermissionDetailsRow.qml
@@ -39,21 +47,25 @@ ProfileLinkedAccountsPage 1.0 ProfileLinkedAccountsPage.qml
 ExternalLoginButton 1.0 ExternalLoginButton.qml
 ProfileNoticeBanner 1.0 ProfileNoticeBanner.qml
 RoleCollectionView 1.0 RoleCollectionView.qml
-ServerTokenApiClient 1.0 ServerTokenApiClient.qml
+ServerInstanceApiClient 1.0 ServerInstanceApiClient.qml
+MfaApiClient 1.0 MfaApiClient.qml
 ServerTokenPermissionsView 1.0 ServerTokenPermissionsView.qml
 ConnectedProductView 1.0 ConnectedProductView.qml
-ConnectedProductTokensPage 1.0 ConnectedProductTokensPage.qml
+ServerInstanceDialogs 1.0 ServerInstanceDialogs.qml
 UserCollectionView 1.0 UserCollectionView.qml
 UserGroupCollectionView 1.0 UserGroupCollectionView.qml
 ChangePasswordDialog 1.0 ChangePasswordDialog.qml
+MfaEnrollmentDialog 1.0 MfaEnrollmentDialog.qml
 PasswordInput 1.0 PasswordInput.qml
 UserGeneralEditor 1.0 UserGeneralEditor.qml
+AccountLockBanner 1.0 AccountLockBanner.qml
 PasswordRecoveryDialog 1.0 PasswordRecoveryDialog.qml
 UserSettingsController 1.0 UserSettingsController.qml
 UserActionCollectionView 1.0 UserActionCollectionView.qml
-TenantCollectionView 1.0 TenantCollectionView.qml
+OrganizationEditorDialog 1.0 OrganizationEditorDialog.qml
 TenantEditor 1.0 TenantEditor.qml
 TenantRepresentationController 1.0 TenantRepresentationController.qml
+TenantPropertiesRepresentationController 1.0 TenantPropertiesRepresentationController.qml
 TenantRelationRules 1.0 TenantRelationRules.qml
 TenantEditorStateManager 1.0 TenantEditorStateManager.qml
 TenantManagementApiClient 1.0 TenantManagementApiClient.qml
@@ -64,20 +76,63 @@ TenantMembersPage 1.0 TenantMembersPage.qml
 TenantRolesPage 1.0 TenantRolesPage.qml
 TenantGroupsPage 1.0 TenantGroupsPage.qml
 TenantPermissionsPage 1.0 TenantPermissionsPage.qml
-TenantCrossOrgGrantsPage 1.0 TenantCrossOrgGrantsPage.qml
 TenantContractsPage 1.0 TenantContractsPage.qml
+TenantCounterpartiesPage 1.0 TenantCounterpartiesPage.qml
+ContractListDataProvider 1.0 ContractListDataProvider.qml
+CounterpartyListDataProvider 1.0 CounterpartyListDataProvider.qml
+AddressBookDataProvider 1.0 AddressBookDataProvider.qml
+ContractPartyCandidateDataProvider 1.0 ContractPartyCandidateDataProvider.qml
+OrganizationMemberDataProvider 1.0 OrganizationMemberDataProvider.qml
 TenantConnectionCodePage 1.0 TenantConnectionCodePage.qml
 TenantPartnersPage 1.0 TenantPartnersPage.qml
-PartnerTermsDialog 1.0 PartnerTermsDialog.qml
+PartnerInviteDialog 1.0 PartnerInviteDialog.qml
 TenantMessagesPage 1.0 TenantMessagesPage.qml
-CrossOrgGrantView 1.0 CrossOrgGrantView.qml
 ShareDocumentDialog 1.0 ShareDocumentDialog.qml
 TenantDocumentSharesPage 1.0 TenantDocumentSharesPage.qml
 ContractView 1.0 ContractView.qml
+ContractStateBar 1.0 ContractStateBar.qml
+ContractsApiClient 1.0 ContractsApiClient.qml
+UserConnectionsApiClient 1.0 UserConnectionsApiClient.qml
+ContractProposalsApiClient 1.0 ContractProposalsApiClient.qml
+singleton ContractTexts 1.0 ContractTexts.qml
+ContractPartyDialog 1.0 ContractPartyDialog.qml
+ContractReasonDialog 1.0 ContractReasonDialog.qml
+ContractSignDialog 1.0 ContractSignDialog.qml
+ContractAllocationDialog 1.0 ContractAllocationDialog.qml
+PartyRoleContractsPage 1.0 PartyRoleContractsPage.qml
+PartyRoleTemplatePage 1.0 PartyRoleTemplatePage.qml
+ContractReferenceDialog 1.0 ContractReferenceDialog.qml
 MessageView 1.0 MessageView.qml
 StatusBadge 1.0 StatusBadge.qml
-TenantCollectionListView 1.0 TenantCollectionListView.qml
+ChoiceModel 1.0 ChoiceModel.qml
+ContractTermsPage 1.0 ContractTermsPage.qml
+ContractPeriodPage 1.0 ContractPeriodPage.qml
+ContractPartiesPage 1.0 ContractPartiesPage.qml
+ContractLinksPage 1.0 ContractLinksPage.qml
+ContractPermissionsPage 1.0 ContractPermissionsPage.qml
+ReceivedGroupsPopup 1.0 ReceivedGroupsPopup.qml
+TenantReceivedPermissionsPage 1.0 TenantReceivedPermissionsPage.qml
+ContractReferencesPage 1.0 ContractReferencesPage.qml
+ContractDocumentsPage 1.0 ContractDocumentsPage.qml
+ContractJournalPage 1.0 ContractJournalPage.qml
+ContractMembersPage 1.0 ContractMembersPage.qml
+ContractAudiencePage 1.0 ContractAudiencePage.qml
+ContractAudienceCandidateDataProvider 1.0 ContractAudienceCandidateDataProvider.qml
+TenantPartyRolesPage 1.0 TenantPartyRolesPage.qml
+PartyRoleView 1.0 PartyRoleView.qml
+TenantContractTypesPage 1.0 TenantContractTypesPage.qml
+ContractTypeView 1.0 ContractTypeView.qml
+ContractRoleSlotDialog 1.0 ContractRoleSlotDialog.qml
+TenantDirectoryProfileSection 1.0 TenantDirectoryProfileSection.qml
+TenantDirectorySearchPage 1.0 TenantDirectorySearchPage.qml
+DirectoryProfileDialog 1.0 DirectoryProfileDialog.qml
+DirectoryProfileEditDialog 1.0 DirectoryProfileEditDialog.qml
+PartyRoleDialog 1.0 PartyRoleDialog.qml
+ContractTypeDialog 1.0 ContractTypeDialog.qml
+ContractDialog 1.0 ContractDialog.qml
 PermissionSourcesPage 1.0 PermissionSourcesPage.qml
 AssignmentsTable 1.0 AssignmentsTable.qml
 AssignmentsRefresher 1.0 AssignmentsRefresher.qml
+LoginOrganizationChoice 1.0 LoginOrganizationChoice.qml
+OrganizationChoiceDialog 1.0 OrganizationChoiceDialog.qml
 

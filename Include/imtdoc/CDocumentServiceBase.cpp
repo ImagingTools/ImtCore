@@ -182,14 +182,14 @@ IDocumentService::TaskResult CDocumentServiceBase::WaitForTaskFinished(const QBy
 
 // reimplemented (imtdoc::IDocumentService) — synchronous helpers
 
-IDocumentService::DocumentList CDocumentServiceBase::GetOpenedDocumentList(const QByteArray& userId) const
+IDocumentService::DocumentList CDocumentServiceBase::GetOpenedDocumentList(const QByteArray& workspaceId) const
 {
 	QMutexLocker locker(&m_mutex);
 
 	DocumentList list;
 
-	for (const QByteArray& id : GetUserDocumentIds(userId)){
-		const WorkingDocument* workingDocumentPtr = FindDocument(userId, id);
+	for (const QByteArray& id : GetWorkspaceDocumentIds(workspaceId)){
+		const WorkingDocument* workingDocumentPtr = FindDocument(workspaceId, id);
 		if (workingDocumentPtr == nullptr){
 			continue;
 		}
@@ -215,14 +215,14 @@ IDocumentService::DocumentList CDocumentServiceBase::GetOpenedDocumentList(const
 // protected methods — reimplemented (imtdoc::IDocumentService)
 
 IDocumentService::OperationStatus CDocumentServiceBase::AccessDocument(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			IDocumentAccessor& accessor)
 {
 	QMutexLocker locker(&m_mutex);
 
 	OperationStatus validationStatus;
-	if (!ValidateInputParams(userId, documentId, validationStatus)){
+	if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 		return validationStatus;
 	}
 
@@ -266,20 +266,21 @@ void CDocumentServiceBase::DoCreateNewDocument(const QByteArray& taskId, const T
 	QString documentName;
 	{
 		QMutexLocker locker(&m_mutex);
-		WorkingDocument& doc = InsertDocument(params.userId, documentId);
+		WorkingDocument& doc = InsertDocument(params.workspaceId, documentId);
 		doc.typeId = params.documentTypeId;
 		doc.undoManagerPtr = undoManagerPtr;
 		doc.isDirty = true;
 		doc.name = params.documentName;
 		doc.isLoading = true;
 		doc.singleDocumentInstance = params.singleDocumentInstance;
+		doc.proposedSourceDocumentId = params.proposedSourceDocumentId;
 		documentName = doc.name;
 	}
 
 	for (IDocumentServiceEventHandler* handlerPtr : GetDocumentServiceEventHandlers()){
 		if (handlerPtr != nullptr){
 			CDocumentCreatedEvent event(
-						params.userId,
+						params.workspaceId,
 						documentId,
 						params.documentTypeId,
 						documentName,
@@ -290,7 +291,7 @@ void CDocumentServiceBase::DoCreateNewDocument(const QByteArray& taskId, const T
 	}
 
 	// Create object asynchronously in a separate thread
-	QByteArray userId = params.userId;
+	QByteArray workspaceId = params.workspaceId;
 	QByteArray documentTypeId = params.documentTypeId;
 	const istd::IChangeable* defaultDataPtr = params.defaultDataPtr;
 	const iprm::IParamsSet* initParamsPtr = params.initParamsPtr;
@@ -312,7 +313,7 @@ void CDocumentServiceBase::DoCreateNewDocument(const QByteArray& taskId, const T
 					this,
 					aliveGuard,
 					documentTypeId,
-					userId,
+					workspaceId,
 					documentId,
 					taskId,
 					worker,
@@ -327,7 +328,7 @@ void CDocumentServiceBase::DoCreateNewDocument(const QByteArray& taskId, const T
 					&CDocumentServiceBase::OnCreateDocumentThreadFinished,
 					this,
 					aliveGuard,
-					userId,
+					workspaceId,
 					documentId,
 					taskId,
 					initParamsPtr));
@@ -342,7 +343,7 @@ void CDocumentServiceBase::DoCreateNewDocument(const QByteArray& taskId, const T
 void CDocumentServiceBase::OnCreateDocumentThreadStarted(
 	const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 	const QByteArray& documentTypeId,
-	const QByteArray& userId,
+	const QByteArray& workspaceId,
 	const QByteArray& documentId,
 	const QByteArray& taskId,
 	QObject* worker,
@@ -366,7 +367,7 @@ void CDocumentServiceBase::OnCreateDocumentThreadStarted(
 
 	{
 		QMutexLocker locker(&m_mutex);
-		WorkingDocument* docPtr = FindDocument(userId, documentId);
+		WorkingDocument* docPtr = FindDocument(workspaceId, documentId);
 
 		if (docPtr != nullptr){
 			if (objectPtr.IsValid()){
@@ -387,7 +388,7 @@ void CDocumentServiceBase::OnCreateDocumentThreadStarted(
 			else{
 				// Creation failed - close the document and notify client
 				docPtr->isLoading = false;
-				CloseDocumentInternal(userId, documentId);
+				CloseDocumentInternal(workspaceId, documentId);
 				CompleteTask(taskId, TaskResult{ OS_FAILED, QByteArray(), QStringLiteral("Object creation failed") });
 				worker->deleteLater();
 				return;
@@ -401,7 +402,7 @@ void CDocumentServiceBase::OnCreateDocumentThreadStarted(
 
 void CDocumentServiceBase::OnCreateDocumentThreadFinished(
 	const std::weak_ptr<std::atomic<bool>>& aliveGuard,
-	const QByteArray& userId,
+	const QByteArray& workspaceId,
 	const QByteArray& documentId,
 	const QByteArray& taskId,
 	const iprm::IParamsSet* initParamsPtr)
@@ -413,7 +414,7 @@ void CDocumentServiceBase::OnCreateDocumentThreadFinished(
 
 	{
 		QMutexLocker locker(&m_mutex);
-		WorkingDocument* docPtr = FindDocument(userId, documentId);
+		WorkingDocument* docPtr = FindDocument(workspaceId, documentId);
 
 		if (docPtr == nullptr || !docPtr->objectPtr.IsValid() || !docPtr->isLoading){
 			return;
@@ -422,7 +423,7 @@ void CDocumentServiceBase::OnCreateDocumentThreadFinished(
 		QString errorMessage;
 		if (!OnDocumentCreated(docPtr->typeId, initParamsPtr, *docPtr->objectPtr, errorMessage)){
 			docPtr->isLoading = false;
-			CloseDocumentInternal(userId, documentId);
+			CloseDocumentInternal(workspaceId, documentId);
 			if (errorMessage.isEmpty()){
 				errorMessage = QStringLiteral("Document initialization failed");
 			}
@@ -430,10 +431,10 @@ void CDocumentServiceBase::OnCreateDocumentThreadFinished(
 			return;
 		}
 
-		InitializeDocumentObservers(*docPtr, userId, documentId);
+		InitializeDocumentObservers(*docPtr, workspaceId, documentId);
 	}
 
-	OnDocumentDataLoaded(userId, documentId);
+	OnDocumentDataLoaded(workspaceId, documentId);
 
 	CompleteTask(taskId, TaskResult{OS_OK, documentId, QString()});
 }
@@ -453,12 +454,12 @@ void CDocumentServiceBase::DoSaveDocument(const QByteArray& taskId, const TaskPa
 
 void CDocumentServiceBase::DoCloseDocument(const QByteArray& taskId, const TaskParams& params)
 {
-	OperationStatus status = CloseDocumentInternal(params.userId, params.documentId);
+	OperationStatus status = CloseDocumentInternal(params.workspaceId, params.documentId);
 	QString message;
 	if (status != OS_OK){
 		switch (status){
-			case OS_INVALID_USER_ID:
-				message = QStringLiteral("Invalid user ID");
+			case OS_INVALID_WORKSPACE_ID:
+				message = QStringLiteral("Invalid workspace ID");
 				break;
 			case OS_INVALID_DOCUMENT_ID:
 				message = QStringLiteral("Invalid document ID");
@@ -473,7 +474,7 @@ void CDocumentServiceBase::DoCloseDocument(const QByteArray& taskId, const TaskP
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::CloseDocumentInternal(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
 	QByteArray typeId;
@@ -485,7 +486,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::CloseDocumentInternal(
 		QMutexLocker locker(&m_mutex);
 
 		OperationStatus validationStatus;
-		if (!ValidateInputParams(userId, documentId, validationStatus)){
+		if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 			return validationStatus;
 		}
 
@@ -493,8 +494,8 @@ IDocumentService::OperationStatus CDocumentServiceBase::CloseDocumentInternal(
 
 		WorkingDocument* workingDocumentPtr = &m_documents[documentId];
 
-		const bool isLastUser = GetDocumentUserIds(documentId).count() <= 1;
-		if (isLastUser){
+		const bool isLastWorkspace = GetDocumentWorkspaceIds(documentId).count() <= 1;
+		if (isLastWorkspace){
 			if (workingDocumentPtr->undoManagerModelId >= 0){
 				m_undoManagerObserver.UnregisterModel(workingDocumentPtr->undoManagerModelId);
 				workingDocumentPtr->undoManagerModelId = -1;
@@ -511,13 +512,13 @@ IDocumentService::OperationStatus CDocumentServiceBase::CloseDocumentInternal(
 		name = workingDocumentPtr->name;
 		isDirty = workingDocumentPtr->isDirty;
 
-		RemoveDocument(userId, documentId);
+		RemoveDocument(workspaceId, documentId);
 	}
 
 	for (IDocumentServiceEventHandler* handlerPtr : GetDocumentServiceEventHandlers()){
 		if (handlerPtr != nullptr){
 			CDocumentClosedEvent event(
-				userId,
+				workspaceId,
 				documentId,
 				typeId,
 				name,
@@ -551,7 +552,7 @@ void CDocumentServiceBase::CompleteTask(const QByteArray& taskId, const TaskResu
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentName(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			QString& documentName) const
 {
@@ -559,7 +560,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentName(
 	QMutexLocker locker(&m_mutex);
 
 	OperationStatus validationStatus;
-	if (!ValidateInputParams(userId, documentId, validationStatus)){
+	if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 		return validationStatus;
 	}
 
@@ -570,14 +571,14 @@ IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentName(
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentName(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const QString& documentName)
 {
 	QByteArray typeId;
 	QByteArray documentSourceRef;
 	bool isDirty = false;
-	QByteArrayList userIds;
+	QByteArrayList workspaceIds;
 
 	istd::CChangeNotifier notifier(this);
 
@@ -585,7 +586,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentName(
 		QMutexLocker locker(&m_mutex);
 
 		OperationStatus validationStatus;
-		if (!ValidateInputParams(userId, documentId, validationStatus)){
+		if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 			return validationStatus;
 		}
 
@@ -607,15 +608,15 @@ IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentName(
 		typeId = document.typeId;
 		documentSourceRef = document.documentSourceRef;
 		isDirty = document.isDirty;
-		userIds = GetDocumentUserIds(documentId);
+		workspaceIds = GetDocumentWorkspaceIds(documentId);
 	}
 
-	// Notify every user holding the document
-	for (const QByteArray& documentUserId : userIds){
+	// Notify every workspace holding the document
+	for (const QByteArray& documentWorkspaceId : workspaceIds){
 		for (IDocumentServiceEventHandler* handlerPtr : GetDocumentServiceEventHandlers()){
 			if (handlerPtr != nullptr){
 				CDocumentRenamedEvent event(
-							documentUserId,
+							documentWorkspaceId,
 							documentId,
 							typeId,
 							documentName,
@@ -630,13 +631,13 @@ IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentName(
 }
 
 
-const istd::IChangeable* CDocumentServiceBase::GetDocumentPtr(const QByteArray& userId, const QByteArray& documentId) const
+const istd::IChangeable* CDocumentServiceBase::GetDocumentPtr(const QByteArray& workspaceId, const QByteArray& documentId) const
 {
 	OperationStatus retVal;
 
 	QMutexLocker locker(&m_mutex);
 
-	if (!ValidateInputParams(userId, documentId, retVal)){
+	if (!ValidateInputParams(workspaceId, documentId, retVal)){
 		return nullptr;
 	}
 
@@ -650,13 +651,13 @@ const istd::IChangeable* CDocumentServiceBase::GetDocumentPtr(const QByteArray& 
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentData(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			istd::IChangeableSharedPtr& documentPtr) const
 {
 	QMutexLocker locker(&m_mutex);
 	OperationStatus validationStatus;
-	if (!ValidateInputParams(userId, documentId, validationStatus)){
+	if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 		return validationStatus;
 	}
 
@@ -680,14 +681,14 @@ IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentData(
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentData(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const istd::IChangeable& document)
 {
 	QMutexLocker locker(&m_mutex);
 
 	OperationStatus validationStatus;
-	if (!ValidateInputParams(userId, documentId, validationStatus)){
+	if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 		return validationStatus;
 	}
 
@@ -704,14 +705,14 @@ IDocumentService::OperationStatus CDocumentServiceBase::SetDocumentData(
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::ExecuteDocumentMethod(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const CDocumentMethod& method)
 {
 	QMutexLocker locker(&m_mutex);
 
 	OperationStatus validationStatus;
-	if (!ValidateInputParams(userId, documentId, validationStatus)){
+	if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 		return validationStatus;
 	}
 
@@ -726,7 +727,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::ExecuteDocumentMethod(
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentUndoManager(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			idoc::IUndoManager*& undoManagerPtr) const
 {
@@ -734,7 +735,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentUndoManager(
 
 	QMutexLocker locker(&m_mutex);
 	OperationStatus validationStatus;
-	if (!ValidateInputParams(userId, documentId, validationStatus)){
+	if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 		return validationStatus;
 	}
 
@@ -746,7 +747,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::GetDocumentUndoManager(
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::RegisterDocumentObserver(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			imod::IObserver& observer)
 {
@@ -755,7 +756,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::RegisterDocumentObserver
 		QMutexLocker locker(&m_mutex);
 
 		OperationStatus validationStatus;
-		if (!ValidateInputParams(userId, documentId, validationStatus)){
+		if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 			return validationStatus;
 		}
 
@@ -778,7 +779,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::RegisterDocumentObserver
 
 
 IDocumentService::OperationStatus CDocumentServiceBase::UnregisterDocumentObserver(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			imod::IObserver& observer)
 {
@@ -787,7 +788,7 @@ IDocumentService::OperationStatus CDocumentServiceBase::UnregisterDocumentObserv
 		QMutexLocker locker(&m_mutex);
 
 		OperationStatus validationStatus;
-		if (!ValidateInputParams(userId, documentId, validationStatus)){
+		if (!ValidateInputParams(workspaceId, documentId, validationStatus)){
 			return validationStatus;
 		}
 
@@ -819,15 +820,15 @@ bool CDocumentServiceBase::Serialize(iser::IArchive& /*archive*/)
 
 // protected methods
 
-bool CDocumentServiceBase::ValidateInputParams(const QByteArray& userId, const QByteArray& documentId, OperationStatus& status) const
+bool CDocumentServiceBase::ValidateInputParams(const QByteArray& workspaceId, const QByteArray& documentId, OperationStatus& status) const
 {
-	if (!m_userDocumentIds.contains(userId)){
-		status = OS_INVALID_USER_ID;
+	if (!m_workspaceDocumentIds.contains(workspaceId)){
+		status = OS_INVALID_WORKSPACE_ID;
 
 		return false;
 	}
 
-	if (FindDocument(userId, documentId) == nullptr){
+	if (FindDocument(workspaceId, documentId) == nullptr){
 		status = OS_INVALID_DOCUMENT_ID;
 
 		return false;
@@ -837,7 +838,7 @@ bool CDocumentServiceBase::ValidateInputParams(const QByteArray& userId, const Q
 }
 
 
-int CDocumentServiceBase::GetUndoManagerNextModelId(const QByteArray& /*userId*/)
+int CDocumentServiceBase::GetUndoManagerNextModelId(const QByteArray& /*workspaceId*/)
 {
 	QSet<int> ids;
 
@@ -860,7 +861,7 @@ int CDocumentServiceBase::GetUndoManagerNextModelId(const QByteArray& /*userId*/
 
 void CDocumentServiceBase::InitializeDocumentObservers(
 			WorkingDocument& document,
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
 	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(document.objectPtr.GetPtr());
@@ -875,14 +876,15 @@ void CDocumentServiceBase::InitializeDocumentObservers(
 		modelPtr->AttachObserver(this);
 	}
 
+	// the stored state is the document as loaded from its source: unsaved changes the context restores stay unsaved
+	document.undoManagerPtr->StoreDocumentState();
+
 	imtdoc::IPersistentUndoManager* persistentUndoManagerPtr = dynamic_cast<imtdoc::IPersistentUndoManager*>(document.undoManagerPtr.GetPtr());
 	if (persistentUndoManagerPtr != nullptr){
 		persistentUndoManagerPtr->InitializeDocumentContext(documentId, document.typeId);
 	}
 
-	document.undoManagerPtr->StoreDocumentState();
-
-	int undoManagerModelId = GetUndoManagerNextModelId(userId);
+	int undoManagerModelId = GetUndoManagerNextModelId(workspaceId);
 	document.undoManagerModelId = undoManagerModelId;
 	if (undoModelPtr != nullptr){
 		m_undoManagerObserver.RegisterModel(undoModelPtr, undoManagerModelId);
@@ -891,9 +893,9 @@ void CDocumentServiceBase::InitializeDocumentObservers(
 
 
 CDocumentServiceBase::WorkingDocument* CDocumentServiceBase::FindDocument(
-	const QByteArray& userId, const QByteArray& documentId)
+	const QByteArray& workspaceId, const QByteArray& documentId)
 {
-	if (!m_userDocumentIds.value(userId).contains(documentId)){
+	if (!m_workspaceDocumentIds.value(workspaceId).contains(documentId)){
 		return nullptr;
 	}
 
@@ -907,10 +909,10 @@ CDocumentServiceBase::WorkingDocument* CDocumentServiceBase::FindDocument(
 
 
 const CDocumentServiceBase::WorkingDocument* CDocumentServiceBase::FindDocument(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId) const
 {
-	return const_cast<CDocumentServiceBase*>(this)->FindDocument(userId, documentId);
+	return const_cast<CDocumentServiceBase*>(this)->FindDocument(workspaceId, documentId);
 }
 
 
@@ -929,30 +931,30 @@ bool CDocumentServiceBase::FindDocument(int undoManagerModelId, QByteArray& outD
 
 
 CDocumentServiceBase::WorkingDocument& CDocumentServiceBase::InsertDocument(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
-	QByteArrayList& userDocumentIds = m_userDocumentIds[userId];
-	if (!userDocumentIds.contains(documentId)){
-		userDocumentIds.append(documentId);
+	QByteArrayList& workspaceDocumentIds = m_workspaceDocumentIds[workspaceId];
+	if (!workspaceDocumentIds.contains(documentId)){
+		workspaceDocumentIds.append(documentId);
 	}
 
 	return m_documents[documentId];
 }
 
 
-void CDocumentServiceBase::RemoveDocument(const QByteArray& userId, const QByteArray& documentId)
+void CDocumentServiceBase::RemoveDocument(const QByteArray& workspaceId, const QByteArray& documentId)
 {
-	auto userIt = m_userDocumentIds.find(userId);
-	if (userIt == m_userDocumentIds.end() || userIt.value().removeAll(documentId) == 0){
+	auto workspaceIt = m_workspaceDocumentIds.find(workspaceId);
+	if (workspaceIt == m_workspaceDocumentIds.end() || workspaceIt.value().removeAll(documentId) == 0){
 		return;
 	}
 
-	if (userIt.value().isEmpty()){
-		m_userDocumentIds.erase(userIt);
+	if (workspaceIt.value().isEmpty()){
+		m_workspaceDocumentIds.erase(workspaceIt);
 	}
 
-	if (GetDocumentUserIds(documentId).isEmpty()){
+	if (GetDocumentWorkspaceIds(documentId).isEmpty()){
 		m_documents.remove(documentId);
 	}
 }
@@ -961,23 +963,23 @@ void CDocumentServiceBase::RemoveDocument(const QByteArray& userId, const QByteA
 void CDocumentServiceBase::ClearDocuments()
 {
 	m_documents.clear();
-	m_userDocumentIds.clear();
+	m_workspaceDocumentIds.clear();
 }
 
 
-QByteArrayList CDocumentServiceBase::GetUserDocumentIds(const QByteArray& userId) const
+QByteArrayList CDocumentServiceBase::GetWorkspaceDocumentIds(const QByteArray& workspaceId) const
 {
-	return m_userDocumentIds.value(userId);
+	return m_workspaceDocumentIds.value(workspaceId);
 }
 
 
-QByteArrayList CDocumentServiceBase::GetDocumentUserIds(const QByteArray& documentId) const
+QByteArrayList CDocumentServiceBase::GetDocumentWorkspaceIds(const QByteArray& documentId) const
 {
 	QByteArrayList retVal;
 
-	for (auto userIt = m_userDocumentIds.constBegin(); userIt != m_userDocumentIds.constEnd(); ++userIt){
-		if (userIt.value().contains(documentId)){
-			retVal.append(userIt.key());
+	for (auto workspaceIt = m_workspaceDocumentIds.constBegin(); workspaceIt != m_workspaceDocumentIds.constEnd(); ++workspaceIt){
+		if (workspaceIt.value().contains(documentId)){
+			retVal.append(workspaceIt.key());
 		}
 	}
 
@@ -997,7 +999,7 @@ bool CDocumentServiceBase::IsDocumentDirty(const WorkingDocument& document)
 
 
 void CDocumentServiceBase::OnDocumentDataLoaded(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
 	QByteArray typeId;
@@ -1007,7 +1009,7 @@ void CDocumentServiceBase::OnDocumentDataLoaded(
 
 	{
 		QMutexLocker locker(&m_mutex);
-		WorkingDocument* documentPtr = FindDocument(userId, documentId);
+		WorkingDocument* documentPtr = FindDocument(workspaceId, documentId);
 		if (documentPtr == nullptr){
 			return;
 		}
@@ -1020,7 +1022,7 @@ void CDocumentServiceBase::OnDocumentDataLoaded(
 
 	{
 		QMutexLocker locker(&m_mutex);
-		WorkingDocument* documentPtr = FindDocument(userId, documentId);
+		WorkingDocument* documentPtr = FindDocument(workspaceId, documentId);
 		if (documentPtr != nullptr){
 			documentPtr->isLoading = false;
 		}
@@ -1029,7 +1031,7 @@ void CDocumentServiceBase::OnDocumentDataLoaded(
 	for (IDocumentServiceEventHandler* handlerPtr : GetDocumentServiceEventHandlers()){
 		if (handlerPtr != nullptr){
 			CDocumentDataLoadedEvent event(
-						userId,
+						workspaceId,
 						documentId,
 						typeId,
 						name,
@@ -1044,7 +1046,7 @@ void CDocumentServiceBase::OnDocumentDataLoaded(
 void CDocumentServiceBase::OnUndoManagerChanged(int modelId)
 {
 	QByteArray documentId;
-	QByteArrayList userIds;
+	QByteArrayList workspaceIds;
 	QByteArray docTypeId;
 	QString docName;
 	QByteArray documentSourceRef;
@@ -1065,18 +1067,18 @@ void CDocumentServiceBase::OnUndoManagerChanged(int modelId)
 		newIsDirty = IsDocumentDirty(document);
 		document.isDirty = newIsDirty;
 
-		userIds = GetDocumentUserIds(documentId);
+		workspaceIds = GetDocumentWorkspaceIds(documentId);
 		docTypeId = document.typeId;
 		docName = document.name;
 		documentSourceRef = document.documentSourceRef;
 		docUndoManagerPtr = document.undoManagerPtr;
 	}
 
-	for (const QByteArray& userId : userIds){
+	for (const QByteArray& workspaceId : workspaceIds){
 		for (IDocumentServiceEventHandler* handlerPtr : GetDocumentServiceEventHandlers()){
 			if (handlerPtr != nullptr){
 				CDocumentUndoRedoChangedEvent event(
-							userId,
+							workspaceId,
 							documentId,
 							docTypeId,
 							docName,
@@ -1174,11 +1176,11 @@ void CDocumentServiceBase::OnUpdate(imod::IModel* modelPtr, const istd::IChangea
 	istd::IChangeable* changeablePtr = dynamic_cast<istd::IChangeable*>(modelPtr);
 
 	// Iterate over a copy: event handlers may open or close documents
-	const UserDocumentIdsMap userDocumentIds = m_userDocumentIds;
-	for (auto userIt = userDocumentIds.constBegin(); userIt != userDocumentIds.constEnd(); ++userIt){
-		const QByteArray& userId = userIt.key();
-		for (const QByteArray& documentId : userIt.value()){
-			const WorkingDocument* workingDocumentPtr = FindDocument(userId, documentId);
+	const WorkspaceDocumentIdsMap workspaceDocumentIds = m_workspaceDocumentIds;
+	for (auto workspaceIt = workspaceDocumentIds.constBegin(); workspaceIt != workspaceDocumentIds.constEnd(); ++workspaceIt){
+		const QByteArray& workspaceId = workspaceIt.key();
+		for (const QByteArray& documentId : workspaceIt.value()){
+			const WorkingDocument* workingDocumentPtr = FindDocument(workspaceId, documentId);
 			if (workingDocumentPtr == nullptr || workingDocumentPtr->objectPtr.GetPtr() != changeablePtr){
 				continue;
 			}
@@ -1187,7 +1189,7 @@ void CDocumentServiceBase::OnUpdate(imod::IModel* modelPtr, const istd::IChangea
 			for (IDocumentServiceEventHandler* handlerPtr : GetDocumentServiceEventHandlers()){
 				if (handlerPtr != nullptr){
 					CDocumentChangedEvent event(
-								userId,
+								workspaceId,
 								documentId,
 								workingDocument.typeId,
 								workingDocument.name,

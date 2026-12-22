@@ -19,6 +19,21 @@ function GqlIsPlainObject(value){
 }
 
 
+// A list stored in an SDL property is a Qt sequence wrapper in the native client: it has a length
+// and indexed items but is not an Array.
+function GqlIsArrayLike(value){
+	if (value === null || typeof value !== "object" || GqlIsObject(value)){
+		return false
+	}
+
+	if (typeof Qt !== "undefined" && Qt.isQtObject && Qt.isQtObject(value)){
+		return false
+	}
+
+	return typeof value.length === "number" && value.length >= 0 && typeof value.toGraphQL !== "function"
+}
+
+
 function GqlCreateString(value){
 	let retVal = value.replace(/\\/g, "\\\\")
 	retVal = retVal.replace(/\"/g, "\\\"")
@@ -63,7 +78,7 @@ function GqlCreateValue(value, fieldId){
 		return value ? "true" : "false"
 	}
 
-	if (Array.isArray(value)){
+	if (Array.isArray(value) || GqlIsArrayLike(value)){
 		let items = []
 		for (let i = 0; i < value.length; ++i){
 			items.push(GqlCreateValue(value[i], fieldId))

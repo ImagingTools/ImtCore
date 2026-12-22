@@ -1,6 +1,7 @@
 // TableModel and TableModelColumn of Qt.labs.qmlmodels (qqmlabstractcolumnmodel.cpp, qqmltablemodel.cpp,
 // qqmltablemodelcolumn.cpp of Qt 6.12). The columns and the roles of each come from the TableModelColumns and the first
 // row once the model is complete; the rows are JavaScript objects, copied in as QVariant copies them.
+const { moveRange } = require('../../Core/arrayRange')
 const engine = require('../../Core/engine')
 const { QtObject } = require('../../Core/QtObject')
 const { defineType } = require('../../Core/type')
@@ -34,8 +35,31 @@ class TableModelColumn extends QtObject {
 }
 defineType(TableModelColumn, { props: Object.fromEntries(SUPPORTED_ROLES.map(([, name]) => [name, 'var'])) })
 
-// QVariant of a JavaScript value: arrays copied, objects copied as a QVariantMap (a QMap: its keys sorted), other values as
-// they are (QJSValue::toVariant)
+const hasOwn = Object.prototype.hasOwnProperty
+
+// Compare incoming data to the stored QVariant copy before allocating another copy.
+// Ignore methods as toVariant does. Object key order is immaterial.
+function sameVariant(value, stored){
+    if(value === stored) return true
+    if(!value || typeof value !== 'object') return Number.isNaN(value) && Number.isNaN(stored)
+    if(Array.isArray(value)){
+        if(!Array.isArray(stored) || value.length !== stored.length) return false
+        for(let i = 0; i < value.length; i++) if(!sameVariant(value[i], stored[i])) return false
+        return true
+    }
+    if(!isMap(value) || !isMap(stored)) return false
+    let count = 0
+    for(let key of Object.keys(value)){
+        const member = value[key]
+        if(typeof member === 'function') continue
+        if(!hasOwn.call(stored, key)) return false
+        if(member !== stored[key] && !sameVariant(member, stored[key])) return false
+        count++
+    }
+    return count === Object.keys(stored).length
+}
+
+// QVariant maps are copied in sorted key order, as in QJSValue::toVariant.
 function toVariant(value){
     if(Array.isArray(value)) return value.map(toVariant)
     if(value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype){
@@ -77,6 +101,13 @@ class AbstractColumnModel extends AbstractItemModel {
         this.$columnMetadata = []
         this.$roleNamesMap = new Map()
         engine.scheduleComponentComplete(this)
+    }
+
+    // The model owns a QVariant copy and emits rowsChanged itself. The generic setter
+    // would retain the input too and notify a second time, even on a rejected write.
+    $write(id, value){
+        if(id === this.constructor.ROWS) this.$setRows(value)
+        else super.$write(id, value)
     }
 
     // the columns: the TableModelColumns declared in the model, or the list assigned to columns
@@ -202,8 +233,23 @@ class AbstractColumnModel extends AbstractItemModel {
         this.$roleNameCache = null
     }
 
+    // Column getters can change between writes. Resolve them once per batch in Qt role order.
+    $validationRoles(){
+        const roles = []
+        const columns = this.$columns()
+        for(let i = 0; i < columns.length; i++){
+            const metadata = this.$columnMetadata[i]
+            if(!metadata) continue
+            for(let roleName of columns[i].$getters().keys()){
+                const role = metadata.get(roleName)
+                if(role && role.string) roles.push(role)
+            }
+        }
+        return roles
+    }
+
     // QQmlAbstractColumnModel::validateNewRow
-    $validateNewRow(functionName, row, operation = 'other'){
+    $validateNewRow(functionName, row, operation = 'other', roles){
         if(!this.$columnMetadata.length) return true
         if(operation !== 'setRows' && !isMap(row) && !Array.isArray(row)){
             if(!row || typeof row !== 'object'){
@@ -219,22 +265,16 @@ class AbstractColumnModel extends AbstractItemModel {
             this.$warn(functionName + ': expected ' + this.$columnCountValue + ' columns, but only got ' + Object.keys(row).length)
             return false
         }
-        let columns = this.$columns()
-        for(let columnIndex = 0; columnIndex < columns.length; columnIndex++){
-            let metadata = this.$columnMetadata[columnIndex]
-            for(let roleName of columns[columnIndex].$getters().keys()){
-                let roleData = metadata.get(roleName)
-                if(!roleData || !roleData.string) continue
-                if(!(roleData.name in row)){
-                    this.$warn(functionName + ': expected a property named "' + roleData.name + '" in row')
-                    return false
-                }
-                let value = row[roleData.name]
-                if(!sameType(typeOf(value), roleData.type) && !convertible(value, roleData.type)){
-                    this.$warn(functionName + ': expected the property named "' + roleData.name + '" to be of type "' + roleData.type
-                        + '", but got "' + typeOf(value) + '" instead')
-                    return false
-                }
+        for(let roleData of roles || this.$validationRoles()){
+            if(!(roleData.name in row)){
+                this.$warn(functionName + ': expected a property named "' + roleData.name + '" in row')
+                return false
+            }
+            let value = row[roleData.name]
+            if(!sameType(typeOf(value), roleData.type) && !convertible(value, roleData.type)){
+                this.$warn(functionName + ': expected the property named "' + roleData.name + '" to be of type "' + roleData.type
+                    + '", but got "' + typeOf(value) + '" instead')
+                return false
             }
         }
         return true
@@ -272,8 +312,8 @@ class TableModel extends AbstractColumnModel {
             this.$warn('setRows(): the type of "rows" is ' + (rows === null ? 'null' : typeof rows) + ' but an array is expected')
             return
         }
+        if(sameVariant(rows, this.$rowsData)) return
         let list = toVariant(rows)
-        if(JSON.stringify(list) === JSON.stringify(this.$rowsData) && list.length === this.$rowsData.length) return
         if(!this.$completed){
             this.$rowsData = list
             return
@@ -288,7 +328,8 @@ class TableModel extends AbstractColumnModel {
         }
         let first = !this.$columnMetadata.length
         if(!first){
-            for(let row of list) if(!this.$validateNewRow('setRows()', row, 'setRows')) return
+            const roles = this.$validationRoles()
+            for(let row of list) if(!this.$validateNewRow('setRows()', row, 'setRows', roles)) return
         }
         let oldRowCount = this.$rowCountValue
         this.beginResetModel()
@@ -384,8 +425,7 @@ class TableModel extends AbstractColumnModel {
             return
         }
         this.beginMoveRows(INVALID, fromRowIndex, fromRowIndex + rows - 1, INVALID, toRowIndex > fromRowIndex ? toRowIndex + rows : toRowIndex)
-        let moved = this.$rowsData.splice(fromRowIndex, rows)
-        this.$rowsData.splice(toRowIndex, 0, ...moved)
+        moveRange(this.$rowsData, fromRowIndex, toRowIndex, rows)
         this.endMoveRows()
         engine.emitArgs(this, this.constructor.SIGNAL_rowsChanged, [])
     }
@@ -422,7 +462,7 @@ class TableModel extends AbstractColumnModel {
 defineType(TableModel, {
     props: {
         // the rows read back as the model has them (a copy, as QVariant gives it), written through setRows
-        rows: { kind: 'var', effect: (model, value) => model.$setRows(value), get(){
+        rows: { kind: 'var', get(){
             engine.track(this, TableModel.SIGNAL_rowsChanged)
             return toVariant(this.$rowsData)
         } },

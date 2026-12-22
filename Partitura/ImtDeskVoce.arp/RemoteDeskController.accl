@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6435" Description="ACF"/>
+            <Version Id="1" Number="2410" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="395264" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="Demultiplexer" X="50" Y="50" Note=""/>
+        <Element ComponentName="SubscriberDemultiplexer" X="300" Y="50" Note=""/>
+        <Element ComponentName="Subscription" X="550" Y="50" Note=""/>
+        <Element ComponentName="RequestProxy" X="50" Y="225" Note=""/>
+        <Element ComponentName="CollectionProxy" X="300" Y="225" Note=""/>
+        <Element ComponentName="CommandsProxy" X="550" Y="225" Note=""/>
+        <Element ComponentName="DocumentServiceProxy" X="800" Y="225" Note=""/>
+        <Element ComponentName="AttachmentStorage" X="50" Y="400" Note=""/>
+        <Element ComponentName="CollectionChangeBridge" X="300" Y="400" Note=""/>
+        <Element ComponentName="DocumentChangeBridge" X="550" Y="400" Note=""/>
+        <Element ComponentName="ConnectionSubscriber" X="800" Y="400" Note=""/>
+        <Element ComponentName="NotificationReceiver" X="1050" Y="400" Note=""/>
+        <Element ComponentName="ApiClient" X="50" Y="575" Note=""/>
+        <Element ComponentName="GraphQLClientEngine" X="300" Y="575" Note=""/>
+        <Element ComponentName="ServerCredential" X="550" Y="575" Note=""/>
+    </PositionMap>
+    <EmbeddedRegistries/>
+</Acf>

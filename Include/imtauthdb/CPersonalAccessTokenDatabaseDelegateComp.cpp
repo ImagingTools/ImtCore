@@ -100,6 +100,20 @@ bool CPersonalAccessTokenDatabaseDelegateComp::UpdateLastUsedAt(const QByteArray
 }
 
 
+imtauth::IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenDatabaseDelegateComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	if (!CheckSchema()){
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+	CPersonalAccessTokenSqlPersistence persistence(*m_databaseEngineCompPtr);
+	const imtauth::IPersonalAccessTokenManager::DeletionResult result = persistence.DeleteActiveToken(tokenId);
+	if (result == imtauth::IPersonalAccessTokenManager::DR_FAILED){
+		SendErrorMessage(0, persistence.GetErrorMessage(), "DeleteActiveToken");
+	}
+	return result;
+}
+
+
 istd::IChangeableUniquePtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -129,6 +143,10 @@ istd::IChangeableUniquePtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjec
 
 	if (record.contains("ClientProductId")){
 		tokenPtr->SetClientProductId(imtdb::VariantToByteArray(record.value("ClientProductId")));
+	}
+
+	if (record.contains("TenantId")){
+		tokenPtr->SetTenantId(imtdb::VariantToByteArray(record.value("TenantId")));
 	}
 
 	if (record.contains("ProductId")){
@@ -256,13 +274,16 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CPersonalAccessTokenDatabaseDeleg
 	const QString clientProductIdSql = clientProductId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(clientProductId));
 	const QString userIdSql = userId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(userId));
 	const QString revokedSql = revoked ? "TRUE" : "FALSE";
+	const QString tenantId = QString::fromUtf8(tokenPtr->GetTenantId());
+	const QString tenantIdSql = tenantId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(SqlEncode(tenantId));
 
 	NewObjectQuery retVal;
 
+	// The organization of a token is set once, here: an update never changes it
 	retVal.query = QString(
 			"INSERT INTO \"PersonalAccessTokens\""
-			"(\"Id\", \"Name\", \"Description\", \"UserId\", \"ProductId\", \"TokenHash\", \"Scopes\", \"CreatedAt\", \"LastUsedAt\", \"ExpiresAt\", \"Revoked\", \"ClientProductId\") "
-			"VALUES('%1', '%2', '%3', %4, %5, '%6', '%7', %8, %9, %10, %11, %12);")
+			"(\"Id\", \"Name\", \"Description\", \"UserId\", \"ProductId\", \"TokenHash\", \"Scopes\", \"CreatedAt\", \"LastUsedAt\", \"ExpiresAt\", \"Revoked\", \"ClientProductId\", \"TenantId\") "
+			"VALUES('%1', '%2', '%3', %4, %5, '%6', '%7', %8, %9, %10, %11, %12, %13);")
 		.arg(SqlEncode(QString::fromUtf8(tokenId)))
 		.arg(SqlEncode(name))
 		.arg(SqlEncode(description))
@@ -275,6 +296,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CPersonalAccessTokenDatabaseDeleg
 		.arg(expiresAtSql)
 		.arg(revokedSql)
 		.arg(clientProductIdSql)
+		.arg(tenantIdSql)
 		.toUtf8();
 
 	return retVal;
@@ -369,28 +391,11 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0){
-			idsStr += ", ";
-		}
-		idsStr += QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(objectIds[i])));
-	}
-
 	const QByteArray retVal = QStringLiteral(R"(DELETE FROM "PersonalAccessTokens" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
+		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
 
 	return retVal;
-}
-
-
-QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -435,26 +440,5 @@ QByteArray CPersonalAccessTokenDatabaseDelegateComp::CreateDescriptionObjectQuer
 		.toUtf8();
 }
 
-
-idoc::MetaInfoPtr CPersonalAccessTokenDatabaseDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CPersonalAccessTokenDatabaseDelegateComp::SetObjectMetaInfoFromRecord(
-	const QSqlRecord& record,
-	idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-
-	// No extra meta fields for PersonalAccessToken beyond BaseClass at the moment.
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-
-	return true;
-}
 
 } // namespace imtauthdb

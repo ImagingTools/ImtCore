@@ -12,6 +12,7 @@
 
 // ImtCore includes
 #include <imtbase/IDocumentChangeGenerator.h>
+#include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/COperationDescription.h>
 
@@ -22,13 +23,15 @@ namespace imtbase
 
 class CDocumentChangeGeneratorCompBase:
 			public ilog::CLoggerComponentBase,
-			virtual public imtbase::IDocumentChangeGenerator
+			virtual public imtbase::IDocumentChangeGenerator,
+			virtual public imtbase::IRevisionStateProvider
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_BASE_COMPONENT(CDocumentChangeGeneratorCompBase);
 		I_REGISTER_INTERFACE(imtbase::IDocumentChangeGenerator);
+		I_REGISTER_INTERFACE(imtbase::IRevisionStateProvider);
 		I_ASSIGN(m_objectCollectionCompPtr, "ObjectCollection", "Object collection", true, "ObjectCollection");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager", false, "TranslationManager");
 	I_END_COMPONENT;
@@ -54,6 +57,13 @@ protected:
 		QByteArrayList& addedValueList,
 		QByteArrayList& removedValueList) const;
 	bool IsUuid(const QByteArray& data) const;
+
+	/**
+		The name of the element \a objectId of \a collectionPtr, as the collection keeps it, without loading the object.
+		Gives the ID itself when it is no UUID or the element has no name or is not found, so that a deleted object stays
+		traceable in the history.
+	*/
+	QString FindObjectName(const imtbase::ICollectionInfo* collectionPtr, const QByteArray& objectId) const;
 
 	/**
 		Read the text of the parameter \a paramId, or an empty string when it is not available.
@@ -153,6 +163,19 @@ protected:
 				QString& errorMessage,
 				const iprm::IParamsSet* paramsPtr) override;
 	virtual QString GetOperationDescription(CObjectCollection& documentChangeCollection, const QByteArray& languageId = QByteArray()) override;
+	virtual bool CompareDocumentVersions(
+				const istd::IChangeable& oldDocument,
+				const istd::IChangeable& newDocument,
+				CObjectCollection& documentChangeCollection,
+				QString& errorMessage) override;
+
+	// reimplemented (imtbase::IRevisionStateProvider)
+	/**
+		Revisions of the stored document that GenerateDocumentChanges() compares with, read from the collection
+		ObjectCollection if it implements IRevisionStateProvider. Otherwise the state is not valid.
+	*/
+	virtual bool GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const override;
+
 	virtual QString GetKeyNameForOperation(const QByteArray& key, const QByteArray& value) const;
 
 private:

@@ -103,9 +103,32 @@ function parse(source, where){
     }
 }
 
+// resolve.shadow (codegen computeShadowed): the code reaches the root of the component of its file as the file sees it for
+// the names a derived type declares again. The root is the source resolve.shadow.root of an id, $self in the code of the
+// root, `this` in a method of the root (marked $qmlRoot); root.name of such a name and root[key] become
+// JQ.sv(root, T_File).name and JQ.sv(root, T_File)[key], which stay places to assign to
+function isShadowRoot(node, shadow){
+    return !!node.$qmlRoot || (shadow.selfIsRoot && node instanceof U.AST_SymbolRef && node.name === '$self')
+}
+
+function scopedMember(node, shadow){
+    if(!(node instanceof U.AST_Dot || node instanceof U.AST_Sub) || !isShadowRoot(node.expression, shadow)) return false
+    let key = node instanceof U.AST_Dot ? node.property : node.property instanceof U.AST_String ? node.property.value : null
+    return key === null || shadow.names.has(key)
+}
+
+// `this` of a method of the root: not in the functions the method makes, but in its arrow functions
+function markRootThis(fn){
+    fn.walk(new U.TreeWalker(function(node){
+        if(node !== fn && node instanceof U.AST_Lambda && !(node instanceof U.AST_Arrow)) return true
+        if(node instanceof U.AST_This) node.$qmlRoot = true
+    }))
+}
+
 // resolve.callingContext(), when the resolver has it: the calling context of the code for a call x.createQmlObject(...)
 // (QV4 callingQmlContext), as JS sources { qt, scope, ids }
 function transformFree(ast, resolve, free){
+    let shadow = resolve.shadow || null
     // Singleton.EnumValue: a value of the type (resolve.typeMember); T.Overlay: the attached object of a type of a
     // namespace (resolve.qualifiedMember); before the name in it is resolved
     const before = (node) => {
@@ -131,7 +154,14 @@ function transformFree(ast, resolve, free){
             let source = resolve(node.name)
             if(source === null || source === undefined) return undefined
             if(free) free.add(node.name)
-            return replacementNode(source)
+            let replacement = replacementNode(source)
+            if(shadow && source === shadow.root) replacement.$qmlRoot = true
+            if(node.name === 'Qt') replacement.$qmlQt = true
+            return replacement
+        }
+        if(shadow && scopedMember(node, shadow)){
+            node.expression = new U.AST_Call({ expression: replacementNode('JQ.sv'), args: [node.expression, replacementNode(shadow.cls)] })
+            return node
         }
         // `typeof name` of a name looked up at run time is "undefined" when it is not found, like JavaScript
         if(node instanceof U.AST_UnaryPrefix && node.operator === 'typeof' && node.expression instanceof U.AST_Call
@@ -139,6 +169,14 @@ function transformFree(ast, resolve, free){
             && node.expression.expression.expression instanceof U.AST_SymbolRef && node.expression.expression.expression.name === 'JQ'){
             node.expression.expression.property = 'ctxValue'
             return node
+        }
+        if(isMethodValue(node, this.parent())) return methodValue(node)
+        if(node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'callLater' && node.expression.expression.$qmlQt){
+            let first = node.args[0]
+            if((first instanceof U.AST_Dot || first instanceof U.AST_Sub) && !inOptionalChain(first) && !(first.expression instanceof U.AST_Super)){
+                // Read the callback before evaluating the remaining arguments.
+                node.args[0] = methodValue(first)
+            }
         }
         if(resolve.callingContext && node instanceof U.AST_Call && node.expression instanceof U.AST_Dot && node.expression.property === 'createComponent'){
             return new U.AST_Call({
@@ -159,6 +197,41 @@ function transformFree(ast, resolve, free){
         }
         return undefined
     })))
+}
+
+// obj.name, read and not called, of a name of a method of a type of the runtime (item.forceActiveFocus): a value bound to
+// obj, as a QObjectMethod is (JQ.methodValue checks at run time that obj[name] is such a method). Not a call, not a place
+// to write to, not the object of another member (timer.start.call)
+let methodNamesCache = null
+function methodNames(){
+    if(!methodNamesCache) methodNamesCache = require('../Runtime').methodNames()
+    return methodNamesCache
+}
+
+// a?.b.name: the chain ends at a null a and the whole of it is undefined, a call of the runtime in it would not end it
+function inOptionalChain(node){
+    for(let e = node; e instanceof U.AST_PropAccess || e instanceof U.AST_Call; e = e.expression){
+        if(e.optional) return true
+    }
+    return false
+}
+
+function isMethodValue(node, parent){
+    if(!(node instanceof U.AST_Dot) || inOptionalChain(node) || node.expression instanceof U.AST_Super || !methodNames().has(node.property)) return false
+    if(node.expression instanceof U.AST_SymbolRef && node.expression.name === 'JQ') return false
+    if(!parent) return true
+    if((parent instanceof U.AST_Call || parent instanceof U.AST_PropAccess) && parent.expression === node) return false
+    if(parent instanceof U.AST_Template && parent.tag === node) return false
+    if(parent instanceof U.AST_Assign && parent.left === node) return false
+    if(parent instanceof U.AST_Unary && (parent.operator === '++' || parent.operator === '--' || parent.operator === 'delete')) return false
+    if(parent instanceof U.AST_ForEnumeration && parent.init === node) return false
+    if(parent instanceof U.AST_DefaultValue && parent.name === node) return false
+    return !(parent instanceof U.AST_Destructured || parent instanceof U.AST_DestructuredKeyVal)
+}
+
+function methodValue(node){
+    let key = node instanceof U.AST_Dot ? new U.AST_String({ value: node.property }) : node.property
+    return new U.AST_Call({ start: node.start, end: node.end, expression: replacementNode('JQ.methodValue'), args: [node.expression, key] })
 }
 
 const PRINT = { beautify: false, comments: false, ascii_only: false }
@@ -275,6 +348,7 @@ function rewriteMethod(raw, prologue, resolve, where, waitNames = null){
         fn = ast.body[0].body
     }
     fn.body.unshift(U.parse(prologue).body[0])
+    if(resolve.shadow && resolve.shadow.selfIsRoot) markRootThis(fn)
     ast.figure_out_scope()
     ast = transformFree(ast, resolve, null)
     let code = ast.print_to_string(PRINT).replace(/;$/, '')

@@ -2,36 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN">
 <context>
-    <name>AccountCollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">编辑</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">移除</translation>
-    </message>
-</context>
-<context>
-    <name>AccountEditor</name>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">国家/地区</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="obsolete">城市</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="obsolete">邮政编码</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="obsolete">街道</translation>
-    </message>
-</context>
-<context>
     <name>AdministrationUi</name>
     <message>
         <location filename="../../../Qml/imtauthgui/AdministrationUi.qml" line="+12"/>
@@ -690,10 +660,6 @@
         <translation>移除</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation type="obsolete">删除</translation>
-    </message>
-    <message>
         <location line="+40"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-56"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-132"/>
@@ -807,10 +773,6 @@
         <location line="+8"/>
         <source>Client</source>
         <translation>客户端</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">产品</translation>
     </message>
     <message>
         <location line="+178"/>
@@ -4260,10 +4222,6 @@
 <context>
     <name>CFeatureInfoEditorGuiComp</name>
     <message>
-        <source>Main Window</source>
-        <translation type="vanished">主视窗</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtlicgui/CFeatureInfoEditorGuiComp.ui" line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+73"/>
         <source>Feature Information</source>
@@ -4280,36 +4238,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+1"/>
         <source>Feature-ID</source>
         <translation>功能 ID</translation>
-    </message>
-</context>
-<context>
-    <name>CFeatureTreeGuiComp</name>
-    <message>
-        <source>Main Window</source>
-        <translation type="vanished">主视窗</translation>
-    </message>
-</context>
-<context>
-    <name>CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Select revision</source>
-        <translation type="vanished">选择修订版本</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">修订版本</translation>
-    </message>
-    <message>
-        <source>Backup time</source>
-        <translation type="vanished">备份时间</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">用户</translation>
-    </message>
-    <message>
-        <source>Comment</source>
-        <translation type="vanished">注释</translation>
     </message>
 </context>
 <context>
@@ -4354,10 +4282,6 @@
 </context>
 <context>
     <name>CLicenseInfoEditorGuiComp</name>
-    <message>
-        <source>Main Window</source>
-        <translation type="vanished">主视窗</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtlicgui/CLicenseInfoEditorGuiComp.ui" line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CLicenseInfoEditorGuiComp.h" line="+73"/>
@@ -4924,13 +4848,6 @@
     </message>
 </context>
 <context>
-    <name>CProductLicensingInfoGuiComp</name>
-    <message>
-        <source>Product Licensing</source>
-        <translation type="vanished">产品许可</translation>
-    </message>
-</context>
-<context>
     <name>CProgressDialog</name>
     <message>
         <location filename="../../../Include/imtgui/CProgressDialog.ui" line="+20"/>
@@ -5396,26 +5313,10 @@
         <translation>关闭</translation>
     </message>
     <message>
-        <source>Remember me</source>
-        <translation type="vanished">记住我</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation type="vanished">日志</translation>
-    </message>
-    <message>
         <location line="-312"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="-10"/>
         <source>Log out</source>
         <translation>注销</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation type="vanished">设定</translation>
-    </message>
-    <message>
-        <source>Keyboard</source>
-        <translation type="vanished">键盘</translation>
     </message>
     <message>
         <location line="+19"/>
@@ -5428,18 +5329,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+2"/>
         <source>Quit</source>
         <translation>退出</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">用户</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="vanished">密码</translation>
-    </message>
-    <message>
-        <source>Login</source>
-        <translation type="vanished">登录</translation>
     </message>
 </context>
 <context>
@@ -5835,10 +5724,6 @@
 <context>
     <name>ChangePasswordDialog</name>
     <message>
-        <source>OK</source>
-        <translation type="obsolete">正常</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+15"/>
         <source>Save</source>
         <translation>保存</translation>
@@ -5951,14 +5836,6 @@
 </context>
 <context>
     <name>CollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">编辑</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">移除</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+529"/>
         <source>Please select an item for showing additional informations</source>
@@ -6099,13 +5976,6 @@
     </message>
 </context>
 <context>
-    <name>CollectionViewCommandsObserver</name>
-    <message>
-        <source>Open</source>
-        <translation type="obsolete">开放式</translation>
-    </message>
-</context>
-<context>
     <name>ComboBoxAddressElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/ComboBoxAddressElementView.qml" line="+13"/>
@@ -6166,22 +6036,10 @@
     </message>
 </context>
 <context>
-    <name>ContactInfoEditor</name>
+    <name>ConstrainedIntegerParamEditor</name>
     <message>
-        <source>Country</source>
-        <translation type="obsolete">国家/地区</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="obsolete">城市</translation>
-    </message>
-    <message>
-        <source>Postal code</source>
-        <translation type="obsolete">邮政编码</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="obsolete">街道</translation>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>请输入 %1 到 %2 之间的整数</translation>
     </message>
 </context>
 <context>
@@ -6613,14 +6471,6 @@
 <context>
     <name>DocumentWorkspaceCommandsDelegate</name>
     <message>
-        <source>Edit</source>
-        <translation type="obsolete">编辑</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">移除</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/DocumentWorkspaceCommandsDelegate.qml" line="+12"/>
         <source>Document history</source>
         <translation>文档历史记录</translation>
@@ -6647,28 +6497,6 @@
         <location line="+1"/>
         <source>Please enter a value greater than or equal to</source>
         <translation>请输入一个大于或等于以下的值</translation>
-    </message>
-</context>
-<context>
-    <name>EditFeatureDialog</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="obsolete">功能名称</translation>
-    </message>
-</context>
-<context>
-    <name>EditLicenseDialog</name>
-    <message>
-        <source>License-ID</source>
-        <translation type="obsolete">许可证 ID</translation>
-    </message>
-    <message>
-        <source>License Name</source>
-        <translation type="obsolete">许可证名称</translation>
-    </message>
-    <message>
-        <source>Edit License</source>
-        <translation type="obsolete">编辑许可证</translation>
     </message>
 </context>
 <context>
@@ -6805,10 +6633,6 @@
 </context>
 <context>
     <name>FilterPanelDecorator</name>
-    <message>
-        <source>Enter some text to filter the item list</source>
-        <translation type="obsolete">输入搜索关键词以过滤项列表</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+217"/>
         <source>Document State</source>
@@ -7010,13 +6834,6 @@
     </message>
 </context>
 <context>
-    <name>GroupEditor</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">描述</translation>
-    </message>
-</context>
-<context>
     <name>InputActions</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/InputActions.qml" line="+37"/>
@@ -7057,25 +6874,6 @@
         <location line="+17"/>
         <source>Cancel</source>
         <translation>取消</translation>
-    </message>
-</context>
-<context>
-    <name>InstallationInfoEditor</name>
-    <message>
-        <source>Instance-ID</source>
-        <translation type="obsolete">实例 ID</translation>
-    </message>
-    <message>
-        <source>Customer</source>
-        <translation type="obsolete">客户</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">产品</translation>
-    </message>
-    <message>
-        <source>Licenses</source>
-        <translation type="obsolete">许可证</translation>
     </message>
 </context>
 <context>
@@ -7134,29 +6932,11 @@
     </message>
 </context>
 <context>
-    <name>LicenseInstanceItemDelegate</name>
-    <message>
-        <source>Unlimited</source>
-        <translation type="obsolete">无限制</translation>
-    </message>
-</context>
-<context>
     <name>LogView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/LogView.qml" line="+31"/>
         <source>Log</source>
         <translation>日志</translation>
-    </message>
-</context>
-<context>
-    <name>LoginDialog</name>
-    <message>
-        <source>Remember me</source>
-        <translation type="obsolete">记住我</translation>
-    </message>
-    <message>
-        <source>Login</source>
-        <translation type="obsolete">登录</translation>
     </message>
 </context>
 <context>
@@ -7272,10 +7052,6 @@
 <context>
     <name>MultiDocWorkspaceView</name>
     <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="obsolete">请输入文档名称：</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+172"/>
         <source>Save document</source>
         <translation>保存文档</translation>
@@ -7358,21 +7134,6 @@
     </message>
 </context>
 <context>
-    <name>PackageView</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="obsolete">功能名称</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="obsolete">功能 ID</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">描述</translation>
-    </message>
-</context>
-<context>
     <name>PackageViewItemDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageViewItemDelegate.qml" line="+152"/>
@@ -7432,10 +7193,6 @@
         <location line="+2"/>
         <source>Enter the new password</source>
         <translation>请输入新密码</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">密码</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -7786,13 +7543,6 @@
     </message>
 </context>
 <context>
-    <name>PreferencePage</name>
-    <message>
-        <source>Close</source>
-        <translation type="obsolete">关闭</translation>
-    </message>
-</context>
-<context>
     <name>ProductCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/ProductCollectionViewCommandsDelegate.qml" line="+15"/>
@@ -7827,14 +7577,6 @@
 </context>
 <context>
     <name>ProductView</name>
-    <message>
-        <source>License Name</source>
-        <translation type="obsolete">许可证名称</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="obsolete">许可证 ID</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+50"/>
         <source>Feature Name</source>
@@ -8223,66 +7965,6 @@
         <translation>注销</translation>
     </message>
     <message>
-        <source>Target folder &apos;%1&apos; could not be created</source>
-        <translation type="vanished">无法创建目标文件夹&apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Revision &apos;%1&apos; does not contain object data file</source>
-        <translation type="vanished">修订版本 &apos;%1&apos; 未包含对象数据文件</translation>
-    </message>
-    <message>
-        <source>File could not be copied from &apos;%1&apos; to &apos;%2&apos;</source>
-        <translation type="vanished">无法将文件从 &apos;%1’ 复制到 &apos;%2&apos;</translation>
-    </message>
-    <message>
-        <source>File doesn&apos;t exist &apos;%1&apos;</source>
-        <translation type="vanished">文件不存在 &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>No file with the ID &apos;%1&apos; was found in the repository. File could not be updated</source>
-        <translation type="vanished">在存储库未找到 ID 为 &apos;%1&apos; 的文件。无法更新文件</translation>
-    </message>
-    <message>
-        <source>Meta-informations could not be created for&apos;%1&apos;. File could not be updated</source>
-        <translation type="vanished">无法为 &apos;%1&apos; 创建元信息。无法更新文件</translation>
-    </message>
-    <message>
-        <source>Permissions for the file &apos;%1&apos; could not be set</source>
-        <translation type="vanished">无法设置文件 &apos;%1&apos; 的权限</translation>
-    </message>
-    <message>
-        <source>Meta information of the file &apos;%1&apos; could not be updated</source>
-        <translation type="vanished">无法更新文件 &apos;%1&apos; 的元信息</translation>
-    </message>
-    <message>
-        <source>File &apos;%1&apos; could not be copied to %2</source>
-        <translation type="vanished">文件 &apos;%1’ 无法复制到 %2</translation>
-    </message>
-    <message>
-        <source>File could not be saved into &apos;%1&apos;</source>
-        <translation type="vanished">无法将文件保存至 &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Revision contents file &apos;%1&apos; not exists</source>
-        <translation type="vanished">修订内容文件 &apos;%1&apos; 不存在</translation>
-    </message>
-    <message>
-        <source>Revision &apos;%1&apos; could not be decompressed</source>
-        <translation type="vanished">修订版本&apos;%1&apos; 无法解压缩</translation>
-    </message>
-    <message>
-        <source>No compressor component. Load history container failed</source>
-        <translation type="vanished">缺少压缩组件。加载历史记录容器失败</translation>
-    </message>
-    <message>
-        <source>Cannot create temporary folder. Load history container failed</source>
-        <translation type="vanished">无法创建临时文件夹。加载历史记录容器失败</translation>
-    </message>
-    <message>
-        <source>Unable to deserialize history container &quot;%1&quot;. History container skipped</source>
-        <translation type="vanished">无法反序列化历史记录容器 &quot;%1&quot;。历史记录容器被跳过</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtloggui/CProductionQualityItem.cpp" line="+106"/>
         <source>Oks: %1
 Warnings: %2
@@ -8553,10 +8235,6 @@ Errors: 0</source>
         <translation>将文档另存为...</translation>
     </message>
     <message>
-        <source>Features</source>
-        <translation type="vanished">功能</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtlic/CProductInstanceMetaInfo.cpp" line="+18"/>
         <location filename="../../../Include/imtlic/CProductLicensingInfoMetaInfoCreatorComp.cpp" line="+67"/>
         <source>Licenses</source>
@@ -8652,30 +8330,6 @@ Errors: 0</source>
         <translation>ID 为 &apos;%1&apos; 的功能依赖 ID 为 &apos;%2&apos; 的功能</translation>
     </message>
     <message>
-        <source>Feature</source>
-        <translation type="vanished">功能</translation>
-    </message>
-    <message>
-        <source>License file &apos;%1&apos; doesn&apos;t exist</source>
-        <translation type="vanished">许可证文件 &apos;%1&apos; 不存在</translation>
-    </message>
-    <message>
-        <source>You have no valid license to run this software anymore. You have %1 day(s) to update your system with a valid license</source>
-        <translation type="vanished">您不再有运行此软件的有效许可证。您有 %1 天的时间使用有效许可证更新您的系统</translation>
-    </message>
-    <message>
-        <source>You have no license to run this software. License file: &apos;%1&apos;</source>
-        <translation type="vanished">您没有运行此软件的许可证。许可证文件：&apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>License fingerprint could not be updated</source>
-        <translation type="vanished">无法更新许可证指纹</translation>
-    </message>
-    <message>
-        <source>License was successfully loaded</source>
-        <translation type="vanished">已成功加载许可证</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtrest/CHttpHtmlFolderBasedServletComp.cpp" line="+92"/>
         <source>Directory</source>
         <translation>目录</translation>
@@ -8709,14 +8363,6 @@ Errors: 0</source>
         <location line="+13"/>
         <source>Parent direcotry</source>
         <translation>父目录</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation type="vanished">浅色</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="vanished">深色</translation>
     </message>
     <message>
         <location filename="../../../Include/imtgeo/CAddressCollectionControllerComp.cpp" line="+58"/>
@@ -8975,13 +8621,6 @@ Errors: 0</source>
     </message>
 </context>
 <context>
-    <name>RoleEditor</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">描述</translation>
-    </message>
-</context>
-<context>
     <name>RoleView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+99"/>
@@ -9199,10 +8838,6 @@ Errors: 0</source>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Password</source>
-        <translation type="obsolete">密码</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Please fill in the information for the system administrator</source>
         <translation>请填写系统管理员的信息</translation>
@@ -9235,15 +8870,6 @@ Errors: 0</source>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>Close document</source>
-        <translation type="vanished">关闭文档</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">是否要保存对文档 %1 所作的更改</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
@@ -9323,13 +8949,6 @@ Input-ID: </source>
         <location line="+1"/>
         <source>Reset header settings to default ?</source>
         <translation>将表头设置重置为默认值？</translation>
-    </message>
-</context>
-<context>
-    <name>TableInstanceLicensesDelegate</name>
-    <message>
-        <source>Unlimited</source>
-        <translation type="obsolete">无限制</translation>
     </message>
 </context>
 <context>
@@ -9506,14 +9125,6 @@ Input-ID: </source>
 <context>
     <name>UserCollectionView</name>
     <message>
-        <source>Edit</source>
-        <translation type="obsolete">编辑</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">移除</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+60"/>
         <source>System Info</source>
         <translation>系统信息</translation>
@@ -9567,17 +9178,6 @@ Input-ID: </source>
         <location line="+7"/>
         <source>No groups</source>
         <translation>无群组</translation>
-    </message>
-</context>
-<context>
-    <name>UserEditor</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">密码</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="obsolete">名称</translation>
     </message>
 </context>
 <context>
@@ -9672,17 +9272,6 @@ Input-ID: </source>
     <message>
         <source>Unable to change the password.</source>
         <translation>无法修改密码。</translation>
-    </message>
-</context>
-<context>
-    <name>UserGroupCollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">编辑</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">移除</translation>
     </message>
 </context>
 <context>
@@ -10430,13 +10019,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtbase::CDatabaseAccessSettingsRepresentationControllerComp</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">密码</translation>
-    </message>
-</context>
-<context>
     <name>imtbase::CDocumentChangeGeneratorCompBase</name>
     <message>
         <location filename="../../../Include/imtbase/CDocumentChangeGeneratorCompBase.cpp" line="+121"/>
@@ -10542,10 +10124,6 @@ Input-ID: </source>
 <context>
     <name>imtgui::CDocumentCollectionViewDelegateComp</name>
     <message>
-        <source>Edit</source>
-        <translation type="vanished">编辑</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/CDocumentCollectionViewDelegateComp.cpp" line="+80"/>
         <source>Collection Manager</source>
         <translation>集合管理器</translation>
@@ -10571,29 +10149,9 @@ Input-ID: </source>
         <translation>无法导入文件 &apos;%1&apos;。无法加载文件内容</translation>
     </message>
     <message>
-        <source>File &quot;%1&quot;could not be exported</source>
-        <translation type="vanished">无法导出文件 &apos;%1&apos;</translation>
-    </message>
-    <message>
         <location line="+44"/>
         <source>Remove</source>
         <translation>移除</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">从集合中移除所选文档</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; is currently being edited and cannot be deleted</source>
-        <translation type="vanished">文档 &apos;%1&apos; 当前正在被编辑，因此无法删除</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; could not be opened</source>
-        <translation type="vanished">无法打开文档 &quot;%1&quot;</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">编辑现有对象</translation>
     </message>
     <message>
         <location line="+538"/>
@@ -10635,109 +10193,6 @@ Input-ID: </source>
         <location line="+17"/>
         <source>Item &quot;%1&quot; could not be opened</source>
         <translation>无法打开项 "%1"</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiComp</name>
-    <message>
-        <source>Document Name</source>
-        <translation type="vanished">文档名称</translation>
-    </message>
-    <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="vanished">请输入文档名称：</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">错误</translation>
-    </message>
-    <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">文档名称包含个别不允许的字符</translation>
-    </message>
-    <message>
-        <source>The document name cannot be empty!</source>
-        <translation type="vanished">文档名称不得为空！</translation>
-    </message>
-    <message>
-        <source>File could not be saved!</source>
-        <translation type="vanished">无法保存文件！</translation>
-    </message>
-    <message>
-        <source>&amp;Undo</source>
-        <translation type="vanished">撤销(&amp;U)</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation type="vanished">撤销</translation>
-    </message>
-    <message>
-        <source>Undo last document changes</source>
-        <translation type="vanished">撤销上一次文档更改</translation>
-    </message>
-    <message>
-        <source>&amp;Redo</source>
-        <translation type="vanished">恢复(&amp;R)</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation type="vanished">恢复</translation>
-    </message>
-    <message>
-        <source>Redo last document changes</source>
-        <translation type="vanished">恢复上一次文档更改</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">关闭(&amp;C)</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">关闭</translation>
-    </message>
-    <message>
-        <source>Close the document</source>
-        <translation type="vanished">关闭文档</translation>
-    </message>
-    <message>
-        <source>&amp;Save</source>
-        <translation type="vanished">保存(&amp;S)</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">保存</translation>
-    </message>
-    <message>
-        <source>Save the document changes</source>
-        <translation type="vanished">保存文档更改</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>&lt;no name&gt;</source>
-        <translation type="vanished">&lt;无名称&gt;</translation>
-    </message>
-    <message>
-        <source>%1 &lt;%2&gt;</source>
-        <translation type="vanished">%1 &lt;%2&gt;</translation>
-    </message>
-    <message>
-        <source>Close document</source>
-        <translation type="vanished">关闭文档</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">是否要保存对文档 %1 所作的更改</translation>
-    </message>
-    <message>
-        <source>Tab %1</source>
-        <translation type="vanished">选项卡 %1</translation>
-    </message>
-    <message>
-        <source>Document could not be opened</source>
-        <translation type="vanished">无法打开文档</translation>
     </message>
 </context>
 <context>
@@ -10866,15 +10321,6 @@ Input-ID: </source>
         <translation>%1 &lt;%2&gt;</translation>
     </message>
     <message>
-        <source>Close document</source>
-        <translation type="vanished">关闭文档</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">是否要保存对文档 %1 所作的更改</translation>
-    </message>
-    <message>
         <location line="+230"/>
         <source>Tab %1</source>
         <translation>选项卡 %1</translation>
@@ -10920,37 +10366,6 @@ Input-ID: </source>
         <location line="+0"/>
         <source>Document could not be exported</source>
         <translation>无法导出文档</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CObjectCollectionViewComp</name>
-    <message>
-        <source>Edit...</source>
-        <translation type="vanished">编辑...</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">移除</translation>
-    </message>
-    <message>
-        <source>Rename...</source>
-        <translation type="vanished">重命名...</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">名称</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="vanished">输入新对象名称</translation>
-    </message>
-    <message>
-        <source>Enter object description</source>
-        <translation type="vanished">输入对象描述</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">描述</translation>
     </message>
 </context>
 <context>
@@ -11003,10 +10418,6 @@ Input-ID: </source>
         <translation>错误</translation>
     </message>
     <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">文档名称包含个别不允许的字符</translation>
-    </message>
-    <message>
         <location line="+192"/>
         <source>Name</source>
         <translation>名称</translation>
@@ -11015,10 +10426,6 @@ Input-ID: </source>
         <location line="-450"/>
         <source>Edit</source>
         <translation>编辑</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="obsolete">输入新对象名称</translation>
     </message>
     <message>
         <location line="+383"/>
@@ -11091,10 +10498,6 @@ Input-ID: </source>
         <location line="+1"/>
         <source>Export to File...</source>
         <translation>导出至文件...</translation>
-    </message>
-    <message>
-        <source>Export data from the collection to a file</source>
-        <translation type="vanished">从集合将数据导出至文件</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -11202,10 +10605,6 @@ Input-ID: </source>
 <context>
     <name>imtgui::CPluginStatusMonitorViewDelegateComp</name>
     <message>
-        <source>Status</source>
-        <translation type="vanished">状态</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/CPluginStatusMonitorViewDelegateComp.cpp" line="+253"/>
         <source>Name</source>
         <translation>名称</translation>
@@ -11251,13 +10650,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtgui::CStandardCollectionDelegateComp</name>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">编辑</translation>
-    </message>
-</context>
-<context>
     <name>imtgui::CStandardCollectionViewDelegateComp</name>
     <message>
         <location filename="../../../Include/imtgui/CStandardCollectionViewDelegateComp.cpp" line="+26"/>
@@ -11290,18 +10682,6 @@ Input-ID: </source>
         <location line="+0"/>
         <source>Do you really want to quit?</source>
         <translation>确定要退出吗？</translation>
-    </message>
-    <message>
-        <source>Login failed</source>
-        <translation type="vanished">登录失败</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">错误</translation>
-    </message>
-    <message>
-        <source>Wrong password</source>
-        <translation type="vanished">密码错误</translation>
     </message>
     <message>
         <location line="+416"/>
@@ -11562,13 +10942,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtlicgql::CAccountCollectionControllerComp</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">描述</translation>
-    </message>
-</context>
-<context>
     <name>imtlicgql::CAccountControllerComp</name>
     <message>
         <location filename="../../../Include/imtlicgql/CAccountControllerComp.cpp" line="+114"/>
@@ -11607,24 +10980,6 @@ Input-ID: </source>
         <location line="+52"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>无法获取对象。GQL 输入参数无效。</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CFeaturePackageCollectionControllerComp</name>
-    <message>
-        <source>Features</source>
-        <translation type="obsolete">功能</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CInstallationCollectionControllerComp</name>
-    <message>
-        <source>Instance-ID</source>
-        <translation type="obsolete">实例 ID</translation>
-    </message>
-    <message>
-        <source>Licenses</source>
-        <translation type="obsolete">许可证</translation>
     </message>
 </context>
 <context>
@@ -11689,21 +11044,6 @@ Input-ID: </source>
         <location line="+3"/>
         <source>Description</source>
         <translation>描述</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgui::CFeaturePackageGuiComp</name>
-    <message>
-        <source>Unsaved Features</source>
-        <translation type="vanished">功能未保存</translation>
-    </message>
-    <message>
-        <source>Missing Features</source>
-        <translation type="vanished">功能缺失</translation>
-    </message>
-    <message>
-        <source>ID: %1</source>
-        <translation type="vanished">ID: %1</translation>
     </message>
 </context>
 <context>
@@ -11821,17 +11161,6 @@ Input-ID: </source>
         <location line="+27"/>
         <source>Export existing product installation license to file</source>
         <translation>将现有的产品安装许可证导出到文件</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgui::CProductLicensingInfoGuiComp</name>
-    <message>
-        <source>Missing Features</source>
-        <translation type="vanished">功能缺失</translation>
-    </message>
-    <message>
-        <source>ID: %1</source>
-        <translation type="vanished">ID: %1</translation>
     </message>
 </context>
 <context>
@@ -11980,46 +11309,11 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtqml::CQuickApplicationComp</name>
-    <message>
-        <source>Quit</source>
-        <translation type="vanished">退出</translation>
-    </message>
-</context>
-<context>
     <name>imtrepo::CFileCollectionComp</name>
     <message>
         <location filename="../../../Include/imtrepo/CFileCollectionComp.cpp" line="+704"/>
         <source>File could not be inserted into the repository</source>
         <translation>无法将文件插入存储库</translation>
-    </message>
-    <message>
-        <source>Item file &apos;%1&apos; could not be saved</source>
-        <translation type="vanished">无法保存项目文件 &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Data file &apos;%1&apos; not found</source>
-        <translation type="vanished">未找到数据文件 &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Unable read item file &apos;%1&apos;</source>
-        <translation type="vanished">读取读取项目文件 &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Item file not found in &apos;%1&apos;</source>
-        <translation type="vanished">未在 &apos;%1&apos; 找到项目文件</translation>
-    </message>
-    <message>
-        <source>Unable to uncompress &apos;%1&apos;</source>
-        <translation type="vanished">无法解压缩 &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Target folder &apos;%1&apos; could not be created</source>
-        <translation type="vanished">无法创建目标文件夹&apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>Input file name %1 renamed to %2</source>
-        <translation type="vanished">输入文件名称 %1 被重命名为 %2</translation>
     </message>
     <message>
         <location line="+326"/>
@@ -12030,243 +11324,15 @@ Input-ID: </source>
 <context>
     <name>imtrepo::CFileCollectionCompBase</name>
     <message>
-        <source>Object-ID &apos;%1&apos; is locked</source>
-        <translation type="vanished">对象 ID &apos;%1&apos; 已锁定</translation>
-    </message>
-    <message>
-        <source>Object Name &apos;%1&apos; is locked</source>
-        <translation type="vanished">对象名称 &apos;%1&apos; 已锁定</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtrepo/CFileCollectionCompBase.cpp" line="+260"/>
         <source>File could not be inserted into the repository</source>
         <translation>无法将文件插入存储库</translation>
-    </message>
-    <message>
-        <source>Metainfo for the file &apos;%1&apos; could not be created</source>
-        <translation type="vanished">无法创建文件 &apos;%1&apos; 的元信息</translation>
-    </message>
-    <message>
-        <source>Permissions for the file &apos;%1&apos; could not be set</source>
-        <translation type="vanished">无法设置文件 &apos;%1&apos; 的权限</translation>
-    </message>
-    <message>
-        <source>Can&apos;t copy the file &apos;%1&apos; to working folder</source>
-        <translation type="vanished">无法将文件 &apos;%1&apos; 复制到工作文件夹</translation>
     </message>
     <message>
         <location line="+191"/>
         <location line="+145"/>
         <source>Temp folder could not be created</source>
         <translation>无法创建临时文件夹</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionDelegateComp</name>
-    <message>
-        <source>Collection Manager</source>
-        <translation type="vanished">集合管理器</translation>
-    </message>
-    <message>
-        <source>The file could not be created</source>
-        <translation type="vanished">无法创建文件</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">移除</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">从集合中移除所选文档</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; is currently being edited and cannot be deleted</source>
-        <translation type="vanished">文档 &apos;%1&apos; 当前正在被编辑，因此无法删除</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot;could not be opened</source>
-        <translation type="vanished">无法打开文档 &quot;%1&quot;</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">编辑</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">编辑现有对象</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">初始修订版本</translation>
-    </message>
-    <message>
-        <source>Comment your changes</source>
-        <translation type="vanished">添加更改注释</translation>
-    </message>
-    <message>
-        <source>Please enter comment for your changes</source>
-        <translation type="vanished">请输入更改注释</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionViewDelegateComp</name>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">编辑</translation>
-    </message>
-    <message>
-        <source>Collection Manager</source>
-        <translation type="vanished">集合管理器</translation>
-    </message>
-    <message>
-        <source>The file could not be created</source>
-        <translation type="vanished">无法创建文件</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">移除</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">从集合中移除所选文档</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; is currently being edited and cannot be deleted</source>
-        <translation type="vanished">文档 &apos;%1&apos; 当前正在被编辑，因此无法删除</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot;could not be opened</source>
-        <translation type="vanished">无法打开文档 &quot;%1&quot;</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">编辑现有对象</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">初始修订版本</translation>
-    </message>
-    <message>
-        <source>Comment your changes</source>
-        <translation type="vanished">添加更改注释</translation>
-    </message>
-    <message>
-        <source>Please enter comment for your changes</source>
-        <translation type="vanished">请输入更改注释</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">恢复</translation>
-    </message>
-    <message>
-        <source>Revision package not found</source>
-        <translation type="vanished">未找到修订包</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation type="vanished">导出</translation>
-    </message>
-    <message>
-        <source>Export File</source>
-        <translation type="vanished">导出文件</translation>
-    </message>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">集合</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">无法导出文档</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionViewDelegate</name>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">类型</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">描述</translation>
-    </message>
-    <message>
-        <source>Added</source>
-        <translation type="vanished">已添加</translation>
-    </message>
-    <message>
-        <source>Last Modified</source>
-        <translation type="vanished">最后修改</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">初始修订版本</translation>
-    </message>
-    <message>
-        <source>Import from File...</source>
-        <translation type="vanished">从文件导入...</translation>
-    </message>
-    <message>
-        <source>Import</source>
-        <translation type="vanished">导入</translation>
-    </message>
-    <message>
-        <source>Import existing file into the collection</source>
-        <translation type="vanished">将现有文件导入至集合</translation>
-    </message>
-    <message>
-        <source>Export to File...</source>
-        <translation type="vanished">导出至文件...</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation type="vanished">导出</translation>
-    </message>
-    <message>
-        <source>Export data from the collection to a file</source>
-        <translation type="vanished">从集合将数据导出至文件</translation>
-    </message>
-    <message>
-        <source>Restore revision...</source>
-        <translation type="vanished">恢复修订版本...</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">恢复</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">名称</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">从备份恢复数据</translation>
-    </message>
-    <message>
-        <source>Import File</source>
-        <translation type="vanished">导入文件</translation>
-    </message>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">集合</translation>
-    </message>
-    <message>
-        <source>Document could not be imported</source>
-        <translation type="vanished">无法导入文档</translation>
-    </message>
-    <message>
-        <source>All known documents (%1)</source>
-        <translation type="vanished">所有已知文档 (%1)</translation>
-    </message>
-    <message>
-        <source>Export File</source>
-        <translation type="vanished">导出文件</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">无法导出文档</translation>
     </message>
 </context>
 <context>
@@ -12391,17 +11457,6 @@ Input-ID: </source>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+294"/>
         <source>Internal error</source>
         <translation>内部错误</translation>
-    </message>
-</context>
-<context>
-    <name>imtstyle::CImtStyle</name>
-    <message>
-        <source>Light</source>
-        <translation type="vanished">浅色</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="vanished">深色</translation>
     </message>
 </context>
 </TS>

@@ -23,13 +23,18 @@
                             <Values>
                                 <Value>GetOrganizationDocumentShares</Value>
                                 <Value>RemoveOrganizationDocumentShares</Value>
+                                <Value>SetDocumentShareDistribution</Value>
                                 <Value>SetDocumentShareGroups</Value>
                                 <Value>SetDocumentSharesStatus</Value>
+                                <Value>UpdateDocumentShares</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
                     <AttributeInfo Id="CommandPermissions" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PermissionsJoiner"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractDocumentJournal" Type="Reference" ExportId="ContractDocumentJournal">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="DocumentShareManager" Type="Reference" ExportId="DocumentShareManager">
                         <Data IsEnabled="false"/>
@@ -72,8 +77,10 @@
                             <Values>
                                 <Value>GetOrganizationDocumentShares</Value>
                                 <Value>RemoveOrganizationDocumentShares</Value>
+                                <Value>SetDocumentShareDistribution</Value>
                                 <Value>SetDocumentShareGroups</Value>
                                 <Value>SetDocumentSharesStatus</Value>
+                                <Value>UpdateDocumentShares</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -85,6 +92,25 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="CommandId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="RemoveOrganizationDocumentShares"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="EditCommandPermissions">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>/OrganizationManagement/Shares/Edit</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SetDocumentShareDistribution" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="SetDocumentShareDistribution"/>
                     </AttributeInfo>
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="EditCommandPermissions">
                         <Data IsEnabled="true">
@@ -123,6 +149,25 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="CommandId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="SetDocumentSharesStatus"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="EditCommandPermissions">
+                        <Data IsEnabled="true">
+                            <Values>
+                                <Value>/OrganizationManagement/Shares/Edit</Value>
+                            </Values>
+                        </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="UpdateDocumentShares" PackageId="ImtServerAppPck" ComponentId="SingleCommandPermissionsProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="CommandId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="UpdateDocumentShares"/>
                     </AttributeInfo>
                     <AttributeInfo Id="CommandPermissions" Type="Id[]" ExportId="EditCommandPermissions">
                         <Data IsEnabled="true">

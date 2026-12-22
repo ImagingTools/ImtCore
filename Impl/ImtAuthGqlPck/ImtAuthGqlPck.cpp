@@ -56,6 +56,11 @@ I_EXPORT_COMPONENT(
 		"Puma Superuser Controller");
 
 I_EXPORT_COMPONENT(
+		RemotePasswordPolicy,
+		"Password policy rules requested from the authorization server, to show them and check a password before it is sent",
+		"Remote Password Policy Client");
+
+I_EXPORT_COMPONENT(
 			SimpleLoginWrap,
 			"Simple login wrap",
 			"Simple Login Wrap");
@@ -191,6 +196,16 @@ I_EXPORT_COMPONENT(
 			"Connected Product Collection Controller");
 
 I_EXPORT_COMPONENT(
+			TenantDirectoryCollectionController,
+			"Collection controller of the directory of the organizations, searched by a text",
+			"Tenant Directory Collection Controller");
+
+I_EXPORT_COMPONENT(
+			ServerInstanceCollectionController,
+			"Collection controller of the servers of products that registered themselves",
+			"Server Instance Collection Controller");
+
+I_EXPORT_COMPONENT(
 			ConnectedProductCollectionDocumentService,
 			"Document service of the catalog of connected products",
 			"Connected Product Collection Document Service");
@@ -206,9 +221,9 @@ I_EXPORT_COMPONENT(
 			"Authorization Server Product Info");
 
 I_EXPORT_COMPONENT(
-			RemoteServerTokenIssuer,
-			"The server tokens a remote server issues for itself, managed with a superuser session there",
-			"Remote Server Token Issuer");
+			RemoteSession,
+			"Session of this application with a remote server under its own account, signed in by login and password",
+			"Remote Session");
 
 I_EXPORT_COMPONENT(
 			PublishedPermissionsProvider,
@@ -229,6 +244,21 @@ I_EXPORT_COMPONENT(
 			ExternalLoginCallbackServlet,
 			"Redirect URI of the external identity providers",
 			"External Login Callback Servlet OIDC");
+
+I_EXPORT_COMPONENT(
+			ExternalBackchannelLogoutServlet,
+			"Back-channel logout URI of the external identity providers, ends the sessions of an account signed out there",
+			"External Login Backchannel Logout Servlet OIDC");
+
+I_EXPORT_COMPONENT(
+			ExternalFrontchannelLogoutServlet,
+			"Front-channel logout URI of the external identity providers (Microsoft Entra ID), ends the sessions of the browser signed out there",
+			"External Login Frontchannel Logout Servlet OIDC Entra");
+
+I_EXPORT_COMPONENT(
+			OAuthServlet,
+			"OAuth 2.1 authorization server: metadata, client registration, sign-in, tokens, revocation",
+			"OAuth Authorization Server MCP Claude");
 
 I_EXPORT_COMPONENT(
 			TenantCollectionController,
@@ -307,11 +337,6 @@ I_EXPORT_COMPONENT(
 			"Tenant Connections Select Controller");
 
 I_EXPORT_COMPONENT(
-			TenantRelationshipsSelectController,
-			"Tenant relationships select controller",
-			"Tenant Relationships Select Controller");
-
-I_EXPORT_COMPONENT(
 			RemoteTenantCollectionDocumentService,
 			"Remote tenant collection document service with product permissions enrichment",
 			"Remote Tenant Collection Document Service");
@@ -320,11 +345,6 @@ I_EXPORT_COMPONENT(
 			RoleCollectionDocumentService,
 			"Role collection document service: GetRoleRepresentation / UpdateRoleFromRepresentation",
 			"Role Collection Document Service");
-
-I_EXPORT_COMPONENT(
-			RelationshipCollectionDocumentService,
-			"Relationship collection document service: GetRelationshipRepresentation / UpdateRelationshipFromRepresentation",
-			"Relationship Collection Document Service");
 
 I_EXPORT_COMPONENT(
 			GroupCollectionDocumentService,
@@ -337,19 +357,64 @@ I_EXPORT_COMPONENT(
 			"User Collection Document Service");
 
 I_EXPORT_COMPONENT(
-			CrossOrgGrantCollectionDocumentService,
-			"Cross Org Grant collection document service",
-			"Cross Org Grant Collection Document Service");
+			ContractController,
+			"Contracts of the organizations: parties, links, signatures, allocations of permissions",
+			"Contract Controller Organization Tenant");
 
 I_EXPORT_COMPONENT(
-			CrossOrgGrantItemInfoProvider,
-			"Cross org grant item info provider",
-			"Cross Org Grant Item Info Provider");
+			ContractCatalogController,
+			"Roles of the parties and types of contracts of the organizations",
+			"Contract Catalog Party Role Type Controller");
 
 I_EXPORT_COMPONENT(
-			TenantRelationshipItemInfoProvider,
-			"Tenant relationship item info provider",
-			"Tenant Relationship Item Info Provider");
+			TenantDirectoryController,
+			"Directory of the organizations: profiles and search",
+			"Tenant Directory Controller Organization");
+
+I_EXPORT_COMPONENT(
+			UserConnectionController,
+			"Connections of the users to the organizations: requests, invitations and lists",
+			"User Connection Controller Organization");
+
+I_EXPORT_COMPONENT(
+			ContractProposalController,
+			"Contracts the users propose to the organizations: proposals, answers and lists",
+			"Contract Proposal Controller Organization");
+
+I_EXPORT_COMPONENT(
+			ContractNotificationPublisher,
+			"Publisher of the contract events to the parties and to the notification center",
+			"Contract Notification Publisher");
+
+I_EXPORT_COMPONENT(
+			RemoteContractController,
+			"Contracts on the server of a product, kept by the authorization server",
+			"Remote Contract Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteContractDocumentJournal,
+			"Journal of the documents shared under the contracts, kept by the authorization server",
+			"Remote Contract Document Journal");
+
+I_EXPORT_COMPONENT(
+			RemoteContractCatalogController,
+			"Roles of the parties and types of contracts on the server of a product",
+			"Remote Contract Catalog Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteTenantDirectoryController,
+			"Directory of the organizations on the server of a product",
+			"Remote Tenant Directory Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteUserConnectionController,
+			"Connections of the users to the organizations on the server of a product",
+			"Remote User Connection Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteContractProposalController,
+			"Contracts the users propose to the organizations on the server of a product",
+			"Remote Contract Proposal Controller");
 
 I_EXPORT_COMPONENT(
 			PermissionsProvider,

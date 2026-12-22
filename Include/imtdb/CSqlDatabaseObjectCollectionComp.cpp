@@ -16,9 +16,13 @@
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
 #include <imtbase/CParamsSetJoiner.h>
+#include <imtdb/CDocumentActionJournalQueries.h>
+#include <imtcol/IDocumentCollectionFilter.h>
 #include <imtdb/CSqlDatabaseObjectCollectionIterator.h>
+#include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/imtdb.h>
 
 
@@ -102,6 +106,14 @@ const imtbase::ICollectionDataController* CSqlDatabaseObjectCollectionComp::GetD
 }
 
 
+imtbase::IObjectCollection::OperationStatus CSqlDatabaseObjectCollectionComp::GetLastOperationStatus() const
+{
+	QMutexLocker locker(&m_operationStatusesMutex);
+
+	return m_operationStatuses.value(QThread::currentThreadId(), OS_UNKNOWN);
+}
+
+
 int CSqlDatabaseObjectCollectionComp::GetOperationFlags(const QByteArray& /*objectId*/) const
 {
 	return OF_ALL;
@@ -118,6 +130,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 			const idoc::IDocumentMetaInfo* collectionItemMetaInfoPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return nullptr;
 	}
@@ -133,6 +147,9 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 		return QByteArray();
 	}
 
+	imtbase::COperationContext generatedContext;
+	operationContextPtr = PrepareOperationContext(QByteArrayLiteral("Create"), objectId, defaultValuePtr, operationContextPtr, generatedContext);
+
 	imtdb::IDatabaseObjectDelegate::NewObjectQuery objectQuery = m_objectDelegateCompPtr->CreateNewObjectQuery(
 				typeId,
 				objectId,
@@ -145,6 +162,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 
 		return nullptr;
 	}
+
+	const QByteArray markerQuery = CreateUnrecordedWriteMarker(operationContextPtr, objectQuery.query);
 
 	istd::IChangeable::ChangeSet changeSet(CF_ADDED);
 	changeSet.SetChangeInfo(CN_ELEMENT_INSERTED, objectId);
@@ -159,10 +178,10 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 	bool transactionSuccess = false;
 
 	if(bindValues.isEmpty()){
-		transactionSuccess = ExecuteTransaction(objectQuery.query);
+		transactionSuccess = ExecuteTransaction(markerQuery + objectQuery.query);
 	}
 	else{
-		transactionSuccess = ExecuteTransaction(objectQuery.query, bindValues);
+		transactionSuccess = ExecuteBoundTransaction(markerQuery, objectQuery.query, bindValues);
 	}
 
 	if (!transactionSuccess){
@@ -192,6 +211,8 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 			}
 		}
 
+		SetLastOperationStatus(OS_OK);
+
 		return objectId;
 	}
 
@@ -201,36 +222,18 @@ QByteArray CSqlDatabaseObjectCollectionComp::InsertNewObject(
 
 bool CSqlDatabaseObjectCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateDeleteObjectsQuery(*this, elementIds, operationContextPtr);
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = elementIds;
-
-	istd::IChangeable::ChangeSet changeSet(CF_REMOVED);
-	changeSet.SetChangeInfo(CN_ELEMENTS_REMOVED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateDeleteObjectsQuery(*this, elementIds, operationContextPtr),
+				CF_REMOVED,
+				CN_ELEMENTS_REMOVED,
+				[&elementIds](){ return elementIds; },
+				operationContextPtr);
 }
 
 
@@ -238,36 +241,18 @@ bool CSqlDatabaseObjectCollectionComp::RemoveElementSet(
 			const iprm::IParamsSet* selectionParamsPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this, selectionParamsPtr, operationContextPtr);
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = GetElementIds(0, -1, selectionParamsPtr);
-
-	istd::IChangeable::ChangeSet changeSet(CF_REMOVED);
-	changeSet.SetChangeInfo(CN_ELEMENTS_REMOVED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this, selectionParamsPtr, operationContextPtr),
+				CF_REMOVED,
+				CN_ELEMENTS_REMOVED,
+				[this, selectionParamsPtr](){ return GetElementIds(0, -1, selectionParamsPtr); },
+				operationContextPtr);
 }
 
 
@@ -275,36 +260,18 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjects(
 			const Ids& objectIds,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateRestoreObjectsQuery(*this, objectIds, operationContextPtr);
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = objectIds;
-
-	istd::IChangeable::ChangeSet changeSet(CF_RESTORED);
-	changeSet.SetChangeInfo(CN_ELEMENTS_RESTORED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateRestoreObjectsQuery(*this, objectIds, operationContextPtr),
+				CF_RESTORED,
+				CN_ELEMENTS_RESTORED,
+				[&objectIds](){ return objectIds; },
+				operationContextPtr);
 }
 
 
@@ -312,36 +279,18 @@ bool CSqlDatabaseObjectCollectionComp::RestoreObjectSet(
 			const iprm::IParamsSet* selectionParamsPtr,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
 
-	QByteArray query = m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this, selectionParamsPtr, operationContextPtr);
-	if (query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
-
-		return false;
-	}
-
-	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
-	notifierInfo.elementIds = imtbase::ICollectionInfo::Ids();
-
-	istd::IChangeable::ChangeSet changeSet(CF_RESTORED);
-	changeSet.SetChangeInfo(CN_ALL_CHANGED, QVariant::fromValue(notifierInfo));
-
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
-	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	if (ExecuteTransaction(query)){
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
+	return ExecuteElementsChange(
+				m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this, selectionParamsPtr, operationContextPtr),
+				CF_RESTORED,
+				CN_ALL_CHANGED,
+				[](){ return Ids(); },
+				operationContextPtr);
 }
 
 
@@ -397,36 +346,91 @@ bool CSqlDatabaseObjectCollectionComp::SetObjectData(
 			CompatibilityMode /*mode*/,
 			const imtbase::IOperationContext* operationContextPtr)
 {
+	SetLastOperationStatus(OS_FAILED);
+
 	if (!m_objectDelegateCompPtr.IsValid()){
 		return false;
 	}
 
-	auto objectQuery = m_objectDelegateCompPtr->CreateUpdateObjectQueryWithParameters(*this, objectId, object, operationContextPtr);
-	if (objectQuery.query.isEmpty()){
-		SendErrorMessage(0, "Database query could not be created", "Database collection");
+	// The changes generated here are compared with the stored document. If another client writes the document between
+	// that read and this write, the write is refused as a conflict and the changes are generated again from the
+	// revision that is then replaced. Inside an outer transaction the conflict aborts it, so it is not repeated there.
+	constexpr int s_maxGeneratedWriteAttempts = 3;
 
-		return false;
+	// A revision base that the caller gives is kept, also when the changes are generated here: the caller read it before
+	// it prepared the object, so a write against another state must be refused and not repeated with a newer base.
+	imtbase::IUpdateRevisionBase::RevisionState callerRevisionBase;
+	const auto* callerRevisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
+	if (callerRevisionBasePtr != nullptr){
+		callerRevisionBase = callerRevisionBasePtr->GetUpdateRevisionBase();
 	}
+	const bool hasCallerRevisionBase = callerRevisionBase.IsValid();
 
-	istd::IChangeable::ChangeSet changeSet(CF_OBJECT_DATA_CHANGED);
-	changeSet.SetChangeInfo(CN_OBJECT_DATA_CHANGED, objectId);
+	for (int attempt = 1; ; ++attempt){
+		imtbase::COperationContext generatedContext;
 
-	if (operationContextPtr != nullptr){
-		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
+		if (IsChangeGenerationNeeded(operationContextPtr)){
+			imtbase::IUpdateRevisionBase::RevisionState revisionBase = callerRevisionBase;
+
+			// Read before the changes are generated: the stored document they compare with is this revision or a newer one.
+			if (!hasCallerRevisionBase && !m_objectDelegateCompPtr->GetRevisionState(objectId, revisionBase)){
+				SendErrorMessage(
+							0,
+							QStringLiteral("The object '%1' was not written: its revisions could not be read").arg(QString::fromUtf8(objectId)),
+							"Database collection");
+
+				return false;
+			}
+
+			generatedContext.SetUpdateRevisionBase(revisionBase);
+		}
+
+		const imtbase::IOperationContext* writeContextPtr = PrepareOperationContext(QByteArrayLiteral("Update"), objectId, &object, operationContextPtr, generatedContext);
+
+		auto objectQuery = m_objectDelegateCompPtr->CreateUpdateObjectQueryWithParameters(*this, objectId, object, writeContextPtr);
+		if (objectQuery.query.isEmpty()){
+			SendErrorMessage(0, "Database query could not be created", "Database collection");
+
+			return false;
+		}
+
+		const QByteArray markerQuery = CreateUnrecordedWriteMarker(writeContextPtr, objectQuery.query);
+
+		istd::IChangeable::ChangeSet changeSet(CF_OBJECT_DATA_CHANGED);
+		changeSet.SetChangeInfo(CN_OBJECT_DATA_CHANGED, objectId);
+
+		if (writeContextPtr != nullptr){
+			AddOperationContextToChangeSet(*writeContextPtr, changeSet);
+		}
+
+		istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+		const bool transactionSuccess = objectQuery.bindValues.isEmpty()
+											? ExecuteTransaction(markerQuery + objectQuery.query)
+											: ExecuteBoundTransaction(markerQuery, objectQuery.query, objectQuery.bindValues);
+		if (transactionSuccess){
+			SetLastOperationStatus(OS_OK);
+
+			return true;
+		}
+
+		changeNotifier.Abort();
+
+		ReportRevisionConflict(objectId, writeContextPtr);
+
+		const bool isRepeatable =
+					(writeContextPtr == &generatedContext)
+					&& !hasCallerRevisionBase
+					&& generatedContext.GetUpdateRevisionBase().IsValid()
+					&& (GetLastOperationStatus() == OS_CONFLICT)
+					&& AreInternalTransactionsEnabled()
+					&& (attempt < s_maxGeneratedWriteAttempts);
+		if (!isRepeatable){
+			return false;
+		}
+
+		SetLastOperationStatus(OS_FAILED);
 	}
-
-	istd::CChangeNotifier changeNotifier(this, &changeSet);
-
-	const bool transactionSuccess = objectQuery.bindValues.isEmpty()
-										? ExecuteTransaction(objectQuery.query)
-										: ExecuteTransaction(objectQuery.query, objectQuery.bindValues);
-	if (transactionSuccess){
-		return true;
-	}
-
-	changeNotifier.Abort();
-
-	return false;
 }
 
 
@@ -455,6 +459,11 @@ imtbase::IObjectCollectionUniquePtr CSqlDatabaseObjectCollectionComp::CreateSubC
 
 		QSqlError sqlError;
 		QSqlQuery sqlQuery = m_dbEngineCompPtr->ExecSqlQuery(objectSelectionQuery, &sqlError, true);
+		if (sqlError.type() != QSqlError::NoError){
+			SendErrorMessage(0, sqlError.text(), "Database collection");
+
+			return nullptr;
+		}
 
 		while (sqlQuery.next()){
 			istd::IChangeableUniquePtr dataPtr = m_objectDelegateCompPtr->CreateObjectFromRecord(sqlQuery.record());
@@ -468,6 +477,20 @@ imtbase::IObjectCollectionUniquePtr CSqlDatabaseObjectCollectionComp::CreateSubC
 	}
 
 	return collectionPtr;
+}
+
+
+// reimplemented (imtbase::IRevisionStateProvider)
+
+bool CSqlDatabaseObjectCollectionComp::GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const
+{
+	state = imtbase::IUpdateRevisionBase::RevisionState();
+
+	if (!m_objectDelegateCompPtr.IsValid()){
+		return false;
+	}
+
+	return m_objectDelegateCompPtr->GetRevisionState(objectId, state);
 }
 
 
@@ -534,6 +557,12 @@ int CSqlDatabaseObjectCollectionComp::GetElementsCount(const iprm::IParamsSet* s
 		return 0;
 	}
 
+	if (!IsSelectionMade(selectionParamPtr)){
+		SendErrorMessage(0, "The collection makes no set operation of the selection", "Database collection");
+
+		return 0;
+	}
+
 	QByteArray countQuery = m_objectDelegateCompPtr->GetCountQuery(selectionParamPtr);
 	if (!countQuery.isEmpty()){
 		QSqlError sqlError;
@@ -565,6 +594,14 @@ imtbase::ICollectionInfo::Ids CSqlDatabaseObjectCollectionComp::GetElementIds(
 	Ids retVal;
 
 	if (m_objectDelegateCompPtr.IsValid() && m_dbEngineCompPtr.IsValid()){
+		if (!IsSelectionMade(selectionParamsPtr)){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, QStringLiteral("The collection makes no set operation of the selection."), "CSqlDatabaseObjectCollectionComp")));
+			}
+
+			return Ids();
+		}
+
 		QByteArray objectSelectionQuery = m_objectDelegateCompPtr->GetSelectionQuery(QByteArray(), offset, count, selectionParamsPtr);
 		if (objectSelectionQuery.isEmpty()){
 			// No rows asked for, or a delegate that lists nothing unfiltered, is an empty selection; a filter it cannot express is a failed read
@@ -616,7 +653,7 @@ imtbase::IObjectCollectionIterator* CSqlDatabaseObjectCollectionComp::CreateObje
 			int count,
 			const iprm::IParamsSet* selectionParamsPtr) const
 {
-	if (!m_objectDelegateCompPtr.IsValid() || !m_dbEngineCompPtr.IsValid()){
+	if (!m_objectDelegateCompPtr.IsValid() || !m_dbEngineCompPtr.IsValid() || !IsSelectionMade(selectionParamsPtr)){
 		return nullptr;
 	}
 
@@ -630,7 +667,7 @@ imtbase::IObjectCollectionIterator* CSqlDatabaseObjectCollectionComp::CreateObje
 		result = m_dbEngineCompPtr->ExecSqlQuery(query.toUtf8(), &sqlError, true);
 		if (sqlError.type() != QSqlError::NoError){
 			SendErrorMessage(0, sqlError.text(), "Database collection");
-			qDebug() << "SQL-error" << query;
+			qDebug() << "SQL-error" << RedactSqlForLog(query);
 
 			return false;
 		}
@@ -792,8 +829,8 @@ bool CSqlDatabaseObjectCollectionComp::SetElementName(const Id& elementId, const
 		return false;
 	}
 
-	QString escapedName = imtdb::SqlEncode(name);
-	QByteArray query = m_objectDelegateCompPtr->CreateRenameObjectQuery(*this, elementId, escapedName, nullptr);
+	// The delegate escapes the name
+	QByteArray query = m_objectDelegateCompPtr->CreateRenameObjectQuery(*this, elementId, name, nullptr);
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -827,16 +864,10 @@ bool CSqlDatabaseObjectCollectionComp::SetElementDescription(const Id& elementId
 
 		return false;
 	}
-	QString escapedDescription = imtdb::SqlEncode(description);
-	if (escapedDescription.length() > *m_maxLengthCommentAttrPtr){
-		escapedDescription = escapedDescription.left(*m_maxLengthCommentAttrPtr);
-		// Ensure we don't split an escaped quote pair ('')
-		while (escapedDescription.endsWith(QLatin1Char('\'')) && escapedDescription.count(QLatin1Char('\'')) % 2 != 0){
-			escapedDescription.chop(1);
-		}
-	}
+	// The delegate escapes the description
+	const QString limitedDescription = description.left(qMax(0, *m_maxLengthCommentAttrPtr));
 
-	QByteArray query = m_objectDelegateCompPtr->CreateDescriptionObjectQuery(*this, elementId, escapedDescription, nullptr);
+	QByteArray query = m_objectDelegateCompPtr->CreateDescriptionObjectQuery(*this, elementId, limitedDescription, nullptr);
 	if (query.isEmpty()){
 		SendErrorMessage(0, "Database query could not be created", "Database collection");
 
@@ -928,7 +959,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 		return false;
 	}
 
-	QStringList queryList = QString::fromUtf8(sqlQuery).split(';');
+	QStringList queryList = imtdb::SplitSqlStatements(QString::fromUtf8(sqlQuery));
 
 	if (AreInternalTransactionsEnabled()){
 		if (!m_dbEngineCompPtr->BeginTransaction()){
@@ -944,7 +975,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 			singleQuery = singleQuery.replace('\b', ';');
 			m_dbEngineCompPtr->ExecSqlQuery(singleQuery.toUtf8(), &error);
 			if (error.type() != QSqlError::NoError){
-				SendErrorMessage(0, error.text(), "Database collection");
+				ReportExecutionError(error, singleQuery.toUtf8());
 
 				qDebug() << "SQL-error: " << singleQuery;
 
@@ -989,7 +1020,7 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	m_dbEngineCompPtr->ExecSqlQuery(sqlQuery, bindValues, &error);
 
 	if (error.type() != QSqlError::NoError){
-		SendErrorMessage(0, error.text(), "Database collection");
+		ReportExecutionError(error, sqlQuery);
 		qDebug() << "SQL-error: " << sqlQuery;
 
 		if (AreInternalTransactionsEnabled()){
@@ -1008,6 +1039,34 @@ bool CSqlDatabaseObjectCollectionComp::ExecuteTransaction(const QByteArray& sqlQ
 	}
 
 	return true;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::SetLastOperationStatus(OperationStatus status) const
+{
+	QMutexLocker locker(&m_operationStatusesMutex);
+
+	m_operationStatuses[QThread::currentThreadId()] = status;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::ReportExecutionError(const QSqlError& error, const QByteArray& sqlQuery) const
+{
+	QString tableName = DocumentTableIndexes::GetWriteConflictTable(error, QString::fromUtf8(sqlQuery));
+	if (tableName.isEmpty() && m_objectDelegateCompPtr.IsValid()){
+		const QString delegateTableName = QString::fromUtf8(m_objectDelegateCompPtr->GetTableName());
+		if (!delegateTableName.isEmpty() && DocumentTableIndexes::IsWriteConflict(error, delegateTableName)){
+			tableName = delegateTableName;
+		}
+	}
+	if (!tableName.isEmpty()){
+		SetLastOperationStatus(OS_CONFLICT);
+		SendWarningMessage(0, QStringLiteral("A concurrent change of the same document in the table '%1' was refused: %2").arg(tableName, error.text()), "Database collection");
+
+		return;
+	}
+
+	SendErrorMessage(0, error.text(), "Database collection");
 }
 
 
@@ -1083,12 +1142,247 @@ void CSqlDatabaseObjectCollectionComp::OnComponentDestroyed()
 
 // private methods
 
+QByteArray CSqlDatabaseObjectCollectionComp::CreateUnrecordedWriteMarker(const imtbase::IOperationContext* operationContextPtr, const QByteArray& query) const
+{
+	if (query.isEmpty() || CDocumentActionJournalQueries::GetDocumentActionId(operationContextPtr).isEmpty() || !m_objectDelegateCompPtr.IsValid()){
+		return QByteArray();
+	}
+
+	// A delegate that records the documents it writes adds the entries to its statements
+	if (CDocumentActionJournalQueries::ContainsEntryQuery(query)){
+		return QByteArray();
+	}
+
+	return CDocumentActionJournalQueries::CreateUnrecordedEntryQuery(
+				operationContextPtr,
+				m_objectDelegateCompPtr->GetTableScheme(),
+				m_objectDelegateCompPtr->GetTableName()).toUtf8();
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::ExecuteBoundTransaction(const QByteArray& leadingQuery, const QByteArray& sqlQuery, const QVariantMap& bindValues) const
+{
+	if (leadingQuery.isEmpty()){
+		return ExecuteTransaction(sqlQuery, bindValues);
+	}
+
+	if (!m_dbEngineCompPtr.IsValid()){
+		SendCriticalMessage(0, "Invalid component configuration: Database engine missing", "Database collection");
+
+		return false;
+	}
+
+	// A statement with bound values is prepared alone: the leading statements are executed before it, in its transaction
+	const bool isOwnTransaction = AreInternalTransactionsEnabled();
+	if (isOwnTransaction && !m_dbEngineCompPtr->BeginTransaction()){
+		qCritical() << "Failed to begin SQL transaction with queries:" << sqlQuery;
+
+		return false;
+	}
+
+	QSqlError error;
+	for (QString singleQuery: imtdb::SplitSqlStatements(QString::fromUtf8(leadingQuery))){
+		if (singleQuery.trimmed().isEmpty()){
+			continue;
+		}
+
+		singleQuery.replace('\b', ';');
+
+		m_dbEngineCompPtr->ExecSqlQuery(singleQuery.toUtf8(), &error);
+		if (error.type() != QSqlError::NoError){
+			ReportExecutionError(error, singleQuery.toUtf8());
+			break;
+		}
+	}
+
+	if (error.type() == QSqlError::NoError){
+		m_dbEngineCompPtr->ExecSqlQuery(sqlQuery, bindValues, &error);
+		if (error.type() != QSqlError::NoError){
+			ReportExecutionError(error, sqlQuery);
+		}
+	}
+
+	if (error.type() != QSqlError::NoError){
+		if (isOwnTransaction){
+			m_dbEngineCompPtr->CancelTransaction();
+		}
+
+		return false;
+	}
+
+	if (isOwnTransaction && !m_dbEngineCompPtr->FinishTransaction()){
+		qCritical() << "Failed to finish SQL transaction with queries:" << sqlQuery;
+
+		return false;
+	}
+
+	return true;
+}
+
+
 void CSqlDatabaseObjectCollectionComp::AddOperationContextToChangeSet(const imtbase::IOperationContext& operationContext, istd::IChangeable::ChangeSet& changeSet) const
 {
 	imtbase::IOperationContext::OperationContextInfo info = operationContext.GetOperationOwnerId();
 	changeSet.SetChangeInfo(
 				imtbase::IOperationContext::OPERATION_CONTEXT_INFO,
 				QVariant::fromValue<imtbase::IOperationContext::OperationContextInfo>(info));
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::ExecuteElementsChange(
+			QByteArray query,
+			int changeFlag,
+			const QByteArray& changeInfoId,
+			const std::function<Ids()>& elementIdsGetter,
+			const imtbase::IOperationContext* operationContextPtr)
+{
+	query.prepend(CreateUnrecordedWriteMarker(operationContextPtr, query));
+	if (query.isEmpty()){
+		SendErrorMessage(0, "Database query could not be created", "Database collection");
+
+		return false;
+	}
+
+	imtbase::ICollectionInfo::MultiElementNotifierInfo notifierInfo;
+	notifierInfo.elementIds = elementIdsGetter();
+
+	istd::IChangeable::ChangeSet changeSet(changeFlag);
+	changeSet.SetChangeInfo(changeInfoId, QVariant::fromValue(notifierInfo));
+
+	if (operationContextPtr != nullptr){
+		AddOperationContextToChangeSet(*operationContextPtr, changeSet);
+	}
+
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	if (ExecuteTransaction(query)){
+		SetLastOperationStatus(OS_OK);
+
+		return true;
+	}
+
+	changeNotifier.Abort();
+
+	return false;
+}
+
+
+void CSqlDatabaseObjectCollectionComp::ReportRevisionConflict(const QByteArray& objectId, const imtbase::IOperationContext* operationContextPtr) const
+{
+	if (GetLastOperationStatus() == OS_CONFLICT){
+		return;
+	}
+
+	const auto* revisionBasePtr = dynamic_cast<const imtbase::IUpdateRevisionBase*>(operationContextPtr);
+	if (revisionBasePtr == nullptr){
+		return;
+	}
+
+	const imtbase::IUpdateRevisionBase::RevisionState expectedState = revisionBasePtr->GetUpdateRevisionBase();
+	if (!expectedState.IsValid()){
+		return;
+	}
+
+	// A refusal without a unique index of the table (the NOT NULL column DocumentId after a deletion, the legacy delegate,
+	// a partial index of SQLite) comes with another error: the revisions tell whether the document changed in the meantime.
+	imtbase::IUpdateRevisionBase::RevisionState currentState;
+	if (!m_objectDelegateCompPtr->GetRevisionState(objectId, currentState)){
+		return;
+	}
+
+	if (currentState != expectedState){
+		SetLastOperationStatus(OS_CONFLICT);
+
+		SendWarningMessage(
+					0,
+					QStringLiteral("A concurrent change of the object '%1' was refused: it was written against revision %2%3, the current revision is %4%5")
+								.arg(QString::fromUtf8(objectId))
+								.arg(expectedState.currentRevision)
+								.arg(expectedState.isCurrentActive ? QString() : QStringLiteral(" (deleted)"))
+								.arg(currentState.currentRevision)
+								.arg(currentState.isCurrentActive ? QString() : QStringLiteral(" (deleted)")),
+					"Database collection");
+	}
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::IsChangeGenerationNeeded(const imtbase::IOperationContext* operationContextPtr) const
+{
+	// Changes that the caller generated (a GraphQL controller, for example) are kept.
+	return m_documentChangeGeneratorCompPtr.IsValid() && !imtbase::COperationChanges::HasChanges(operationContextPtr);
+}
+
+
+const imtbase::IOperationContext* CSqlDatabaseObjectCollectionComp::PrepareOperationContext(
+			const QByteArray& operationTypeId,
+			const QByteArray& objectId,
+			const istd::IChangeable* objectPtr,
+			const imtbase::IOperationContext* operationContextPtr,
+			imtbase::COperationContext& generatedContext) const
+{
+	if (!IsChangeGenerationNeeded(operationContextPtr)){
+		return operationContextPtr;
+	}
+
+	if (operationContextPtr != nullptr){
+		generatedContext.SetOperationOwnerId(operationContextPtr->GetOperationOwnerId());
+		generatedContext.SetTenantId(operationContextPtr->GetTenantId(), operationContextPtr->GetTenantType());
+		generatedContext.SetOperationDescription(operationContextPtr->GetOperationDescription());
+
+		// The write stays part of the caller's document action: without it, the write would not be journaled.
+		const auto* documentActionContextPtr = dynamic_cast<const imtbase::IDocumentActionContext*>(operationContextPtr);
+		if (documentActionContextPtr != nullptr){
+			generatedContext.SetDocumentActionId(documentActionContextPtr->GetDocumentActionId());
+			generatedContext.SetExpectedRevision(objectId, documentActionContextPtr->GetExpectedRevision(objectId));
+		}
+	}
+
+	auto* changesPtr = dynamic_cast<imtbase::CObjectCollection*>(generatedContext.GetChangesCollection());
+	if (changesPtr == nullptr){
+		return operationContextPtr;
+	}
+
+	QString errorMessage;
+	if (!m_documentChangeGeneratorCompPtr->GenerateDocumentChanges(operationTypeId, objectId, objectPtr, *changesPtr, errorMessage, nullptr)){
+		SendWarningMessage(
+					0,
+					QStringLiteral("Changes of the object '%1' could not be generated: %2").arg(QString::fromUtf8(objectId), errorMessage),
+					"Database collection");
+	}
+
+	// The generator marks changes it could not determine, so the context is used in any case.
+	return &generatedContext;
+}
+
+
+bool CSqlDatabaseObjectCollectionComp::IsSelectionMade(const iprm::IParamsSet* selectionParamsPtr) const
+{
+	if (selectionParamsPtr == nullptr || selectionParamsPtr->GetParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID) == nullptr){
+		return true;
+	}
+
+	iprm::TParamsPtr<imtcol::IDocumentCollectionFilter> setOperationFilterPtr(
+				selectionParamsPtr,
+				imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID,
+				false);
+	if (!setOperationFilterPtr.IsValid()){
+		return false;
+	}
+
+	const imtcol::IDocumentCollectionFilter::DocumentStates operationStates = setOperationFilterPtr->GetDocumentStates();
+	if (operationStates.count() != 1){
+		return false;
+	}
+
+	// The query of the operation on all objects tells whether the delegate makes the operation.
+	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_ACTIVE){
+		return !m_objectDelegateCompPtr->CreateDeleteObjectSetQuery(*this).isEmpty();
+	}
+
+	if (operationStates.first() == imtcol::IDocumentCollectionFilter::DS_DISABLED){
+		return !m_objectDelegateCompPtr->CreateRestoreObjectSetQuery(*this).isEmpty();
+	}
+	return false;
 }
 
 

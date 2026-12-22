@@ -52,11 +52,6 @@ I_EXPORT_COMPONENT(
 			"Database Document File Store External");
 
 I_EXPORT_COMPONENT(
-			SqlDatabaseJsonDelegate,
-			"Delegate for the json document-oriented tables",
-			"Database Document Json SQL");
-
-I_EXPORT_COMPONENT(
 			StandardMetaInfoTableDelegate,
 			"Delegate for the meta-info table",
 			"Database Document Meta");
@@ -67,19 +62,14 @@ I_EXPORT_COMPONENT(
 			"Database Automatic Backup PostgreSQL SQL");
 
 I_EXPORT_COMPONENT(
+			LogCleanup,
+			"Periodic removal of the oldest records of a log table",
+			"Database Log Cleanup Records Retention");
+
+I_EXPORT_COMPONENT(
 			FileDocumentGarbageCollector,
 			"Garbage collector and integrity auditor for the document file store",
 			"Database Document File Store Garbage Collector GC Audit");
-
-I_EXPORT_COMPONENT(
-			SqlStructureDelegate,
-			"Delegate for the json-oriented hierarchical structure tables",
-			"Database Delegate Structure Json SQL");
-
-I_EXPORT_COMPONENT(
-			SqliteJsonDatabaseDelegate,
-			"Delegate for SQLite json-oriented hierarchical structure tables",
-			"Database Delegate Structure Json SQLite SQL");
 
 I_EXPORT_COMPONENT(
 			SqliteJsonMessageDatabaseDelegate,
@@ -135,6 +125,11 @@ I_EXPORT_COMPONENT(
 			SqlDatabaseTransactionManager,
 			"SQL database transaction manager",
 			"SQL Database Transaction Manager");
+
+I_EXPORT_COMPONENT(
+			DocumentActionJournal,
+			"Journal of the document actions of the tenants, for rolling back confirmed changes of documents with revisions",
+			"Document Action Journal Rollback Revision");
 
 
 } // namespace ImtDatabasePck

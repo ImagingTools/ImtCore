@@ -20,9 +20,6 @@ public:
 		I_ASSIGN(m_requestFactCompPtr, "RequestFactory", "Factory used for creation of connection request instances", true, "RequestFactory");
 	I_END_COMPONENT
 
-	// reimplemented (icomp::CComponentBase)
-	virtual void OnComponentCreated() override;
-
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
 				const QSqlRecord& record,
 				const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
@@ -39,31 +36,6 @@ public:
 				const istd::IChangeable& object,
 				const imtbase::IOperationContext* operationContextPtr,
 				bool useExternDelegate = true) const override;
-	virtual QByteArray CreateDeleteObjectsQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArrayList& objectIds,
-				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDeleteObjectSetQuery(
-				const imtbase::IObjectCollection& collection,
-				const iprm::IParamsSet* paramsPtr = nullptr,
-				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
-	virtual QByteArray CreateRenameObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const QString& newObjectName,
-				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDescriptionObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const QString& description,
-				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual bool SetCollectionItemMetaInfoFromRecord(
-				const QSqlRecord& record,
-				idoc::IDocumentMetaInfo& metaInfo) const override;
-
-protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	I_FACT(imtauth::ITenantConnectionRequestInfo, m_requestFactCompPtr);

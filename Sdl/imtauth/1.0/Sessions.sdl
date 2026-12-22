@@ -34,6 +34,8 @@ type UserSession {
 	tenantName: String
 	accessToken: ID!
 	refreshToken: ID!
+	# The user is the superuser of the server; given on a token refresh (RefreshToken)
+	isSuperuser: Boolean
 }
 
 input RefreshTokenInput {
@@ -130,6 +132,8 @@ type GetSessionAuthorizationPayload {
 	tenantOwnerId: ID
 	tenantCreatorId: ID
 	tenantPermissions: [ID]
+	# Administrative permissions of the session user inside this organization.
+	organizationPermissions: [ID]
 	# When the session ends, as it is known now (ISO 8601, UTC); a reason to check again, the session may be prolonged.
 	sessionExpiresAt: String
 }

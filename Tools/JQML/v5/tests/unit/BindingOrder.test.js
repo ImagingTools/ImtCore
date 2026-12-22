@@ -97,6 +97,22 @@ Item {
 `), ['alias', 'child'])
 })
 
+test('an alias through an object property notifies its change', () => {
+    assert.deepEqual(changes(`import QtQuick 2.15
+Item {
+    id: root
+    property int v: 1
+    property var log: []
+    property ListModel entries: ListModel {}
+    property alias count: root.entries.count
+    onVChanged: {
+        if (root.v === 5) root.entries.append({ name: "entry" })
+    }
+    onCountChanged: root.log.push("alias " + root.count)
+}
+`), ['alias 1'])
+})
+
 test('a binding of a bindable property (x) is set after the other bindings', () => {
     assert.deepEqual(changes(`import QtQuick 2.15
 Item {

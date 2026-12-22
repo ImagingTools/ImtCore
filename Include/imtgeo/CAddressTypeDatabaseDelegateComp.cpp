@@ -84,7 +84,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAddressTypeDatabaseDelegateComp:
 						VALUES('%1', %2, %3, %4);
 					)")
 						.arg(
-							/*1*/ proposedObjectId,
+							/*1*/ imtdb::EscapeSql(QString::fromUtf8(proposedObjectId)),
 							/*2*/ imtdb::SqlValue(name),
 							/*3*/ imtdb::SqlValue(sname),
 							/*4*/ imtdb::SqlValue(description),
@@ -94,40 +94,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAddressTypeDatabaseDelegateComp:
 	retVal.objectName = name;
 
 	return retVal;
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const imtbase::ICollectionInfo::Ids& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (!m_tableNameAttrPtr.IsValid()){
-		Q_ASSERT_X(false, __func__, "Invalid component configuration: Table name is not set");
-
-		return QByteArray();
-	}
-
-
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	const QString quotedIds = objectIds.join(u8"','").prepend('\'').append('\'');
-
-	QString query = QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
-						.arg(*m_tableNameAttrPtr, quotedIds);
-
-	return query.toUtf8();
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -172,35 +138,15 @@ QByteArray CAddressTypeDatabaseDelegateComp::CreateUpdateObjectQuery(
 							WHERE "Id" = '%5';
 						)")
 					.arg(
-						/*1*/ proposedObjectId,
+						/*1*/ imtdb::EscapeSql(QString::fromUtf8(proposedObjectId)),
 						/*2*/ imtdb::SqlValue(name),
 						/*3*/ imtdb::SqlValue(shortName),
 						/*4*/ imtdb::SqlValue(description),
-						/*5*/ objectId,
+						/*5*/ imtdb::EscapeSql(QString::fromUtf8(objectId)),
 						/*6*/ *m_tableNameAttrPtr
 					).toUtf8();
 
 	return retVal;
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CAddressTypeDatabaseDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

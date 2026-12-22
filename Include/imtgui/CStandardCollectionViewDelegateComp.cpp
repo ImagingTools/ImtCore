@@ -94,6 +94,8 @@ void CStandardCollectionViewDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	BaseClass2::SetDocumentChangeGenerator(m_documentChangeGeneratorCompPtr.GetPtr());
+
 	SetupSummaryInformation();
 }
 

@@ -12,12 +12,18 @@ QtObject {
 	// Load the representation of a newly created document from the server instead of using representationModel defaults.
 	property bool requestRepresentationOnCreate: false
 
+	// Opt in when this controller reports every asynchronous write's result via documentUpdated/updateDocumentFailed.
+	property bool waitForUpdatesBeforeSave: false
+
 	// changeIds of the document parts this representation shows (defined by the document type); empty: every change matters
 	property var observedChangeIds: []
 
 	// false: a change made by another view of this document in this client is not read again.
 	// Only for a representation whose data that view does not change, including what the server derives from it.
 	property bool updateOnDocumentViewChange: true
+
+	// true: the own change is read too, e.g. when its answer was lost and the representation may be older than the document
+	property bool readOwnChanges: false
 
 	// The source of a change, see isUpdateRequired()
 	enum ChangeSource {
@@ -52,7 +58,7 @@ QtObject {
 	// changeSource: a value of ChangeSource; the result of an own change is in the representation already.
 	// Default: the own change is not read, another one is read if it touches observedChangeIds.
 	function isUpdateRequired(changeIds, changeSource){
-		if (changeSource === DocumentRepresentationController.ChangeSource.Own){
+		if (changeSource === DocumentRepresentationController.ChangeSource.Own && !root.readOwnChanges){
 			return false
 		}
 

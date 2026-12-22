@@ -3,6 +3,7 @@
 #include <imtauthgql/imtauthgql.h>
 
 // Qt includes
+#include <QHash>
 #include <QSet>
 
 // ACF includes
@@ -14,7 +15,12 @@
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/CObjectIdFilter.h>
+#include <imtcol/imtcol.h>
 #include <imtauth/CollectionSelection.h>
+#include <imtauth/PasswordHashUtils.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtauth/PasswordPolicyUtils.h>
 #include <imtauth/CUserInfo.h>
 #include <imtgql/IGqlContext.h>
@@ -22,7 +28,7 @@
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IPersonalAccessTokenManager.h>
 #include <imtauth/ITenantInvitation.h>
-#include <imtauth/ISession.h>
+#include <imtauth/UserSessions.h>
 #include <imtauthgql/CAssignmentCollector.h>
 
 
@@ -32,6 +38,56 @@ namespace imtauthgql
 
 static const QByteArray s_removeUserPermission = QByteArrayLiteral("/Administration/Users/Edit/Remove");
 
+// The repository may ignore an ID filter. Never deserialize a row outside the requested IDs.
+static QHash<QByteArray, imtbase::IObjectCollection::DataPtr> ReadObjectsForRemoval(
+			const imtbase::IObjectCollection& collection,
+			const QByteArrayList& ids)
+{
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> result;
+	constexpr qsizetype batchSize = 128;
+	for (qsizetype offset = 0; offset < ids.size(); offset += batchSize){
+		const QByteArrayList batch = ids.mid(offset, batchSize);
+		QSet<QByteArray> pendingIds(batch.cbegin(), batch.cend());
+
+		imtcol::CObjectIdFilter idFilter;
+		idFilter.SetObjectIds(batch);
+
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &idFilter);
+
+		istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr =
+					collection.CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams);
+		if (!iteratorPtr.IsValid()){
+			// A collection can support point reads without supporting iteration.
+			for (const QByteArray& id : batch){
+				imtbase::IObjectCollection::DataPtr dataPtr;
+				if (collection.GetObjectData(id, dataPtr) && dataPtr.IsValid()){
+					result.insert(id, dataPtr);
+				}
+			}
+			continue;
+		}
+		if (iteratorPtr->GetElementsCount() < 0){
+			continue;
+		}
+
+		while (!pendingIds.isEmpty() && iteratorPtr->Next()){
+			const QByteArray id = iteratorPtr->GetObjectId();
+			if (!pendingIds.remove(id)){
+				continue;
+			}
+
+			imtbase::IObjectCollection::DataPtr dataPtr;
+			if (iteratorPtr->GetObjectData(dataPtr) && dataPtr.IsValid()){
+				result.insert(id, dataPtr);
+			}
+		}
+	}
+
+	return result;
+}
+
+
 
 // protected methods
 
@@ -40,6 +96,7 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 			istd::IChangeable& object,
 			QByteArray& newObjectId,
 			bool isAccountStateChangeAllowed,
+			const QByteArray& tenantId,
 			QString& errorMessage) const
 {
 	auto userInfoPtr = dynamic_cast<imtauth::CIdentifiableUserInfo*>(&object);
@@ -67,37 +124,11 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 		return false;
 	}
 
-	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-	fieldFilter.fieldId = "Id";
-	fieldFilter.filterValue = username;
-	
-	imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-	groupFilter.fieldFilters << fieldFilter;
-	
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.SetFilterExpression(groupFilter);
+	// The login is unique without regard to case (IEC 62443-4-2 CR 1.4)
+	if (!imtauth::UserIdentifiers::IsLoginAvailable(*m_objectCollectionCompPtr, username, newObjectId, errorMessage)){
+		SendWarningMessage(0, errorMessage, "CUserCollectionControllerComp");
 
-	iprm::CParamsSet filterParam;
-	filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	imtbase::IObjectCollection::Ids userIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-	if (!userIds.isEmpty()){
-		QByteArray userObjectId = userIds[0];
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(userObjectId, dataPtr)){
-			auto currentUserInfoPtr = dynamic_cast<const imtauth::CUserInfo*>(dataPtr.GetPtr());
-			if (currentUserInfoPtr != nullptr){
-				if (userObjectId != newObjectId){
-					QByteArray currentUsername = currentUserInfoPtr->GetId();
-					if (currentUsername.toLower() == username.toLower()){
-						errorMessage = QT_TR_NOOP("Username already exists");
-						SendWarningMessage(0, errorMessage, "imtauthgql::CUserControllerComp");
-
-						return false;
-					}
-				}
-			}
-		}
+		return false;
 	}
 
 	userInfoPtr->SetId(username);
@@ -156,19 +187,21 @@ bool CUserCollectionControllerComp::FillObjectFromRepresentation(
 		mail = *representation.email;
 	}
 
+	// An e-mail names one account, so it can sign in and recover the password
+	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_objectCollectionCompPtr, mail, newObjectId, errorMessage)){
+		SendWarningMessage(0, errorMessage, "CUserCollectionControllerComp");
+
+		return false;
+	}
+
 	userInfoPtr->SetMail(mail);
 
 	if (representation.enabled && isAccountStateChangeAllowed){
 		userInfoPtr->SetEnabled(*representation.enabled);
 	}
 
-	const QByteArrayList roleIds = CAssignmentCollector::GetDirectIds(representation.roles);
-	if (!roleIds.isEmpty()){
-		userInfoPtr->SetRoles(productId, roleIds);
-	}
-	else{
-		userInfoPtr->RemoveProduct(productId);
-	}
+	imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
+	SetRolesInTenant(*userInfoPtr, productId, CAssignmentCollector::GetDirectIds(representation.roles), tenantId, bindingManagerPtr);
 
 	const QByteArrayList groupIds = CAssignmentCollector::GetDirectIds(representation.groups);
 	for (const QByteArray& groupId : groupIds){
@@ -193,23 +226,18 @@ sdl::V1_0::imtbase::CVisualStatus CUserCollectionControllerComp::OnGetObjectVisu
 		return sdl::V1_0::imtbase::CVisualStatus();
 	}
 
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
-	
 	if (!response.text.has_value()){
 		Q_ASSERT(false);
 		return response;
 	}
 
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
+	response.text = CreateVisualStatusText(
+				m_translationManagerCompPtr.GetPtr(),
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Users"),
+				"imtauthgql::CUserCollectionControllerComp",
+				*response.text);
 
-	QString translation = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), QString(QT_TR_NOOP("Users")).toUtf8(), languageId, "CUserCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
 	return response;
 }
 
@@ -468,26 +496,15 @@ bool CUserCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isLastConnectionRequested){
-		QDateTime lastConnection = objectCollectionIterator.GetElementInfo("LastConnection").toDateTime();
-		lastConnection.setTimeSpec(Qt::UTC);
-
-		representationObject.lastConnection = QString(lastConnection.toLocalTime().toString("dd.MM.yyyy hh:mm"));
+		representationObject.lastConnection = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastConnection"));
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeSpec(Qt::UTC);
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = QString(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isLastModifiedRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("LastModified").toDateTime();
-		lastModifiedTime.setTimeSpec(Qt::UTC);
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = QString(lastModified);
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -504,8 +521,8 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 		return nullptr;
 	}
 
-	if (!m_hashCalculatorCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'HashCalculator' was not set", "CUserCollectionControllerComp");
+	if (!m_hashCalculatorCompPtr.IsValid() && !m_passwordHasherCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Neither 'PasswordHasher' nor 'HashCalculator' was set", "CUserCollectionControllerComp");
 		return nullptr;
 	}
 
@@ -534,7 +551,7 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 	userInfoPtr->SetObjectUuid(newObjectId);
 
 	// The account state of the new object is validated against the caller in CreateObjectFromRequest.
-	if (!FillObjectFromRepresentation(userDataRepresentation, *userInfoPtr, newObjectId, true, errorMessage)){
+	if (!FillObjectFromRepresentation(userDataRepresentation, *userInfoPtr, newObjectId, true, QByteArray(), errorMessage)){
 		return nullptr;
 	}
 
@@ -551,11 +568,15 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromRepres
 			}
 
 			const QByteArray login = *userDataRepresentation.username;
-			const QByteArray passwordHash = m_hashCalculatorCompPtr->GenerateHash(login + password.toUtf8());
-
 			QStringList violatedRuleIds;
-			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, passwordHash, violatedRuleIds)){
+			if (!imtauth::CheckNewPassword(m_passwordPolicyCompPtr.GetPtr(), *userInfoPtr, login, password, violatedRuleIds)){
 				errorMessage = QStringLiteral("The password does not fulfill the password policy (%1)").arg(violatedRuleIds.join(", "));
+				return nullptr;
+			}
+
+			const QByteArray passwordHash = imtauth::CreatePasswordHash(m_passwordHasherCompPtr.GetPtr(), m_hashCalculatorCompPtr.GetPtr(), login, password.toUtf8());
+			if (passwordHash.isEmpty()){
+				errorMessage = QStringLiteral("The password could not be hashed");
 				return nullptr;
 			}
 
@@ -674,9 +695,13 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 		return false;
 	}
 
+	// Within an organization only its roles and groups are edited, as its user editor shows only these
+	const QByteArray tenantId = rawGqlRequest.GetRequestContext() != nullptr ? rawGqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
+	imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
+
 	QByteArrayList groupIds = userInfoPtr->GetGroups();
 	for (const QByteArray& groupId : groupIds){
-		if (!groupId.isEmpty()){
+		if (!groupId.isEmpty() && IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("UserGroups"), groupId)){
 			userInfoPtr->RemoveFromGroup(groupId);
 		}
 	}
@@ -686,7 +711,7 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 		userInfoPtr->RemoveFromSystem(systemInfo.systemId);
 	}
 
-	if (!FillObjectFromRepresentation(userData, object, objectId, IsSuperuserRequest(rawGqlRequest), errorMessage)){
+	if (!FillObjectFromRepresentation(userData, object, objectId, IsSuperuserRequest(rawGqlRequest), tenantId, errorMessage)){
 		return false;
 	}
 
@@ -741,8 +766,6 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateAdaptedObjectDat
 	// Delegate to the shared tenant adaptation logic (also used by profile).
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delegatedPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
-	imtauth::ITenantMembershipManager* membershipPtr = m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr;
-	imtauth::IRoleInfoProvider* roleProviderPtr = m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr;
 
 	istd::IChangeableUniquePtr userPtr;
 	if (currentProductId.isEmpty()){
@@ -753,9 +776,7 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateAdaptedObjectDat
 					currentTenantId,
 					currentProductId,
 					bindingPtr,
-					delegatedPtr,
-					membershipPtr,
-					roleProviderPtr);
+					delegatedPtr);
 	}
 	else{
 		// A product server trusts the permissions handed out with the user: only a complete read gives them
@@ -764,8 +785,7 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateAdaptedObjectDat
 			m_roleCollectionCompPtr.GetPtr(),
 			m_userGroupCollectionCompPtr.GetPtr(),
 			bindingPtr,
-			delegatedPtr,
-			membershipPtr
+			delegatedPtr
 		};
 
 		if (ComputeTenantUser(sources, objectId, currentTenantId, currentProductId, userPtr, errorMessage) == imtservergql::CAuthorizationSnapshot::RS_ABSENT){
@@ -920,9 +940,11 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 // reimplemented (imtservergql::CObjectCollectionControllerCompBase)
 bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
+	const QSet<QByteArray> uniqueIds(elementIds.cbegin(), elementIds.cend());
+	const auto usersById = ReadObjectsForRemoval(*m_objectCollectionCompPtr, uniqueIds.values());
 	for (const QByteArray& userId : elementIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const imtauth::IUserInfo* userPtr = m_objectCollectionCompPtr->GetObjectData(userId, dataPtr) ? dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr()) : nullptr;
+		const imtbase::IObjectCollection::DataPtr dataPtr = usersById.value(userId);
+		const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
 		if (userPtr == nullptr){
 			errorMessage = QStringLiteral("Unable to read the user '%1'").arg(QString::fromUtf8(userId));
 
@@ -966,19 +988,38 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 	// The invitations the user sent go before the user, after every check: an invitation is accepted without a look at its inviter.
 	// All users are read before anything is removed, so a failed read leaves every user as it was.
 	if (m_invitationCollectionCompPtr.IsValid()){
-		QByteArrayList sentIds;
+		QHash<QByteArray, QByteArrayList> candidateIdsByUser;
+		QSet<QByteArray> failedSelections;
+		QSet<QByteArray> candidateIds;
 		for (const QByteArray& userId : elementIds){
+			if (candidateIdsByUser.contains(userId)){
+				continue;
+			}
+
 			bool isRead = false;
-			for (const QByteArray& invitationId : imtauth::CollectionSelection::SelectIds(
-						*m_invitationCollectionCompPtr, imtauth::CollectionSelection::ColumnEquals("InvitedByUserId", userId), QByteArrayList(), &isRead)){
-				imtbase::IObjectCollection::DataPtr dataPtr;
-				const imtauth::ITenantInvitation* invitationPtr = m_invitationCollectionCompPtr->GetObjectData(invitationId, dataPtr)
-							? dynamic_cast<const imtauth::ITenantInvitation*>(dataPtr.GetPtr())
-							: nullptr;
+			const QByteArrayList candidates = imtauth::CollectionSelection::SelectIds(
+						*m_invitationCollectionCompPtr, imtauth::CollectionSelection::ColumnEquals("InvitedByUserId", userId), QByteArrayList(), &isRead);
+			candidateIdsByUser.insert(userId, candidates);
+			candidateIds.unite(QSet<QByteArray>(candidates.cbegin(), candidates.cend()));
+			if (!isRead){
+				failedSelections.insert(userId);
+			}
+		}
+
+		const auto invitationsById = ReadObjectsForRemoval(*m_invitationCollectionCompPtr, candidateIds.values());
+
+		QByteArrayList sentIds;
+		QSet<QByteArray> includedIds;
+		for (const QByteArray& userId : elementIds){
+			bool isRead = !failedSelections.contains(userId);
+			for (const QByteArray& invitationId : candidateIdsByUser.value(userId)){
+				const imtbase::IObjectCollection::DataPtr dataPtr = invitationsById.value(invitationId);
+				const auto* invitationPtr = dynamic_cast<const imtauth::ITenantInvitation*>(dataPtr.GetPtr());
 				if (invitationPtr == nullptr){
 					isRead = false;
 				}
-				else if (invitationPtr->GetInvitedByUserId() == userId){
+				else if (invitationPtr->GetInvitedByUserId() == userId && !includedIds.contains(invitationId)){
+					includedIds.insert(invitationId);
 					sentIds.append(invitationId);
 				}
 			}
@@ -1006,6 +1047,101 @@ void CUserCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& 
 		SendErrorMessage(0, QStringLiteral("The %1 of the removed user '%2' could not be removed").arg(leftover, QString::fromUtf8(userId)), "CUserCollectionControllerComp");
 	};
 
+	QHash<QByteArray, QByteArrayList> invitationIdsByUser;
+	if (m_invitationCollectionCompPtr.IsValid()){
+		// Keep the SQL expression bounded for large selections; read matching rows directly, not one query per row.
+		constexpr qsizetype usersPerBatch = 128;
+		const QSet<QByteArray> requestedIds(elementIds.cbegin(), elementIds.cend());
+		const QList<QByteArray> userIds = requestedIds.values();
+		for (qsizetype offset = 0; offset < userIds.size(); offset += usersPerBatch){
+			QSet<QByteArray> batchIds;
+			imtauth::CollectionSelection::FilterExpression expression;
+			expression.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+
+			const qsizetype end = qMin(offset + usersPerBatch, userIds.size());
+			for (qsizetype i = offset; i < end; ++i){
+				const QByteArray& userId = userIds[i];
+				// These columns store UUIDs. A malformed ID cannot match and must not reach a UUID comparison.
+				if (!imtbase::isValidUuid(userId)){
+					continue;
+				}
+
+				batchIds.insert(userId);
+				const QString filterValue = QString::fromUtf8(userId);
+				expression.fieldFilters <<
+							imtauth::CollectionSelection::FieldFilter("UserId", filterValue) <<
+							imtauth::CollectionSelection::FieldFilter("InvitedByUserId", filterValue) <<
+							imtauth::CollectionSelection::FieldFilter("RevokedByUserId", filterValue);
+			}
+
+			if (batchIds.isEmpty()){
+				continue;
+			}
+
+			imtbase::CComplexCollectionFilter filter;
+			filter.SetFilterExpression(expression);
+
+			iprm::CParamsSet filterParams;
+			filterParams.SetEditableParameter("ComplexFilter", &filter);
+
+			istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr =
+						m_invitationCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams);
+			const auto collectInvitation = [&](const QByteArray& invitationId, const imtbase::IObjectCollection::DataPtr& dataPtr){
+				const auto* invitationPtr = dynamic_cast<const imtauth::ITenantInvitation*>(dataPtr.GetPtr());
+				if (invitationPtr == nullptr){
+					SendErrorMessage(0, QStringLiteral("The invitation '%1' of a removed user could not be read")
+								.arg(QString::fromUtf8(invitationId)), "CUserCollectionControllerComp");
+					return;
+				}
+
+				const QSet<QByteArray> involvedIds{
+							invitationPtr->GetUserId(), invitationPtr->GetInvitedByUserId(), invitationPtr->GetRevokedByUserId()};
+				for (const QByteArray& userId : involvedIds){
+					if (batchIds.contains(userId)){
+						invitationIdsByUser[userId].append(invitationId);
+					}
+				}
+			};
+
+			if (!iteratorPtr.IsValid()){
+				bool isRead = false;
+				const auto candidates = imtauth::CollectionSelection::SelectIds(
+							*m_invitationCollectionCompPtr, expression, QByteArrayList(), &isRead);
+				if (!isRead){
+					for (const QByteArray& userId : batchIds){
+						reportLeftover(userId, QStringLiteral("invitations"));
+					}
+					continue;
+				}
+				for (const QByteArray& invitationId : candidates){
+					imtbase::IObjectCollection::DataPtr dataPtr;
+					if (!m_invitationCollectionCompPtr->GetObjectData(invitationId, dataPtr)){
+						dataPtr = imtbase::IObjectCollection::DataPtr();
+					}
+					collectInvitation(invitationId, dataPtr);
+				}
+				continue;
+			}
+
+			if (iteratorPtr->GetElementsCount() < 0){
+				for (const QByteArray& userId : batchIds){
+					reportLeftover(userId, QStringLiteral("invitations"));
+				}
+				continue;
+			}
+			while (iteratorPtr->Next()){
+				imtbase::IObjectCollection::DataPtr dataPtr;
+				if (!iteratorPtr->GetObjectData(dataPtr)){
+					dataPtr = imtbase::IObjectCollection::DataPtr();
+				}
+				collectInvitation(iteratorPtr->GetObjectId(), dataPtr);
+			}
+		}
+	}
+
+	QSet<QByteArray> removedInvitationIds;
+
+
 	for (const QByteArray& userId : elementIds){
 		// 1. Clean TenantMemberships directly (bypasses owner protection; owner deletes are blocked in OnBefore)
 		QByteArrayList memIds;
@@ -1022,28 +1158,21 @@ void CUserCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& 
 		}
 
 		// 3. Clean TenantInvitations where user is involved (as target, inviter or revoker)
-		if (m_invitationCollectionCompPtr.IsValid()){
-			imtauth::CollectionSelection::FilterExpression involvedExpression =
-						imtauth::CollectionSelection::AnyColumnEquals("UserId", "InvitedByUserId", userId);
-			involvedExpression.fieldFilters << imtauth::CollectionSelection::FieldFilter("RevokedByUserId", QString::fromUtf8(userId));
-
-			QByteArrayList toRemove;
-			for (const QByteArray& iid : imtauth::CollectionSelection::SelectIds(*m_invitationCollectionCompPtr, involvedExpression)){
-				imtbase::IObjectCollection::DataPtr dptr;
-				if (m_invitationCollectionCompPtr->GetObjectData(iid, dptr)){
-					const imtauth::ITenantInvitation* inv = dynamic_cast<const imtauth::ITenantInvitation*>(dptr.GetPtr());
-					if (inv != nullptr &&
-						(inv->GetUserId() == userId ||
-						 inv->GetInvitedByUserId() == userId ||
-						 inv->GetRevokedByUserId() == userId)){
-						toRemove.append(iid);
-					}
-				}
-			}
-			if (!toRemove.isEmpty() && !m_invitationCollectionCompPtr->RemoveElements(toRemove)){
-				reportLeftover(userId, QStringLiteral("invitations"));
+		QByteArrayList toRemove;
+		for (const QByteArray& invitationId : invitationIdsByUser.value(userId)){
+			if (!removedInvitationIds.contains(invitationId)){
+				toRemove.append(invitationId);
 			}
 		}
+		if (!toRemove.isEmpty()){
+			if (!m_invitationCollectionCompPtr->RemoveElements(toRemove)){
+				reportLeftover(userId, QStringLiteral("invitations"));
+			}
+			else{
+				removedInvitationIds.unite(QSet<QByteArray>(toRemove.cbegin(), toRemove.cend()));
+			}
+		}
+
 
 		// 4. Clean PersonalAccessTokens for the user
 		if (m_personalAccessTokenManagerCompPtr.IsValid()){
@@ -1056,26 +1185,45 @@ void CUserCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& 
 		}
 
 		// 5. Clean UserSessions for the user
-		if (m_sessionCollectionCompPtr.IsValid()){
-			QByteArrayList toRemove;
-			const imtauth::CollectionSelection::FilterExpression userExpression = imtauth::CollectionSelection::ColumnEquals("UserId", userId);
-			for (const QByteArray& sid : imtauth::CollectionSelection::SelectIds(*m_sessionCollectionCompPtr, userExpression, {"UserId"})){
-				imtbase::IObjectCollection::DataPtr dptr;
-				if (m_sessionCollectionCompPtr->GetObjectData(sid, dptr)){
-					const imtauth::ISession* sess = dynamic_cast<const imtauth::ISession*>(dptr.GetPtr());
-					if (sess != nullptr && sess->GetUserId() == userId){
-						toRemove.append(sid);
-					}
-				}
-			}
-			if (!toRemove.isEmpty() && !m_sessionCollectionCompPtr->RemoveElements(toRemove)){
-				reportLeftover(userId, QStringLiteral("sessions"));
-			}
+		if (m_sessionCollectionCompPtr.IsValid() && !imtauth::UserSessions::RemoveUserSessions(*m_sessionCollectionCompPtr, userId)){
+			reportLeftover(userId, QStringLiteral("sessions"));
 		}
 	}
 
 	BaseClass::OnAfterRemoveElements(elementIds, gqlRequest);
 }
+
+
+namespace
+{
+
+
+// The restriction joins the filter of the request, which keeps its other settings (e.g. the sorting)
+void AddFilterExpression(iprm::CParamsSet& filterParams, const imtbase::IComplexCollectionFilter::FilterExpression& filterExpr)
+{
+	imtbase::IComplexCollectionFilter* requestFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParams.GetEditableParameter("ComplexFilter"));
+	if (requestFilterPtr != nullptr){
+		const imtbase::IComplexCollectionFilter::FilterExpression requestExpr = requestFilterPtr->GetFilterExpression();
+		if (requestExpr.fieldFilters.isEmpty() && requestExpr.filterExpressions.isEmpty()){
+			requestFilterPtr->SetFilterExpression(filterExpr);
+		}
+		else{
+			imtbase::IComplexCollectionFilter::FilterExpression combinedExpr;
+			combinedExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+			combinedExpr.filterExpressions << requestExpr << filterExpr;
+			requestFilterPtr->SetFilterExpression(combinedExpr);
+		}
+
+		return;
+	}
+
+	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
+	complexFilterPtr->SetFilterExpression(filterExpr);
+	filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+}
+
+
+} // anonymous namespace
 
 
 void CUserCollectionControllerComp::SetAdditionalFilters(
@@ -1092,9 +1240,25 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 		return;
 	}
 
+	// Only the superuser sees the superuser (its row is refused when the list is built): the database leaves it out
+	// for the others, so the count and the portions match the rows. The login is the key "Id" of the document
+	const imtauth::IUserInfo* contextUserInfoPtr = gqlContextPtr->GetUserInfo();
+	if (contextUserInfoPtr == nullptr || !contextUserInfoPtr->IsAdmin()){
+		imtbase::CComplexCollectionFilter::FilterExpression superuserExpr;
+		superuserExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+		superuserExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
+					"Id", QVariant(QString::fromUtf8(imtauth::s_superuserLogin)), imtbase::IComplexCollectionFilter::FO_NOT_EQUAL);
+		AddFilterExpression(*filterParamsPtr, superuserExpr);
+	}
+
 	// No tenant selected (No Organization): users are visible system-wide, no restriction.
 	QByteArray tenantId = gqlContextPtr->GetTenantId();
 	if (tenantId.isEmpty()){
+		return;
+	}
+
+	// The tenant filter of the request lets the database select the members, the creator and the users the organization created
+	if (m_tenantFilterEnabledAttrPtr.IsValid() && *m_tenantFilterEnabledAttrPtr){
 		return;
 	}
 
@@ -1129,26 +1293,7 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 					"DocumentId", QVariant(QString()), imtbase::IComplexCollectionFilter::FO_EQUAL);
 	}
 
-	// The restriction joins the filter of the request, which keeps its other settings (e.g. the sorting)
-	imtbase::IComplexCollectionFilter* requestFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParamsPtr->GetEditableParameter("ComplexFilter"));
-	if (requestFilterPtr != nullptr){
-		const imtbase::IComplexCollectionFilter::FilterExpression requestExpr = requestFilterPtr->GetFilterExpression();
-		if (requestExpr.fieldFilters.isEmpty() && requestExpr.filterExpressions.isEmpty()){
-			requestFilterPtr->SetFilterExpression(filterExpr);
-		}
-		else{
-			imtbase::IComplexCollectionFilter::FilterExpression combinedExpr;
-			combinedExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
-			combinedExpr.filterExpressions << requestExpr << filterExpr;
-			requestFilterPtr->SetFilterExpression(combinedExpr);
-		}
-
-		return;
-	}
-
-	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
-	complexFilterPtr->SetFilterExpression(filterExpr);
-	filterParamsPtr->SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+	AddFilterExpression(*filterParamsPtr, filterExpr);
 }
 
 

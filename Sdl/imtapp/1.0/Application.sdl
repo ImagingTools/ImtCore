@@ -23,6 +23,7 @@ enum SuperuserExistsStatus {
 type SuperuserCheckResult {
 	status: SuperuserExistsStatus
 	message: String
+	setupTokenRequired: Bool
 }
 
 enum ServiceStatus {
@@ -47,6 +48,7 @@ type ServiceInfo {
 	version: String
 	versionKind: String
 	buildTime: String
+	logId: String
 	dependencies: [ServiceInfo]
 }
 

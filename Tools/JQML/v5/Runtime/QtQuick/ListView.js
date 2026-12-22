@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
 const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, sameModel } = require('../QtQml/Models/ModelContext')
+const { ModelContext, modelRows, modelChanged } = require('../QtQml/Models/ModelContext')
 const { GroupObject } = require('../Core/QtObject')
 const { installFlick, flickDirection, flickState, wheelScroll, externalMove, fixup, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const { SmoothedAnimation } = require('./SmoothedAnimation')
@@ -97,10 +97,13 @@ class ListView extends Item {
         this.$visible = []            // QQuickItemViewPrivate::visibleItems: the entries built in a row, each at its position
         this.$visibleIndex = 0        // the index of the first of them (visibleIndex)
         this.$visiblePos = 0          // its position (visiblePos)
+        this.$bufferBefore = null    // before the first move, fill both sides
         this.$currentEntry = null     // the entry of the current item
         this.$moveReason = MOVE_OTHER
         this.$internalMove = 0        // the view moves itself (setPosition): not a move of the user
+        this.$zeroArea = false
         this.$model = null
+        this.$pendingCompletedModelSync = false
         this.$filling = false
         this.$pool = []               // released { item, ctx } kept for reuseItems
         this.$header = null
@@ -400,17 +403,17 @@ class ListView extends Item {
     // ---- the API ----
 
     itemAtIndex(index){
-        let entry = this.$entries.get(index)
+        let entry = this.$visibleEntry(index)
         return entry ? entry.item : null
     }
 
     // "the visible item containing the point x, y in content coordinates"
     $entryAt(x, y){
-        for(let [index, entry] of this.$entries){
+        for(let entry of this.$visible){
             let item = entry.item
             if(!item || !item.$v[Item.VISIBLE]) continue
             let ix = item.$v[Item.X], iy = item.$v[Item.Y]
-            if(x >= ix && y >= iy && x < ix + item.$v[Item.WIDTH] && y < iy + item.$v[Item.HEIGHT]) return [index, item]
+            if(x >= ix && y >= iy && x < ix + item.$v[Item.WIDTH] && y < iy + item.$v[Item.HEIGHT]) return [entry.index, item]
         }
         return null
     }
@@ -465,8 +468,9 @@ class ListView extends Item {
         // the extent of the view before it moves (calculatedMaxExtent, taken first)
         let maxExtent = this.$flowBounds().max
         if(!entry){
-            let itemPos = this.$positionAt(idx)
-            this.$visiblePos = itemPos
+            let atStart = idx === 0 && mode === ListView.Beginning
+            let itemPos = atStart ? -this.$headerSize() - this.$startMargin() : this.$positionAt(idx)
+            this.$visiblePos = atStart ? 0 : itemPos
             this.$visibleIndex = idx
             // the entries built stay while the view fills, so a row built again keeps its item
             let old = this.$visible
@@ -505,8 +509,11 @@ class ListView extends Item {
             pos = Math.max(Math.min(pos, maxExtent), this.$flowBounds().min)
             this.$setPosition(pos)
             this.$fill()
+            // the highlight at the current item at once, then its animators again (resetHighlightPosition, updateHighlight)
+            this.$resetHighlightPosition()
             this.$updateHighlight()
         }
+        fixup(this, this.$vertical() ? 'y' : 'x', true)
     }
 
     // QQuickItemView::forceLayout: layout() now (the visible items one after the other, refill), not at the next polish
@@ -560,16 +567,18 @@ class ListView extends Item {
         return 0
     }
 
-    // updateViewport: the size along the flow; across it the content item follows the view (Flickable contentWidth -1)
+    // updateViewport: the size along the flow; across it the content item has the contentWidth (contentHeight) set, or
+    // follows the view when it is -1, as a Flickable's (QQuickFlickable::setContentWidth)
     $syncContentItem(){
         let content = this.$content
         if(!content) return
+        let width = this.$v[ListView.CONTENTWIDTH], height = this.$v[ListView.CONTENTHEIGHT]
         if(this.$vertical()){
-            content.$write(Item.WIDTH, this.$v[Item.WIDTH])
-            content.$write(Item.HEIGHT, this.$v[ListView.CONTENTHEIGHT])
+            content.$write(Item.WIDTH, width < 0 ? this.$v[Item.WIDTH] : width)
+            content.$write(Item.HEIGHT, height)
         } else {
-            content.$write(Item.HEIGHT, this.$v[Item.HEIGHT])
-            content.$write(Item.WIDTH, this.$v[ListView.CONTENTWIDTH])
+            content.$write(Item.HEIGHT, height < 0 ? this.$v[Item.HEIGHT] : height)
+            content.$write(Item.WIDTH, width)
         }
     }
 
@@ -929,6 +938,7 @@ class ListView extends Item {
         this.$visible = []
         this.$visibleIndex = 0
         this.$visiblePos = 0
+        this.$bufferBefore = null
         this.$currentEntry = null
         let count = modelRows(this.$model).count
         this.$write(ListView.COUNT, count)
@@ -1102,6 +1112,13 @@ class ListView extends Item {
     // A null-size view without entries does not fill at all
     $fill(withBuffer = false){
         if(this.$filling || !(this.$f & engine.COMPLETED)) return
+        const zeroArea = this.$v[Item.WIDTH] === 0 && this.$v[Item.HEIGHT] === 0
+        // Qt retains a current delegate outside the visible range at zero size, then
+        // makes a fresh visible delegate when the view first gets a nonzero area.
+        if(this.$zeroArea && !zeroArea){
+            this.$release(this.$v[ListView.CURRENTINDEX], false)
+        }
+        this.$zeroArea = zeroArea
         if(!this.$hasItems()){
             this.$placeHeaderFooter()
             return
@@ -1122,7 +1139,11 @@ class ListView extends Item {
             let added = this.$addVisible(rows, from, to, bufferFrom, bufferTo, false)
             if(buffer > 0){
                 if(added) this.$scheduleBuffer()
-                else added = this.$addVisible(rows, bufferFrom, bufferTo, bufferFrom, bufferTo, true)
+                else {
+                    const fillFrom = this.$bufferBefore === false ? from : bufferFrom
+                    const fillTo = this.$bufferBefore === true ? to : bufferTo
+                    added = this.$addVisible(rows, fillFrom, fillTo, bufferFrom, bufferTo, true)
+                }
             }
             let removed = this.$removeNonVisible(bufferFrom, bufferTo)
             if(added || removed) this.$visibleItemsChanged()
@@ -1340,6 +1361,11 @@ class ListView extends Item {
     // one after the other, refill, and the view put back within its extents unless it is moved (fixupPosition); after
     // a move of the view only refill (QQuickItemView::viewportMoved)
     $polish(){
+        if(this.$pendingCompletedModelSync){
+            this.$pendingCompletedModelSync = false
+            this.$sync('model')
+            return
+        }
         let withBuffer = !!this.$fillBuffer
         this.$fillBuffer = false
         if(!this.$forceLayout || !(this.$f & engine.COMPLETED)){
@@ -1392,7 +1418,7 @@ class ListView extends Item {
         // QQuickItemView::setCurrentIndex: moveReason SetIndex (not for a change of the model), updateCurrent
         if(id === ListView.CURRENTINDEX && this.$v[id] !== old){
             if(!this.$modelUpdating && !this.$viewMovedCurrent && this.$f & engine.COMPLETED) this.$moveReason = MOVE_SET_INDEX
-            this.$ensureCurrentItem()
+            if(!this.$pendingCompletedModelSync) this.$ensureCurrentItem()
         }
         // QQuickListView::geometryChange drains the pool, setReuseItems(false) as well
         else if((id === Item.WIDTH || id === Item.HEIGHT || id === ListView.REUSEITEMS) && this.$v[id] !== old && this.$pool.length){
@@ -1410,6 +1436,14 @@ class ListView extends Item {
     // inserted among them are made at their place; entries removed above the view give their place to the ones after,
     // so the content in the view does not jump. The view lays out with the next polish
     $modelChanged(kind, index, count, roles = null, to = -1){
+        // Model changes in its Component.onCompleted handler update count immediately, but Qt incubates the
+        // corresponding delegates after the QML creation/completion pass has returned to the event loop.
+        if(this.$model && this.$model.$completionHandlerRunning){
+            this.$pendingCompletedModelSync = true
+            this.$write(ListView.COUNT, modelRows(this.$model).count)
+            engine.queuePolish(this)
+            return
+        }
         if(kind === 'move' || kind === 'insert' || kind === 'remove'){
             this.$modelUpdating = true
             try {
@@ -1609,9 +1643,9 @@ class ListView extends Item {
         }
     }
 
-    $wheel(x, y, angleDelta, pixelDelta){
+    $wheel(x, y, angleDelta, pixelDelta, buttons, modifiers, fromBrowser){
         if(!this.$v[ListView.INTERACTIVE]) return false
-        return wheelScroll(this, angleDelta, pixelDelta)
+        return wheelScroll(this, angleDelta, pixelDelta, fromBrowser)
     }
 
     $disposeNative(){
@@ -1624,18 +1658,26 @@ class ListView extends Item {
 installFlick(ListView)
 
 const resync = (view) => { if(view.$f & engine.COMPLETED) view.$sync() }
-const modelSet = (view, value, old) => { if(!sameModel(value, old) && view.$f & engine.COMPLETED) view.$sync('model') }
+const modelSet = (view, value, old) => { if(modelChanged(view, value, old) && view.$f & engine.COMPLETED) view.$sync('model') }
 // QQuickItemViewPrivate::forceLayoutPolish (setSpacing, setCacheBuffer, setHighlightRangeMode ...)
 const refill = (view) => view.$forceLayoutPolish()
 const scrolled = (view) => {
     view.$content.$write(Item.X, -view.$v[ListView.CONTENTX])
     view.$content.$write(Item.Y, -view.$v[ListView.CONTENTY])
+    const axis = view.$vertical() ? 'y' : 'x'
+    const velocity = view.$fs?.[axis].smoothVelocity || 0
+    view.$bufferBefore = view.$reversed() ? velocity >= 0 : velocity < 0
     view.$updateBeginningEnd()
     engine.queuePolish(view)
+    // QQuickItemView::viewportMoved refills from the new position immediately. A write to
+    // contentX/Y in Component.onCompleted can otherwise be observed before the queued polish.
+    view.$fill(false)
     view.$strictViewportMoved()
 }
 // QQuickListView::setOrientation: the flick direction follows the orientation unless it was set
+// QQuickListView::setOrientation: the size across the new flow follows the view again
 const orientationChanged = (view) => {
+    view.$write(view.$vertical() ? ListView.CONTENTWIDTH : ListView.CONTENTHEIGHT, -1)
     if(!view.$flickDirectionSet){
         view.$settingDirection = true
         view.$write(ListView.FLICKABLEDIRECTION, view.$vertical() ? 2 : 1)
@@ -1659,8 +1701,8 @@ defineType(ListView, {
         contentX: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'x'); this.$assign(ListView.CONTENTX, value) } },
         contentY: { kind: 'real', effect: scrolled, set(value){ externalMove(this, 'y'); this.$assign(ListView.CONTENTY, value) } },
         // -1 across the flow, as a Flickable's (QQuickItemView sets the size along it)
-        contentWidth: { kind: 'real', initial: -1 },
-        contentHeight: { kind: 'real', initial: -1 },
+        contentWidth: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
+        contentHeight: { kind: 'real', initial: -1, effect: (view) => view.$syncContentItem() },
         keyNavigationEnabled: { kind: 'bool', initial: true },
         keyNavigationWraps: 'bool',
         highlightFollowsCurrentItem: { kind: 'bool', initial: true },

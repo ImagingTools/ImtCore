@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QHash>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSet>
@@ -12,9 +13,11 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserInfo.h>
+#include <imtauth/IUserGroupInfo.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
+#include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/IJwtSessionController.h>
 
 
@@ -43,6 +46,70 @@ inline QString GetUserName(const imtbase::IObjectCollection& userCollection, con
 	}
 
 	return userName;
+}
+
+
+/**
+	The groups of the user with their parent groups: a member of a group is a member of its parent groups too.
+	\param parentGroupsCachePtr Optional cache of successful group reads, scoped to a single operation.
+	\return False when the user or one of the groups could not be read; the groups read are given.
+*/
+inline bool ReadUserGroupIds(
+			const imtbase::IObjectCollection& userCollection,
+			const imtbase::IObjectCollection& groupCollection,
+			const QByteArray& userId,
+			QSet<QByteArray>& groupIds,
+			QHash<QByteArray, IUserGroupInfo::GroupIds>* parentGroupsCachePtr = nullptr)
+{
+	imtbase::IObjectCollection::DataPtr userDataPtr;
+	const IUserInfo* userInfoPtr = nullptr;
+	if (!userId.isEmpty() && userCollection.GetObjectData(userId, userDataPtr)){
+		userInfoPtr = dynamic_cast<const IUserInfo*>(userDataPtr.GetPtr());
+	}
+
+	if (userInfoPtr == nullptr){
+		return false;
+	}
+
+	bool isRead = true;
+	QByteArrayList pendingGroupIds = userInfoPtr->GetGroups();
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray groupId = pendingGroupIds.takeFirst();
+		if (groupId.isEmpty() || groupIds.contains(groupId)){
+			continue;
+		}
+
+		groupIds.insert(groupId);
+
+		if (parentGroupsCachePtr != nullptr){
+			const auto cached = parentGroupsCachePtr->constFind(groupId);
+			if (cached != parentGroupsCachePtr->constEnd()){
+				pendingGroupIds.append(cached.value());
+
+				continue;
+			}
+		}
+
+		imtbase::IObjectCollection::DataPtr groupDataPtr;
+		const IUserGroupInfo* groupInfoPtr = nullptr;
+		if (groupCollection.GetObjectData(groupId, groupDataPtr)){
+			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(groupDataPtr.GetPtr());
+		}
+
+		if (groupInfoPtr == nullptr){
+			isRead = false;
+
+			continue;
+		}
+
+		const IUserGroupInfo::GroupIds parentGroupIds = groupInfoPtr->GetParentGroups();
+		if (parentGroupsCachePtr != nullptr){
+			parentGroupsCachePtr->insert(groupId, parentGroupIds);
+		}
+		pendingGroupIds.append(parentGroupIds);
+	}
+
+	return isRead;
 }
 
 
@@ -355,6 +422,9 @@ inline QByteArray GetJwtProductId(const QByteArray& jwt)
 */
 static const inline QByteArray s_addOrganizationPermission = QByteArrayLiteral("/OrganizationManagement/Add");
 
+// Explicit server-token delegation for a verified superuser password reset.
+static const inline QByteArray s_resetUserPasswordPermission = QByteArrayLiteral("/ResetUserPassword");
+
 
 /**
 	Permissions to open the organizations page and list. Everyone who belongs to an organization or is invited to one holds them.
@@ -382,6 +452,59 @@ inline bool IsOrganizationInternalPermission(const QByteArray& permission)
 				+ QByteArrayList{s_addOrganizationPermission, QByteArrayLiteral("/OrganizationManagement/Remove")};
 
 	return permission.startsWith(s_organizationManagementPermission + '/') && !productPermissions.contains(permission);
+}
+
+
+/**
+	Tell whether the user belongs to the organization as its owner, its creator or an active member; contracts do not count.
+	\param organizationPermissionsPtr [optional] The permissions of the user inside the organization: all of them
+		(s_organizationManagementPermission) for the owner and the creator, those of the membership for a member.
+	\param isReadPtr [optional] Cleared when the membership could not be read; never set.
+*/
+inline bool IsOrganizationMember(
+			const QByteArray& tenantId,
+			const QByteArray& ownerId,
+			const QByteArray& creatorId,
+			const QByteArray& userId,
+			const ITenantMembershipManager* membershipManagerPtr,
+			QByteArrayList* organizationPermissionsPtr = nullptr,
+			bool* isReadPtr = nullptr)
+{
+	if (organizationPermissionsPtr != nullptr){
+		organizationPermissionsPtr->clear();
+	}
+
+	if (userId.isEmpty() || tenantId.isEmpty()){
+		return false;
+	}
+
+	if (userId == ownerId || userId == creatorId){
+		if (organizationPermissionsPtr != nullptr){
+			*organizationPermissionsPtr = {s_organizationManagementPermission};
+		}
+
+		return true;
+	}
+
+	if (membershipManagerPtr == nullptr){
+		return false;
+	}
+
+	bool isMembershipRead = true;
+	ITenantMembershipUniquePtr membershipPtr = membershipManagerPtr->FindMembership(userId, tenantId, &isMembershipRead);
+	if (!isMembershipRead && isReadPtr != nullptr){
+		*isReadPtr = false;
+	}
+
+	if (!membershipPtr.IsValid() || !membershipPtr->IsActive()){
+		return false;
+	}
+
+	if (organizationPermissionsPtr != nullptr){
+		*organizationPermissionsPtr = membershipPtr->GetOrganizationPermissions();
+	}
+
+	return true;
 }
 
 
@@ -445,27 +568,26 @@ inline QByteArrayList CollectHeldPermissions(
 }
 
 
-
 /**
-	Tell whether the two organizations are linked by an active connection.
+	Tell whether the user may choose the permission scope of a stored organization: its creator, the superuser and,
+	in a sub-organization, whose scope the parent bounds, its owner.
 */
-inline bool AreTenantsConnected(const ITenantConnectionRequestManager& connectionManager, const QByteArray& tenantId, const QByteArray& otherTenantId)
+inline bool IsTenantPermissionScopeEditor(
+			const QByteArray& creatorId,
+			const QByteArray& ownerId,
+			const QByteArray& parentTenantId,
+			const QByteArray& userId,
+			bool isSuperuser)
 {
-	if (tenantId.isEmpty() || otherTenantId.isEmpty()){
+	if (isSuperuser){
+		return true;
+	}
+
+	if (userId.isEmpty()){
 		return false;
 	}
 
-	for (const QByteArray& connectionId : connectionManager.GetConnectionIds(tenantId)){
-		ITenantConnectionInfoUniquePtr connectionPtr = connectionManager.GetConnection(connectionId);
-		if (		connectionPtr.IsValid() &&
-					connectionPtr->GetStatus() == ITenantConnectionInfo::CS_ACTIVE &&
-					((connectionPtr->GetTenantAId() == tenantId && connectionPtr->GetTenantBId() == otherTenantId) ||
-					(connectionPtr->GetTenantAId() == otherTenantId && connectionPtr->GetTenantBId() == tenantId))){
-			return true;
-		}
-	}
-
-	return false;
+	return (userId == creatorId) || (!parentTenantId.isEmpty() && userId == ownerId);
 }
 
 

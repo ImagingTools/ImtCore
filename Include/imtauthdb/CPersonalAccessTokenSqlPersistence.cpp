@@ -82,9 +82,44 @@ bool CPersonalAccessTokenSqlPersistence::UpdateLastUsedAt(const QByteArray& toke
 }
 
 
-bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addClientProduct, bool removeOwnerNotNull)
+imtauth::IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenSqlPersistence::DeleteActiveToken(const QByteArray& tokenId)
+{
+	const QVariantMap values = {{":id", QString::fromUtf8(tokenId)}};
+	QSqlError error;
+	QSqlQuery query = m_engine.ExecSqlQuery("DELETE FROM \"PersonalAccessTokens\" WHERE \"Id\"=:id AND NOT \"Revoked\" RETURNING \"Id\"", values, &error);
+	if (error.isValid() || !query.isActive()){
+		m_errorMessage = error.isValid() ? error.text() : QStringLiteral("Token deletion failed");
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+	if (query.next()){
+		return imtauth::IPersonalAccessTokenManager::DR_DELETED;
+	}
+	query.finish();
+
+	// Nothing deleted: a revocation is never undone, so a token found now was revoked before
+	query = m_engine.ExecSqlQuery("SELECT \"Revoked\" FROM \"PersonalAccessTokens\" WHERE \"Id\"=:id", values, &error);
+	if (error.isValid() || !query.isActive()){
+		m_errorMessage = error.isValid() ? error.text() : QStringLiteral("Token check failed");
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+	if (!query.next()){
+		return imtauth::IPersonalAccessTokenManager::DR_NOT_FOUND;
+	}
+	if (!query.value(0).toBool()){
+		m_errorMessage = QStringLiteral("The active token could not be deleted");
+		return imtauth::IPersonalAccessTokenManager::DR_FAILED;
+	}
+
+	return imtauth::IPersonalAccessTokenManager::DR_REVOKED;
+}
+
+
+bool CPersonalAccessTokenSqlPersistence::MigrateSqlite(bool addClientProduct, bool addTenant, bool removeOwnerNotNull)
 {
 	if (addClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT")){
+		return false;
+	}
+	if (addTenant && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"TenantId\" TEXT")){
 		return false;
 	}
 	if (!removeOwnerNotNull){
@@ -173,6 +208,7 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	});
 
 	bool hasClientProduct = false;
+	bool hasTenant = false;
 	bool removeOwnerNotNull = false;
 	QSqlError error;
 	QSqlQuery columns = m_engine.ExecSqlQuery(isSqlite
@@ -187,6 +223,7 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	while (columns.next()){
 		const QString name = columns.value(isSqlite ? "name" : "column_name").toString();
 		hasClientProduct = hasClientProduct || name == "ClientProductId";
+		hasTenant = hasTenant || name == "TenantId";
 		if (name == "UserId"){
 			hasOwner = true;
 			removeOwnerNotNull = isSqlite ? columns.value("notnull").toBool() : columns.value("is_nullable").toString() == "NO";
@@ -199,18 +236,20 @@ bool CPersonalAccessTokenSqlPersistence::EnsureSchema()
 	}
 
 	if (isSqlite){
-		if (!MigrateSqlite(!hasClientProduct, removeOwnerNotNull)){
+		if (!MigrateSqlite(!hasClientProduct, !hasTenant, removeOwnerNotNull)){
 			return false;
 		}
 	}
 	else{
 		if ((!hasClientProduct && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"ClientProductId\" TEXT"))
+					|| (!hasTenant && !Execute("ALTER TABLE \"PersonalAccessTokens\" ADD COLUMN \"TenantId\" TEXT"))
 					|| (removeOwnerNotNull && !Execute("ALTER TABLE \"PersonalAccessTokens\" ALTER COLUMN \"UserId\" DROP NOT NULL"))){
 			return false;
 		}
 	}
 	if (!Execute("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_TokenHash\" ON \"PersonalAccessTokens\" (\"TokenHash\")")
-				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_ClientProductId\" ON \"PersonalAccessTokens\" (\"ClientProductId\")")){
+				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_ClientProductId\" ON \"PersonalAccessTokens\" (\"ClientProductId\")")
+				|| !Execute("CREATE INDEX IF NOT EXISTS \"IX_PersonalAccessTokens_TenantId\" ON \"PersonalAccessTokens\" (\"TenantId\")")){
 		return false;
 	}
 	if (!m_engine.FinishTransaction()){

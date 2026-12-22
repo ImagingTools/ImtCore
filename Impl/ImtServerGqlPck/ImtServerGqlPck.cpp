@@ -156,6 +156,11 @@ I_EXPORT_COMPONENT(
 			"Settings Controller");
 
 I_EXPORT_COMPONENT(
+			ServerSettingsController,
+			"Settings of the server for all users, changed by the superuser over GraphQL",
+			"Server Settings Controller Superuser Administration");
+
+I_EXPORT_COMPONENT(
 			ProgressManagerPublisher,
 			"GraphQL Progress manager publisher",
 			"GraphQL Progress Publisher");
@@ -224,6 +229,21 @@ I_EXPORT_COMPONENT(
 			FileSystemController,
 			"File system controller for browsing the folder hierarchy",
 			"File System Controller Folder Browser");
+
+I_EXPORT_COMPONENT(
+			FileSystemPublisher,
+			"Publishes the changes of the folders a subscriber watches",
+			"File System Publisher Subscription");
+
+I_EXPORT_COMPONENT(
+			FileSystemUploadController,
+			"File system controller for creating folders and uploading files",
+			"File System Upload Controller Folder");
+
+I_EXPORT_COMPONENT(
+			FileSystemUploadPublisher,
+			"Publishes the changes of the states of the uploads a subscriber watches",
+			"File System Upload Publisher Subscription");
 
 
 } // namespace ImtServerGqlPck

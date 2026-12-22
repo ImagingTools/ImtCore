@@ -7,10 +7,11 @@
 #include <QtCore/QJsonValue>
 
 // ACF includes
-#include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
 
 // ImtCore includes
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/IObjectCollectionIterator.h>
 #include <imtlic/IFeatureInfo.h>
 
 
@@ -99,38 +100,49 @@ QByteArrayList CFeatureDependenciesProviderComp::GetDirectFeatureDependencies(co
 {
 	QByteArrayList retVal;
 
-	// Requirements are written as full feature paths, so the identifier the
-	// collection is indexed by is the last segment of whatever came in.
+	/**
+		A requirement is the full path of a feature. Only a root feature is an object of the collection: the first
+		segment of the path names it, and the last one the required feature, the root itself or one of its sub-features.
+	*/
+	const qsizetype separatorIndex = featureId.indexOf('/');
+	const QByteArray rootFeatureId = separatorIndex < 0 ? featureId : featureId.left(separatorIndex);
 	const QByteArray featureLeafId = featureId.mid(featureId.lastIndexOf('/') + 1);
 
-	iprm::CIdParam idParam;
-	idParam.SetId(featureLeafId);
+	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
+	fieldFilter.fieldId = QByteArrayLiteral("FeatureId");
+	fieldFilter.filterValue = rootFeatureId;
 
-	iprm::CParamsSet paramsSet1;
-	paramsSet1.SetEditableParameter("FeatureId", &idParam);
+	imtbase::IComplexCollectionFilter::FilterExpression filterExpression;
+	filterExpression.fieldFilters << fieldFilter;
 
-	iprm::CParamsSet filterParam;
-	filterParam.SetEditableParameter("ObjectFilter", &paramsSet1);
+	imtbase::CComplexCollectionFilter complexFilter;
+	complexFilter.SetFilterExpression(filterExpression);
 
-	imtbase::ICollectionInfo::Ids collectionIds = m_featureCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-	if (!collectionIds.isEmpty()){
-		imtbase::ICollectionInfo::Id featureUuid = collectionIds[0];
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_featureCollectionCompPtr->GetObjectData(featureUuid, dataPtr)){
-			const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
-			if (featureInfoPtr != nullptr){
-				if (featureInfoPtr->GetFeatureId() != featureLeafId){
-					imtlic::IFeatureInfoSharedPtr subfeatureInfoPtr = featureInfoPtr->GetSubFeature(featureLeafId);
-					if (subfeatureInfoPtr.IsValid()){
-						retVal = subfeatureInfoPtr->GetRequirements();
-					}
-				}
-				else{
-					retVal = featureInfoPtr->GetRequirements();
-				}
-			}
-		}
+	istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr = m_featureCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, 1, &filterParams);
+	if (!iteratorPtr.IsValid() || !iteratorPtr->Next()){
+		return retVal;
+	}
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	if (!iteratorPtr->GetObjectData(dataPtr)){
+		return retVal;
+	}
+
+	const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
+	if (featureInfoPtr == nullptr){
+		return retVal;
+	}
+
+	if (featureInfoPtr->GetFeatureId() == featureLeafId){
+		return featureInfoPtr->GetRequirements();
+	}
+
+	imtlic::IFeatureInfoSharedPtr subfeatureInfoPtr = featureInfoPtr->GetSubFeature(featureLeafId);
+	if (subfeatureInfoPtr.IsValid()){
+		retVal = subfeatureInfoPtr->GetRequirements();
 	}
 
 	return retVal;

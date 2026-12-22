@@ -7,6 +7,8 @@
 
 // ImtCore includes
 #include <imtdesk/ISupportTicket.h>
+#include <imtdesk/ITicketAction.h>
+#include <imtdesk/ITask.h>
 #include <imtdesk/IEntityTypeProvider.h>
 #include <imtdesk/IEntityReferenceStorage.h>
 #include <imtchat/IChatMessage.h>
@@ -25,12 +27,44 @@ namespace imtdeskgql
 {
 
 
-class CTicketCollectionDocumentServiceComp: 
-			public sdl::V1_0::imtdesk::CTicketCollectionDocumentServiceGqlHandlerCompBase,
-			virtual public imtdoc::IDocumentServiceEventHandler
+/**
+	Attributes of the ticket service that are declared apart from CTicketCollectionDocumentServiceComp: the static information of a component
+	is built in one function, and the compiler of Windows (MSVC) limits the number of the objects with a constructor that a function may have (error C2603).
+*/
+class CTicketCollectionDocumentServiceAttr: public sdl::V1_0::imtdesk::CTicketCollectionDocumentServiceGqlHandlerCompBase
 {
 public:
 	typedef sdl::V1_0::imtdesk::CTicketCollectionDocumentServiceGqlHandlerCompBase BaseClass;
+
+	I_BEGIN_BASE_COMPONENT(CTicketCollectionDocumentServiceAttr)
+		I_ASSIGN(m_ticketActionCollectionCompPtr, "TicketActionCollection", "Collection of ticket actions (history)", false, "TicketActionCollection");
+		I_ASSIGN(m_ticketActionFactCompPtr, "TicketActionFactory", "Factory of ticket action instances", false, "TicketActionFactory");
+		I_ASSIGN(m_dispatchPermissionIdAttrPtr, "DispatchPermissionId", "Permission allowing to assign and schedule any ticket; empty - administrators only", false, "");
+		I_ASSIGN(m_viewAllPermissionIdAttrPtr, "ViewAllPermissionId", "Permission allowing to see the tickets not assigned to the user; empty - administrators only", false, "");
+		I_ASSIGN(m_assignPermissionIdAttrPtr, "AssignPermissionId", "Permission allowing to assign tickets to other users; replaces DispatchPermissionId for the assignment; empty - no separate permission", false, "");
+		I_ASSIGN(m_schedulePermissionIdAttrPtr, "SchedulePermissionId", "Permission allowing to set the start date, the due date and the planned effort of tickets; empty - no separate permission", false, "");
+		I_ASSIGN(m_taskCollectionCompPtr, "TaskCollection", "Collection of tasks; if given, assigning a ticket plans the tasks of its assignees", false, "TaskCollection");
+		I_ASSIGN(m_taskFactCompPtr, "TaskFactory", "Factory of the tasks planned for the assignees of a ticket", false, "TaskFactory");
+	I_END_COMPONENT
+
+protected:
+	I_REF(imtbase::IObjectCollection, m_ticketActionCollectionCompPtr);
+	I_FACT(imtdesk::ITicketAction, m_ticketActionFactCompPtr);
+	I_ATTR(QByteArray, m_dispatchPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_viewAllPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_assignPermissionIdAttrPtr);
+	I_ATTR(QByteArray, m_schedulePermissionIdAttrPtr);
+	I_REF(imtbase::IObjectCollection, m_taskCollectionCompPtr);
+	I_FACT(imtdesk::ITask, m_taskFactCompPtr);
+};
+
+
+class CTicketCollectionDocumentServiceComp:
+			public CTicketCollectionDocumentServiceAttr,
+			virtual public imtdoc::IDocumentServiceEventHandler
+{
+public:
+	typedef CTicketCollectionDocumentServiceAttr BaseClass;
 
 	I_BEGIN_COMPONENT(CTicketCollectionDocumentServiceComp)
 		I_REGISTER_INTERFACE(imtdoc::IDocumentServiceEventHandler)
@@ -55,11 +89,50 @@ protected:
 				const sdl::V1_0::imtdesk::CUpdateTicketFromRepresentationGqlRequest& updateTicketFromRepresentationRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CTicketHistoryPayload OnTicketHistory(
+				const sdl::V1_0::imtdesk::CTicketHistoryGqlRequest& ticketHistoryRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CAddTicketResultPayload OnAddTicketResult(
+				const sdl::V1_0::imtdesk::CAddTicketResultGqlRequest& addTicketResultRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtdesk::CAssignTicketPayload OnAssignTicket(
+				const sdl::V1_0::imtdesk::CAssignTicketGqlRequest& assignTicketRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 	// reimplemented (imtdoc::IDocumentServiceEventHandler)
 	virtual bool ProcessEvent(imtdoc::CEventBase* eventPtr) override;
 
 private:
+	struct TicketHistorySnapshot
+	{
+		imtdesk::ISupportTicket::WorkflowStatus workflowStatus = imtdesk::ISupportTicket::WS_NEW;
+		QByteArrayList assigneeIds;
+		QString startDate;
+		QString dueDate;
+		imtdesk::ISupportTicket::TicketPriority priority = imtdesk::ISupportTicket::TP_MEDIUM;
+	};
+
+	static TicketHistorySnapshot TakeHistorySnapshot(const imtdesk::ISupportTicket& ticket);
+	void RecordTicketChanges(const TicketHistorySnapshot& before, const imtdesk::ISupportTicket& after, const QByteArray& userId) const;
+	void RecordTicketAction(
+				const QByteArray& ticketId,
+				const QByteArray& userId,
+				const QByteArray& actionTypeId,
+				const QString& actionName,
+				const QString& description) const;
+	QString GetUserDisplayName(const QByteArray& userId) const;
+	QByteArray GetViewAllPermissionId() const;
+	QByteArray GetAssignPermissionId() const;
+	QByteArray GetSchedulePermissionId() const;
+
+	/**
+		Plans the tasks of the assignees of a saved ticket (see SyncTasksWithTicketAssignees). True without the task collection.
+	*/
+	bool SyncTicketTasks(const imtdesk::ISupportTicket& ticket, const QByteArray& userId, bool applySchedule, QString& errorMessage) const;
+
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_ticketCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_messageCollectionCompPtr);

@@ -67,6 +67,15 @@ sdl::V1_0::imtauth::CRegisterUserPayload CRemoteUserControllerComp::OnRegisterUs
 }
 
 
+sdl::V1_0::imtauth::CConfirmRegistrationPayload CRemoteUserControllerComp::OnConfirmRegistration(
+			const sdl::V1_0::imtauth::CConfirmRegistrationGqlRequest& /*confirmRegistrationRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CConfirmRegistrationPayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CCheckEmailPayload CRemoteUserControllerComp::OnCheckEmail(
 			const sdl::V1_0::imtauth::CCheckEmailGqlRequest& /*checkEmailRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,

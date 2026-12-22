@@ -35,67 +35,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CParticipantDbDelegateComp::Creat
 }
 
 
-QByteArray CParticipantDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CParticipantDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		idsStr += QStringLiteral("'%1'").arg(objectIds[i]);
-	}
-
-	return QStringLiteral(R"(DELETE FROM "ConversationParticipants" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
-		.toUtf8();
-}
-
-
-QByteArray CParticipantDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CParticipantDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CParticipantDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CParticipantDbDelegateComp::CreateAddParticipantQuery(
 		const QByteArray& conversationId,
 		const QByteArray& userId) const
@@ -104,26 +43,22 @@ QByteArray CParticipantDbDelegateComp::CreateAddParticipantQuery(
 		return QByteArray();
 	}
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid()
-		&& m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-
-	if (isSqlite){
+	if (IsSqliteDriver()){
 		const QString newId = QUuid::createUuid().toString(QUuid::WithoutBraces);
 		return QString(
 			"INSERT OR IGNORE INTO \"ConversationParticipants\" (\"Id\", \"ConversationId\", \"UserId\") "
 			"VALUES('%1', '%2', '%3');")
 			.arg(newId)
-			.arg(conversationId)
-			.arg(userId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+			.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 			.toUtf8();
 	}
 
 	return QString(
 		"INSERT INTO \"ConversationParticipants\" (\"ConversationId\", \"UserId\") "
 		"VALUES('%1', '%2') ON CONFLICT DO NOTHING;")
-		.arg(conversationId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.toUtf8();
 }
 
@@ -139,28 +74,9 @@ QByteArray CParticipantDbDelegateComp::CreateRemoveParticipantQuery(
 	return QString(
 		"DELETE FROM \"ConversationParticipants\" "
 		"WHERE \"ConversationId\"='%1' AND \"UserId\"='%2';")
-		.arg(conversationId)
-		.arg(userId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(conversationId)))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(userId)))
 		.toUtf8();
-}
-
-
-idoc::MetaInfoPtr CParticipantDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CParticipantDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
 }
 
 

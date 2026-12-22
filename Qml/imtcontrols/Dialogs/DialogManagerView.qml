@@ -8,6 +8,9 @@ Item {
 	id: container;
 
 	property bool isMainView: true
+
+	// The main view hides the dialogs while the application is paused, so the message of the lost connection is not under them
+	visible: !container.isMainView || !ModalDialogManager.suspended
 	
 	property ListModel dialogsModel: isMainView ? ModalDialogManager.modalDialogModels : localViewModel
 	// A local view (one per ViewBase) must never render the global list: a dialog holding a ViewBase recreated itself endlessly.
@@ -125,10 +128,24 @@ Item {
 					}
 				}
 				
+				// A popup opened at a button near the right edge stays in the window
+				function keepInside(){
+					if (!dialogLoader.item || dialogLoader.item.centered){
+						return;
+					}
+					let overflow = dialogLoader.x + dialogLoader.item.x + dialogLoader.item.width - container.width;
+					if (overflow > 0){
+						dialogLoader.item.x = Math.max(-dialogLoader.x, dialogLoader.item.x - overflow);
+					}
+				}
+
 				onItemWidthChanged: {
 					if (dialogLoader.item.centered){
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
+					}
+					else {
+						dialogLoader.keepInside();
 					}
 				}
 				onItemHeightChanged: {
@@ -181,6 +198,9 @@ Item {
 					if (dialogLoader.item.centered){
 						dialogLoader.x = container.width/2 - dialogLoader.width/2;
 						dialogLoader.y = container.height/2 - dialogLoader.height/2;
+					}
+					else {
+						dialogLoader.keepInside();
 					}
 					
 					if (dialogLoader.item.started){

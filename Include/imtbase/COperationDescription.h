@@ -10,6 +10,10 @@ namespace imtbase
 {
 
 
+/**
+	Standard implementation of \ref IOperationDescription: the parts of the change are set one by one.
+	The form of the values is described in \ref IOperationDescription::GetOldValue.
+*/
 class COperationDescription: virtual public imtbase::IOperationDescription
 {
 public:

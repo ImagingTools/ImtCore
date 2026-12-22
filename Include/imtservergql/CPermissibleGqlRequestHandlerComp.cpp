@@ -19,15 +19,23 @@ QJsonObject CPermissibleGqlRequestHandlerComp::CreateResponse(const imtgql::CGql
 	}
 
 	QString userName;
+	QByteArray serverProductId;
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	if (gqlContextPtr != nullptr){
 		const imtauth::IUserInfo* userInfoPtr = gqlContextPtr->GetUserInfo();
 		if (userInfoPtr != nullptr){
 			userName = userInfoPtr->GetName();
 		}
+
+		serverProductId = gqlContextPtr->GetServerProductId();
 	}
 
 	errorMessage = QStringLiteral("Invalid permissions for the user '%1'").arg(userName);
+	if (!serverProductId.isEmpty()){
+		// The token of the server bounds the user too, and the user sees only its own permissions
+		errorMessage += QStringLiteral(". The request came through the server of %1, which may do only what it was allowed in the list of servers.")
+					.arg(QString::fromUtf8(serverProductId));
+	}
 	SendWarningMessage(0, QStringLiteral("%1 (command '%2')").arg(errorMessage, QString::fromUtf8(gqlRequest.GetCommandId())));
 
 	return QJsonObject();

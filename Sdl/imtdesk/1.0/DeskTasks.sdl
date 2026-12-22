@@ -1,0 +1,158 @@
+schema {
+	query: Query
+	mutation: Mutation
+	namespace: imtdesk
+	version: 1.0
+}
+
+import {
+	"ImtDesk.sdl"
+	"../../imtbase/1.0/ImtCollection.sdl"
+	"../../imtbase/1.0/ImtBaseTypes.sdl"
+}
+
+# --- Enums ---
+
+enum TaskStatus {
+	Planned
+	InProgress
+	OnHold
+	Done
+	Cancelled
+}
+
+# --- Task ---
+
+# A task is internal work with one responsible user; it may be done for a ticket.
+type TaskItemData {
+	id: ID!
+	typeId: ID!
+	number: Int
+	title: String!
+	ticketId: ID
+	projectId: ID
+	assigneeId: ID
+	assignee: String
+	status: TaskStatus
+	priority: TicketPriority
+	startDate: String
+	dueDate: String
+	plannedEffort: Int
+}
+
+type TaskData {
+	id: ID
+	number: Int
+	title: String
+	description: String
+	ticketId: ID
+	projectId: ID
+	assignee: AssigneeData
+	watchers: [AssigneeData]
+	creatorId: ID
+	status: TaskStatus
+	priority: TicketPriority
+	startDate: String
+	dueDate: String
+	plannedEffort: Int
+	createdAt: String
+	updatedAt: String
+	completedAt: String
+}
+
+input TasksListInput {
+	viewParams: CollectionViewParams
+}
+
+type TasksListPayload {
+	items: [TaskItemData]
+	notification: NotificationItem
+}
+
+input GetTaskInput {
+	id: ID!
+}
+
+# Tasks of the current user: those the user is responsible for and, with includeWatched, those the user watches.
+# With a range only the tasks whose start or due date falls into it.
+input MyTasksInput {
+	from: String
+	to: String
+	includeClosed: Boolean
+	includeWatched: Boolean
+}
+
+type MyTasksPayload {
+	items: [TaskItemData]
+}
+
+# Tasks of a ticket. resolveSuggested is true when every task is finished and at least one is done,
+# while the ticket is not resolved yet: the client offers to resolve it, the server never does.
+input TicketTasksInput {
+	ticketId: ID!
+}
+
+type TicketTasksPayload {
+	items: [TaskItemData]
+	resolveSuggested: Boolean
+}
+
+# A task for a ticket inherits the title, the project and the priority of the ticket unless they are given.
+input CreateTaskInput {
+	ticketId: ID
+	projectId: ID
+	title: String
+	description: String
+	assigneeId: ID
+	watcherIds: [ID]
+	priority: TicketPriority
+	startDate: String
+	dueDate: String
+	plannedEffort: Int
+}
+
+type CreateTaskPayload {
+	id: ID
+	number: Int
+}
+
+# Only the given fields are changed; an empty assigneeId unassigns the task.
+input UpdateTaskInput {
+	id: ID!
+	title: String
+	description: String
+	projectId: ID
+	assigneeId: ID
+	watcherIds: [ID]
+	status: TaskStatus
+	priority: TicketPriority
+	startDate: String
+	dueDate: String
+	plannedEffort: Int
+}
+
+type UpdateTaskPayload {
+	success: Boolean
+	resolveSuggested: Boolean
+}
+
+type Query {
+	TasksList (input: TasksListInput): TasksListPayload!
+	GetTask (input: GetTaskInput): TaskData!
+	MyTasks (input: MyTasksInput): MyTasksPayload!
+	TicketTasks (input: TicketTasksInput): TicketTasksPayload!
+}
+
+type Mutation {
+	CreateTask (input: CreateTaskInput): CreateTaskPayload!
+	UpdateTask (input: UpdateTaskInput): UpdateTaskPayload!
+}
+
+collectionSchema {
+	type Task {
+		ref: TaskItemData
+		operations {
+			list: TasksList
+		}
+	}
+}

@@ -8,6 +8,8 @@
 
 // ImtCore includes
 #include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtaccount/CAccountInfo.h>
 #include <imtaccount/CAccountInfoMetaInfo.h>
@@ -694,8 +696,10 @@ void CObjectCollectionPartituraTestBase::GetElementsCountTest()
 			QByteArrayList filteringIds;
 			filteringIds.append("Name");
 			filter.SetFilteringInfoIds(filteringIds);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			for (int i = 0; i < 20; i++){
@@ -751,9 +755,9 @@ void CObjectCollectionPartituraTestBase::PaginationTest_data()
 	QTest::addColumn<bool>("result");
 
 	// set values and description of test
-	QTest::newRow("offset is NULL") << NULL << 5 << false;
+	QTest::newRow("offset is NULL") << 0 << 5 << false;
 	QTest::newRow("offset out of size") << 100 << 5 << true;
-	QTest::newRow("count is NULL")<< 1 << NULL << true;
+	QTest::newRow("count is NULL")<< 1 << 0 << true;
 	QTest::newRow("count out of size") << 1 << 100 << false;
 	QTest::newRow("all params correct") << 1 << 100 << false;
 	//	QTest::newRow("count is negative") << 1 << -5 << true; for sql
@@ -883,8 +887,10 @@ void CObjectCollectionPartituraTestBase::FilterTest()
 			columns.append(column);
 			filter.SetTextFilter(textFilter);
 			filter.SetFilteringInfoIds(columns);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			for (int i = 0; i < 20; i++){
@@ -983,8 +989,10 @@ void CObjectCollectionPartituraTestBase::SortingTest()
 			columns.append(column);
 			filter.SetSortingOrder(sortOrder == "NO ORDER" ? imtbase::ICollectionFilter::SO_NO_ORDER : sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
 			filter.SetSortingInfoIds(columns);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			QStringList listObjects = {"bTest", "cTest", "1Test", "2Test", "aTest", "3Test", "11aTest", "2B2Test", "aaTest", "abTest", "a1Test", "aATest", "AaTest", "ABTest", "aBTest", "A2aTest", "a1ATest", "B1aTest", "cA1Test", "aaaTest"};
@@ -1062,11 +1070,11 @@ void CObjectCollectionPartituraTestBase::GetElementIdsTest_data()
 	QTest::addColumn<bool>("result");
 
 	// set values and description of test
-	QTest::newRow("all params is empty") << NULL << NULL << "" << "NO ORDER" << QByteArray("Name") << true;
-	QTest::newRow("offset is empty") << NULL << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << false;
+	QTest::newRow("all params is empty") << 0 << 0 << "" << "NO ORDER" << QByteArray("Name") << true;
+	QTest::newRow("offset is empty") << 0 << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << false;
 	QTest::newRow("offset is out of size") << 100 << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
 	//	QTest::newRow("offset is negative") << -10 << 15 << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
-	QTest::newRow("count is empty") << 3 << NULL << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
+	QTest::newRow("count is empty") << 3 << 0 << "TestFilterName1" << "ASC" << QByteArray("Name") << true;
 	QTest::newRow("count is out of size") << 3 << 100 << "TestFilterName1" << "ASC" << QByteArray("Name") << false;
 	//	QTest::newRow("count is negative") << 3 << -10 << "TestFilterName1" << "ASC" << QByteArray("Name") << false; for sql
 	QTest::newRow("testFilter is empty") << 3 << 15 << "" << "ASC" << QByteArray("Name") << false;
@@ -1114,8 +1122,10 @@ void CObjectCollectionPartituraTestBase::GetElementIdsTest()
 			filter.SetSortingOrder(sortOrder == "NO ORDER" ? imtbase::ICollectionFilter::SO_NO_ORDER : sortOrder == "ASC" ? imtbase::ICollectionFilter::SO_ASC : imtbase::ICollectionFilter::SO_DESC);
 			filter.SetSortingInfoIds(columns);
 			filter.SetFilteringInfoIds(columns);
+			imtbase::CComplexCollectionFilter complexFilter;
+			imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(complexFilter, filter);
 			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter("Filter", &filter);
+			filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
 
 			// Insert 20 objects in collection
 			for (int i = 0; i < 20; i++){

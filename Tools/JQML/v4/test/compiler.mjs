@@ -121,7 +121,7 @@ const checks = {
 			assert.ok(names.includes('widget') && names.includes('sibling') && names.includes('widgetText'));
 			assert.equal(root.greeting, 'Hallo');
 			assert.equal(root.sum, 5);
-			assert.equal(root.color, '#FF101010');
+			assert.equal(root.color, '#101010');
 			let widgetText = null;
 			walk(root, (item) => {
 				if (item.objectName === 'widgetText') widgetText = item;
@@ -169,7 +169,7 @@ const checks = {
 		for (let i = 0; i < 3; i++) app.scene.drawFrame(i * 0.016);
 		assert.equal(root.greeting, 'Hallo');
 		assert.equal(root.sum, 5);
-		assert.equal(root.color, '#FF101010');
+		assert.equal(root.color, '#101010');
 		const names = [];
 		walk(root, (item) => names.push(item.objectName));
 		assert.ok(names.includes('widget') && names.includes('sibling') && names.includes('widgetText'));

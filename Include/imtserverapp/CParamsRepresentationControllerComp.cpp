@@ -193,7 +193,7 @@ bool CParamsRepresentationControllerComp::ParamsSetModelToSdl(
 					QString name = infoPtr->name;
 					QString description = infoPtr->description;
 
-					if (m_translationManagerCompPtr.IsValid()){
+					if (m_translationManagerCompPtr.IsValid() && !languageId.isEmpty()){
 						name = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), name.toUtf8(), languageId, "Attribute");
 						description = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), description.toUtf8(), languageId, "Attribute");
 					}

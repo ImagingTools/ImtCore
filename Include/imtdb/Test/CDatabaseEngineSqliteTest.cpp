@@ -7,7 +7,6 @@
 
 // Qt includes
 #include <QtCore/QElapsedTimer>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUuid>
 #include <QtCore/QThread>
 #include <QtCore/QVariantMap>
@@ -15,24 +14,13 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
-// ACF includes
-#include <iattr/TAttribute.h>
-#include <icomp/CRegistryElement.h>
-
 // ImtCore includes
 #include <imtdb/CSqliteConnectionConfiguratorComp.h>
 #include <imtdb/IDatabaseConnectionConfigurator.h>
 #include <imtdb/IDatabaseEngine.h>
-#include <GeneratedFiles/imtdbTest/CDatabaseEnginesTest.h>
 
-
-// The SQL scripts of the engine (the revision tables) are resources of the static library
-static void InitImtDbResources()
-{
-	Q_INIT_RESOURCE(imtdb);
-}
-
-static const bool s_isResourcesInitialized = (InitImtDbResources(), true);
+// Test includes
+#include "CEngines.h"
 
 
 namespace
@@ -47,120 +35,6 @@ const QByteArray s_journalMode = QByteArrayLiteral("JournalMode");
 const QByteArray s_synchronous = QByteArrayLiteral("Synchronous");
 const QByteArray s_foreignKeys = QByteArrayLiteral("ForeignKeys");
 const QByteArray s_busyTimeout = QByteArrayLiteral("BusyTimeoutMs");
-
-
-template <class Value>
-void SetSetting(icomp::CRegistryElement& element, const QByteArray& attributeId, const Value& value)
-{
-	icomp::IRegistryElement::AttributeInfo* infoPtr = element.InsertAttributeInfo(attributeId, iattr::TAttribute<Value>::GetTypeName());
-	Q_ASSERT(infoPtr != nullptr);
-
-	infoPtr->attributePtr.SetPtr(new iattr::TAttribute<Value>(value));
-}
-
-
-void SetSetting(icomp::CRegistryElement& element, const QByteArray& attributeId, const QVariant& value)
-{
-	switch (value.typeId()){
-	case QMetaType::Bool:
-		SetSetting<bool>(element, attributeId, value.toBool());
-		break;
-
-	case QMetaType::QString:
-		SetSetting<QString>(element, attributeId, value.toString());
-		break;
-
-	default:
-		SetSetting<int>(element, attributeId, value.toInt());
-		break;
-	}
-}
-
-
-/**
-	The composition of the engines in a temporary directory. The settings (the paths of the databases and the values that the caller gives)
-	are set before the components are got, the attributes that are not given have the defaults of the components. The connections
-	of the engines are closed before the directory is removed.
-*/
-class CEngines
-{
-public:
-	explicit CEngines(const QVariantMap& settings = QVariantMap())
-	{
-		SetSetting(m_settingsElement, "ConfiguredDatabasePath", m_dir.filePath(QStringLiteral("configured.sqlite")));
-		SetSetting(m_settingsElement, "CommonDatabasePath", m_dir.filePath(QStringLiteral("common.sqlite")));
-
-		for (auto iter = settings.constBegin(); iter != settings.constEnd(); ++iter){
-			SetSetting(m_settingsElement, iter.key().toUtf8(), iter.value());
-		}
-
-		m_compositionPtr.reset(new CDatabaseEnginesTest(&m_settingsElement));
-	}
-
-	~CEngines()
-	{
-		m_compositionPtr.reset();
-
-		const QStringList names = QSqlDatabase::connectionNames();
-		for (const QString& name : names){
-			if (name.startsWith(QStringLiteral("configured.sqlite")) || name.startsWith(QStringLiteral("common.sqlite"))){
-				{
-					QSqlDatabase database = QSqlDatabase::database(name, false);
-					database.close();
-				}
-
-				QSqlDatabase::removeDatabase(name);
-			}
-		}
-	}
-
-	bool IsValid() const
-	{
-		return m_dir.isValid();
-	}
-
-	/**
-		The engine with the configurator of the connections.
-	*/
-	imtdb::IDatabaseEngine* GetConfiguredEngine()
-	{
-		return m_compositionPtr->GetInterface<imtdb::IDatabaseEngine>("ConfiguredEngine");
-	}
-
-	/**
-		The common engine without the configurator.
-	*/
-	imtdb::IDatabaseEngine* GetCommonEngine()
-	{
-		return m_compositionPtr->GetInterface<imtdb::IDatabaseEngine>("CommonEngine");
-	}
-
-	/**
-		The engine whose database is in the memory: the WAL mode of the configurator cannot be set there, so the connection is not set up.
-	*/
-	imtdb::IDatabaseEngine* GetFailingEngine()
-	{
-		return m_compositionPtr->GetInterface<imtdb::IDatabaseEngine>("FailingEngine");
-	}
-
-	imtdb::IDatabaseConnectionConfigurator* GetConfigurator()
-	{
-		return m_compositionPtr->GetInterface<imtdb::IDatabaseConnectionConfigurator>("ConnectionConfigurator");
-	}
-
-	/**
-		The path of the database file of the configured engine, the test can open a connection to it itself.
-	*/
-	QString GetConfiguredDatabasePath() const
-	{
-		return m_dir.filePath(QStringLiteral("configured.sqlite"));
-	}
-
-private:
-	QTemporaryDir m_dir;
-	icomp::CRegistryElement m_settingsElement;
-	std::unique_ptr<CDatabaseEnginesTest> m_compositionPtr;
-};
 
 
 /**

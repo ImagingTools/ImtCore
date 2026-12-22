@@ -1,0 +1,185 @@
+schema {
+	query: Query
+	mutation: Mutation
+	namespace: imtauth
+	version: 1.0
+}
+
+# --- Roles of the parties and types of contracts ---
+
+type PartyRole {
+	roleId: ID!
+	name: String
+	description: String
+	# Empty for a system role
+	ownerTenantId: ID
+	isPartyRole: Boolean
+	isLinkRole: Boolean
+	pairedRoleId: ID
+	templateProductId: ID
+	# The roles of the organization a party in the role is given
+	grantedRoleIds: [ID]
+	# What the template gives: the permissions of the granted roles the organization may give in a contract
+	templatePermissionIds: [ID]
+	# The organization gives the template to a party of the role by itself when it signs a contract
+	isTemplateAutoGiven: Boolean
+	isArchived: Boolean
+	isSystem: Boolean
+}
+
+input PartyRoleInput {
+	# Empty for a new role
+	roleId: ID
+	name: String!
+	description: String
+	isPartyRole: Boolean
+	isLinkRole: Boolean
+	pairedRoleId: ID
+	# Empty for the product of the request
+	templateProductId: ID
+	# Roles of the organization in the product of the template
+	grantedRoleIds: [ID]
+	isTemplateAutoGiven: Boolean
+}
+
+type ContractTypeRoleSlot {
+	roleId: ID!
+	minCount: Int
+	maxCount: Int
+}
+
+input ContractTypeRoleSlotInput {
+	roleId: ID!
+	minCount: Int
+	maxCount: Int
+}
+
+type ContractAllocationTemplate {
+	grantorRoleId: ID!
+	granteeRoleId: ID!
+	productId: ID!
+	permissionIds: [ID]
+}
+
+input ContractAllocationTemplateInput {
+	grantorRoleId: ID!
+	granteeRoleId: ID!
+	productId: ID!
+	permissionIds: [ID]
+}
+
+enum ContractLinkScheme {
+	Manual
+	Mesh
+	Star
+}
+
+type ContractType {
+	typeId: ID!
+	name: String
+	description: String
+	ownerTenantId: ID
+	numberPrefix: String
+	roleSlots: [ContractTypeRoleSlot]
+	linkScheme: ContractLinkScheme
+	starRoleId: ID
+	termDays: Int
+	autoRenew: Boolean
+	renewalPeriodDays: Int
+	renewalNoticeDays: Int
+	terminationNoticeDays: Int
+	allocationTemplates: [ContractAllocationTemplate]
+	isArchived: Boolean
+	isSystem: Boolean
+	# A system type with the roles of the parties the organization set for it
+	hasOwnRoles: Boolean
+}
+
+input ContractTypeInput {
+	# Empty for a new type
+	typeId: ID
+	name: String!
+	description: String
+	numberPrefix: String
+	roleSlots: [ContractTypeRoleSlotInput]
+	linkScheme: ContractLinkScheme
+	starRoleId: ID
+	termDays: Int
+	autoRenew: Boolean
+	renewalPeriodDays: Int
+	renewalNoticeDays: Int
+	terminationNoticeDays: Int
+	allocationTemplates: [ContractAllocationTemplateInput]
+	# A system type gets back its own roles of the parties for the organization
+	resetRoles: Boolean
+}
+
+input ContractCatalogInput {
+	tenantId: ID!
+	includeArchived: Boolean
+}
+
+type GetPartyRolesPayload {
+	roles: [PartyRole]
+	errorMessage: String
+}
+
+# A role of the organization the template of a role of the parties may give, in the product of the request
+type PartyRoleGrantableRole {
+	roleId: ID!
+	name: String
+	description: String
+	# What a party receives: the permissions of the role and of its included roles the organization may give
+	permissionIds: [ID]
+	# The permissions of the role out of the product or of the permissions of the organization
+	excludedPermissionIds: [ID]
+}
+
+type GetPartyRoleGrantableRolesPayload {
+	roles: [PartyRoleGrantableRole]
+	errorMessage: String
+}
+
+type GetContractTypesPayload {
+	types: [ContractType]
+	errorMessage: String
+}
+
+input SavePartyRoleInput {
+	tenantId: ID!
+	role: PartyRoleInput!
+}
+
+input SaveContractTypeInput {
+	tenantId: ID!
+	contractType: ContractTypeInput!
+}
+
+input SetCatalogItemArchivedInput {
+	tenantId: ID!
+	itemId: ID!
+	isArchived: Boolean!
+}
+
+type CatalogCommandPayload {
+	success: Boolean
+	itemId: ID
+	errorMessage: String
+	# A saved template of a role: the permissions given by it that followed the change, and the ones that could not
+	changedAllocationCount: Int
+	failedAllocationMessages: [String]
+}
+
+type Query {
+	GetPartyRoles (input: ContractCatalogInput): GetPartyRolesPayload!
+	GetPartyRoleGrantableRoles (input: ContractCatalogInput): GetPartyRoleGrantableRolesPayload!
+	GetContractTypes (input: ContractCatalogInput): GetContractTypesPayload!
+}
+
+type Mutation {
+	SavePartyRole (input: SavePartyRoleInput): CatalogCommandPayload!
+	SetPartyRoleArchived (input: SetCatalogItemArchivedInput): CatalogCommandPayload!
+	SaveContractType (input: SaveContractTypeInput): CatalogCommandPayload!
+	SetContractTypeArchived (input: SetCatalogItemArchivedInput): CatalogCommandPayload!
+}
+

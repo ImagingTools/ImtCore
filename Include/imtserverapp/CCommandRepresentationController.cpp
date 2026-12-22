@@ -80,6 +80,7 @@ bool CCommandRepresentationController::GetRepresentationFromDataModel(
 		QString elementNameTr = iqt::GetTranslation(m_translationManagerPtr, elementName.toUtf8(), languageId, context);
 
 		elementName = elementNameTr;
+		elementDescription = iqt::GetTranslation(m_translationManagerPtr, elementDescription.toUtf8(), languageId, context);
 	}
 
 	representation.insert(QStringLiteral("id"), QString::fromUtf8(elementId));

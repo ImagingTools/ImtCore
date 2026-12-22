@@ -10,7 +10,6 @@ import imtauthTenantMembershipsSdl 1.0
 import imtauthTenantsSdl 1.0
 import imtbaseImtCollectionSdl 1.0
 import imtbaseCollectionDocumentServiceSdl 1.0
-import imtauthCrossOrgGrantCollectionDocumentServiceSdl 1.0
 import imtauthgui 1.0
 
 /**
@@ -34,6 +33,8 @@ QtObject {
 	property string productId: AuthorizationController.productId
 	property string tenantId: AuthorizationController.currentTenantId
 	property alias rolePermissionsTenantId: __userAdminObj.rolePermissionsTenantId
+	// Path a link to a role opens, the role ID appended; set by the view hosting the organizations
+	property alias roleNavigationPath: __userAdminObj.roleNavigationPath
 
 	// =========================================================================
 	// Abstract contract (must mirror TenantManagementApiClient.qml)
@@ -43,14 +44,12 @@ QtObject {
 	property alias roleObjectTypeId: __userAdminObj.roleObjectTypeId
 	property alias groupObjectTypeId: __userAdminObj.groupObjectTypeId
 	property alias userObjectTypeId: __userAdminObj.userObjectTypeId
-	property string crossOrgGrantObjectTypeId: "CrossOrgGrant"
-	property string contractObjectTypeId: "Contract"
+	property alias nextUserIsExternal: __userAdminObj.nextUserIsExternal
 	property string crossTenantMessageObjectTypeId: "CrossTenantMessage"
 
 	readonly property alias roleDocumentManager: __userAdminObj.roleDocumentManager
 	readonly property alias groupDocumentManager: __userAdminObj.groupDocumentManager
 	readonly property alias userDocumentManager: __userAdminObj.userDocumentManager
-	readonly property var crossOrgGrantDocumentManager: __crossOrgGrantDocumentService
 	readonly property alias permissionsProvider: __userAdminObj.permissionsProvider
 
 	signal invitationCreated()
@@ -62,7 +61,6 @@ QtObject {
 
 	signal roleCreated()
 	signal rolesRemoved()
-	signal crossOrgGrantsRemoved()
 	signal roleUpdated(string roleId)
 	signal roleDataReceived(var data)
 
@@ -76,10 +74,6 @@ QtObject {
 	signal userUpdated(string userId)
 	signal userDataReceived(var data)
 
-	signal contractCreated(string contractId)
-	signal contractStatusUpdated(string contractId)
-	signal contractTerminated(string contractId)
-	signal contractsReceived(var contracts)
 
 	signal requestFailed(string message)
 
@@ -104,6 +98,7 @@ QtObject {
 		id: __userAdminObj
 		productId: root.productId
 		tenantId: root.tenantId
+		roleNavigationPath: ""
 	}
 
 	property Connections __userAdminConnections: Connections {
@@ -195,7 +190,7 @@ QtObject {
 				"messageId": data.containsKey("messageId") ? data.getData("messageId") : "",
 				"sourceTenantId": data.containsKey("sourceTenantId") ? data.getData("sourceTenantId") : "",
 				"targetTenantId": data.containsKey("targetTenantId") ? data.getData("targetTenantId") : "",
-				"relationshipId": data.containsKey("relationshipId") ? data.getData("relationshipId") : "",
+				"contractId": data.containsKey("contractId") ? data.getData("contractId") : "",
 				"messageType": data.containsKey("messageType") ? data.getData("messageType") : "",
 				"status": data.containsKey("status") ? data.getData("status") : "",
 				"tenantName": data.containsKey("tenantName") ? data.getData("tenantName") : ""
@@ -215,21 +210,17 @@ QtObject {
 	}
 
 	property SubscriptionClient __connectionCodesSubscription: SubscriptionClient {
-		gqlCommandId: "OnConnectionCodesNotification"
+		gqlCommandId: "OnOrganizationConnectionsChanged"
 
 		function getHeaders() { return {} }
 
 		onMessageReceived: {
 			if (!data) return
 			var notification = {
-				"notificationType": data.containsKey("notificationType") ? data.getData("notificationType") : "",
-				"tenantId": data.containsKey("tenantId") ? data.getData("tenantId") : "",
-				"requestId": data.containsKey("requestId") ? data.getData("requestId") : "",
-				"connectionId": data.containsKey("connectionId") ? data.getData("connectionId") : "",
-				"relationshipId": data.containsKey("relationshipId") ? data.getData("relationshipId") : ""
+				"tenantId": data.containsKey("tenantId") ? data.getData("tenantId") : ""
 			}
 
-			// The notification center tells the owners; here only the state of the views follows
+			// The notification center tells the owners; here every session of the organization follows the change
 			root.subscriptionConnectionCodesChanged(notification)
 		}
 
@@ -241,6 +232,148 @@ QtObject {
 	// =========================================================================
 	// GQL implementation
 	// =========================================================================
+
+	// --- Members, a portion at a time ---
+	// One sender a request, so every answer reaches the callback of its own request
+	property Component __organizationMembersRequestComp: Component {
+		GqlSdlRequestSender {
+			id: membersSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantMembershipsSdlCommandIds.s_getOrganizationMembers
+
+			property var callback: null
+
+			function complete(data, errorText) {
+				var done = membersSender.callback
+				if (!done)
+					return
+				membersSender.callback = null
+				membersSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage) {
+					membersSender.complete(null, data && data.errorMessage ? data.errorMessage : qsTr("Could not load the members"))
+					return
+				}
+				membersSender.complete({"rows": data.rows || [], "totalCount": data.totalCount || 0}, "")
+			}
+
+			function onError(message, type) {
+				membersSender.complete(null, message || qsTr("Could not load the members"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					membersSender.complete(null, qsTr("Could not load the members"))
+			}
+		}
+	}
+	property Component __organizationMembersInputComp: Component { GetOrganizationMembersInput {} }
+
+	function fetchOrganizationMemberPage(tenantId, request, callback) {
+		var sender = root.__organizationMembersRequestComp.createObject(root, {"callback": callback})
+		if (!sender) {
+			callback(null, qsTr("Could not load the members"))
+			return
+		}
+		var input = root.__organizationMembersInputComp.createObject(root)
+		// Every field is sent: an optional number left out would go as 0
+		input.fromObject({"tenantId": tenantId, "text": request.text || "", "membersOnly": request.membersOnly === true,
+						  "userIds": request.userIds || [], "offset": request.offset || 0, "count": request.count >= 0 ? request.count : 1})
+		sender.send(input)
+		input.destroy()
+	}
+
+	// --- Leaving and removing the organization ---
+	// One sender a request: the answer reaches the callback of its own request once
+	property Component __organizationCommandComp: Component {
+		GqlSdlRequestSender {
+			id: commandSender
+			permissionPath: root.permissionPath
+			requestType: 1
+
+			property var callback: null
+			property string failureText: ""
+
+			function complete(errorText) {
+				var done = commandSender.callback
+				if (!done)
+					return
+				commandSender.callback = null
+				commandSender.destroy()
+				done(errorText)
+			}
+
+			function onResult(data) {
+				if (!data) {
+					commandSender.complete(commandSender.failureText)
+					return
+				}
+				if (data.errorMessage) {
+					commandSender.complete(data.errorMessage)
+					return
+				}
+				if (commandSender.gqlCommandId !== ImtauthTenantMembershipsSdlCommandIds.s_findMembership) {
+					commandSender.complete(data.success ? "" : commandSender.failureText)
+					return
+				}
+
+				// The membership of the user is found: it is removed next, and that answer reaches the callback
+				var done = commandSender.callback
+				var failureText = commandSender.failureText
+				commandSender.callback = null
+				commandSender.destroy()
+				root.__removeMembership(data.membership ? data.membership.id || "" : "", done, failureText)
+			}
+
+			function onError(message, type) {
+				commandSender.complete(message || commandSender.failureText)
+			}
+
+			onFinished: {
+				if (status < 0)
+					commandSender.complete(commandSender.failureText)
+			}
+		}
+	}
+	property Component __findMembershipInputComp: Component { FindMembershipInput {} }
+	property Component __removeMembershipInputComp: Component { RemoveMembershipInput {} }
+	property Component __removeElementsInputComp: Component { RemoveElementsInput {} }
+
+	function __sendOrganizationCommand(commandId, input, callback, failureText) {
+		var sender = root.__organizationCommandComp.createObject(root, {"gqlCommandId": commandId, "callback": callback, "failureText": failureText})
+		if (!sender) {
+			input.destroy()
+			callback(failureText)
+			return
+		}
+		sender.send(input)
+		input.destroy()
+	}
+
+	function __removeMembership(membershipId, callback, failureText) {
+		if (!callback)
+			return
+		if (membershipId === "") {
+			callback(qsTr("You are not a member of this organization"))
+			return
+		}
+		var input = root.__removeMembershipInputComp.createObject(root, {"m_membershipId": membershipId})
+		root.__sendOrganizationCommand(ImtauthTenantMembershipsSdlCommandIds.s_removeMembership, input, callback, failureText)
+	}
+
+	function leaveOrganization(tenantId, callback) {
+		var input = root.__findMembershipInputComp.createObject(root, {"m_userId": AuthorizationController.userTokenProvider.userId, "m_tenantId": tenantId})
+		root.__sendOrganizationCommand(ImtauthTenantMembershipsSdlCommandIds.s_findMembership, input, callback, qsTr("Could not leave the organization"))
+	}
+
+	function removeOrganization(tenantId, callback) {
+		var input = root.__removeElementsInputComp.createObject(root, {"m_collectionId": "Tenants"})
+		input.m_elementIds = [tenantId]
+		root.__sendOrganizationCommand(ImtbaseImtCollectionSdlCommandIds.s_removeElements, input, callback, qsTr("Could not remove the organization"))
+	}
 
 	// --- Invitations ---
 	property CreateTenantInvitationInput __createInvitationInput: CreateTenantInvitationInput {}
@@ -574,218 +707,7 @@ QtObject {
 	}
 
 	// =========================================================================
-	// Cross-org grants
-	//
-	// Creation and editing go through the document service
-	// (crossOrgGrantDocumentManager); the list is provided by
-	// crossOrgGrantsListDataProvider. Only revoke is still handled here via the
-	// RevokeCrossOrgGrant mutation (Tenants.sdl).
-	// =========================================================================
-
-	property RevokeCrossOrgGrantInput __revokeCrossOrgGrantInput: RevokeCrossOrgGrantInput {}
-	property GqlSdlRequestSender __revokeCrossOrgGrantSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_revokeCrossOrgGrant
-
-		sdlObjectComp: Component {
-			RevokeCrossOrgGrantPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.crossOrgGrantsRemoved()
-					}
-				}
-			}
-		}
-	}
-
-	property RemoveCrossOrgGrantsInput __removeCrossOrgGrantsInput: RemoveCrossOrgGrantsInput {}
-	property GqlSdlRequestSender __removeCrossOrgGrantsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_removeCrossOrgGrants
-
-		sdlObjectComp: Component {
-			RemoveCrossOrgGrantsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.crossOrgGrantsRemoved()
-					}
-				}
-			}
-		}
-	}
-
-	function revokeCrossOrgGrant(grantId) {
-		root.__revokeCrossOrgGrantInput.m_grantId = grantId || ""
-		root.__revokeCrossOrgGrantSender.send(root.__revokeCrossOrgGrantInput)
-	}
-
-	function removeCrossOrgGrants(grantIds) {
-		var ids = []
-		if (Array.isArray(grantIds)) {
-			ids = grantIds
-		} else if (grantIds && grantIds !== "") {
-			ids = [grantIds]
-		}
-		root.__removeCrossOrgGrantsInput.m_grantIds = ids
-		root.__removeCrossOrgGrantsSender.send(root.__removeCrossOrgGrantsInput)
-	}
-
-	// =========================================================================
-	// Cooperation contracts (Tenants.sdl: CreateContract / UpdateContractStatus
-	// / TerminateContract / GetContracts)
-	// =========================================================================
-
-	property ListModel contractsModel: ListModel {}
-
-	property CreateContractInput __createContractInput: CreateContractInput {}
-	property GqlSdlRequestSender __createContractSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_createContract
-
-		sdlObjectComp: Component {
-			CreateContractPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.contractCreated(m_contractId || "")
-					}
-				}
-			}
-		}
-	}
-
-	property UpdateContractStatusInput __updateContractStatusInput: UpdateContractStatusInput {}
-	property string __pendingUpdateContractId: ""
-	property GqlSdlRequestSender __updateContractStatusSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_updateContractStatus
-
-		sdlObjectComp: Component {
-			UpdateContractStatusPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.contractStatusUpdated(root.__pendingUpdateContractId)
-					}
-				}
-			}
-		}
-	}
-
-	property TerminateContractInput __terminateContractInput: TerminateContractInput {}
-	property string __pendingTerminateContractId: ""
-	property GqlSdlRequestSender __terminateContractSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_terminateContract
-
-		sdlObjectComp: Component {
-			TerminateContractPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.contractTerminated(root.__pendingTerminateContractId)
-					}
-				}
-			}
-		}
-	}
-
-	property GetContractsInput __getContractsInput: GetContractsInput {}
-	property GqlSdlRequestSender __getContractsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getContracts
-
-		sdlObjectComp: Component {
-			GetContractsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateContractsModel(m_contracts)
-					}
-				}
-			}
-		}
-	}
-
-	function __populateContractsModel(contracts) {
-		root.contractsModel.clear()
-		if (contracts) {
-			for (var i = 0; i < contracts.count; ++i) {
-				var contract = contracts.get(i).item
-				if (!contract)
-					continue
-				root.contractsModel.append({
-					"id": contract.m_id || "",
-					"contractId": contract.m_id || "",
-					"relationshipId": contract.m_relationshipId || "",
-					"sourceTenantId": contract.m_sourceTenantId || "",
-					"targetTenantId": contract.m_targetTenantId || "",
-					"status": contract.m_status || ContractStatusEnum.s_draft,
-					"scope": contract.m_scope || "",
-					"validFrom": contract.m_validFrom || "",
-					"validUntil": contract.m_validUntil || "",
-					"description": contract.m_description || "",
-					"terms": contract.m_terms || "",
-					"createdAt": contract.m_createdAt || "",
-					"updatedAt": contract.m_updatedAt || ""
-				})
-			}
-		}
-		root.contractsReceived(contracts || [])
-	}
-
-	function fetchContracts(tenantId) {
-		root.__getContractsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getContractsSender.send(root.__getContractsInput)
-	}
-
-	function createContract(relationshipId, sourceTenantId, targetTenantId, scope, validFrom, validUntil, description, terms) {
-		root.__createContractInput.m_relationshipId = relationshipId || ""
-		root.__createContractInput.m_sourceTenantId = sourceTenantId || ""
-		root.__createContractInput.m_targetTenantId = targetTenantId || ""
-		root.__createContractInput.m_scope = scope || ""
-		root.__createContractInput.m_validFrom = validFrom || ""
-		root.__createContractInput.m_validUntil = validUntil || ""
-		root.__createContractInput.m_description = description || ""
-		root.__createContractInput.m_terms = terms || ""
-		root.__createContractSender.send(root.__createContractInput)
-	}
-
-	function updateContractStatus(contractId, status) {
-		root.__pendingUpdateContractId = contractId || ""
-		root.__updateContractStatusInput.m_contractId = contractId || ""
-		root.__updateContractStatusInput.m_status = status || ContractStatusEnum.s_active
-		root.__updateContractStatusSender.send(root.__updateContractStatusInput)
-	}
-
-	function terminateContract(contractId) {
-		root.__pendingTerminateContractId = contractId || ""
-		root.__terminateContractInput.m_contractId = contractId || ""
-		root.__terminateContractSender.send(root.__terminateContractInput)
-	}
-
-	// =========================================================================
-	// Connection Code, Connection Requests, Connections, Relationships,
-	// Relationship Proposals (new corporate model)
+	// Connection Code, Connection Requests, Connections: the address book
 	// =========================================================================
 
 	// --- Signals ---
@@ -797,22 +719,7 @@ QtObject {
 	signal connectionRequestApproved(string connectionId)
 	signal connectionRequestRejected()
 	signal connectionRequestCanceled()
-	signal connectionRequestsReceived()
-	signal connectionsReceived()
 	signal connectionRemoved(string connectionId)
-	signal tenantRelationshipRemoved()
-	signal tenantRelationshipsReceived()
-	signal relationshipProposalCreated()
-	signal relationshipProposalApproved(string relationshipId)
-	signal relationshipProposalRejected()
-	signal relationshipProposalCanceled()
-	signal relationshipProposalsReceived()
-
-	// --- Models ---
-	property ListModel tenantRelationshipsModel: ListModel {}
-	property ListModel connectionRequestsModel: ListModel {}
-	property ListModel connectionsModel: ListModel {}
-	property ListModel relationshipProposalsModel: ListModel {}
 
 	// --- Connection Code ---
 	property GetConnectionCodeInput __getConnectionCodeInput: GetConnectionCodeInput {}
@@ -961,70 +868,72 @@ QtObject {
 		}
 	}
 
-	property GetConnectionRequestsInput __getConnectionRequestsInput: GetConnectionRequestsInput {}
-	property GqlSdlRequestSender __getConnectionRequestsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getConnectionRequests
-		sdlObjectComp: Component {
-			GetConnectionRequestsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateConnectionRequestsModel(m_requests)
-					}
+	// --- Address book, a portion at a time ---
+	// One sender a request, so every answer reaches the callback of its own request
+	property Component __addressBookRequestComp: Component {
+		GqlSdlRequestSender {
+			id: addressBookSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAddressBook
+
+			property var callback: null
+
+			function complete(data, errorText) {
+				var done = addressBookSender.callback
+				if (!done)
+					return
+				addressBookSender.callback = null
+				addressBookSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage) {
+					addressBookSender.complete(null, data && data.errorMessage ? data.errorMessage : qsTr("Could not load the address book"))
+					return
 				}
+				addressBookSender.complete({"entries": data.entries || [], "totalCount": data.totalCount || 0,
+											"incomingRequestCount": data.incomingRequestCount || 0}, "")
+			}
+
+			function onError(message, type) {
+				addressBookSender.complete(null, message || qsTr("Could not load the address book"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					addressBookSender.complete(null, qsTr("Could not load the address book"))
 			}
 		}
 	}
+	property Component __addressBookInputComp: Component { GetAddressBookInput {} }
 
-	function __populateConnectionRequestsModel(requests) {
-		root.connectionRequestsModel.clear()
-		if (requests) {
-			for (var i = 0; i < requests.count; ++i) {
-				var req = requests.get(i).item
-				if (!req) {
-					continue
-				}
-				root.connectionRequestsModel.append({
-					"id": req.m_id || "",
-					"sourceTenantId": req.m_sourceTenantId || "",
-					"sourceTenantName": req.m_sourceTenantName || "",
-					"targetTenantId": req.m_targetTenantId || "",
-					"targetTenantName": req.m_targetTenantName || "",
-					"connectionCode": req.m_connectionCode || "",
-					"message": req.m_message || "",
-					"status": req.m_status || ConnectionRequestStatusEnum.s_pending,
-					"createdAt": req.m_createdAt || "",
-					"respondedAt": req.m_respondedAt || "",
-					"proposedSourceRole": req.m_proposedSourceRole || "",
-					"proposedTargetRole": req.m_proposedTargetRole || "",
-					"proposedScope": req.m_proposedScope || ""
-				})
-			}
+	function fetchAddressBookPage(tenantId, request, callback) {
+		var sender = root.__addressBookRequestComp.createObject(root, {"callback": callback})
+		if (!sender) {
+			callback(null, qsTr("Could not load the address book"))
+			return
 		}
-		root.connectionRequestsReceived()
+		var input = root.__addressBookInputComp.createObject(root)
+		// Every field is sent: an optional number left out would go as 0
+		input.fromObject({"tenantId": tenantId || root.tenantId || "", "text": request.text || "", "partnerIds": request.partnerIds || [],
+						  "offset": request.offset || 0, "count": request.count >= 0 ? request.count : 1})
+		sender.send(input)
+		input.destroy()
 	}
 
-	function fetchConnectionRequests(tenantId) {
-		root.__getConnectionRequestsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getConnectionRequestsSender.send(root.__getConnectionRequestsInput)
-	}
-
-	function createConnectionRequest(sourceTenantId, connectionCode, message, proposedSourceRole, proposedTargetRole, proposedScope) {
+	// By the connection code of the organization, or to an organization found in the directory
+	function createConnectionRequest(sourceTenantId, connectionCode, message, targetTenantId) {
 		root.__createConnectionRequestInput.m_sourceTenantId = sourceTenantId || root.tenantId || ""
-		root.__createConnectionRequestInput.m_connectionCode = connectionCode || ""
 		root.__createConnectionRequestInput.m_message = message || ""
-		// A plain request sends no terms: the input is reused, so the ones of an earlier request are dropped
-		if (proposedSourceRole && proposedTargetRole) {
-			root.__createConnectionRequestInput.m_proposedSourceRole = proposedSourceRole
-			root.__createConnectionRequestInput.m_proposedTargetRole = proposedTargetRole
-			root.__createConnectionRequestInput.m_proposedScope = proposedScope || ""
+		// The input is reused: the way of an earlier request is dropped
+		if (targetTenantId && targetTenantId !== "") {
+			root.__createConnectionRequestInput.m_targetTenantId = targetTenantId
+			root.__createConnectionRequestInput.removeConnectionCode()
 		}
 		else {
-			root.__createConnectionRequestInput.removeProposedSourceRole()
-			root.__createConnectionRequestInput.removeProposedTargetRole()
-			root.__createConnectionRequestInput.removeProposedScope()
+			root.__createConnectionRequestInput.m_connectionCode = connectionCode || ""
+			root.__createConnectionRequestInput.removeTargetTenantId()
 		}
 		root.__createConnectionRequestSender.send(root.__createConnectionRequestInput)
 	}
@@ -1048,23 +957,6 @@ QtObject {
 	}
 
 	// --- Connections ---
-	property GetConnectionsInput __getConnectionsInput: GetConnectionsInput {}
-	property GqlSdlRequestSender __getConnectionsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getConnections
-		sdlObjectComp: Component {
-			GetConnectionsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateConnectionsModel(m_connections)
-					}
-				}
-			}
-		}
-	}
-
 	property RemoveConnectionInput __removeConnectionInput: RemoveConnectionInput {}
 	property GqlSdlRequestSender __removeConnectionSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
@@ -1083,277 +975,10 @@ QtObject {
 		}
 	}
 
-	function __populateConnectionsModel(connections) {
-		root.connectionsModel.clear()
-		if (connections) {
-			for (var i = 0; i < connections.count; ++i) {
-				var conn = connections.get(i).item
-				if (!conn) {
-					continue
-				}
-				root.connectionsModel.append({
-					"id": conn.m_id || "",
-					"tenantAId": conn.m_tenantAId || "",
-					"tenantAName": conn.m_tenantAName || "",
-					"tenantAOwnerName": conn.m_tenantAOwnerName || "",
-					"tenantBId": conn.m_tenantBId || "",
-					"tenantBName": conn.m_tenantBName || "",
-					"tenantBOwnerName": conn.m_tenantBOwnerName || "",
-					"status": conn.m_status || ConnectionStatusEnum.s_active,
-					"createdAt": conn.m_createdAt || "",
-					"updatedAt": conn.m_updatedAt || "",
-					"partnerId": (conn.m_tenantAId === root.tenantId) ? conn.m_tenantBId : conn.m_tenantAId,
-					"partnerName": (conn.m_tenantAId === root.tenantId) ? (conn.m_tenantBName || conn.m_tenantBId) : (conn.m_tenantAName || conn.m_tenantAId),
-					"partnerOwnerName": (conn.m_tenantAId === root.tenantId) ? (conn.m_tenantBOwnerName || "") : (conn.m_tenantAOwnerName || "")
-				})
-			}
-		}
-		root.connectionsReceived()
-	}
-
-	function fetchConnections(tenantId) {
-		root.__getConnectionsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getConnectionsSender.send(root.__getConnectionsInput)
-	}
-
 	function removeConnection(connectionId, tenantId) {
 		root.__removeConnectionInput.m_connectionId = connectionId || ""
 		root.__removeConnectionInput.m_tenantId = tenantId || root.tenantId || ""
 		root.__removeConnectionSender.send(root.__removeConnectionInput)
-	}
-
-	// --- Tenant Relationships ---
-	property GetTenantRelationshipsInput __getTenantRelationshipsInput: GetTenantRelationshipsInput {}
-	property GqlSdlRequestSender __getTenantRelationshipsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getTenantRelationships
-		sdlObjectComp: Component {
-			GetTenantRelationshipsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateTenantRelationshipsModel(m_relationships)
-					}
-				}
-			}
-		}
-	}
-
-	property RemoveTenantRelationshipInput __removeTenantRelationshipInput: RemoveTenantRelationshipInput {}
-	property GqlSdlRequestSender __removeTenantRelationshipSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_removeTenantRelationship
-		sdlObjectComp: Component {
-			RemoveTenantRelationshipPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.tenantRelationshipRemoved()
-					}
-				}
-			}
-		}
-	}
-
-	function __populateTenantRelationshipsModel(relationships) {
-		root.tenantRelationshipsModel.clear()
-		if (relationships) {
-			for (var i = 0; i < relationships.count; ++i) {
-				var rel = relationships.get(i).item
-				if (!rel) {
-					continue
-				}
-				root.tenantRelationshipsModel.append({
-					"id": rel.m_id || "",
-					"connectionId": rel.m_connectionId || "",
-					"sourceTenantId": rel.m_sourceTenantId || "",
-					"targetTenantId": rel.m_targetTenantId || "",
-					"sourceRole": rel.m_sourceRole || TenantRelationshipRoleEnum.s_partner,
-					"targetRole": rel.m_targetRole || TenantRelationshipRoleEnum.s_partner,
-					"scope": rel.m_scope || "",
-					"validFrom": rel.m_validFrom || "",
-					"validUntil": rel.m_validUntil || "",
-					"status": rel.m_status || RelationshipStatusEnum.s_active,
-					"description": rel.m_description || "",
-					"createdAt": rel.m_createdAt || "",
-					"updatedAt": rel.m_updatedAt || ""
-				})
-			}
-		}
-		root.tenantRelationshipsReceived()
-	}
-
-	function fetchTenantRelationships(tenantId) {
-		root.__getTenantRelationshipsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getTenantRelationshipsSender.send(root.__getTenantRelationshipsInput)
-	}
-
-	function removeTenantRelationship(tenantId, relationshipId) {
-		root.__removeTenantRelationshipInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__removeTenantRelationshipInput.m_relationshipId = relationshipId || ""
-		root.__removeTenantRelationshipSender.send(root.__removeTenantRelationshipInput)
-	}
-
-	// --- Relationship Proposals ---
-	property GetRelationshipProposalsInput __getRelationshipProposalsInput: GetRelationshipProposalsInput {}
-	property GqlSdlRequestSender __getRelationshipProposalsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getRelationshipProposals
-		sdlObjectComp: Component {
-			GetRelationshipProposalsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateRelationshipProposalsModel(m_proposals)
-					}
-				}
-			}
-		}
-	}
-
-	property CreateRelationshipProposalInput __createRelationshipProposalInput: CreateRelationshipProposalInput {}
-	property RelationshipProposal __createRelationshipProposalData: RelationshipProposal {}
-	property GqlSdlRequestSender __createRelationshipProposalSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_createRelationshipProposal
-		sdlObjectComp: Component {
-			CreateRelationshipProposalPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.relationshipProposalCreated()
-					}
-				}
-			}
-		}
-	}
-
-	property ApproveRelationshipProposalInput __approveRelationshipProposalInput: ApproveRelationshipProposalInput {}
-	property GqlSdlRequestSender __approveRelationshipProposalSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_approveRelationshipProposal
-		sdlObjectComp: Component {
-			ApproveRelationshipProposalPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.relationshipProposalApproved(m_relationshipId || "")
-					}
-				}
-			}
-		}
-	}
-
-	property RejectRelationshipProposalInput __rejectRelationshipProposalInput: RejectRelationshipProposalInput {}
-	property GqlSdlRequestSender __rejectRelationshipProposalSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_rejectRelationshipProposal
-		sdlObjectComp: Component {
-			RejectRelationshipProposalPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.relationshipProposalRejected()
-					}
-				}
-			}
-		}
-	}
-
-	property CancelRelationshipProposalInput __cancelRelationshipProposalInput: CancelRelationshipProposalInput {}
-	property GqlSdlRequestSender __cancelRelationshipProposalSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_cancelRelationshipProposal
-		sdlObjectComp: Component {
-			CancelRelationshipProposalPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.relationshipProposalCanceled()
-					}
-				}
-			}
-		}
-	}
-
-	function __populateRelationshipProposalsModel(proposals) {
-		root.relationshipProposalsModel.clear()
-		if (proposals) {
-			for (var i = 0; i < proposals.count; ++i) {
-				var p = proposals.get(i).item
-				if (!p) {
-					continue
-				}
-				root.relationshipProposalsModel.append({
-					"id": p.m_id || "",
-					"connectionId": p.m_connectionId || "",
-					"existingRelationshipId": p.m_existingRelationshipId || "",
-					"proposalType": p.m_proposalType || RelationshipProposalTypeEnum.s_create,
-					"initiatorTenantId": p.m_initiatorTenantId || "",
-					"counterpartyTenantId": p.m_counterpartyTenantId || "",
-					"proposedSourceRole": p.m_proposedSourceRole || TenantRelationshipRoleEnum.s_partner,
-					"proposedTargetRole": p.m_proposedTargetRole || TenantRelationshipRoleEnum.s_partner,
-					"proposedScope": p.m_proposedScope || "",
-					"proposedDescription": p.m_proposedDescription || "",
-					"message": p.m_message || "",
-					"status": p.m_status || RelationshipProposalStatusEnum.s_pending,
-					"createdAt": p.m_createdAt || "",
-					"updatedAt": p.m_updatedAt || ""
-				})
-			}
-		}
-		root.relationshipProposalsReceived()
-	}
-
-	function fetchRelationshipProposals(tenantId) {
-		root.__getRelationshipProposalsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getRelationshipProposalsSender.send(root.__getRelationshipProposalsInput)
-	}
-
-	// The server finds the connection between the two organizations.
-	function createRelationshipProposal(initiatorTenantId, counterpartyTenantId, proposalType, existingRelationshipId, proposedSourceRole, proposedTargetRole, proposedScope, proposedDescription) {
-		root.__createRelationshipProposalData.m_connectionId = ""
-		root.__createRelationshipProposalData.m_initiatorTenantId = initiatorTenantId || root.tenantId || ""
-		root.__createRelationshipProposalData.m_counterpartyTenantId = counterpartyTenantId || ""
-		root.__createRelationshipProposalData.m_proposalType = proposalType || RelationshipProposalTypeEnum.s_create
-		root.__createRelationshipProposalData.m_existingRelationshipId = existingRelationshipId || ""
-		root.__createRelationshipProposalData.m_proposedSourceRole = proposedSourceRole || TenantRelationshipRoleEnum.s_partner
-		root.__createRelationshipProposalData.m_proposedTargetRole = proposedTargetRole || TenantRelationshipRoleEnum.s_partner
-		root.__createRelationshipProposalData.m_proposedScope = proposedScope || ""
-		root.__createRelationshipProposalData.m_proposedDescription = proposedDescription || ""
-		root.__createRelationshipProposalData.m_status = RelationshipProposalStatusEnum.s_pending
-		root.__createRelationshipProposalInput.m_proposal = root.__createRelationshipProposalData
-		root.__createRelationshipProposalSender.send(root.__createRelationshipProposalInput)
-	}
-
-	function approveRelationshipProposal(proposalId, tenantId) {
-		root.__approveRelationshipProposalInput.m_proposalId = proposalId || ""
-		root.__approveRelationshipProposalInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__approveRelationshipProposalSender.send(root.__approveRelationshipProposalInput)
-	}
-
-	function rejectRelationshipProposal(proposalId, tenantId) {
-		root.__rejectRelationshipProposalInput.m_proposalId = proposalId || ""
-		root.__rejectRelationshipProposalInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__rejectRelationshipProposalSender.send(root.__rejectRelationshipProposalInput)
-	}
-
-	function cancelRelationshipProposal(proposalId, tenantId) {
-		root.__cancelRelationshipProposalInput.m_proposalId = proposalId || ""
-		root.__cancelRelationshipProposalInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__cancelRelationshipProposalSender.send(root.__cancelRelationshipProposalInput)
 	}
 
 	// =========================================================================
@@ -1436,8 +1061,8 @@ QtObject {
 					"messageId": msg.m_id || "",
 					"sourceTenantId": msg.m_sourceTenantId || "",
 					"targetTenantId": msg.m_targetTenantId || "",
-					"relationshipId": msg.m_relationshipId || "",
 					"contractId": msg.m_contractId || "",
+					"linkId": msg.m_linkId || "",
 					"sourceObjectId": msg.m_sourceObjectId || "",
 					"targetObjectId": msg.m_targetObjectId || "",
 					"messageType": msg.m_messageType || CrossTenantMessageTypeEnum.s_custom,
@@ -1461,10 +1086,12 @@ QtObject {
 		root.__getMessagesSender.send(root.__getMessagesInput)
 	}
 
-	function sendCrossTenantMessage(sourceTenantId, targetTenantId, relationshipId, messageType, payload, sourceObjectId, customType, expiresAt) {
+	// The link of the two organizations in the contract authorizes the message
+	function sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt) {
 		root.__sendMessageInput.m_sourceTenantId = sourceTenantId || root.tenantId || ""
 		root.__sendMessageInput.m_targetTenantId = targetTenantId || ""
-		root.__sendMessageInput.m_relationshipId = relationshipId || ""
+		root.__sendMessageInput.m_contractId = contractId || ""
+		root.__sendMessageInput.m_linkId = linkId || ""
 		root.__sendMessageInput.m_messageType = messageType || CrossTenantMessageTypeEnum.s_custom
 		root.__sendMessageInput.m_payload = payload || ""
 		root.__sendMessageInput.m_sourceObjectId = sourceObjectId || ""
@@ -1581,8 +1208,8 @@ QtObject {
 					"messageId": ord.m_messageId || "",
 					"sourceTenantId": ord.m_sourceTenantId || "",
 					"targetTenantId": ord.m_targetTenantId || "",
-					"relationshipId": ord.m_relationshipId || "",
 					"contractId": ord.m_contractId || "",
+					"linkId": ord.m_linkId || "",
 					"sourceOrderId": ord.m_sourceOrderId || "",
 					"articleNumber": ord.m_articleNumber || "",
 					"quantity": ord.m_quantity || 0,
@@ -1625,7 +1252,9 @@ QtObject {
 	}
 
 	// =========================================================================
-	// List data providers (Roles / Groups / invitable Users / Tenants / TenantRelationships)
+	// List data providers (Roles / Groups / invitable Users / Tenants)
+	// The changes of a list are followed once it is read: a user who may not see the list (the creator of an organization
+	// in the personal space) asks for no subscription the server refuses, and an unread list needs no refresh
 	// =========================================================================
 
 	property FilterableSelectGqlDataProvider roleListDataProvider: FilterableSelectGqlDataProvider {
@@ -1635,7 +1264,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __rolesCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "Roles"
+		collectionId: root.roleListDataProvider.hasRequested ? "Roles" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1657,7 +1286,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __groupsCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "Groups"
+		collectionId: root.groupListDataProvider.hasRequested ? "Groups" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1672,13 +1301,22 @@ QtObject {
 		}
 	}
 
+	// The groups of the organization, several chosen at once
+	property FilterableSelectGqlDataProvider groupsMultiSelectDataProvider: FilterableSelectGqlDataProvider {
+		collectionId: "Groups"
+		followsCollectionChanges: true
+		pageSize: 50
+		multiSelect: true
+		excludeSelected: false
+	}
+
 	property FilterableSelectGqlDataProvider invitableUsersListDataProvider: FilterableSelectGqlDataProvider {
 		collectionId: "UsersForInvitation"
 		multiSelect: true
 	}
 
 	property RemoteCollectionChangeListener __invitableUsersCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "UsersForInvitation"
+		collectionId: root.invitableUsersListDataProvider.hasRequested ? "UsersForInvitation" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1698,146 +1336,8 @@ QtObject {
 		pageSize: 50
 	}
 
-	property FilterableSelectGqlDataProvider tenantRelationshipsListDataProvider: FilterableSelectGqlDataProvider {
-		collectionId: "TenantRelationships"
-		followsCollectionChanges: true
-		pageSize: 50
-	}
-
-	property RemoteCollectionChangeListener __tenantRelationshipsCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "TenantRelationships"
-		currentUserId: AuthorizationController.getUserId()
-
-		function getHeaders() {
-			if (root.tenantRelationshipsListDataProvider && root.tenantRelationshipsListDataProvider.getHeaders)
-				return root.tenantRelationshipsListDataProvider.getHeaders()
-			return {}
-		}
-
-		onChanged: {
-			if (changeInfo && changeInfo.valid)
-				root.__refreshDataProvider(root.tenantRelationshipsListDataProvider)
-		}
-	}
-
-	property GqlBasedCollectionDocumentService __crossOrgGrantDocumentService: GqlBasedCollectionDocumentService {
-		collectionId: "CrossOrgGrants"
-	}
-
-	property FilterableSelectGqlDataProvider crossOrgGrantsListDataProvider: FilterableSelectGqlDataProvider {
-		collectionId: "CrossOrgGrants"
-		followsCollectionChanges: true
-	}
-
-	property RemoteCollectionChangeListener __crossOrgGrantsCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "CrossOrgGrants"
-		currentUserId: AuthorizationController.getUserId()
-
-		function getHeaders() {
-			if (root.crossOrgGrantsListDataProvider && root.crossOrgGrantsListDataProvider.getHeaders)
-				return root.crossOrgGrantsListDataProvider.getHeaders()
-			return {}
-		}
-
-		onChanged: {
-			if (changeInfo && changeInfo.valid)
-				root.__refreshDataProvider(root.crossOrgGrantsListDataProvider)
-		}
-	}
-
 	property FilterableSelectGqlDataProvider connectionsDataProvider: FilterableSelectGqlDataProvider{
 		collectionId: "TenantConnections"
 		multiSelect: false
 	}
-
-	// --- CrossOrgGrant editor + representation controller ---
-	property Component __crossOrgGrantEditorComp: Component {
-		CrossOrgGrantView {
-			apiClient: root
-			commandsControllerComp: Component {
-				GqlBasedCommandsController {
-					typeId: root.crossOrgGrantObjectTypeId
-				}
-			}
-		}
-	}
-
-	property Component __crossOrgGrantControllerComp: Component {
-		DocumentRepresentationController {
-			id: crossOrgGrantReprController
-
-			// A new grant shows the defaults of the server (active, the grantor), not empty SDL values
-			requestRepresentationOnCreate: true
-
-			representationModel: CrossOrgGrant {
-				m_id: UuidGenerator.generateUUID()
-			}
-
-			function updateRepresentationFromDocument(){
-				startUpdateRepresentation(documentId, representationModel)
-
-				getCrossOrgGrantInput.m_id = documentId
-				getCrossOrgGrantInput.m_collectionId = "CrossOrgGrants"
-				getCrossOrgGrantInputRequest.send(getCrossOrgGrantInput)
-			}
-
-			function updateDocumentFromRepresentation(){
-				startUpdateDocument(documentId)
-
-				updateCrossOrgGrantInputInput.m_documentId = documentId
-				updateCrossOrgGrantInputInput.m_grant = representationModel
-				return updateCrossOrgGrantRequest.send(updateCrossOrgGrantInputInput)
-			}
-
-			property DocumentId getCrossOrgGrantInput: DocumentId {}
-			property UpdateGrantFromRepresentationInput updateCrossOrgGrantInputInput: UpdateGrantFromRepresentationInput {}
-
-			property GqlSdlRequestSender getCrossOrgGrantInputRequest: GqlSdlRequestSender {
-				permissionPath: root.permissionPath
-				gqlCommandId: ImtauthCrossOrgGrantCollectionDocumentServiceSdlCommandIds.s_getGrantRepresentation
-				sdlObjectComp: Component {
-					CrossOrgGrant {
-						onFinished: {
-							crossOrgGrantReprController.representationModel.copyFrom(this)
-							crossOrgGrantReprController.representationUpdated(
-								crossOrgGrantReprController.documentId,
-								crossOrgGrantReprController.representationModel)
-						}
-					}
-				}
-
-				function onError(message, type){
-					crossOrgGrantReprController.updateRepresentationFailed(crossOrgGrantReprController.documentId, message)
-				}
-			}
-
-			property GqlSdlRequestSender updateCrossOrgGrantRequest: GqlSdlRequestSender {
-				permissionPath: root.permissionPath
-				gqlCommandId: ImtauthCrossOrgGrantCollectionDocumentServiceSdlCommandIds.s_updateGrantFromRepresentation
-				requestType: 1
-				sdlObjectComp: Component {
-					DocumentOperationStatus {
-						onFinished: {
-							if (m_status === "Success"){
-								crossOrgGrantReprController.documentUpdated(crossOrgGrantReprController.documentId)
-							}
-							else{
-								crossOrgGrantReprController.updateDocumentFailed(crossOrgGrantReprController.documentId, m_message !== "" ? m_message : qsTr("The changes could not be saved"))
-							}
-						}
-					}
-				}
-
-				function onError(message, type){
-					crossOrgGrantReprController.updateDocumentFailed(crossOrgGrantReprController.documentId, message)
-				}
-			}
-		}
-	}
-
-	Component.onCompleted: {
-		root.__crossOrgGrantDocumentService.registerDocumentViewData(
-			root.crossOrgGrantObjectTypeId, "Editor", root.__crossOrgGrantEditorComp, root.__crossOrgGrantControllerComp)
-	}
 }
-

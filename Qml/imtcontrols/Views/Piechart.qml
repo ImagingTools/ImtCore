@@ -85,7 +85,7 @@ Item{
 				ctx.font = "14px " + Style.fontFamily
 				ctx.textAlign = "center"
 				ctx.textBaseline = "middle"
-				ctx.fillText("No Data", cx, cy)
+				ctx.fillText(qsTr("No Data"), cx, cy)
 
 				return
 			}

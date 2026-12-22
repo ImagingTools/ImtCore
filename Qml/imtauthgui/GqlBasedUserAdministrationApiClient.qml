@@ -14,6 +14,7 @@ import imtauthUsersSdl 1.0
 import imtauthRoleCollectionDocumentServiceSdl 1.0
 import imtauthGroupCollectionDocumentServiceSdl 1.0
 import imtauthUserCollectionDocumentServiceSdl 1.0
+import imtauthAuthorizationSdl 1.0
 import imtauthgui 1.0
 
 /**
@@ -37,10 +38,17 @@ QtObject {
 	property string productId: AuthorizationController.productId
 	property string tenantId: AuthorizationController.currentTenantId
 	property string rolePermissionsTenantId: ""
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: "Administration/Roles/Role/"
 
 	property string roleObjectTypeId: "Role"
 	property string groupObjectTypeId: "Group"
 	property string userObjectTypeId: "User"
+	// The next user created in the organization is an external user: no member of it, the organization stays his creator.
+	// Taken by the next new user document, then false again
+	property bool nextUserIsExternal: false
+	// The new user documents of external users
+	property var __externalUserDocumentIds: []
 
 	readonly property var roleDocumentManager: __roleDocumentService
 	readonly property var groupDocumentManager: __groupDocumentService
@@ -299,10 +307,35 @@ QtObject {
 		collectionId: "Users"
 	}
 
+	property Connections __userDocumentServiceConnections: Connections {
+		target: root.__userDocumentService
+
+		function onDocumentCreated(documentId, typeId) {
+			// Given anew, so the open editors see it
+			if (root.nextUserIsExternal)
+				root.__externalUserDocumentIds = root.__externalUserDocumentIds.concat([documentId])
+			root.nextUserIsExternal = false
+		}
+
+		function onCreateDocumentFailed(typeId, message) {
+			root.nextUserIsExternal = false
+		}
+
+		function onDocumentClosed(documentId) {
+			var index = root.__externalUserDocumentIds.indexOf(documentId)
+			if (index >= 0) {
+				var documentIds = root.__externalUserDocumentIds.slice()
+				documentIds.splice(index, 1)
+				root.__externalUserDocumentIds = documentIds
+			}
+		}
+	}
+
 	// --- Role editor + representation controller ---
 	property Component __roleEditorComp: Component {
 		RoleView {
 			productId: root.productId
+			roleNavigationPath: root.roleNavigationPath
 			tenantId: root.rolePermissionsTenantId
 			permissionsProvider: root.__permissionsProvider
 			commandsControllerComp: Component {
@@ -439,6 +472,7 @@ QtObject {
 	property Component __groupEditorComp: Component {
 		UserGroupView {
 			productId: root.productId
+			roleNavigationPath: root.roleNavigationPath
 			// Inside an organization only its permission scope can be given
 			permissionGroups: root.rolePermissionsTenantId !== "" ? root.tenantPermissions : root.allPermissions
 
@@ -586,7 +620,9 @@ QtObject {
 		UserView {
 			id: userEditor
 			productId: root.productId
+			roleNavigationPath: root.roleNavigationPath
 			passwordPolicy: root.passwordPolicy
+			isExternal: root.__externalUserDocumentIds.indexOf(userEditor.documentId) >= 0
 			// Inside an organization only its permission scope can be given
 			permissionGroups: root.rolePermissionsTenantId !== "" ? root.tenantPermissions : root.allPermissions
 
@@ -621,6 +657,8 @@ QtObject {
 		DocumentRepresentationController {
 			id: userReprController
 
+			waitForUpdatesBeforeSave: true
+
 			representationModel: UserData {
 				m_id: UuidGenerator.generateUUID()
 				m_enabled: true
@@ -652,6 +690,8 @@ QtObject {
 				updateUserInput.m_documentId = documentId
 				updateUserInput.m_user = representationModel
 				updateUserInput.m_tenantId = root.tenantId
+				// Only a new user joins the organization; the server ignores it for a stored one
+				updateUserInput.m_membership = root.__externalUserDocumentIds.indexOf(documentId) < 0
 				return updateUserRequest.send(updateUserInput)
 			}
 
@@ -701,6 +741,11 @@ QtObject {
 					// The refused change was not applied: show what the document holds.
 					userReprController.updateRepresentationFromDocument()
 				}
+
+				function onAuthorizationLost(){
+					userReprController.updateDocumentFailed(userReprController.documentId, qsTr("The session ended before the changes were applied"))
+					finished(-1)
+				}
 			}
 
 			property AssignmentsRefresher assignmentsRefresher: AssignmentsRefresher {
@@ -721,6 +766,73 @@ QtObject {
 
 				function onAssignmentsChanged(){
 					userReprController.assignmentsRefresher.request()
+				}
+
+				function onUnlockAccountRequested(){
+					userReprController.unlockUserInput.m_login = userReprController.representationModel.m_username
+					userReprController.view.setAccountUnlocking(true)
+					userReprController.unlockUserRequest.send(userReprController.unlockUserInput)
+				}
+
+				function onResetMfaRequested(){
+					userReprController.resetUserMfaInput.m_userId = userReprController.representationModel.m_id
+					userReprController.resetUserMfaRequest.send(userReprController.resetUserMfaInput)
+				}
+			}
+
+			property ResetUserMfaInput resetUserMfaInput: ResetUserMfaInput {}
+
+			// The second factor is not part of the document: nothing is read again.
+			property GqlSdlRequestSender resetUserMfaRequest: GqlSdlRequestSender {
+				permissionPath: root.permissionPath
+				gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_resetUserMfa
+				requestType: 1
+				sdlObjectComp: Component {
+					MfaResultPayload {
+						onFinished: {
+							if (m_ok){
+								PopupManager.addSuccessMessage(qsTr("Two-factor authentication has been reset"), true)
+							}
+							else{
+								PopupManager.addErrorMessage(m_message !== "" ? m_message : qsTr("Two-factor authentication could not be reset"), true)
+							}
+						}
+					}
+				}
+
+				function onError(message, type){
+					PopupManager.addErrorMessage(message, true)
+				}
+			}
+
+			property UnlockUserInput unlockUserInput: UnlockUserInput {}
+
+			// The lock is not part of the document: the representation is read again to show that it is gone.
+			property GqlSdlRequestSender unlockUserRequest: GqlSdlRequestSender {
+				permissionPath: root.permissionPath
+				gqlCommandId: ImtauthUsersSdlCommandIds.s_unlockUser
+				requestType: 1
+				sdlObjectComp: Component {
+					UnlockUserPayload {
+						onFinished: {
+							if (userReprController.view)
+								userReprController.view.setAccountUnlocking(false)
+
+							if (m_success){
+								PopupManager.addSuccessMessage(qsTr("The account has been unlocked"), true)
+								userReprController.updateRepresentationFromDocument()
+							}
+							else{
+								PopupManager.addErrorMessage(m_message !== "" ? m_message : qsTr("The account could not be unlocked"), true)
+							}
+						}
+					}
+				}
+
+				function onError(message, type){
+					if (userReprController.view)
+						userReprController.view.setAccountUnlocking(false)
+					PopupManager.addErrorMessage(message, true)
 				}
 			}
 

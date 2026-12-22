@@ -78,13 +78,13 @@ SingleDocumentWorkspacePageView {
         }
     }
 
+    // The login data of the administration widget of AuthClientSdk are binary-stable and carry no superuser flag:
+    // the embedded UI keeps the former rule
     function setLoginData(accessToken, username, permissions){
-        console.log("setLoginData", accessToken, username, permissions)
-		AuthorizationController.setLoginData("", accessToken, "", username, "", permissions)
+		AuthorizationController.setLoginData("", accessToken, "", username, "", permissions, username === "su")
 	}
 
     function login(login, password){
-        console.log("login", login, password)
         AuthorizationController.login(login, password)
     }
 

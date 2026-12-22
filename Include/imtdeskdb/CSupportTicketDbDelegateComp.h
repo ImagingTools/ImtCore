@@ -47,10 +47,6 @@ public:
 				const imtbase::IObjectCollection& collection,
 				const QByteArrayList& objectIds,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDeleteObjectSetQuery(
-				const imtbase::IObjectCollection& collection,
-				const iprm::IParamsSet* paramsPtr = nullptr,
-				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
 	virtual QByteArray CreateRenameObjectQuery(
 				const imtbase::IObjectCollection& collection,
 				const QByteArray& objectId,
@@ -70,14 +66,13 @@ public:
 
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 	virtual QString GetCreationTimeColumn() const override;
 
 private:
 	QString EscapeSqlLikePattern(const QString& value) const;
-	bool IsSqliteDatabase() const;
 	QString CreateVisibilityCondition(const QByteArray& userId, const QByteArrayList& currentUserGroups) const;
+	QString CreateExtendedFieldsUpdateQuery(const imtdesk::ISupportTicket& ticket, const QString& ticketId) const;
+	void EnsureExtendedColumns() const;
 
 private:
 	I_FACT(imtdesk::ISupportTicket, m_ticketFactCompPtr);

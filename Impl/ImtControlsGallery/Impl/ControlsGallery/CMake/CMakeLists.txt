@@ -29,9 +29,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	controlsgallerygql
 	controlsgalleryqml
 	imt2dsdl
+	imttagsdl
 	imtauthdb
 	imtchatdb
 	imtdeskdb
+	imttagdb
+	imttaggql
 	imtcontrolsqml
 	imtstylecontrolsqml
 	imtguiqml
@@ -40,6 +43,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtguigqlqml
 	imtauthguiqml
 	imtlicguiqml
+	imtassist
+	imtassistgql
+	imtassistguiqml
 )
 
 set(DEPLOY_QT_QML_DIRS "${IMTCOREDIR}/Qml")

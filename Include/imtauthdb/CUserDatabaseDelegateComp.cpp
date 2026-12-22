@@ -3,14 +3,18 @@
 
 
 // ACF includes
-#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
+#include <imtauth/PasswordHashUtils.h>
+#include <imtauth/UserIdentifiers.h>
+#include <imtauthdb/IdentifierKeyColumn.h>
 #include <imtauthdb/imtauthdb.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
@@ -71,8 +75,6 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 		const imtbase::IOperationContext* operationContextPtr,
 		bool useExternDelegate) const
 {
-	QByteArray retVal = BaseClass::CreateUpdateObjectQuery(collection, objectId, object, operationContextPtr, useExternDelegate);
-
 	const imtauth::IUserInfo* oldObjectPtr = nullptr;
 	imtbase::IObjectCollection::DataPtr objectPtr;
 	if (collection.GetObjectData(objectId, objectPtr)){
@@ -88,6 +90,12 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 	if (userInfoPtr == nullptr){
 		return QByteArray();
 	}
+
+	// A copy loaded before a password change or a renewal of the hash at sign-in must not write the older credential
+	// back. Applied to the saved object itself, so the caller's copy has the stored credential afterwards too.
+	imtauth::KeepNewerStoredCredential(*userInfoPtr, *oldObjectPtr);
+
+	QByteArray retVal = BaseClass::CreateUpdateObjectQuery(collection, objectId, object, operationContextPtr, useExternDelegate);
 
 	const QString newName = userInfoPtr->GetName();
 	if (!newName.isEmpty() && newName != oldObjectPtr->GetName()){
@@ -186,33 +194,17 @@ QByteArray CUserDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-bool CUserDatabaseDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const
+bool CUserDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	iprm::TParamsPtr<iprm::ITextParam> systemIdParamPtr(&filterParams, "SystemId");
-	if (systemIdParamPtr.IsValid()){
-		QString systemId = systemIdParamPtr->GetText();
-
-		if (!filterQuery.isEmpty()){
-			filterQuery += " AND ";
-		}
-
-		filterQuery += QStringLiteral(R"((('%1' = '' AND NOT root."Document" ? 'SystemInfos') OR EXISTS (SELECT 1 FROM jsonb_array_elements(root."Document"->'SystemInfos') as s WHERE s->>'SystemId' = '%1')))").arg(SqlEncode(systemId));
-	}
-	else{
-		return BaseClass::CreateObjectFilterQuery(filterParams, filterQuery);
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId))
+	{
+		return false;
 	}
 
-	return true;
-}
-
-
-QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
-{
 	const bool isSqlite = IsSQLite();
 
-	QStringList conditions;
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"));
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, QByteArrayLiteral("GroupFilter"), false);
 	if (groupFilterParamPtr.IsValid()){
 		QByteArrayList groupIds = groupFilterParamPtr->GetGroupIds();
 		if (groupIds.isEmpty()){
@@ -235,7 +227,7 @@ QString CUserDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IPar
 		conditions << CreateProductRolesContainAnyQuery(isSqlite, roleIds);
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -260,10 +252,10 @@ QByteArray CUserDatabaseDelegateComp::CreateJoinTablesQuery() const
 		return QByteArray();
 	}
 
+	// One row per user (primary key), so the join cannot repeat a user
 	return QByteArray(R"(
-			LEFT JOIN "UserConnections" AS conn
-				ON conn."DocumentId" = root."DocumentId"
-				AND conn."State" = 'Active'
+			LEFT JOIN "UserLastConnections" AS conn
+				ON conn."UserId" = root."DocumentId"::text
 	)");
 }
 
@@ -275,8 +267,105 @@ QByteArray CUserDatabaseDelegateComp::GetCustomColumnsQuery() const
 	}
 
 	return QByteArray(R"(
-			conn."Document"->>'LastConnection' as "LastConnection"
+			conn."LastConnection" as "LastConnection"
 	)");
+}
+
+
+// reimplemented (imtauth::IPasswordHashStore)
+
+bool CUserDatabaseDelegateComp::ReplacePasswordHash(const QByteArray& userObjectId, const QByteArray& oldHash, const QByteArray& newHash) const
+{
+	if (!m_databaseEngineCompPtr.IsValid() || userObjectId.isEmpty() || oldHash.isEmpty() || newHash.isEmpty() || oldHash == newHash){
+		return false;
+	}
+
+	const QString schemaPrefix = GetSchemaPrefix();
+
+	// One statement over the current state and all retained revisions of the user, without a new revision. Only whole
+	// JSON string values equal to the old hash are replaced: the stored hash and its remembered copies, which all verify
+	// the same password. Nothing else of the user is written, so a concurrent change is kept.
+	const QString newDocumentExpression = (IsSqliteDriver() || IsDuckDbDriver())
+				? QStringLiteral(R"(REPLACE("%1", :OldValue, :NewValue))").arg(s_documentColumn)
+				: QStringLiteral(R"(CAST(REPLACE(CAST("%1" AS TEXT), :OldValue, :NewValue) AS jsonb))").arg(s_documentColumn);
+
+	const QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = %4 WHERE "%5" = :ObjectId;)")
+				.arg(
+							/*1*/ schemaPrefix,
+							/*2*/ *m_tableNameAttrPtr,
+							/*3*/ s_documentColumn,
+							/*4*/ newDocumentExpression,
+							/*5*/ s_documentIdColumn);
+
+	QVariantMap bindValues;
+	bindValues.insert(QStringLiteral(":OldValue"), QString::fromUtf8('"' + oldHash + '"'));
+	bindValues.insert(QStringLiteral(":NewValue"), QString::fromUtf8('"' + newHash + '"'));
+	bindValues.insert(QStringLiteral(":ObjectId"), QString::fromUtf8(userObjectId));
+
+	QSqlError sqlError;
+	m_databaseEngineCompPtr->ExecSqlQuery(query.toUtf8(), bindValues, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, QStringLiteral("The password hash of the user '%1' could not be renewed").arg(QString::fromUtf8(userObjectId)), "CUserDatabaseDelegateComp");
+
+		return false;
+	}
+
+	return true;
+}
+
+
+// protected methods
+
+// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+
+bool CUserDatabaseDelegateComp::CreateTableIfNeeded()
+{
+	if (!BaseClass::CreateTableIfNeeded()){
+		return false;
+	}
+
+	if (!m_databaseEngineCompPtr.IsValid() || !TableExists(QString::fromUtf8(GetTableName()))){
+		return true;
+	}
+
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		return false;
+	}
+
+	QString errorMessage;
+	QStringList warnings;
+	const QString keyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn);
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), keyColumn, QStringLiteral("Id"), errorMessage, warnings)){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Cannot add the login keys (%1) to the table '%2': %3").arg(keyColumn, QString::fromUtf8(GetTableName()), errorMessage));
+
+		return false;
+	}
+
+	// Unique e-mails are checked by the application: the e-mails of several users given before stay writable
+	const QString mailKeyColumn = QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn);
+	if (!IdentifierKeyColumn::EnsureKeyColumn(*m_databaseEngineCompPtr, GetTableScheme(), GetTableName(), IsSqliteDriver(), mailKeyColumn, QStringLiteral("Mail"), errorMessage, warnings, QString(), false)){
+		m_databaseEngineCompPtr->CancelTransaction();
+		SendErrorMessage(0, QStringLiteral("Cannot add the e-mail keys (%1) to the table '%2': %3").arg(mailKeyColumn, QString::fromUtf8(GetTableName()), errorMessage));
+
+		return false;
+	}
+
+	for (const QString& warning : warnings){
+		SendWarningMessage(0, warning);
+	}
+
+	if (!m_databaseEngineCompPtr->FinishTransaction()){
+		return false;
+	}
+
+	EnsureLoginIndex();
+	EnsureNameIndex();
+
+	// The creator lookup of the organization filter reads the bindings table
+	EnsureTenantBindingTableExists();
+
+	return true;
 }
 
 
@@ -284,7 +373,7 @@ QByteArray CUserDatabaseDelegateComp::GetCustomColumnsQuery() const
 
 QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode) const
 {
-	// Users belong to no organization; in an organization its active members and its creator are visible
+	// Users belong to no organization; in an organization its active members, the creator of the organization and the users it created are visible
 	if (tenantId.isEmpty()){
 		return QString();
 	}
@@ -304,10 +393,23 @@ QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArr
 				? QStringLiteral(R"(SELECT 1 FROM %1 tenants WHERE tenants."CreatorId" = %2 AND tenants."Id" = '%3')")
 				: QStringLiteral(R"(SELECT 1 FROM %1 tenants WHERE tenants."CreatorId"::text = %2 AND tenants."Id"::text = '%3')");
 
+	// The unique key (TenantId, EntityType, EntityId) of the bindings serves this lookup
+	const QString createdLookup = QStringLiteral(R"(SELECT 1 FROM %1 created WHERE created."EntityType" = '%2' AND created."EntityId" = %3 AND created."TenantId" = '%4')");
+
 	const QString encodedTenantId = SqlEncode(QString::fromUtf8(tenantId));
-	const QString query = membershipLookup.arg(membershipsTableName, GetDocumentIdTextExpression(), encodedTenantId)
+	QString query = membershipLookup.arg(membershipsTableName, GetDocumentIdTextExpression(), encodedTenantId)
 				+ QStringLiteral(" UNION ALL ")
 				+ creatorLookup.arg(tenantsTableName, GetDocumentIdTextExpression(), encodedTenantId);
+
+	const QByteArray creatorEntityType = GetCreatorBindingEntityType();
+	if (!creatorEntityType.isEmpty()){
+		query += QStringLiteral(" UNION ALL ")
+					+ createdLookup.arg(
+								CreateTenantBindingTableName(),
+								SqlEncode(QString::fromUtf8(creatorEntityType)),
+								GetDocumentIdTextExpression(),
+								encodedTenantId);
+	}
 
 	return filterMode == imtauth::TFM_EXCLUDE
 				? QStringLiteral("NOT EXISTS (%1)").arg(query)
@@ -315,6 +417,130 @@ QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArr
 }
 
 
-} // namespace imtauthdb
+QByteArray CUserDatabaseDelegateComp::CreateTenantBindingInsertQuery(
+			const QByteArray& tenantId,
+			const QByteArray& entityId,
+			const imtbase::IOperationContext* operationContextPtr) const
+{
+	// Only an organization creates users; a user registering himself or created in a personal space has no creator
+	if (operationContextPtr == nullptr || operationContextPtr->GetTenantType() != imtbase::TT_ORGANIZATION){
+		return QByteArray();
+	}
 
+	return CreateTenantBindingInsertQueryOfType(GetCreatorBindingEntityType(), tenantId, entityId, operationContextPtr);
+}
+
+
+QByteArray CUserDatabaseDelegateComp::CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const
+{
+	return CreateTenantBindingDeleteQueryOfType(GetCreatorBindingEntityType(), entityIds);
+}
+
+
+QVariantMap CUserDatabaseDelegateComp::GetAdditionalInsertValues(const istd::IChangeable& object) const
+{
+	QVariantMap retVal = BaseClass::GetAdditionalInsertValues(object);
+
+	// Every revision carries the keys of its login (IEC 62443-4-2 CR 1.4) and e-mail
+	const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(&object);
+	if (userInfoPtr != nullptr){
+		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn), imtauth::UserIdentifiers::CreateIdentifierKey(userInfoPtr->GetId()));
+		retVal.insert(QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn), imtauth::UserIdentifiers::CreateMailKey(userInfoPtr->GetMail()));
+	}
+
+	return retVal;
+}
+
+
+QString CUserDatabaseDelegateComp::CreateJsonExtractSql(
+			const QString& jsonName,
+			const QString& key,
+			QMetaType::Type metaType,
+			const QString& tableAlias) const
+{
+	// The keys are columns of the table, not fields of the document
+	if (key == QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn) || key == QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn)){
+		return IdentifierKeyColumn::GetColumnSql(key, tableAlias);
+	}
+
+	return BaseClass::CreateJsonExtractSql(jsonName, key, metaType, tableAlias);
+}
+
+
+// private methods
+
+QByteArray CUserDatabaseDelegateComp::GetCreatorBindingEntityType() const
+{
+	return m_creatorBindingEntityTypeAttrPtr.IsValid() ? *m_creatorBindingEntityTypeAttrPtr : QByteArray();
+}
+
+
+QString CUserDatabaseDelegateComp::OnOwnTable(const QString& statement) const
+{
+	// A product server reads the users of the authorization server through a foreign table of PostgreSQL, which takes no index
+	if (IsSqliteDriver() || IsDuckDbDriver()){
+		return statement;
+	}
+
+	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
+	const QString tableLiteral = (schemaPrefix + imtdb::QuoteIdentifier(QString::fromUtf8(GetTableName()))).replace(QLatin1Char('\''), QStringLiteral("''"));
+
+	return QStringLiteral("DO $$BEGIN IF EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('%1') AND relkind IN ('r', 'p')) THEN %2; END IF; END$$")
+				.arg(tableLiteral, statement);
+}
+
+
+void CUserDatabaseDelegateComp::EnsureLoginIndex() const
+{
+	// A sign-in also asks for the exact login (UserIdentifiers::FindUsersByLogin): without the index every user is read
+	const QString loginExpression = CreateJsonExtractSql(QStringLiteral("Document"), QStringLiteral("Id"));
+	if (loginExpression.isEmpty()){
+		return;
+	}
+
+	// SQLite names an index with the schema and its table without it; PostgreSQL creates the index in the table's schema
+	const QString tableName = QString::fromUtf8(GetTableName());
+	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
+	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_DocumentLogin"));
+	const QString statement = IsSqliteDriver()
+				? QStringLiteral("CREATE INDEX IF NOT EXISTS %1%2 ON %3 ((%4))").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), loginExpression)
+				: OnOwnTable(QStringLiteral("CREATE INDEX IF NOT EXISTS %1 ON %2%3 ((%4))").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), loginExpression));
+
+	// Without it the sign-in is slower, not wrong: the table is still usable
+	QSqlError error;
+	m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		SendWarningMessage(0, QStringLiteral("Cannot index the logins of the table '%1': %2").arg(tableName, error.text()));
+	}
+}
+
+
+void CUserDatabaseDelegateComp::EnsureNameIndex() const
+{
+	// The lists of users of an organization or a contract read their portion along it (imtauthdb::UserNameKey)
+	if (IsDuckDbDriver()){
+		return;
+	}
+
+	const bool isPostgres = !IsSqliteDriver();
+	const QString tableName = QString::fromUtf8(GetTableName());
+	const QString schemaPrefix = GetTableScheme().isEmpty() ? QString() : imtdb::QuoteIdentifier(QString::fromUtf8(GetTableScheme())) + ".";
+	const QString indexName = imtdb::QuoteIdentifier(tableName + QStringLiteral("_ActiveNameKey"));
+	const QString columns = QStringLiteral("(%1), (%2)").arg(
+				imtauthdb::UserNameKey(QString(), isPostgres),
+				imtdb::UuidAsText(QStringLiteral(R"("DocumentId")"), isPostgres));
+	const QString statement = isPostgres
+				? OnOwnTable(QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1 ON %2%3 (%4) WHERE "State" <> 'InActive')").arg(indexName, schemaPrefix, imtdb::QuoteIdentifier(tableName), columns))
+				: QStringLiteral(R"(CREATE INDEX IF NOT EXISTS %1%2 ON %3 (%4) WHERE "State" <> 'InActive')").arg(schemaPrefix, indexName, imtdb::QuoteIdentifier(tableName), columns);
+
+	// Without it the lists are slower, not wrong
+	QSqlError error;
+	m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &error);
+	if (error.type() != QSqlError::NoError){
+		SendWarningMessage(0, QStringLiteral("Cannot index the names of the table '%1': %2").arg(tableName, error.text()));
+	}
+}
+
+
+} // namespace imtauthdb
 

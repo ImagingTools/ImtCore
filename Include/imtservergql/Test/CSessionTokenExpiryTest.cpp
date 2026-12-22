@@ -13,6 +13,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
+#include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QUuid>
 #include <imod/TModelWrap.h>
 #include <icomp/TSimComponentWrap.h>
@@ -20,10 +21,13 @@
 #include <iprm/CTextParam.h>
 #include <iprm/ITextParam.h>
 #include <itest/CStandardTestExecutor.h>
+#include <imeas/CNumericParamsComp.h>
 #include <imtauth/CJwtSessionControllerComp.h>
 #include <imtauth/CSessionInfo.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/IJwtSessionController.h>
+#include <imtauth/ISecurityAuditLog.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/imtauth.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtbase/IObjectCollectionReadStatus.h>
@@ -77,17 +81,6 @@ public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CSecretComp)
 		I_REGISTER_INTERFACE(iprm::INameParam);
-	I_END_COMPONENT
-};
-
-
-// A setting of the server, as the settings file holds it
-class CSettingComp: public icomp::CComponentBase, public iprm::CTextParam
-{
-public:
-	typedef icomp::CComponentBase BaseClass;
-	I_BEGIN_COMPONENT(CSettingComp)
-		I_REGISTER_INTERFACE(iprm::ITextParam);
 	I_END_COMPONENT
 };
 
@@ -400,6 +393,33 @@ private:
 };
 
 
+// Keeps the security events reported by the session controller
+class CRecordingAuditLogComp: public icomp::CComponentBase, virtual public imtauth::ISecurityAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CRecordingAuditLogComp)
+		I_REGISTER_INTERFACE(imtauth::ISecurityAuditLog);
+	I_END_COMPONENT
+
+	void ReportSecurityEvent(const Event& event) const override
+	{
+		QMutexLocker locker(&m_mutex);
+		m_events.append(event);
+	}
+
+	QList<Event> Events() const
+	{
+		QMutexLocker locker(&m_mutex);
+		return m_events;
+	}
+
+private:
+	mutable QList<Event> m_events;
+	mutable QMutex m_mutex;
+};
+
+
 struct CExpiryFixture
 {
 	TComponentFactory<CContextComp> contextFactory;
@@ -412,6 +432,7 @@ struct CExpiryFixture
 	icomp::TSimSharedComponentPtr<imtauth::CJwtSessionControllerComp> expiredIssuer;
 	icomp::TSimSharedComponentPtr<CUserCollectionComp> users;
 	icomp::TSimSharedComponentPtr<CObservedAuthenticationManager> authentication;
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
 	icomp::TSimSharedComponentPtr<CSubscriptionControllerComp> controller;
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
 	icomp::TSimSharedComponentPtr<CTestServlet> servlet;
@@ -430,6 +451,8 @@ struct CExpiryFixture
 			(*controllerPtr)->SetFactory("SessionFactory", &sessionFactory);
 			(*controllerPtr)->SetIntAttr("RefreshTokenLifetime", sessionLifetime);
 		}
+		audit->InitComponent();
+		sessions->SetRef("SecurityAuditLog", audit);
 		sessions->SetIntAttr("JwtLifetime", jwtLifetime);
 		sessions->SetIntAttr("RefreshTokenReuseLeeway", reuseLeeway);
 		sessions->InitComponent();
@@ -573,45 +596,54 @@ struct CExpiryFixture
 
 void CSessionTokenExpiryTest::LifetimesComeFromSettings_data()
 {
-	QTest::addColumn<QString>("jwtSetting");
-	QTest::addColumn<QString>("sessionSetting");
+	QTest::addColumn<double>("jwtSetting");
+	QTest::addColumn<double>("sessionSetting");
+	QTest::addColumn<bool>("hasValues");
+	QTest::addColumn<bool>("hasParams");
 	QTest::addColumn<int>("jwtLifetime");
 	QTest::addColumn<int>("sessionLifetime");
-	QTest::newRow("settings") << "20" << "75" << 20 << 75;
-	QTest::newRow("padded") << " 30 " << "90" << 30 << 90;
-	QTest::newRow("empty: the attributes") << "" << "" << 600 << 1200;
-	QTest::newRow("not a number: the attributes") << "soon" << "-5" << 600 << 1200;
-	QTest::newRow("zero: the attributes") << "0" << "0" << 600 << 1200;
+	QTest::newRow("settings") << 20.0 << 75.0 << true << true << 20 << 75;
+	QTest::newRow("rounded") << 30.4 << 89.6 << true << true << 30 << 90;
+	QTest::newRow("missing parameters: the attributes") << 0.0 << 0.0 << false << false << 600 << 1200;
+	QTest::newRow("empty values: the attributes") << 0.0 << 0.0 << false << true << 600 << 1200;
+	QTest::newRow("negative: the attributes") << -1.0 << -5.0 << true << true << 600 << 1200;
+	QTest::newRow("zero: the attributes") << 0.0 << 0.0 << true << true << 600 << 1200;
 }
 
 
 void CSessionTokenExpiryTest::LifetimesComeFromSettings()
 {
-	QFETCH(QString, jwtSetting);
-	QFETCH(QString, sessionSetting);
+	QFETCH(double, jwtSetting);
+	QFETCH(double, sessionSetting);
+	QFETCH(bool, hasValues);
+	QFETCH(bool, hasParams);
 	QFETCH(int, jwtLifetime);
 	QFETCH(int, sessionLifetime);
 
 	TComponentFactory<CSessionComp> sessionFactory;
 	icomp::TSimSharedComponentPtr<CSessionStoreComp> store;
 	icomp::TSimSharedComponentPtr<CSecretComp> secret;
-	icomp::TSimSharedComponentPtr<CSettingComp> jwtParam;
-	icomp::TSimSharedComponentPtr<CSettingComp> sessionParam;
+	icomp::TSimSharedComponentPtr<imeas::CNumericParamsComp> jwtParam;
+	icomp::TSimSharedComponentPtr<imeas::CNumericParamsComp> sessionParam;
 	icomp::TSimSharedComponentPtr<imtauth::CJwtSessionControllerComp> sessions;
 	store->InitComponent();
 	secret->InitComponent();
 	secret->SetName(QStringLiteral("test-secret"));
 	jwtParam->InitComponent();
-	jwtParam->SetText(jwtSetting);
 	sessionParam->InitComponent();
-	sessionParam->SetText(sessionSetting);
+	if (hasValues){
+		QVERIFY(jwtParam->SetValues(imath::CVarVector(1, jwtSetting)));
+		QVERIFY(sessionParam->SetValues(imath::CVarVector(1, sessionSetting)));
+	}
 	sessions->SetRef("SessionCollection", store);
 	sessions->SetRef("SecretKeyParam", secret);
 	sessions->SetFactory("SessionFactory", &sessionFactory);
 	sessions->SetIntAttr("JwtLifetime", 600);
 	sessions->SetIntAttr("RefreshTokenLifetime", 1200);
-	sessions->SetRef("JwtLifetimeParam", jwtParam);
-	sessions->SetRef("RefreshTokenLifetimeParam", sessionParam);
+	if (hasParams){
+		sessions->SetRef("JwtLifetimeParam", jwtParam);
+		sessions->SetRef("RefreshTokenLifetimeParam", sessionParam);
+	}
 	sessions->InitComponent();
 	const imtauth::IJwtSessionController& controller = *sessions;
 
@@ -630,8 +662,12 @@ void CSessionTokenExpiryTest::LifetimesComeFromSettings()
 	};
 	CheckSession();
 
+	if (!hasParams){
+		return;
+	}
+
 	// A refresh takes them too, read anew: a changed setting holds for the next token
-	jwtParam->SetText(QStringLiteral("45"));
+	QVERIFY(jwtParam->SetValues(imath::CVarVector(1, 45)));
 	UserSession refreshed;
 	refreshed.productId = s_productId;
 	QVERIFY(controller.RefreshToken(session.refreshToken, refreshed));
@@ -657,6 +693,23 @@ void CSessionTokenExpiryTest::ExpiredTokenIsRefusedAsUnauthorized()
 	QVERIFY(!fixture.Start("subscription", session.accessToken));
 	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
 	QCOMPARE(fixture.controller->registrations.load(), 0);
+}
+
+
+void CSessionTokenExpiryTest::IssuedAccessTokenUsesHs256()
+{
+	CExpiryFixture fixture;
+	UserSession session;
+	QVERIFY(fixture.Login(session));
+
+	const QByteArrayList parts = session.accessToken.split('.');
+	QCOMPARE(parts.size(), 3);
+	const QJsonObject header = QJsonDocument::fromJson(QByteArray::fromBase64(parts[0], QByteArray::Base64UrlEncoding)).object();
+	QCOMPARE(header.value(QStringLiteral("alg")).toString(), QStringLiteral("HS256"));
+	const QByteArray expectedSignature = QMessageAuthenticationCode::hash(parts[0] + '.' + parts[1],
+				fixture.secret->GetName().toUtf8(), QCryptographicHash::Sha256);
+	QCOMPARE(parts[2], expectedSignature.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+	QCOMPARE(fixture.Request(session.accessToken), Creator::CCS_OK);
 }
 
 
@@ -700,13 +753,14 @@ void CSessionTokenExpiryTest::RotatedRefreshTokenIsRefused()
 	UserSession refreshed;
 	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
 
-	// The answer was lost, or another client refreshed at the same time: the replaced token gives the current session again
+	// A consumed token does not issue credentials, even when its successor is still current.
 	UserSession replayed;
-	QVERIFY(fixture.Refresh(session.refreshToken, replayed));
-	QCOMPARE(replayed.refreshToken, refreshed.refreshToken);
-	QCOMPARE(fixture.Request(replayed.accessToken), Creator::CCS_OK);
+	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
+	QVERIFY(replayed.refreshToken.isEmpty());
+	QVERIFY(replayed.accessToken.isEmpty());
+	QCOMPARE(fixture.Request(refreshed.accessToken), Creator::CCS_OK);
 
-	// Nothing was rotated by it: the successor works once its holder uses it, then the replaced token no more
+	// Refusing a duplicate does not rotate or revoke the successor.
 	UserSession next;
 	QVERIFY(fixture.Refresh(refreshed.refreshToken, next));
 	QVERIFY(next.refreshToken != refreshed.refreshToken);
@@ -734,9 +788,21 @@ void CSessionTokenExpiryTest::ReusedRefreshTokenClosesTheSession()
 	fixture.store->failRemoval = true;
 	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
 	QCOMPARE(fixture.store->Count(), 1);
+	QVERIFY2(fixture.audit->Events().isEmpty(), "A session that was not removed did not end");
 	fixture.store->failRemoval = false;
 	QVERIFY(!fixture.Refresh(session.refreshToken, replayed));
 	QCOMPARE(fixture.store->Count(), 0);
+
+	// Recorded as a critical end of the session, without an actor and without the token
+	const QList<imtauth::ISecurityAuditLog::Event> events = fixture.audit->Events();
+	QCOMPARE(events.size(), 1);
+	QCOMPARE(events[0].eventId, imtauth::SecurityAuditEvents::s_sessionEnded);
+	QCOMPARE(events[0].details, imtauth::SessionEndReasons::s_refreshTokenReuse);
+	QCOMPARE(events[0].subjectId, s_userId);
+	QCOMPARE(events[0].productId, s_productId);
+	QVERIFY(events[0].actorId.isEmpty());
+	QCOMPARE(imtauth::GetSecurityEventSeverity(events[0]), imtauth::ISecurityAuditLog::S_CRITICAL);
+	QVERIFY(!events[0].details.contains(QString::fromUtf8(session.refreshToken)));
 	QCOMPARE(fixture.Request(current.accessToken), Creator::CCS_UNAUTHORIZED);
 	UserSession next;
 	QVERIFY2(!fixture.Refresh(current.refreshToken, next), "The current refresh token goes with the session");
@@ -831,8 +897,9 @@ void CSessionTokenExpiryTest::ConcurrentRefreshRotatesOnce()
 		thread.join();
 	}
 
-	// Rotated once: every request gets the same new refresh token, none is refused
-	QCOMPARE(successes.load(), threadCount);
+	// Only the winning request can receive credentials from a single-use token.
+	QCOMPARE(successes.load(), 1);
+	QCOMPARE(accessTokens.size(), 1);
 	QCOMPARE(refreshTokens.size(), 1);
 	QVERIFY(!refreshTokens.contains(session.refreshToken));
 	QCOMPARE(fixture.store->Count(), 1);
@@ -928,7 +995,7 @@ void CSessionTokenExpiryTest::RemoteSourceAsksForANewToken()
 
 	// Not a refusal of the access, which the client would not recover from: it refreshes and subscribes again
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 5000);
-	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
 
 	UserSession refreshed;
 	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
@@ -989,7 +1056,7 @@ void CSessionTokenExpiryTest::SessionEndEndsTheSubscription()
 	QVERIFY(fixture.Start("subscription", session.accessToken));
 
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 6000);
-	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
 
 	// The session is over: no refresh brings it back
 	UserSession refreshed;
@@ -1021,7 +1088,38 @@ void CSessionTokenExpiryTest::RefreshMovesTheSessionEnd()
 	// And ends it at the new end, when no refresh came
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 4000);
 	QVERIFY2(timer.elapsed() >= 4400, qPrintable(QString::number(timer.elapsed())));
-	QCOMPARE(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode});
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionUnauthorizedCode}, 1000);
+}
+
+
+// A session that was not refreshed within its lifetime ends at the next refresh, and that end is recorded
+void CSessionTokenExpiryTest::ExpiredSessionIsReportedAsEnded()
+{
+	CExpiryFixture fixture(1, 1, 300);
+	UserSession session;
+	QVERIFY(fixture.Login(session));
+
+	// A refresh within the lifetime ends nothing
+	UserSession refreshed;
+	QVERIFY(fixture.Refresh(session.refreshToken, refreshed));
+	QVERIFY(fixture.audit->Events().isEmpty());
+
+	QTest::qWait(1200);
+	UserSession late;
+	QVERIFY(!fixture.Refresh(refreshed.refreshToken, late));
+	QCOMPARE(fixture.store->Count(), 0);
+
+	const QList<imtauth::ISecurityAuditLog::Event> events = fixture.audit->Events();
+	QCOMPARE(events.size(), 1);
+	QCOMPARE(events[0].eventId, imtauth::SecurityAuditEvents::s_sessionEnded);
+	QCOMPARE(events[0].outcome, imtauth::ISecurityAuditLog::O_SUCCESS);
+	QCOMPARE(events[0].details, imtauth::SessionEndReasons::s_expired);
+	QCOMPARE(events[0].subjectId, s_userId);
+	QCOMPARE(imtauth::GetSecurityEventSeverity(events[0]), imtauth::ISecurityAuditLog::S_INFO);
+
+	// An unknown token afterwards ends nothing more
+	QVERIFY(!fixture.Refresh(refreshed.refreshToken, late));
+	QCOMPARE(fixture.audit->Events().size(), 1);
 }
 
 

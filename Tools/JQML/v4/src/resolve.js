@@ -110,6 +110,13 @@ function lookup(name, order, holder) {
 // The source of the factory body for `kind: 'expr'` code in a scope of `depth` levels with `contexts` (a string of 0 and 1 per level),
 // or null when the expression is left to `with`. The factory takes the same arguments as the `with` one (Engine.compile).
 export function resolveExpression(code, params, depth, contexts) {
+	const out = resolveExpressionText(code, depth, contexts);
+	if (out === null) return null;
+	return `return function (${params}) {\nvar __h;\nreturn (${out}\n);\n};`;
+}
+
+// The expression itself with its names looked up over the objects of the scope (it uses `__h`), or null when it is left to `with`.
+export function resolveExpressionText(code, depth, contexts) {
 	const analysis = analyze(code);
 	if (analysis === null) return null;
 	const order = lookupOrder(depth, contexts);
@@ -123,5 +130,5 @@ export function resolveExpression(code, params, depth, contexts) {
 		at = site.e;
 	}
 	out += analysis.source.slice(at);
-	return `return function (${params}) {\nvar __h;\nreturn (${out}\n);\n};`;
+	return out;
 }

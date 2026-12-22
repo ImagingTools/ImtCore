@@ -3,30 +3,32 @@
 
 
 // ImtCore includes
-#include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
+#include <imtauth/ISession.h>
+#include <imtdb/CSqlDatabaseObjectDelegateCompBase.h>
 
 
 namespace imtauthdb
 {
 
 
-class CUsersSessionsDatabaseDelegateComp: public imtdb::CSqlDatabaseDocumentDelegateComp
+/**
+	Stores the sessions of the users in the table "UserSessions", one column for each field of the session. The table
+	is selected by its columns: a field filter names a column, the time filter selects by "CreationDate", and the
+	parameter "RefreshToken" selects the session of a refresh token.
+*/
+class CUsersSessionsDatabaseDelegateComp: public imtdb::CSqlDatabaseObjectDelegateCompBase
 {
 public:
-	typedef imtdb::CSqlDatabaseDocumentDelegateComp BaseClass;
+	using BaseClass = imtdb::CSqlDatabaseObjectDelegateCompBase;
 
 	I_BEGIN_COMPONENT(CUsersSessionsDatabaseDelegateComp)
+		I_ASSIGN(m_sessionFactCompPtr, "SessionFactory", "Factory of the sessions read from the table", true, "SessionInfo");
 	I_END_COMPONENT
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
 
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
-	virtual QByteArray GetSelectionQuery(
-				const QByteArray& objectId = QByteArray(),
-				int offset = 0,
-				int count = -1,
-				const iprm::IParamsSet* paramsPtr = nullptr) const override;
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
 				const QSqlRecord& record,
 				const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
@@ -44,14 +46,16 @@ public:
 				const imtbase::IOperationContext* operationContextPtr,
 				bool useExternDelegate = true) const override;
 	virtual QByteArray GetObjectTypeId(const QByteArray& objectId) const override;
-	virtual QByteArray CreateDeleteObjectsQuery(
-				const imtbase::IObjectCollection& collection,
-				const imtbase::ICollectionInfo::Ids& objectIds,
-				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual bool CreateFilterQuery(const iprm::IParamsSet& filterParams, QString& filterQuery) const override;
+
+protected:
+	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
+	virtual QString GetCreationTimeColumn() const override;
+
+private:
+	I_FACT(imtauth::ISession, m_sessionFactCompPtr);
 };
 
 
 } // namespace imtauthdb
-
 

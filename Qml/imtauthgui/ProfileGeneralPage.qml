@@ -58,6 +58,28 @@ ViewBase {
 		function onProfileOperationFailed(message) {
 			banner.show(message || qsTr("Unable to save the profile."), true)
 		}
+		function onEmailConfirmationRequired() {
+			banner.show(qsTr("The e-mail changes when you enter the code sent to it"), false)
+			ModalDialogManager.openDialog(emailCodeDialogComp, {})
+		}
+		function onEmailChangeConfirmed() {
+			banner.show(qsTr("The new e-mail is confirmed"), false)
+		}
+	}
+
+	Component {
+		id: emailCodeDialogComp
+		InputDialog {
+			id: emailCodeDialog
+			title: qsTr("Confirm your new e-mail")
+			message: qsTr("Enter the code sent to the new e-mail")
+			placeHolderText: qsTr("Enter the code")
+			onFinished: {
+				if (buttonId == Enums.ok && generalPage.apiClient && generalPage.profileData) {
+					generalPage.apiClient.confirmEmailChange(generalPage.profileData.m_id, emailCodeDialog.inputValue)
+				}
+			}
+		}
 	}
 
 	// Populates the input fields from the last-loaded/last-saved document.
@@ -232,6 +254,37 @@ ViewBase {
 				}
 			}
 
+			Column {
+				id: signInSection
+
+				width: bodyColumn.width
+				spacing: Style.marginS
+				visible: AuthorizationController.tenantsEnabled && signInSection.hasChoice
+				property bool hasChoice: AuthorizationController.rememberedLoginOrganization() !== ""
+
+				GroupHeaderView {
+					width: signInSection.width
+					title: qsTr("Space on sign-in")
+				}
+
+				Button {
+					id: resetChoice
+					objectName: "ResetLoginSpace"
+					text: qsTr("Ask me on next sign-in")
+					decorator: Component {
+						ButtonDecorator {
+							widthDefault: Style.sizeHintXS
+						}
+					}
+
+					onClicked: {
+						AuthorizationController.forgetLoginOrganization()
+						signInSection.hasChoice = false
+						banner.show(qsTr("You can choose a space next time you sign in."), false)
+					}
+				}
+			}
+
 			// --- Security: password change, inline (no modal) ---
 			Column {
 				id: passwordSection
@@ -270,19 +323,8 @@ ViewBase {
 					return passwordSection.policy.validate(login, newPasswordInput.text)
 				}
 
-				function policyHint() {
-					if (!passwordSection.policy)
-						return ""
-
-					let violations = passwordSection.policyViolations()
-					if (violations.length > 0)
-						return passwordSection.policy.describeFailure(violations, "")
-
-					return passwordSection.policy.requirementsText(true)
-				}
-
 				function canSubmit() {
-					return !passwordSection.submitting && newPasswordInput.text !== "" && passwordSection.passwordsMatch()
+					return !passwordSection.submitting && (!passwordSection.policy || passwordSection.policy.loaded) && newPasswordInput.text !== "" && passwordSection.passwordsMatch()
 						&& (!needsCurrentPassword || currentPasswordInput.text !== "")
 						&& passwordSection.policyViolations().length === 0
 				}
@@ -512,7 +554,7 @@ ViewBase {
 							width: parent.width - 2 * Style.marginL
 							spacing: Style.marginXS
 							// Not from the children's visible: a hidden parent reports its children hidden too.
-							visible: passwordSection.editing && ((passwordSection.passwordsFilled() && !passwordSection.passwordsMatch()) || passwordSection.policyHint() !== "")
+							visible: passwordSection.editing && ((passwordSection.passwordsFilled() && !passwordSection.passwordsMatch()) || policyChecklist.hasRequirements)
 
 							Text {
 								id: mismatchText
@@ -522,14 +564,12 @@ ViewBase {
 								color: Style.errorTextColor
 							}
 
-							Text {
-								id: policyText
+							PasswordRequirementsView {
+								id: policyChecklist
 								width: parent.width
-								wrapMode: Text.WordWrap
-								text: passwordSection.policyHint()
-								visible: text !== ""
-								font.pixelSize: Style.fontSizeS
-								color: passwordSection.policyViolations().length > 0 ? Style.errorTextColor : Style.inactiveTextColor
+								policy: passwordSection.policy
+								login: generalPage.profileData ? generalPage.profileData.m_username : ""
+								password: newPasswordInput.text
 							}
 
 							Item {
@@ -542,40 +582,39 @@ ViewBase {
 
 				Item {
 					width: parent.width
-					height: passwordButtons.height
+					height: Math.max(changePasswordButton.height, cancelPasswordButton.height)
 					visible: passwordSection.editing
 
-					Row {
-						id: passwordButtons
-						anchors.right: parent.right
-						spacing: Style.marginM
-
-						Button {
-							text: passwordSection.submitting ? qsTr("Changing password…") : qsTr("Update password")
-							variant: "primary"
-							enabled: passwordSection.canSubmit()
-							decorator: Component {
-								ButtonDecorator {
-									widthDefault: Style.buttonWidthXXL
-								}
-							}
-							onClicked: {
-								passwordSection.submit()
+					Button {
+						id: changePasswordButton
+						anchors.right: cancelPasswordButton.left
+						anchors.rightMargin: Style.marginM
+						text: passwordSection.submitting ? qsTr("Changing password…") : qsTr("Change Password")
+						variant: "primary"
+						enabled: passwordSection.canSubmit()
+						decorator: Component {
+							ButtonDecorator {
+								widthDefault: Style.buttonWidthXXL
 							}
 						}
+						onClicked: {
+							passwordSection.submit()
+						}
+					}
 
-						Button {
-							text: qsTr("Cancel")
-							enabled: !passwordSection.submitting
-							decorator: Component {
-								ButtonDecorator {
-									widthDefault: Style.buttonWidthXXL
-								}
+					Button {
+						id: cancelPasswordButton
+						anchors.right: parent.right
+						text: qsTr("Cancel")
+						enabled: !passwordSection.submitting
+						decorator: Component {
+							ButtonDecorator {
+								widthDefault: Style.buttonWidthXXL
 							}
-							onClicked: {
-								passwordSection.reset()
-								passwordSection.editing = false
-							}
+						}
+						onClicked: {
+							passwordSection.reset()
+							passwordSection.editing = false
 						}
 					}
 				}

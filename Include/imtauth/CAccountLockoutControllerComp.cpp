@@ -6,6 +6,9 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QMutexLocker>
 
+// ImtCore includes
+#include <imtauth/SecurityAudit.h>
+
 
 namespace imtauth
 {
@@ -114,6 +117,15 @@ bool CAccountLockoutControllerComp::RegisterFailedAttempt(const QByteArray& logi
 						.arg(QString(login))
 						.arg(maxFailedAttempts),
 					"CAccountLockoutControllerComp");
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_accountLocked,
+				ISecurityAuditLog::O_SUCCESS,
+				QByteArray(),
+				login,
+				(lockoutDurationSecs > 0)
+							? QStringLiteral("%1 invalid attempts; locked for %2 s").arg(maxFailedAttempts).arg(lockoutDurationSecs)
+							: QStringLiteral("%1 invalid attempts; locked until an administrator unlocks it").arg(maxFailedAttempts));
 
 	return true;
 }
@@ -146,6 +158,13 @@ bool CAccountLockoutControllerComp::UnlockAccount(const QByteArray& login)
 		SendInfoMessage(0,
 						QStringLiteral("Account '%1' has been unlocked by an administrator").arg(QString(login)),
 						"CAccountLockoutControllerComp");
+		ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					SecurityAuditEvents::s_accountUnlocked,
+					ISecurityAuditLog::O_SUCCESS,
+					QByteArray(),
+					login,
+					QStringLiteral("Unlocked by an administrator"));
 	}
 
 	return true;

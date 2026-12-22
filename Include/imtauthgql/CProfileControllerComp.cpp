@@ -4,7 +4,11 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Profile.h>
 
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 
 // ACF includes
@@ -12,8 +16,12 @@
 #include <iprm/CIdParam.h>
 
 // ImtCore includes
+#include <imtgql/imtgql.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/CUserVerification.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtbase/COperationContext.h>
+#include <imtbase/UpdateRevisionBase.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtlic/IFeatureInfo.h>
 #include <GeneratedFiles/imtlicsdl/SDL/1.0/CPP/Features.h>
@@ -24,6 +32,18 @@ namespace imtauthgql
 
 
 // protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CProfileControllerComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	m_pendingMailsPtr = m_pendingConfirmationStoreCompPtr.IsValid()
+				? m_pendingConfirmationStoreCompPtr.GetPtr()
+				: &m_localPendingMails;
+}
+
 
 // reimplemented (sdl::V1_0::imtauth::CProfileGqlHandlerCompBase)
 
@@ -40,11 +60,12 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	}
 
 	sdl::V1_0::imtauth::GetProfileRequestArguments arguments = getProfileRequest.GetRequestedArguments();
-
-	QByteArray objectId;
-	if (arguments.input->id){
-		objectId = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return profileData;
 	}
+
+	const QByteArray objectId = *arguments.input->id;
 
 	QByteArray productId;
 	if (arguments.input->productId){
@@ -84,13 +105,13 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	if (gqlContextPtr != nullptr){
 		currentTenantId = gqlContextPtr->GetTenantId();
 	}
-	QByteArray currentProductId = productId;
+	const QByteArray currentProductId = productId.isEmpty() && !currentTenantId.isEmpty() ? gqlContextPtr->GetProductId() : productId;
 
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
-	imtauth::ITenantMembershipManager* memPtr = m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IRoleInfoProvider* roleProvPtr = m_roleInfoProviderCompPtr.IsValid() ? m_roleInfoProviderCompPtr.GetPtr() : nullptr;
 
+	bool isComplete = true;
 	istd::IChangeableUniquePtr adaptedPtr;
 	const imtauth::IUserInfo* effectiveUserPtr = &GetTenantAdaptedUser(
 				objectId,
@@ -99,9 +120,8 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 				currentProductId,
 				bindingPtr,
 				delPtr,
-				memPtr,
-				roleProvPtr,
-				adaptedPtr);
+				adaptedPtr,
+				&isComplete);
 
 	imtauth::IUserInfo::SystemInfoList systemInfoList = userInfoPtr->GetSystemInfos();
 	for (const imtauth::IUserInfo::SystemInfo& systemInfo : std::as_const(systemInfoList)){
@@ -149,11 +169,38 @@ sdl::V1_0::imtauth::CProfileData CProfileControllerComp::OnGetProfile(
 	collector.FillUser(profileData);
 
 	// The collector walks parent roles without the tenant bindings, so only what is held in the tenant stays.
-	const QByteArrayList permissions = GetTenantUserPermissions(*effectiveUserPtr, currentTenantId, currentProductId, bindingPtr, roleProvPtr);
+	QByteArrayList permissions = GetTenantUserPermissions(*effectiveUserPtr, currentTenantId, currentProductId, bindingPtr, roleProvPtr, &isComplete);
+	if (!isComplete){
+		errorMessage = QStringLiteral("Unable to read organization permissions.");
+
+		return sdl::V1_0::imtauth::CProfileData();
+	}
+	if (!currentTenantId.isEmpty() && currentProductId == gqlContextPtr->GetProductId()){
+		permissions = imtgql::CollectTenantScopedPermissions(*gqlContextPtr, permissions);
+		if (objectId == requestUserId && gqlContextPtr->IsTenantOwner()){
+			permissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr);
+		}
+		if (gqlContextPtr->HasPermissionBoundary()){
+			const QByteArrayList boundary = gqlContextPtr->GetPermissionBoundary();
+			permissions.removeIf([&boundary](const QByteArray& id){ return !boundary.contains(id); });
+		}
+	}
 	imtsdl::TElementList<sdl::V1_0::imtauth::CAssignment> permissionList;
+	QByteArrayList listedIds;
 	for (const istd::TNullableValue<sdl::V1_0::imtauth::CAssignment>& assignment : *profileData.permissions){
 		if (assignment.HasValue() && assignment->id && permissions.contains(*assignment->id)){
 			permissionList << *assignment;
+			listedIds << *assignment->id;
+		}
+	}
+
+	// The permissions the contracts of its organizations delegate come through no role or group of the user
+	for (const QByteArray& permissionId : permissions){
+		if (!listedIds.contains(permissionId)){
+			sdl::V1_0::imtauth::CAssignment assignment;
+			assignment.id = permissionId;
+			assignment.direct = false;
+			permissionList << assignment;
 		}
 	}
 
@@ -180,11 +227,12 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 {
 	sdl::V1_0::imtauth::CGetUserOrganizationsPayload response;
 	sdl::V1_0::imtauth::GetUserOrganizationsRequestArguments arguments = getUserOrganizationsRequest.GetRequestedArguments();
-
-	QByteArray userId;
-	if (arguments.input->id){
-		userId = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return response;
 	}
+
+	const QByteArray userId = *arguments.input->id;
 
 	// The organizations of a user are his own business
 	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
@@ -196,16 +244,78 @@ sdl::V1_0::imtauth::CGetUserOrganizationsPayload CProfileControllerComp::OnGetUs
 		return response;
 	}
 
-	if (!userId.isEmpty()){
-		response.organizations = CreateOrganizationList(userId);
-	}
+	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> organizations = CreateOrganizationList(userId, imtgql::GetRequestProductId(gqlRequest));
+
+	// The menu takes a page and asks the server for the rest by name: the client never gets them all
+	const auto& input = *arguments.input;
+	response.totalCount = SelectOrganizations(
+				organizations,
+				input.text ? *input.text : QString(),
+				input.currentTenantId ? *input.currentTenantId : QByteArray(),
+				input.offset ? *input.offset : 0,
+				input.count ? *input.count : 0);
+	response.organizations = std::move(organizations);
 
 	return response;
 }
 
 
+int CProfileControllerComp::SelectOrganizations(
+			imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo>& organizations,
+			const QString& text,
+			const QByteArray& currentTenantId,
+			int offset,
+			int count)
+{
+	const QString searchText = text.trimmed();
+
+	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> matching;
+	for (const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& organization : organizations){
+		if (!organization.HasValue()){
+			continue;
+		}
+
+		const QString name = organization->name ? *organization->name : QString();
+		if (!searchText.isEmpty() && !name.contains(searchText, Qt::CaseInsensitive)){
+			continue;
+		}
+
+		matching << organization;
+	}
+
+	auto IsCurrent = [&currentTenantId](const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& organization){
+		return !currentTenantId.isEmpty() && organization->id && *organization->id == currentTenantId;
+	};
+
+	std::stable_sort(matching.begin(), matching.end(),
+		[&IsCurrent](const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& first, const istd::TNullableValue<sdl::V1_0::imtauth::CProfileTenantInfo>& second){
+			const bool isFirstCurrent = IsCurrent(first);
+			const bool isSecondCurrent = IsCurrent(second);
+			if (isFirstCurrent != isSecondCurrent){
+				return isFirstCurrent;
+			}
+
+			const QString firstName = first->name ? *first->name : QString();
+			const QString secondName = second->name ? *second->name : QString();
+
+			return firstName.compare(secondName, Qt::CaseInsensitive) < 0;
+		});
+
+	const int totalCount = int(matching.size());
+	const int first = qBound(0, offset, totalCount);
+	const int last = (count > 0) ? qMin(totalCount, first + count) : totalCount;
+
+	organizations.clear();
+	for (int index = first; index < last; ++index){
+		organizations << matching[index];
+	}
+
+	return totalCount;
+}
+
+
 imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CProfileControllerComp::CreateOrganizationList(
-			const QByteArray& userId) const
+			const QByteArray& userId, const QByteArray& productId) const
 {
 	imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> organizationList;
 
@@ -278,67 +388,29 @@ imtsdl::TElementList<sdl::V1_0::imtauth::CProfileTenantInfo> CProfileControllerC
 		organizationList << organizationInfo;
 	}
 
-	// Append delegated organizations via cross-org grants
-	if (m_crossOrgGrantCompPtr.IsValid() && m_membershipManagerCompPtr.IsValid()){
-		// The user's home tenants are checked for grants targeting them
-		for (const QByteArray& homeTenantId : homeTenantIds){
-			const imtauth::CrossOrgGrants grants = m_crossOrgGrantCompPtr->GetGrantsByTargetTenant(homeTenantId);
-			for (const imtauth::CrossOrgGrantInfo& grant : grants){
-				if (!grant.isActive){
-					continue;
-				}
-				QByteArray sourceTenantId = grant.sourceTenantId;
-				if (directTenantIds.contains(sourceTenantId)){
-					continue;
-				}
-
-				// Verify at least one role is effective
-				bool isEffective = false;
-				for (const QByteArray& roleId : grant.roleIds){
-					if (m_crossOrgGrantCompPtr->HasAccess(sourceTenantId, homeTenantId, roleId)){
-						isEffective = true;
-						break;
-					}
-				}
-				if (!isEffective && !grant.roleIds.isEmpty()){
-					continue;
-				}
-
-				// Check if already added from another home tenant
-				bool alreadyAdded = false;
-				for (int i = 0; i < organizationList.size(); ++i){
-					if (organizationList[i]->id.HasValue() && organizationList[i]->id == sourceTenantId){
-						alreadyAdded = true;
-						break;
-					}
-				}
-				if (alreadyAdded){
-					continue;
-				}
-
-				imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(sourceTenantId);
-				if (!tenantPtr.IsValid() || !tenantPtr->IsActive()){
-					continue;
-				}
-
-				sdl::V1_0::imtauth::CProfileTenantInfo organizationInfo;
-				organizationInfo.id = sourceTenantId;
-				organizationInfo.name = tenantPtr->GetTenantName();
-				organizationInfo.description = tenantPtr->GetTenantDescription();
-				organizationInfo.ownerId = tenantPtr->GetOwnerId();
-				organizationInfo.isOwner = false;
-				organizationInfo.isActive = tenantPtr->IsActive();
-				organizationInfo.isDelegated = true;
-				organizationInfo.role = QStringLiteral("Delegated Member");
-
-				imtsdl::TElementList<QString> delegatedRolesList;
-				for (const QByteArray& roleId : grant.roleIds){
-					delegatedRolesList << QString::fromUtf8(roleId);
-				}
-				organizationInfo.delegatedRoles = delegatedRolesList;
-
-				organizationList << organizationInfo;
+	// Organizations that give the user permissions by their contracts
+	if (m_delegatedAccessCompPtr.IsValid()){
+		for (const QByteArray& delegatingTenantId : m_delegatedAccessCompPtr->GetDelegatingTenantIds(userId, productId)){
+			if (directTenantIds.contains(delegatingTenantId)){
+				continue;
 			}
+
+			imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(delegatingTenantId);
+			if (!tenantPtr.IsValid() || !tenantPtr->IsActive()){
+				continue;
+			}
+
+			sdl::V1_0::imtauth::CProfileTenantInfo organizationInfo;
+			organizationInfo.id = delegatingTenantId;
+			organizationInfo.name = tenantPtr->GetTenantName();
+			organizationInfo.description = tenantPtr->GetTenantDescription();
+			organizationInfo.ownerId = tenantPtr->GetOwnerId();
+			organizationInfo.isOwner = false;
+			organizationInfo.isActive = true;
+			organizationInfo.isDelegated = true;
+			organizationInfo.role = QStringLiteral("Delegated Member");
+
+			organizationList << organizationInfo;
 		}
 	}
 
@@ -360,10 +432,11 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 	}
 
 	sdl::V1_0::imtauth::SetProfileRequestArguments arguments = setProfileRequest.GetRequestedArguments();
-	QByteArray id;
-	if (arguments.input->id){
-		id = *arguments.input->id;
+	if (!arguments.input.has_value() || !arguments.input->id || arguments.input->id->isEmpty()){
+		errorMessage = QStringLiteral("Profile user id is required");
+		return sdl::V1_0::imtauth::CSetProfileResponse();
 	}
+	const QByteArray id = *arguments.input->id;
 
 	// Only the superuser may change another user's profile.
 	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
@@ -396,9 +469,140 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 		email = *arguments.input->email;
 	}
 
-	userInfoPtr->SetName(name);
-	userInfoPtr->SetMail(email);
+	// A new e-mail of the user himself is set only after its code: unproven, it could take the address of somebody else
+	const QString currentMailKey = imtauth::UserIdentifiers::CreateMailKey(userInfoPtr->GetMail());
+	const QString newMailKey = imtauth::UserIdentifiers::CreateMailKey(email);
+	const bool isConfirmationRequired = !newMailKey.isEmpty() && newMailKey != currentMailKey && !IsSuperuserRequest(gqlRequest)
+				&& (m_isEmailChangeConfirmationRequiredAttrPtr.IsValid() ? *m_isEmailChangeConfirmationRequiredAttrPtr : true);
 
+	if (isConfirmationRequired){
+		if (!m_userVerificationControllerCompPtr.IsValid() || !m_emailChangeCodeSenderCompPtr.IsValid()){
+			errorMessage = QStringLiteral("Unable to set a profile info. Error: The new e-mail cannot be confirmed on this server");
+			SendErrorMessage(0, QStringLiteral("A change of the e-mail needs 'UserVerificationController' and 'EmailChangeCodeSender'"), "CProfileControllerComp");
+
+			return sdl::V1_0::imtauth::CSetProfileResponse();
+		}
+
+		if (email.contains(QRegularExpression(QStringLiteral("\\s"))) || !email.contains('@')){
+			errorMessage = QStringLiteral("Unable to set a profile info. Error: The e-mail is invalid");
+
+			return sdl::V1_0::imtauth::CSetProfileResponse();
+		}
+	}
+	else if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, errorMessage)){
+		// An e-mail names one account, so it can sign in and recover the password
+		errorMessage = QStringLiteral("Unable to set a profile info. Error: %1").arg(errorMessage);
+		SendWarningMessage(0, errorMessage, "CProfileControllerComp");
+
+		return sdl::V1_0::imtauth::CSetProfileResponse();
+	}
+
+	userInfoPtr->SetName(name);
+	if (!isConfirmationRequired){
+		userInfoPtr->SetMail(email);
+	}
+
+	if (!StoreProfile(id, *userInfoPtr, gqlRequest, errorMessage)){
+		return sdl::V1_0::imtauth::CSetProfileResponse();
+	}
+
+	if (isConfirmationRequired){
+		SendEmailChangeCode(id, *userInfoPtr, email);
+
+		response.emailConfirmationRequired = true;
+	}
+
+	response.status = true;
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CConfirmEmailChangePayload CProfileControllerComp::OnConfirmEmailChange(
+			const sdl::V1_0::imtauth::CConfirmEmailChangeGqlRequest& confirmEmailChangeRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& /*errorMessage*/) const
+{
+	sdl::V1_0::imtauth::CConfirmEmailChangePayload response;
+	response.success = false;
+
+	sdl::V1_0::imtauth::ConfirmEmailChangeRequestArguments arguments = confirmEmailChangeRequest.GetRequestedArguments();
+	QByteArray id;
+	QByteArray code;
+	if (arguments.input.has_value()){
+		if (arguments.input->id){
+			id = *arguments.input->id;
+		}
+		if (arguments.input->code){
+			code = arguments.input->code->toUtf8();
+		}
+	}
+
+	// Only the user himself confirms his e-mail: the code proves the mailbox, the session proves the account
+	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
+	const QByteArray requestUserId = (requestContextPtr != nullptr) ? requestContextPtr->GetUserId() : QByteArray();
+	if (id.isEmpty() || requestUserId != id || !m_userCollectionCompPtr.IsValid() || !m_userVerificationControllerCompPtr.IsValid()){
+		response.message = QStringLiteral("Unable to confirm the e-mail. Error: Only the user himself can confirm his e-mail");
+
+		return response;
+	}
+
+	const QString invalidCodeMessage = QStringLiteral("The code is wrong or expired. Save the e-mail again to get a new code.");
+
+	const QByteArray pendingKey = QByteArrayLiteral("EmailChange:") + id;
+
+	QVariant pendingValue;
+	m_pendingMailsPtr->Find(pendingKey, pendingValue);
+	const QString email = pendingValue.toString();
+
+	if (email.isEmpty() || !m_userVerificationControllerCompPtr->ConsumeVerification(QByteArrayLiteral("EmailChange:") + id, code)){
+		response.message = invalidCodeMessage;
+
+		return response;
+	}
+
+	m_pendingMailsPtr->Remove(pendingKey, email);
+
+	QString errorMessage;
+	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, errorMessage)){
+		response.message = QStringLiteral("Unable to confirm the e-mail. Error: %1").arg(errorMessage);
+
+		return response;
+	}
+
+	imtauth::IUserInfo* userInfoPtr = nullptr;
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	if (m_userCollectionCompPtr->GetObjectData(id, dataPtr)){
+		userInfoPtr = dynamic_cast<imtauth::IUserInfo*>(dataPtr.GetPtr());
+	}
+
+	if (userInfoPtr == nullptr){
+		response.message = QStringLiteral("Unable to confirm the e-mail. Error: The user cannot be read");
+
+		return response;
+	}
+
+	userInfoPtr->SetMail(email);
+	if (!StoreProfile(id, *userInfoPtr, gqlRequest, errorMessage)){
+		response.message = errorMessage;
+
+		return response;
+	}
+
+	response.success = true;
+
+	return response;
+}
+
+
+// private methods
+
+bool CProfileControllerComp::StoreProfile(
+			const QByteArray& id,
+			imtauth::IUserInfo& userInfo,
+			const imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
 	imtbase::COperationContext operationContext;
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	if (gqlContextPtr != nullptr){
@@ -416,22 +620,58 @@ sdl::V1_0::imtauth::CSetProfileResponse CProfileControllerComp::OnSetProfile(
 	}
 
 	if (m_userChangeGeneratorCompPtr.IsValid()){
+		// Read before the changes are generated: the collection refuses the update as a conflict if the user is changed
+		// before it is stored, so the changes always describe the revision that the update replaces.
+		imtbase::SetUpdateRevisionBase(m_userChangeGeneratorCompPtr.GetPtr(), id, operationContext);
+
 		imtbase::CObjectCollection* changesCollectionPtr = dynamic_cast<imtbase::CObjectCollection*>(operationContext.GetChangesCollection());
 		QString changesErrorMessage;
-		if (changesCollectionPtr != nullptr && !m_userChangeGeneratorCompPtr->GenerateDocumentChanges("Update", id, userInfoPtr, *changesCollectionPtr, changesErrorMessage, nullptr)){
+		if (changesCollectionPtr != nullptr && !m_userChangeGeneratorCompPtr->GenerateDocumentChanges("Update", id, &userInfo, *changesCollectionPtr, changesErrorMessage, nullptr)){
 			SendWarningMessage(0, QStringLiteral("Unable to generate profile changes for user '%1'. Error: %2").arg(QString::fromUtf8(id), changesErrorMessage));
 		}
 	}
 
-	if (!m_userCollectionCompPtr->SetObjectData(id, *userInfoPtr, istd::IChangeable::CM_WITHOUT_REFS, &operationContext)){
+	if (!m_userCollectionCompPtr->SetObjectData(id, userInfo, istd::IChangeable::CM_WITHOUT_REFS, &operationContext)){
 		errorMessage = QStringLiteral("Unable to set a profile info. Error: User collection cannot to update an object with ID '%1'").arg(id);
 
-		return sdl::V1_0::imtauth::CSetProfileResponse();
+		return false;
 	}
 
-	response.status = true;
+	return true;
+}
 
-	return response;
+
+void CProfileControllerComp::SendEmailChangeCode(const QByteArray& id, const imtauth::IUserInfo& userInfo, const QString& email) const
+{
+	// An e-mail in use gets the same answer and no code, so the answer does not tell who has it
+	QString availabilityMessage;
+	if (!imtauth::UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, email, id, availabilityMessage)){
+		m_pendingMailsPtr->RemoveGroup(QByteArrayLiteral("EmailChange:") + id);
+
+		return;
+	}
+
+	imtauth::CUserVerification verification;
+	if (!m_userVerificationControllerCompPtr->GenerateVerificationData(QByteArrayLiteral("EmailChange:") + id, &verification)){
+		SendWarningMessage(0, QStringLiteral("No e-mail change code for user '%1': the limit of codes is reached, or the code could not be stored").arg(QString::fromUtf8(id)), "CProfileControllerComp");
+
+		return;
+	}
+
+	const QByteArray pendingKey = QByteArrayLiteral("EmailChange:") + id;
+	m_pendingMailsPtr->Put(pendingKey, pendingKey, email, 0);
+
+	// The code goes to the new address, not to the one stored
+	istd::TUniqueInterfacePtr<imtauth::IUserInfo> recipientPtr;
+	recipientPtr.MoveCastedPtr(userInfo.CloneMe());
+	if (!recipientPtr.IsValid()){
+		return;
+	}
+
+	recipientPtr->SetMail(email);
+	if (!m_emailChangeCodeSenderCompPtr->SendCode(*recipientPtr, verification.GetVerificationCode())){
+		SendErrorMessage(0, QStringLiteral("The code for the new e-mail of user '%1' could not be sent").arg(QString::fromUtf8(id)), "CProfileControllerComp");
+	}
 }
 
 

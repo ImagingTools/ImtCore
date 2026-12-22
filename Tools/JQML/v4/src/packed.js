@@ -12,7 +12,8 @@
 //   module   [name, alias, version (null or [major, minor]), line]
 //   enum     [name, values]
 // Trailing empty lists of an object are left out; `modules` (0 when there is none) is there only for the root of the document or when
-// the object has `extras`, the fields `onProperty` (`Behavior on x { }`) and `inList` (an object in a list) that only some objects have.
+// the object has `extras`, the fields `onProperty` (`Behavior on x { }`), `inList` (an object in a list) and `inlineComponents`
+// (`component Name: Type { }`, as [[name, object], ...]) that only some objects have.
 
 const DECLARATION = 1;
 const ALIAS = 2;
@@ -36,7 +37,7 @@ function flag(value, key, what) {
 	return value;
 }
 
-const OBJECT_KEYS = ['type', 'id', 'propertyName', 'properties', 'functions', 'signalDefs', 'imports', 'enums', 'children', 'line', 'col', 'modules', 'onProperty', 'inList'];
+const OBJECT_KEYS = ['type', 'id', 'propertyName', 'properties', 'functions', 'signalDefs', 'imports', 'enums', 'children', 'line', 'col', 'modules', 'onProperty', 'inList', 'inlineComponents'];
 const PROPERTY_KEYS = ['name', 'isDeclaration', 'isAlias', 'isHandler', 'isBlock', 'text', 'line', 'col', 'typeName', 'isReadonly', 'isDefault', 'isRequired', 'isReturnBlock'];
 
 function packProperty(prop, script) {
@@ -148,6 +149,13 @@ export function packDocument(def, script = (text) => text) {
 		if (def.inList !== true) throw new Error('inList of an object is not true');
 		extras.inList = true;
 	}
+	if (def.inlineComponents !== undefined) {
+		extras.inlineComponents = def.inlineComponents.map((entry) => {
+			expectKeys(entry, ['name', 'def'], 'an inline component');
+			if (entry.def.modules !== undefined) throw new Error('only the root of a document has modules');
+			return [entry.name, packDocument(entry.def, script)];
+		});
+	}
 	if (def.modules !== undefined) packed.push(def.modules.map(packModule));
 	else while (packed.length > 5 && Array.isArray(packed[packed.length - 1]) && packed[packed.length - 1].length === 0) packed.pop();
 	if (Object.keys(extras).length > 0) {
@@ -173,6 +181,9 @@ export function unpackDocument(p) {
 		col: p[4],
 	};
 	if (p.length > 11 && p[11] !== 0) def.modules = p[11].map((m) => ({ name: m[0], alias: m[1], version: m[2] === null ? null : { major: m[2][0], minor: m[2][1] }, line: m[3] }));
-	if (p.length > 12) Object.assign(def, p[12]);
+	if (p.length > 12) {
+		Object.assign(def, p[12]);
+		if (def.inlineComponents !== undefined) def.inlineComponents = def.inlineComponents.map((entry) => ({ name: entry[0], def: unpackDocument(entry[1]) }));
+	}
 	return def;
 }

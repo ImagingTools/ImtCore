@@ -19,14 +19,14 @@ namespace imtdoc
 	was already registered (cleanup path).
 
 	After this event is dispatched the \a documentId is no longer valid for
-	the affected user session.
+	the affected workspace.
 */
 class CDocumentClosedEvent : public CEventBase
 {
 public:
 	CDocumentClosedEvent() = delete;
 	CDocumentClosedEvent(
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				const QByteArray& documentTypeId,
 				const QString& documentName,

@@ -7,14 +7,29 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupInfo.h>
+#include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserGroupFilter.h>
 #include <imtauthdb/imtauthdb.h>
+#include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
 {
+
+
+// Only the direct members are stored: GetUsers() also returns the users of the parent groups.
+static imtauth::IUserGroupInfo::UserIds GetOwnUserIds(const imtauth::IUserGroupInfo& groupInfo)
+{
+	const imtauth::CUserGroupInfo* groupImplPtr = dynamic_cast<const imtauth::CUserGroupInfo*>(&groupInfo);
+	if (groupImplPtr != nullptr){
+		return groupImplPtr->GetOwnUsers();
+	}
+
+	return groupInfo.GetUsers();
+}
 
 
 // public methods
@@ -38,7 +53,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CUserGroupDatabaseDelegateComp::C
 	const QString groupName = groupInfoPtr->GetName().isEmpty() ? objectName : groupInfoPtr->GetName();
 	NewObjectQuery retVal = BaseClass::CreateNewObjectQuery(typeId, proposedObjectId, groupName, objectDescription, valuePtr, operationContextPtr);
 	
-	imtauth::IUserGroupInfo::UserIds userIds = groupInfoPtr->GetUsers();
+	imtauth::IUserGroupInfo::UserIds userIds = GetOwnUserIds(*groupInfoPtr);
 	for (const QByteArray& userId : userIds){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
@@ -88,8 +103,8 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateUpdateObjectQuery(
 	}
 	
 	if (useExternDelegate){
-		imtauth::IUserGroupInfo::UserIds oldUserIds = oldGroupInfoPtr->GetUsers();
-		imtauth::IUserGroupInfo::UserIds newUserIds = newGroupInfoPtr->GetUsers();
+		imtauth::IUserGroupInfo::UserIds oldUserIds = GetOwnUserIds(*oldGroupInfoPtr);
+		imtauth::IUserGroupInfo::UserIds newUserIds = GetOwnUserIds(*newGroupInfoPtr);
 		
 		imtauth::IUserGroupInfo::UserIds addedUsers;
 		imtauth::IUserGroupInfo::UserIds removedUsers;
@@ -199,11 +214,16 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateDeleteObjectsQuery(
 }
 
 
-QString CUserGroupDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CUserGroupDatabaseDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	const bool isSqlite = IsSQLite();
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentListFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_roleFilterId)
+				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, s_parentFilterId))
+	{
+		return false;
+	}
 
-	QStringList conditions;
+	const bool isSqlite = IsSQLite();
 
 	const QByteArrayList roleIds = GetFilterIds(filterParams, s_roleFilterId);
 	if (!roleIds.isEmpty()){
@@ -215,7 +235,7 @@ QString CUserGroupDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm:
 		conditions << CreateArrayContainsAnyQuery(isSqlite, QStringLiteral("ParentGroups"), parentGroupIds);
 	}
 
-	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter");
+	iprm::TParamsPtr<iprm::IIdParam> idParamPtr(&filterParams, "ParentListFilter", false);
 	if (idParamPtr.IsValid()){
 		QByteArray targetId = idParamPtr->GetId();
 		conditions << QStringLiteral(R"(
@@ -238,14 +258,13 @@ QString CUserGroupDatabaseDelegateComp::CreateAdditionalFiltersQuery(const iprm:
 				FROM descendants d
 				WHERE d."DocumentId" = root."DocumentId"
 			)
-					)").arg(targetId);
+					)").arg(imtdb::EscapeSql(QString::fromUtf8(targetId)));
 	}
 
-	return conditions.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
 
 } // namespace imtauthdb
-
 

@@ -37,6 +37,10 @@ protected:
 				const sdl::V1_0::imtauth::CSetProfileGqlRequest& setProfileRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CConfirmEmailChangePayload OnConfirmEmailChange(
+				const sdl::V1_0::imtauth::CConfirmEmailChangeGqlRequest& confirmEmailChangeRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetUserOrganizationsPayload OnGetUserOrganizations(
 				const sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest& getUserOrganizationsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;

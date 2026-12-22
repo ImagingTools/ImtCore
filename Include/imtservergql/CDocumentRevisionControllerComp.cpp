@@ -4,14 +4,11 @@
 #include <imtservergql/imtservergql.h>
 
 
-// ACF includes
-#include <istd/TSingleFactory.h>
-#include <iser/CJsonMemReadArchive.h>
-
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtbase/IRevisionController.h>
-#include <imtbase/COperationDescription.h>
 #include <imtbase/CObjectCollection.h>
+#include <imtcol/imtcol.h>
 
 
 namespace
@@ -208,16 +205,14 @@ sdl::V1_0::imtbase::CRevisionInfoList CDocumentRevisionControllerComp::OnGetRevi
 		revisionItem.revision = revisionInfo.revision;
 		revisionItem.user = revisionInfo.user;
 		revisionItem.isActive = (revisionInfo.isRevisionAvailable);
-		revisionItem.timestamp = revisionInfo.timestamp.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
+		revisionItem.timestamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::FromStoredTime(revisionInfo.timestamp));
 
 		if (documentChangeGeneratorPtr != nullptr){
 			imtbase::CObjectCollection changeCollection;
 
-			typedef istd::TSingleFactory<istd::IChangeable, imtbase::COperationDescription> FactoryOperationDescriptionImpl;
-			changeCollection.RegisterFactory<FactoryOperationDescriptionImpl>("OperationInfo");
-
-			iser::CJsonMemReadArchive archive(revisionInfo.comment.toUtf8());
-			if (changeCollection.Serialize(archive)){
+			// Delegates that store the changelog separately return it in 'changes', older ones in 'comment'.
+			const QByteArray changes = revisionInfo.changes.isEmpty() ? revisionInfo.comment.toUtf8() : revisionInfo.changes;
+			if (imtbase::COperationChanges::FromJson(changes, changeCollection)){
 				QString operationDescription = documentChangeGeneratorPtr->GetOperationDescription(changeCollection, languageId);
 				revisionItem.description = operationDescription;
 			}

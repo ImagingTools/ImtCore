@@ -35,5 +35,20 @@ I_EXPORT_COMPONENT(
 			"Sends the notifications of the tickets (new messages, new assignees) to the notification center",
 			"Ticket Notification Producer");
 
+I_EXPORT_COMPONENT(
+			TaskCollectionController,
+			"List of the tasks (TasksList) with the visibility of the current user",
+			"Task Collection Controller");
+
+I_EXPORT_COMPONENT(
+			TaskController,
+			"Tasks: a task, my tasks, the tasks of a ticket, creation and change; keeps the ticket in step with its tasks",
+			"Task Controller Ticket");
+
+I_EXPORT_COMPONENT(
+			RemoteAttachmentStorage,
+			"Ticket attachments kept by the support server, reached through its file endpoint",
+			"Remote Attachment Storage");
+
 
 } // namespace ImtDeskGqlPck

@@ -41,6 +41,16 @@ I_EXPORT_COMPONENT(
 			"Remote Notification Sender");
 
 I_EXPORT_COMPONENT(
+			RelayedNotificationPublisher,
+			"Sender of notifications for the users of another product: publishes them to the server of that product",
+			"Relayed Notification Publisher");
+
+I_EXPORT_COMPONENT(
+			RelayedNotificationReceiver,
+			"Receives the notifications another server publishes for the users of this product and sends them to its inboxes",
+			"Relayed Notification Receiver");
+
+I_EXPORT_COMPONENT(
 			NotificationType,
 			"A notification type, or a type of the objects of notifications: id, label and icon",
 			"Notification Type");

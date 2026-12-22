@@ -26,6 +26,7 @@ type LicenseItem {
 	features: ID
 	added: String
 	timeStamp: String
+	tags: [TagInfo]
 }
 
 type LicensesListPayload {

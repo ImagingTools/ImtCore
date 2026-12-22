@@ -28,32 +28,90 @@ function fontCss(f){
 function measure(text, pixelSize, family, bold, italic, letterSpacing){
     let f = typeof pixelSize === 'object' ? pixelSize : { pixelSize, family, weight: bold ? 700 : 400, italic: !!italic, letterSpacing: letterSpacing || 0 }
     let font = fontCss(f)
-    let key = font + '\n' + text
-    let size = measureCache.get(key)
+    // Do not retain large paragraphs (or their prefixes) in the shared cache.
+    let key = text.length <= 1024 ? font + '\n' + (f.letterSpacing || 0) + '\n' + (f.wordSpacing || 0) + '\n' + text : null
+    let size = key && measureCache.get(key)
     if(size) return size
-    if(typeof document === 'undefined') return { width: text.length * f.pixelSize * 0.5, advance: text.length * f.pixelSize * 0.5, height: Math.ceil(f.pixelSize * 1.33), line: f.pixelSize * 1.33, ascent: f.pixelSize * 1.06 }
+    let spacing = (f.letterSpacing || 0) * text.length
+    if(f.wordSpacing) spacing += f.wordSpacing * (text.match(/[ \u00a0]/g) || []).length
+    if(typeof document === 'undefined'){
+        let advance = text.length * f.pixelSize * 0.5 + spacing
+        return { width: advance, advance, height: Math.ceil(f.pixelSize * 1.33), line: f.pixelSize * 1.33, ascent: f.pixelSize * 1.06 }
+    }
     if(!canvasContext) canvasContext = document.createElement('canvas').getContext('2d')
     canvasContext.font = font
+    // Let the browser apply spacing to shaped clusters whenever supported.
+    if('letterSpacing' in canvasContext){
+        let value = (f.letterSpacing || 0) + 'px'
+        if(canvasContext.letterSpacing !== value) canvasContext.letterSpacing = value
+        spacing -= (f.letterSpacing || 0) * text.length
+    }
     let metrics = canvasContext.measureText(text)
     // advance is the pen advance (QFontMetricsF::horizontalAdvance) that elide and wrap compare with the width;
     // width also covers glyphs reaching past it, like the current runtime's implicit sizes
-    let advance = metrics.width + (f.letterSpacing ? f.letterSpacing * text.length : 0)
+    let advance = metrics.width + spacing
     let width = metrics.width
     if(Number.isFinite(metrics.actualBoundingBoxLeft) && Number.isFinite(metrics.actualBoundingBoxRight)){
         width = Math.max(width, metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight)
     }
-    if(f.letterSpacing) width += f.letterSpacing * text.length
+    width += spacing
     let height = Number.isFinite(metrics.fontBoundingBoxAscent)
         ? metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent
         : Math.ceil(f.pixelSize * 1.2)
     let ascent = Number.isFinite(metrics.fontBoundingBoxAscent) ? metrics.fontBoundingBoxAscent : f.pixelSize
     size = { width: Math.ceil(width + 1), advance, height: Math.ceil(height), line: height, ascent }
     if(measureCache.size > 10000) measureCache.clear()
-    measureCache.set(key, size)
+    if(key) measureCache.set(key, size)
     return size
 }
 
 const NOWRAP = 0, WORDWRAP = 1, WRAPANYWHERE = 3, WRAP = 4
+
+// Avoid segmentation and allocation for the common simple Latin/Cyrillic case.
+let segmenter
+function boundaries(text){
+    if(!/[^\x20-\x7e\u0400-\u0482\u048a-\u04ff]/.test(text)) return null
+    let offsets = [0]
+    if(typeof Intl !== 'undefined' && Intl.Segmenter){
+        if(!segmenter) segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+        for(let part of segmenter.segment(text)) offsets.push(part.index + part.segment.length)
+    } else {
+        for(let ch of text) offsets.push(offsets[offsets.length - 1] + ch.length)
+    }
+    return offsets
+}
+
+function advance(text, font){
+    return Math.trunc(measure(text, font).advance * 64) / 64
+}
+
+// Probe from the start of each line. Measuring successively shorter suffixes
+// of a long URL used to take quadratic numbers of canvas measurements.
+function breakLines(text, width, font, out){
+    // Keep the final piece available to combine with the next word.
+    let offsets = boundaries(text)
+    let end = offsets ? offsets.length - 1 : text.length
+    let at = i => offsets ? offsets[i] : i
+    let start = 0
+    while(start < end){
+        let fits = i => advance(text.slice(at(start), at(i)), font) <= width
+        let low = start + 1, high = low
+        while(high < end){
+            high = Math.min(end, start + 2 * (high - start))
+            if(!fits(high)) break
+            low = high
+        }
+        while(low + 1 < high){
+            let mid = Math.floor((low + high) / 2)
+            if(fits(mid)) low = mid
+            else high = mid
+        }
+        if(low === end) break
+        out.push(text.slice(at(start), at(low)))
+        start = low
+    }
+    return text.slice(at(start))
+}
 
 // greedy line breaking of one paragraph
 function wrapParagraph(paragraph, mode, width, font, out){
@@ -62,21 +120,21 @@ function wrapParagraph(paragraph, mode, width, font, out){
         return
     }
     if(mode === WRAPANYWHERE){
-        let line = ''
-        for(let ch of paragraph){
-            if(line && measure(line + ch, font).advance > width){
-                out.push(line)
-                line = ch
-            } else line += ch
-        }
-        out.push(line)
+        out.push(advance(paragraph, font) <= width ? paragraph : breakLines(paragraph, width, font, out))
         return
     }
     let tokens = paragraph.split(/(\s+)/).filter(t => t !== '')
     let line = ''
+    let breakLongWord = (word) => {
+        return mode === WRAP && advance(word, font) > width ? breakLines(word, width, font, out) : word
+    }
     for(let token of tokens){
         let candidate = line + token
-        if(!line || measure(candidate.replace(/\s+$/, ''), font).advance <= width){
+        if(!line){
+            line = /^\s+$/.test(token) ? token : breakLongWord(token)
+            continue
+        }
+        if(advance(candidate.replace(/\s+$/, ''), font) <= width){
             line = candidate
             continue
         }
@@ -85,16 +143,10 @@ function wrapParagraph(paragraph, mode, width, font, out){
             continue
         }
         out.push(line.replace(/\s+$/, ''))
-        line = token
         // a word longer than the line: WordWrap lets it overflow, Wrap breaks it
-        while(mode === WRAP && measure(line, font).advance > width && line.length > 1){
-            let n = line.length - 1
-            while(n > 1 && measure(line.slice(0, n), font).advance > width) n--
-            out.push(line.slice(0, n))
-            line = line.slice(n)
-        }
+        line = /^\s+$/.test(token) ? token : breakLongWord(token)
     }
     out.push(line.replace(/\s+$/, ''))
 }
 
-module.exports = { style, familyCss, fontCss, measure, NOWRAP, wrapParagraph }
+module.exports = { style, familyCss, fontCss, measure, advance, boundaries, breakLines, NOWRAP, wrapParagraph }

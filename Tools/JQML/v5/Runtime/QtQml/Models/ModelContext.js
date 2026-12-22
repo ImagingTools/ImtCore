@@ -88,6 +88,11 @@ class ModelContext extends QtObject {
                     else if(ctx.$row) ctx.$row[key] = value
                     return true
                 },
+                has(target, key){
+                    if(key === 'index' || key === 'modelData') return true
+                    if(key === '' && !ctx.$row) return true
+                    return !!ctx.$row && key in Object(ctx.$row)
+                },
             })
         }
         return this.$model
@@ -126,6 +131,27 @@ function sameModel(a, b){
     return keys.length === Object.keys(b).length && keys.every(key => key in b && sameModel(a[key], b[key]))
 }
 
+// QQuickItemView::setModel, QQuickRepeater::setModel: the model a JS value is set as is a QVariant copy of it, so a
+// new value is compared with the content the model had when it was set, not with what its objects hold since. A page
+// that writes into the objects of its model and sets them again in a new array gets its delegates made again.
+const modelCopies = new WeakMap()
+function copyModel(value, depth){
+    if(!value || typeof value !== 'object' || depth > 64) return value
+    if(Array.isArray(value)) return value.map(item => copyModel(item, depth + 1))
+    let proto = Object.getPrototypeOf(value)
+    if(proto !== Object.prototype && proto !== null) return value
+    let copy = Object.create(proto)
+    for(let key of Object.keys(value)) copy[key] = copyModel(value[key], depth + 1)
+    return copy
+}
+// whether value set as the model of owner (old before) is another model; keeps the copy to compare the next one with
+function modelChanged(owner, value, old){
+    if(sameModel(value, modelCopies.has(owner) ? modelCopies.get(owner) : old)) return false
+    if(value && typeof value === 'object' && (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)) modelCopies.set(owner, copyModel(value, 0))
+    else modelCopies.delete(owner)
+    return true
+}
+
 // QQmlChangeSet move (rowsMoved): count entries of each array from from go to to (where they start afterwards)
 function moveEntries(arrays, from, to, count){
     for(let array of arrays){
@@ -143,4 +169,4 @@ function movedIndex(i, from, to, count){
     return j >= to ? j + count : j
 }
 
-module.exports = { sameModel, ModelContext, modelRows, moveEntries, movedIndex }
+module.exports = { sameModel, modelChanged, ModelContext, modelRows, moveEntries, movedIndex }

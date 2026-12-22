@@ -26,6 +26,17 @@ public:
 				QString& errorMessage,
 				const iprm::IParamsSet* paramsPtr) = 0;
 	virtual QString GetOperationDescription(CObjectCollection& documentChangeCollection, const QByteArray& languageId = QByteArray()) = 0;
+
+	/**
+		Generate the changes from \a oldDocument to \a newDocument, for example between two revisions of a document.
+		If the documents do not differ, the collection gets a "NoChanges" entry; if they cannot be compared, a
+		"ChangesUnavailable" entry and the function returns false.
+	*/
+	virtual bool CompareDocumentVersions(
+				const istd::IChangeable& oldDocument,
+				const istd::IChangeable& newDocument,
+				CObjectCollection& documentChangeCollection,
+				QString& errorMessage) = 0;
 };
 
 

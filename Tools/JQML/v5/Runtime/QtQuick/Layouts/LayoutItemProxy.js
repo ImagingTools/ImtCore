@@ -40,7 +40,7 @@ class LayoutItemProxy extends Item {
         if(this.$target){
             let data = proxyData(this.$target)
             data.proxies = data.proxies.filter(p => p !== this)
-            if(data.controlling === this) data.controlling = null
+            if(data.controlling === this) this.$releaseControl(this.$target, data)
         }
         this.$target = target instanceof Item ? target : null
         let t = this.$target
@@ -85,9 +85,17 @@ class LayoutItemProxy extends Item {
             }
         }
         if(!this.$v[Item.VISIBLE] && data.controlling === this){
-            if(t.$parent === this) t.$setParent(null)
-            t.visible = false
-            data.controlling = null
+            this.$releaseControl(t, data)
+        }
+    }
+
+    $releaseControl(target, data){
+        data.controlling = null
+        const next = data.proxies.find(proxy => proxy !== this && proxy.$v[Item.VISIBLE])
+        if(next) next.$maybeTakeControl()
+        else {
+            if(target.$parent === this) target.$setParent(null)
+            target.visible = false
         }
     }
 
@@ -106,11 +114,8 @@ class LayoutItemProxy extends Item {
         let t = this.$target
         if(t && !(t.$f & engine.DESTROYED)){
             let data = proxyData(t)
-            if(data.controlling === this){
-                data.controlling = null
-                t.$setParent(null)
-            }
             data.proxies = data.proxies.filter(p => p !== this)
+            if(data.controlling === this) this.$releaseControl(t, data)
         }
         super.$destroyNow()
     }

@@ -2,6 +2,9 @@
 #include <imtservergql/CGqlPublisherCompBase.h>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include<istd/TDelPtr.h>
 
@@ -62,9 +65,27 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 		bool isAllowed = userInfoPtr == nullptr && m_serverTokenReceiverCompPtr.IsValid() && !m_serverTokenReceiverCompPtr->IsEnabled();
 		if (userInfoPtr != nullptr){
 			isAllowed = userInfoPtr->IsAdmin();
-			const QByteArrayList heldPermissions = GetUserPermissions(*contextPtr) + contextPtr->GetOrganizationPermissions();
-			for (int index = 0; !isAllowed && index < m_readPermissionsAttrPtr.GetCount(); ++index){
-				isAllowed = imtauth::HasPermission(heldPermissions, m_readPermissionsAttrPtr[index]);
+			if (!isAllowed){
+				QByteArrayList declaredPermissions;
+				for (int index = 0; index < m_readPermissionsAttrPtr.GetCount(); ++index){
+					declaredPermissions.append(m_readPermissionsAttrPtr[index]);
+				}
+				const QByteArrayList applicablePermissions = imtauth::SelectApplicablePermissions(
+							declaredPermissions, !contextPtr->GetTenantId().isEmpty());
+				QByteArrayList heldPermissions = imtauth::CollectHeldPermissions(
+							GetUserPermissions(*contextPtr), contextPtr->GetOrganizationPermissions(), applicablePermissions);
+				if (contextPtr->HasPermissionBoundary()){
+					const QByteArrayList boundary = contextPtr->GetPermissionBoundary();
+					heldPermissions.removeIf([&boundary](const QByteArray& permission){
+						return !imtauth::IsPermissionPathDeclared(boundary, permission);
+					});
+				}
+				for (const QByteArray& permission : applicablePermissions){
+					if (imtauth::HasPermission(heldPermissions, permission)){
+						isAllowed = true;
+						break;
+					}
+				}
 			}
 		}
 		if (!isAllowed){
@@ -87,13 +108,13 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 	// Duplicate check
 	const QByteArray connectionId = GetConnectionId(networkRequest);
 	Q_ASSERT(!connectionId.isEmpty());
-	bool isAdded = false;
+	RequestNetworks* matchingEntryPtr = nullptr;
 	for (RequestNetworks& entry : m_registeredSubscribers) {
-		if (!entry.gqlRequest.IsEqual(gqlRequest)) {
-			continue;
+		if (matchingEntryPtr == nullptr && entry.gqlRequest.IsEqual(gqlRequest)){
+			matchingEntryPtr = &entry;
 		}
 
-		QList<const imtrest::IRequest*>& requests = entry.networkRequests[subscriptionId];
+		const QList<const imtrest::IRequest*> requests = entry.networkRequests.value(subscriptionId);
 		for (const imtrest::IRequest* requestPtr : requests) {
 			Q_ASSERT(requestPtr != nullptr);
 			if (requestPtr == nullptr) {
@@ -107,14 +128,12 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 				return false;
 			}
 		}
-
-		requests.append(&networkRequest);
-		isAdded = true;
-
-		break;
 	}
 
-	if (!isAdded) {
+	if (matchingEntryPtr != nullptr){
+		matchingEntryPtr->networkRequests[subscriptionId].append(&networkRequest);
+	}
+	else{
 		RequestNetworks newEntry;
 		newEntry.gqlRequest.CopyFrom(gqlRequest);
 		newEntry.networkRequests.insert(subscriptionId, QList<const imtrest::IRequest*>() << &networkRequest);
@@ -235,6 +254,30 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 	if (!retVal){
 		QString message = QStringLiteral("Unable to send response to subscriber. Data: '%1'").arg(data);
 		SendErrorMessage(0, message, "CGqlPublisherCompBase");
+	}
+
+	return retVal;
+}
+
+
+QByteArrayList CGqlPublisherCompBase::GetSubscriberUserIds(const QByteArray& commandId, std::function<bool(const imtgql::CGqlRequest&)> predicate) const
+{
+	QByteArrayList retVal;
+	QSet<QByteArray> seen;
+
+	QMutexLocker locker(&m_mutex);
+
+	for (const RequestNetworks& entry : std::as_const(m_registeredSubscribers)){
+		if (entry.gqlRequest.GetCommandId() != commandId || (predicate && !predicate(entry.gqlRequest))){
+			continue;
+		}
+
+		const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
+		const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+		if (!userId.isEmpty() && !seen.contains(userId)){
+			seen.insert(userId);
+			retVal.append(userId);
+		}
 	}
 
 	return retVal;

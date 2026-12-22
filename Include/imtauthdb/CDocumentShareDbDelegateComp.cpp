@@ -4,15 +4,15 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QTimeZone>
 #include <QtSql/QSqlRecord>
 
 // ACF includes
-#include <idoc/CStandardDocumentMetaInfo.h>
+#include <iprm/ITextParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 
 
@@ -36,28 +36,21 @@ QVariant NullableTime(const QDateTime& value)
 }
 
 
-QDateTime RecordDateTime(const QSqlRecord& record, const char* field)
-{
-	const QVariant value = record.value(field);
-	if (value.isNull()){
-		return QDateTime();
-	}
-
-	QDateTime dateTime = value.toDateTime();
-	if (!dateTime.isValid()){
-		dateTime = QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
-	}
-
-	// The columns hold UTC times without a time zone
-	if (dateTime.isValid() && dateTime.timeSpec() == Qt::LocalTime){
-		dateTime.setTimeZone(QTimeZone::UTC);
-	}
-
-	return dateTime;
-}
-
-
 } // anonymous namespace
+
+
+// reimplemented (icomp::CComponentBase)
+
+void CDocumentShareDbDelegateComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// A table of the shares made before the contracts lacks the column of the contract
+	if (m_databaseEngineCompPtr.IsValid() && TableExists(*m_tableNameAttrPtr)
+				&& !imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, GetQualifiedTableName(), QStringLiteral("ContractId"), QStringLiteral("TEXT"))){
+		SendErrorMessage(0, QStringLiteral("The column of the contract could not be added to the table of the document shares"), "CDocumentShareDbDelegateComp");
+	}
+}
 
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
@@ -83,13 +76,17 @@ istd::IChangeableUniquePtr CDocumentShareDbDelegateComp::CreateObjectFromRecord(
 	sharePtr->SetTargetTenantId(imtdb::VariantToByteArray(record.value("TargetTenantId")));
 	sharePtr->SetTargetTenantName(record.value("TargetTenantName").toString());
 	sharePtr->SetTargetGroupIds(targetGroupIds);
+	if (record.contains("DistributionMode")){
+		sharePtr->SetDistributionMode(static_cast<imtauth::IDocumentShareInfo::DistributionMode>(record.value("DistributionMode").toInt()));
+	}
+	sharePtr->SetContractId(imtdb::VariantToByteArray(record.value("ContractId")));
 	sharePtr->SetAccessLevel(static_cast<imtauth::IDocumentShareInfo::AccessLevel>(record.value("AccessLevel").toInt()));
 	sharePtr->SetStatus(static_cast<imtauth::IDocumentShareInfo::ShareStatus>(record.value("Status").toInt()));
-	sharePtr->SetValidUntil(RecordDateTime(record, "ValidUntil"));
+	sharePtr->SetValidUntil(imtdb::ReadUtcTime(record.value("ValidUntil")));
 	sharePtr->SetMessage(record.value("Message").toString());
 	sharePtr->SetCreatedByUserId(imtdb::VariantToByteArray(record.value("CreatedByUserId")));
-	sharePtr->SetCreatedAt(RecordDateTime(record, "CreatedAt"));
-	sharePtr->SetUpdatedAt(RecordDateTime(record, "UpdatedAt"));
+	sharePtr->SetCreatedAt(imtdb::ReadUtcTime(record.value("CreatedAt")));
+	sharePtr->SetUpdatedAt(imtdb::ReadUtcTime(record.value("UpdatedAt")));
 
 	return sharePtr;
 }
@@ -118,25 +115,13 @@ CDocumentShareDbDelegateComp::NewObjectQuery CDocumentShareDbDelegateComp::Creat
 	result.objectName = sharePtr->GetEntityName();
 	result.query = QStringLiteral(
 				R"(INSERT INTO %1 ("Id", "CollectionId", "EntityId", "EntityName", "OwnerTenantId", "OwnerTenantName", )"
-				R"("TargetTenantId", "TargetTenantName", "TargetGroupIds", "AccessLevel", "Status", "ValidUntil", "Message", )"
+				R"("TargetTenantId", "TargetTenantName", "TargetGroupIds", "DistributionMode", "ContractId", "AccessLevel", "Status", "ValidUntil", "Message", )"
 				R"("CreatedByUserId", "CreatedAt", "UpdatedAt") VALUES (:Id, :CollectionId, :EntityId, :EntityName, :OwnerTenantId, )"
-				R"(:OwnerTenantName, :TargetTenantId, :TargetTenantName, :TargetGroupIds, :AccessLevel, :Status, :ValidUntil, :Message, )"
+				R"(:OwnerTenantName, :TargetTenantId, :TargetTenantName, :TargetGroupIds, :DistributionMode, :ContractId, :AccessLevel, :Status, :ValidUntil, :Message, )"
 				R"(:CreatedByUserId, :CreatedAt, :UpdatedAt))").arg(GetQualifiedTableName()).toUtf8();
 	result.bindValues = CreateBindValues(*sharePtr, shareId);
 
 	return result;
-}
-
-
-QByteArray CDocumentShareDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	// Updates need bind values, see CreateUpdateObjectQueryWithParameters
-	return QByteArray();
 }
 
 
@@ -156,38 +141,19 @@ CDocumentShareDbDelegateComp::NewObjectQuery CDocumentShareDbDelegateComp::Creat
 
 	result.query = QStringLiteral(
 				R"(UPDATE %1 SET "CollectionId" = :CollectionId, "EntityName" = :EntityName, "OwnerTenantName" = :OwnerTenantName, )"
-				R"("TargetTenantName" = :TargetTenantName, "TargetGroupIds" = :TargetGroupIds, "AccessLevel" = :AccessLevel, )"
+				R"("TargetTenantName" = :TargetTenantName, "TargetGroupIds" = :TargetGroupIds, "DistributionMode" = :DistributionMode, "ContractId" = :ContractId, "AccessLevel" = :AccessLevel, )"
 				R"("Status" = :Status, "ValidUntil" = :ValidUntil, "Message" = :Message, "UpdatedAt" = :UpdatedAt WHERE "Id" = :Id)")
 				.arg(GetQualifiedTableName()).toUtf8();
 
 	const QVariantMap allValues = CreateBindValues(*sharePtr, objectId);
 	static const QStringList updatedFields = {
-				":Id", ":CollectionId", ":EntityName", ":OwnerTenantName", ":TargetTenantName", ":TargetGroupIds",
+				":Id", ":CollectionId", ":EntityName", ":OwnerTenantName", ":TargetTenantName", ":TargetGroupIds", ":DistributionMode", ":ContractId",
 				":AccessLevel", ":Status", ":ValidUntil", ":Message", ":UpdatedAt"};
 	for (const QString& field : updatedFields){
 		result.bindValues.insert(field, allValues.value(field));
 	}
 
 	return result;
-}
-
-
-QByteArray CDocumentShareDbDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArrayList& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::SqlEncode(QString::fromUtf8(id)));
-	}
-
-	return QStringLiteral(R"(DELETE FROM %1 WHERE "Id" IN (%2);)")
-				.arg(GetQualifiedTableName(), escapedIds.join(", ")).toUtf8();
 }
 
 
@@ -215,26 +181,6 @@ QByteArray CDocumentShareDbDelegateComp::CreateDeleteObjectSetQuery(
 }
 
 
-QByteArray CDocumentShareDbDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CDocumentShareDbDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 bool CDocumentShareDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 			const QSqlRecord& record,
 			idoc::IDocumentMetaInfo& metaInfo) const
@@ -253,15 +199,50 @@ bool CDocumentShareDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 
 // protected methods
 
-idoc::MetaInfoPtr CDocumentShareDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
+bool CDocumentShareDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
-	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-}
+	static const QByteArrayList listParamIds = {
+		QByteArrayLiteral("ShareListTenantId"),
+		QByteArrayLiteral("ShareListDirection"),
+		QByteArrayLiteral("ShareListContractId"),
+		QByteArrayLiteral("ShareListText")};
+	for (const QByteArray& paramId : listParamIds){
+		if (imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, paramId)){
+			return false;
+		}
+	}
 
+	iprm::TParamsPtr<iprm::ITextParam> tenantParamPtr(&filterParams, "ShareListTenantId", false);
+	if (tenantParamPtr.IsValid()){
+		iprm::TParamsPtr<iprm::ITextParam> directionParamPtr(&filterParams, "ShareListDirection", false);
+		const QString direction = directionParamPtr.IsValid() ? directionParamPtr->GetText() : QString();
+		const bool isIncoming = direction == QStringLiteral("Incoming");
+		if (!isIncoming && direction != QStringLiteral("Outgoing")){
+			return false;
+		}
 
-bool CDocumentShareDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
+		// No tenant has nothing, never the shares of all
+		const QString tenantId = tenantParamPtr->GetText();
+		conditions.append(tenantId.isEmpty()
+					? QStringLiteral("1 = 0")
+					: QStringLiteral(R"("%1" = %2)").arg(isIncoming ? QStringLiteral("TargetTenantId") : QStringLiteral("OwnerTenantId"), imtdb::SqlLiteral(tenantId)));
+
+		iprm::TParamsPtr<iprm::ITextParam> contractParamPtr(&filterParams, "ShareListContractId", false);
+		if (contractParamPtr.IsValid() && !contractParamPtr->GetText().isEmpty()){
+			conditions.append(QStringLiteral(R"("ContractId" = %1)").arg(imtdb::SqlLiteral(contractParamPtr->GetText())));
+		}
+
+		// The document, or the organization on the other side
+		iprm::TParamsPtr<iprm::ITextParam> textParamPtr(&filterParams, "ShareListText", false);
+		const QString text = textParamPtr.IsValid() ? textParamPtr->GetText().trimmed() : QString();
+		if (!text.isEmpty()){
+			conditions.append(QStringLiteral("(%1 OR %2)").arg(
+						imtdb::CreateContainsIgnoringCaseCondition(QStringLiteral(R"("EntityName")"), text),
+						imtdb::CreateContainsIgnoringCaseCondition(isIncoming ? QStringLiteral(R"("OwnerTenantName")") : QStringLiteral(R"("TargetTenantName")"), text)));
+		}
+	}
+
+	return BaseClass::CreateCustomFilterConditions(filterParams, conditions);
 }
 
 
@@ -285,6 +266,8 @@ QVariantMap CDocumentShareDbDelegateComp::CreateBindValues(const imtauth::IDocum
 
 	// Stored as ",id1,id2," so that a single LIKE '%,id,%' finds a group
 	retVal.insert(":TargetGroupIds", targetGroupIds.isEmpty() ? QStringLiteral("") : QStringLiteral(",%1,").arg(QString::fromUtf8(targetGroupIds.join(','))));
+	retVal.insert(":DistributionMode", static_cast<int>(shareInfo.GetDistributionMode()));
+	retVal.insert(":ContractId", NullableText(QString::fromUtf8(shareInfo.GetContractId())));
 	retVal.insert(":AccessLevel", static_cast<int>(shareInfo.GetAccessLevel()));
 	retVal.insert(":Status", static_cast<int>(shareInfo.GetStatus()));
 	retVal.insert(":ValidUntil", NullableTime(shareInfo.GetValidUntil()));

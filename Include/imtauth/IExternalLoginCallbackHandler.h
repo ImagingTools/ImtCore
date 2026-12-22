@@ -25,13 +25,17 @@ public:
 		Finish the login identified by the state parameter.
 		\param providerError	error reported by the provider instead of a code, empty on success.
 		\param message			[out] text shown to the user in the browser.
+		\param browserKey		[out] secret the browser keeps in a cookie, so a front-channel sign-out at the provider
+								finds the sessions of this sign-in (IExternalLoginController::HandleFrontchannelLogout);
+								empty if none.
 		\return true if the login succeeded.
 	*/
 	virtual bool HandleCallback(
 				const QByteArray& state,
 				const QByteArray& code,
 				const QString& providerError,
-				QString& message) const = 0;
+				QString& message,
+				QByteArray& browserKey) const = 0;
 };
 
 

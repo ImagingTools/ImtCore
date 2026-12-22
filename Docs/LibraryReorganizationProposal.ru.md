@@ -22,7 +22,7 @@
 #### 1. **Технические уровни на основе суффиксов**
 - `*gui` - Компоненты пользовательского интерфейса на Qt (9 библиотек: imt3dgui, imtauthgui, imtdbgui, imtdevgui, imtgui, imthypegui, imtlicgui, imtloggui, imtreportgui)
 - `*gql` - Конечные точки GraphQL API (8 библиотек: imtgql, imtclientgql, imtservergql, imtguigql, imtgqltest, imtauthgql, imtlicgql, imtdbgql)
-- `*db` - Уровни постоянного хранения данных (2 библиотеки: imtauthdb, imtlicdb)
+- `*db` - Уровни постоянного хранения данных (1 библиотека: imtauthdb)
 - `*qml` - Компоненты UI на QML/JavaScript (3 библиотеки: imtqml, imtqml2d, imtstylecontrolsqml)
 - `gen*` - Генераторы кода (3 библиотеки: imtsdlgencpp, imtsdlgenqml, imtddl)
 
@@ -88,7 +88,6 @@ Include/
 │
 ├── licensing/                     # Управление лицензиями
 │   ├── core/                      # imtlic → licensing/core
-│   ├── db/                        # imtlicdb → licensing/db
 │   ├── gql/                       # imtlicgql → licensing/gql
 │   └── gui/                       # imtlicgui → licensing/gui
 │
@@ -462,7 +461,6 @@ domain/
 | imthypegui | visualization/hypermedia/gui | UI гипермедиа |
 | imtimg | content/images | Обработка изображений |
 | imtlic | licensing/core | Управление лицензиями |
-| imtlicdb | licensing/db | Постоянство лицензий |
 | imtlicgql | licensing/gql | Лицензирование GraphQL API |
 | imtlicgui | licensing/gui | UI лицензирования |
 | imtlog | reporting/logging/core | Фреймворк логирования |

@@ -15,6 +15,27 @@ namespace imthypedb
 {
 
 
+namespace
+{
+
+
+QByteArray ToJson(const iser::ISerializable* objectPtr)
+{
+	QByteArray retVal;
+	if (objectPtr != nullptr){
+		iser::CJsonMemWriteArchive archive(nullptr);
+		if (const_cast<iser::ISerializable*>(objectPtr)->Serialize(archive)){
+			retVal = archive.GetData();
+		}
+	}
+
+	return retVal;
+}
+
+
+} // namespace
+
+
 // public methods
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
@@ -154,48 +175,16 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CJobTicketDatabaseDelegateComp::C
 		uuid = proposedObjectId;
 	}
 
-	// Serialize Params to JSON
-	QByteArray paramsData;
-	iprm::IParamsSetSharedPtr paramsPtr = jobTicketPtr->GetParams();
-	if (paramsPtr.IsValid()){
-		iser::CJsonMemWriteArchive archive(nullptr);
-		if (paramsPtr->Serialize(archive)){
-			paramsData = archive.GetData();
-		}
-	}
-
-	// Serialize Results to JSON
-	QByteArray resultsData;
-	const imthype::IJobOutput* resultsPtr = jobTicketPtr->GetResults();
-	if (resultsPtr != nullptr){
-		iser::ISerializable* serializablePtr = const_cast<iser::ISerializable*>(dynamic_cast<const iser::ISerializable*>(resultsPtr));
-		if (serializablePtr != nullptr){
-			iser::CJsonMemWriteArchive archive(nullptr);
-			if (serializablePtr->Serialize(archive)){
-				resultsData = archive.GetData();
-			}
-		}
-	}
-
-	// Serialize Input to JSON
-	QByteArray inputData;
-	const imtbase::IReferenceCollection* inputPtr = jobTicketPtr->GetInput();
-	if (inputPtr != nullptr){
-		auto serializablePtr = const_cast<iser::ISerializable*>(dynamic_cast<const iser::ISerializable*>(inputPtr));
-		if (serializablePtr != nullptr){
-			iser::CJsonMemWriteArchive archive(nullptr);
-			if (serializablePtr->Serialize(archive)){
-				inputData = archive.GetData();
-			}
-		}
-	}
+	const QByteArray paramsData = ToJson(jobTicketPtr->GetParams().GetPtr());
+	const QByteArray resultsData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetResults()));
+	const QByteArray inputData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetInput()));
 
 	NewObjectQuery retVal;
 	retVal.query = QStringLiteral(R"(INSERT INTO "JobTickets"("Id", "TypeId", "Name", "ContextId", "Progress", "ProcessingStatus", "Params", "Results", "Input", "Added") VALUES('%1', '%2', '%3', '%4', %5, %6, '%7', '%8', '%9', '%10');)")
-				.arg(proposedObjectId)
-				.arg(typeId)
+				.arg(imtdb::EscapeSql(QString::fromUtf8(proposedObjectId)))
+				.arg(imtdb::EscapeSql(QString::fromUtf8(typeId)))
 				.arg(imtdb::SqlEncode(name))
-				.arg(contextId)
+				.arg(imtdb::EscapeSql(QString::fromUtf8(contextId)))
 				.arg(progress)
 				.arg(static_cast<int>(processingStatus))
 				.arg(imtdb::SqlEncode(QString::fromUtf8(paramsData)))
@@ -206,39 +195,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CJobTicketDatabaseDelegateComp::C
 	retVal.objectName = name;
 
 	return retVal;
-}
-
-
-QByteArray CJobTicketDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const imtbase::ICollectionInfo::Ids& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(objectId);
-	}
-
-	QString query = QString(
-						"DELETE FROM \"JobTickets\" WHERE \"Id\" IN (%1);")
-						.arg(
-							quotedIds.join(", ")
-							);
-
-	return query.toUtf8();
-}
-
-
-QByteArray CJobTicketDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -260,47 +216,15 @@ QByteArray CJobTicketDatabaseDelegateComp::CreateUpdateObjectQuery(
 	double progress = jobTicketPtr->GetProgress();
 	imthype::IJobQueueManager::ProcessingStatus processingStatus = jobTicketPtr->GetProcessingStatus();
 
-	// Serialize Params to JSON
-	QByteArray paramsData;
-	iprm::IParamsSetSharedPtr paramsPtr = jobTicketPtr->GetParams();
-	if (paramsPtr.IsValid()){
-		iser::CJsonMemWriteArchive archive(nullptr);
-		if (paramsPtr->Serialize(archive)){
-			paramsData = archive.GetData();
-		}
-	}
-
-	// Serialize Results to JSON
-	QByteArray resultsData;
-	const imthype::IJobOutput* resultsPtr = jobTicketPtr->GetResults();
-	if (resultsPtr != nullptr){
-		auto serializablePtr = const_cast<iser::ISerializable*>(dynamic_cast<const iser::ISerializable*>(resultsPtr));
-		if (serializablePtr != nullptr){
-			iser::CJsonMemWriteArchive archive(nullptr);
-			if (serializablePtr->Serialize(archive)){
-				resultsData = archive.GetData();
-			}
-		}
-	}
-
-	// Serialize Input to JSON
-	QByteArray inputData;
-	const imtbase::IReferenceCollection* inputPtr = jobTicketPtr->GetInput();
-	if (inputPtr != nullptr){
-		auto serializablePtr = const_cast<iser::ISerializable*>(dynamic_cast<const iser::ISerializable*>(inputPtr));
-		if (serializablePtr != nullptr){
-			iser::CJsonMemWriteArchive archive(nullptr);
-			if (serializablePtr->Serialize(archive)){
-				inputData = archive.GetData();
-			}
-		}
-	}
+	const QByteArray paramsData = ToJson(jobTicketPtr->GetParams().GetPtr());
+	const QByteArray resultsData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetResults()));
+	const QByteArray inputData = ToJson(dynamic_cast<const iser::ISerializable*>(jobTicketPtr->GetInput()));
 
 	QByteArray retVal = QStringLiteral(R"(UPDATE "JobTickets" SET "TypeId" = '%1', "Name" = '%3', "ContextId" = '%4', "Progress" = %5, "ProcessingStatus" = %6, "Params" = '%7', "Results" = '%8', "Input" = '%9', "TimeStamp" = '%10' WHERE "Id" ='%2';)")
-				.arg(typeId)
-				.arg(objectId)
+				.arg(imtdb::EscapeSql(QString::fromUtf8(typeId)))
+				.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
 				.arg(imtdb::SqlEncode(name))
-				.arg(contextId)
+				.arg(imtdb::EscapeSql(QString::fromUtf8(contextId)))
 				.arg(progress)
 				.arg(static_cast<int>(processingStatus))
 				.arg(imtdb::SqlEncode(QString::fromUtf8(paramsData)))
@@ -335,20 +259,10 @@ QByteArray CJobTicketDatabaseDelegateComp::CreateRenameObjectQuery(
 
 	QByteArray retVal = QStringLiteral(R"(UPDATE "JobTickets" SET "Name" = '%1', "TimeStamp" = '%3' WHERE "Id" = '%2';)")
 			.arg(imtdb::SqlEncode(newObjectName))
-			.arg(objectId)
+			.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
 			.arg(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)).toLocal8Bit();
 
 	return retVal;
-}
-
-
-QByteArray CJobTicketDatabaseDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 

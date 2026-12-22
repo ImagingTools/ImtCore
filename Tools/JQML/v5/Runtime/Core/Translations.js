@@ -148,4 +148,55 @@ function translateId(catalog, id, n){
     return replacePercentN(text, n, catalog && catalog.language)
 }
 
-module.exports = { emptyCatalog, parseTs, lookup, pluralForm, replacePercentN, translate, translateId }
+// ---- the catalogs of a bundle ----------------------------------------------------------------
+// The compiler reads the .ts files of the translation_dir of the config with parseTs and embeds the catalogs into the
+// bundle (compiler/translations.js); the page takes them from there, so a language is there at once and no .ts file is
+// loaded or parsed in the browser. A catalog is embedded by the name of its file without .ts ("ImtCore_ru_RU"), the
+// name the context of the application looks for (WebContext: <application>_<language>).
+
+// a catalog as plain data: { language, contexts: { context: { source\u0004disambiguation: translation } }, ids: { id: translation } }
+function toData(catalog){
+    let contexts = {}
+    for(let [name, messages] of catalog.contexts){
+        if(messages.size) contexts[name] = Object.fromEntries(messages)
+    }
+    return { language: catalog.language, contexts, ids: Object.fromEntries(catalog.ids) }
+}
+
+// the data of a catalog into catalog: a message that is there already is replaced (a later .ts file wins, as parseTs)
+function mergeData(data, catalog = emptyCatalog()){
+    catalog.cache = null
+    if(data.language && !catalog.language) catalog.language = data.language
+    for(let name of Object.keys(data.contexts || {})){
+        let messages = catalog.contexts.get(name)
+        if(!messages) catalog.contexts.set(name, messages = new Map())
+        let source = data.contexts[name]
+        for(let key of Object.keys(source)) messages.set(key, source[key])
+    }
+    for(let id of Object.keys(data.ids || {})) catalog.ids.set(id, data.ids[id])
+    return catalog
+}
+
+const embedded = new Map()      // the name of a .ts file without .ts -> the data of its catalog
+
+function addEmbedded(catalogs){
+    for(let name of Object.keys(catalogs || {})) embedded.set(name, catalogs[name])
+}
+
+// merges the embedded catalog of the file name into catalog; false when the bundle has none
+function mergeEmbedded(catalog, name){
+    let data = embedded.get(name)
+    if(!data) return false
+    mergeData(data, catalog)
+    return true
+}
+
+// the bundle has a catalog of the prefix in some language (a prefix without one is no translation_dir of the config)
+function embedsPrefix(prefix){
+    for(let name of embedded.keys()){
+        if(prefix ? name.startsWith(prefix + '_') : /^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?$/.test(name)) return true
+    }
+    return false
+}
+
+module.exports = { emptyCatalog, parseTs, lookup, pluralForm, replacePercentN, translate, translateId, toData, mergeData, addEmbedded, mergeEmbedded, embedsPrefix }

@@ -1135,7 +1135,6 @@ void CObjectCollectionViewComp::OnTypeChanged()
 	Q_ASSERT(collectionPtr != nullptr);
 
 	if (!IsUpdateBlocked()){
-		m_tableModel.SetCurrentTypeId(m_currentTypeId);
 		m_tableModel.UpdateFromData(*collectionPtr, istd::IChangeable::GetAnyChange());
 	}
 
@@ -1512,12 +1511,7 @@ void CObjectCollectionViewComp::TableModel::UpdateFromData(const imtbase::IObjec
 	beginResetModel();
 
 	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter("Filter", &m_filter);
-	filterParams.SetEditableParameter("ObjectTypeIdFilter", &m_objectTypeIdFilter);
-
-	m_objectTypeIdFilter.SetObjectTypeId(m_parent.m_currentTypeId);
-
-	filterParams.SetSlaveSet(m_parent.m_filterParamsCompPtr.GetPtr());
+	PrepareFilterParams(filterParams);
 
 	m_totalRowCount = collection.GetElementsCount(&filterParams);
 	m_fetchedRowCount = 0;
@@ -1694,15 +1688,20 @@ void CObjectCollectionViewComp::TableModel::SetSorting(int logicalIndex, Qt::Sor
 }
 
 
-void CObjectCollectionViewComp::TableModel::SetCurrentTypeId(const QByteArray & typeId)
+void CObjectCollectionViewComp::TableModel::PrepareFilterParams(iprm::CParamsSet& filterParams)
 {
-	m_filter.SetObjectTypeId(typeId);
-}
+	m_objectTypeIdFilter.SetObjectTypeId(m_parent.m_currentTypeId);
+	filterParams.SetEditableParameter(QByteArrayLiteral("ObjectTypeIdFilter"), &m_objectTypeIdFilter);
 
+	// SetTextFilter() and SetSorting() put the text and the sorting into the complex filter of the filtering parameters
+	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(m_parent.m_filterParamsCompPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"), false);
+	if (!complexFilterParamPtr.IsValid()){
+		m_complexFilter.ResetData();
+		imtbase::CComplexCollectionFilterHelper::AddCollectionFilter(m_complexFilter, m_filter);
+		filterParams.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &m_complexFilter);
+	}
 
-const imtbase::ICollectionFilter& CObjectCollectionViewComp::TableModel::GetFilter() const
-{
-	return m_filter;
+	filterParams.SetSlaveSet(m_parent.m_filterParamsCompPtr.GetPtr());
 }
 
 
@@ -1916,7 +1915,7 @@ void CObjectCollectionViewComp::TableModel::fetchMore(const QModelIndex& parent)
 	beginInsertRows(QModelIndex(), start, start + itemsToFetch - 1);
 
 	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter("Filter", &m_filter);
+	PrepareFilterParams(filterParams);
 
 	istd::TDelPtr<imtbase::IObjectCollectionIterator> collectionIterator = collectionPtr->CreateObjectCollectionIterator(QByteArray(), start, itemsToFetch, &filterParams);
 

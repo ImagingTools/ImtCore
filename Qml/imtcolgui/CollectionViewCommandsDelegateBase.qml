@@ -148,8 +148,7 @@ ViewCommandsDelegateBase {
 				exportFileIO.source = name;
 			}
 
-			let encodedStr = Qt.atob(data);
-			exportFileIO.write(encodedStr);
+			exportFileIO.write(Functions.decodeBase64(data));
 
 			collectionViewCommandsDelegate.exportFinished()
 		}
@@ -212,6 +211,7 @@ ViewCommandsDelegateBase {
 			commandsController.setCommandIsEnabled("Import", !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Remove", selection.length > 0 && !showingDisableObjects && !hasReceived);
 			commandsController.setCommandIsEnabled("Share", selection.length > 0 && !showingDisableObjects && !hasReceived);
+			commandsController.setCommandIsEnabled("Transfer", selection.length > 0 && !showingDisableObjects && !hasReceived);
 			commandsController.setCommandIsEnabled("RemoveAll", !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Edit", selection.length > 0 && !showingDisableObjects);
 			commandsController.setCommandIsEnabled("Export", selection.length === 1 && !showingDisableObjects);
@@ -486,8 +486,9 @@ ViewCommandsDelegateBase {
 					collectionViewCommandsDelegate.onImportDialogResult(fileName, encodedData, mimeType);
 				}
 				else {
-					//fileSize =
-					//collectionViewCommandsDelegate.beginImport(fileNameWithExt, filePath, fileSize)
+					fileIO.source = filePath
+					fileSize = fileIO.size()
+					collectionViewCommandsDelegate.beginImport(fileNameWithExt, filePath, fileSize)
 				}
 			}
 		}//onAccepted
@@ -511,8 +512,6 @@ ViewCommandsDelegateBase {
 		property var mimeTypes: collectionViewCommandsDelegate.exportDialogMimeTypes;
 
 		onAccepted: {
-			let filePath = fileDialogSave.file.toString();
-
 			let mimeType = ""
 			if (Qt.platform.os == "web"){
 				exportFileIO.source = fileDialogSave.currentFile;
@@ -526,6 +525,7 @@ ViewCommandsDelegateBase {
 				mimeType = mimeTypes[index]
 			}
 			else{
+				let filePath = fileDialogSave.file.toString();
 				let extension = filePath.substring(filePath.lastIndexOf('.') + 1);
 				fileDialogSave.fileExt = extension;
 

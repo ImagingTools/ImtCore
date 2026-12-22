@@ -26,6 +26,12 @@ namespace imtdesk
 class ITicketAction: virtual public imtauth::IUserRecentAction
 {
 public:
+	static const inline QByteArray s_statusChangedActionTypeId = QByteArrayLiteral("StatusChanged");
+	static const inline QByteArray s_assignedActionTypeId = QByteArrayLiteral("Assigned");
+	static const inline QByteArray s_scheduleChangedActionTypeId = QByteArrayLiteral("ScheduleChanged");
+	static const inline QByteArray s_priorityChangedActionTypeId = QByteArrayLiteral("PriorityChanged");
+	static const inline QByteArray s_resultActionTypeId = QByteArrayLiteral("Result");
+
 	/**
 		Get the ticket ID this action belongs to.
 	*/

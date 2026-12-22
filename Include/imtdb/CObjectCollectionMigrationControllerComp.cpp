@@ -6,23 +6,12 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
+// ImtCore includes
+#include <imtdb/imtdb.h>
+
 
 namespace imtdb
 {
-
-namespace
-{
-
-QString GetSqlResourcePath(const imtdb::IDatabaseEngine& databaseEngine, const QString& fileName)
-{
-	const QByteArray databaseDriverId = databaseEngine.GetDatabaseDriverId();
-	const bool isSqlite = databaseDriverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-	const QString prefix = isSqlite ? QStringLiteral(":/SQL/SQLite/") : QStringLiteral(":/SQL/Postgres/");
-	return prefix + fileName;
-}
-
-} // namespace
-
 
 // protected methods
 

@@ -110,6 +110,36 @@ QtObject {
 		return formatted
 	}
 
+	// A time of the server (ISO 8601) in the time zone and the locale of the client; any other text stays as it is
+	function dateTimeText(isoTime){
+		let text = isoTime === undefined || isoTime === null ? "" : String(isoTime)
+		if (!/^\d{4}-\d{2}-\d{2}T/.test(text)){
+			return text
+		}
+
+		let date = new Date(text)
+		if (isNaN(date.getTime())){
+			return text
+		}
+
+		return date.toLocaleString(Qt.locale(), Locale.ShortFormat)
+	}
+
+	// The date of an ISO 8601 time in the client's time zone and locale, without the time of day
+	function dateText(isoTime){
+		let text = isoTime === undefined || isoTime === null ? "" : String(isoTime)
+		if (!/^\d{4}-\d{2}-\d{2}T/.test(text)){
+			return text
+		}
+
+		let date = new Date(text)
+		if (isNaN(date.getTime())){
+			return text
+		}
+
+		return date.toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+	}
+
 
 	function formatPhoneNumber(phone, separator){
 		if(!phone || phone === ""){
@@ -438,5 +468,23 @@ QtObject {
 
 	function fuzzyIsNull(a){
 		return Math.abs(a) <= 0.00001;
+	}
+
+	/*!
+		Decodes the base64 text to the data for \c FileIO.write().
+		In the native client Qt.atob() of a string decodes the bytes as UTF-8 and loses the binary data, so the ArrayBuffer overload is used;
+		in the web the string of bytes of the browser atob() is taken: Qt.atob() of JQML v5 reads the bytes as UTF-8 as well.
+	*/
+	function decodeBase64(base64Text){
+		if (Qt.platform.os == "web"){
+			return window.atob(base64Text)
+		}
+
+		let bytes = new Uint8Array(base64Text.length)
+		for (let i = 0; i < base64Text.length; i++){
+			bytes[i] = base64Text.charCodeAt(i)
+		}
+
+		return Qt.atob(bytes.buffer)
 	}
 }

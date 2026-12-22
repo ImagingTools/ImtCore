@@ -79,6 +79,43 @@ bool CSchedulerParamsRepresentationControllerComp::GetDataModelFromSdlRepresenta
 }
 
 
+bool CSchedulerParamsRepresentationControllerComp::CheckSdlRepresentation(
+			const sdl::V1_0::imtbase::CSchedulerParam& sdlRepresentation,
+			const istd::IChangeable& /*dataModel*/,
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
+{
+	if (!sdlRepresentation.interval || !sdlRepresentation.startTime){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The interval or the start time is missing"), paramsPtr);
+
+		return false;
+	}
+
+	// 0 and an empty start time are the defaults of SchedulerParams, so a page that was not edited can be saved again
+	if (*sdlRepresentation.interval < 0){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The interval must not be negative"), paramsPtr);
+
+		return false;
+	}
+
+	const QString format = m_dateFormatAttrPtr.IsValid() ? *m_dateFormatAttrPtr : QStringLiteral("dd-MM-yyyy HH:mm");
+	const QString startTime = *sdlRepresentation.startTime;
+	if (!startTime.isEmpty() && !QDateTime::fromString(startTime, format).isValid()){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The start time '%1' does not match the format %2"), paramsPtr).arg(startTime, format);
+
+		return false;
+	}
+
+	return true;
+}
+
+
+const iqt::ITranslationManager* CSchedulerParamsRepresentationControllerComp::GetTranslationManager() const
+{
+	return m_translationManagerCompPtr.GetPtr();
+}
+
+
 } // namespace imtserverapp
 
 

@@ -5,12 +5,8 @@
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
-#include <imtauth/ITenantRelationshipInfo.h>
-#include <imtauth/ITenantRelationshipProposalInfo.h>
 #include <imtauth/ITenantConnectionRequestInfo.h>
 #include <imtauth/ITenantConnectionInfo.h>
-#include <imtauth/ICrossOrgGrant.h>
-#include <imtauth/IContract.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -28,6 +24,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Permissions.h>
 #include <imtauthgql/CAssignmentCollector.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtservergql/imtservergql.h>
 #include <imtservergql/CAuthorizationSnapshot.h>
 
@@ -41,597 +38,12 @@
 
 
 /**
-	\file imtauthgql.h
-	\brief Main header file for the imtauthgql module - Authentication GraphQL API Layer
-	
-	This file provides namespace-level documentation for the imtauthgql module.
-	Include this file to access the complete imtauthgql module documentation in Doxygen.
-*/
-
-/**
 	\namespace imtauthgql
 	\brief Authentication GraphQL API Layer Module
-	
+
 	The \b imtauthgql module provides GraphQL API endpoints for authentication and
 	authorization services, enabling remote user management, role administration,
 	permission checking, and session handling through GraphQL queries and mutations.
-	
-	\section imtauthgql_overview Overview
-	
-	This module acts as the GraphQL API layer for imtauth, providing:
-	- User registration, login, and management
-	- Role and permission administration
-	- Group membership operations
-	- Session and token management
-	- Personal access token generation
-	- Permission checking and validation
-	- Login status subscriptions (real-time)
-	- User settings synchronization
-	
-	\section imtauthgql_architecture Architecture
-	
-	\subsection imtauthgql_patterns Design Patterns
-	
-	<b>Adapter Pattern:</b>
-	- Adapts imtauth domain model to GraphQL schema
-	- Controllers translate GraphQL requests to business logic
-	- Response payloads adapt business results to GraphQL format
-	- Clean separation between API and domain layers
-	
-	<b>Controller Pattern:</b>
-	- Collection controllers for bulk operations (list, filter)
-	- Object controllers for single-object operations (get, update)
-	- Action controllers for specific operations (login, register)
-	- Clear responsibility separation
-	
-	<b>Provider Pattern:</b>
-	- Info providers supply data for GraphQL resolvers
-	- Client request managers handle remote operations
-	- Token-based permission providers for authorization
-	- Abstraction over data sources
-	
-	<b>Observer Pattern:</b>
-	- Login status subscriptions for real-time updates
-	- Subscriber controllers broadcast authentication events
-	- WebSocket-based real-time communication
-	
-	\subsection imtauthgql_core_components Core Components
-	
-	The module provides GraphQL controllers and providers:
-	
-	<b>User Management Controllers:</b>
-	\code
-	CRemoteUserControllerComp (imtauth::ISuperuserProvider)
-	├─ OnRegisterUser() - Create new user account
-	├─ OnChangePassword() - Update user password
-	├─ OnCheckEmail() - Validate email availability
-	├─ OnSendEmailCode() - Email verification code
-	├─ OnCheckEmailCode() - Verify email code
-	└─ Remote user operations via GraphQL
-	    │
-	    ├─ CUserCollectionControllerComp - List/filter users
-	    └─ CUserSettingsControllerComp - User preferences
-	\endcode
-	
-	<b>Role Management Controllers:</b>
-	\code
-	CRoleRemoteCollectionControllerComp
-	├─ List roles with filtering
-	├─ Create and update roles
-	├─ Assign permissions to roles
-	└─ Role hierarchy management
-	    │
-	    └─ CClientRequestRoleManagerComp - Remote role operations
-	\endcode
-	
-	<b>Permission Management:</b>
-	\code
-	CRemotePermissionCheckerComp (iauth::IPermissionChecker)
-	├─ CheckPermission() - Remote permission validation
-	├─ HasPermission() - Boolean permission check
-	└─ Integration with authorization system
-	    │
-	    └─ CTokenBasedPermissionsProviderComp (iauth::IRightsProvider)
-	        ├─ Token-based permission checking
-	        ├─ JWT or session token validation
-	        └─ Stateless authorization
-	\endcode
-	
-	<b>Session and Token Management:</b>
-	\code
-	CPersonalAccessTokenControllerComp
-	├─ GenerateToken() - Create personal access token
-	├─ RevokeToken() - Invalidate token
-	├─ ListTokens() - Get user's active tokens
-	└─ Token expiration management
-	    │
-	    └─ CLoginStatusSubscriberControllerComp
-	        ├─ OnLogin subscription - Real-time login events
-	        ├─ OnLogout subscription - Real-time logout events
-	        └─ WebSocket-based event broadcasting
-	\endcode
-	
-	<b>Group Management:</b>
-	\code
-	CClientRequestGroupManagerComp
-	├─ CreateGroup() - New group creation
-	├─ AddUserToGroup() - Group membership
-	├─ RemoveUserFromGroup() - Remove member
-	└─ Group hierarchy operations
-	\endcode
-	
-	<b>Data Providers:</b>
-	\code
-	CClientRequestUserInfoProviderComp (imtauth::IUserInfoProvider)
-	├─ GetUserInfo() - Retrieve user details
-	├─ GetUsersByIds() - Bulk user lookup
-	└─ User data for GraphQL resolvers
-	    │
-	    ├─ CClientRequestRoleInfoProviderComp - Role information
-	    └─ CClientRequestGroupInfoProviderComp - Group information
-	\endcode
-	
-	<b>User Representation:</b>
-	\code
-	CUserRepresentationController
-	├─ GetUserRepresentation() - User display info
-	├─ Avatar and profile data
-	└─ Public user information
-	\endcode
-	
-	<b>User Actions:</b>
-	\code
-	CUserActionCollectionControllerComp
-	├─ LogAction() - Record user action
-	├─ GetActionHistory() - Query action log
-	└─ Audit trail for compliance
-	\endcode
-	
-	\section imtauthgql_graphql_schema GraphQL Schema Overview
-	
-	\subsection imtauthgql_queries Queries
-	
-	**User Queries:**
-	\code{.graphql}
-	type Query {
-	    # Get current user
-	    me: User
-	    
-	    # Get user by ID
-	    user(id: ID!): User
-	    
-	    # List users with filtering
-	    users(
-	        filter: UserFilter
-	        limit: Int
-	        offset: Int
-	    ): UserConnection
-	    
-	    # Check email availability
-	    checkEmail(email: String!): CheckEmailPayload
-	}
-	\endcode
-	
-	**Role Queries:**
-	\code{.graphql}
-	type Query {
-	    # Get role by ID
-	    role(id: ID!): Role
-	    
-	    # List all roles
-	    roles: [Role!]!
-	    
-	    # Check if user has permission
-	    hasPermission(permission: String!): Boolean!
-	}
-	\endcode
-	
-	**Token Queries:**
-	\code{.graphql}
-	type Query {
-	    # List user's personal access tokens
-	    personalAccessTokens: [PersonalAccessToken!]!
-	}
-	\endcode
-	
-	\subsection imtauthgql_mutations Mutations
-	
-	**User Mutations:**
-	\code{.graphql}
-	type Mutation {
-	    # Register new user
-	    registerUser(
-	        email: String!
-	        password: String!
-	        name: String!
-	    ): RegisterUserPayload!
-	    
-	    # Change password
-	    changePassword(
-	        oldPassword: String!
-	        newPassword: String!
-	    ): ChangePasswordPayload!
-	    
-	    # Send email verification code
-	    sendEmailCode(email: String!): SendEmailCodePayload!
-	    
-	    # Verify email code
-	    checkEmailCode(
-	        email: String!
-	        code: String!
-	    ): CheckEmailCodePayload!
-	}
-	\endcode
-	
-	**Token Mutations:**
-	\code{.graphql}
-	type Mutation {
-	    # Generate personal access token
-	    generatePersonalAccessToken(
-	        name: String!
-	        expiresIn: Int
-	    ): GenerateTokenPayload!
-	    
-	    # Revoke token
-	    revokePersonalAccessToken(
-	        tokenId: ID!
-	    ): RevokeTokenPayload!
-	}
-	\endcode
-	
-	\subsection imtauthgql_subscriptions Subscriptions
-	
-	**Real-time Authentication Events:**
-	\code{.graphql}
-	type Subscription {
-	    # Subscribe to login events
-	    onLogin: LoginEvent!
-	    
-	    # Subscribe to logout events
-	    onLogout: LogoutEvent!
-	    
-	    # Subscribe to user status changes
-	    onUserStatusChanged(userId: ID!): UserStatusEvent!
-	}
-	\endcode
-	
-	\section imtauthgql_usage Usage Examples
-	
-	\subsection imtauthgql_client_setup Client Setup
-	
-	**Setting up GraphQL Client:**
-	\code{.cpp}
-	// Create GraphQL client request manager
-	auto clientRequestManager = CClientRequestManagerComp::CreateInstance();
-	
-	// Configure server connection
-	auto serverConnection = CServerConnectionInterfaceParamComp::CreateInstance();
-	serverConnection->SetHost("api.example.com");
-	serverConnection->SetHttpPort(443);
-	serverConnection->SetConnectionFlags(
-	    imtcom::IServerConnectionInterface::CF_SECURE);
-	
-	clientRequestManager->SetAttribute("ServerConnection", serverConnection.get());
-	
-	// Setup authentication token
-	QString authToken = GetAuthToken();
-	clientRequestManager->SetAuthenticationToken(authToken);
-	
-	// Create user controller
-	auto userController = CRemoteUserControllerComp::CreateInstance();
-	userController->SetAttribute("ClientRequestManager", 
-	                            clientRequestManager.get());
-	\endcode
-	
-	\subsection imtauthgql_user_registration User Registration
-	
-	**Register New User:**
-	\code{.cpp}
-	// Prepare registration request
-	sdl::V1_0::imtauth::CRegisterUserGqlRequest request;
-	request.SetEmail("newuser@example.com");
-	request.SetPassword("SecurePassword123!");
-	request.SetName("John Doe");
-	
-	// Execute mutation
-	QString errorMessage;
-	auto payload = userController->OnRegisterUser(
-	    request,
-	    gqlRequest,
-	    errorMessage);
-	
-	if (errorMessage.isEmpty()) {
-	    qDebug() << "User registered successfully:" << payload.GetUserId();
-	} else {
-	    qCritical() << "Registration failed:" << errorMessage;
-	}
-	\endcode
-	
-	\subsection imtauthgql_password_change Password Change
-	
-	**Change User Password:**
-	\code{.cpp}
-	// Prepare change password request
-	sdl::V1_0::imtauth::CChangePasswordGqlRequest request;
-	request.SetOldPassword("OldPassword123");
-	request.SetNewPassword("NewSecurePassword456!");
-	
-	// Execute mutation
-	QString errorMessage;
-	auto payload = userController->OnChangePassword(
-	    request,
-	    gqlRequest,
-	    errorMessage);
-	
-	if (errorMessage.isEmpty()) {
-	    qDebug() << "Password changed successfully";
-	} else {
-	    qCritical() << "Password change failed:" << errorMessage;
-	}
-	\endcode
-	
-	\subsection imtauthgql_permission_check Permission Checking
-	
-	**Check User Permission:**
-	\code{.cpp}
-	// Create remote permission checker
-	auto permissionChecker = CRemotePermissionCheckerComp::CreateInstance();
-	permissionChecker->SetAttribute("ClientRequestManager", 
-	                               clientRequestManager.get());
-	
-	// Check permission
-	QString userId = GetCurrentUserId();
-	QString permission = "users.manage";
-	
-	bool hasPermission = permissionChecker->CheckPermission(
-	    userId,
-	    permission);
-	
-	if (hasPermission) {
-	    // User has permission - show admin UI
-	    ShowUserManagementInterface();
-	} else {
-	    // Permission denied
-	    ShowAccessDeniedMessage();
-	}
-	\endcode
-	
-	\subsection imtauthgql_personal_tokens Personal Access Tokens
-	
-	**Generate Personal Access Token:**
-	\code{.cpp}
-	// Create token controller
-	auto tokenController = CPersonalAccessTokenControllerComp::CreateInstance();
-	tokenController->SetAttribute("ClientRequestManager", 
-	                             clientRequestManager.get());
-	
-	// Generate token
-	sdl::V1_0::imtauth::CGenerateTokenGqlRequest request;
-	request.SetName("API Access Token");
-	request.SetExpiresIn(2592000); // 30 days
-	
-	QString errorMessage;
-	auto payload = tokenController->OnGenerateToken(
-	    request,
-	    gqlRequest,
-	    errorMessage);
-	
-	if (errorMessage.isEmpty()) {
-	    QString token = payload.GetToken();
-	    qDebug() << "Generated token:" << token;
-	    
-	    // Store token securely for API access
-	    StoreToken(token);
-	} else {
-	    qCritical() << "Token generation failed:" << errorMessage;
-	}
-	\endcode
-	
-	\subsection imtauthgql_login_subscription Login Status Subscription
-	
-	**Subscribe to Login Events:**
-	\code{.cpp}
-	// Create subscription controller
-	auto loginSubscriber = CLoginStatusSubscriberControllerComp::CreateInstance();
-	loginSubscriber->SetAttribute("ClientRequestManager", 
-	                             clientRequestManager.get());
-	
-	// Connect to subscription signals
-	connect(loginSubscriber, &CLoginStatusSubscriberControllerComp::OnLogin,
-	        this, &MyApp::HandleUserLogin);
-	connect(loginSubscriber, &CLoginStatusSubscriberControllerComp::OnLogout,
-	        this, &MyApp::HandleUserLogout);
-	
-	// Start subscription
-	loginSubscriber->SubscribeToLoginEvents();
-	
-	// Handler implementation
-	void MyApp::HandleUserLogin(const LoginEvent& event)
-	{
-	    qDebug() << "User logged in:" << event.GetUserId()
-	             << "from" << event.GetIpAddress();
-	    
-	    // Update UI to show online status
-	    UpdateUserStatus(event.GetUserId(), "online");
-	}
-	\endcode
-	
-	\section imtauthgql_integration Integration Patterns
-	
-	\subsection imtauthgql_with_ui Integration with UI
-	
-	**Pattern: Login Form with GraphQL:**
-	\code{.cpp}
-	class CLoginFormComp : public ACF_COMPONENT(ILoginForm)
-	{
-	    I_REFERENCE(CRemoteUserControllerComp, m_userController)
-	    
-	    QPushButton* m_loginButton;
-	    QLineEdit* m_emailEdit;
-	    QLineEdit* m_passwordEdit;
-	    
-	public:
-	    void OnLoginButtonClicked()
-	    {
-	        QString email = m_emailEdit->text();
-	        QString password = m_passwordEdit->text();
-	        
-	        // Validate input
-	        if (!ValidateEmail(email)) {
-	            ShowError("Invalid email address");
-	            return;
-	        }
-	        
-	        // Prepare GraphQL request
-	        sdl::V1_0::imtauth::CLoginGqlRequest request;
-	        request.SetEmail(email);
-	        request.SetPassword(password);
-	        
-	        // Show loading indicator
-	        SetUIEnabled(false);
-	        ShowLoadingSpinner();
-	        
-	        // Execute login mutation asynchronously
-	        QString errorMessage;
-	        auto future = QtConcurrent::run([this, request]() {
-	            return m_userController->OnLogin(request, 
-	                                             imtgql::CGqlRequest(), 
-	                                             errorMessage);
-	        });
-	        
-	        // Handle result
-	        auto watcher = new QFutureWatcher<LoginPayload>(this);
-	        connect(watcher, &QFutureWatcher::finished, [this, watcher]() {
-	            auto payload = watcher->result();
-	            
-	            HideLoadingSpinner();
-	            SetUIEnabled(true);
-	            
-	            if (payload.IsSuccess()) {
-	                // Store auth token
-	                QString token = payload.GetAuthToken();
-	                StoreAuthToken(token);
-	                
-	                // Navigate to main app
-	                emit LoginSuccessful();
-	            } else {
-	                ShowError(payload.GetErrorMessage());
-	            }
-	            
-	            watcher->deleteLater();
-	        });
-	        
-	        watcher->setFuture(future);
-	    }
-	};
-	\endcode
-	
-	\subsection imtauthgql_token_auth Token-Based Authentication
-	
-	**Pattern: API Client with Token Auth:**
-	\code{.cpp}
-	class CApiClientComp : public ACF_COMPONENT(IApiClient)
-	{
-	    I_REFERENCE(CClientRequestManagerComp, m_requestManager)
-	    I_REFERENCE(CTokenBasedPermissionsProviderComp, m_permissionsProvider)
-	    
-	    QString m_authToken;
-	    
-	public:
-	    void SetAuthToken(const QString& token)
-	    {
-	        m_authToken = token;
-	        m_requestManager->SetAuthenticationToken(token);
-	        
-	        // Load user permissions from token
-	        LoadPermissionsFromToken(token);
-	    }
-	    
-	    void LoadPermissionsFromToken(const QString& token)
-	    {
-	        // Token-based permissions provider validates JWT
-	        m_permissionsProvider->SetToken(token);
-	        
-	        // Permissions are now available for checking
-	        auto permissions = m_permissionsProvider->GetPermissions();
-	        qDebug() << "Loaded permissions:" << permissions;
-	    }
-	    
-	    bool CanAccessResource(const QString& resource)
-	    {
-	        // Check permission using token-based provider
-	        return m_permissionsProvider->HasPermission(resource);
-	    }
-	};
-	\endcode
-	
-	\section imtauthgql_best_practices Best Practices
-	
-	\subsection imtauthgql_security Security Considerations
-	
-	- Always use HTTPS/WSS for GraphQL communication
-	- Implement rate limiting on authentication mutations
-	- Validate all input data before processing
-	- Use secure token generation (cryptographically random)
-	- Implement token expiration and refresh mechanisms
-	- Log all authentication attempts for security auditing
-	- Sanitize error messages (don't leak sensitive information)
-	
-	\subsection imtauthgql_error_handling Error Handling
-	
-	- Return meaningful error messages in GraphQL responses
-	- Use consistent error code conventions
-	- Distinguish between client errors (400s) and server errors (500s)
-	- Implement retry logic for transient failures
-	- Log detailed error information server-side
-	- Handle network timeouts gracefully
-	
-	\subsection imtauthgql_performance Performance Optimization
-	
-	- Batch user queries to reduce network round-trips
-	- Implement DataLoader pattern for N+1 query prevention
-	- Cache frequently accessed user/role data
-	- Use subscriptions judiciously (resource intensive)
-	- Implement pagination for large result sets
-	- Monitor GraphQL query complexity
-	
-	\section imtauthgql_related_modules Integration with Other Modules
-	
-	<b>With imtauth (Core Authentication):</b>
-	- GraphQL API layer over authentication domain
-	- Remote access to authentication services
-	- Token-based authorization
-	
-	<b>With imtauthdb (Database Layer):</b>
-	- Data persistence for GraphQL mutations
-	- Query resolution from database
-	- Transaction support
-	
-	<b>With imtclientgql (GraphQL Client):</b>
-	- Client request management
-	- GraphQL query execution
-	- WebSocket subscription handling
-	
-	<b>With imtgql (GraphQL Infrastructure):</b>
-	- GraphQL request/response handling
-	- Schema definition and validation
-	- Resolver infrastructure
-	
-	\section imtauthgql_references References
-	
-	<b>Related Modules:</b>
-	- imtauth - Core authentication domain
-	- imtauthdb - Database persistence
-	- imtclientgql - GraphQL client infrastructure
-	- imtgql - GraphQL core services
-	
-	<b>GraphQL Specifications:</b>
-	- GraphQL Specification: https://spec.graphql.org/
-	- GraphQL Over WebSocket: https://github.com/apollographql/subscriptions-transport-ws
-	
-	<b>External Documentation:</b>
-	- Qt Network Module: https://doc.qt.io/qt-6/qtnetwork-index.html
-	- JWT (JSON Web Tokens): https://jwt.io/
 */
 
 namespace imtauthgql
@@ -1005,9 +417,14 @@ inline imtauth::CTenantFilterParam* CreateTenantFilterParam(const imtgql::CGqlRe
 	tenantFilterPtr->SetTenantId(tenantId);
 	tenantFilterPtr->SetTenantType(tenantType);
 
-	// Owner and superuser see every document shared with the organization, regardless of the target groups
+	// Owner and superuser see every document shared with the organization, regardless of its distribution
 	const bool isPrivilegedUser = gqlContextPtr->IsTenantOwner() || isSuperuser;
 	tenantFilterPtr->SetUserGroupIds(userInfoPtr != nullptr ? userInfoPtr->GetGroups() : QByteArrayList(), !isPrivilegedUser);
+
+	// The members distributing the received documents see the ones not given to any group yet
+	if (!isPrivilegedUser && tenantType == imtbase::TT_ORGANIZATION && !tenantId.isEmpty()){
+		tenantFilterPtr->SetShareDistributor(imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), s_distributeContractPermissionsPermission));
+	}
 
 	return tenantFilterPtr;
 }
@@ -1044,6 +461,28 @@ inline bool IsSuperuserSessionRequest(const imtgql::CGqlRequest& gqlRequest)
 
 
 /**
+	The request is authenticated with a session token of its own user, not with a personal access token, the token of a
+	server or an OAuth access token. Only such a request may open a session or switch its organization: a new session
+	has no permission boundary, so a bounded token opening one would leave its boundary behind.
+	The claims are read without the signature: the token was checked when the context was created.
+*/
+inline bool IsSessionTokenRequest(const imtgql::CGqlRequest& gqlRequest)
+{
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return false;
+	}
+
+	imtauth::SessionTokenClaims claims;
+	if (!imtauth::ParseSessionTokenClaims(gqlContextPtr->GetToken(), claims)){
+		return false;
+	}
+
+	return !claims.userId.isEmpty() && !claims.sessionId.isEmpty() && claims.userId == gqlContextPtr->GetUserId();
+}
+
+
+/**
 	The product whose server sent the request, empty for a request made at this server directly.
 	A session opened or refreshed by the request belongs to it.
 */
@@ -1058,6 +497,24 @@ inline QByteArray GetRequestServerProductId(const imtgql::CGqlRequest& gqlReques
 /**
 	Remove the password hash and the hashes of the earlier passwords from a user copy that leaves the server.
 */
+/**
+	The visual status of a document of a collection: the translated name of the collection, then the name of the document.
+	\param context	Translation context of the collection name, the class that marks it with QT_TR_NOOP.
+*/
+inline QString CreateVisualStatusText(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const imtgql::IGqlContext* gqlContextPtr,
+			const char* collectionName,
+			const QByteArray& context,
+			const QString& documentName)
+{
+	const QByteArray languageId = (gqlContextPtr != nullptr) ? gqlContextPtr->GetLanguageId() : QByteArray();
+	const QString translation = iqt::GetTranslation(translationManagerPtr, QByteArray(collectionName), languageId, context);
+
+	return translation + QStringLiteral(" / ") + (documentName.isEmpty() ? QStringLiteral("<no name>") : documentName);
+}
+
+
 inline void RemovePasswordData(imtauth::IUserInfo& userInfo)
 {
 	userInfo.SetPasswordHash(QByteArray());
@@ -1067,16 +524,15 @@ inline void RemovePasswordData(imtauth::IUserInfo& userInfo)
 
 /**
 	Adapts (filters) the roles, groups and permissions of a user according to the
-	current tenant context, and enriches with delegated roles when appropriate.
+	current tenant context, and enriches with the permissions delegated by contracts.
 
 	This is the shared logic for tenant-aware UserInfo transformation.
 
 	- For empty tenantId (No Organization): keeps only entities that have no
 	  tenant bindings at all (global items).
 	- For non-empty tenantId: keeps only entities explicitly bound to that tenant.
-	- Additionally, if the user does not have direct membership in the current
-	  tenant, adds roles granted via cross-org delegation from the user's home
-	  tenants.
+	- Additionally adds the permissions the organizations of the user receive in
+	  the tenant by the allocations of their contracts.
 
 	The function returns a (possibly cloned) adapted object, or the original
 	base adapted if no changes were needed.
@@ -1116,6 +572,59 @@ inline bool ShouldKeepEntityForTenant(
 	}
 
 	return retVal;
+}
+
+
+/**
+	Whether a request in the tenant shows and edits the role or the group: every one outside of organizations, those bound to
+	the organization in it. The editors of an organization show only these.
+*/
+inline bool IsEditableInTenant(
+				imtauth::ITenantEntityBindingManager* bindingManager,
+				const QByteArray& tenantId,
+				const QByteArray& entityType,
+				const QByteArray& entityId)
+{
+	return tenantId.isEmpty() || ShouldKeepEntityForTenant(bindingManager, tenantId, entityType, entityId);
+}
+
+
+/**
+	Set the roles of the principal for the product as a request in the tenant gives them: the roles it does not edit there
+	(\see IsEditableInTenant) stay. Without roles the principal keeps its direct permissions of the product.
+*/
+inline void SetRolesInTenant(
+				imtauth::IPrincipal& principal,
+				const QByteArray& productId,
+				const imtauth::IPrincipal::RoleIds& roleIds,
+				const QByteArray& tenantId,
+				imtauth::ITenantEntityBindingManager* bindingManager)
+{
+	const QByteArray rolesEntity = QByteArrayLiteral("Roles");
+	const imtauth::IPrincipal::RoleIds currentRoleIds = principal.GetRoles(productId);
+
+	imtauth::IPrincipal::RoleIds newRoleIds;
+	for (const QByteArray& roleId : currentRoleIds){
+		if (!roleId.isEmpty() && !IsEditableInTenant(bindingManager, tenantId, rolesEntity, roleId)){
+			newRoleIds.append(roleId);
+		}
+	}
+
+	for (const QByteArray& roleId : roleIds){
+		if (!roleId.isEmpty() && !newRoleIds.contains(roleId)){
+			newRoleIds.append(roleId);
+		}
+	}
+
+	if (!newRoleIds.isEmpty()){
+		principal.SetRoles(productId, newRoleIds);
+
+		return;
+	}
+
+	for (const QByteArray& roleId : currentRoleIds){
+		principal.RemoveRole(productId, roleId);
+	}
 }
 
 
@@ -1177,9 +686,10 @@ inline imtauth::IPrincipal::RoleIds GetTenantUserRoles(
 
 
 /**
-	The user as it is seen in the tenant: only its roles and groups visible there, with the roles delegated to it.
+	The user as it is seen in the tenant: only its roles and groups visible there, with the permissions delegated to it
+	by the contracts of its organizations as local permissions of the product.
 	An invalid result means the user needs no adaptation.
-	\param isCompletePtr [optional] Cleared when a binding, a membership or a grant could not be read; never set.
+	\param isCompletePtr [optional] Cleared when a binding or a contract could not be read; never set.
 */
 inline istd::IChangeableUniquePtr AdaptUserForTenant(
 				const QByteArray& objectId,
@@ -1187,9 +697,7 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 				const QByteArray& tenantId,
 				const QByteArray& productId,
 				imtauth::ITenantEntityBindingManager* bindingManager,
-				imtauth::IDelegatedAccess* delegatedAccess,
-				imtauth::ITenantMembershipManager* membershipManager,
-				imtauth::IRoleInfoProvider* roleInfoProvider,
+				const imtauth::IDelegatedAccess* delegatedAccess,
 				bool* isCompletePtr = nullptr)
 {
 	// Operate on the original object for reading current assignments.
@@ -1236,64 +744,21 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 		}
 	}
 
-	// Delegated roles enrichment (only when not direct member in current tenant)
-	QSet<QByteArray> delegatedRoleIdSet;
-	if (!tenantId.isEmpty() && !productId.isEmpty() && delegatedAccess != nullptr && membershipManager != nullptr){
-		bool hasDirectMembership = false;
-		QByteArrayList homeTenantIds;
+	// Permissions the contracts allocate to the groups of the user
+	QByteArrayList delegatedPermissions;
+	if (!tenantId.isEmpty() && !productId.isEmpty() && delegatedAccess != nullptr){
 		bool isRead = true;
-		const imtauth::ITenantMembershipManager::MembershipIds membershipIds =
-			membershipManager->GetMembershipsByUser(objectId, &isRead);
-		for (int i = 0; i < membershipIds.size(); ++i){
-			const QByteArray membershipId = membershipIds.at(i);
-			imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManager->GetMembership(membershipId);
-			if (!membershipPtr.IsValid()){
-				// Listed, so it is there: it could not be read
-				isRead = false;
-				continue;
-			}
-			if (!membershipPtr->IsActive()){
-				continue;
-			}
-			QByteArray tId = membershipPtr->GetTenantId();
-			if (tId == tenantId){
-				hasDirectMembership = true;
-				break;
-			}
-			if (!tId.isEmpty()){
-				homeTenantIds.append(tId);
-			}
-		}
-
-		if (!hasDirectMembership){
-			for (int i = 0; i < homeTenantIds.size(); ++i){
-				const QByteArray homeTenantId = homeTenantIds.at(i);
-				bool isGrantRead = true;
-				QByteArrayList roleIds = delegatedAccess->GetDelegatedRoles(homeTenantId, tenantId, &isGrantRead);
-				isRead = isRead && isGrantRead;
-				for (int j = 0; j < roleIds.size(); ++j){
-					const QByteArray roleId = roleIds.at(j);
-					if (!roleId.isEmpty()){
-						// Only keep roles that belong to the current product context (if provider available).
-						if (roleInfoProvider != nullptr){
-							imtauth::IRoleUniquePtr roleInfoPtr = roleInfoProvider->GetRole(roleId);
-							if (!roleInfoPtr.IsValid() || roleInfoPtr->GetProductId() != productId){
-								continue;
-							}
-						}
-						delegatedRoleIdSet.insert(roleId);
-					}
-				}
-			}
-		}
-
+		delegatedPermissions = delegatedAccess->GetDelegatedPermissions(objectId, tenantId, productId, &isRead);
 		if (!isRead && isCompletePtr != nullptr){
 			*isCompletePtr = false;
 		}
 	}
 
-	bool hasDelegatedChanges = !delegatedRoleIdSet.isEmpty();
-	if (!anyFilterChange && !hasDelegatedChanges){
+	// Direct grants belong to the personal space. A contract is scoped to the
+	// organization and must be applied after removing those grants.
+	const bool hasPersonalPermissions = !tenantId.isEmpty() &&
+			(productId.isEmpty() ? !userInfoPtr->GetProducts().isEmpty() : !userInfoPtr->GetLocalPermissions(productId).isEmpty());
+	if (!anyFilterChange && !hasPersonalPermissions && delegatedPermissions.isEmpty()){
 		return istd::IChangeableUniquePtr();
 	}
 
@@ -1302,7 +767,9 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 
 	imtauth::IUserInfo* adaptedUserInfoPtr = dynamic_cast<imtauth::IUserInfo*>(adaptedObjectPtr.GetPtr());
 	if (adaptedUserInfoPtr == nullptr){
-		// Should not happen, but fall back gracefully.
+		if (isCompletePtr != nullptr){
+			*isCompletePtr = false;
+		}
 		return istd::IChangeableUniquePtr();
 	}
 
@@ -1322,16 +789,14 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 		}
 	}
 
-	if (hasDelegatedChanges){
-		QByteArrayList currRoles = adaptedUserInfoPtr->GetRoles(productId);
-		QSet<QByteArray>::const_iterator it = delegatedRoleIdSet.constBegin();
-		for (; it != delegatedRoleIdSet.constEnd(); ++it){
-			const QByteArray r = *it;
-			if (!currRoles.contains(r)){
-				currRoles.append(r);
-			}
+	if (!tenantId.isEmpty() && productId.isEmpty()){
+		// GetPermissions({}) aggregates all products. None is scoped for this request.
+		for (const QByteArray& id : userInfoPtr->GetProducts()){
+			adaptedUserInfoPtr->RemoveProduct(id);
 		}
-		adaptedUserInfoPtr->SetRoles(productId, currRoles);
+	}
+	else if (!tenantId.isEmpty()){
+		adaptedUserInfoPtr->SetLocalPermissions(productId, delegatedPermissions);
 	}
 
 	return adaptedObjectPtr;
@@ -1404,13 +869,13 @@ struct TenantUserSources
 	const imtbase::IObjectCollection* roleCollectionPtr = nullptr;
 	const imtbase::IObjectCollection* groupCollectionPtr = nullptr;
 	imtauth::ITenantEntityBindingManager* bindingManagerPtr = nullptr;
-	imtauth::IDelegatedAccess* delegatedAccessPtr = nullptr;
-	imtauth::ITenantMembershipManager* membershipManagerPtr = nullptr;
+	const imtauth::IDelegatedAccess* delegatedAccessPtr = nullptr;
 };
 
 
 /**
 	Compute the user for a product and an organization on what is read now.
+	\param delegatedOnly A non-member must have a current contract and cannot use assignments of the target organization.
 	\param userPtr	On RS_READ the user with permissions[productId] final, an empty set too, pointing to no provider.
 	\return RS_FAILED when anything could not be read: no part of an incomplete computation is given.
 */
@@ -1420,7 +885,8 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 			const QByteArray& tenantId,
 			const QByteArray& productId,
 			istd::IChangeableUniquePtr& userPtr,
-			QString& errorMessage)
+			QString& errorMessage,
+			bool delegatedOnly = false)
 {
 	userPtr.Reset();
 
@@ -1431,6 +897,18 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 		return status;
 	}
 
+	// ReadUser returns a private copy. Remove former assignments before resolving
+	// roles and groups; the contract provider reads the user's home groups itself.
+	if (delegatedOnly){
+		imtauth::IUserInfo& user = dynamic_cast<imtauth::IUserInfo&>(*readUserPtr);
+		for (const QByteArray& id : user.GetProducts()){
+			user.RemoveProduct(id);
+		}
+		for (const QByteArray& id : user.GetGroups()){
+			user.RemoveFromGroup(id);
+		}
+	}
+
 	bool isComplete = true;
 	istd::IChangeableUniquePtr adaptedPtr = AdaptUserForTenant(
 				userId,
@@ -1439,8 +917,6 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 				productId,
 				sources.bindingManagerPtr,
 				sources.delegatedAccessPtr,
-				sources.membershipManagerPtr,
-				&snapshot,
 				&isComplete);
 	if (!adaptedPtr.IsValid()){
 		adaptedPtr = std::move(readUserPtr);
@@ -1457,6 +933,12 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 		return imtservergql::CAuthorizationSnapshot::RS_FAILED;
 	}
 
+	if (delegatedOnly && permissions.isEmpty()){
+		errorMessage = QStringLiteral("The organization is not open to this user.");
+
+		return imtservergql::CAuthorizationSnapshot::RS_DENIED;
+	}
+
 	// The final set, an empty one too; the copy outlives the snapshot
 	imtservergql::CAuthorizationSnapshot::DetachUser(*adaptedPtr);
 	resultUserPtr->SetLocalPermissions(productId, permissions);
@@ -1470,6 +952,7 @@ inline imtservergql::CAuthorizationSnapshot::ReadStatus ComputeTenantUser(
 	Get the user as it is seen in the given tenant and product context: the result of
 	AdaptUserForTenant(), or the user itself when nothing had to be adapted.
 	\param adaptedPtr	keeps the adapted copy alive while the returned reference is used.
+	\param isCompletePtr [optional] Cleared when a binding or a contract could not be read; never set.
 */
 inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 				const QByteArray& userId,
@@ -1477,10 +960,9 @@ inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 				const QByteArray& tenantId,
 				const QByteArray& productId,
 				imtauth::ITenantEntityBindingManager* bindingManager,
-				imtauth::IDelegatedAccess* delegatedAccess,
-				imtauth::ITenantMembershipManager* membershipManager,
-				imtauth::IRoleInfoProvider* roleInfoProvider,
-				istd::IChangeableUniquePtr& adaptedPtr)
+				const imtauth::IDelegatedAccess* delegatedAccess,
+				istd::IChangeableUniquePtr& adaptedPtr,
+				bool* isCompletePtr = nullptr)
 {
 	adaptedPtr = AdaptUserForTenant(
 				userId,
@@ -1489,8 +971,7 @@ inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 				productId,
 				bindingManager,
 				delegatedAccess,
-				membershipManager,
-				roleInfoProvider);
+				isCompletePtr);
 
 	const imtauth::IUserInfo* adaptedUserPtr = dynamic_cast<const imtauth::IUserInfo*>(adaptedPtr.GetPtr());
 
@@ -1504,12 +985,13 @@ inline const imtauth::IUserInfo& GetTenantAdaptedUser(
 
 	This applies the same tenant-based adaptation as GetProfile
 	(AdaptUserForTenant): only roles/groups/permissions visible in the
-	current tenant - or true globals for "No Organization" - plus delegated
-	role enrichment are considered. Use this instead of a raw
+	current tenant - or true globals for "No Organization" - plus the permissions
+	delegated by contracts are considered. Use this instead of a raw
 	IPrincipal::GetPermissions() call whenever the result must reflect
 	what the user actually possesses in the caller's current context (e.g.
 	for building the personal-access-token scope tree or for validating
 	requested token scopes).
+	\param isCompletePtr [optional] Cleared when a binding or a contract could not be read, so a role may be missing or misplaced; never set.
 */
 inline imtauth::IPrincipal::FeatureIds GetEffectiveUserPermissions(
 				const QByteArray& userId,
@@ -1517,21 +999,30 @@ inline imtauth::IPrincipal::FeatureIds GetEffectiveUserPermissions(
 				const QByteArray& tenantId,
 				const QByteArray& productId,
 				imtauth::ITenantEntityBindingManager* bindingManager,
-				imtauth::IDelegatedAccess* delegatedAccess,
-				imtauth::ITenantMembershipManager* membershipManager,
-				imtauth::IRoleInfoProvider* roleInfoProvider)
+				const imtauth::IDelegatedAccess* delegatedAccess,
+				imtauth::IRoleInfoProvider* roleInfoProvider,
+				bool* isCompletePtr = nullptr)
 {
+	bool isComplete = true;
 	istd::IChangeableUniquePtr adaptedPtr;
 	const imtauth::IUserInfo& effectiveUser = GetTenantAdaptedUser(
-				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, membershipManager, roleInfoProvider, adaptedPtr);
+				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, adaptedPtr, &isComplete);
+	const QByteArrayList permissions = GetTenantUserPermissions(effectiveUser, tenantId, productId, bindingManager, roleInfoProvider, &isComplete);
+	if (!isComplete){
+		if (isCompletePtr != nullptr){
+			*isCompletePtr = false;
+		}
 
-	return GetTenantUserPermissions(effectiveUser, tenantId, productId, bindingManager, roleInfoProvider);
+		return {};
+	}
+
+	return permissions;
 }
 
 
 /**
 	Get the effective roles of a user for the given tenant and product context,
-	adapted the same way as GetEffectiveUserPermissions(), delegated roles included.
+	adapted the same way as GetEffectiveUserPermissions(). Contracts delegate permissions, not roles.
 */
 inline imtauth::IPrincipal::RoleIds GetEffectiveUserRoles(
 				const QByteArray& userId,
@@ -1539,13 +1030,11 @@ inline imtauth::IPrincipal::RoleIds GetEffectiveUserRoles(
 				const QByteArray& tenantId,
 				const QByteArray& productId,
 				imtauth::ITenantEntityBindingManager* bindingManager,
-				imtauth::IDelegatedAccess* delegatedAccess,
-				imtauth::ITenantMembershipManager* membershipManager,
-				imtauth::IRoleInfoProvider* roleInfoProvider)
+				const imtauth::IDelegatedAccess* delegatedAccess)
 {
 	istd::IChangeableUniquePtr adaptedPtr;
 	const imtauth::IUserInfo& effectiveUser = GetTenantAdaptedUser(
-				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, membershipManager, roleInfoProvider, adaptedPtr);
+				userId, userInfo, tenantId, productId, bindingManager, delegatedAccess, adaptedPtr);
 
 	return GetTenantUserRoles(effectiveUser, tenantId, productId, bindingManager);
 }
@@ -1598,61 +1087,6 @@ inline bool RestrictUserPermissions(imtgql::IGqlContext& gqlContext, const QByte
 
 // --- SDL ↔ C++ Enum Converters ---
 
-// Relationship Role
-
-inline imtauth::ITenantRelationshipInfo::TenantRelationshipRole FromSdlRelationshipRole(sdl::V1_0::imtauth::TenantRelationshipRole role)
-{
-	switch (role){
-	case sdl::V1_0::imtauth::TenantRelationshipRole::Parent:
-		return imtauth::ITenantRelationshipInfo::TRR_PARENT;
-	case sdl::V1_0::imtauth::TenantRelationshipRole::Child:
-		return imtauth::ITenantRelationshipInfo::TRR_CHILD;
-	case sdl::V1_0::imtauth::TenantRelationshipRole::Supplier:
-		return imtauth::ITenantRelationshipInfo::TRR_SUPPLIER;
-	case sdl::V1_0::imtauth::TenantRelationshipRole::Customer:
-		return imtauth::ITenantRelationshipInfo::TRR_CUSTOMER;
-	case sdl::V1_0::imtauth::TenantRelationshipRole::Affiliate:
-		return imtauth::ITenantRelationshipInfo::TRR_AFFILIATE;
-	default:
-		return imtauth::ITenantRelationshipInfo::TRR_PARTNER;
-	}
-}
-
-
-inline sdl::V1_0::imtauth::TenantRelationshipRole ToSdlRelationshipRole(imtauth::ITenantRelationshipInfo::TenantRelationshipRole role)
-{
-	switch (role){
-	case imtauth::ITenantRelationshipInfo::TRR_PARENT:
-		return sdl::V1_0::imtauth::TenantRelationshipRole::Parent;
-	case imtauth::ITenantRelationshipInfo::TRR_CHILD:
-		return sdl::V1_0::imtauth::TenantRelationshipRole::Child;
-	case imtauth::ITenantRelationshipInfo::TRR_SUPPLIER:
-		return sdl::V1_0::imtauth::TenantRelationshipRole::Supplier;
-	case imtauth::ITenantRelationshipInfo::TRR_CUSTOMER:
-		return sdl::V1_0::imtauth::TenantRelationshipRole::Customer;
-	case imtauth::ITenantRelationshipInfo::TRR_AFFILIATE:
-		return sdl::V1_0::imtauth::TenantRelationshipRole::Affiliate;
-	default:
-		return sdl::V1_0::imtauth::TenantRelationshipRole::Partner;
-	}
-}
-
-
-// Relationship Status
-
-inline sdl::V1_0::imtauth::RelationshipStatus ToSdlRelationshipStatus(imtauth::ITenantRelationshipInfo::TenantRelationshipStatus status)
-{
-	switch (status){
-	case imtauth::ITenantRelationshipInfo::TRS_ARCHIVED:
-		return sdl::V1_0::imtauth::RelationshipStatus::Archived;
-	case imtauth::ITenantRelationshipInfo::TRS_PENDING_APPROVED:
-		return sdl::V1_0::imtauth::RelationshipStatus::PendingApproval;
-	default:
-		return sdl::V1_0::imtauth::RelationshipStatus::Active;
-	}
-}
-
-
 // Connection Request Status
 
 inline sdl::V1_0::imtauth::ConnectionRequestStatus ToSdlConnectionRequestStatus(imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus status)
@@ -1681,93 +1115,6 @@ inline sdl::V1_0::imtauth::ConnectionStatus ToSdlConnectionStatus(imtauth::ITena
 		return sdl::V1_0::imtauth::ConnectionStatus::Suspended;
 	default:
 		return sdl::V1_0::imtauth::ConnectionStatus::Active;
-	}
-}
-
-
-// Relationship Proposal Type
-
-inline sdl::V1_0::imtauth::RelationshipProposalType ToSdlProposalType(imtauth::ITenantRelationshipProposalInfo::RelationshipProposalType type)
-{
-	switch (type){
-	case imtauth::ITenantRelationshipProposalInfo::RPT_UPDATE:
-		return sdl::V1_0::imtauth::RelationshipProposalType::Update;
-	case imtauth::ITenantRelationshipProposalInfo::RPT_DELETE:
-		return sdl::V1_0::imtauth::RelationshipProposalType::Delete;
-	default:
-		return sdl::V1_0::imtauth::RelationshipProposalType::Create;
-	}
-}
-
-
-inline imtauth::ITenantRelationshipProposalInfo::RelationshipProposalType FromSdlProposalType(sdl::V1_0::imtauth::RelationshipProposalType type)
-{
-	switch (type){
-	case sdl::V1_0::imtauth::RelationshipProposalType::Update:
-		return imtauth::ITenantRelationshipProposalInfo::RPT_UPDATE;
-	case sdl::V1_0::imtauth::RelationshipProposalType::Delete:
-		return imtauth::ITenantRelationshipProposalInfo::RPT_DELETE;
-	default:
-		return imtauth::ITenantRelationshipProposalInfo::RPT_CREATE;
-	}
-}
-
-
-// Relationship Proposal Status
-
-inline sdl::V1_0::imtauth::RelationshipProposalStatus ToSdlProposalStatus(imtauth::ITenantRelationshipProposalInfo::RelationshipProposalStatus status)
-{
-	switch (status){
-	case imtauth::ITenantRelationshipProposalInfo::RPS_APPROVED_BY_INITIATOR:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::ApprovedByInitiator;
-	case imtauth::ITenantRelationshipProposalInfo::RPS_APPROVED_BY_COUNTERPARTY:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::ApprovedByCounterparty;
-	case imtauth::ITenantRelationshipProposalInfo::RPS_REJECTED:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::Rejected;
-	case imtauth::ITenantRelationshipProposalInfo::RPS_CANCELED:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::Canceled;
-	case imtauth::ITenantRelationshipProposalInfo::RPS_EXPIRED:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::Expired;
-	case imtauth::ITenantRelationshipProposalInfo::RPS_APPLIED:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::Applied;
-	default:
-		return sdl::V1_0::imtauth::RelationshipProposalStatus::Pending;
-	}
-}
-
-
-// Contract Status
-
-inline imtauth::ContractStatus FromSdlContractStatus(sdl::V1_0::imtauth::ContractStatus status)
-{
-	switch (status){
-	case sdl::V1_0::imtauth::ContractStatus::Active:
-		return imtauth::CTS_ACTIVE;
-	case sdl::V1_0::imtauth::ContractStatus::Expired:
-		return imtauth::CTS_EXPIRED;
-	case sdl::V1_0::imtauth::ContractStatus::Terminated:
-		return imtauth::CTS_TERMINATED;
-	case sdl::V1_0::imtauth::ContractStatus::Renewed:
-		return imtauth::CTS_RENEWED;
-	default:
-		return imtauth::CTS_DRAFT;
-	}
-}
-
-
-inline sdl::V1_0::imtauth::ContractStatus ToSdlContractStatus(imtauth::ContractStatus status)
-{
-	switch (status){
-	case imtauth::CTS_ACTIVE:
-		return sdl::V1_0::imtauth::ContractStatus::Active;
-	case imtauth::CTS_EXPIRED:
-		return sdl::V1_0::imtauth::ContractStatus::Expired;
-	case imtauth::CTS_TERMINATED:
-		return sdl::V1_0::imtauth::ContractStatus::Terminated;
-	case imtauth::CTS_RENEWED:
-		return sdl::V1_0::imtauth::ContractStatus::Renewed;
-	default:
-		return sdl::V1_0::imtauth::ContractStatus::Draft;
 	}
 }
 

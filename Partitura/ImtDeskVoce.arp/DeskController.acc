@@ -221,6 +221,15 @@
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TicketViewAllPermissionId" Type="Id" ExportId="TicketViewAllPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketAssignPermissionId" Type="Id" ExportId="TicketAssignPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketSchedulePermissionId" Type="Id" ExportId="TicketSchedulePermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
@@ -232,6 +241,9 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="AttachmentStorage" ComponentId="TicketController/AttachmentStorage"/>
+        <Component ExportedId="TicketCollection" ComponentId="TicketController/TicketCollection"/>
+        <Component ExportedId="TicketActionCollection" ComponentId="TicketController/TicketActionCollection"/>
+        <Component ExportedId="EntityReferenceStorage" ComponentId="TicketController/EntityReferenceStorage"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="TicketController/TicketNotificationProducer"/>
     </ExportedComponents>
 </Acf>

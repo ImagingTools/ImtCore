@@ -53,6 +53,7 @@ type ParamTypeIds
 	EnableableParam: ID
 	ServerConnectionParam: ID
 	CollectionImportParam: ID
+	SecretParam: ID
 }
 
 type UrlParam
@@ -87,6 +88,14 @@ type IdParam
 
 type TextParam
 {
+	text: String
+}
+
+# A secret, e.g. a password. Its value is never sent to a client: isSet tells whether it has one.
+# An empty text in a change keeps the secret.
+type SecretParam
+{
+	isSet: Boolean
 	text: String
 }
 
@@ -188,6 +197,14 @@ type ObjectLink {
 	typeId: ID
 	name: String
 	url: UrlParam
+}
+
+# A tag on an object, for a tags field of collection items. Color is hex without the leading hash.
+type TagInfo {
+	id: ID
+	name: String
+	color: String
+	isSystem: Boolean
 }
 
 type FileImportInfo {

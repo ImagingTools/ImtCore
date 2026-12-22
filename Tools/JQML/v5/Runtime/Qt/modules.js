@@ -8,19 +8,19 @@ const SORT_FILTER = ['SortFilterProxyModel', 'ValueFilter', 'FunctionFilter', 'R
 const MODELS = ['ListModel', 'ListElement', 'Instantiator', 'ItemSelectionModel', 'DelegateChooser', 'DelegateChoice', 'DelegateModel', 'ObjectModel', ...SORT_FILTER]
 const LABS_MODELS = ['TableModel', 'TableModelColumn', 'TreeModel', 'DelegateChooser', 'DelegateChoice']
 const QUICK = [
-    'Item', 'FocusScope', 'Rectangle', 'Gradient', 'GradientStop', 'Text', 'TextInput', 'TextEdit', 'Image', 'Canvas',
+    'Item', 'FocusScope', 'Rectangle', 'Gradient', 'GradientStop', 'Text', 'TextInput', 'TextEdit', 'TextSelection', 'Image', 'Canvas',
     'MouseArea', 'DropArea', 'Flickable', 'Column', 'Row', 'Flow', 'Grid', 'Repeater', 'Loader', 'ListView', 'GridView', 'TableView', 'TreeView', 'Shortcut',
     'IntValidator', 'DoubleValidator', 'RegularExpressionValidator', 'FontLoader',
     'State', 'PropertyChanges', 'StateChangeScript', 'Transition', 'StateGroup',
     'PauseAnimation', 'PropertyAnimation', 'NumberAnimation', 'ColorAnimation', 'RotationAnimation', 'SmoothedAnimation',
     'XAnimator', 'YAnimator', 'ScaleAnimator', 'RotationAnimator', 'OpacityAnimator', 'PropertyAction', 'ScriptAction',
-    'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'Screen', 'EnterKey', 'HoverHandler', 'DragHandler', 'PointerDevice', 'PointerHandler',
+    'SequentialAnimation', 'ParallelAnimation', 'Behavior', 'Window', 'Translate', 'Scale', 'Rotation', 'Matrix4x4', 'Accessible', 'ShaderEffectSource', 'Screen', 'EnterKey', 'HoverHandler', 'DragHandler', 'WheelHandler', 'PointerDevice', 'PointerHandler',
     'Path', 'PathLine', 'PathMove', 'PathQuad', 'PathCubic', 'PathArc', 'PathAngleArc', 'PathRectangle', 'PathSvg', 'PathPolyline',
     'PathMultiline', 'PathAttribute', 'PathPercent', 'PathElement', 'PathView',
 ]
 const SHAPES = ['Shape', 'ShapePath', 'ShapeGradient', 'LinearGradient', 'RadialGradient', 'ConicalGradient']
 const IMPL = ['PlaceholderText', 'ColorImage', 'IconImage', 'IconLabel', 'PaddedRectangle', 'Color']
-const QUICK_UNCREATABLE = ['Keys', 'KeyNavigation', 'Animation', 'Easing', 'StandardKey', 'Accessible', 'Screen', 'EnterKey', 'PointerDevice', 'PointerHandler', 'PathElement']
+const QUICK_UNCREATABLE = ['TextDocument', 'Keys', 'KeyNavigation', 'Animation', 'Easing', 'StandardKey', 'Accessible', 'Screen', 'EnterKey', 'PointerDevice', 'PointerHandler', 'PathElement']
 // QtQuick.Controls.Basic (the style QtQuick.Controls imports) and QtQuick.Templates (the controls without a style): the
 // types the runtime has, the names of the Qt 6.12 qmldir / plugins.qmltypes. A Templates class is JQ.types['T.<Name>']
 const TABLE_CONTROLS = ['HorizontalHeaderView', 'VerticalHeaderView', 'TableViewDelegate', 'TreeViewDelegate', 'SelectionRectangle']
@@ -35,7 +35,7 @@ const CALENDAR = ['CalendarModel', 'Calendar']
 const CALENDAR_CONTROLS = ['MonthGrid', 'DayOfWeekRow', 'WeekNumberColumn']
 const CONTROLS = [...TABLE_CONTROLS, ...HEADER_DELEGATES, 'SplitHandle', ...BASIC_CONTROLS, ...CALENDAR_CONTROLS, ...CALENDAR]
 const TEMPLATES = ['HeaderViewDelegate', ...TABLE_CONTROLS, 'SplitHandle', ...BASIC_CONTROLS, 'AbstractMonthGrid', 'AbstractDayOfWeekRow', 'AbstractWeekNumberColumn', ...CALENDAR]
-const LAYOUTS = ['RowLayout', 'ColumnLayout', 'GridLayout', 'StackLayout', 'LayoutItemProxy']
+const LAYOUTS = ['RowLayout', 'ColumnLayout', 'GridLayout', 'StackLayout', 'LayoutItemProxy', 'FlexboxLayout']
 
 // transitive: the modules its qmldir imports (`import X auto`, `default import X auto`). QQmlImports looks up a name in
 // the modules a document imports, the last one first, then in the modules they import, then in the document's directory
@@ -53,6 +53,8 @@ const MODULES = {
     'QtQuick.Templates': { types: TEMPLATES, uncreatable: ['Overlay', 'Calendar', 'ContextMenu', 'SplitHandle'], prefix: 'T.' },
     'QtQuick.Effects': { types: ['MultiEffect'], uncreatable: [] },
     'QtQuick.Shapes': { types: SHAPES, uncreatable: ['ShapeGradient'] },
+    'QtPositioning': { types: ['Coordinate'], uncreatable: ['Coordinate'] },
+    'QtLocation': { types: ['Map', 'Plugin', 'PluginParameter', 'MapQuickItem', 'MapCircle', 'MapRectangle', 'MapPolyline', 'MapPolygon', 'MapItemView'], uncreatable: ['MapObject'], transitive: ['QtPositioning'] },
     // the items the styles are made of (Controls/impl.js)
     'QtQuick.Controls.impl': { types: IMPL, uncreatable: ['Color'] },
     'QtQuick.Dialogs': { types: ['FileDialog', 'FolderDialog', 'ColorDialog'], uncreatable: [] },
@@ -67,7 +69,7 @@ const MODULES = {
 // (QQmlImports): the ones Qt added to QtQuick, QtQml.Models and Qt.labs.qmlmodels for tables, and the controls, whose
 // names a project of its own may use for a type (imtcontrols has a SortFilterProxyModel, a Button). The older types stay
 // visible without an import, as v5 always had them.
-const IMPORTED_TYPES = new Set(['ItemSelectionModel', 'ObjectModel', ...SORT_FILTER, 'MultiEffect', 'TableView', 'TreeView', ...LABS_MODELS, ...CONTROLS, ...TEMPLATES, ...IMPL, ...SHAPES])
+const IMPORTED_TYPES = new Set(['ItemSelectionModel', 'ObjectModel', ...SORT_FILTER, 'MultiEffect', 'TableView', 'TreeView', ...LABS_MODELS, ...CONTROLS, ...TEMPLATES, ...IMPL, ...SHAPES, 'Map', 'Plugin', 'PluginParameter', 'MapQuickItem', 'MapCircle', 'MapRectangle', 'MapPolyline', 'MapPolygon', 'MapItemView', 'Coordinate'])
 
 // { types: Set, uncreatable: Set, transitive: [module names], key(name): its name in JQ.types } of a Qt module, or null
 function qtModule(name){

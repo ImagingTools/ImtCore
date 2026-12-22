@@ -6036,6 +6036,13 @@
     </message>
 </context>
 <context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Wprowadź liczbę całkowitą od %1 do %2</translation>
+    </message>
+</context>
+<context>
     <name>CriticalErrorDialog</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/CriticalErrorDialog.qml" line="+11"/>

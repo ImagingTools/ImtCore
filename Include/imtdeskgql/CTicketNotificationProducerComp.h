@@ -12,6 +12,7 @@
 
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
+#include <imtdesk/ISupportTicket.h>
 #include <imtnotify/INotificationSender.h>
 
 
@@ -43,6 +44,7 @@ public:
 		I_ASSIGN_TO(m_ticketCollectionModelCompPtr, m_ticketCollectionCompPtr, true);
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection for the names of the senders", false, "UserCollection");
 		I_ASSIGN(m_notificationSenderCompPtr, "NotificationSender", "Sender of the notification center", true, "NotificationSender");
+		I_ASSIGN(m_sourceProductNotificationSenderCompPtr, "SourceProductNotificationSender", "Sender to the users of the product whose server created an external ticket", false, "SourceProductNotificationSender");
 		I_ASSIGN(m_productIdAttrPtr, "ProductId", "Product whose users get the notifications", true, "");
 	I_END_COMPONENT;
 
@@ -71,6 +73,12 @@ private:
 	QByteArray GetProductId() const;
 
 	/**
+		The senders of a ticket with the products of their inboxes: of this product, and of the product of an external ticket.
+	*/
+	QList<QPair<imtnotify::INotificationSender*, QByteArray>> GetSenders(const QByteArray& sourceProductId) const;
+	static QByteArray GetSourceProductId(const imtdesk::ISupportTicket& ticket);
+
+	/**
 		The user of the request that made the change, if there is one.
 	*/
 	imtnotify::ObjectLinkInfo GetCurrentActor() const;
@@ -82,10 +90,12 @@ private:
 	I_REF(imod::IModel, m_ticketCollectionModelCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtnotify::INotificationSender, m_notificationSenderCompPtr);
+	I_REF(imtnotify::INotificationSender, m_sourceProductNotificationSenderCompPtr);
 	I_ATTR(QByteArray, m_productIdAttrPtr);
 
 	QMutex m_assigneesMutex;
 	QMap<QByteArray, QByteArrayList> m_knownAssignees;
+	QMap<QByteArray, QByteArray> m_knownSourceProducts;
 };
 
 

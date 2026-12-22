@@ -122,6 +122,22 @@ imtauth::IUserInfo::FeatureIds CollectOrganizationAccessPermissions(const IGqlCo
 }
 
 
+QByteArray GetRequestProductId(const CGqlRequest& gqlRequest)
+{
+	const IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+
+	return (contextPtr != nullptr) ? contextPtr->GetProductId() : QByteArray();
+}
+
+
+QByteArray GetRequestLanguageId(const CGqlRequest& gqlRequest)
+{
+	const IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+
+	return (contextPtr != nullptr) ? contextPtr->GetLanguageId() : QByteArray();
+}
+
+
 QByteArray GetLanguageIdFromRequest(const QList<CGqlParamObject>& inputParams)
 {
 	qsizetype count = inputParams.count();
@@ -170,6 +186,22 @@ void SetServerRequestContext(CGqlRequest& gqlRequest, const QByteArray& serverTo
 	}
 
 	gqlRequest.SetGqlContext(IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+}
+
+
+IGqlContext::Headers RemoveServerHeaders(const IGqlContext::Headers& headers)
+{
+	IGqlContext::Headers retVal = headers;
+	for (IGqlContext::Headers::iterator iter = retVal.begin(); iter != retVal.end();){
+		if (iter.key().compare(imtbase::s_documentActionHeaderId, Qt::CaseInsensitive) == 0){
+			iter = retVal.erase(iter);
+		}
+		else{
+			++iter;
+		}
+	}
+
+	return retVal;
 }
 
 

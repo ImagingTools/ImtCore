@@ -13,6 +13,7 @@
 #include <iprm/IIdParam.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtchat/IChatMessage.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
@@ -20,18 +21,6 @@
 
 namespace imtchatdb
 {
-
-
-namespace
-{
-
-// Helper: return current UTC timestamp in ISO 8601 with milliseconds
-QString utcNow()
-{
-	return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-}
-
-} // anonymous namespace
 
 
 istd::IChangeableUniquePtr CMessageDbDelegateComp::CreateObjectFromRecord(
@@ -130,21 +119,24 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 	}
 
 	const QByteArray replyToId = msgPtr->GetReplyToId();
-	const QString replyToIdSql = replyToId.isEmpty() ? "NULL" : QStringLiteral("'%1'").arg(replyToId);
+	const QString replyToIdSql = replyToId.isEmpty() ? "NULL" : imtdb::SqlLiteral(QString::fromUtf8(replyToId));
+	const QString escapedMsgId = imtdb::EscapeSql(QString::fromUtf8(msgId));
 
-	const QString nowUtc = utcNow();
+	const QString nowUtc = imtdb::UtcNow();
 
 	QString combinedQuery;
 
 	// INSERT into Messages table (without AttachmentIds column)
+	// The content is appended: a following arg() would replace a "%N" typed in it
 	combinedQuery += QString(
 		"INSERT INTO \"Messages\" "
 		"(\"Id\", \"ConversationId\", \"SenderId\", \"Content\", \"Status\", \"ReplyToId\", \"CreatedAt\", \"UpdatedAt\") "
-		"VALUES('%1', '%2', '%3', '%4', %5, %6, '%7', '%8');")
-		.arg(msgId)
-		.arg(msgPtr->GetConversationId())
-		.arg(msgPtr->GetSenderId())
-		.arg(imtdb::SqlEncode(msgPtr->GetContent()))
+		"VALUES('%1', '%2', '%3', '")
+		.arg(escapedMsgId)
+		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetConversationId())))
+		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetSenderId())))
+		+ imtdb::SqlEncode(msgPtr->GetContent())
+		+ QString("', %1, %2, '%3', '%4');")
 		.arg(msgPtr->GetStatus())
 		.arg(replyToIdSql)
 		.arg(nowUtc)
@@ -162,7 +154,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 			"\nINSERT INTO \"MessageAttachments\" "
 			"(\"MessageId\", \"AttachmentId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(msgId)
+			.arg(escapedMsgId)
 			.arg(escapedAttachId)
 			.arg(nowUtc);
 	}
@@ -186,20 +178,19 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 		return QByteArray();
 	}
 
-	const QString nowUtc = utcNow();
+	const QString nowUtc = imtdb::UtcNow();
 	QString escapedId = QString::fromUtf8(objectId);
 	escapedId.replace('\'', "''");
 
 	QString combinedQuery;
 
 	// UPDATE the message row
-	combinedQuery += QString(
-		"UPDATE \"Messages\" SET "
-		"\"Content\"='%1', "
-		"\"Status\"=%2, "
-		"\"UpdatedAt\"='%3' "
-		"WHERE \"Id\"='%4';")
-		.arg(imtdb::SqlEncode(msgPtr->GetContent()))
+	combinedQuery += QStringLiteral("UPDATE \"Messages\" SET \"Content\"='")
+		+ imtdb::SqlEncode(msgPtr->GetContent())
+		+ QString(
+		"', \"Status\"=%1, "
+		"\"UpdatedAt\"='%2' "
+		"WHERE \"Id\"='%3';")
 		.arg(msgPtr->GetStatus())
 		.arg(nowUtc)
 		.arg(escapedId);
@@ -238,46 +229,11 @@ QByteArray CMessageDbDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		idsStr += QStringLiteral("'%1'").arg(objectIds[i]);
-	}
-
 	// Delete junction records first, then the messages
 	return QStringLiteral("DELETE FROM \"MessageAttachments\" WHERE \"MessageId\" IN (%1);\n"
 		"DELETE FROM \"Messages\" WHERE \"Id\" IN (%1);")
-		.arg(idsStr)
+		.arg(imtdb::SqlValueList(objectIds))
 		.toUtf8();
-}
-
-
-QByteArray CMessageDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CMessageDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CMessageDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -290,34 +246,19 @@ void CMessageDbDelegateComp::OnComponentCreated()
 	}
 
 	// Create MessageAttachments junction table
-	if (!TableExists("MessageAttachments")){
-		QFile junctionScriptFile(imtdb::GetSqlResourcePath(*m_databaseEngineCompPtr, QStringLiteral("CreateMessageAttachmentsTable.sql")));
-		if (!junctionScriptFile.open(QFile::ReadOnly)){
-			SendErrorMessage(0, QStringLiteral("MessageAttachments table creation script '%1' could not be loaded").arg(junctionScriptFile.fileName()));
-			return;
-		}
-
-		QByteArray junctionQuery = junctionScriptFile.readAll();
-		junctionScriptFile.close();
-		junctionQuery.replace("${TableScheme}", "public");
-
-		QSqlError junctionError;
-		m_databaseEngineCompPtr->ExecSqlQuery(junctionQuery, &junctionError);
-
-		if (junctionError.type() != QSqlError::NoError){
-			qCritical() << __FILE__ << __LINE__
-						<< "\n\t| MessageAttachments table could not be created"
-						<< "\n\t| Error:" << junctionError
-						<< "\n\t| Query:" << junctionQuery;
-			SendErrorMessage(0, QStringLiteral("MessageAttachments table could not be created: %1").arg(junctionError.text()));
-		}
+	if (!TableExists(QStringLiteral("MessageAttachments"))){
+		ExecuteTableScript(QByteArrayLiteral("CreateMessageAttachmentsTable.sql"), QStringLiteral("MessageAttachments"));
 	}
 
 }
 
 
-QString CMessageDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CMessageDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ConversationId"))){
+		return false;
+	}
+
 	iprm::IParamsSet::Ids paramIds = filterParams.GetParamIds();
 
 	if (paramIds.contains("ConversationId")){
@@ -327,32 +268,14 @@ QString CMessageDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParams
 			if (!conversationId.isEmpty()){
 				QString escaped = QString::fromUtf8(conversationId);
 				escaped.replace('\'', "''");
-				return QStringLiteral(R"("ConversationId"='%1')").arg(escaped);
+				conditions << QStringLiteral(R"("ConversationId"='%1')").arg(escaped);
 			}
 		}
 	}
 
-	return QString();
-}
-
-
-idoc::MetaInfoPtr CMessageDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CMessageDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
 	return true;
 }
 
 
 } // namespace imtchatdb
+

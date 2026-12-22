@@ -146,8 +146,9 @@ bool CSmtpClientComp::RunSession(
 
 	QSslSocket socket;
 
-	// The certificate of the server is not checked, as before.
-	socket.setPeerVerifyMode(QSslSocket::VerifyNone);
+	// Without the check anybody on the way reads the codes and the password of the mailbox
+	const bool isServerVerified = m_verifyServerCertificateAttrPtr.IsValid() ? *m_verifyServerCertificateAttrPtr : true;
+	socket.setPeerVerifyMode(isServerVerified ? QSslSocket::VerifyPeer : QSslSocket::VerifyNone);
 	socket.connectToHostEncrypted(GetHost(), static_cast<quint16>(GetPort()));
 	if (!socket.waitForEncrypted(*m_timeoutAttrPtr)){
 		error = socket.errorString();
@@ -244,12 +245,9 @@ QString CSmtpClientComp::GetHost() const
 int CSmtpClientComp::GetPort() const
 {
 	if (m_portParamCompPtr.IsValid()){
-		QString portStr = m_portParamCompPtr->GetText();
-
-		bool ok = false;
-		int port = portStr.toInt(&ok);
-		if (ok){
-			return port;
+		const imath::CVarVector values = m_portParamCompPtr->GetValues();
+		if (values.GetElementsCount() > 0){
+			return qRound(values[0]);
 		}
 	}
 

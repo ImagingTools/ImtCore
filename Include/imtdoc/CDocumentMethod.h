@@ -37,13 +37,13 @@ namespace imtdoc
 	\par Example
 	\code
 		documentServicePtr->ExecuteDocumentMethod(
-					userId,
+					workspaceId,
 					documentId,
 					imtdoc::CDocumentMethod(&MyDocument::AddItems, items));
 
 		bool isRemoved = false;
 		documentServicePtr->ExecuteDocumentMethod(
-					userId,
+					workspaceId,
 					documentId,
 					imtdoc::CDocumentMethod(&MyDocument::RemoveItem, isRemoved, itemId));
 	\endcode

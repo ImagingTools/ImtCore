@@ -14,6 +14,7 @@
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/IPersonalAccessToken.h>
+#include <imtauth/SecurityAudit.h>
 #include <imtauth/imtauth.h>
 
 
@@ -35,7 +36,87 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 			const QString& description,
 			const QByteArrayList& scopes,
 			const QDateTime& expiresAt,
-			const QByteArray& clientProductId)
+			const QByteArray& clientProductId,
+			const QByteArray& tenantId)
+{
+	const TokenCreationResult result = CreateTokenUnaudited(userId, productId, name, description, scopes, expiresAt, clientProductId, tenantId);
+
+	// The token itself never reaches the trail, only its ID. The owner is not the actor: an administrator may issue it.
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_tokenIssued,
+				result.success ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+				QByteArray(),
+				result.tokenId,
+				QStringLiteral("Personal access token '%1' of the user %2, scopes: %3").arg(name, QString::fromUtf8(userId), QString::fromUtf8(scopes.join(", "))),
+				productId);
+
+	return result;
+}
+
+
+bool CPersonalAccessTokenManagerComp::RevokeToken(const QByteArray& tokenId)
+{
+	const bool result = RevokeTokenUnaudited(tokenId);
+
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_tokenRevoked,
+				result ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+				QByteArray(),
+				tokenId,
+				QStringLiteral("Personal access token revoked"));
+
+	return result;
+}
+
+
+bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
+{
+	const bool result = DeleteTokenUnaudited(tokenId);
+
+	ReportSecurityEvent(
+				m_securityAuditLogCompPtr.GetPtr(),
+				SecurityAuditEvents::s_tokenRevoked,
+				result ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+				QByteArray(),
+				tokenId,
+				QStringLiteral("Personal access token deleted"));
+
+	return result;
+}
+
+
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveToken(const QByteArray& tokenId)
+{
+	const DeletionResult result = DeleteActiveTokenUnaudited(tokenId);
+
+	// A revoked or missing token is kept as it is: no event
+	if (result == DR_DELETED || result == DR_FAILED){
+		ReportSecurityEvent(
+					m_securityAuditLogCompPtr.GetPtr(),
+					SecurityAuditEvents::s_tokenRevoked,
+					(result == DR_DELETED) ? ISecurityAuditLog::O_SUCCESS : ISecurityAuditLog::O_FAILURE,
+					QByteArray(),
+					tokenId,
+					QStringLiteral("Personal access token deleted"));
+	}
+
+	return result;
+}
+
+
+// private methods
+
+IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp::CreateTokenUnaudited(
+			const QByteArray& userId,
+			const QByteArray& productId,
+			const QString& name,
+			const QString& description,
+			const QByteArrayList& scopes,
+			const QDateTime& expiresAt,
+			const QByteArray& clientProductId,
+			const QByteArray& tenantId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	TokenCreationResult result;
@@ -43,6 +124,12 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 
 	if (!CheckStorageConfiguration() || !m_tokenFactoryCompPtr.IsValid()){
 		SendErrorMessage(0, "Token collection or factory not configured", "CPersonalAccessTokenManagerComp");
+		return result;
+	}
+
+	// The token of a server identifies the server, which works in no organization of its own
+	if (!clientProductId.isEmpty() && !tenantId.isEmpty()){
+		SendErrorMessage(0, "The token of a server cannot be bound to an organization", "CPersonalAccessTokenManagerComp");
 		return result;
 	}
 
@@ -71,6 +158,7 @@ IPersonalAccessTokenManager::TokenCreationResult CPersonalAccessTokenManagerComp
 	tokenPtr->SetUserId(userId);
 	tokenPtr->SetProductId(productId);
 	tokenPtr->SetClientProductId(clientProductId);
+	tokenPtr->SetTenantId(tenantId);
 	tokenPtr->SetName(name);
 	tokenPtr->SetDescription(description);
 	tokenPtr->SetTokenHash(tokenHash);
@@ -105,7 +193,8 @@ bool CPersonalAccessTokenManagerComp::ValidateToken(
 			QByteArrayList& scopes,
 			QByteArray* productIdPtr,
 			QByteArray* clientProductIdPtr,
-			bool* isCheckFailedPtr) const
+			bool* isCheckFailedPtr,
+			QByteArray* tenantIdPtr) const
 {
 	QMutexLocker locker(m_tokenPersistenceCompPtr.IsValid() ? nullptr : &m_tokensMutex);
 	if (isCheckFailedPtr != nullptr){
@@ -179,6 +268,9 @@ bool CPersonalAccessTokenManagerComp::ValidateToken(
 		}
 		if (clientProductIdPtr != nullptr){
 			*clientProductIdPtr = tokenPtr->GetClientProductId();
+		}
+		if (tenantIdPtr != nullptr){
+			*tenantIdPtr = tokenPtr->GetTenantId();
 		}
 
 		return true;
@@ -267,7 +359,7 @@ IPersonalAccessTokenSharedPtr CPersonalAccessTokenManagerComp::GetToken(const QB
 }
 
 
-bool CPersonalAccessTokenManagerComp::RevokeToken(const QByteArray& tokenId)
+bool CPersonalAccessTokenManagerComp::RevokeTokenUnaudited(const QByteArray& tokenId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	if (!CheckStorageConfiguration()){
@@ -425,7 +517,7 @@ bool CPersonalAccessTokenManagerComp::CheckStorageConfiguration() const
 }
 
 
-bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
+bool CPersonalAccessTokenManagerComp::DeleteTokenUnaudited(const QByteArray& tokenId)
 {
 	QMutexLocker locker(&m_tokensMutex);
 	if (!m_tokenCollectionCompPtr.IsValid()){
@@ -447,6 +539,55 @@ bool CPersonalAccessTokenManagerComp::DeleteToken(const QByteArray& tokenId)
 	SendInfoMessage(0, QStringLiteral("Deleted token '%1'").arg(tokenId), "CPersonalAccessTokenManagerComp");
 
 	return true;
+}
+
+
+IPersonalAccessTokenManager::DeletionResult CPersonalAccessTokenManagerComp::DeleteActiveTokenUnaudited(const QByteArray& tokenId)
+{
+	QMutexLocker locker(&m_tokensMutex);
+	if (!CheckStorageConfiguration()){
+		return DR_FAILED;
+	}
+
+	istd::IChangeable::ChangeSet changeSet(CF_TOKEN_CHANGED);
+	changeSet.SetChangeInfo(CN_TOKEN_ID, tokenId);
+	istd::CChangeNotifier changeNotifier(this, &changeSet);
+
+	DeletionResult result = DR_FAILED;
+	if (m_tokenPersistenceCompPtr.IsValid()){
+		result = m_tokenPersistenceCompPtr->DeleteActiveToken(tokenId);
+	}
+	else{
+		// In-memory tokens: the revocation takes the same lock
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!m_tokenCollectionCompPtr->GetObjectData(tokenId, dataPtr)){
+			result = m_tokenCollectionCompPtr->GetElementIds().contains(tokenId) ? DR_FAILED : DR_NOT_FOUND;
+		}
+		else{
+			const IPersonalAccessToken* tokenPtr = dynamic_cast<const IPersonalAccessToken*>(dataPtr.GetPtr());
+			if (tokenPtr == nullptr){
+				result = DR_FAILED;
+			}
+			else if (tokenPtr->IsRevoked()){
+				result = DR_REVOKED;
+			}
+			else{
+				result = m_tokenCollectionCompPtr->RemoveElements({tokenId}) ? DR_DELETED : DR_FAILED;
+			}
+		}
+	}
+
+	if (result != DR_DELETED){
+		changeNotifier.Abort();
+	}
+	if (result == DR_FAILED){
+		SendErrorMessage(0, QStringLiteral("Failed to delete token '%1'").arg(tokenId), "CPersonalAccessTokenManagerComp");
+	}
+	else if (result == DR_DELETED){
+		SendInfoMessage(0, QStringLiteral("Deleted token '%1'").arg(tokenId), "CPersonalAccessTokenManagerComp");
+	}
+
+	return result;
 }
 
 

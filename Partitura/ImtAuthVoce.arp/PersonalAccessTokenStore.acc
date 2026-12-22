@@ -21,6 +21,9 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SecurityAuditLog" Type="Reference" ExportId="SecurityAuditLog">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TokenCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PersonalAccessTokenSqlRepository/PersonalAccessTokenRepository"/>
                     </AttributeInfo>

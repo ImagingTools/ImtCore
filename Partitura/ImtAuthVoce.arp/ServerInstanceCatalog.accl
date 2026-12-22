@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6435" Description="ACF"/>
+            <Version Id="1" Number="2410" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="395264" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="Demultiplexer" X="400" Y="100" Note=""/>
+        <Element ComponentName="CollectionController" X="250" Y="250" Note=""/>
+        <Element ComponentName="Commands" X="550" Y="250" Note=""/>
+        <Element ComponentName="HeadersProvider" X="250" Y="400" Note=""/>
+    </PositionMap>
+    <EmbeddedRegistries>
+        <EmbededRegistry Id="Commands">
+            <PositionMap>
+                <Element ComponentName="CommandsController" X="475" Y="100" Note=""/>
+                <Element ComponentName="Authorize" X="100" Y="250" Note=""/>
+                <Element ComponentName="Permissions" X="350" Y="250" Note=""/>
+                <Element ComponentName="Reject" X="600" Y="250" Note=""/>
+                <Element ComponentName="Remove" X="850" Y="250" Note=""/>
+            </PositionMap>
+            <EmbeddedRegistries/>
+        </EmbededRegistry>
+    </EmbeddedRegistries>
+</Acf>

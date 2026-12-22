@@ -1,24 +1,52 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtauthgql/CUserGroupCollectionControllerComp.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Groups.h>
+#include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 
+
+// STL includes
+#include <vector>
+
+// Qt includes
+#include <QtCore/QMutexLocker>
+#include <QtCore/QUuid>
 
 // ACF includes
 #include <iqt/iqt.h>
 #include <istd/TInterfacePtr.h>
+#include <istd/CChangeGroup.h>
 
 // ImtCore includes
 #include <imtauth/CUserGroupDocumentValidatorComp.h>
+#include <imtcol/imtcol.h>
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/IUserInfoProvider.h>
 #include <imtauth/imtauth.h>
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtbase/imtbase.h>
+#include <imtbase/IIdentifiable.h>
 #include <imtbase/IObjectCollectionIterator.h>
 
 
 namespace imtauthgql
 {
+
+
+/**
+	A group stored under a new identity is no mirror of an external system group:
+	the synchronization of that system would remove it as a vanished mirror.
+	The SID identifies the directory group of a mirror, it is not taken over.
+*/
+static void ResetToInternalSystem(imtauth::IUserGroupInfo& groupInfo)
+{
+	for (const imtauth::IUserGroupInfo::SystemInfo& systemInfo : groupInfo.GetSystemInfos()){
+		groupInfo.RemoveFromSystem(systemInfo.systemId);
+	}
+
+	groupInfo.AddToSystem(imtauth::IUserGroupInfo::SystemInfo());
+	groupInfo.SetSid(QByteArray());
+}
 
 
 // protected methods
@@ -60,14 +88,13 @@ bool CUserGroupCollectionControllerComp::FillObjectFromRepresentation(
 
 	userGroupInfoPtr->SetUsers(CAssignmentCollector::GetDirectIds(groupDataRepresentation.users));
 
-	const QByteArrayList roleIds = CAssignmentCollector::GetDirectIds(groupDataRepresentation.roles);
+	// The system of a group is not editable: groups created here are internal, LDAP groups are created by the synchronization.
+	if (userGroupInfoPtr->GetSystemInfos().isEmpty()){
+		userGroupInfoPtr->AddToSystem(imtauth::IUserGroupInfo::SystemInfo());
+	}
 
-	if (!roleIds.isEmpty()){
-		userGroupInfoPtr->SetRoles(productId, roleIds);
-	}
-	else{
-		userGroupInfoPtr->RemoveProduct(productId);
-	}
+	// The group editor shows all roles of the group: all are set, the direct permissions stay
+	SetRolesInTenant(*userGroupInfoPtr, productId, CAssignmentCollector::GetDirectIds(groupDataRepresentation.roles), QByteArray(), nullptr);
 
 	for (const QByteArray& parentGroupId : CAssignmentCollector::GetDirectIds(groupDataRepresentation.parentGroups)){
 		if (imtauth::CreatesGroupCycle(userGroupInfoPtr->GetUserGroupProvider(), newObjectId, parentGroupId)){
@@ -90,6 +117,97 @@ bool CUserGroupCollectionControllerComp::FillObjectFromRepresentation(
 
 // reimplemented (sdl::V1_0::imtbase::CImtCollectionGqlHandlerCompBase)
 
+sdl::V1_0::imtbase::CDuplicateElementsPayload CUserGroupCollectionControllerComp::OnDuplicateElements(
+			const sdl::V1_0::imtbase::CDuplicateElementsGqlRequest& duplicateElementsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtbase::CDuplicateElementsPayload response;
+
+	if (!m_objectCollectionCompPtr.IsValid()){
+		Q_ASSERT_X(false, "Attribute 'ObjectCollection' was not set", "CUserGroupCollectionControllerComp");
+		return response;
+	}
+
+	sdl::V1_0::imtbase::DuplicateElementsRequestArguments arguments = duplicateElementsRequest.GetRequestedArguments();
+	QByteArrayList elementIds;
+	if (arguments.input->elementIds.HasValue()){
+		elementIds = arguments.input->elementIds->ToList();
+	}
+
+	QString name;
+	if (arguments.input->name.HasValue()){
+		name = *arguments.input->name;
+	}
+
+	if (elementIds.isEmpty()){
+		errorMessage = QStringLiteral("Unable to duplicate elements. Error: Element-IDs is empty");
+		return response;
+	}
+
+	if (!CheckObjectAccess(gqlRequest, elementIds, imtauth::IDocumentShareInfo::DAL_VIEW, errorMessage)){
+		return response;
+	}
+
+	response.success = false;
+
+	struct Duplicate
+	{
+		QByteArray id;
+		QByteArray typeId;
+		QString name;
+		istd::IChangeableUniquePtr objectPtr;
+	};
+	std::vector<Duplicate> duplicates;
+
+	// Validate every renamed copy as a new object before inserting any of them.
+	for (const QByteArray& elementId : elementIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr) || !dataPtr.IsValid()){
+			errorMessage = QStringLiteral("Unable to read group to duplicate");
+			return response;
+		}
+
+		Duplicate duplicate;
+		duplicate.objectPtr = dataPtr->CloneMe();
+		if (!duplicate.objectPtr.IsValid()){
+			errorMessage = QStringLiteral("Unable to clone group to duplicate");
+			return response;
+		}
+
+		duplicate.id = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+		duplicate.typeId = m_objectCollectionCompPtr->GetObjectTypeId(elementId);
+		duplicate.name = elementIds.size() == 1 ? name :
+					m_objectCollectionCompPtr->GetElementInfo(elementId, imtbase::ICollectionInfo::EIT_NAME).toString() + QStringLiteral(" Copy");
+		imtbase::SetObjectUuid(duplicate.objectPtr.GetPtr(), duplicate.id);
+
+		auto clonedGroupInfoPtr = dynamic_cast<imtauth::IUserGroupInfo*>(duplicate.objectPtr.GetPtr());
+		if (clonedGroupInfoPtr != nullptr){
+			clonedGroupInfoPtr->SetId(duplicate.id);
+			clonedGroupInfoPtr->SetName(duplicate.name);
+			ResetToInternalSystem(*clonedGroupInfoPtr);
+		}
+
+		if (!CheckObjectData(gqlRequest, QByteArray(), *duplicate.objectPtr.GetPtr(), errorMessage)){
+			return response;
+		}
+		duplicates.push_back(std::move(duplicate));
+	}
+
+	istd::CChangeGroup changeGroup(m_objectCollectionCompPtr.GetPtr());
+	for (const Duplicate& duplicate : duplicates){
+		if (m_objectCollectionCompPtr->InsertNewObject(duplicate.typeId, duplicate.name, QString(), duplicate.objectPtr.GetPtr(), duplicate.id).isEmpty()){
+			errorMessage = QStringLiteral("Unable to insert duplicated group");
+			return response;
+		}
+	}
+
+	response.success = true;
+
+	return response;
+}
+
+
 sdl::V1_0::imtbase::CVisualStatus CUserGroupCollectionControllerComp::OnGetObjectVisualStatus(
 			const sdl::V1_0::imtbase::CGetObjectVisualStatusGqlRequest& getObjectVisualStatusRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -99,24 +217,18 @@ sdl::V1_0::imtbase::CVisualStatus CUserGroupCollectionControllerComp::OnGetObjec
 	if (!errorMessage.isEmpty()){
 		return sdl::V1_0::imtbase::CVisualStatus();
 	}
-	
+
 	if (!response.text.has_value()){
 		Q_ASSERT(false);
 		return response;
 	}
-	
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
-	
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
 
-	QString translation = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), QString(QT_TR_NOOP("Groups")).toUtf8(), languageId, "CRoleCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
+	response.text = CreateVisualStatusText(
+				m_translationManagerCompPtr.GetPtr(),
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Groups"),
+				"imtauthgql::CUserGroupCollectionControllerComp",
+				*response.text);
 
 	return response;
 }
@@ -143,6 +255,18 @@ sdl::V1_0::imtbase::CGetElementMetaInfoPayload CUserGroupCollectionControllerCom
 			sdl::V1_0::imtbase::CElementMetaInfo elementMetaInfo;
 		
 			imtsdl::TElementList<sdl::V1_0::imtbase::CParameter> infoParams;
+
+			QStringList sourceNames;
+			for (const imtauth::IUserGroupInfo::SystemInfo& systemInfo : userGroupInfoPtr->GetSystemInfos()){
+				sourceNames << (systemInfo.systemName.isEmpty() ? QStringLiteral("Internal") : systemInfo.systemName);
+			}
+
+			sdl::V1_0::imtbase::CParameter sourceParameter;
+			sourceParameter.id = QByteArrayLiteral("Source");
+			sourceParameter.typeId = QByteArrayLiteral("Text");
+			sourceParameter.name = QStringLiteral("Source");
+			sourceParameter.data = sourceNames.isEmpty() ? QStringLiteral("Internal") : sourceNames.join(QStringLiteral(", "));
+			infoParams << sourceParameter;
 
 			sdl::V1_0::imtbase::CParameter parentGroupsParameter;
 			parentGroupsParameter.id = QByteArrayLiteral("ParentGroups");
@@ -285,20 +409,35 @@ bool CUserGroupCollectionControllerComp::CreateRepresentationFromObject(
 		representationObject.description = QString(userGroupInfoPtr->GetDescription());
 	}
 
-	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeZone(QTimeZone::utc());
+	if (requestInfo.items.isSystemIdRequested){
+		QByteArrayList systemIdList;
+		for (const imtauth::IUserGroupInfo::SystemInfo& systemInfo : userGroupInfoPtr->GetSystemInfos()){
+			systemIdList << systemInfo.systemId;
+		}
 
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = QString(added);
+		representationObject.systemId = QByteArray(systemIdList.join(';'));
+	}
+
+	if (requestInfo.items.isSystemNameRequested){
+		QStringList systemNameList;
+		for (const imtauth::IUserGroupInfo::SystemInfo& systemInfo : userGroupInfoPtr->GetSystemInfos()){
+			if (systemInfo.systemName.isEmpty()){
+				systemNameList << QT_TR_NOOP("Internal");
+			}
+			else{
+				systemNameList << systemInfo.systemName;
+			}
+		}
+
+		representationObject.systemName = QString(systemNameList.join(';'));
+	}
+
+	if (requestInfo.items.isAddedRequested){
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isLastModifiedRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("LastModified").toDateTime();
-		lastModifiedTime.setTimeZone(QTimeZone::utc());
-
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.lastModified = QString(lastModified);
+		representationObject.lastModified = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "LastModified"));
 	}
 
 	return true;
@@ -390,6 +529,25 @@ bool CUserGroupCollectionControllerComp::CreateRepresentationFromObject(
 	CAssignmentCollector collector;
 	collector.CollectGroup(*userGroupInfoPtr, userGroupInfoPtr->GetObjectUuid(), productId);
 	collector.FillGroup(representationPayload);
+
+	imtsdl::TElementList<sdl::V1_0::imtauth::CGroupSystemInfo> systemInfoList;
+	for (const imtauth::IUserGroupInfo::SystemInfo& systemInfo : userGroupInfoPtr->GetSystemInfos()){
+		sdl::V1_0::imtauth::CGroupSystemInfo info;
+
+		info.id = QByteArray(systemInfo.systemId);
+
+		if (systemInfo.systemId.isEmpty()){
+			info.name = QStringLiteral("Internal");
+		}
+		else{
+			info.name = QString(systemInfo.systemName);
+		}
+
+		info.enabled = bool(systemInfo.enabled);
+
+		systemInfoList << info;
+	}
+	representationPayload.systemInfos = std::move(systemInfoList);
 
 	return true;
 }
@@ -485,6 +643,40 @@ bool CUserGroupCollectionControllerComp::CheckObjectData(const imtgql::CGqlReque
 }
 
 
+bool CUserGroupCollectionControllerComp::ConvertObject(const istd::IChangeable& source, istd::IChangeable& target, QString& errorMessage) const
+{
+	if (!BaseClass::ConvertObject(source, target, errorMessage)){
+		return false;
+	}
+
+	// An imported group without its own identity is stored under a new ID and therefore belongs to the internal system.
+	// A group keeping its stored ID (e.g. a re-imported LDAP mirror) keeps its system.
+	if (imtbase::GetObjectUuid(&source).isEmpty()){
+		auto targetGroupInfoPtr = dynamic_cast<imtauth::IUserGroupInfo*>(&target);
+		if (targetGroupInfoPtr != nullptr){
+			ResetToInternalSystem(*targetGroupInfoPtr);
+		}
+	}
+
+	return true;
+}
+
+
+// reimplemented (imtservergql::CGqlRequestHandlerCompBase)
+
+QJsonObject CUserGroupCollectionControllerComp::CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
+{
+	if (gqlRequest.GetRequestType() != imtgql::IGqlRequest::RT_MUTATION){
+		return BaseClass::CreateInternalResponse(gqlRequest, errorMessage);
+	}
+
+	// A group change must not interleave with the read-modify-write of the LDAP group synchronization.
+	QMutexLocker locker(&imtauth::CUserGroupInfo::GetUpdateMutex());
+
+	return BaseClass::CreateInternalResponse(gqlRequest, errorMessage);
+}
+
+
 // reimplemented (imtservergql::CPermissibleGqlRequestHandlerComp)
 
 bool CUserGroupCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
@@ -509,26 +701,12 @@ bool CUserGroupCollectionControllerComp::CheckPermissions(const imtgql::CGqlRequ
 		return true;
 	}
 
-	// Allow access for delegated users via cross-org grants
-	if (gqlContextPtr != nullptr && m_delegatedAccessCompPtr.IsValid() && m_membershipManagerCompPtr.IsValid()){
-		QByteArray userId = gqlContextPtr->GetUserId();
-		QByteArray currentTenantId = gqlContextPtr->GetTenantId();
-		if (!userId.isEmpty() && !currentTenantId.isEmpty()){
-			const imtauth::ITenantMembershipManager::MembershipIds membershipIds =
-				m_membershipManagerCompPtr->GetMembershipsByUser(userId);
-			for (const QByteArray& membershipId : membershipIds){
-				imtauth::ITenantMembershipUniquePtr homeMembershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
-				if (!homeMembershipPtr.IsValid() || !homeMembershipPtr->IsActive()){
-					continue;
-				}
-				QByteArray homeTenantId = homeMembershipPtr->GetTenantId();
-				if (homeTenantId.isEmpty() || homeTenantId == currentTenantId){
-					continue;
-				}
-				if (m_delegatedAccessCompPtr->IsDelegatedAccess(userId, homeTenantId, currentTenantId)){
-					return true;
-				}
-			}
+	// Users given permissions by the contracts of the organization
+	if (gqlContextPtr != nullptr && m_delegatedAccessCompPtr.IsValid()){
+		const QByteArray userId = gqlContextPtr->GetUserId();
+		const QByteArray currentTenantId = gqlContextPtr->GetTenantId();
+		if (!userId.isEmpty() && !currentTenantId.isEmpty() && m_delegatedAccessCompPtr->HasDelegatedAccess(userId, currentTenantId, gqlContextPtr->GetProductId())){
+			return true;
 		}
 	}
 
@@ -590,5 +768,3 @@ bool CUserGroupCollectionControllerComp::ValidateGroupForTenant(
 
 
 } // namespace imtauth
-
-

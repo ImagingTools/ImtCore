@@ -9,6 +9,7 @@
 #include <QtNetwork/QSslConfiguration>
 
 // ACF includes
+#include <icomp/TSimComponentWrap.h>
 #include <ifile/CFileNameParam.h>
 #include <iprm/CNameParam.h>
 #include <iprm/CParamsSet.h>
@@ -23,7 +24,7 @@ namespace
 {
 
 
-typedef imtcom::CSslConfigurationManagerComp Manager;
+typedef icomp::TSimComponentWrap<imtcom::CSslConfigurationManagerComp> Manager;
 
 
 QSslCertificate CreateLeafCertificate()
@@ -145,6 +146,7 @@ void CSslCertificateChainTest::BundleFileTest()
 
 	// All certificates of the file are read, not only the first one
 	Manager manager;
+	manager.InitComponent();
 	const QList<QSslCertificate> certificates = manager.CreateSslCertificatesFromParams(params.paramsSet);
 	QCOMPARE(certificates.size(), 2);
 	QVERIFY(certificates.at(0) == CreateLeafCertificate());
@@ -168,6 +170,7 @@ void CSslCertificateChainTest::SingleCertificateFileTest()
 	SFileParams params(path);
 
 	Manager manager;
+	manager.InitComponent();
 	const QList<QSslCertificate> certificates = manager.CreateSslCertificatesFromParams(params.paramsSet);
 	QCOMPARE(certificates.size(), 1);
 	QVERIFY(certificates.at(0) == CreateLeafCertificate());
@@ -179,6 +182,7 @@ void CSslCertificateChainTest::EncodedDataBundleTest()
 	SDataParams params(CreateBundlePem());
 
 	Manager manager;
+	manager.InitComponent();
 	const QList<QSslCertificate> certificates = manager.CreateSslCertificatesFromParams(params.paramsSet);
 	QCOMPARE(certificates.size(), 2);
 	QVERIFY(certificates.at(0) == CreateLeafCertificate());
@@ -194,6 +198,7 @@ void CSslCertificateChainTest::MissingFileTest()
 	SFileParams params(dir.filePath(QStringLiteral("missing.pem")));
 
 	Manager manager;
+	manager.InitComponent();
 	QVERIFY(manager.CreateSslCertificatesFromParams(params.paramsSet).isEmpty());
 	QVERIFY(manager.CreateSslCertificateFromParams(params.paramsSet).isNull());
 }
@@ -211,6 +216,7 @@ void CSslCertificateChainTest::FileWithoutCertificatesTest()
 
 	// A file that has no certificates is not a certificate that is null: nothing is read
 	Manager manager;
+	manager.InitComponent();
 	QVERIFY(manager.CreateSslCertificatesFromParams(params.paramsSet).isEmpty());
 	QVERIFY(manager.CreateSslCertificateFromParams(params.paramsSet).isNull());
 }
@@ -230,6 +236,7 @@ void CSslCertificateChainTest::ConfigurationWithBundleTest()
 	params.SetEditableParameter(imtcom::ISslConfigurationManager::ParamKeys::s_localCertParamKey, &localCertificate.paramsSet);
 
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	QVERIFY(manager.CreateSslConfiguration(params, configuration));
 
@@ -256,6 +263,7 @@ void CSslCertificateChainTest::ConfigurationWithSingleCertificateTest()
 	params.SetEditableParameter(imtcom::ISslConfigurationManager::ParamKeys::s_localCertParamKey, &localCertificate.paramsSet);
 
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	QVERIFY(manager.CreateSslConfiguration(params, configuration));
 
@@ -268,6 +276,7 @@ void CSslCertificateChainTest::ConfigurationWithSingleCertificateTest()
 void CSslCertificateChainTest::ConfigurationWithoutCertificateTest()
 {
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 
 	// No certificate is configured: nothing is set, and it is not a failure of this part
@@ -288,6 +297,7 @@ void CSslCertificateChainTest::ConfigurationWithMissingFileTest()
 
 	// The server must not start with a certificate that is not read (see the start of the server)
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	QVERIFY(!manager.CreateSslConfiguration(params, configuration));
 }
@@ -308,6 +318,7 @@ void CSslCertificateChainTest::ConfigurationWithInvalidFileTest()
 
 	// Before, the null certificate was set and the server failed at every handshake
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	QVERIFY(!manager.CreateSslConfiguration(params, configuration));
 }
@@ -327,6 +338,7 @@ void CSslCertificateChainTest::ConfigurationWithCaBundleTest()
 	params.SetEditableParameter(imtcom::ISslConfigurationManager::ParamKeys::s_caCertParamKey, &caCertificates.paramsSet);
 
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	QVERIFY(manager.CreateSslConfiguration(params, configuration));
 
@@ -344,6 +356,7 @@ void CSslCertificateChainTest::ConfigurationWithoutCaFileTest()
 
 	// The CA certificate is optional: an empty path is not a failure
 	Manager manager;
+	manager.InitComponent();
 	QSslConfiguration configuration;
 	QVERIFY(manager.CreateSslConfiguration(params, configuration));
 	QVERIFY(configuration.caCertificates().isEmpty());

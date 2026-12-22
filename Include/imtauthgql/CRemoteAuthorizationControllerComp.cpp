@@ -19,8 +19,11 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 			const QByteArray& state,
 			const QByteArray& code,
 			const QString& providerError,
-			QString& message) const
+			QString& message,
+			QByteArray& browserKey) const
 {
+	browserKey.clear();
+
 	namespace authsdl = sdl::V1_0::imtauth;
 
 	authsdl::HandleExternalLoginCallbackRequestArguments arguments;
@@ -49,8 +52,67 @@ bool CRemoteAuthorizationControllerComp::HandleCallback(
 	}
 
 	message = payload.message.HasValue() ? *payload.message : QString();
+	if (payload.browserKey.HasValue()){
+		browserKey = payload.browserKey->toLatin1();
+	}
 
 	return *payload.ok;
+}
+
+
+// reimplemented (imtauthgql::ISpaceAccessProvider)
+
+bool CRemoteAuthorizationControllerComp::GetSpaceAccess(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			SpaceAccess& access) const
+{
+	namespace authsdl = sdl::V1_0::imtauth;
+
+	access = SpaceAccess();
+
+	authsdl::GetSpaceAccessRequestArguments arguments;
+	arguments.input.emplace();
+	arguments.input->tenantId = tenantId;
+	arguments.input->tenantType = imtbase::TenantTypeToString(tenantType);
+
+	// The authorization server answers for the user of the request
+	imtgql::CGqlRequest spaceAccessRequest;
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return false;
+	}
+
+	imtgql::IGqlContextUniquePtr contextCopyPtr;
+	contextCopyPtr.MoveCastedPtr(gqlContextPtr->CloneMe());
+	if (!contextCopyPtr.IsValid()){
+		return false;
+	}
+
+	spaceAccessRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextCopyPtr)));
+	if (!authsdl::CGetSpaceAccessGqlRequest::SetupGqlRequest(spaceAccessRequest, arguments)){
+		return false;
+	}
+
+	authsdl::CGetSpaceAccessGqlRequest getSpaceAccessRequest(spaceAccessRequest, false);
+
+	QString errorMessage;
+	const authsdl::CSpaceAccessPayload payload = OnGetSpaceAccess(getSpaceAccessRequest, spaceAccessRequest, errorMessage);
+	if (!errorMessage.isEmpty() || !payload.hasAccess.HasValue()){
+		return false;
+	}
+
+	access.hasAccess = *payload.hasAccess;
+	if (access.hasAccess){
+		access.permissions = payload.permissions.HasValue() ? payload.permissions->ToList() : QByteArrayList();
+		access.organizationPermissions = payload.organizationPermissions.HasValue() ? payload.organizationPermissions->ToList() : QByteArrayList();
+		access.tenantPermissions = payload.tenantPermissions.HasValue() ? payload.tenantPermissions->ToList() : QByteArrayList();
+		// The authorization server reads the access within the token of this server; the boundary of the user's request is applied here
+	}
+	access.errorMessage = payload.errorMessage.HasValue() ? *payload.errorMessage : QString();
+
+	return true;
 }
 
 
@@ -123,8 +185,8 @@ sdl::V1_0::imtauth::CPermissionList CRemoteAuthorizationControllerComp::OnGetPer
 
 	QByteArrayList permissions = response.permissions->ToList();
 	permissions += imtgql::CollectImpliedPermissions(*gqlContextPtr, permissions);
-	const imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectTenantOwnerPermissions(*gqlContextPtr)
-				+ imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, gqlContextPtr->GetUserId());
+	// Puma has already applied ownership and token limits. The local context may predate a transfer.
+	const imtauth::IUserInfo::FeatureIds grantedPermissions = imtgql::CollectOrganizationAccessPermissions(*gqlContextPtr, gqlContextPtr->GetUserId());
 	for (const QByteArray& permission : grantedPermissions){
 		if (!permissions.contains(permission)){
 			permissions.append(permission);
@@ -133,6 +195,15 @@ sdl::V1_0::imtauth::CPermissionList CRemoteAuthorizationControllerComp::OnGetPer
 	response.permissions->FromList(permissions);
 
 	return response;
+}
+
+
+sdl::V1_0::imtauth::CSpaceAccessPayload CRemoteAuthorizationControllerComp::OnGetSpaceAccess(
+			const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& /*getSpaceAccessRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSpaceAccessPayload>(gqlRequest, errorMessage);
 }
 
 
@@ -159,6 +230,24 @@ sdl::V1_0::imtauth::CExternalLoginProviderList CRemoteAuthorizationControllerCom
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CExternalLoginProviderList>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CFindExternalLoginProviderPayload CRemoteAuthorizationControllerComp::OnFindExternalLoginProvider(
+			const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& /*findExternalLoginProviderRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CFindExternalLoginProviderPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CSystemUseNotification CRemoteAuthorizationControllerComp::OnGetSystemUseNotification(
+			const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& /*getSystemUseNotificationRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CSystemUseNotification>(gqlRequest, errorMessage);
 }
 
 
@@ -204,6 +293,60 @@ sdl::V1_0::imtauth::CUnlinkExternalIdentityPayload CRemoteAuthorizationControlle
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CUnlinkExternalIdentityPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaStatusPayload CRemoteAuthorizationControllerComp::OnGetMfaStatus(
+			const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& /*getMfaStatusRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaStatusPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaEnrollmentPayload CRemoteAuthorizationControllerComp::OnBeginMfaEnrollment(
+			const sdl::V1_0::imtauth::CBeginMfaEnrollmentGqlRequest& /*beginMfaEnrollmentRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaEnrollmentPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CRemoteAuthorizationControllerComp::OnCompleteMfaEnrollment(
+			const sdl::V1_0::imtauth::CCompleteMfaEnrollmentGqlRequest& /*completeMfaEnrollmentRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaRecoveryCodesPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaRecoveryCodesPayload CRemoteAuthorizationControllerComp::OnRegenerateMfaRecoveryCodes(
+			const sdl::V1_0::imtauth::CRegenerateMfaRecoveryCodesGqlRequest& /*regenerateMfaRecoveryCodesRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaRecoveryCodesPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaResultPayload CRemoteAuthorizationControllerComp::OnDisableMfa(
+			const sdl::V1_0::imtauth::CDisableMfaGqlRequest& /*disableMfaRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaResultPayload>(gqlRequest, errorMessage);
+}
+
+
+sdl::V1_0::imtauth::CMfaResultPayload CRemoteAuthorizationControllerComp::OnResetUserMfa(
+			const sdl::V1_0::imtauth::CResetUserMfaGqlRequest& /*resetUserMfaRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CMfaResultPayload>(gqlRequest, errorMessage);
 }
 
 

@@ -2,6 +2,9 @@
 #pragma once
 
 
+// ACF includes
+#include <icomp/TModelCompWrap.h>
+
 // ImtCore includes
 #include <imtapp/CBackupSettingsComp.h>
 #include <imtapp/CSchedulerParamsComp.h>
@@ -14,8 +17,9 @@ namespace ImtAppPck
 {
 
 
-typedef imtapp::CBackupSettingsComp BackupSettings;
-typedef imtapp::CSchedulerParamsComp SchedulerParams;
+// Models: a change is seen by the observers of the settings, e.g. the store of the settings file
+typedef icomp::TModelCompWrap<imtapp::CBackupSettingsComp> BackupSettings;
+typedef icomp::TModelCompWrap<imtapp::CSchedulerParamsComp> SchedulerParams;
 
 
 } // namespace ImtAppPck

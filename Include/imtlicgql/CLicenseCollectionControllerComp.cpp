@@ -10,6 +10,9 @@
 #include <imtlic/CLicenseDefinition.h>
 #include <imtlic/IProductInfo.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtcol/imtcol.h>
+#include <imtservergql/CTagInfoRepresentation.h>
+#include <imttaggql/imttaggql.h>
 
 
 namespace imtlicgql
@@ -110,19 +113,15 @@ bool CLicenseCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isAddedRequested){
-		QDateTime addedTime = objectCollectionIterator.GetElementInfo("Added").toDateTime();
-		addedTime.setTimeSpec(Qt::UTC);
-
-		QString added = addedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.added = std::move(added);
+		representationObject.added = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "Added"));
 	}
 
 	if (requestInfo.items.isTimeStampRequested){
-		QDateTime lastModifiedTime = objectCollectionIterator.GetElementInfo("TimeStamp").toDateTime();
-		lastModifiedTime.setTimeSpec(Qt::UTC);
+		representationObject.timeStamp = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(imtcol::CCollectionRepresentationConverter::GetElementTime(objectCollectionIterator, "TimeStamp"));
+	}
 
-		QString lastModified = lastModifiedTime.toLocalTime().toString("dd.MM.yyyy hh:mm:ss");
-		representationObject.timeStamp = std::move(lastModified);
+	if (requestInfo.items.isTagsRequested && imttaggql::CanViewTags(licensesListRequest.GetRequestContext())){
+		imtservergql::CTagInfoRepresentation::FillTags(objectCollectionIterator, representationObject.tags);
 	}
 
 	return true;

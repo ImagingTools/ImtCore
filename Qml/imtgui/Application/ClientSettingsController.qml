@@ -23,6 +23,16 @@ ParamsSetController {
 		saveSettings()
 	}
 	
+	// The settings are local: applied at once
+	function saveParamData(json, changedIds, callback){
+		createParamFromJson(json, true)
+		saveParam()
+		
+		if (callback){
+			callback(true, "")
+		}
+	}
+	
 	onJsonChanged: {
 		if (!createParamFromJson(json)){
 			console.error("Unable to create client settings from JSON")

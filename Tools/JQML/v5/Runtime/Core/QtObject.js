@@ -21,6 +21,7 @@ class QtBinding {
 class QtObject {
     constructor(parent = null){
         this.$v = this.constructor.$type.initial.slice()
+        for(let [id, create] of this.constructor.$type.initialFactories) this.$v[id] = create()
         this.$f = 0
         this.$subs = null
         this.$bindings = null
@@ -39,16 +40,12 @@ class QtObject {
             this.$bind(id, (self) => fn.call(self))
             return
         }
-        let binding = this.$findBinding(id)
-        if(binding && !engine.isUpdating(binding)){
-            this.$takeBinding(id)
-            engine.disposeBinding(binding)
-        }
+        this.$removeBindings(id, undefined, true)
         this.$write(id, value)
     }
 
     // Write without touching the binding (used by bindings and the runtime).
-    $write(id, value){
+    $write(id, value, allowTail){
         // a Behavior on the property gets the write instead (QQmlPropertyValueInterceptor)
         let skip = bypassInterceptor
         bypassInterceptor = false
@@ -61,7 +58,8 @@ class QtObject {
             this.$setParent(value === undefined ? null : value)
             return
         }
-        let prop = this.constructor.$type.props[id]
+        const type = this.constructor.$type
+        let prop = type.props[id]
         // the group of another object (font: control.font): shown by this one, which is told of its changes (a group
         // keeps its $users: Font.js lays them out again) and follows it now
         if(prop.group && value instanceof prop.group && value.$owner !== this){
@@ -98,17 +96,40 @@ class QtObject {
             if(this.$effects) this.$effects.add(prop.effect)
             else prop.effect(this, value, old)
         }
-        engine.emit(this, prop.signal, old, value)
+        if(this.$subs || type.handlers[prop.signal]) return engine.emitArgs(this, prop.signal, null, old, value, allowTail)
     }
 
     $bind(id, fn, scope, self = this){
-        let previous = this.$takeBinding(id)
-        if(previous) engine.disposeBinding(previous)
+        return this.$bindProperty(id, fn, scope, self)
+    }
+
+    $bindProperty(id, fn, scope, self, field){
+        this.$removeBindings(id, field)
         let binding = new engine.Binding(this, id, fn, scope, self)
+        if(field !== undefined) binding.field = field
         binding.next = this.$bindings
         this.$bindings = binding
         engine.scheduleBinding(binding)
         return binding
+    }
+
+    // A whole-property assignment replaces every field binding. A field assignment
+    // replaces its own binding or the binding of the whole value.
+    $removeBindings(id, field, keepUpdating = false){
+        let previous = null
+        let binding = this.$bindings
+        while(binding){
+            const next = binding.next
+            if(binding.prop === id && (field === undefined || binding.field === undefined || field === binding.field)
+                && !(keepUpdating && engine.isUpdating(binding))){
+                if(previous) previous.next = next
+                else this.$bindings = next
+                binding.next = null
+                engine.disposeBinding(binding)
+                if(binding.field === undefined) return
+            } else previous = binding
+            binding = next
+        }
     }
 
     $findBinding(id){
@@ -118,10 +139,27 @@ class QtObject {
         return null
     }
 
-    $takeBinding(id){
+    $bindingSnapshot(id, field){
+        const bindings = []
+        for(let binding = this.$bindings; binding; binding = binding.next){
+            if(binding.prop === id && (field === undefined || binding.field === undefined || field === binding.field)){
+                bindings.push({ fn: binding.fn, scope: binding.scope, self: binding.self, field: binding.field })
+            }
+        }
+        return bindings.length ? bindings.reverse() : null
+    }
+
+    $restoreBindings(id, bindings){
+        for(const binding of bindings){
+            if(binding.field === undefined) this.$bind(id, binding.fn, binding.scope, binding.self)
+            else this.$bindProperty(id, binding.fn, binding.scope, binding.self, binding.field)
+        }
+    }
+
+    $takeBinding(id, exact){
         let previous = null
         for(let binding = this.$bindings; binding; binding = binding.next){
-            if(binding.prop === id){
+            if(binding.prop === id && (!exact || binding === exact)){
                 if(previous) previous.next = binding.next
                 else this.$bindings = binding.next
                 binding.next = null
@@ -156,7 +194,7 @@ class QtObject {
         return this.$children ? this.$children.slice() : []
     }
 
-    $setParent(parent){
+    $setParent(parent, initial = false){
         let old = this.$parent
         if(old === parent) return
         if(old && old.$children){
@@ -164,7 +202,11 @@ class QtObject {
             let children = old.$children
             let last = children.length - 1
             if(children[last] === this) children.length = last
-            else {
+            else if(children[last - 1] === this){
+                // Repeater is the last sibling after its delegates.
+                children[last - 1] = children[last]
+                children.length = last
+            } else {
                 let index = children.indexOf(this)
                 if(index >= 0) children.splice(index, 1)
             }
@@ -177,7 +219,13 @@ class QtObject {
             else if(children.length < 8) parent.$children = [...children, this]
             else children.push(this)
         }
-        this.$parentChanged(old, parent)
+        let previousInitial = this.$initialParentChange
+        this.$initialParentChange = initial
+        try {
+            this.$parentChanged(old, parent)
+        } finally {
+            this.$initialParentChange = previousInitial
+        }
         // an object that is not an item (an Action in a Menu): a parent that takes such children
         if(parent && !this.$isItem && parent.$childObjectAdded) parent.$childObjectAdded(this)
         engine.emit(this, QtObject.SIGNAL_parentChanged, old, parent)
@@ -238,6 +286,12 @@ class QtObject {
         dropHolder(this)
         releaseGuards(this)
         if(this.$idScope) releaseId(this, this.$idScope)
+        // the objects made as values of its properties go first, then the children
+        let values = this.$valueObjects
+        if(values){
+            this.$valueObjects = null
+            for(let i = values.length - 1; i >= 0; i--) if(values[i].$valueOwner === this) values[i].$destroyNow()
+        }
         if(this.$children){
             for(let i = this.$children.length - 1; i >= 0; i--) this.$children[i].$destroyNow()
         }
@@ -294,6 +348,8 @@ function markAsDeleted(object){
         current.$f |= engine.DELETING
         let children = current.$children
         if(children) for(let i = 0; i < children.length; i++) stack.push(children[i])
+        let values = current.$valueObjects
+        if(values) for(let i = 0; i < values.length; i++) if(values[i].$valueOwner === current) stack.push(values[i])
     }
 }
 
@@ -316,6 +372,17 @@ function invalidateContext(owner, scope){
 }
 
 function emitOwnDestruction(object, owners){
+    // the objects made as values of its properties first, the last declared first (Qt: extra, then helper; the
+    // properties are written from the last declared one)
+    let values = object.$valueObjects
+    if(values){
+        for(let i = 0; i < values.length; i++){
+            let value = values[i]
+            if(value.$valueOwner !== object || (value.$f & engine.DESTROYED)) continue
+            if(value.$ownScope()) owners.push(value)
+            else emitOwnDestruction(value, owners)
+        }
+    }
     let children = object.$children
     if(children){
         for(let i = 0; i < children.length; i++){

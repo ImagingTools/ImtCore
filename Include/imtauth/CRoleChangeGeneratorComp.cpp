@@ -10,28 +10,6 @@ namespace imtauth
 {
 
 
-// protected methods
-
-QString CRoleChangeGeneratorComp::GetRoleName(const QByteArray& roleId) const
-{
-	if (!IsUuid(roleId)){
-		return roleId;
-	}
-
-	if (m_objectCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_objectCollectionCompPtr->GetObjectData(roleId, dataPtr)){
-			const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr());
-			if (roleInfoPtr != nullptr){
-				return roleInfoPtr->GetRoleName();
-			}
-		}
-	}
-
-	return roleId;
-}
-
-
 // reimplemented (imtbase::CDocumentChangeGeneratorCompBase)
 
 bool CRoleChangeGeneratorComp::CompareDocuments(
@@ -101,11 +79,11 @@ QString CRoleChangeGeneratorComp::CreateCustomOperationDescription(const imtbase
 	const QByteArray newValue = operationDescription.GetNewValue();
 
 	if (typeId == "AddParentRole"){
-		return Translate(QT_TR_NOOP("Added parent role '%1'"), languageId, translationContext).arg(GetRoleName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added parent role '%1'"), languageId, translationContext).arg(FindObjectName(m_objectCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveParentRole"){
-		return Translate(QT_TR_NOOP("Removed parent role '%1'"), languageId, translationContext).arg(GetRoleName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed parent role '%1'"), languageId, translationContext).arg(FindObjectName(m_objectCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddPermission"){

@@ -12,6 +12,7 @@
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauth/ISecurityAuditLog.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtservergql/IServerTokenReceiver.h>
@@ -34,7 +35,7 @@ public:
 		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "Json Web Token session controller", false, "JwtSessionController");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager", false, "TenantManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Tenant membership manager", false, "TenantMembershipManager");
-		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Delegated access resolver for cross-org grants", false, "DelegatedAccessResolver");
+		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_versionInfoCompPtr, "VersionInfo", "Version info", false, "VersionInfo");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection, read for the password lifetime check on a token refresh", false, "UserCollection");
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy: a token refresh is refused once the password has expired", false, "PasswordPolicy");
@@ -43,6 +44,7 @@ public:
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User groups, read at their source for session authorization", false, "UserGroupCollection");
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Organizations of the roles and groups", false, "TenantEntityBindingManager");
 		I_ASSIGN(m_serverTokenReceiverCompPtr, "ServerTokenReceiver", "Server tokens issued by this server", false, "ServerTokenReceiver");
+		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: sessions removed or ended for an expired password", false, "SecurityAuditLog");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ISessionAuthorizationProvider)
@@ -98,8 +100,9 @@ protected:
 private:
 	AuthorizationState CheckAuthorizationServer(const ::imtgql::CGqlRequest& gqlRequest, QByteArray& productId, QString& message) const;
 	QByteArray GetAuthenticatedUserId(const ::imtgql::CGqlRequest& gqlRequest) const;
-	bool CanUseTenant(const QByteArray& userId, const QByteArray& tenantId, QString& errorMessage) const;
-	bool IsPasswordChangeRequired(const QByteArray& userId) const;
+	bool CanUseTenant(const QByteArray& userId, const QByteArray& tenantId, const QByteArray& productId, QString& errorMessage) const;
+	/// The user that cannot be read (null) needs a change: a refresh fails closed
+	bool IsPasswordChangeRequired(const imtauth::IUserInfo* userInfoPtr) const;
 	sdl::V1_0::imtauth::CUserSession CreateUserSessionData(
 			const imtauth::IJwtSessionController::UserSession& userSession) const;
 
@@ -116,6 +119,7 @@ protected:
 	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);
 	I_REF(imtauth::ITenantEntityBindingManager, m_bindingManagerCompPtr);
 	I_REF(imtservergql::IServerTokenReceiver, m_serverTokenReceiverCompPtr);
+	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 };
 
 

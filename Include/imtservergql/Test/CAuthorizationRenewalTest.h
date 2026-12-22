@@ -11,6 +11,7 @@ class CAuthorizationRenewalTest: public QObject
 
 private slots:
 	void RoleChangeIsDetected();
+	void ContextOfTheRequestHoldsItsLanguage();
 	void GroupChangeIsDetected();
 	void ParentGroupRoleChangeIsDetected();
 	void AdministratorIsKept();
@@ -23,6 +24,9 @@ private slots:
 	void OrganizationPermissionsAreCompared();
 	void TokenBoundariesAreCompared_data();
 	void TokenBoundariesAreCompared();
+	void OrganizationOwnerPermissionsRespectTokenBoundary();
+	// A user stored with the token of a server does not act through it
+	void ServerTokenActsWithoutUser();
 	void ExpiredAccessToken_data();
 	void ExpiredAccessToken();
 	void SessionCheckCrossesNetwork_data();
@@ -37,6 +41,7 @@ private slots:
 	void ChangeOfAnAccessModelDropsOrganizationData();
 	void GrantingAuthorityOfRequest_data();
 	void GrantingAuthorityOfRequest();
+	void PasswordResetDelegation();
 	void GrantedPermissionsAreChecked_data();
 	void GrantedPermissionsAreChecked();
 	void GrantingAuthorityIsCopied_data();
@@ -67,11 +72,18 @@ private slots:
 	void SessionOfAnotherProductIsRefused();
 	void SessionAuthorizationSyncTransportFailure_data();
 	void SessionAuthorizationSyncTransportFailure();
+	void RemoteTenantRefusal_data();
+	void RemoteTenantRefusal();
 	void SessionAuthorizationHttpTransportFailure_data();
 	void SessionAuthorizationHttpTransportFailure();
 	void TenantLookupReportsCompleteness_data();
 	void TenantLookupReportsCompleteness();
 	void PersonalTokenKeepsItsRoute();
+	void PersonalTokenOfOrganization_data();
+	void PersonalTokenOfOrganization();
+	void PersonalTokenUsesTenantEffectivePermissions();
+	void SessionWithoutBindingsReadsUser();
+	void PersonalTokenOutsideOfOrganizations();
 	void AccessWithinTheRegistration_data();
 	void AccessWithinTheRegistration();
 	void PersonalTokenRemoteUserRead_data();

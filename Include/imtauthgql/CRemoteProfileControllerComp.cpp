@@ -50,6 +50,15 @@ sdl::V1_0::imtauth::CSetProfileResponse CRemoteProfileControllerComp::OnSetProfi
 }
 
 
+sdl::V1_0::imtauth::CConfirmEmailChangePayload CRemoteProfileControllerComp::OnConfirmEmailChange(
+			const sdl::V1_0::imtauth::CConfirmEmailChangeGqlRequest& /*confirmEmailChangeRequest*/,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	return SendModelRequest<sdl::V1_0::imtauth::CConfirmEmailChangePayload>(gqlRequest, errorMessage);
+}
+
+
 sdl::V1_0::imtauth::CGetUserOrganizationsPayload CRemoteProfileControllerComp::OnGetUserOrganizations(
 			const sdl::V1_0::imtauth::CGetUserOrganizationsGqlRequest& /*getUserOrganizationsRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const

@@ -1,24 +1,54 @@
-// Canvas on a native <canvas>, after qquickcanvasitem.cpp (Qt 6.8): available once the item is in a window (queued,
+// Canvas on a native <canvas>, after qquickcanvasitem.cpp (Qt 6.12): available once the item is in a window (queued,
 // QQuickCanvasItem::itemChange ItemSceneChange -> sceneGraphInitialized); paint(region) is emitted at polish for the
-// dirty rect, painted() once the commands are on the canvas. The context is the DOM one with Qt's behaviour
-// (Context2D.js).
+// dirty rect, painted() when the commands go to the canvas (after the polish, and at once when the pixels are read:
+// getImageData, toDataURL). The context is Qt's Context2D drawing on the DOM canvas (Context2D.js).
 const engine = require('../Core/engine')
 const { defineType } = require('../Core/type')
 const { Item } = require('./Item')
 const { QtObject } = require('../Core/QtObject')
 const { QSizeF, QRectF } = require('../Core/ValueTypes')
-const { extendContext } = require('./Context2D')
+const { Context2D } = require('./Context2D')
 const { resolveUrl } = require('../Core/Resources')
 
 // QQuickPixmap cache: a url loaded once is ready for every canvas (loadImage of a ready url emits nothing)
 const pixmaps = new Map()       // resolved url -> { image, status, waiting: Set<Canvas> }
 const READY = 1, LOADING = 2, ERROR = 3
 
+// Keep shared live images pinned. Bound only the cache left after the last user unloads.
+const idleImages = new Map()
+const MAX_IDLE_IMAGES = 128
+const MAX_IDLE_BYTES = 16 * 1024 * 1024
+let idleBytes = 0
+
+function releaseImage(canvas, url, entry){
+    entry.waiting.delete(canvas)
+    entry.users--
+    if(entry.users > 0) return
+    if(entry.status !== READY){
+        pixmaps.delete(url)
+        if(entry.image) entry.image.onload = entry.image.onerror = null
+        return
+    }
+    const bytes = entry.image.naturalWidth * entry.image.naturalHeight * 4
+    if(!Number.isFinite(bytes) || bytes > MAX_IDLE_BYTES){
+        pixmaps.delete(url)
+        return
+    }
+    idleImages.set(url, bytes)
+    idleBytes += bytes
+    while(idleImages.size > MAX_IDLE_IMAGES || idleBytes > MAX_IDLE_BYTES){
+        const oldest = idleImages.keys().next().value
+        idleBytes -= idleImages.get(oldest)
+        idleImages.delete(oldest)
+        pixmaps.delete(oldest)
+    }
+}
+
+// QRectF::toRect rounds the origin first and shares its rounding error with the size.
+const qRound = n => n < 0 ? -Math.round(-n) : Math.round(n)
+
 // QQuickCanvasItem::requestAnimationFrame: one counter for every canvas (static int id)
 let nextCallbackId = 0
-
-// the methods of a context that put something on the canvas (QQuickContext2DCommandBuffer not empty)
-const DRAWING = ['fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText', 'drawImage', 'putImageData', 'reset']
 
 function inWindow(item){
     let top = item
@@ -140,21 +170,16 @@ class Canvas extends Item {
         let size = this.$v[Canvas.CANVASSIZE]
         let ratio = this.$ratio()
         let w = Math.max(0, Math.round(size.width * ratio)), h = Math.max(0, Math.round(size.height * ratio))
-        if(canvas.width === w && canvas.height === h) return
-        let ctx = this.$context
-        let current = ctx ? ctx.$snapshot() : null
-        canvas.width = w
-        canvas.height = h
+        // the device pixels of a pixel of the item (an image of the canvas is at the item's size)
+        canvas.$jqRatio = ratio
         canvas.style.width = size.width + 'px'
         canvas.style.height = size.height + 'px'
-        if(!ctx) return
-        // the DOM state went with the old backing store: the saved states, then the current one
-        let save = Object.getPrototypeOf(ctx).save
-        for(let state of ctx.$stack){
-            ctx.$apply(state)
-            save.call(ctx)
-        }
-        ctx.$apply(current)
+        if(canvas.width === w && canvas.height === h) return
+        let ctx = this.$context
+        if(canvas.width !== w) canvas.width = w
+        if(canvas.height !== h) canvas.height = h
+        // the DOM state went with the old backing store (the context keeps Qt's): the clips of the states again
+        if(ctx) ctx.$restoreDom(canvas.getContext('2d'))
     }
 
     // QQuickCanvasItem::getContext: the context of the type, made if there is none; another type: a warning
@@ -183,30 +208,25 @@ class Canvas extends Item {
             this.$write(Canvas.CONTEXTTYPE, '2d')
             this.$settingType = false
         }
-        let ctx = this.$canvas.getContext('2d')
-        let ratio = this.$ratio()
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-        extendContext(ctx, this, () => this.$ratio())
-        // the commands put on the canvas: painted() after the polish (textureChanged)
-        for(let name of DRAWING){
-            let fn = ctx[name]
-            if(typeof fn !== 'function') continue
-            let item = this
-            ctx[name] = function(...args){
-                item.$drawn = true
-                return fn.apply(this, args)
-            }
-        }
+        // QQuickContext2D::init: reset() (a command: painted() after the first polish)
+        let ctx = new Context2D(this, this.$canvas.getContext('2d'), () => this.$ratio())
+        ctx.reset()
         this.$context = ctx
         this.$write(Canvas.CONTEXT, ctx)
         return true
     }
 
+    // drawImage takes an Image or a Canvas of the objects of QML (another one is a type mismatch)
+    $isImageSource(source){
+        if(!(source instanceof QtObject)) return true
+        return source instanceof Canvas || source.$url !== undefined
+    }
+
     // an image of drawImage / createPattern: a url (loaded by loadImage, an unloaded one starts loading), an Image item,
-    // another Canvas, a CanvasImageData
+    // another Canvas; another object is its string as a url
     $imageSource(source){
         if(source == null) return null
-        if(typeof source === 'string' || (typeof source === 'object' && source.constructor && source.constructor.name === 'URL')){
+        if(typeof source !== 'object' || (source.constructor && source.constructor.name === 'URL')){
             let url = resolveUrl(String(source))
             let entry = this.$images.get(url)
             if(!entry){
@@ -221,24 +241,28 @@ class Canvas extends Item {
             let url = source.$url
             return url ? this.$imageSource(url) : null
         }
-        if(typeof ImageData !== 'undefined' && source instanceof ImageData && typeof document !== 'undefined'){
-            let scratch = document.createElement('canvas')
-            scratch.width = source.width
-            scratch.height = source.height
-            scratch.getContext('2d').putImageData(source, 0, 0)
-            return scratch
+        if(source instanceof QtObject) return null
+        return this.$imageSource(String(source))
+    }
+
+    // QQuickContext2D::flush: the commands go to the canvas, painted() when there were any (textureChanged); not $flush,
+    // which is Item's write of the geometry to the DOM
+    $flushContext(){
+        if(this.$context && this.$drawn){
+            this.$drawn = false
+            engine.emit(this, Canvas.SIGNAL_painted)
         }
-        return source
     }
 
     // QQuickCanvasItem::requestPaint: the canvas window is dirty
     requestPaint(){
         let w = this.$v[Canvas.CANVASWINDOW]
-        this.markDirty(new QRectF(w.x, w.y, w.width, w.height))
+        this.markDirty(w)
     }
 
     markDirty(rect){
         if(!this.$v[Canvas.AVAILABLE]) return
+        if(!(rect.width > 0 && rect.height > 0)) return
         let d = this.$dirtyRect
         if(!d) this.$dirtyRect = new QRectF(rect.x, rect.y, rect.width, rect.height)
         else {
@@ -258,7 +282,8 @@ class Canvas extends Item {
         } else if(this.$dirtyRect){
             let region = this.$dirtyRect
             this.$dirtyRect = null
-            let r = new QRectF(Math.trunc(region.x), Math.trunc(region.y), Math.trunc(region.width), Math.trunc(region.height))
+            let x = qRound(region.x), y = qRound(region.y)
+            let r = new QRectF(x, y, qRound(region.width + (region.x - x) / 2), qRound(region.height + (region.y - y) / 2))
             engine.emitArgs(this, Canvas.SIGNAL_paint, [r])
         }
         if(this.$context && this.$drawn){
@@ -293,12 +318,13 @@ class Canvas extends Item {
         if(this.$images.has(resolved)) return
         let entry = pixmaps.get(resolved)
         if(!entry){
-            entry = { image: null, status: LOADING, waiting: new Set() }
+            entry = { image: null, status: LOADING, waiting: new Set(), users: 0 }
             pixmaps.set(resolved, entry)
             if(typeof Image !== 'undefined'){
                 let image = new Image()
                 entry.image = image
                 let done = (status) => {
+                    image.onload = image.onerror = null
                     entry.status = status
                     let waiting = Array.from(entry.waiting)
                     entry.waiting.clear()
@@ -316,11 +342,20 @@ class Canvas extends Item {
                 entry.status = ERROR
             }
         }
+        if(idleImages.has(resolved)){
+            idleBytes -= idleImages.get(resolved)
+            idleImages.delete(resolved)
+        }
+        entry.users++
         this.$images.set(resolved, entry)
         if(entry.status === LOADING) entry.waiting.add(this)
     }
 
-    unloadImage(url){ this.$images.delete(resolveUrl(String(url))) }
+    unloadImage(url){
+        let resolved = resolveUrl(String(url))
+        let entry = this.$images.get(resolved)
+        if(this.$images.delete(resolved)) releaseImage(this, resolved, entry)
+    }
     isImageLoaded(url){ let e = this.$images.get(resolveUrl(String(url))); return !!e && e.status === READY }
     isImageLoading(url){ let e = this.$images.get(resolveUrl(String(url))); return !!e && e.status === LOADING }
     isImageError(url){ let e = this.$images.get(resolveUrl(String(url))); return !!e && e.status === ERROR }
@@ -328,7 +363,10 @@ class Canvas extends Item {
     // QQuickCanvasItem::toDataURL: image/png by default; another image/ type the browser cannot write, or no context: "data:,"
     toDataURL(mimeType){
         let mime = String(mimeType === undefined ? 'image/png' : mimeType).toLowerCase()
-        if(!this.$context || !this.$canvas || !mime.startsWith('image/')) return 'data:,'
+        if(!this.$context || !this.$canvas) return 'data:,'
+        // toImage(): the commands go to the canvas first
+        this.$flushContext()
+        if(!mime.startsWith('image/')) return 'data:,'
         let ext = mime.slice(6)
         if(ext !== 'png' && ext !== 'jpeg') return 'data:,'
         return this.$canvas.toDataURL(mime)
@@ -342,7 +380,9 @@ class Canvas extends Item {
             engine.unsubscribe(this.$sceneWatch.link)
             this.$sceneWatch = null
         }
-        for(let entry of this.$images.values()) entry.waiting && entry.waiting.delete(this)
+        for(let [url, entry] of this.$images) releaseImage(this, url, entry)
+        this.$images.clear()
+        this.$callbacks.clear()
         super.$disposeNative()
     }
 }

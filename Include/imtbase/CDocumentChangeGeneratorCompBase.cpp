@@ -74,6 +74,18 @@ bool CDocumentChangeGeneratorCompBase::IsUuid(const QByteArray& data) const
 }
 
 
+QString CDocumentChangeGeneratorCompBase::FindObjectName(const imtbase::ICollectionInfo* collectionPtr, const QByteArray& objectId) const
+{
+	if (!IsUuid(objectId) || (collectionPtr == nullptr)){
+		return QString::fromUtf8(objectId);
+	}
+
+	const QString name = collectionPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
+
+	return name.isEmpty() ? QString::fromUtf8(objectId) : name;
+}
+
+
 QString CDocumentChangeGeneratorCompBase::GetTextParamValue(const iprm::IParamsSet* paramsPtr, const QByteArray& paramId)
 {
 	iprm::TParamsPtr<iprm::ITextParam> textParamPtr(paramsPtr, paramId, false);
@@ -286,6 +298,43 @@ QString CDocumentChangeGeneratorCompBase::GetOperationDescription(CObjectCollect
 	}
 
 	return retVal;
+}
+
+
+bool CDocumentChangeGeneratorCompBase::CompareDocumentVersions(
+			const istd::IChangeable& oldDocument,
+			const istd::IChangeable& newDocument,
+			CObjectCollection& documentChangeCollection,
+			QString& errorMessage)
+{
+	const auto changeCountBefore = documentChangeCollection.GetElementIds().size();
+
+	if (!CompareDocuments(oldDocument, newDocument, documentChangeCollection, errorMessage)){
+		InsertOperationDescription(documentChangeCollection, "ChangesUnavailable", "", "");
+
+		return false;
+	}
+
+	if (documentChangeCollection.GetElementIds().size() == changeCountBefore){
+		InsertOperationDescription(documentChangeCollection, "NoChanges", "", "");
+	}
+
+	return true;
+}
+
+
+// reimplemented (imtbase::IRevisionStateProvider)
+
+bool CDocumentChangeGeneratorCompBase::GetRevisionState(const QByteArray& objectId, IUpdateRevisionBase::RevisionState& state) const
+{
+	state = IUpdateRevisionBase::RevisionState();
+
+	const auto* providerPtr = dynamic_cast<const IRevisionStateProvider*>(m_objectCollectionCompPtr.GetPtr());
+	if (providerPtr == nullptr){
+		return true;
+	}
+
+	return providerPtr->GetRevisionState(objectId, state);
 }
 
 

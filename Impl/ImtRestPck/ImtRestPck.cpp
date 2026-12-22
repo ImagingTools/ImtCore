@@ -86,6 +86,16 @@ I_EXPORT_COMPONENT(
 			"REST HTTP Handler Request Factory");
 
 I_EXPORT_COMPONENT(
+			RequestRateLimiter,
+			"Limit of the requests per client address and window, shared by the workers of a server",
+			"Rate Limit Throttle Brute Force HTTP");
+
+I_EXPORT_COMPONENT(
+			RateLimitedServlet,
+			"Servlet behind a limit of requests per client address; answers 429 with Retry-After",
+			"Rate Limit Servlet 429 Throttle");
+
+I_EXPORT_COMPONENT(
 			TcpProtocolEngine,
 			"General TCP protocol engine",
 			"Tcp Connection Server");

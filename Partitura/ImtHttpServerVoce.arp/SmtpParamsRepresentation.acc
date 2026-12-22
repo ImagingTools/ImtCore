@@ -28,7 +28,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="PortRepresentation" PackageId="ImtServerAppPck" ComponentId="IntegerParamRepresentationController">
+        <Element Id="PortRepresentation" PackageId="ImtServerAppPck" ComponentId="ConstrainedIntegerParamRepresentationController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="ModelId" Type="Id" ExportId="">
@@ -82,10 +82,10 @@
                     <AttributeInfo Id="ParamRepresentationControllers" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
-                                <Value>ServerAddressRepresentation</Value>
-                                <Value>PortRepresentation</Value>
-                                <Value>UsernameRepresentation</Value>
                                 <Value>PasswordRepresentation</Value>
+                                <Value>PortRepresentation</Value>
+                                <Value>ServerAddressRepresentation</Value>
+                                <Value>UsernameRepresentation</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

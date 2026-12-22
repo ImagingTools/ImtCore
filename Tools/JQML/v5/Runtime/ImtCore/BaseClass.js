@@ -38,7 +38,7 @@ class Internal extends QtObject {
         }
     }
 
-    containceInRemoved(key){
+    containsInRemoved(key){
         return !!this.removed && this.removed.indexOf(key) > -1
     }
 }
@@ -186,7 +186,7 @@ class BaseClass extends QtObject {
             if(key === '__typename' && value === '') continue
             if(value == null){
                 if(!this.isArrayValueValid(key, value)) return ''
-                if(this._internal.containceInRemoved(key)) continue
+                if(this._internal.containsInRemoved(key)) continue
             }
             if(!isFirst) json += ','
             isFirst = false
@@ -226,7 +226,7 @@ class BaseClass extends QtObject {
             let value = this[key]
             if(value == null){
                 if(!this.isArrayValueValid(key, value)) return ''
-                if(this._internal.containceInRemoved(key)) continue
+                if(this._internal.containsInRemoved(key)) continue
             }
             if(!isFirst) graphQL += ','
             isFirst = false
@@ -301,8 +301,7 @@ class BaseClass extends QtObject {
             this[name] = null
             return
         }
-        let binding = this.$takeBinding(prop.id)
-        if(binding) engine.disposeBinding(binding)
+        this.$removeBindings(prop.id)
         let old = this.$v[prop.id]
         if(old === null) return
         this.$v[prop.id] = null

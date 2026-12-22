@@ -24,17 +24,13 @@ QtObject {
 				return;
 			}
 
-			// Every terminal outcome must leave "Loading". A request stuck in
-			// "Loading" forever blocks single-flight guards (ApplicationInfoProvider)
-			// and leaves callers waiting on state / finished() indefinitely — which
-			// is what used to happen for 5xx and transport failures, since only
-			// 200/401/403 were handled here.
+			// Concurrent replies can have the same outcome. Each must notify the sender.
+			if (root.state !== "Loading"){
+				root.state = "Loading"
+			}
+
 			if (xhr.status === 200){
 				root.json = xhr.responseText;
-				if (root.state === "Ready"){
-					root.state = "Loading"
-				}
-
 				root.state = "Ready";
 			}
 			else if (xhr.status === 401){

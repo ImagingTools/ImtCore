@@ -139,13 +139,15 @@ public:
 	{
 		if (result.errorCategory != IGqlClient::EC_NONE){
 			return {{}, result.errorCategory,
-						result.errorMessage.isEmpty() ? QStringLiteral("GraphQL request failed") : result.errorMessage};
+						result.errorMessage.isEmpty() ? QStringLiteral("GraphQL request failed") : result.errorMessage,
+						result.httpStatus};
 		}
 		if (!result.responsePtr.IsValid()){
 			return {{}, IGqlClient::EC_INVALID_RESPONSE, QStringLiteral("Response is missing")};
 		}
 
 		IGqlClient::GqlModelResult<SdlClass> retVal;
+		retVal.httpStatus = result.httpStatus;
 		ParseError parseError = PE_NONE;
 		retVal.model = ParseModelResponse<SdlClass>(result.responsePtr->GetResponseData(), commandId, retVal.errorMessage, &parseError);
 		switch (parseError){
@@ -179,7 +181,8 @@ public:
 
 protected:
 	template<class SdlClass>
-	IGqlClient::GqlModelResult<SdlClass> SendModelRequest(const imtgql::IGqlRequest& request) const
+	IGqlClient::GqlModelResult<SdlClass> SendModelRequest(
+				const imtgql::IGqlRequest& request, QString* forwardedErrorPtr = nullptr) const
 	{
 		if (!m_apiClientCompPtr.IsValid()){
 			return {{}, IGqlClient::EC_INTERNAL, QStringLiteral("API client is not configured")};
@@ -193,14 +196,19 @@ protected:
 
 		CClientRequestModelHelpers::AttachMissingContext(requestPtr);
 
-		return CClientRequestModelHelpers::ParseModelResult<SdlClass>(
+		const auto result = CClientRequestModelHelpers::ParseModelResult<SdlClass>(
 					m_apiClientCompPtr->SendRequest(requestPtr), request.GetCommandId());
+		if (forwardedErrorPtr != nullptr){
+			imtgql::CGqlRequestContextManager::SetForwardedError(
+						requestPtr->GetRequestContext(), *forwardedErrorPtr, result.httpStatus);
+		}
+		return result;
 	}
 
 	template<class SdlClass>
 	SdlClass SendModelRequest(const imtgql::IGqlRequest& request, QString& errorMessage) const
 	{
-		const auto result = SendModelRequest<SdlClass>(request);
+		const auto result = SendModelRequest<SdlClass>(request, &errorMessage);
 		errorMessage = result.errorMessage;
 		return result.model;
 	}

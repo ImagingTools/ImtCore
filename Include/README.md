@@ -33,11 +33,10 @@ SQL and NoSQL database connectivity and management.
 - **imtmdbx** - MDBX embedded database wrapper
 - **imtmongo** - MongoDB integration and utilities
 
-### Licensing System (4 libraries)
+### Licensing System (3 libraries)
 Software licensing and activation management.
 
 - **imtlic** - License management core (features, instances, validation)
-- **imtlicdb** - License database persistence
 - **imtlicgql** - License GraphQL API
 - **imtlicgui** - License management UI
 
@@ -259,7 +258,7 @@ domain-gui (e.g., imtauthgui) ← depends on imtgui
 
 2. **Explore a complete domain:**
    - Authentication (imtauth → imtauthdb → imtauthgql → imtauthgui)
-   - Licensing (imtlic → imtlicdb → imtlicgql → imtlicgui)
+   - Licensing (imtlic → imtlicgql → imtlicgui)
 
 3. **Build something:**
    - Use imtapp for desktop applications

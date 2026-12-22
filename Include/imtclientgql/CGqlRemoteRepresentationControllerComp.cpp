@@ -7,6 +7,7 @@
 
 // ImtCore includes
 #include <imtclientgql/IGqlClient.h>
+#include <imtgql/CGqlRequestContextManager.h>
 
 
 namespace imtclientgql
@@ -72,6 +73,7 @@ QJsonObject CGqlRemoteRepresentationControllerComp::CreateInternalResponse(
 	requestPtr.MoveCastedPtr(gqlRequestPtr->CloneMe());
 	if (requestPtr.IsValid()){
 		const auto requestResult = m_apiClientCompPtr->SendRequest(requestPtr);
+		imtgql::CGqlRequestContextManager::SetForwardedError(requestPtr->GetRequestContext(), errorMessage, requestResult.httpStatus);
 		auto responsePtr = requestResult.responsePtr;
 		if (requestResult){
 			return CreateJsonObjectFromResponse(gqlRequest.GetCommandId(), *responsePtr);

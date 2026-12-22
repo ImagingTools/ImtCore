@@ -38,6 +38,15 @@ QtObject {
 	property var lastProfile: null
 	signal profileReceived(var profile)
 	signal profileSaved()
+	// A new e-mail is set only after the code sent to it is confirmed
+	signal emailConfirmationRequired()
+	signal emailChangeConfirmed()
+
+	// --- Organizations ---
+	// organizations: plain JS array of { id, name, role, isDelegated } of the active organizations of the user;
+	// role is the relation the server names in English: Owner, Creator or Member
+	signal organizationsReceived(var organizations)
+	signal organizationsReceiveFailed(string message)
 
 	// --- Invitations ---
 	signal invitationAccepted()
@@ -67,6 +76,9 @@ QtObject {
 	// --- Stub methods (overridden by concrete implementations) ---
 	function getProfile() {}
 	function setProfile(id, name, email) {}
+	function confirmEmailChange(id, code) {}
+
+	function getOrganizations() {}
 
 	function acceptInvitation(invitationId) {}
 	function rejectInvitation(invitationId) {}

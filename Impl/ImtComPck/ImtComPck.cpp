@@ -36,6 +36,11 @@ I_EXPORT_COMPONENT(
 			"SSL Secure Connection Server Client Network Networking" IM_AUTHOR("Sergey Zastrovnyh"));
 
 I_EXPORT_COMPONENT(
+			VaultTransitKeyWrapper,
+			"Master key of the secret store in HashiCorp Vault or OpenBao (transit engine)",
+			"Secret Master Key Vault OpenBao Transit");
+
+I_EXPORT_COMPONENT(
 			SslEncodingFormatOptionList,
 			"The SSL key's encoding format",
 			"SSL Secure Connection Server Client Network Networking" IM_AUTHOR("Sergey Zastrovnyh"));

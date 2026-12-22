@@ -8,6 +8,7 @@
 
 // ImtCore includes
 #include <imtauth/IUserInfo.h>
+#include <imtauth/UserIdentifiers.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtdoc/imtdoc.h>
 
@@ -55,25 +56,14 @@ bool CUserDocumentValidatorComp::ValidateDocumentData(
 		return false;
 	}
 
-	imtbase::IComplexCollectionFilter::FieldFilter fieldFilter;
-	fieldFilter.fieldId = "Id";
-	fieldFilter.filterValue = username;
+	// The login is unique without regard to case (IEC 62443-4-2 CR 1.4)
+	if (!UserIdentifiers::IsLoginAvailable(*m_userCollectionCompPtr, username, objectId, errorMessage)){
+		return false;
+	}
 
-	imtbase::IComplexCollectionFilter::FilterExpression groupFilter;
-	groupFilter.fieldFilters << fieldFilter;
-
-	imtbase::CComplexCollectionFilter complexFilter;
-	complexFilter.SetFilterExpression(groupFilter);
-
-	iprm::CParamsSet filterParam;
-	filterParam.SetEditableParameter("ComplexFilter", &complexFilter);
-
-	imtbase::IObjectCollection::Ids userIds = m_userCollectionCompPtr->GetElementIds(0, -1, &filterParam);
-	for (const QByteArray& userObjectId : userIds){
-		if (userObjectId != objectId){
-			errorMessage = QStringLiteral("Username already exists");
-			return false;
-		}
+	// An e-mail names one account, so it can sign in and recover the password
+	if (!UserIdentifiers::IsMailAvailable(*m_userCollectionCompPtr, userInfoPtr->GetMail(), objectId, errorMessage)){
+		return false;
 	}
 
 	return true;

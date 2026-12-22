@@ -3,7 +3,6 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
-#include <QtCore/QFile>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
@@ -17,11 +16,12 @@
 #include <iprm/ITextParam.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/TParamsPtr.h>
-#include <imtbase/ICollectionFilter.h>
 #include <imtbase/IComplexCollectionFilter.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
+
+// ImtCore includes
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
@@ -52,22 +52,11 @@ void CTenantDbDelegateComp::OnComponentCreated()
 		qWarning() << "CTenantDbDelegateComp: TenantInvitations table auto-creation failed";
 	}
 
-	const QByteArray relationshipsScriptPath = m_createRelationshipsTableScriptPathAttrPtr.IsValid()
-			? *m_createRelationshipsTableScriptPathAttrPtr : QByteArray();
-	const bool autoCreateRelationships = m_autoCreateRelationshipsTableAttrPtr.IsValid() && *m_autoCreateRelationshipsTableAttrPtr;
-	const QString relationshipsTableName = m_relationshipsTableNameAttrPtr.IsValid()
-			? QString::fromUtf8(*m_relationshipsTableNameAttrPtr) : QStringLiteral("TenantRelationships");
-	if (!CreateAuxTableIfNeeded(autoCreateRelationships, relationshipsTableName, relationshipsScriptPath)){
-		qWarning() << "CTenantDbDelegateComp: TenantRelationships table auto-creation failed";
-	}
-
-	const QByteArray crossOrgGrantsScriptPath = m_createCrossOrgGrantsTableScriptPathAttrPtr.IsValid()
-			? *m_createCrossOrgGrantsTableScriptPathAttrPtr : QByteArray();
-	const bool autoCreateCrossOrgGrants = m_autoCreateCrossOrgGrantsTableAttrPtr.IsValid() && *m_autoCreateCrossOrgGrantsTableAttrPtr;
-	const QString crossOrgGrantsTableName = m_crossOrgGrantsTableNameAttrPtr.IsValid()
-			? QString::fromUtf8(*m_crossOrgGrantsTableNameAttrPtr) : QStringLiteral("CrossOrgGrants");
-	if (!CreateAuxTableIfNeeded(autoCreateCrossOrgGrants, crossOrgGrantsTableName, crossOrgGrantsScriptPath)){
-		qWarning() << "CTenantDbDelegateComp: CrossOrgGrants table auto-creation failed";
+	const QByteArray connectionsScriptPath = m_createConnectionsTableScriptPathAttrPtr.IsValid()
+			? *m_createConnectionsTableScriptPathAttrPtr : QByteArray();
+	const bool autoCreateConnections = m_autoCreateConnectionsTableAttrPtr.IsValid() && *m_autoCreateConnectionsTableAttrPtr;
+	if (!CreateAuxTableIfNeeded(autoCreateConnections, QStringLiteral("TenantConnections"), connectionsScriptPath)){
+		qWarning() << "CTenantDbDelegateComp: TenantConnections table auto-creation failed";
 	}
 }
 
@@ -124,12 +113,6 @@ istd::IChangeableUniquePtr CTenantDbDelegateComp::CreateObjectFromRecord(
 		tenantPtr->SetParentTenantId(imtdb::VariantToByteArray(record.value("ParentTenantId")));
 	}
 
-	// Load relationship IDs from the TenantRelationships table
-	if (record.contains("Id")){
-		QByteArrayList relationshipIds = LoadTenantRelationshipIds(imtdb::VariantToByteArray(record.value("Id")));
-		tenantPtr->SetRelationshipIds(relationshipIds);
-	}
-
 	return tenantPtr;
 }
 
@@ -184,10 +167,6 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 		if (!permissions.isEmpty()){
 			result.query += CreatePermissionsInsertQuery(id.toUtf8(), permissions);
 		}
-		QByteArrayList relationshipIds = tenantPtr->GetRelationshipIds();
-		if (!relationshipIds.isEmpty()){
-			result.query += CreateRelationshipIdsInsertQuery(id.toUtf8(), relationshipIds);
-		}
 	}
 
 	return result;
@@ -229,9 +208,7 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(imtdb::EscapeSql(QString::fromUtf8(tenantPtr->GetParentTenantId())))
 		.arg(escapedId).toUtf8()
 		+ CreatePermissionsDeleteQuery(objectId)
-		+ CreatePermissionsInsertQuery(objectId, tenantPtr->GetTenantPermissions())
-		+ CreateRelationshipIdsDeleteQuery(objectId)
-		+ CreateRelationshipIdsInsertQuery(objectId, tenantPtr->GetRelationshipIds());
+		+ CreatePermissionsInsertQuery(objectId, tenantPtr->GetTenantPermissions());
 }
 
 
@@ -244,33 +221,18 @@ QByteArray CTenantDbDelegateComp::CreateDeleteObjectsQuery(
 		return QByteArray();
 	}
 
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	QString idsJoined = escapedIds.join(", ");
+	const QString idsJoined = imtdb::SqlValueList(objectIds);
 
 	QByteArray result;
 	// Delete permissions first (explicit for DBs where FK CASCADE may not be enforced)
 	for (const QByteArray& id : objectIds){
 		result += CreatePermissionsDeleteQuery(id);
-		result += CreateRelationshipIdsDeleteQuery(id);
 	}
 
 	result += QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
 				.arg(*m_tableNameAttrPtr, idsJoined).toUtf8();
 
 	return result;
-}
-
-
-QByteArray CTenantDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -307,11 +269,11 @@ bool CTenantDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 		idoc::IDocumentMetaInfo& metaInfo) const
 {
 	if (record.contains("Name")){
-		metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_NAME, record.value("Name").toString());
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_TITLE, record.value("Name").toString());
 	}
 
 	if (record.contains("Description")){
-		metaInfo.SetMetaInfo(imtbase::ICollectionInfo::EIT_DESCRIPTION, record.value("Description").toString());
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, record.value("Description").toString());
 	}
 
 	if (record.contains("UpdatedAt")){
@@ -325,19 +287,6 @@ bool CTenantDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 	}
 
 	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 
@@ -359,7 +308,25 @@ QByteArray CTenantDbDelegateComp::ExtractUserId(const iprm::IParamsSet* paramsPt
 }
 
 
-QString CTenantDbDelegateComp::GetTenantRelationScopeSubquery(const QByteArray& userId) const
+QByteArrayList CTenantDbDelegateComp::ExtractDelegatingTenantIds(const iprm::IParamsSet* paramsPtr)
+{
+	if (paramsPtr == nullptr){
+		return QByteArrayList();
+	}
+
+	iprm::TParamsPtr<iprm::ITextParam> tenantIdsParamPtr(paramsPtr, "DelegatingTenantIds", false);
+	if (!tenantIdsParamPtr.IsValid()){
+		return QByteArrayList();
+	}
+
+	QByteArrayList retVal = tenantIdsParamPtr->GetText().toUtf8().split(',');
+	retVal.removeAll(QByteArray());
+
+	return retVal;
+}
+
+
+QString CTenantDbDelegateComp::GetTenantRelationScopeSubquery(const QByteArray& userId, const QByteArrayList& delegatingTenantIds) const
 {
 	QString tableName = *m_tableNameAttrPtr;
 	if (userId.isEmpty()){
@@ -368,9 +335,7 @@ QString CTenantDbDelegateComp::GetTenantRelationScopeSubquery(const QByteArray& 
 
 	QString escapedUserId = imtdb::EscapeSql(QString::fromUtf8(userId));
 
-	QString grantsTableName = m_crossOrgGrantsTableNameAttrPtr.IsValid() ? *m_crossOrgGrantsTableNameAttrPtr : QString::fromUtf8("CrossOrgGrants");
 	const bool hasMembershipsTable = TableExists(QStringLiteral("TenantMemberships"));
-	const bool hasCrossOrgGrantsTable = !grantsTableName.isEmpty() && TableExists(grantsTableName);
 
 	QStringList relationCaseItems;
 	// The current owner reads "Owner"; "Creator" is left for a creator who passed the ownership on.
@@ -384,15 +349,14 @@ QString CTenantDbDelegateComp::GetTenantRelationScopeSubquery(const QByteArray& 
 					.arg(escapedUserId);
 	}
 
-	if (hasCrossOrgGrantsTable && hasMembershipsTable){
-		QString now = imtdb::UtcNow();
-		relationCaseItems << QString(
-					"WHEN \"Id\" IN (SELECT \"SourceTenantId\" FROM \"%1\" WHERE \"TargetTenantId\" IN "
-					"(SELECT \"TenantId\" FROM \"TenantMemberships\" WHERE \"UserId\"='%2' AND \"IsActive\"=true) "
-					"AND \"IsActive\"=1 AND (\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > '%3')) THEN 'Delegated'")
-					.arg(grantsTableName)
-					.arg(escapedUserId)
-					.arg(now);
+	// The contracts giving the user permissions are resolved by the caller
+	QStringList delegatingIds;
+	for (const QByteArray& tenantId : delegatingTenantIds){
+		delegatingIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(tenantId)));
+	}
+
+	if (!delegatingIds.isEmpty()){
+		relationCaseItems << QStringLiteral(R"(WHEN "Id" IN (%1) THEN 'Delegated')").arg(delegatingIds.join(QStringLiteral(", ")));
 	}
 
 	return QString(
@@ -437,18 +401,9 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 			return QByteArray();
 		}
 
-		iprm::IParamsSet::Ids paramIds = selectionParamsPtr->GetParamIds();
-		if (paramIds.contains("ComplexFilter")){
-			iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), "ComplexFilter");
-			if (!CreateSortQuery(*complexFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
-		}
-		else if (paramIds.contains("Filter")){
-			iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(selectionParamsPtr.GetPtr(), "Filter");
-			if (!CreateSortQuery(*collectionFilterParamPtr, sortQuery)){
-				return QByteArray();
-			}
+		iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(selectionParamsPtr.GetPtr(), QByteArrayLiteral("ComplexFilter"), false);
+		if (complexFilterParamPtr.IsValid() && !CreateSortQuery(*complexFilterParamPtr, sortQuery)){
+			return QByteArray();
 		}
 	}
 
@@ -457,11 +412,9 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 		return QByteArray();
 	}
 
-	QString baseQuery = QStringLiteral("SELECT * FROM (%1) AS _t").arg(GetTenantRelationScopeSubquery(userId));
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId();
-	const bool isSQLite = (driverId == "QSQLITE");
+	QString baseQuery = QStringLiteral("SELECT * FROM (%1) AS _t").arg(GetTenantRelationScopeSubquery(userId, ExtractDelegatingTenantIds(paramsPtr)));
 	QString retVal;
-	if (isSQLite){
+	if (IsSqliteDriver()){
 		// SQLite does not support parentheses around a top-level SELECT statement
 		retVal = baseQuery;
 		retVal += QStringLiteral(" ") + filterQuery;
@@ -492,7 +445,7 @@ QByteArray CTenantDbDelegateComp::GetCountQuery(const iprm::IParamsSet* paramsPt
 	}
 
 	return QStringLiteral("SELECT COUNT(*) FROM (%1) AS _t %2")
-			.arg(GetTenantRelationScopeSubquery(userId))
+			.arg(GetTenantRelationScopeSubquery(userId, ExtractDelegatingTenantIds(paramsPtr)))
 			.arg(filterQuery)
 			.toUtf8();
 }
@@ -504,15 +457,42 @@ QString CTenantDbDelegateComp::GetCreationTimeColumn() const
 }
 
 
-QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CTenantDbDelegateComp::CreateObjectIdFilterQuery(
+			const imtcol::IObjectIdFilter& objectIdFilter,
+			QString& objectIdFilterQuery,
+			const QString& objectIdExpression) const
 {
-	QStringList additionalFilters;
+	// The tenants are selected from a subquery, so the column is not qualified by the table name.
+	const QString columnExpression = objectIdExpression.isEmpty() ?
+				QStringLiteral(R"("%1")").arg(*m_objectIdColumnAttrPtr) :
+				objectIdExpression;
+
+	return BaseClass::CreateObjectIdFilterQuery(
+				objectIdFilter,
+				objectIdFilterQuery,
+				columnExpression
+	);
+}
+
+
+bool CTenantDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<iprm::IEnableableParam>(filterParams, QByteArrayLiteral("RelatedTenantsOnly"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TenantName"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ExcludedTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ParentTenantId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("UserId"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("DelegatingTenantIds")))
+	{
+		return false;
+	}
+
 	const iprm::IParamsSet::Ids filterParamIds = filterParams.GetParamIds();
 
 	iprm::TParamsPtr<iprm::IEnableableParam> relatedOnlyParamPtr(&filterParams, "RelatedTenantsOnly", false);
 	if (relatedOnlyParamPtr.IsValid() && relatedOnlyParamPtr->IsEnabled() && !ExtractUserId(&filterParams).isEmpty()){
 		// TenantRelationScope is a computed column of the subquery: only the tenants the user is related to.
-		additionalFilters << QStringLiteral(R"("TenantRelationScope" IS NOT NULL)");
+		conditions << QStringLiteral(R"("TenantRelationScope" IS NOT NULL)");
 	}
 
 	if (filterParamIds.contains("TenantName")){
@@ -520,7 +500,7 @@ QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsS
 		if (tenantNameParamPtr.IsValid()){
 			const QString tenantName = tenantNameParamPtr->GetText().trimmed();
 			if (!tenantName.isEmpty()){
-				additionalFilters << QStringLiteral(R"("Name"='%1')").arg(imtdb::EscapeSql(tenantName));
+				conditions << QStringLiteral(R"("Name"='%1')").arg(imtdb::EscapeSql(tenantName));
 			}
 		}
 	}
@@ -530,7 +510,7 @@ QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsS
 		if (excludedTenantIdParamPtr.IsValid()){
 			const QByteArray excludedTenantId = excludedTenantIdParamPtr->GetId();
 			if (!excludedTenantId.isEmpty()){
-				additionalFilters << QStringLiteral(R"("Id"<>'%1')").arg(imtdb::EscapeSql(QString::fromUtf8(excludedTenantId)));
+				conditions << QStringLiteral(R"("Id"<>'%1')").arg(imtdb::EscapeSql(QString::fromUtf8(excludedTenantId)));
 			}
 		}
 	}
@@ -538,11 +518,11 @@ QString CTenantDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsS
 	if (filterParamIds.contains("ParentTenantId")){
 		iprm::TParamsPtr<iprm::IIdParam> parentTenantIdParamPtr(&filterParams, "ParentTenantId");
 		if (parentTenantIdParamPtr.IsValid() && !parentTenantIdParamPtr->GetId().isEmpty()){
-			additionalFilters << QStringLiteral(R"("ParentTenantId"='%1')").arg(imtdb::EscapeSql(QString::fromUtf8(parentTenantIdParamPtr->GetId())));
+			conditions << QStringLiteral(R"("ParentTenantId"='%1')").arg(imtdb::EscapeSql(QString::fromUtf8(parentTenantIdParamPtr->GetId())));
 		}
 	}
 
-	return additionalFilters.join(QStringLiteral(" AND "));
+	return true;
 }
 
 
@@ -570,59 +550,7 @@ bool CTenantDbDelegateComp::CreateAuxTableIfNeeded(bool autoCreate, const QStrin
 		return true;
 	}
 
-	QString resourcePath = QString::fromUtf8(scriptPath);
-	if (!resourcePath.startsWith(QStringLiteral(":/"))){
-		resourcePath = imtdb::GetSqlResourcePath(*m_databaseEngineCompPtr, resourcePath);
-	}
-
-	QFile scriptFile(resourcePath);
-	if (!scriptFile.open(QFile::ReadOnly)){
-		qWarning() << "CTenantDbDelegateComp: table creation script" << scriptFile.fileName() << "could not be loaded";
-		return false;
-	}
-
-	QByteArray createTableQuery = scriptFile.readAll();
-	scriptFile.close();
-
-	QByteArray tableScheme = GetTableScheme();
-	if (!tableScheme.isEmpty()){
-		createTableQuery.replace("${TableScheme}", tableScheme);
-	}
-	else{
-		createTableQuery.replace("${TableScheme}", "public");
-	}
-
-	QSqlError sqlError;
-	QByteArray executedQuery = createTableQuery;
-	const bool isSqlite = m_databaseEngineCompPtr->GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-	if (isSqlite){
-		sqlError = QSqlError();
-		const QList<QByteArray> statements = createTableQuery.split(';');
-		for (QByteArray statement : statements){
-			statement = statement.trimmed();
-			if (statement.isEmpty()){
-				continue;
-			}
-
-			executedQuery = statement;
-			m_databaseEngineCompPtr->ExecSqlQuery(statement, &sqlError);
-			if (sqlError.type() != QSqlError::NoError){
-				break;
-			}
-		}
-	}
-	else{
-		m_databaseEngineCompPtr->ExecSqlQuery(createTableQuery, &sqlError);
-	}
-
-	if (sqlError.type() != QSqlError::NoError){
-		qCritical() << "CTenantDbDelegateComp: table" << tableName << "could not be created."
-					<< "Error:" << sqlError
-					<< "Query:" << executedQuery;
-		return false;
-	}
-
-	return true;
+	return ExecuteTableScript(scriptPath, tableName);
 }
 
 
@@ -704,50 +632,5 @@ QByteArray CTenantDbDelegateComp::CreatePermissionsDeleteQuery(const QByteArray&
 }
 
 
-QByteArrayList CTenantDbDelegateComp::LoadTenantRelationshipIds(const QByteArray& tenantId) const
-{
-	QByteArrayList result;
-	if (!m_databaseEngineCompPtr.IsValid() || tenantId.isEmpty()){
-		return result;
-	}
-
-	QString relationshipsTableName = m_relationshipsTableNameAttrPtr.IsValid()
-			? QString::fromUtf8(*m_relationshipsTableNameAttrPtr) : QStringLiteral("TenantRelationships");
-	QString escapedTenantId = imtdb::EscapeSql(QString::fromUtf8(tenantId));
-
-	QString queryStr = QStringLiteral(R"(SELECT "Id" FROM "%1" WHERE "SourceTenantId"='%2' OR "TargetTenantId"='%2';)")
-			.arg(relationshipsTableName, escapedTenantId);
-
-	QSqlError sqlError;
-	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(queryStr.toUtf8(), &sqlError);
-	if (sqlError.type() == QSqlError::NoError){
-		while (sqlQuery.next()){
-			QSqlRecord record = sqlQuery.record();
-			result.append(imtdb::VariantToByteArray(record.value("Id")));
-		}
-	}
-
-	return result;
-}
-
-
-QByteArray CTenantDbDelegateComp::CreateRelationshipIdsInsertQuery(const QByteArray& tenantId, const QByteArrayList& relationshipIds) const
-{
-	Q_UNUSED(tenantId);
-	Q_UNUSED(relationshipIds);
-	// Relationships are stored in TenantRelationships table with SourceTenantId/TargetTenantId columns.
-	// No separate junction table is needed; this method is kept for interface compatibility.
-	return QByteArray();
-}
-
-
-QByteArray CTenantDbDelegateComp::CreateRelationshipIdsDeleteQuery(const QByteArray& tenantId) const
-{
-	Q_UNUSED(tenantId);
-	// Relationships are stored in TenantRelationships table with SourceTenantId/TargetTenantId columns.
-	// No separate junction table is needed; this method is kept for interface compatibility.
-	return QByteArray();
-}
-
-
 } // namespace imtauthdb
+

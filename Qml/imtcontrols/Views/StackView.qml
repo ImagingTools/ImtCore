@@ -7,11 +7,23 @@ Item{
     property alias count: container.pagesModel.count
     property ListModel pagesModel: ListModel{}
     property bool adaptSizeToCurrentPage: false
+    property bool loadPagesOnDemand: false
 	property int defaultCurrentIndex: 0;
 
     signal pageAdded(int index, var item)
     signal pageRemoved(int index, var item)
     signal currentPageChanged(var item)
+
+    onCurrentIndexChanged: {
+        if (!container.loadPagesOnDemand || !repeater){
+            return
+        }
+
+        let loader = repeater.itemAt(container.currentIndex)
+        if (loader){
+            loader.loadRequested = true
+        }
+    }
 
     onCurrentPageChanged: {
         itemConnections.target = null
@@ -52,12 +64,26 @@ Item{
             return
 
         pagesModel.remove(index)
-        if (index === currentIndex){
-            if (pagesModel.count > 0)
-                setCurrentIndex(Math.max(0, index - 1))
-            else
-                setCurrentIndex(-1)
+        if (index < currentIndex){
+            currentIndex = currentIndex - 1
         }
+        else if (index === currentIndex){
+            if (pagesModel.count === 0)
+                setCurrentIndex(-1)
+            else if (index === 0)
+                showCurrentPage()
+            else
+                setCurrentIndex(index - 1)
+        }
+    }
+
+    function showCurrentPage(){
+        let loader = repeater.itemAt(currentIndex)
+        if (!loader)
+            return
+
+        loader.loadRequested = true
+        currentPageChanged(loader.item)
     }
 
     function clear(){
@@ -104,14 +130,25 @@ Item{
         anchors.fill: parent
         model: container.pagesModel
 
+        onItemAdded: function(index, item){
+            if (container.loadPagesOnDemand && index === container.currentIndex){
+                item.loadRequested = true
+            }
+        }
+
         delegate: Loader {
             id: loader
             anchors.fill: container.adaptSizeToCurrentPage ? undefined : parent
 
+            property bool loadRequested: false
+
+            active: !container.loadPagesOnDemand || loader.loadRequested
             sourceComponent: model.component
             visible: model.index === container.currentIndex
 
             onLoaded:{
+                // Keeps an eagerly loaded page alive when loadPagesOnDemand is turned on later.
+                loader.loadRequested = true
                 container.pageAdded(model.index, item)
             }
 
@@ -121,7 +158,8 @@ Item{
             }
 
             Component.onDestruction:{
-                container.pageRemoved(model.index, item)
+                if (loader.item)
+                    container.pageRemoved(model.index, loader.item)
             }
         }
     }

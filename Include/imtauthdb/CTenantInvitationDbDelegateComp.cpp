@@ -8,43 +8,11 @@
 // ImtCore includes
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauthdb
 {
-
-
-static QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
-{
-	if (!record.contains(field)){
-		return QString();
-	}
-
-	QVariant val = record.value(field);
-	QDateTime dt = val.toDateTime();
-	return dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString();
-}
-
-
-static QString NullableSqlDateTime(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
-
-
-static QString NullableSqlText(const QString& value)
-{
-	if (value.isEmpty()){
-		return imtdb::NULL_DATA_LITERAL;
-	}
-
-	return QStringLiteral("'%1'").arg(imtdb::EscapeSql(value));
-}
 
 
 istd::IChangeableUniquePtr CTenantInvitationDbDelegateComp::CreateObjectFromRecord(
@@ -79,13 +47,13 @@ istd::IChangeableUniquePtr CTenantInvitationDbDelegateComp::CreateObjectFromReco
 		invitationPtr->SetRevokedByUserId(imtdb::VariantToByteArray(record.value("RevokedByUserId")));
 	}
 
-	invitationPtr->SetCreatedAt(RecordDateTimeToString(record, "CreatedAt"));
-	invitationPtr->SetUpdatedAt(RecordDateTimeToString(record, "UpdatedAt"));
-	invitationPtr->SetExpiresAt(RecordDateTimeToString(record, "ExpiresAt"));
-	invitationPtr->SetAcceptedAt(RecordDateTimeToString(record, "AcceptedAt"));
-	invitationPtr->SetRejectedAt(RecordDateTimeToString(record, "RejectedAt"));
-	invitationPtr->SetRevokedAt(RecordDateTimeToString(record, "RevokedAt"));
-	invitationPtr->SetLastSentAt(RecordDateTimeToString(record, "LastSentAt"));
+	invitationPtr->SetCreatedAt(imtdb::RecordDateTimeToString(record, "CreatedAt"));
+	invitationPtr->SetUpdatedAt(imtdb::RecordDateTimeToString(record, "UpdatedAt"));
+	invitationPtr->SetExpiresAt(imtdb::RecordDateTimeToString(record, "ExpiresAt"));
+	invitationPtr->SetAcceptedAt(imtdb::RecordDateTimeToString(record, "AcceptedAt"));
+	invitationPtr->SetRejectedAt(imtdb::RecordDateTimeToString(record, "RejectedAt"));
+	invitationPtr->SetRevokedAt(imtdb::RecordDateTimeToString(record, "RevokedAt"));
+	invitationPtr->SetLastSentAt(imtdb::RecordDateTimeToString(record, "LastSentAt"));
 
 	return invitationPtr;
 }
@@ -110,14 +78,14 @@ CTenantInvitationDbDelegateComp::NewObjectQuery CTenantInvitationDbDelegateComp:
 	QString userId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetUserId()));
 	QString tenantId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetTenantId()));
 	QString invitedByUserId = imtdb::EscapeSql(QString::fromUtf8(invitationPtr->GetInvitedByUserId()));
-	QString revokedByUserId = NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId()));
+	QString revokedByUserId = imtdb::SqlLiteralOrNull(QString::fromUtf8(invitationPtr->GetRevokedByUserId()));
 	int status = static_cast<int>(invitationPtr->GetStatus());
 	QString createdAt = !invitationPtr->GetCreatedAt().isEmpty() ? imtdb::EscapeSql(invitationPtr->GetCreatedAt()) : imtdb::UtcNow();
 	QString updatedAt = !invitationPtr->GetUpdatedAt().isEmpty() ? imtdb::EscapeSql(invitationPtr->GetUpdatedAt()) : createdAt;
 	QString expiresAt = imtdb::EscapeSql(invitationPtr->GetExpiresAt());
-	QString acceptedAt = NullableSqlDateTime(invitationPtr->GetAcceptedAt());
-	QString rejectedAt = NullableSqlDateTime(invitationPtr->GetRejectedAt());
-	QString revokedAt = NullableSqlDateTime(invitationPtr->GetRevokedAt());
+	QString acceptedAt = imtdb::SqlLiteralOrNull(invitationPtr->GetAcceptedAt());
+	QString rejectedAt = imtdb::SqlLiteralOrNull(invitationPtr->GetRejectedAt());
+	QString revokedAt = imtdb::SqlLiteralOrNull(invitationPtr->GetRevokedAt());
 	QString lastSentAt = imtdb::EscapeSql(invitationPtr->GetLastSentAt());
 
 	result.query = QString(
@@ -169,60 +137,12 @@ QByteArray CTenantInvitationDbDelegateComp::CreateUpdateObjectQuery(
 		.arg(QString::number(static_cast<int>(invitationPtr->GetStatus())))
 		.arg(imtdb::EscapeSql(invitationPtr->GetUpdatedAt()))
 		.arg(imtdb::EscapeSql(invitationPtr->GetExpiresAt()))
-		.arg(NullableSqlDateTime(invitationPtr->GetAcceptedAt()))
-		.arg(NullableSqlDateTime(invitationPtr->GetRejectedAt()))
-		.arg(NullableSqlDateTime(invitationPtr->GetRevokedAt()))
-		.arg(NullableSqlText(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
+		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetAcceptedAt()))
+		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetRejectedAt()))
+		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetRevokedAt()))
+		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
 		.arg(imtdb::EscapeSql(invitationPtr->GetLastSentAt()))
 		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
-}
-
-
-QByteArray CTenantInvitationDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	return QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
-			.arg(*m_tableNameAttrPtr, escapedIds.join(", ")).toUtf8();
-}
-
-
-QByteArray CTenantInvitationDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CTenantInvitationDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CTenantInvitationDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -235,19 +155,6 @@ bool CTenantInvitationDbDelegateComp::SetCollectionItemMetaInfoFromRecord(const 
 		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_MODIFICATION_TIME, record.value("UpdatedAt").toDateTime());
 	}
 	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantInvitationDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantInvitationDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

@@ -67,6 +67,7 @@ public:
 	virtual IHierarchicalStructure* GetCollectionStructure() const override;
 	virtual const IRevisionController* GetRevisionController() const override;
 	virtual const ICollectionDataController* GetDataController() const override;
+	virtual OperationStatus GetLastOperationStatus() const override;
 	virtual int GetOperationFlags(const QByteArray& objectId = QByteArray()) const override;
 	virtual Id InsertNewObject(
 				const QByteArray& typeId,

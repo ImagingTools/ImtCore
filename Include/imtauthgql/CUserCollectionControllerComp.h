@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
-#include <imtcrypt/IHashGenerator.h>
+#include <imtauthgql/CUserCollectionPasswordHashingCompBase.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -22,17 +22,16 @@ namespace imtauthgql
 {
 
 
-class CUserCollectionControllerComp: public sdl::V1_0::imtauth::CUserCollectionControllerCompBase
+class CUserCollectionControllerComp: public CUserCollectionPasswordHashingCompBase
 {
 public:
-	typedef sdl::V1_0::imtauth::CUserCollectionControllerCompBase BaseClass;
+	typedef CUserCollectionPasswordHashingCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CUserCollectionControllerComp);
 		I_ASSIGN(m_roleInfoProviderCompPtr, "RoleInfoProvider", "Role info provider", true, "RoleInfoProvider");
 		I_ASSIGN(m_userGroupInfoProviderCompPtr, "UserGroupInfoProvider", "User group info provider", true, "UserGroupInfoProvider");
 		I_ASSIGN(m_userInfoFactCompPtr, "UserFactory", "Factory used for creation of the new user instance", true, "UserFactory");
-		I_ASSIGN(m_hashCalculatorCompPtr, "HashCalculator", "Hash calculator", true, "HashCalculator");
-		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Optional delegated access resolver used to enrich the user with roles delegated via cross-org grants", false, "DelegatedAccessResolver");
+		I_ASSIGN(m_delegatedAccessCompPtr, "DelegatedAccess", "Permissions given to the users by the contracts of the organizations", false, "ContractDelegatedAccess");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Tenant membership manager for auto-adding membership on user creation", false, "MembershipManager");
 		I_ASSIGN(m_membershipCollectionCompPtr, "MembershipCollection", "Membership collection for direct purge of user memberships on delete", false, "MembershipCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager to prevent deletion of tenant owners", false, "TenantManager");
@@ -51,12 +50,14 @@ protected:
 		\param isAccountStateChangeAllowed
 			If false, the 'enabled' field of \a representation is ignored and \a object keeps its
 			account state. Only the superuser may enable or disable an account.
+		\param tenantId	Organization of the request: only its roles of the user are set, the others stay.
 	*/
 	virtual bool FillObjectFromRepresentation(
 				const sdl::V1_0::imtauth::CUserData& representation,
 				istd::IChangeable& object,
 				QByteArray& newObjectId,
 				bool isAccountStateChangeAllowed,
+				const QByteArray& tenantId,
 				QString& errorMessage) const;
 
 	// reimplemented (sdl::V1_0::imtbase::CImtCollectionGqlHandlerCompBase)
@@ -141,7 +142,6 @@ protected:
 	I_REF(imtauth::IRoleInfoProvider, m_roleInfoProviderCompPtr);
 	I_REF(imtauth::IUserGroupInfoProvider, m_userGroupInfoProviderCompPtr);
 	I_FACT(imtauth::IUserInfo, m_userInfoFactCompPtr);
-	I_REF(imtcrypt::IHashGenerator, m_hashCalculatorCompPtr);
 	I_REF(imtauth::IDelegatedAccess, m_delegatedAccessCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_membershipCollectionCompPtr);

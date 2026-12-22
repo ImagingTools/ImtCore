@@ -817,8 +817,13 @@ QtObject {
 				}
 
 				function onModelChanged(){
+					// The model is destroyed with its collection view (a page rebuilt after an organization switch): nothing arrived
+					if (!singleDocumentData.documentDataController.documentModel){
+						return
+					}
+
 					singleDocumentData.modelReceived = true
-					
+
 					if (singleDocumentData.viewRegistered){
 						singleDocumentData.initModelForView()
 					}
@@ -832,7 +837,7 @@ QtObject {
 						return
 					}
 
-					documentManager.documentOpeningFailed(singleDocumentData.documentId, qsTr("Internal error"))
+					documentManager.documentOpeningFailed(singleDocumentData.documentId, message ? message : qsTr("Internal error"))
 				}
 			}
 

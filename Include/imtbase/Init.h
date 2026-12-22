@@ -46,6 +46,7 @@ public:
 		Q_INIT_RESOURCE(imtbaseSearchSdl);
 		Q_INIT_RESOURCE(imtbaseCommandsSdl);
 		Q_INIT_RESOURCE(imtbaseSettingsSdl);
+		Q_INIT_RESOURCE(imtbaseServerSettingsSdl);
 		Q_INIT_RESOURCE(imtbaseImtBaseTypesSdl);
 		Q_INIT_RESOURCE(imtbaseImtCollectionSdl);
 		Q_INIT_RESOURCE(imtbaseDocumentSharesSdl);
@@ -67,21 +68,29 @@ public:
 		Q_INIT_RESOURCE(imtbaseCollectionDocumentServiceSdl);
 		Q_INIT_RESOURCE(imtbaseUndoManagerSdl);
 		Q_INIT_RESOURCE(imtbaseDocumentIdFilterSdl);
+		Q_INIT_RESOURCE(imtbaseObjectIdFilterSdl);
 		Q_INIT_RESOURCE(imtbaseProgressManagerSdl);
 		Q_INIT_RESOURCE(imtbaseCollectionImportSdl);
 		Q_INIT_RESOURCE(imt2dGeometrySdl);
 		Q_INIT_RESOURCE(imt2dPaintPrimitivesSdl);
+		Q_INIT_RESOURCE(imt2dCalibrationSdl);
 		Q_INIT_RESOURCE(imt2dPaintSystemSdl);
+		Q_INIT_RESOURCE(imt2dImageTilesSdl);
+		Q_INIT_RESOURCE(imt2dCalibrationMeasurementSdl);
 		Q_INIT_RESOURCE(imtauthPersonalAccessTokensSdl);
 		Q_INIT_RESOURCE(imtbaseFilterableSelectSdl);
 		Q_INIT_RESOURCE(imtauthTenantsSdl);
 		Q_INIT_RESOURCE(imtauthTenantMembershipsSdl);
 		Q_INIT_RESOURCE(imtauthTenantCollectionDocumentServiceSdl);
 		Q_INIT_RESOURCE(imtauthRoleCollectionDocumentServiceSdl);
-		Q_INIT_RESOURCE(imtauthRelationshipCollectionDocumentServiceSdl);
 		Q_INIT_RESOURCE(imtauthGroupCollectionDocumentServiceSdl);
 		Q_INIT_RESOURCE(imtauthUserCollectionDocumentServiceSdl);
-		Q_INIT_RESOURCE(imtauthCrossOrgGrantCollectionDocumentServiceSdl);
+		Q_INIT_RESOURCE(imtauthContractsSdl);
+		Q_INIT_RESOURCE(imtauthContractCatalogsSdl);
+		Q_INIT_RESOURCE(imtauthTenantDirectorySdl);
+		Q_INIT_RESOURCE(imtauthUserConnectionsSdl);
+		Q_INIT_RESOURCE(imtauthContractProposalsSdl);
+		Q_INIT_RESOURCE(imttagTagsSdl);
 	}
 
 	static void InitQml()
@@ -91,13 +100,39 @@ public:
 		Q_INIT_RESOURCE(imtcolguiqml);
 		Q_INIT_RESOURCE(imtdocguiqml);
 		Q_INIT_RESOURCE(imtguigqlqml);
+		Q_INIT_RESOURCE(imttagguiqml);
 		Q_INIT_RESOURCE(imtauthguiqml);
 		Q_INIT_RESOURCE(imtlicguiqml);
+	}
+
+	// For applications that use the AI assistant panel (imtassistgui)
+	static void InitAssistantQml()
+	{
+		Q_INIT_RESOURCE(imtassistguiqml);
+	}
+
+	// For servers that store the assistant configuration of the tenants in a database (imtassistdb)
+	static void InitAssistantDb()
+	{
+		Q_INIT_RESOURCE(imtassistdb);
+	}
+
+	// For servers with the assistant: SDL catalog (:/AssistantApi) and knowledge (:/AssistantKnowledge/ImtCore) of imtassistgql
+	static void InitAssistantServer()
+	{
+		Q_INIT_RESOURCE(imtassistdb);
+		Q_INIT_RESOURCE(imtassistgql);
 	}
 
 	static void InitGeoQml()
 	{
 		Q_INIT_RESOURCE(imtgeoguiqml);
+	}
+
+	// Must be called from the application main() when the application uses imtqml::CQuickApplicationComp
+	static void InitQuickApplication()
+	{
+		Q_INIT_RESOURCE(imtqml);
 	}
 
 	static void InitTheme()

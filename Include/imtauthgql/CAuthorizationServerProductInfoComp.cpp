@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QHash>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSet>
@@ -54,6 +55,12 @@ void CopyServerFeature(const sdl::V1_0::imtauth::CServerFeature& serverFeature, 
 
 
 // public methods
+
+CAuthorizationServerProductInfoComp::CAuthorizationServerProductInfoComp()
+	:m_serverCredentialObserver(*this)
+{
+}
+
 
 // reimplemented (imtlic::IProductInfo)
 
@@ -204,6 +211,10 @@ void CAuthorizationServerProductInfoComp::OnComponentCreated()
 		if (m_connectionStatusModelCompPtr.IsValid()){
 			m_connectionStatusModelCompPtr->AttachObserver(this);
 		}
+
+		if (m_serverCredentialModelCompPtr.IsValid()){
+			m_serverCredentialModelCompPtr->AttachObserver(&m_serverCredentialObserver);
+		}
 	}, Qt::QueuedConnection);
 }
 
@@ -211,6 +222,7 @@ void CAuthorizationServerProductInfoComp::OnComponentCreated()
 void CAuthorizationServerProductInfoComp::OnComponentDestroyed()
 {
 	EnsureModelDetached();
+	m_serverCredentialObserver.EnsureModelDetached();
 
 	{
 		QMutexLocker locker(&m_runMutex);
@@ -275,15 +287,18 @@ CAuthorizationServerProductInfoComp::ProductInfoPtr CAuthorizationServerProductI
 		return treePtr;
 	}
 
-	// A permission of the authorization server is given by it: a copy in the tree of the product gives way
+	// A permission of the authorization server is given by it: a copy in the tree of the product gives way,
+	// but the sub-features of the product that the authorization server does not know stay.
 	const imtbase::ICollectionInfo::Ids importedIds = importedCollectionPtr->GetElementIds();
 	const QSet<QByteArray> importedFeatureIds(importedIds.cbegin(), importedIds.cend());
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> replacedFeatures;
 	for (const imtbase::ICollectionInfo::Id& elementId : ownCollectionPtr->GetElementIds()){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const imtlic::IFeatureInfo* featureInfoPtr = ownCollectionPtr->GetObjectData(elementId, dataPtr)
 					? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr())
 					: nullptr;
 		if (featureInfoPtr != nullptr && importedFeatureIds.contains(featureInfoPtr->GetFeatureId())){
+			replacedFeatures.insert(featureInfoPtr->GetFeatureId(), dataPtr);
 			treePtr->RemoveFeature(elementId);
 		}
 	}
@@ -293,9 +308,20 @@ CAuthorizationServerProductInfoComp::ProductInfoPtr CAuthorizationServerProductI
 		const imtlic::IFeatureInfo* featureInfoPtr = importedCollectionPtr->GetObjectData(elementId, dataPtr)
 					? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr())
 					: nullptr;
-		if (featureInfoPtr != nullptr){
-			treePtr->AddFeature(elementId, *featureInfoPtr);
+		if (featureInfoPtr == nullptr){
+			continue;
 		}
+
+		imtlic::CIdentifiableFeatureInfo mergedFeatureInfo;
+		mergedFeatureInfo.CopyFrom(*featureInfoPtr);
+
+		const imtbase::IObjectCollection::DataPtr replacedDataPtr = replacedFeatures.value(featureInfoPtr->GetFeatureId());
+		const imtlic::IFeatureInfo* ownFeatureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(replacedDataPtr.GetPtr());
+		if (ownFeatureInfoPtr != nullptr){
+			imtlic::MergeSubFeatures(*ownFeatureInfoPtr, mergedFeatureInfo);
+		}
+
+		treePtr->AddFeature(elementId, mergedFeatureInfo);
 	}
 
 	return treePtr;
@@ -449,7 +475,7 @@ void CAuthorizationServerProductInfoComp::Run()
 		}
 
 		// A failed step is repeated later, or at once when the connection comes back
-		m_isPublishNeeded = m_isPublishNeeded || !isPublished;
+		m_isPublishNeeded = (m_isPublishNeeded || !isPublished) && m_isPublishEnabled;
 		m_isFetchNeeded = m_isFetchNeeded || !isFetched;
 
 		const QDeadlineTimer deadline(s_retryDelay);
@@ -457,6 +483,42 @@ void CAuthorizationServerProductInfoComp::Run()
 			m_runCondition.wait(&m_runMutex, deadline);
 		}
 	}
+}
+
+
+void CAuthorizationServerProductInfoComp::OnServerCredentialChanged()
+{
+	const bool hasToken = !m_serverCredentialCompPtr->GetServerToken().isEmpty();
+
+	QMutexLocker locker(&m_runMutex);
+	m_isPublishEnabled = hasToken;
+	m_isPublishNeeded = hasToken;
+	m_isFetchNeeded = true;
+	m_isReconnected = true;
+	m_runCondition.wakeAll();
+}
+
+
+// public methods of the embedded class ServerCredentialObserver
+
+CAuthorizationServerProductInfoComp::ServerCredentialObserver::ServerCredentialObserver(CAuthorizationServerProductInfoComp& parent)
+	:m_parent(parent)
+{
+}
+
+
+// protected methods of the embedded class ServerCredentialObserver
+
+// reimplemented (imod::CSingleModelObserverBase)
+
+void CAuthorizationServerProductInfoComp::ServerCredentialObserver::OnUpdate(const istd::IChangeable::ChangeSet& changeSet)
+{
+	// Attaching notifies with CF_NO_UNDO only: the start already read the token
+	if (changeSet.ContainsExplicit(istd::IChangeable::CF_NO_UNDO, true)){
+		return;
+	}
+
+	m_parent.OnServerCredentialChanged();
 }
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // QmlWeb compiler: turns the QML sources of an application into an HTML page plus one JavaScript file.
-// The command line and the config files are those of the JQML v3 compiler of ImtCore
-// (Tools/JQML/v3/compiler), the parser, the engine and the items are the ones of this repository (src/).
+// The command line and the config files are those of the former JQML v3 compiler of ImtCore,
+// the parser, the engine and the items are the ones of this repository (src/).
 //
 //   node compiler/compiler.js -c <config.json> -e <Main.qml> -o <dir> -n <name> [-r <root>] -m js
 //   node compiler/compiler.js -o <dir> -n <name> [-i <icon>] -m html
@@ -410,6 +410,7 @@ function mangleDocument(def) {
 		properties: def.properties.map((prop) => (prop.text === null ? prop : { ...prop, text: mangleLocals(prop.text, '', true).body })),
 		functions: def.functions.map((fn) => ({ ...fn, ...mangleLocals(fn.body, fn.params, true) })),
 		children: def.children.map(mangleDocument),
+		...(def.inlineComponents === undefined ? {} : { inlineComponents: def.inlineComponents.map((entry) => ({ name: entry.name, def: mangleDocument(entry.def) })) }),
 	};
 }
 

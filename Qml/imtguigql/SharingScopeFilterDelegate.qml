@@ -15,7 +15,7 @@ OptionsFilterDelegate {
 
 	property string sharingScope: "All"
 
-	Component.onCompleted: {
+	function createOptions(){
 		createAndAddOption("Own", qsTr("Our documents"), "", true)
 		createAndAddOption("Incoming", qsTr("Shared with us"), "", true)
 		createAndAddOption("Outgoing", qsTr("Shared by us"), "", true)

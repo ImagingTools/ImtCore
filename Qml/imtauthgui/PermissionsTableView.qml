@@ -366,6 +366,7 @@ Item {
 	function __refresh() {
 		// Property reads are slow in loops, so the arrays are read once.
 		var keys = root.__keys
+		var names = root.__names
 		var isGroup = root.__isGroup
 		var groupRows = root.__groupRow
 		var childCount = root.__childCount
@@ -379,10 +380,13 @@ Item {
 		var queue = []
 		var visited = []
 		var requiredBy = []
+		// The names of the same permissions, for the hint
+		var requiredByNames = []
 		for (var sourceRow = 0; sourceRow < count; sourceRow++) {
 			var isSource = own[sourceRow] || lockSource[sourceRow] !== null
 			visited.push(isSource)
 			requiredBy.push(null)
+			requiredByNames.push(null)
 			if (isSource)
 				queue.push(sourceRow)
 		}
@@ -396,10 +400,14 @@ Item {
 			for (var t = 0; t < targets.length; t++) {
 				var target = targets[t]
 				if (!own[target] && lockSource[target] === null) {
-					if (!requiredBy[target])
+					if (!requiredBy[target]) {
 						requiredBy[target] = []
-					if (requiredBy[target].indexOf(keys[source]) < 0)
+						requiredByNames[target] = []
+					}
+					if (requiredBy[target].indexOf(keys[source]) < 0) {
 						requiredBy[target].push(keys[source])
+						requiredByNames[target].push(names[source] ? names[source] : keys[source])
+					}
 				}
 				if (!visited[target]) {
 					visited[target] = true
@@ -437,7 +445,7 @@ Item {
 			lockedRows.push(isLocked || isRequired)
 			badges.push(isLocked ? inheritedBadge : isRequired ? requiredBadge : "")
 			hints.push(isLocked ? inheritedPrefix + lockSource[c]
-				: isRequired ? requiredPrefix + requiredBy[c].join(", ")
+				: isRequired ? requiredPrefix + requiredByNames[c].join(", ")
 				: "")
 			if (checked && c === row)
 				checkedCount++
@@ -1044,10 +1052,11 @@ Item {
 
 				property int row: model.row
 				property bool isGroup: root.__isGroup[rowItem.row] === true
-				property int checkState: root.__revision >= 0 ? root.__rowState[rowItem.row] : Qt.Unchecked
+				// A delegate of a removed row reads nothing while the model is rebuilt
+				property int checkState: root.__revision >= 0 && root.__rowState[rowItem.row] !== undefined ? root.__rowState[rowItem.row] : Qt.Unchecked
 				property bool checkActive: root.__revision >= 0 ? !root.__rowLocked[rowItem.row] && !root.readOnly : false
-				property string badge: root.__revision >= 0 ? root.__rowBadge[rowItem.row] : ""
-				property string hint: root.__revision >= 0 ? root.__rowHint[rowItem.row] : ""
+				property string badge: root.__revision >= 0 && root.__rowBadge[rowItem.row] !== undefined ? root.__rowBadge[rowItem.row] : ""
+				property string hint: root.__revision >= 0 && root.__rowHint[rowItem.row] !== undefined ? root.__rowHint[rowItem.row] : ""
 				property bool expanded: root.__revision >= 0 ? root.__expanded[rowItem.row] === true : false
 				property bool selected: root.__currentRow === rowItem.row
 				property bool hovered: false
@@ -1188,7 +1197,7 @@ Item {
 					anchors.leftMargin: Style.spacingS
 					anchors.right: rowItem.isGroup ? counterText.left : badgeItem.visible ? badgeItem.left : parent.right
 					anchors.rightMargin: Style.marginM
-					text: root.__names[rowItem.row]
+					text: root.__names[rowItem.row] !== undefined ? root.__names[rowItem.row] : ""
 					font.family: Style.fontFamily
 					font.pixelSize: Style.fontSizeM
 					font.bold: rowItem.isGroup

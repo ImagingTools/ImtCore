@@ -12,6 +12,7 @@
 #include <imtcom/CSimpleConnectionCheckerComp.h>
 #include <imtcom/CAsyncConnectionCheckerComp.h>
 #include <imtcom/CSslConfigurationManagerComp.h>
+#include <imtcom/CVaultTransitKeyWrapperComp.h>
 #include <imtcom/CSslEncodingFormatOptionList.h>
 #include <imtcom/CSslKeyAlgorithmOptionList.h>
 #include <imtcom/CSslKeyTypeOptionList.h>
@@ -33,6 +34,7 @@ typedef icomp::TModelCompWrap<imtcom::CInternetConnectionCheckerComp> InternetCo
 typedef imtcom::CSimpleConnectionCheckerComp SimpleConnectionChecker;
 typedef icomp::TModelCompWrap<imtcom::CAsyncConnectionCheckerComp> AsyncConnectionChecker;
 typedef imtcom::CSslConfigurationManagerComp SslConfigurationManager;
+typedef imtcom::CVaultTransitKeyWrapperComp VaultTransitKeyWrapper;
 typedef icomp::TModelCompWrap<
 	icomp::TMakeComponentWrap<
 		imtcom::CSslEncodingFormatOptionList,

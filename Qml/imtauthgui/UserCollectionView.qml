@@ -48,10 +48,12 @@ RemoteCollectionView {
 			id: systemInfoDelegateFilter
 			name: qsTr("Source")
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Internal", qsTr("Internal"), "", true)
 				createAndAddOption("Ldap", qsTr("LDAP"), "", true)
-				
+			}
+
+			Component.onCompleted: {
 				setFieldFilterForOption("Internal", internalSystemFilter)
 				setFieldFilterForOption("Ldap", ldapSystemFilter)
 			}
@@ -103,7 +105,7 @@ RemoteCollectionView {
 
 			onReused: {
 				let lastConnection = String(lastConnectionCell.getValue());
-				lastConnectionText.text = lastConnection !== "" ? lastConnection : qsTr("Never");
+				lastConnectionText.text = lastConnection !== "" ? Functions.dateTimeText(lastConnection) : qsTr("Never");
 				lastConnectionText.color = lastConnection !== "" ? Style.textColor : Style.inactiveTextColor;
 			}
 

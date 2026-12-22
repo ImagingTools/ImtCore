@@ -17,15 +17,25 @@ ParamEditorBase {
 
 	sourceComp: Component {
 		IntegerInputElementView {
+			id: integerInput
+
 			width: integerParamEditor.width
 			name: integerParamEditor.name
 			description: integerParamEditor.description
 			controlWidth: Style.sizeHintXS
 			text: integerParamEditor.valueParam ? integerParamEditor.valueParam.m_value : 0
 			readOnly: integerParamEditor.readOnly
+			// also emitted while typing: an invalid text is not saved
 			onEditingFinished: {
+				if (integerParamEditor.valueParam && integerInput.inputValid){
+					integerParamEditor.valueParam.m_value = integerInput.value
+				}
+			}
+
+			// the field shows the stored value again
+			onInvalidInputDiscarded: {
 				if (integerParamEditor.valueParam){
-					integerParamEditor.valueParam.m_value = value
+					integerInput.text = integerParamEditor.valueParam.m_value.toString()
 				}
 			}
 		}

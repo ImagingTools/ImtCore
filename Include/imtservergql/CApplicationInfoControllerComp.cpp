@@ -219,6 +219,15 @@ void CApplicationInfoControllerComp::FillSuperuserStatus(ApplicationInfo& applic
 
 	case imtauth::ISuperuserProvider::ES_NOT_EXISTS:
 		sdlStatus = sdl::V1_0::imtapp::SuperuserExistsStatus::NOT_EXISTS;
+		if (m_setupTokenCompPtr.IsValid()){
+			if (!m_setupTokenCompPtr->EnsureSetupToken()){
+				sdlStatus = sdl::V1_0::imtapp::SuperuserExistsStatus::UNKNOWN;
+				errorMessage = QStringLiteral("The setup token cannot be issued. See the log of the server");
+				break;
+			}
+
+			superuser.setupTokenRequired = true;
+		}
 		break;
 
 	default:
@@ -308,6 +317,9 @@ imtsdl::TElementList<sdl::V1_0::imtapp::CServiceInfo> CApplicationInfoController
 		}
 		if (!dependency.versionKind.isEmpty()){
 			dependencyData.versionKind = dependency.versionKind;
+		}
+		if (!dependency.logId.isEmpty()){
+			dependencyData.logId = QString::fromUtf8(dependency.logId);
 		}
 		if (dependency.buildTime.isValid()){
 			dependencyData.buildTime = dependency.buildTime.toUTC().toString(Qt::ISODate);

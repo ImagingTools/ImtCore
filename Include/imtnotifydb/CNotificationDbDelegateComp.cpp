@@ -11,6 +11,7 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 #include <imtnotify/CNotification.h>
 #include <imtnotify/NotificationSelection.h>
@@ -113,12 +114,8 @@ QByteArray CNotificationDbDelegateComp::GetSelectionQuery(
 	}
 
 	iprm::TParamsPtr<imtbase::IComplexCollectionFilter> complexFilterParamPtr(paramsPtr, QByteArrayLiteral("ComplexFilter"), false);
-	iprm::TParamsPtr<imtbase::ICollectionFilter> collectionFilterParamPtr(paramsPtr, QByteArrayLiteral("Filter"), false);
 	if (complexFilterParamPtr.IsValid()){
 		CreateSortQuery(*complexFilterParamPtr, sortQuery);
-	}
-	else if (collectionFilterParamPtr.IsValid()){
-		CreateSortQuery(*collectionFilterParamPtr, sortQuery);
 	}
 
 	if (sortQuery.isEmpty()){
@@ -151,17 +148,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CNotificationDbDelegateComp::Crea
 }
 
 
-QByteArray CNotificationDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	return QByteArray();
-}
-
-
 imtdb::IDatabaseObjectDelegate::NewObjectQuery CNotificationDbDelegateComp::CreateUpdateObjectQueryWithParameters(
 			const imtbase::IObjectCollection& /*collection*/,
 			const QByteArray& /*objectId*/,
@@ -180,35 +166,6 @@ QByteArray CNotificationDbDelegateComp::CreateDeleteObjectsQuery(
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
 	// Notifications are removed by the inbox controller, which tells the sessions
-	return QByteArray();
-}
-
-
-QByteArray CNotificationDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CNotificationDbDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CNotificationDbDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
 	return QByteArray();
 }
 
@@ -238,24 +195,9 @@ QByteArray CNotificationDbDelegateComp::GetCountQuery(const iprm::IParamsSet* pa
 }
 
 
-bool CNotificationDbDelegateComp::CreateObjectFilterQuery(const iprm::IParamsSet& /*filterParams*/, QString& /*filterQuery*/) const
-{
-	// The "ObjectFilter" of the base names the columns directly; the fields are filtered by the complex filter only
-	return true;
-}
-
-
 bool CNotificationDbDelegateComp::CreateObjectFilterQuery(const imtbase::IComplexCollectionFilter& collectionFilter, QString& filterQuery) const
 {
 	filterQuery = CreateExpressionQuery(collectionFilter.GetFilterExpression(), 0);
-
-	return true;
-}
-
-
-bool CNotificationDbDelegateComp::CreateTextFilterQuery(const imtbase::ICollectionFilter& collectionFilter, QString& textFilterQuery) const
-{
-	textFilterQuery = CreateSearchQuery(collectionFilter.GetTextFilter());
 
 	return true;
 }
@@ -296,32 +238,29 @@ bool CNotificationDbDelegateComp::CreateTimeFilterQuery(
 }
 
 
-QString CNotificationDbDelegateComp::CreateAdditionalFiltersQuery(const iprm::IParamsSet& filterParams) const
+bool CNotificationDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtnotify::s_inboxUserIdParamId)
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtnotify::s_inboxProductIdParamId)
+				|| imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, imtnotify::s_inboxTenantIdParamId))
+	{
+		return false;
+	}
+
 	const QByteArray userId = GetIdParam(filterParams, imtnotify::s_inboxUserIdParamId);
 	if (userId.isEmpty()){
-		return s_nothing;
+		conditions << s_nothing;
+
+		return true;
 	}
 
 	const QString productId = SqlEncode(QString::fromUtf8(GetIdParam(filterParams, imtnotify::s_inboxProductIdParamId)));
 	const QString tenantId = SqlEncode(QString::fromUtf8(GetIdParam(filterParams, imtnotify::s_inboxTenantIdParamId)));
 
 	// The inbox of the session and the personal notifications
-	return QStringLiteral(
+	conditions << QStringLiteral(
 				R"("ProductId" IN ('%1', '') AND "TenantId" IN ('%2', '') AND "RecipientId" = '%3')")
 				.arg(productId, tenantId, SqlEncode(QString::fromUtf8(userId)));
-}
-
-
-bool CNotificationDbDelegateComp::CreateSortQuery(const imtbase::ICollectionFilter& collectionFilter, QString& sortQuery) const
-{
-	sortQuery.clear();
-
-	const QByteArrayList sortingInfoIds = collectionFilter.GetSortingInfoIds();
-	const imtbase::ICollectionFilter::SortingOrder sortingOrder = collectionFilter.GetSortingOrder();
-	if (!sortingInfoIds.isEmpty() && sortingOrder != imtbase::ICollectionFilter::SO_NO_ORDER){
-		sortQuery = CreateOrderQuery(sortingInfoIds.first(), sortingOrder == imtbase::ICollectionFilter::SO_ASC);
-	}
 
 	return true;
 }
@@ -479,5 +418,4 @@ QString CNotificationDbDelegateComp::CreateOrderQuery(const QByteArray& fieldId,
 
 
 } // namespace imtnotifydb
-
 

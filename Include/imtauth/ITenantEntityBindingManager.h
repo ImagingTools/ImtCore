@@ -61,6 +61,11 @@ public:
 	virtual QByteArrayList GetEntityIds(const QByteArray& tenantId, const QByteArray& entityType) const = 0;
 
 	/**
+		Get the tenants an entity is bound to.
+	*/
+	virtual QByteArrayList GetTenantIds(const QByteArray& entityType, const QByteArray& entityId) const = 0;
+
+	/**
 		Returns true if the entity is bound to an organization, i.e. it does not belong to the space outside of organizations.
 		A binding to a user (imtbase::TT_USER) is not an organization binding.
 		\param isReadPtr [optional] False when the bindings could not be read, so false says nothing.

@@ -16,6 +16,7 @@
 #include <imtauth/imtauth.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/ITenantMembership.h>
+#include <imtauth/TenantEvents.h>
 #include <imtgql/IGqlContext.h>
 
 
@@ -218,18 +219,20 @@ bool CanCreateOrganization(const imtgql::IGqlContext& context)
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
 			const QByteArray& creatorId,
+			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
+			bool isSuperuser,
 			QString& errorMessage)
 {
 	if (QSet<QByteArray>(newPermissions.begin(), newPermissions.end()) == QSet<QByteArray>(currentPermissions.begin(), currentPermissions.end())){
 		return true;
 	}
 
-	if (!creatorId.isEmpty() && creatorId != contextUserId){
-		errorMessage = QStringLiteral("Only the creator of the organization can change its permissions");
+	if (!creatorId.isEmpty() && !imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, contextUserId, isSuperuser)){
+		errorMessage = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 		return false;
 	}
 
@@ -333,6 +336,44 @@ bool CheckTenantRemoval(const imtbase::IObjectCollection& tenantCollection, cons
 				},
 				errorMessage);
 }
+
+QList<QVariantMap> CollectMembershipRemovals(const imtauth::ITenantMembershipManager& membershipManager, const QByteArray& tenantId, const QString& tenantName)
+{
+	namespace te = imtauth::TenantEvent;
+
+	QList<QVariantMap> retVal;
+	for (const QByteArray& membershipId : membershipManager.GetMembershipsByTenant(tenantId)){
+		const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManager.GetMembership(membershipId);
+		if (!membershipPtr.IsValid() || membershipPtr->GetUserId().isEmpty()){
+			continue;
+		}
+
+		retVal.append({
+					{te::s_type, te::s_membershipRemoved},
+					{te::s_membershipId, membershipId},
+					{te::s_userId, membershipPtr->GetUserId()},
+					{te::s_tenantId, tenantId},
+					{te::s_tenantName, tenantName}});
+	}
+
+	return retVal;
+}
+
+
+void PublishMembershipRemovals(imtauth::ITenantMembershipManager& membershipManager, const QList<QVariantMap>& removals)
+{
+	if (removals.isEmpty()){
+		return;
+	}
+
+	// One notification of the manager for all members
+	istd::CChangeNotifier changeNotifier(&membershipManager);
+
+	for (const QVariantMap& removal : removals){
+		imtauth::TenantEvent::Publish(&membershipManager, removal);
+	}
+}
+
 
 } // namespace imtauthgql
 

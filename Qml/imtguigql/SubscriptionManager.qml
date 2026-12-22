@@ -57,7 +57,8 @@ WebSocket {
 
 			for (let index = 0; index < subscriptionModel.length; index++){
 				container.markInterrupted(index)
-				subscriptionModel[index]["status"] = "unregistered"
+				container.__setSubscriptionStatus(index, "unregistered")
+				subscriptionModel[index]["pendingStarts"] = 0
 			}
 		}
 	}
@@ -113,7 +114,7 @@ WebSocket {
 		onTriggered: {
 			for (let index = 0; index < container.subscriptionModel.length; index++){
 				if (container.subscriptionModel[index]["status"] === "retrying"){
-					container.subscriptionModel[index]["status"] = "unregistered"
+					container.__setSubscriptionStatus(index, "unregistered")
 				}
 			}
 
@@ -131,8 +132,9 @@ WebSocket {
 		else if (socketModel.getData("type") === "start_ack"){
 			for (let index = 0; index < subscriptionModel.length; index++){
 				if (subscriptionModel[index]["subscriptionId"] === socketModel.getData("id")){
+					container.__answerStart(index)
 					let subscription = subscriptionModel[index]["subscription"]
-					subscriptionModel[index]["status"] = "registered"
+					container.__setSubscriptionStatus(index, "registered")
 					subscription.state = "Registered"
 					container.authorizationRetryDelay = container.authorizationRetryInterval
 					if (container.subscriptionModel[index]["interrupted"]){
@@ -197,20 +199,36 @@ WebSocket {
 		// subscription is re-submitted only by AccessTokenRefreshed or a reconnect. Unauthorized asks for a new token.
 		let code = container.getErrorCode(rawMessage)
 		let isRegistrationNeeded = false
+		let isTokenRefused = false
 		for (let index = 0; index < subscriptionModel.length; index++){
 			if (subscriptionModel[index]["subscriptionId"] == subscriptionId){
+				let pendingStarts = container.__answerStart(index)
+				if (code === "Unauthorized" && pendingStarts > 0){
+					// The refusal of an earlier start, e.g. one sent before an organization switch: the later start decides
+					continue
+				}
+
 				container.markInterrupted(index)
 				let subscription = subscriptionModel[index]["subscription"]
-				if (code === "AuthorizationUnavailable"){
-					subscriptionModel[index]["status"] = "retrying"
+				if (code === "Unauthorized" && subscriptionModel[index]["startToken"] !== container.__tokenHelper.GetGlobalAccessToken()){
+					// Refused for a token replaced meanwhile: started again with the current one
+					container.__setSubscriptionStatus(index, "unregistered")
+					isRegistrationNeeded = true
+				}
+				else if (code === "Unauthorized"){
+					container.__setSubscriptionStatus(index, "rejected")
+					isTokenRefused = true
+				}
+				else if (code === "AuthorizationUnavailable"){
+					container.__setSubscriptionStatus(index, "retrying")
 					container.authorizationRetryTimer.start()
 				}
 				else if (code === "PermissionsChanged"){
-					subscriptionModel[index]["status"] = "unregistered"
+					container.__setSubscriptionStatus(index, "unregistered")
 					isRegistrationNeeded = true
 				}
 				else{
-					subscriptionModel[index]["status"] = "rejected"
+					container.__setSubscriptionStatus(index, "rejected")
 				}
 
 				if (subscription){
@@ -224,9 +242,53 @@ WebSocket {
 		}
 
 		// The token expired or its session ended: only a new token helps, and no request may come to ask for it
-		if (code === "Unauthorized"){
+		if (isTokenRefused){
 			Events.sendEvent("AccessTokenUnauthorized", {})
 		}
+	}
+
+	// A start of the subscription is answered; returns the starts still unanswered
+	function __answerStart(index){
+		let pendingStarts = container.subscriptionModel[index]["pendingStarts"]
+		pendingStarts = pendingStarts > 0 ? pendingStarts - 1 : 0
+		container.subscriptionModel[index]["pendingStarts"] = pendingStarts
+
+		return pendingStarts
+	}
+
+	// The session an access token was issued for, empty when it is no JWT
+	function __getTokenSession(token){
+		let parts = String(token).split(".")
+		if (parts.length < 2){
+			return ""
+		}
+
+		let payload = parts[1].replace(/-/g, "+").replace(/_/g, "/")
+		while (payload.length % 4 !== 0){
+			payload += "="
+		}
+
+		try {
+			let claims = JSON.parse(Qt.atob(payload))
+			return claims.sessionId ? claims.sessionId : ""
+		}
+		catch (e){
+			return ""
+		}
+	}
+
+	// Every change of the status goes through here: the subscription tells its editors whether its messages arrive
+	function __setSubscriptionStatus(index, status){
+		container.subscriptionModel[index]["status"] = status
+		let subscription = container.subscriptionModel[index]["subscription"]
+		if (!subscription || subscription.isRegistered === undefined){
+			return
+		}
+
+		if (status === "registered"){
+			subscription.registrationCount = subscription.registrationCount + 1
+		}
+		subscription.isRegistered = status === "registered"
 	}
 
 	function onAccessTokenRefreshed(parameters) {
@@ -236,7 +298,7 @@ WebSocket {
 			// The socket keeps the message order, so the server drops the previous
 			// registration before the new one arrives.
 			container.unregisterSubscriptionOnServer(index)
-			container.subscriptionModel[index]["status"] = "unregistered"
+			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
 		registerSubscriptionToServer()
@@ -272,6 +334,7 @@ WebSocket {
 			if (status === "registered" || status === "waiting"){
 				container.unregisterSubscriptionOnServer(index)
 			}
+			container.__setSubscriptionStatus(index, "unregistered")
 		}
 
 		container.subscriptionModel = []
@@ -322,7 +385,13 @@ WebSocket {
 				payload["data"] = query.GetQuery()
 				request["payload"] = payload
 
-				subscriptionModel[index]["status"] = "waiting";
+				container.__setSubscriptionStatus(index, "waiting")
+				subscriptionModel[index]["startToken"] = accessToken
+				let pendingStarts = subscriptionModel[index]["pendingStarts"]
+				subscriptionModel[index]["pendingStarts"] = pendingStarts > 0 ? pendingStarts + 1 : 1
+
+				// The session tells which token a refused start came with
+				console.log("SubscriptionManager: start", request["id"], "session", container.__getTokenSession(accessToken))
 
 				container.sendTextMessage(JSON.stringify(request))
 			}
@@ -372,7 +441,7 @@ WebSocket {
 				let payload = {}
 				request["payload"] = payload
 
-				subscriptionModel[index]["status"] = "waiting";
+				container.__setSubscriptionStatus(index, "waiting")
 				container.sendTextMessage(JSON.stringify(request))
 
 				subscriptionModel.splice(index, 1)

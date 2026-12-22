@@ -126,7 +126,6 @@ Layer 1: Foundation
 
 ### Licensing Domain
 - `imtlic` - License management
-- `imtlicdb` - License database
 - `imtlicgql` - License API
 - `imtlicgui` - License UI
 

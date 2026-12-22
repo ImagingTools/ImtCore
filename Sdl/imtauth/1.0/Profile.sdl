@@ -18,7 +18,6 @@ type ProfileTenantInfo {
 	isOwner: Boolean
 	isActive: Boolean
 	isDelegated: Boolean
-	delegatedRoles: [String]
 }
 
 type ProfileData {
@@ -37,15 +36,42 @@ type ProfileData {
 
 type GetUserOrganizationsPayload {
 	organizations: [ProfileTenantInfo]
+	# All the organizations matching the text, whatever the page
+	totalCount: Int
 }
 
 type SetProfileResponse {
 	status: Boolean
+	# The new e-mail is set only after the code sent to it is confirmed
+	emailConfirmationRequired: Boolean
+}
+
+input ConfirmEmailChangeInput {
+	id: ID!
+	code: String!
+}
+
+type ConfirmEmailChangePayload {
+	success: Boolean!
+	message: String
 }
 
 type GetProfileInput {
 	id: ID!
 	productId: ID!
+}
+
+# The organizations of a user, by name, a portion at a time; the current one comes first
+type GetUserOrganizationsInput {
+	id: ID!
+	productId: ID!
+	# Part of the name
+	text: String
+	# The organization the user works in: first in the list
+	currentTenantId: ID
+	offset: Int
+	# Without it, every organization to the end
+	count: Int
 }
 
 type SetProfileInput {
@@ -56,11 +82,12 @@ type SetProfileInput {
 
 type Query {
 	GetProfile (input: GetProfileInput): ProfileData!
-	GetUserOrganizations (input: GetProfileInput): GetUserOrganizationsPayload!
+	GetUserOrganizations (input: GetUserOrganizationsInput): GetUserOrganizationsPayload!
 }
 
 type Mutation {
 	SetProfile (input: SetProfileInput): SetProfileResponse!
+	ConfirmEmailChange (input: ConfirmEmailChangeInput): ConfirmEmailChangePayload!
 }
 
 

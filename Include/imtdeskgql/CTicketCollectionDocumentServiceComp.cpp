@@ -8,6 +8,7 @@
 #include <iprm/CParamsSet.h>
 
 // Qt includes
+#include <QtCore/QDateTime>
 #include <QtCore/QFileInfo>
 #include <QtCore/QUuid>
 
@@ -18,18 +19,57 @@
 #include <imtchat/IAttachmentStorage.h>
 #include <imtchat/IConversation.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtbase/CCollectionFilter.h>
+#include <imtbase/CComplexCollectionFilter.h>
 #include <imtdeskgql/imtdeskgql.h>
 #include <imtdeskgql/TicketPermissions.h>
+#include <imtdeskgql/TaskHelpers.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtdeskgql
 {
+
+
+namespace
+{
+
+
+QString WorkflowStatusName(imtdesk::ISupportTicket::WorkflowStatus status)
+{
+	switch (status){
+	case imtdesk::ISupportTicket::WS_NEW: return QStringLiteral("New");
+	case imtdesk::ISupportTicket::WS_TRIAGED: return QStringLiteral("Triaged");
+	case imtdesk::ISupportTicket::WS_ASSIGNED: return QStringLiteral("Assigned");
+	case imtdesk::ISupportTicket::WS_IN_PROGRESS: return QStringLiteral("InProgress");
+	case imtdesk::ISupportTicket::WS_ON_HOLD: return QStringLiteral("OnHold");
+	case imtdesk::ISupportTicket::WS_RESOLVED: return QStringLiteral("Resolved");
+	case imtdesk::ISupportTicket::WS_CLOSED: return QStringLiteral("Closed");
+	case imtdesk::ISupportTicket::WS_REJECTED: return QStringLiteral("Rejected");
+	}
+
+	return QString();
+}
+
+
+QString PriorityName(imtdesk::ISupportTicket::TicketPriority priority)
+{
+	switch (priority){
+	case imtdesk::ISupportTicket::TP_LOW: return QStringLiteral("Low");
+	case imtdesk::ISupportTicket::TP_MEDIUM: return QStringLiteral("Medium");
+	case imtdesk::ISupportTicket::TP_HIGH: return QStringLiteral("High");
+	case imtdesk::ISupportTicket::TP_CRITICAL: return QStringLiteral("Critical");
+	}
+
+	return QString();
+}
+
+
+} // namespace
 
 
 // protected methods
@@ -42,14 +82,14 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtdesk::GetTicketRepresentationRequestArguments arguments = getTicketRepresentationRequest.GetRequestedArguments();
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	QByteArray objectId;
 	istd::IChangeableSharedPtr documentPtr;
 	if (arguments.input->id){
 		objectId = *arguments.input->id;
 
-		m_documentManagerCompPtr->GetDocumentData(userId, objectId, documentPtr);
+		m_documentManagerCompPtr->GetDocumentData(workspaceId, objectId, documentPtr);
 	}
 
 	if (!documentPtr.IsValid()){
@@ -93,9 +133,19 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 	response.priority = imtdeskgql::GetSdlTypeFromPriorityType(ticketPtr->GetPriority());
 	response.status = imtdeskgql::GetSdlTypeFromStatusType(ticketPtr->GetStatus());
 	response.stateReason = imtdeskgql::GetSdlTypeFromStateReason(ticketPtr->GetStateReason());
+	response.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
+	response.startDate = ticketPtr->GetStartDate();
+	response.dueDate = ticketPtr->GetDueDate();
+	response.plannedEffort = ticketPtr->GetPlannedEffort();
+	response.sourceKind = imtdeskgql::GetSdlTypeFromSourceKind(ticketPtr->GetSourceKind());
+	if (ticketPtr->GetSourceKind() == imtdesk::ISupportTicket::SK_EXTERNAL){
+		response.connectorId = ticketPtr->GetConnectorId();
+	}
+	response.projectId = ticketPtr->GetProjectId();
+	response.installedProductId = ticketPtr->GetInstalledProductId();
 
 	// Permissions: visibility (admin / reporter / assignee / same-group as reporter).
-	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr())){
+	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr(), GetViewAllPermissionId())){
 		errorMessage = QStringLiteral("Permission denied: you do not have access to this ticket");
 		return sdl::V1_0::imtdesk::CTicketData();
 	}
@@ -176,13 +226,16 @@ sdl::V1_0::imtdesk::CTicketData CTicketCollectionDocumentServiceComp::OnGetTicke
 	if (!conversationId.isEmpty() && m_messageCollectionCompPtr.IsValid()){
 		CIdParam conversationIdParam(conversationId);
 
-		imtbase::CCollectionFilter sortFilter;
-		sortFilter.SetSortingOrder(imtbase::ICollectionFilter::SO_ASC);
-		sortFilter.SetSortingInfoIds(QByteArrayList() << "CreatedAt");
+		imtbase::IComplexCollectionFilter::FieldMetaInfo sortInfo;
+		sortInfo.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+		sortInfo.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+
+		imtbase::CComplexCollectionFilter sortFilter;
+		sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("CreatedAt"), sortInfo)});
 
 		iprm::CParamsSet paramsSet;
 		paramsSet.SetEditableParameter("ConversationId", &conversationIdParam);
-		paramsSet.SetEditableParameter("Filter", &sortFilter);
+		paramsSet.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &sortFilter);
 
 		istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
 					m_messageCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &paramsSet));
@@ -325,10 +378,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		userId = gqlContextPtr->GetUserId();
 	}
 
-	QByteArray userLogin = GetUserId(gqlRequest);
+	QByteArray workspaceId = imtservergql::GetDocumentWorkspaceId(gqlRequest);
 
 	istd::IChangeableSharedPtr documentPtr;
-	m_documentManagerCompPtr->GetDocumentData(userLogin, documentId, documentPtr);
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr);
 	if (!documentPtr.IsValid()){
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::InvalidDocumentId;
 		return response;
@@ -346,6 +399,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 		return response;
 	}
+
+	const TicketHistorySnapshot historyBefore = TakeHistorySnapshot(*ticketPtr);
 
 	// Lock permission: only admin or reporter can change lock state
 	if (ticketInfo.locked){
@@ -378,8 +433,27 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 			&& imtdeskgql::GetTicketTypeFromSdlType(*ticketInfo.ticketType) != ticketPtr->GetTicketType();
 	const bool priorityChanged = ticketInfo.priority
 			&& imtdeskgql::GetPriorityTypeFromSdlType(*ticketInfo.priority) != ticketPtr->GetPriority();
-	if ((titleChanged || descriptionChanged || assigneesChanged || ticketTypeChanged || priorityChanged) && !canEditCoreFields){
+	const bool scheduleChanged = (ticketInfo.startDate && *ticketInfo.startDate != ticketPtr->GetStartDate())
+			|| (ticketInfo.dueDate && *ticketInfo.dueDate != ticketPtr->GetDueDate())
+			|| (ticketInfo.plannedEffort && *ticketInfo.plannedEffort != ticketPtr->GetPlannedEffort());
+	if ((titleChanged || descriptionChanged || assigneesChanged || ticketTypeChanged || priorityChanged || scheduleChanged) && !canEditCoreFields){
 		errorMessage = QStringLiteral("Permission denied: only reporter or admin can edit ticket fields");
+		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
+		return response;
+	}
+
+	// Assigning other users needs a permission of its own, if one is given
+	if (assigneesChanged
+				&& AreOtherAssigneesChanged(gqlRequest.GetRequestContext(), ticketPtr->GetAssigneeIds(), newAssigneeIds)
+				&& !CanAssignOthers(gqlRequest.GetRequestContext(), GetAssignPermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to assign tickets to other users");
+		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
+		return response;
+	}
+
+	// Setting the schedule needs a permission of its own, if one is given
+	if (scheduleChanged && !CanScheduleTickets(gqlRequest.GetRequestContext(), GetSchedulePermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to set the schedule of tickets");
 		response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
 		return response;
 	}
@@ -461,6 +535,50 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 
 	if (ticketInfo.priority){
 		ticketPtr->SetPriority(imtdeskgql::GetPriorityTypeFromSdlType(*ticketInfo.priority));
+	}
+
+	if (ticketInfo.startDate){
+		ticketPtr->SetStartDate(*ticketInfo.startDate);
+	}
+
+	// The server of a product works for one installation: it does not change what a ticket is about
+	const bool isServerRequest = gqlContextPtr != nullptr && !gqlContextPtr->GetServerProductId().isEmpty();
+	if (ticketInfo.projectId && !isServerRequest){
+		ticketPtr->SetProjectId(*ticketInfo.projectId);
+	}
+
+	if (ticketInfo.installedProductId && !isServerRequest){
+		ticketPtr->SetInstalledProductId(*ticketInfo.installedProductId);
+	}
+
+	if (ticketInfo.dueDate){
+		ticketPtr->SetDueDate(*ticketInfo.dueDate);
+	}
+
+	if (ticketInfo.plannedEffort){
+		ticketPtr->SetPlannedEffort(qMax(0, int(*ticketInfo.plannedEffort)));
+	}
+
+	// The source of a ticket is not accepted from clients: only the request shows through which product it came.
+	if (ticketPtr->GetNumber() == 0){
+		imtdeskgql::ApplyTicketSource(*ticketPtr, gqlRequest.GetRequestContext());
+
+		// Until tasks have their own UI the desk plans the work on the ticket: it gets the default task schedule
+		imtdeskgql::ApplyDefaultSchedule(*ticketPtr);
+	}
+
+	const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+	if (ticketInfo.workflowStatus){
+		imtdeskgql::ApplyWorkflowStatus(*ticketPtr, imtdeskgql::GetWorkflowStatusFromSdlType(*ticketInfo.workflowStatus), nowUtc);
+	}
+	else if (ticketInfo.status){
+		imtdeskgql::SyncWorkflowStatusFromLegacyStatus(*ticketPtr);
+	}
+	else if (assigneesChanged && !newAssigneeIds.isEmpty()){
+		const imtdesk::ISupportTicket::WorkflowStatus currentStatus = ticketPtr->GetWorkflowStatus();
+		if (currentStatus == imtdesk::ISupportTicket::WS_NEW || currentStatus == imtdesk::ISupportTicket::WS_TRIAGED){
+			imtdeskgql::ApplyWorkflowStatus(*ticketPtr, imtdesk::ISupportTicket::WS_ASSIGNED, nowUtc);
+		}
 	}
 
 	// Write entity references via IEntityReferenceStorage (by analogy with Attachments)
@@ -593,7 +711,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		}
 	}
 
-	if (m_documentManagerCompPtr->SetDocumentData(userLogin, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
+	if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *ticketPtr) != imtdoc::IDocumentService::OS_OK){
 		errorMessage = QStringLiteral("Unable to update document data. Error: SetDocumentData failed");
 		response.message = errorMessage;
 		return response;
@@ -604,13 +722,269 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 	// For existing tickets (number > 0), save immediately after each change.
 	if (ticketPtr->GetNumber() > 0){
 		imtdoc::IDocumentService::TaskParams saveParams;
-		saveParams.userId = userLogin;
+		saveParams.workspaceId = workspaceId;
 		saveParams.documentId = documentId;
 		QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 		m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
+
+		RecordTicketChanges(historyBefore, *ticketPtr, userId);
+
+		if ((assigneesChanged || scheduleChanged) && !SyncTicketTasks(*ticketPtr, userId, scheduleChanged, errorMessage)){
+			response.message = errorMessage;
+			return response;
+		}
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
+
+	return response;
+}
+
+
+sdl::V1_0::imtdesk::CTicketHistoryPayload CTicketCollectionDocumentServiceComp::OnTicketHistory(
+			const sdl::V1_0::imtdesk::CTicketHistoryGqlRequest& ticketHistoryRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtdesk::CTicketHistoryPayload response;
+
+	if (!m_ticketCollectionCompPtr.IsValid() || !m_ticketActionCollectionCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Ticket history is not configured");
+		return response;
+	}
+
+	sdl::V1_0::imtdesk::TicketHistoryRequestArguments arguments = ticketHistoryRequest.GetRequestedArguments();
+	QByteArray ticketId;
+	if (arguments.input->ticketId){
+		ticketId = *arguments.input->ticketId;
+	}
+
+	imtbase::IObjectCollection::DataPtr ticketDataPtr;
+	const imtdesk::ISupportTicket* ticketPtr = nullptr;
+	if (!ticketId.isEmpty() && m_ticketCollectionCompPtr->GetObjectData(ticketId, ticketDataPtr)){
+		ticketPtr = dynamic_cast<const imtdesk::ISupportTicket*>(ticketDataPtr.GetPtr());
+	}
+
+	if (!HasTicketVisibility(gqlRequest.GetRequestContext(), ticketPtr, m_userCollectionCompPtr.GetPtr(), m_userGroupInfoProviderCompPtr.GetPtr(), GetViewAllPermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you do not have access to this ticket");
+		return response;
+	}
+
+	CIdParam ticketIdParam(ticketId);
+
+	imtbase::IComplexCollectionFilter::FieldMetaInfo sortInfo;
+	sortInfo.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+	sortInfo.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+
+	imtbase::CComplexCollectionFilter sortFilter;
+	sortFilter.SetFields({imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("Timestamp"), sortInfo)});
+
+	iprm::CParamsSet paramsSet;
+	paramsSet.SetEditableParameter("TicketId", &ticketIdParam);
+	paramsSet.SetEditableParameter(QByteArrayLiteral("ComplexFilter"), &sortFilter);
+
+	istd::TDelPtr<imtbase::IObjectCollectionIterator> iteratorPtr(
+				m_ticketActionCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &paramsSet));
+	if (!iteratorPtr.IsValid()){
+		errorMessage = QStringLiteral("Unable to read ticket history");
+		return response;
+	}
+
+	QList<sdl::V1_0::imtdesk::CTicketHistoryItem> itemList;
+	while (iteratorPtr->Next()){
+		imtbase::IObjectCollection::DataPtr actionDataPtr;
+		if (!iteratorPtr->GetObjectData(actionDataPtr)){
+			continue;
+		}
+
+		const imtdesk::ITicketAction* actionPtr = dynamic_cast<const imtdesk::ITicketAction*>(actionDataPtr.GetPtr());
+		if (actionPtr == nullptr){
+			continue;
+		}
+
+		const imtauth::IUserRecentAction::UserInfo userInfo = actionPtr->GetUserInfo();
+		const imtauth::IUserRecentAction::ActionTypeInfo actionTypeInfo = actionPtr->GetActionTypeInfo();
+
+		sdl::V1_0::imtdesk::CTicketHistoryItem item;
+		item.id = iteratorPtr->GetObjectId();
+		item.userId = userInfo.id;
+		item.userName = userInfo.name;
+		item.actionTypeId = QString::fromUtf8(actionTypeInfo.id);
+		item.actionName = actionTypeInfo.name;
+		item.description = actionTypeInfo.description;
+		item.timestamp = actionPtr->GetTimestamp().toString(Qt::ISODateWithMs);
+		itemList << item;
+	}
+
+	response.items.Emplace().FromList(itemList);
+
+	return response;
+}
+
+
+sdl::V1_0::imtdesk::CAddTicketResultPayload CTicketCollectionDocumentServiceComp::OnAddTicketResult(
+			const sdl::V1_0::imtdesk::CAddTicketResultGqlRequest& addTicketResultRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtdesk::CAddTicketResultPayload response;
+	response.success = false;
+
+	if (!m_ticketCollectionCompPtr.IsValid() || !m_ticketActionCollectionCompPtr.IsValid() || !m_ticketActionFactCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Ticket history is not configured");
+		return response;
+	}
+
+	sdl::V1_0::imtdesk::AddTicketResultRequestArguments arguments = addTicketResultRequest.GetRequestedArguments();
+	QByteArray ticketId;
+	if (arguments.input->ticketId){
+		ticketId = *arguments.input->ticketId;
+	}
+
+	QString content;
+	if (arguments.input->content){
+		content = (*arguments.input->content).trimmed();
+	}
+
+	if (ticketId.isEmpty() || content.isEmpty()){
+		errorMessage = QStringLiteral("Ticket ID and result text are required");
+		return response;
+	}
+
+	imtbase::IObjectCollection::DataPtr ticketDataPtr;
+	imtdesk::ISupportTicket* ticketPtr = nullptr;
+	if (m_ticketCollectionCompPtr->GetObjectData(ticketId, ticketDataPtr)){
+		ticketPtr = dynamic_cast<imtdesk::ISupportTicket*>(ticketDataPtr.GetPtr());
+	}
+
+	if (ticketPtr == nullptr){
+		errorMessage = QStringLiteral("Ticket not found");
+		return response;
+	}
+
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (!CanEditTicket(contextPtr, ticketPtr)){
+		errorMessage = QStringLiteral("Permission denied: you cannot edit this ticket");
+		return response;
+	}
+
+	const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+
+	if (arguments.input->workflowStatus){
+		const TicketHistorySnapshot historyBefore = TakeHistorySnapshot(*ticketPtr);
+		const imtdesk::ISupportTicket::WorkflowStatus newStatus = imtdeskgql::GetWorkflowStatusFromSdlType(*arguments.input->workflowStatus);
+		if (newStatus != ticketPtr->GetWorkflowStatus()){
+			imtdeskgql::ApplyWorkflowStatus(*ticketPtr, newStatus, QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+			if (!m_ticketCollectionCompPtr->SetObjectData(ticketId, *ticketPtr)){
+				errorMessage = QStringLiteral("Unable to update ticket status");
+				return response;
+			}
+
+			RecordTicketChanges(historyBefore, *ticketPtr, userId);
+		}
+	}
+
+	RecordTicketAction(ticketId, userId, imtdesk::ITicketAction::s_resultActionTypeId, WorkflowStatusName(ticketPtr->GetWorkflowStatus()), content);
+
+	response.success = true;
+	response.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
+	response.status = imtdeskgql::GetSdlTypeFromStatusType(ticketPtr->GetStatus());
+	response.stateReason = imtdeskgql::GetSdlTypeFromStateReason(ticketPtr->GetStateReason());
+
+	return response;
+}
+
+
+sdl::V1_0::imtdesk::CAssignTicketPayload CTicketCollectionDocumentServiceComp::OnAssignTicket(
+			const sdl::V1_0::imtdesk::CAssignTicketGqlRequest& assignTicketRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtdesk::CAssignTicketPayload response;
+	response.success = false;
+
+	if (!m_ticketCollectionCompPtr.IsValid()){
+		errorMessage = QStringLiteral("Ticket collection is not configured");
+		return response;
+	}
+
+	// The assignment permission, if given, replaces the dispatch permission here: the dispatch queue and the
+	// assignment of tickets to other users may be granted separately
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray assignPermissionId = GetAssignPermissionId();
+	const QByteArray dispatchPermissionId = m_dispatchPermissionIdAttrPtr.IsValid() ? *m_dispatchPermissionIdAttrPtr : QByteArray();
+	const bool canAssign = !assignPermissionId.isEmpty()
+				? CanAssignOthers(contextPtr, assignPermissionId)
+				: CanDispatchTickets(contextPtr, dispatchPermissionId);
+	if (!canAssign){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to assign tickets to other users");
+		return response;
+	}
+
+	sdl::V1_0::imtdesk::AssignTicketRequestArguments arguments = assignTicketRequest.GetRequestedArguments();
+	const QByteArray ticketId = (arguments.input && arguments.input->ticketId) ? *arguments.input->ticketId : QByteArray();
+
+	imtbase::IObjectCollection::DataPtr ticketDataPtr;
+	imtdesk::ISupportTicket* ticketPtr = nullptr;
+	if (!ticketId.isEmpty() && m_ticketCollectionCompPtr->GetObjectData(ticketId, ticketDataPtr)){
+		ticketPtr = dynamic_cast<imtdesk::ISupportTicket*>(ticketDataPtr.GetPtr());
+	}
+
+	if (ticketPtr == nullptr){
+		errorMessage = QStringLiteral("Ticket not found");
+		return response;
+	}
+
+	// Setting the schedule needs a permission of its own, if one is given
+	const bool scheduleChanged = (arguments.input->startDate && *arguments.input->startDate != ticketPtr->GetStartDate())
+				|| (arguments.input->dueDate && *arguments.input->dueDate != ticketPtr->GetDueDate());
+	if (scheduleChanged && !CanScheduleTickets(contextPtr, GetSchedulePermissionId())){
+		errorMessage = QStringLiteral("Permission denied: you are not allowed to set the schedule of tickets");
+		return response;
+	}
+
+	const TicketHistorySnapshot historyBefore = TakeHistorySnapshot(*ticketPtr);
+	const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+
+	if (arguments.input->assigneeIds){
+		ticketPtr->SetAssigneeIds(arguments.input->assigneeIds->ToList());
+	}
+
+	if (arguments.input->startDate){
+		ticketPtr->SetStartDate(*arguments.input->startDate);
+	}
+
+	if (arguments.input->dueDate){
+		ticketPtr->SetDueDate(*arguments.input->dueDate);
+	}
+
+	if (arguments.input->priority){
+		ticketPtr->SetPriority(imtdeskgql::GetPriorityTypeFromSdlType(*arguments.input->priority));
+	}
+
+	if (arguments.input->workflowStatus){
+		imtdeskgql::ApplyWorkflowStatus(*ticketPtr, imtdeskgql::GetWorkflowStatusFromSdlType(*arguments.input->workflowStatus), nowUtc);
+	}
+	else if (!ticketPtr->GetAssigneeIds().isEmpty()
+				&& (ticketPtr->GetWorkflowStatus() == imtdesk::ISupportTicket::WS_NEW || ticketPtr->GetWorkflowStatus() == imtdesk::ISupportTicket::WS_TRIAGED)){
+		imtdeskgql::ApplyWorkflowStatus(*ticketPtr, imtdesk::ISupportTicket::WS_ASSIGNED, nowUtc);
+	}
+
+	if (!m_ticketCollectionCompPtr->SetObjectData(ticketId, *ticketPtr)){
+		errorMessage = QStringLiteral("Unable to update the ticket");
+		return response;
+	}
+
+	RecordTicketChanges(historyBefore, *ticketPtr, (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray());
+
+	// The ticket is saved first: planning the tasks follows the saved assignees and can be repeated
+	if ((arguments.input->assigneeIds || scheduleChanged)
+				&& !SyncTicketTasks(*ticketPtr, (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray(), scheduleChanged, errorMessage)){
+		return response;
+	}
+
+	response.success = true;
+	response.workflowStatus = imtdeskgql::GetSdlTypeFromWorkflowStatus(ticketPtr->GetWorkflowStatus());
 
 	return response;
 }
@@ -623,7 +997,7 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 	imtdoc::CDocumentSavedEvent* savedEventPtr = dynamic_cast<imtdoc::CDocumentSavedEvent*>(eventPtr);
 	if (savedEventPtr != nullptr){
 		QByteArray documentId = savedEventPtr->GetDocumentId();
-		QByteArray userId = savedEventPtr->GetUserId();
+		QByteArray workspaceId = savedEventPtr->GetWorkspaceId();
 		QByteArray objectId = imtdoc::SourceRefToObjectId(savedEventPtr->GetDocumentSourceRef());
 
 		imtbase::IObjectCollection::DataPtr collectionDataPtr;
@@ -634,7 +1008,7 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 
 		istd::IChangeableSharedPtr documentPtr;
 		imtdesk::ISupportTicket* documentTicketPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentData(userId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
+		if (m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, documentPtr) == imtdoc::IDocumentService::OS_OK){
 			documentTicketPtr = dynamic_cast<imtdesk::ISupportTicket*>(documentPtr.GetPtr());
 		}
 
@@ -656,13 +1030,27 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 					}
 				}
 	
-				m_documentManagerCompPtr->SetDocumentData(userId, documentId, *documentPtr);
+				m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *documentPtr);
 
 				imtdoc::IDocumentService::TaskParams saveParams;
-				saveParams.userId = userId;
+				saveParams.workspaceId = workspaceId;
 				saveParams.documentId = documentId;
 				QByteArray saveTaskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_SAVE, saveParams);
 				m_documentManagerCompPtr->WaitForTaskFinished(saveTaskId);
+
+				RecordTicketAction(
+							documentTicketPtr->GetId(),
+							documentTicketPtr->GetReporterId(),
+							imtauth::IUserRecentAction::s_createActionTypeId,
+							WorkflowStatusName(documentTicketPtr->GetWorkflowStatus()),
+							documentTicketPtr->GetTitle());
+
+				// A ticket created with assignees gets their tasks
+				QString taskError;
+				if (!documentTicketPtr->GetAssigneeIds().isEmpty() && !SyncTicketTasks(*documentTicketPtr, documentTicketPtr->GetReporterId(), true, taskError)){
+					SendErrorMessage(0, QStringLiteral("Tasks of the new ticket '%1' could not be planned: %2")
+								.arg(QString::fromUtf8(documentTicketPtr->GetId()), taskError));
+				}
 			}
 		}
 	}
@@ -671,6 +1059,145 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 }
 
 
+// private methods
+
+CTicketCollectionDocumentServiceComp::TicketHistorySnapshot CTicketCollectionDocumentServiceComp::TakeHistorySnapshot(const imtdesk::ISupportTicket& ticket)
+{
+	TicketHistorySnapshot snapshot;
+	snapshot.workflowStatus = ticket.GetWorkflowStatus();
+	snapshot.assigneeIds = ticket.GetAssigneeIds();
+	snapshot.startDate = ticket.GetStartDate();
+	snapshot.dueDate = ticket.GetDueDate();
+	snapshot.priority = ticket.GetPriority();
+
+	return snapshot;
+}
+
+
+void CTicketCollectionDocumentServiceComp::RecordTicketChanges(
+			const TicketHistorySnapshot& before,
+			const imtdesk::ISupportTicket& after,
+			const QByteArray& userId) const
+{
+	const QByteArray ticketId = after.GetId();
+	if (ticketId.isEmpty()){
+		return;
+	}
+
+	if (before.workflowStatus != after.GetWorkflowStatus()){
+		RecordTicketAction(
+					ticketId,
+					userId,
+					imtdesk::ITicketAction::s_statusChangedActionTypeId,
+					WorkflowStatusName(after.GetWorkflowStatus()),
+					QStringLiteral("%1 -> %2").arg(WorkflowStatusName(before.workflowStatus), WorkflowStatusName(after.GetWorkflowStatus())));
+	}
+
+	if (before.assigneeIds != after.GetAssigneeIds()){
+		QStringList assigneeNames;
+		for (const QByteArray& assigneeId : after.GetAssigneeIds()){
+			assigneeNames << GetUserDisplayName(assigneeId);
+		}
+
+		RecordTicketAction(
+					ticketId,
+					userId,
+					imtdesk::ITicketAction::s_assignedActionTypeId,
+					QString(),
+					assigneeNames.join(QStringLiteral(", ")));
+	}
+
+	if (before.startDate != after.GetStartDate() || before.dueDate != after.GetDueDate()){
+		RecordTicketAction(
+					ticketId,
+					userId,
+					imtdesk::ITicketAction::s_scheduleChangedActionTypeId,
+					QString(),
+					QStringLiteral("%1 - %2").arg(after.GetStartDate(), after.GetDueDate()));
+	}
+
+	if (before.priority != after.GetPriority()){
+		RecordTicketAction(
+					ticketId,
+					userId,
+					imtdesk::ITicketAction::s_priorityChangedActionTypeId,
+					PriorityName(after.GetPriority()),
+					QStringLiteral("%1 -> %2").arg(PriorityName(before.priority), PriorityName(after.GetPriority())));
+	}
+}
+
+
+void CTicketCollectionDocumentServiceComp::RecordTicketAction(
+			const QByteArray& ticketId,
+			const QByteArray& userId,
+			const QByteArray& actionTypeId,
+			const QString& actionName,
+			const QString& description) const
+{
+	if (!m_ticketActionCollectionCompPtr.IsValid() || !m_ticketActionFactCompPtr.IsValid() || ticketId.isEmpty()){
+		return;
+	}
+
+	istd::TUniqueInterfacePtr<imtdesk::ITicketAction> actionPtr = m_ticketActionFactCompPtr.CreateInstance();
+	if (!actionPtr.IsValid()){
+		return;
+	}
+
+	actionPtr->SetTicketId(ticketId);
+	actionPtr->SetUserInfo(imtauth::IUserRecentAction::UserInfo(userId, GetUserDisplayName(userId)));
+	actionPtr->SetActionTypeInfo(imtauth::IUserRecentAction::ActionTypeInfo(actionTypeId, actionName, description));
+	actionPtr->SetTimestamp(QDateTime::currentDateTimeUtc());
+
+	if (m_ticketActionCollectionCompPtr->InsertNewObject("TicketAction", QString(), QString(), actionPtr.GetPtr()).isEmpty()){
+		SendWarningMessage(0, QStringLiteral("Unable to record '%1' action for ticket '%2'").arg(QString::fromUtf8(actionTypeId), QString::fromUtf8(ticketId)));
+	}
+}
+
+
+QString CTicketCollectionDocumentServiceComp::GetUserDisplayName(const QByteArray& userId) const
+{
+	if (userId.isEmpty() || !m_userCollectionCompPtr.IsValid()){
+		return QString();
+	}
+
+	return imtauth::GetUserName(*m_userCollectionCompPtr, userId);
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::GetViewAllPermissionId() const
+{
+	return m_viewAllPermissionIdAttrPtr.IsValid() ? *m_viewAllPermissionIdAttrPtr : QByteArray();
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::GetAssignPermissionId() const
+{
+	return m_assignPermissionIdAttrPtr.IsValid() ? *m_assignPermissionIdAttrPtr : QByteArray();
+}
+
+
+QByteArray CTicketCollectionDocumentServiceComp::GetSchedulePermissionId() const
+{
+	return m_schedulePermissionIdAttrPtr.IsValid() ? *m_schedulePermissionIdAttrPtr : QByteArray();
+}
+
+
+bool CTicketCollectionDocumentServiceComp::SyncTicketTasks(
+			const imtdesk::ISupportTicket& ticket,
+			const QByteArray& userId,
+			bool applySchedule,
+			QString& errorMessage) const
+{
+	if (!m_taskCollectionCompPtr.IsValid()){
+		return true;
+	}
+
+	const TaskCreator createTask = [this](){
+		return m_taskFactCompPtr.IsValid() ? m_taskFactCompPtr.CreateInstance() : imtdesk::ITaskUniquePtr();
+	};
+
+	return SyncTasksWithTicketAssignees(*m_taskCollectionCompPtr, createTask, ticket, userId, applySchedule, errorMessage);
+}
 
 
 } // namespace imtdeskgql

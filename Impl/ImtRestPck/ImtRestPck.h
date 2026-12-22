@@ -22,6 +22,8 @@
 #include <imtrest/CHttpFileProviderBasedServletComp.h>
 #include <imtrest/CHttpFileControllerServletComp.h>
 #include <imtrest/CWorkerManagerComp.h>
+#include <imtrest/CRateLimitedServletComp.h>
+#include <imtrest/CRequestRateLimiterComp.h>
 #include <imtrest/CTcpProtocolEngineComp.h>
 #include <imtrest/CDelegatedServletComp.h>
 #include <imtrest/CDelegatedBinaryDataProviderComp.h>
@@ -53,6 +55,8 @@ typedef imtrest::CHttpRedirectComp HttpRedirectServlet;
 typedef imtrest::CHttpFileProviderBasedServletComp HttpFileProviderBasedServlet;
 typedef imtrest::CHttpFileControllerServletComp HttpFileControllerServlet;
 typedef imtrest::CWorkerManagerComp WorkerManager;
+typedef imtrest::CRequestRateLimiterComp RequestRateLimiter;
+typedef imtrest::CRateLimitedServletComp RateLimitedServlet;
 typedef imtrest::CTcpProtocolEngineComp TcpProtocolEngine;
 typedef imtrest::CDelegatedServletComp DelegatedServlet;
 typedef imtrest::CDelegatedBinaryDataProviderComp DelegatedBinaryDataProviders;

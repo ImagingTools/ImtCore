@@ -350,7 +350,114 @@ macro (ImtCoreCustomConfigureSdlQml)
 		${PROJECT_NAME}
 		"${FOUND_DEPS}"
 	)
+
+	set(SDL_QML_VERSION_DIR "${SDL_OUTPUT_DIRECTORY}/${ARG_VERSION}/QML")
+	set_property(GLOBAL APPEND PROPERTY "IMT_SDL_QML_SCHEMAS:${SDL_QML_VERSION_DIR}" "${SCHEMA_NAME}")
+	get_property(SDL_QML_DIRS GLOBAL PROPERTY IMT_SDL_QML_DIRS)
+	if (NOT SDL_QML_DIRS)
+		# the arguments of a deferred call are evaluated when it runs, so it takes none and reads the global properties
+		cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL ImtCorePruneRemovedSdlQmlDirs)
+	endif()
+	if (NOT SDL_QML_VERSION_DIR IN_LIST SDL_QML_DIRS)
+		set_property(GLOBAL APPEND PROPERTY IMT_SDL_QML_DIRS "${SDL_QML_VERSION_DIR}")
+	endif()
 endmacro()
+
+
+#! Runs at the end of the configuration, when all schemas are known: prunes every SDL QML folder configured in it.
+function (ImtCorePruneRemovedSdlQmlDirs)
+	get_property(SDL_QML_DIRS GLOBAL PROPERTY IMT_SDL_QML_DIRS)
+	foreach (SDL_QML_DIR ${SDL_QML_DIRS})
+		ImtCorePruneRemovedSdlQml("${SDL_QML_DIR}")
+	endforeach()
+endfunction()
+
+
+#! Removes the QML output of schemas that are no longer configured in \param QML_DIR:
+#! their module folders, depfiles and entries in 'generation_info.json', which the generator only ever extends.
+function (ImtCorePruneRemovedSdlQml QML_DIR)
+	get_property(CONFIGURED_SCHEMAS GLOBAL PROPERTY "IMT_SDL_QML_SCHEMAS:${QML_DIR}")
+	cmake_path(NORMAL_PATH QML_DIR OUTPUT_VARIABLE NORMAL_QML_DIR)
+	string(REGEX REPLACE "/$" "" NORMAL_QML_DIR "${NORMAL_QML_DIR}")
+
+	file(GLOB DEP_FILES "${QML_DIR}/*.depfile")
+
+	set(REMOVED_DEP_FILES)
+	set(REMOVED_MODULE_DIRS)
+	foreach (DEP_FILE ${DEP_FILES})
+		get_filename_component(DEP_SCHEMA_NAME "${DEP_FILE}" NAME_WE)
+		if (DEP_SCHEMA_NAME IN_LIST CONFIGURED_SCHEMAS)
+			continue()
+		endif()
+
+		# the first line of a depfile is '<module dir>/<module>.qrc : <dependencies>'
+		file(STRINGS "${DEP_FILE}" DEP_FIRST_LINE LIMIT_COUNT 1)
+		string(REPLACE "\\ " " " DEP_FIRST_LINE "${DEP_FIRST_LINE}")
+		if (DEP_FIRST_LINE MATCHES "^(.+)/[^/]+\\.qrc[ \t]*:")
+			cmake_path(NORMAL_PATH CMAKE_MATCH_1 OUTPUT_VARIABLE MODULE_DIR)
+			string(REGEX REPLACE "/$" "" MODULE_DIR "${MODULE_DIR}")
+			cmake_path(GET MODULE_DIR PARENT_PATH MODULE_PARENT_DIR)
+			# only a module folder directly in the QML folder, never the QML folder itself or anything outside it
+			if (MODULE_PARENT_DIR STREQUAL NORMAL_QML_DIR)
+				list(APPEND REMOVED_MODULE_DIRS "${MODULE_DIR}")
+			endif()
+		endif()
+		list(APPEND REMOVED_DEP_FILES "${DEP_FILE}")
+	endforeach()
+
+	if (NOT REMOVED_DEP_FILES)
+		return()
+	endif()
+
+	# the manifest is validated before anything is deleted: the depfiles are kept until it can be updated, so the cleanup is retried
+	set(GENERATION_INFO_PATH "${QML_DIR}/generation_info.json")
+	set(UPDATE_GENERATION_INFO FALSE)
+	# 'if (EXISTS)' reports an unreadable file as missing, the glob does not
+	file(GLOB GENERATION_INFO_FOUND LIST_DIRECTORIES true "${GENERATION_INFO_PATH}")
+	if (REMOVED_MODULE_DIRS AND GENERATION_INFO_FOUND)
+		execute_process(
+			COMMAND "${CMAKE_COMMAND}" -E cat "${GENERATION_INFO_PATH}"
+			OUTPUT_VARIABLE GENERATION_INFO
+			ERROR_VARIABLE READ_ERROR
+			RESULT_VARIABLE READ_RESULT)
+		if (NOT READ_RESULT EQUAL 0)
+			message(WARNING "SDL QML: unable to read '${GENERATION_INFO_PATH}', the output of deleted schemas is kept: ${READ_ERROR}")
+			return()
+		endif()
+
+		string(JSON DIRS_COUNT ERROR_VARIABLE JSON_ERROR LENGTH "${GENERATION_INFO}" "dirs")
+		if (JSON_ERROR)
+			message(WARNING "SDL QML: unable to parse '${GENERATION_INFO_PATH}', the output of deleted schemas is kept: ${JSON_ERROR}")
+			return()
+		endif()
+
+		math(EXPR DIR_INDEX "${DIRS_COUNT} - 1")
+		while (DIR_INDEX GREATER_EQUAL 0)
+			string(JSON LISTED_DIR GET "${GENERATION_INFO}" "dirs" ${DIR_INDEX})
+			cmake_path(NORMAL_PATH LISTED_DIR)
+			string(REGEX REPLACE "/$" "" LISTED_DIR "${LISTED_DIR}")
+			if (LISTED_DIR IN_LIST REMOVED_MODULE_DIRS)
+				string(JSON GENERATION_INFO REMOVE "${GENERATION_INFO}" "dirs" ${DIR_INDEX})
+				set(UPDATE_GENERATION_INFO TRUE)
+			endif()
+			math(EXPR DIR_INDEX "${DIR_INDEX} - 1")
+		endwhile()
+	endif()
+
+	foreach (MODULE_DIR ${REMOVED_MODULE_DIRS})
+		file(REMOVE_RECURSE "${MODULE_DIR}")
+	endforeach()
+
+	if (UPDATE_GENERATION_INFO)
+		file(WRITE "${GENERATION_INFO_PATH}" "${GENERATION_INFO}")
+	endif()
+
+	foreach (DEP_FILE ${REMOVED_DEP_FILES})
+		file(REMOVE "${DEP_FILE}")
+		get_filename_component(DEP_SCHEMA_NAME "${DEP_FILE}" NAME_WE)
+		message(STATUS "SDL QML: removed the output of the deleted schema '${DEP_SCHEMA_NAME}' in '${QML_DIR}'")
+	endforeach()
+endfunction()
 
 
 #! CPP+QML+GQL \NOTE this function enables ALL modificators

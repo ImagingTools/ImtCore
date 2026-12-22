@@ -345,7 +345,8 @@ class Control extends Item {
     }
 
     // ---- hover ----
-    $acceptsHover(){ return this.$v[Control.HOVERENABLED] && this.$v[Item.ENABLED] }
+    // a disabled control is hovered too (Qt 6.12: hover events go to disabled items)
+    $acceptsHover(){ return this.$v[Control.HOVERENABLED] }
     $hoverEnter(){ this.$setHovered(true) }
     $hoverMove(){ this.$setHovered(true) }
     $hoverLeave(){ this.$setHovered(false) }

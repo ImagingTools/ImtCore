@@ -21,6 +21,16 @@ I_EXPORT_COMPONENT(
 			"Support Ticket Database Delegate");
 
 I_EXPORT_COMPONENT(
+			TaskDbDelegate,
+			"Task database delegate: the Tasks table and the task watchers",
+			"Task Database Delegate Watcher");
+
+I_EXPORT_COMPONENT(
+			TicketActionDbDelegate,
+			"Ticket action (history) database delegate",
+			"Ticket Action History Database Delegate");
+
+I_EXPORT_COMPONENT(
 			EntityReferenceStorage,
 			"Entity reference storage",
 			"Entity Reference Storage");

@@ -21,6 +21,8 @@ import imtcontrols 1.0
  *     fetch/fetchMore/retry and reflects its loading and error state.
  *   - `listModel` - a model the subclass builds and refreshes itself. Note
  *     that `refresh()` does nothing in this mode; the subclass owns reloading.
+ *     An array of rows is filtered by the text of the filter in its columns,
+ *     unless the subclass filters it itself (`filtersListModel: false`).
  *
  * It also implements the `actionHandler` interface expected by
  * SimpleCollectionItemDelegateBase (canManage/canEdit/canDelete, openEdit,
@@ -55,10 +57,20 @@ ViewBase {
 	// Standard table instead of `delegateComponent` (see SimpleCollectionTable)
 	property var columnIds: []
 	property var columnNames: []
+	// The share of the width of each column (see SimpleCollectionTable)
+	property var columnWidthPercents: []
 	property var columnDelegateIds: []
 	property var columnDelegateComponents: []
 	property Component headerButtonsComponent: null
+	property Component listOptionsComponent: null
+	property bool canOpenItems: canEdit
+	property bool useOpenItemForButton: false
+	property string openItemButtonText: qsTr("Edit")
+	property bool listLoading: dataProvider ? dataProvider.isInitialLoading : false
+	property string listError: dataProvider && dataProvider.error ? (dataProvider.error.message || qsTr("Error loading items")) : ""
 	property Component customEditorComponent: null
+	// A dialog creates and edits the items instead of an editor page; it is opened with {"itemId": id}, "" for a new item
+	property Component editorDialogComponent: null
 	property bool showCreateButton: true
 	property var managePermissionIds: []
 	property var createPermissionIds: []
@@ -68,9 +80,14 @@ ViewBase {
 	// The editor that shows this page's headers in its own header (TenantEditor); null shows them here.
 	// It is told by updateSubHeaders() when editorOpen or editorTitle change.
 	property var headerHost: null
-	readonly property bool editorOpen: !root.__onListPage
+	// The editor that shows the create/edit editor of this page over its own sections (TenantEditor); null opens it in this page.
+	// It provides openSectionEditor(editorComponent) returning the editor and closeSectionEditor(editor).
+	property var editorHost: null
+	readonly property bool editorOpen: !root.__onListPage || root.__hostedEditor !== null
 	// Title of the open create/edit editor, empty on the list
 	property string editorTitle: ""
+	// The title of the editor of a new item; empty for "Create New <entityName>"
+	property string createTitle: ""
 
 	onEditorOpenChanged: {
 		if (!root.editorOpen)
@@ -164,6 +181,7 @@ ViewBase {
 	// Reloads through `dataProvider`. A `listModel`-driven subclass reloads
 	// itself and can leave this alone.
 	function refresh() {
+		root.__refreshScheduled = false
 		if (!root.visible) {
 			root.__refreshPending = true
 			return
@@ -196,6 +214,12 @@ ViewBase {
 	property string __editItemId: ""
 	property bool __isCreating: false
 	property var __activeShellView: null
+	// The editor shown by editorHost
+	property var __hostedEditor: null
+
+	Component.onDestruction: {
+		root.__closeHostedEditor()
+	}
 
 	// Public - read by actionHandler consumers such as SimpleCollectionItemDelegateBase.
 	readonly property bool canManage: stateManager
@@ -226,7 +250,29 @@ ViewBase {
 	property bool __refreshPending: false
 
 	// Exactly one of listModel/dataProvider should be set; listModel wins if both are (see __warnIfMisconfigured).
-	readonly property var effectiveModel: root.listModel ? root.listModel : root.__listItems
+	readonly property var effectiveModel: root.listModel ? root.__filteredList(root.listModel, root.__lastFilterText) : root.__listItems
+
+	// False when the subclass applies the filter to its listModel itself
+	property bool filtersListModel: true
+
+	// The rows of an array whose shown columns contain the text; a ListModel is left as it is
+	function __filteredList(model, text) {
+		var lowerText = text ? text.trim().toLowerCase() : ""
+		if (!root.filtersListModel || lowerText === "" || model.count !== undefined || model.length === undefined)
+			return model
+		var result = []
+		for (var i = 0; i < model.length; i++) {
+			var row = model[i]
+			for (var c = 0; c < root.columnIds.length; c++) {
+				var value = row ? row[root.columnIds[c]] : undefined
+				if (value !== undefined && value !== null && String(value).toLowerCase().indexOf(lowerText) >= 0) {
+					result.push(row)
+					break
+				}
+			}
+		}
+		return result
+	}
 
 	function __findItemById(id) {
 		var items = root.effectiveModel
@@ -246,30 +292,46 @@ ViewBase {
 			console.warn("SimpleCollectionPage: both listModel and dataProvider are set - listModel wins and dataProvider results are ignored.")
 	}
 
+	// A read from the start asked and not done yet: the changes of one moment (a new provider, organization, filter)
+	// read the list once. A subclass checks it, so a reload of the kept rows does not go along with this read
+	property bool __refreshScheduled: false
+
+	function scheduleRefresh() {
+		if (root.__refreshScheduled)
+			return
+		root.__refreshScheduled = true
+		Qt.callLater(root.__runScheduledRefresh)
+	}
+
+	// Done already when refresh() was called meanwhile
+	function __runScheduledRefresh() {
+		if (root.__refreshScheduled)
+			root.refresh()
+	}
+
 	property var dataProvider: null
 	onListModelChanged: __warnIfMisconfigured()
+	// The rows of the new provider are taken at once, so none of its answers is missed; it reads after the bindings settled
 	onDataProviderChanged: {
 		__warnIfMisconfigured()
-		if (dataProvider && root.visible)
-			dataProvider.fetch(__lastFilterText)
-		else if (dataProvider)
-			root.__refreshPending = true
+		root.__listItems = root.dataProvider ? root.dataProvider.items : []
+		if (root.dataProvider)
+			root.scheduleRefresh()
 	}
+	// Deferred like the reloads of the subclasses, so a page shown and changed in one step reads its list once
 	onVisibleChanged: {
 		if (root.visible && root.__refreshPending) {
 			root.__refreshPending = false
-			root.refresh()
+			Qt.callLater(root.refresh)
 		}
 	}
 	readonly property string filterText: __lastFilterText
 
+	// The rows are taken whether the page is shown or not: they are what the provider holds, reading them costs nothing
 	Connections {
 		target: root.dataProvider
 		function onDataChanged() {
-			if (root.visible)
-				root.__listItems = root.dataProvider.items
-			else
-				root.__refreshPending = true
+			root.__listItems = root.dataProvider.items
 		}
 	}
 
@@ -283,6 +345,7 @@ ViewBase {
 
 	// --- stack navigation helpers ---
 	function __resetStackToList() {
+		root.__closeHostedEditor()
 		stackViewHeader.popHeader()
 		collectionStackView.previous()
 		while (collectionStackView.count > 1)
@@ -290,22 +353,40 @@ ViewBase {
 	}
 
 	function __clearExtraPages() {
+		root.__closeHostedEditor()
 		while (collectionStackView.count > 1)
 			collectionStackView.removePage(collectionStackView.count - 1)
 	}
 
+	function __closeHostedEditor() {
+		if (!root.__hostedEditor)
+			return
+		var editor = root.__hostedEditor
+		root.__hostedEditor = null
+		if (root.editorHost)
+			root.editorHost.closeSectionEditor(editor)
+	}
+
 	function __pushEditorPage() {
-		if (root.documentManager)
-			collectionStackView.addPage(editorViewComponent)
-		else if (root.customEditorComponent)
-			collectionStackView.addPage(customEditorWrapperComponent)
+		var editorComponent = root.documentManager ? editorViewComponent : (root.customEditorComponent ? customEditorWrapperComponent : null)
+		if (!editorComponent)
+			return
+		if (root.editorHost) {
+			root.__hostedEditor = root.editorHost.openSectionEditor(editorComponent)
+			return
+		}
+		collectionStackView.addPage(editorComponent)
 		collectionStackView.next()
 	}
 
 	function openCreate() {
+		if (root.editorDialogComponent) {
+			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": ""})
+			return
+		}
 		__clearExtraPages()
 		root.__isCreating = true
-		root.editorTitle = qsTr("Create New %1").arg(root.entityName)
+		root.editorTitle = root.createTitle !== "" ? root.createTitle : qsTr("Create New %1").arg(root.entityName)
 		stackViewHeader.addHeader("create", root.editorTitle)
 		__pushEditorPage()
 	}
@@ -313,7 +394,7 @@ ViewBase {
 	// A double-clicked row of the table; pages with rows that are not documents override it
 	function openItem(itemId) {
 		var item = root.__findItemById(itemId)
-		if (item && root.canEdit && (root.documentManager || root.customEditorComponent))
+		if (item && root.canEdit && (root.documentManager || root.customEditorComponent || root.editorDialogComponent))
 			root.__openEdit(itemId, item.title || item.id || "", item.description || "")
 	}
 
@@ -322,6 +403,10 @@ ViewBase {
 	}
 
 	function __openEdit(itemId, itemName, itemDescription) {
+		if (root.editorDialogComponent) {
+			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": itemId})
+			return
+		}
 		root.__editItemId = itemId
 		root.__isCreating = false
 		__clearExtraPages()
@@ -425,6 +510,11 @@ ViewBase {
 		spacing: Style.marginL
 		visible: root.__onListPage && root.__useDefaultButtons
 
+		Loader {
+			sourceComponent: root.listOptionsComponent
+			visible: item !== null
+		}
+
 		Text {
 			id: removeBtn
 			visible: root.canDelete
@@ -452,8 +542,8 @@ ViewBase {
 
 		Text {
 			id: editBtn
-			visible: root.canEdit
-			text: qsTr("Edit")
+			visible: root.canOpenItems
+			text: root.openItemButtonText
 			width: Math.min(implicitWidth, root.contentWidth)
 			elide: Text.ElideRight
 			font.pixelSize: Style.fontSizeM
@@ -464,13 +554,14 @@ ViewBase {
 			MouseArea {
 				anchors.fill: parent
 				hoverEnabled: true
-				cursorShape: root.__selectedCount === 1 && root.canEdit ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount === 1 && root.canEdit
+				cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+				enabled: root.__selectedCount === 1 && root.canOpenItems
 				onClicked: {
-					if (!root.canEdit)
-						return
-
 					var selId = root.selectionManager.selectedIds[0]
+					if (root.useOpenItemForButton) {
+						root.openItem(selId)
+						return
+					}
 					var item = root.__findItemById(selId)
 					if (item)
 						root.__openEdit(selId, item.title || item.id || "", item.description || "")
@@ -512,6 +603,7 @@ ViewBase {
 
 	BaseText {
 		id: descriptionLabel
+		objectName: "CollectionPageDescription"
 		anchors.top: commandsLine.bottom
 		anchors.topMargin: Style.marginS
 		anchors.horizontalCenter: parent.horizontalCenter
@@ -520,6 +612,7 @@ ViewBase {
 		text: root.descriptionText
 		font.pixelSize: Style.fontSizeM
 		color: Style.inactiveTextColor
+		wrapMode: Text.WordWrap
 	}
 
 	StackView {
@@ -545,17 +638,16 @@ ViewBase {
 			delegateComponent: root.delegateComponent
 			columnIds: root.columnIds
 			columnNames: root.columnNames
+			columnWidthPercents: root.columnWidthPercents
 			columnDelegateIds: root.columnDelegateIds
 			columnDelegateComponents: root.columnDelegateComponents
 			actionHandler: root
 			emptyText: root.__emptyText
 			filterPlaceholder: root.__filterPlaceholder
 			filterRightInset: root.__commandsInFilterRow ? root.__commandsWidth + Style.marginL : 0
-			initialLoading: root.dataProvider ? root.dataProvider.isInitialLoading : false
+			initialLoading: root.listLoading
 			loadingMore: root.dataProvider ? root.dataProvider.isPageLoading : false
-			errorMessage: root.dataProvider && root.dataProvider.error
-				? (root.dataProvider.error.message || qsTr("Error loading items"))
-				: ""
+			errorMessage: root.listError
 
 			onFilterChanged: root.__lastFilterText = text
 			onItemDoubleClicked: root.openItem(id)
@@ -570,6 +662,8 @@ ViewBase {
 			onRetryRequested: {
 				if (root.dataProvider)
 					root.dataProvider.retry()
+				else
+					root.refresh()
 			}
 
 			Component.onCompleted: {
@@ -586,13 +680,15 @@ ViewBase {
 	Component {
 		id: customEditorWrapperComponent
 
+		// Centered in its own width: editorHost shows it wider than this page
 		Item {
+			id: customEditorWrapper
+
 			Loader {
 				anchors.top: parent.top
 				anchors.bottom: parent.bottom
-				anchors.left: parent.left
-				anchors.leftMargin: root.contentLeftMargin
-				width: root.contentWidth
+				anchors.horizontalCenter: parent.horizontalCenter
+				width: Math.min(customEditorWrapper.width - Style.marginXL * 2, Style.contentWidthMax)
 
 				sourceComponent: root.customEditorComponent
 			}

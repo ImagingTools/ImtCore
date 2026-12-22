@@ -12,6 +12,7 @@ const LeftButton = 1
 function cases(name, runtime){
     const { engine, Item, MouseArea, delivery, types, flickable } = runtime
     const { ListView, GridView, Flickable, Component } = types
+    test.after(() => engine.stop())
 
     // a manual clock: frames run when the time is advanced
     let time = 0
@@ -195,7 +196,8 @@ function cases(name, runtime){
         engine.batch(() => {
             view.model = 3
             assert.equal(view.contentHeight, 3 * 20 + 2 * 2)
-            assert.ok(view.itemAtIndex(0))
+            assert.ok(view.currentItem)
+            assert.equal(view.itemAtIndex(0), null)
             assert.equal(view.itemAtIndex(1), null)
             view.width = 100
             view.height = 100

@@ -26,6 +26,7 @@ Item {
 	property string filterId
 	property string name
 	property string mainButtonText: name
+	property int valueTextFormat: Text.AutoText
 	property bool isActive: false
 	property bool readOnly: false
 	property FilterMenu filterMenu: null
@@ -193,6 +194,7 @@ Item {
 				visible: filterDelegateBase.valueText !== ""
 				width: valueLabel.visible ? Math.min(valueMetrics.width, Style.sizeHintXXXS) : 0
 				text: filterDelegateBase.valueText
+				textFormat: filterDelegateBase.valueTextFormat
 				font.family: Style.fontFamilyBold
 				color: Style.titleColor
 				elide: Text.ElideRight
@@ -228,6 +230,7 @@ Item {
 			elide: Text.ElideNone
 			wrapMode: Text.NoWrap
 			text: filterDelegateBase.valueText
+			textFormat: filterDelegateBase.valueTextFormat
 			font.family: valueLabel.font.family
 			font.pixelSize: valueLabel.font.pixelSize
 		}

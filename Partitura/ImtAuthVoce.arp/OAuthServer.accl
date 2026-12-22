@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6637" Description="ACF"/>
+            <Version Id="1" Number="2463" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="ClientDelegate" X="100" Y="100" Note=""/>
+        <Element ComponentName="ClientObjectCollection" X="350" Y="100" Note=""/>
+        <Element ComponentName="ClientRepository" X="600" Y="100" Note=""/>
+        <Element ComponentName="ClientTypes" X="850" Y="100" Note=""/>
+        <Element ComponentName="GrantDelegate" X="100" Y="300" Note=""/>
+        <Element ComponentName="GrantObjectCollection" X="350" Y="300" Note=""/>
+        <Element ComponentName="GrantRepository" X="600" Y="300" Note=""/>
+        <Element ComponentName="GrantTypes" X="850" Y="300" Note=""/>
+        <Element ComponentName="JsonSerializer" X="100" Y="500" Note=""/>
+        <Element ComponentName="OAuthRecord" X="350" Y="500" Note=""/>
+        <Element ComponentName="Servlet" X="600" Y="500" Note=""/>
+    </PositionMap>
+</Acf>

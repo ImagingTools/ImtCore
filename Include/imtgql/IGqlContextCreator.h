@@ -70,6 +70,9 @@ public:
 		A context created at an older generation may have been built from changed data.
 	*/
 	virtual qint64 GetAuthorizationGeneration() const = 0;
+
+	/// Forget a cached authorization result for credentials rejected by the upstream server.
+	virtual void InvalidateTokenCache(const QByteArray& /*token*/) const {}
 };
 
 

@@ -56,6 +56,30 @@ IExternalIdentityManager::Identities CExternalIdentityManagerComp::GetUserIdenti
 }
 
 
+IExternalIdentityManager::Identities CExternalIdentityManagerComp::GetProviderIdentities(const QByteArray& providerId, bool* isCompletePtr) const
+{
+	if (isCompletePtr != nullptr){
+		*isCompletePtr = true;
+	}
+
+	if (providerId.isEmpty()){
+		return Identities();
+	}
+
+	Identities retVal;
+
+	const Identities identities = FindIdentities(QByteArrayLiteral("ProviderId"), providerId, QByteArray(), QVariant(), isCompletePtr);
+	for (const IExternalIdentitySharedPtr& identityPtr : identities){
+		// The collection may ignore the filter
+		if (identityPtr->GetProviderId() == providerId){
+			retVal.append(identityPtr);
+		}
+	}
+
+	return retVal;
+}
+
+
 QByteArray CExternalIdentityManagerComp::LinkIdentity(
 			const QByteArray& userId,
 			const QByteArray& providerId,
@@ -132,8 +156,13 @@ IExternalIdentityManager::Identities CExternalIdentityManagerComp::FindIdentitie
 			const QByteArray& fieldId,
 			const QVariant& value,
 			const QByteArray& secondFieldId,
-			const QVariant& secondValue) const
+			const QVariant& secondValue,
+			bool* isCompletePtr) const
 {
+	if (isCompletePtr != nullptr){
+		*isCompletePtr = true;
+	}
+
 	imtbase::CComplexCollectionFilter complexFilter;
 	complexFilter.AddFieldFilter(imtbase::IComplexCollectionFilter::FieldFilter(fieldId, value));
 	if (!secondFieldId.isEmpty()){
@@ -150,6 +179,9 @@ IExternalIdentityManager::Identities CExternalIdentityManagerComp::FindIdentitie
 		IExternalIdentitySharedPtr identityPtr = GetIdentity(identityId);
 		if (identityPtr.IsValid()){
 			retVal.append(identityPtr);
+		}
+		else if (isCompletePtr != nullptr){
+			*isCompletePtr = false;
 		}
 	}
 

@@ -112,6 +112,8 @@ private:
 		// What the user holds inside the organization: its owner and its creator manage all of it, a member what the membership gives
 		QByteArrayList organizationPermissions;
 		bool hasOrganizationAccess = false;
+		// The organization exists and is active
+		bool isTenantActive = false;
 		// False when a part could not be read: the data above may miss what the user holds
 		bool isRead = true;
 	};
@@ -133,6 +135,11 @@ private:
 		// "never looked up yet", not a cached negative result.
 		TokenTenantData tenantData;
 		qint64 tenantDataResolvedAt = 0;
+
+		// The user of a session of an organization as the authorization server computed it for that organization
+		// (see SourceUserCollection), kept like the organization data. A token names one session and one organization.
+		imtbase::IObjectCollection::DataPtr sourceUserPtr;
+		qint64 sourceUserResolvedAt = 0;
 	};
 
 	enum ContextKind
@@ -290,7 +297,7 @@ private:
 				const QByteArray& patClientProductId = QByteArray()) const;
 	void StoreExpiredToken(const QByteArray& token) const;
 	void InvalidateExpiredJwt(const QByteArray& token, bool expiryAccepted) const;
-	void InvalidateTokenCache(const QByteArray& token) const;
+	void InvalidateTokenCache(const QByteArray& token) const override;
 	void InvalidateSessionTokenCache(const QByteArray& sessionId, bool notifyChange = true) const;
 	qint64 GetJwtCacheGeneration() const;
 
@@ -308,6 +315,18 @@ private:
 		already cached the token, or if the access changed since \c resolutionGeneration).
 	*/
 	void StoreCachedTenantData(const QByteArray& token, const TokenTenantData& tenantData, qint64 resolutionGeneration) const;
+
+	/**
+		Reads the user of the session of an organization from SourceUserCollection: from the cache of 'token' while
+		it is fresh, otherwise (and always for a subscription) at the authorization server. Never from a cache shared
+		by the organizations of the user. Returns false with 'error' set when the user could not be read.
+	*/
+	bool ReadSourceUser(
+				const QByteArray& token,
+				const QByteArray& userId,
+				bool isRenewal,
+				imtbase::IObjectCollection::DataPtr& userDataPtr,
+				imtgql::IGqlContextCreator::ContextCreationError& error) const;
 
 	/// Organization data of the user of a token, read without the cache.
 	TokenTenantData ReadTenantData(const QByteArray& userId, const QByteArray& tenantId) const;
@@ -334,7 +353,8 @@ private:
 				const QByteArray& token,
 				const imtauth::ISessionAuthorizationProvider::SessionAuthorization& authorization,
 				qint64 jwtExpSecs,
-				qint64 resolutionGeneration) const;
+				qint64 resolutionGeneration,
+				bool isRenewal) const;
 
 	/// A change of the access: checks started before it are stale, and the organization data of every token is read again.
 	void InvalidateAuthorizationLocked() const;

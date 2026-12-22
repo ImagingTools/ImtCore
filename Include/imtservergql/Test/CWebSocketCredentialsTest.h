@@ -11,8 +11,11 @@ class CWebSocketCredentialsTest: public QObject
 
 private slots:
 	void RegistrationWithoutChange();
+	void AcknowledgementFollowsTheDialect_data();
+	void AcknowledgementFollowsTheDialect();
 	void RefusedCredentialsAreNotRegistered_data();
 	void RefusedCredentialsAreNotRegistered();
+	void AccessChangesLongerThanThreeChecksAreWaitedOut();
 	void RegistrationRollback_data();
 	void RegistrationRollback();
 	void RegistrationKeptWithSameAccess();
@@ -39,6 +42,7 @@ private slots:
 	void ChangedServerTokenChecksAgain();
 	void MoreAccessKeepsTheSubscription();
 	void MoreAccessKeepsTheCacheFresh();
+	void SharedRemovalRefreshesOnlyAffectedTenants();
 	void RecipientChannelOutlivesANarrowing_data();
 	void RecipientChannelOutlivesANarrowing();
 	void RecipientChannelEndsWhenRefused();
@@ -46,10 +50,17 @@ private slots:
 	void RecipientChannelsAreDeclaredByCommand();
 	void MoreAccessDuringTheRegistration();
 	void RecipientChannelEndsForAnotherRecipient();
+	void DataSpaceCollectionNotifications_data();
+	void DataSpaceCollectionNotifications();
 	void PublisherReadPermissions_data();
 	void PublisherReadPermissions();
 	void CollectionNotificationContainsOnlyIdentifiers_data();
 	void CollectionNotificationContainsOnlyIdentifiers();
 	void ReconnectInvalidatesCacheAndRechecksAccess();
 	void ForwardedRefusalKeepsItsCode();
+	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
+	void EndedForChangedAccessStartsAgainAtOnce_data();
+	void EndedForChangedAccessStartsAgainAtOnce();
+	void ForwardedHttpRefusal_data();
+	void ForwardedHttpRefusal();
 };

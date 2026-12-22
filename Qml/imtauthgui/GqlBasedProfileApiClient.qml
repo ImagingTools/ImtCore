@@ -58,6 +58,11 @@ QtObject {
 	property var lastProfile: null
 	signal profileReceived(var profile)
 	signal profileSaved()
+	signal emailConfirmationRequired()
+	signal emailChangeConfirmed()
+
+	signal organizationsReceived(var organizations)
+	signal organizationsReceiveFailed(string message)
 
 	signal invitationAccepted()
 	signal invitationRejected()
@@ -112,6 +117,9 @@ QtObject {
 				onFinished: {
 					root.loading = false
 					root.profileSaved()
+					if (m_emailConfirmationRequired) {
+						root.emailConfirmationRequired()
+					}
 				}
 			}
 		}
@@ -119,6 +127,37 @@ QtObject {
 			root.loading = false
 			root.profileOperationFailed(message)
 		}
+	}
+
+	property ConfirmEmailChangeInput __confirmEmailChangeInput: ConfirmEmailChangeInput {}
+	property GqlSdlRequestSender __confirmEmailChangeRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1
+		gqlCommandId: ImtauthProfileSdlCommandIds.s_confirmEmailChange
+		sdlObjectComp: Component {
+			ConfirmEmailChangePayload {
+				onFinished: {
+					root.loading = false
+					if (m_success) {
+						root.emailChangeConfirmed()
+						root.getProfile()
+					} else {
+						root.profileOperationFailed(m_message)
+					}
+				}
+			}
+		}
+		function onError(message, type) {
+			root.loading = false
+			root.profileOperationFailed(message)
+		}
+	}
+
+	function confirmEmailChange(id, code) {
+		root.__confirmEmailChangeInput.m_id = id || ""
+		root.__confirmEmailChangeInput.m_code = code || ""
+		root.loading = true
+		root.__confirmEmailChangeRequest.send(root.__confirmEmailChangeInput)
 	}
 
 	function getProfile() {
@@ -158,6 +197,51 @@ QtObject {
 		function onError(message, type) {
 			root.organizationOperationFailed(message)
 		}
+	}
+
+	// =========================================================================
+	// Organizations
+	// =========================================================================
+
+	property GqlSdlRequestSender __getOrganizationsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthProfileSdlCommandIds.s_getUserOrganizations
+		sdlObjectComp: Component {
+			GetUserOrganizationsPayload {
+				onFinished: {
+					let list = []
+					let organizations = m_organizations
+					if (organizations) {
+						for (let i = 0; i < organizations.count; i++) {
+							let organization = organizations.get(i).item
+							if (organization && organization.m_isActive) {
+								list.push({
+									id: String(organization.m_id || ""),
+									name: String(organization.m_name || organization.m_id || ""),
+									role: String(organization.m_role || ""),
+									isDelegated: organization.m_isDelegated === true
+								})
+							}
+						}
+					}
+
+					root.organizationsReceived(list)
+				}
+			}
+		}
+		inputObjectComp: Component {
+			GetUserOrganizationsInput {
+				m_id: root.__userId
+				m_productId: root.__productId
+			}
+		}
+		function onError(message, type) {
+			root.organizationsReceiveFailed(message)
+		}
+	}
+
+	function getOrganizations() {
+		root.__getOrganizationsRequest.send()
 	}
 
 	property RejectTenantInvitationInput __rejectInvitationInput: RejectTenantInvitationInput {}

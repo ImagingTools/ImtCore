@@ -12,6 +12,7 @@
         <Element ComponentName="ControlsGalleryHandlers" X="725" Y="150" Note=""/>
         <Element ComponentName="ControlsGallerySettings" X="225" Y="525" Note=""/>
         <Element ComponentName="DatabaseEngine" X="150" Y="175" Note=""/>
+        <Element ComponentName="GalleryTags" X="575" Y="700" Note=""/>
         <Element ComponentName="GqlContext" X="1075" Y="275" Note=""/>
         <Element ComponentName="HttpServerFramework" X="725" Y="375" Note=""/>
         <Element ComponentName="ImtCoreLocalization" X="1025" Y="600" Note=""/>

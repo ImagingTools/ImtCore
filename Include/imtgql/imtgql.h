@@ -53,6 +53,16 @@ imtauth::IUserInfo::FeatureIds CollectTenantScopedPermissions(const IGqlContext&
 */
 imtauth::IUserInfo::FeatureIds CollectOrganizationAccessPermissions(const IGqlContext& gqlContext, const QByteArray& userId);
 
+/**
+	The product the request is served for, empty for a request without a context.
+*/
+QByteArray GetRequestProductId(const CGqlRequest& gqlRequest);
+
+/**
+	The language of the request, empty for a request without a context.
+*/
+QByteArray GetRequestLanguageId(const CGqlRequest& gqlRequest);
+
 QByteArray GetLanguageIdFromRequest(const QList<CGqlParamObject>& inputParams);
 QByteArray GetDesignSchemeIdFromRequest(const QList<CGqlParamObject>& inputParams);
 QByteArray GetTranslation(const iqt::ITranslationManager* translationManagerPtr, const CGqlRequest& gqlRequest, const QByteArray& phrase, const QByteArray& context);
@@ -63,6 +73,12 @@ QByteArray GetTranslation(const iqt::ITranslationManager* translationManagerPtr,
 	\param serverToken	[optional] The token of this server, sent as the authentication of the request.
 */
 void SetServerRequestContext(CGqlRequest& gqlRequest, const QByteArray& serverToken = QByteArray());
+
+/**
+	Headers of a client request without the headers only the server itself may set (imtbase::s_documentActionHeaderId);
+	the names are compared without case.
+*/
+IGqlContext::Headers RemoveServerHeaders(const IGqlContext::Headers& headers);
 
 
 } // namespace imtqml

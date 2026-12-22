@@ -21,7 +21,8 @@ are created.
 ## File content
 
 The file contains the descriptions of the opened documents and, separately, the IDs of
-the documents opened by each user. A document shared by several users (single-copy mode)
+the documents opened in each workspace (a user, or a user in an organization; see
+[DocumentWorkspace.ru.md](DocumentWorkspace.ru.md)). A document shared by several users (single-copy mode)
 is described once. Document data itself is **not** stored. On restore the data object is
 created by the virtual method `CreateObjectFromSourceRef(typeId, documentSourceRef)`, which
 is implemented by storage-specific subclasses; if it fails (no source reference, the source is
@@ -30,11 +31,13 @@ not available, or the subclass does not implement it), the data object is create
 undo manager (`IPersistentUndoManager`), if any.
 
 `LoadFromFile()` validates the JSON strictly:
-- the root object must contain the arrays `Documents` and `Users`;
+- the root object must contain `FormatVersion` equal to 2 and the arrays `Documents` and `Workspaces`.
+  A file of an older format (no `FormatVersion`, bare logins under `Users`) is treated as invalid:
+  its keys are not workspace keys, so its documents are not restored;
 - each document object must contain `DocumentId` (non-empty, unique), `TypeId`
   (a document with an empty `TypeId` is not restored),
   `DocumentSourceRef`, `Name`, `IsReadOnly` and `SingleDocumentInstance`;
-- each user object must contain `UserId` and the array `DocumentIds`; every ID must
+- each workspace object must contain `WorkspaceId` and the array `DocumentIds`; every ID must
   reference an object in `Documents`.
 
 If the state file is missing, cannot be read or has invalid content, the persisted data of
@@ -51,6 +54,7 @@ and a document opened from a revision stays read-only.
 
 ```json
 {
+    "FormatVersion": 2,
     "Documents": [
         {
             "DocumentId": "doc-1",
@@ -69,13 +73,13 @@ and a document opened from a revision stays read-only.
             "SingleDocumentInstance": false
         }
     ],
-    "Users": [
+    "Workspaces": [
         {
-            "UserId": "user-1",
+            "WorkspaceId": "user-1",
             "DocumentIds": ["doc-1", "doc-2"]
         },
         {
-            "UserId": "user-2",
+            "WorkspaceId": "user-2/tenant-1",
             "DocumentIds": ["doc-1"]
         }
     ]

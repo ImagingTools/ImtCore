@@ -6,6 +6,7 @@ import com.imtcore.imtqml 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
+import imtdocgui 1.0
 
 /**
  * NotificationCenter
@@ -109,6 +110,15 @@ QtObject {
 		Events.sendEvent("NotificationCenterActiveChanged", root.active)
 	}
 
+	// The views showing the objects of new notifications read them again: [{"typeId", "subjectTypeId", "subjectId"}]
+	function __publishReceived(items){
+		var received = []
+		for (var i = 0; i < items.length; i++){
+			received.push({"typeId": String(items[i].typeId), "subjectTypeId": String(items[i].subjectTypeId || ""), "subjectId": String(items[i].subjectId || "")})
+		}
+		Events.sendEvent("NotificationsReceived", received)
+	}
+
 	// The unread count on the menu entry of the notifications page
 	function __publishBadge(){
 		if (root.pageRoute === ""){
@@ -136,6 +146,7 @@ QtObject {
 		}
 
 		root.__unreadCountTimer.stop()
+		root.__resyncState = 0
 
 		// The popups belong to the inbox of the session
 		for (var popupId in root.__popupItems){
@@ -239,14 +250,27 @@ QtObject {
 
 	// Mark read and go to the object of the notification
 	function open(item){
-		root.markRead(item.id)
-
 		var route = NotificationTypeRegistry.getRoute(item)
-		if (route !== ""){
-			NavigationController.navigate(route, {
-				"contextId": item.subjectId,
-				"contextTypeId": item.subjectTypeId
-			})
+		var params = {
+			"contextId": item.subjectId,
+			"contextTypeId": item.subjectTypeId
+		}
+		// An object of another organization of the user ("organization" argument): the session switches to it,
+		// its pages open the object
+		var tenantId = NotificationTypeRegistry.getArgumentObjectId(item, "organization")
+		var switchesTenant = route !== "" && tenantId !== "" && tenantId !== AuthorizationController.getTenantId()
+		if (switchesTenant && !AuthorizationController.canSwitchTenantImplicitly(MainDocumentService.dirtyDocumentsExists())){
+			PopupManager.addWarningMessage(qsTr("Save or close your edited documents before opening a notification in another organization."), true)
+			return
+		}
+
+		root.markRead(item.id)
+		if (switchesTenant){
+			NavigationController.setPendingPath(route, params)
+			AuthorizationController.selectTenant(tenantId)
+		}
+		else if (route !== ""){
+			NavigationController.navigate(route, params)
 		}
 
 		root.notificationOpened(item)
@@ -363,6 +387,7 @@ QtObject {
 
 			root.__showPopups(popupItems)
 			root.__acknowledge(items)
+			root.__publishReceived(items)
 		}
 		else if (kind === "AllRead"){
 			// The times are ISO 8601 UTC texts of the same form: they compare as texts
@@ -397,14 +422,32 @@ QtObject {
 		}
 	}
 
-	// The events that come together ask for the count once
+	// After a reconnect, a local subscription ACK can precede upstream delivery.
+	// Reuse the count timer to reconcile saved notifications until a live event is seen.
+	// 0: normal, 1: waiting for live delivery, 2: one final reconciliation after live delivery.
+	property int __resyncState: 0
 	property Timer __unreadCountTimer: Timer {
 		interval: 300
 
 		onTriggered: {
-			if (root.active){
+			if (!root.active)
+				return
+			if (root.__resyncState === 0){
 				root.apiClient.requestUnreadCount()
+				return
 			}
+			if (root.loading){
+				interval = 1000
+				start()
+				return
+			}
+			const mustRetry = root.__resyncState === 1
+			root.__resyncState = mustRetry ? 1 : 0
+			root.sync()
+			root.inboxChanged()
+			interval = mustRetry ? 15000 : 300
+			if (mustRetry)
+				start()
 		}
 	}
 
@@ -417,6 +460,10 @@ QtObject {
 
 		function onLoggedOut(){
 			root.stop()
+		}
+
+		function onTenantSelectionFailed(error){
+			NavigationController.cancelPendingPath()
 		}
 
 		// The inbox and the subscription belong to the tenant of the session
@@ -483,8 +530,14 @@ QtObject {
 
 			root.__applyEvent(kind, items, ids, unreadCount, createdUntil)
 
-			// Personal notifications reach every inbox of the user, each session counts its own
-			if (unreadCount < 0){
+			if (root.__resyncState === 1){
+				root.__resyncState = 2
+				root.__unreadCountTimer.interval = 300
+				root.__unreadCountTimer.restart()
+			}
+			else if (root.__resyncState === 0 && unreadCount < 0){
+				// Personal notifications reach every inbox of the user; each session counts its own.
+				root.__unreadCountTimer.interval = 300
 				root.__unreadCountTimer.restart()
 			}
 
@@ -514,8 +567,14 @@ QtObject {
 		}
 
 		function onRefreshRequired(){
-			root.sync()
+			if (!root.active)
+				return
+			root.__resyncState = 1
+			if (!root.loading)
+				root.sync()
 			root.inboxChanged()
+			root.__unreadCountTimer.interval = 1000
+			root.__unreadCountTimer.restart()
 		}
 
 		function onRequestFailed(message){

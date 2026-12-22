@@ -16,6 +16,8 @@ ViewBase {
 	contentColor: Style.baseColor
 	property GroupData groupData: model;
 	property string productId;
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: ""
 	// Part of the product this view works in; scopes its permission checks.
 	property string permissionPath: "";
 	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
@@ -130,6 +132,14 @@ ViewBase {
 		}
 	}
 
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Group Name")
+		isMissing: !container.groupData || container.groupData.m_name.trim() === ""
+	}
+
 	Component {
 		id: generalPageComp
 
@@ -206,6 +216,7 @@ ViewBase {
 							objectName: "GroupNameInput";
 
 							name: qsTr("Group Name");
+							isRequired: true;
 							placeHolderText: qsTr("Enter the name");
 
 							onEditingFinished: {
@@ -670,7 +681,7 @@ ViewBase {
 				x: rolesHeader.x
 				width: rolesHeader.width
 				editable: true
-				navigationPath: "Administration/Roles/Role/"
+				navigationPath: container.roleNavigationPath
 				nameTitle: qsTr("Role")
 				emptyText: qsTr("No roles are assigned.")
 				filterPlaceholder: qsTr("Filter roles...")

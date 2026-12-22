@@ -114,8 +114,9 @@ FileDialog {
 				importDialogResult(fileName, fileNameWithExtension, encodedData, mimeType);
 			}
 			else {
-				//fileSize =
-				//beginImport(fileNameWithExt, filePath, fileSize)
+				fileIO.source = filePath
+				fileSize = fileIO.size()
+				beginImport(fileNameWithExt, filePath, fileSize)
 			}
 		}
 	}//onAccepted

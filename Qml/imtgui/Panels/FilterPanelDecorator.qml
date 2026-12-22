@@ -509,6 +509,7 @@ DecoratorBase {
 				width: Math.min(hintMetrics.width, Style.sizeHintM)
 				elide: Text.ElideNone
 				text: valueHint.hintText
+				textFormat: Text.PlainText
 				color: Style.baseColor
 				wrapMode: Text.WordWrap
 			}
@@ -521,6 +522,7 @@ DecoratorBase {
 			elide: Text.ElideNone
 			wrapMode: Text.NoWrap
 			text: valueHint.hintText
+			textFormat: Text.PlainText
 			font.family: hintLabel.font.family
 			font.pixelSize: hintLabel.font.pixelSize
 		}
@@ -644,7 +646,7 @@ DecoratorBase {
 
 			property DocCollectionFilter documentFilter: null
 
-			Component.onCompleted: {
+			function createOptions(){
 				createAndAddOption("Active", qsTr("Active"), "", true)
 				createAndAddOption("Disabled", qsTr("Disabled"), "", true)
 			}
@@ -701,6 +703,12 @@ DecoratorBase {
 		height: Style.controlHeightM
 		spacing: Style.marginM
 
+		Loader {
+			anchors.verticalCenter: parent.verticalCenter
+			active: sourceComponent !== null
+			sourceComponent: filterPanelDecorator.baseElement ? filterPanelDecorator.baseElement.extraContent : null
+		}
+
 		SearchTextInput {
 			id: tfc;
 
@@ -728,11 +736,6 @@ DecoratorBase {
 		objectName: "ClearAllFilters"
 		anchors.right: parent.right
 		anchors.verticalCenter: parent.verticalCenter
-		// The same funnel as the show/hide button beside it, with a cross added.
-		// FilterRemove is a different drawing from a different set, so the two
-		// buttons never looked like a pair.
-
-
 		icon.source: enabled ? "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.On, Icon.Mode.Normal)
 								 : "qrc:/" + Style.getIconPath("Icons/FilterReset", Icon.State.Off, Icon.Mode.Disabled)
 		width: visible ? Style.buttonWidthL : 0
@@ -748,10 +751,6 @@ DecoratorBase {
 		}
 		decorator: Component {
 			ToolButtonDecorator {
-				// Bigger inside a bigger button: the cross on this icon is a
-				// fraction of the drawing, and at twenty pixels that fraction
-				// came to about three.
-				icon.width: Style.iconSizeM + Style.spacingXS
 				radius: height / 2
 			}
 		}
@@ -850,4 +849,3 @@ DecoratorBase {
 		}
 	}
 }
-

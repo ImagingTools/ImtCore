@@ -3,13 +3,22 @@
 
 
 // Qt includes
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDateTime>
+#include <QtCore/QMutexLocker>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 
+// ACF includes
+#include <ilog/CMessageContainer.h>
+
 // ImtCore includes
+#include <imtauth/CollectionSelection.h>
 #include <imtauth/IPersonalAccessToken.h>
 #include <imtauth/imtauth.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtauthgql/ServerInstanceRepresentation.h>
+#include <imtbase/imtbase.h>
 #include <imtgql/IGqlContext.h>
 #include <imtlic/CProductInfo.h>
 
@@ -53,251 +62,71 @@ void CopyFeature(const imtlic::IFeatureInfo& featureInfo, sdl::V1_0::imtauth::CS
 
 // reimplemented (sdl::V1_0::imtauth::CServerTokensGqlHandlerCompBase)
 
-sdl::V1_0::imtauth::CServerTokenList CServerTokenControllerComp::OnGetServerTokenList(
-			const sdl::V1_0::imtauth::CGetServerTokenListGqlRequest& getServerTokenListRequest,
+sdl::V1_0::imtauth::CServerInstanceList CServerTokenControllerComp::OnGetServerInstanceList(
+			const sdl::V1_0::imtauth::CGetServerInstanceListGqlRequest& getServerInstanceListRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	sdl::V1_0::imtauth::CServerTokenList response;
+	sdl::V1_0::imtauth::CServerInstanceList response;
 
-	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
+	if (!CheckSuperuserSession(gqlRequest, errorMessage) || !CheckInstanceCollection(errorMessage)){
 		return response;
 	}
 
-	const auto arguments = getServerTokenListRequest.GetRequestedArguments();
+	const auto arguments = getServerInstanceListRequest.GetRequestedArguments();
 	const QByteArray clientProductId = arguments.input.has_value() && arguments.input->clientProductId ? QByteArray(*arguments.input->clientProductId) : QByteArray();
 
-	bool isRead = false;
-	const QByteArrayList tokenIds = m_tokenManagerCompPtr->GetServerTokenIds(clientProductId, &isRead);
+	bool isRead = true;
+	QByteArrayList instanceIds;
+	if (clientProductId.isEmpty()){
+		ilog::CMessageContainer readErrors;
+		instanceIds = m_instanceCollectionCompPtr->GetElementIds(0, -1, nullptr, &readErrors);
+		isRead = readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
+	}
+	else{
+		instanceIds = imtauth::CollectionSelection::SelectIds(
+					*m_instanceCollectionCompPtr,
+					imtauth::CollectionSelection::ColumnEquals("ClientProductId", clientProductId),
+					{"ClientProductId"},
+					&isRead);
+	}
 	if (!isRead){
-		errorMessage = QStringLiteral("The server tokens could not be read");
+		errorMessage = QStringLiteral("The registered servers could not be read");
 
 		return response;
 	}
 
-	auto& tokens = response.tokens.Emplace();
-	for (const QByteArray& tokenId : tokenIds){
-		const imtauth::IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerCompPtr->GetToken(tokenId);
-		if (!tokenPtr.IsValid()){
-			errorMessage = QStringLiteral("Unable to read the server token '%1'").arg(QString::fromUtf8(tokenId));
+	auto& instances = response.instances.Emplace();
+	for (const QByteArray& instanceId : instanceIds){
+		const InstancePtr instancePtr = GetInstance(instanceId);
+		if (!instancePtr.IsValid()){
+			errorMessage = QStringLiteral("Unable to read the registered server '%1'").arg(QString::fromUtf8(instanceId));
 
-			return sdl::V1_0::imtauth::CServerTokenList();
+			return sdl::V1_0::imtauth::CServerInstanceList();
 		}
 
-		sdl::V1_0::imtauth::CServerToken token;
-		token.id = tokenPtr->GetId();
-		token.clientProductId = tokenPtr->GetClientProductId();
-		token.productId = tokenPtr->GetProductId();
-		token.name = tokenPtr->GetName();
-		token.description = tokenPtr->GetDescription();
-		token.scopes.Emplace().FromList(tokenPtr->GetScopes());
-		token.createdAt = tokenPtr->GetCreatedAt().toString(Qt::ISODate);
-		token.lastUsedAt = tokenPtr->GetLastUsedAt().toString(Qt::ISODate);
-		token.revoked = tokenPtr->IsRevoked();
-		tokens.append(token);
+		// A collection that does not know the filter returns every server
+		if (!clientProductId.isEmpty() && instancePtr->GetClientProductId() != clientProductId){
+			continue;
+		}
+
+		sdl::V1_0::imtauth::CServerInstance instance;
+		CreateServerInstanceRepresentation(instanceId, *instancePtr, *m_tokenManagerCompPtr, instance);
+		instances.append(instance);
 	}
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CCreateServerTokenPayload CServerTokenControllerComp::OnCreateServerToken(
-			const sdl::V1_0::imtauth::CCreateServerTokenGqlRequest& createServerTokenRequest,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	sdl::V1_0::imtauth::CCreateServerTokenPayload response;
-	response.success = false;
-
-	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
-		return response;
-	}
-
-	const auto arguments = createServerTokenRequest.GetRequestedArguments();
-	if (!arguments.input.has_value()){
-		errorMessage = QStringLiteral("The input is missing");
-
-		return response;
-	}
-
-	const QByteArray clientProductId = arguments.input->clientProductId ? QByteArray(*arguments.input->clientProductId) : QByteArray();
-	const QString name = arguments.input->name ? QString(*arguments.input->name) : QString();
-	const QString description = arguments.input->description ? QString(*arguments.input->description) : QString();
-	QByteArrayList scopes = arguments.input->scopes ? arguments.input->scopes->ToList() : QByteArrayList();
-
-	if (name.isEmpty()){
-		errorMessage = QStringLiteral("The name of the token is required");
-
-		return response;
-	}
-
-	if (!CheckClientProduct(clientProductId, errorMessage) || !NormalizeScopes(scopes, errorMessage)){
-		return response;
-	}
-
-	// No expiration: it would stop a working server
-	const imtauth::IPersonalAccessTokenManager::TokenCreationResult result = m_tokenManagerCompPtr->CreateToken(
-				QByteArray(), GetOwnProductId(), name, description, scopes, QDateTime(), clientProductId);
-	if (!result.success){
-		errorMessage = QStringLiteral("Unable to create the server token");
-
-		return response;
-	}
-
-	response.success = true;
-	response.id = result.tokenId;
-	response.token = result.rawToken;
-	response.scopes.Emplace().FromList(scopes);
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CRevokeServerTokenPayload CServerTokenControllerComp::OnRevokeServerToken(
-			const sdl::V1_0::imtauth::CRevokeServerTokenGqlRequest& revokeServerTokenRequest,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	sdl::V1_0::imtauth::CRevokeServerTokenPayload response;
-	response.success = false;
-
-	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
-		return response;
-	}
-
-	const auto arguments = revokeServerTokenRequest.GetRequestedArguments();
-	const QByteArray tokenId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
-
-	if (!GetServerToken(tokenId, errorMessage).IsValid()){
-		return response;
-	}
-
-	response.success = m_tokenManagerCompPtr->RevokeToken(tokenId);
-	if (!*response.success){
-		errorMessage = QStringLiteral("Unable to revoke the server token");
-	}
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CDeleteServerTokenPayload CServerTokenControllerComp::OnDeleteServerToken(
-			const sdl::V1_0::imtauth::CDeleteServerTokenGqlRequest& deleteServerTokenRequest,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	sdl::V1_0::imtauth::CDeleteServerTokenPayload response;
-	response.success = false;
-
-	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
-		return response;
-	}
-
-	const auto arguments = deleteServerTokenRequest.GetRequestedArguments();
-	const QByteArray tokenId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
-
-	const imtauth::IPersonalAccessTokenSharedPtr tokenPtr = GetServerToken(tokenId, errorMessage);
-	if (!tokenPtr.IsValid()){
-		return response;
-	}
-
-	// A working server is stopped by the revocation, which its subscriptions see
-	if (!tokenPtr->IsRevoked()){
-		errorMessage = QStringLiteral("Revoke the server token before deleting it");
-
-		return response;
-	}
-
-	response.success = m_tokenManagerCompPtr->DeleteToken(tokenId);
-	if (!*response.success){
-		errorMessage = QStringLiteral("Unable to delete the server token");
-	}
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CAddServerTokenClientPayload CServerTokenControllerComp::OnAddServerTokenClient(
-			const sdl::V1_0::imtauth::CAddServerTokenClientGqlRequest& addServerTokenClientRequest,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	sdl::V1_0::imtauth::CAddServerTokenClientPayload response;
-	response.success = false;
-
-	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
-		return response;
-	}
-
-	const auto arguments = addServerTokenClientRequest.GetRequestedArguments();
-	const QByteArray clientProductId = arguments.input.has_value() && arguments.input->clientProductId ? QByteArray(*arguments.input->clientProductId) : QByteArray();
-	const QString name = arguments.input.has_value() && arguments.input->name ? QString(*arguments.input->name) : QString();
-	if (!CheckAnotherProduct(clientProductId, errorMessage)){
-		return response;
-	}
-
-	bool isAdded = false;
-	response.success = m_clientProductCatalogCompPtr->AddClientProduct(clientProductId, name, errorMessage, &isAdded);
-	response.added = isAdded;
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CUpdateServerTokenScopesPayload CServerTokenControllerComp::OnUpdateServerTokenScopes(
-			const sdl::V1_0::imtauth::CUpdateServerTokenScopesGqlRequest& updateServerTokenScopesRequest,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	sdl::V1_0::imtauth::CUpdateServerTokenScopesPayload response;
-	response.success = false;
-
-	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
-		return response;
-	}
-
-	const auto arguments = updateServerTokenScopesRequest.GetRequestedArguments();
-	const QByteArray tokenId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
-	QByteArrayList scopes = arguments.input.has_value() && arguments.input->scopes ? arguments.input->scopes->ToList() : QByteArrayList();
-
-	const imtauth::IPersonalAccessTokenSharedPtr tokenPtr = GetServerToken(tokenId, errorMessage);
-	if (!tokenPtr.IsValid()){
-		return response;
-	}
-
-	if (tokenPtr->IsRevoked()){
-		errorMessage = QStringLiteral("The server token is revoked");
-
-		return response;
-	}
-
-	if (!NormalizeScopes(scopes, errorMessage)){
-		return response;
-	}
-
-	response.success = m_tokenManagerCompPtr->SetTokenScopes(tokenId, scopes);
-	if (!*response.success){
-		errorMessage = QStringLiteral("Unable to change the permissions of the server token");
-
-		return response;
-	}
-
-	response.scopes.Emplace().FromList(scopes);
 
 	return response;
 }
 
 
 sdl::V1_0::imtauth::CServerTokenReceiver CServerTokenControllerComp::OnGetServerTokenReceiver(
-			const sdl::V1_0::imtauth::CGetServerTokenReceiverGqlRequest& getServerTokenReceiverRequest,
+			const sdl::V1_0::imtauth::CGetServerTokenReceiverGqlRequest& /*getServerTokenReceiverRequest*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
 	sdl::V1_0::imtauth::CServerTokenReceiver response;
 
-	const auto arguments = getServerTokenReceiverRequest.GetRequestedArguments();
-	const QByteArray clientProductId = arguments.input.has_value() && arguments.input->clientProductId ? QByteArray(*arguments.input->clientProductId) : QByteArray();
-	if (!CheckSuperuserSession(gqlRequest, errorMessage) || !CheckClientProduct(clientProductId, errorMessage)){
+	if (!CheckSuperuserSession(gqlRequest, errorMessage)){
 		return response;
 	}
 
@@ -346,12 +175,455 @@ sdl::V1_0::imtauth::CServerFeatureList CServerTokenControllerComp::OnGetServerTo
 }
 
 
+sdl::V1_0::imtauth::CRequestServerEnrollmentPayload CServerTokenControllerComp::OnRequestServerEnrollment(
+			const sdl::V1_0::imtauth::CRequestServerEnrollmentGqlRequest& requestServerEnrollmentRequest,
+			const ::imtgql::CGqlRequest& /*gqlRequest*/,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CRequestServerEnrollmentPayload response;
+
+	if (!CheckInstanceCollection(errorMessage)){
+		return response;
+	}
+
+	const auto arguments = requestServerEnrollmentRequest.GetRequestedArguments();
+	if (!arguments.input.has_value()){
+		errorMessage = QStringLiteral("The input is missing");
+
+		return response;
+	}
+
+	const QByteArray productId = arguments.input->productId ? QByteArray(*arguments.input->productId) : QByteArray();
+	const QByteArray instanceId = arguments.input->instanceId ? QByteArray(*arguments.input->instanceId) : QByteArray();
+	const QString instanceName = arguments.input->instanceName ? QString(*arguments.input->instanceName).trimmed() : QString();
+	const QString productName = arguments.input->productName ? QString(*arguments.input->productName).left(128) : QString();
+	const QString productVersion = arguments.input->productVersion ? QString(*arguments.input->productVersion).left(64) : QString();
+	const QString hostName = arguments.input->hostName ? QString(*arguments.input->hostName).left(255) : QString();
+	const QString secret = arguments.input->secret ? QString(*arguments.input->secret) : QString();
+	const QByteArray heldTokenHash = arguments.input->tokenHash ? QString(*arguments.input->tokenHash).toLatin1().toLower() : QByteArray();
+
+	// The product ID has no dash: <ProductId>-<InstanceName> names one installation only
+	static const QRegularExpression s_productIdExpression(QStringLiteral("^[A-Za-z0-9_.]{1,64}$"));
+	static const QRegularExpression s_clientIdExpression(QStringLiteral("^[A-Za-z0-9_.-]{1,64}$"));
+	if (!s_productIdExpression.match(QString::fromUtf8(productId)).hasMatch()){
+		errorMessage = QStringLiteral("The product ID consists of letters, digits, '_' and '.'");
+
+		return response;
+	}
+
+	if (!imtbase::isValidUuid(instanceId)){
+		errorMessage = QStringLiteral("The instance ID is not a UUID");
+
+		return response;
+	}
+
+	if (instanceName.length() > 128){
+		errorMessage = QStringLiteral("The name of the instance is too long");
+
+		return response;
+	}
+
+	if (secret.length() < 32){
+		errorMessage = QStringLiteral("The secret of the server is too short");
+
+		return response;
+	}
+
+	QByteArray clientProductId = productId;
+	if (*m_clientProductPerInstanceAttrPtr){
+		if (!s_clientIdExpression.match(instanceName).hasMatch()){
+			errorMessage = QStringLiteral("The name of the instance is its client ID: letters, digits, '_', '.' and '-'");
+
+			return response;
+		}
+
+		clientProductId = productId + '-' + instanceName.toUtf8();
+	}
+
+	if (productId == GetOwnProductId() || clientProductId == GetOwnProductId()){
+		errorMessage = QStringLiteral("A server token is issued to the server of another product");
+
+		return response;
+	}
+
+	const QByteArray secretHash = QCryptographicHash::hash(secret.toUtf8(), QCryptographicHash::Sha256).toHex();
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+
+	QMutexLocker locker(&m_instanceMutex);
+
+	bool isRead = true;
+	InstancePtr instancePtr = GetInstance(instanceId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The registered servers could not be read");
+
+		return response;
+	}
+
+	const bool isNew = !instancePtr.IsValid();
+	if (isNew){
+		const int pendingCount = PurgePendingInstances();
+		if (pendingCount < 0){
+			errorMessage = QStringLiteral("The registered servers could not be read");
+
+			return response;
+		}
+
+		if (pendingCount >= *m_maxPendingInstancesAttrPtr){
+			errorMessage = QStringLiteral("Too many servers wait for the authorization. Try again later");
+
+			return response;
+		}
+
+		// In a catalog of installations an entry is one server
+		if (*m_clientProductPerInstanceAttrPtr){
+			const QByteArrayList sameEntryIds = imtauth::CollectionSelection::SelectIds(
+						*m_instanceCollectionCompPtr,
+						imtauth::CollectionSelection::ColumnEquals("ClientProductId", clientProductId),
+						{"ClientProductId"},
+						&isRead);
+			if (!isRead){
+				errorMessage = QStringLiteral("The registered servers could not be read");
+
+				return response;
+			}
+
+			for (const QByteArray& otherId : sameEntryIds){
+				const InstancePtr otherPtr = GetInstance(otherId, &isRead);
+				if (!isRead || (otherPtr.IsValid() && otherPtr->GetClientProductId() == clientProductId)){
+					errorMessage = QStringLiteral("Another server is registered as '%1'. Choose another client ID").arg(QString::fromUtf8(clientProductId));
+
+					return response;
+				}
+			}
+		}
+
+		instancePtr = m_instanceFactoryCompPtr.CreateInstance();
+		if (!instancePtr.IsValid()){
+			errorMessage = QStringLiteral("Unable to register the server");
+
+			return response;
+		}
+
+		instancePtr->SetProductId(productId);
+		instancePtr->SetClientProductId(clientProductId);
+		instancePtr->SetInstanceName(instanceName);
+		instancePtr->SetHostName(hostName);
+		instancePtr->SetSecretHash(secretHash);
+		instancePtr->SetStatus(imtauth::IServerInstance::S_PENDING);
+		instancePtr->SetFirstSeenAt(now);
+	}
+	else if (instancePtr->GetSecretHash() != secretHash){
+		errorMessage = QStringLiteral("Another server is registered with this instance ID");
+
+		return response;
+	}
+	else if (instancePtr->GetProductId() != productId || instancePtr->GetClientProductId() != clientProductId){
+		errorMessage = QStringLiteral("The server is registered as '%1'. Remove it there to register it anew").arg(QString::fromUtf8(instancePtr->GetClientProductId()));
+
+		return response;
+	}
+
+	instancePtr->SetProductName(productName);
+	instancePtr->SetProductVersion(productVersion);
+	instancePtr->SetLastHostName(hostName);
+	instancePtr->SetLastSeenAt(now);
+
+	// A server of a product removed from the catalog waits for a new authorization
+	if (instancePtr->GetStatus() == imtauth::IServerInstance::S_AUTHORIZED){
+		const bool isListed = m_clientProductCatalogCompPtr->IsClientProduct(clientProductId, &isRead);
+		if (!isRead){
+			errorMessage = QStringLiteral("The client products of this server could not be read");
+
+			return response;
+		}
+
+		if (!isListed){
+			if (!RevokeInstanceToken(*instancePtr)){
+				errorMessage = QStringLiteral("The token of the server could not be revoked");
+
+				return response;
+			}
+
+			instancePtr->SetStatus(imtauth::IServerInstance::S_PENDING);
+		}
+	}
+
+	// While this server takes servers without tokens, a token would be ignored and its sessions refused
+	const bool areTokensEnabled = !m_receiverCompPtr.IsValid() || m_receiverCompPtr->IsEnabled();
+
+	QByteArray token;
+	if (areTokensEnabled && instancePtr->GetStatus() == imtauth::IServerInstance::S_AUTHORIZED){
+		const TokenState tokenState = GetTokenState(*instancePtr);
+		if (tokenState == TS_UNKNOWN){
+			errorMessage = QStringLiteral("The token of the server could not be read");
+
+			return response;
+		}
+
+		// A server that lost its token or holds another one (a restored database, a store shared by two servers) gets a new one, the old one is revoked
+		bool isHeld = false;
+		if (tokenState == TS_WORKING && !heldTokenHash.isEmpty()){
+			const imtauth::IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerCompPtr->GetToken(instancePtr->GetTokenId());
+			isHeld = tokenPtr.IsValid() && tokenPtr->GetTokenHash() == heldTokenHash;
+		}
+
+		if (!isHeld){
+			if (!RevokeInstanceToken(*instancePtr)){
+				errorMessage = QStringLiteral("The former token of the server could not be revoked");
+
+				return response;
+			}
+
+			token = IssueInstanceToken(*instancePtr, errorMessage);
+			if (token.isEmpty()){
+				return response;
+			}
+		}
+	}
+
+	if (!StoreInstance(instanceId, *instancePtr, isNew)){
+		// The issued token is not given away: the server is not stored with it
+		if (!token.isEmpty()){
+			RevokeInstanceToken(*instancePtr);
+		}
+
+		errorMessage = QStringLiteral("The server could not be stored");
+
+		return response;
+	}
+
+	response.status = imtauth::ToString(instancePtr->GetStatus());
+	response.clientProductId = clientProductId;
+	response.verificationCode = imtauth::GetVerificationCode(secretHash);
+	response.serverTokensEnabled = areTokensEnabled;
+	if (!token.isEmpty()){
+		response.token = token;
+	}
+
+	if (areTokensEnabled && instancePtr->GetStatus() == imtauth::IServerInstance::S_AUTHORIZED){
+		response.scopes.Emplace().FromList(instancePtr->GetScopes());
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CServerInstanceScopesPayload CServerTokenControllerComp::OnAuthorizeServerInstance(
+			const sdl::V1_0::imtauth::CAuthorizeServerInstanceGqlRequest& authorizeServerInstanceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CServerInstanceScopesPayload response;
+	response.success = false;
+
+	if (!CheckSuperuserSession(gqlRequest, errorMessage) || !CheckInstanceCollection(errorMessage)){
+		return response;
+	}
+
+	const auto arguments = authorizeServerInstanceRequest.GetRequestedArguments();
+	const QByteArray instanceId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
+	QByteArrayList scopes = arguments.input.has_value() && arguments.input->scopes ? arguments.input->scopes->ToList() : QByteArrayList();
+	if (!NormalizeScopes(scopes, errorMessage)){
+		return response;
+	}
+
+	QMutexLocker locker(&m_instanceMutex);
+
+	InstancePtr instancePtr = GetInstance(instanceId);
+	if (!instancePtr.IsValid()){
+		errorMessage = QStringLiteral("The server '%1' is not registered").arg(QString::fromUtf8(instanceId));
+
+		return response;
+	}
+
+	if (instancePtr->GetStatus() == imtauth::IServerInstance::S_AUTHORIZED){
+		errorMessage = QStringLiteral("The server is authorized already");
+
+		return response;
+	}
+
+	const QString productName = instancePtr->GetProductName().isEmpty() ? QString::fromUtf8(instancePtr->GetProductId()) : instancePtr->GetProductName();
+	const QString catalogName = *m_clientProductPerInstanceAttrPtr ? QStringLiteral("%1 (%2)").arg(productName, instancePtr->GetInstanceName()) : productName;
+	if (!m_clientProductCatalogCompPtr->AddClientProduct(instancePtr->GetClientProductId(), catalogName, errorMessage)){
+		return response;
+	}
+
+	// The token is issued at the next request of the server: only it knows the secret
+	instancePtr->SetScopes(scopes);
+	instancePtr->SetStatus(imtauth::IServerInstance::S_AUTHORIZED);
+	if (!StoreInstance(instanceId, *instancePtr, false)){
+		errorMessage = QStringLiteral("The authorization of the server could not be stored");
+
+		return response;
+	}
+
+	response.success = true;
+	response.scopes.Emplace().FromList(scopes);
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CServerInstanceScopesPayload CServerTokenControllerComp::OnUpdateServerInstanceScopes(
+			const sdl::V1_0::imtauth::CUpdateServerInstanceScopesGqlRequest& updateServerInstanceScopesRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CServerInstanceScopesPayload response;
+	response.success = false;
+
+	if (!CheckSuperuserSession(gqlRequest, errorMessage) || !CheckInstanceCollection(errorMessage)){
+		return response;
+	}
+
+	const auto arguments = updateServerInstanceScopesRequest.GetRequestedArguments();
+	const QByteArray instanceId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
+	QByteArrayList scopes = arguments.input.has_value() && arguments.input->scopes ? arguments.input->scopes->ToList() : QByteArrayList();
+	if (!NormalizeScopes(scopes, errorMessage)){
+		return response;
+	}
+
+	QMutexLocker locker(&m_instanceMutex);
+
+	InstancePtr instancePtr = GetInstance(instanceId);
+	if (!instancePtr.IsValid()){
+		errorMessage = QStringLiteral("The server '%1' is not registered").arg(QString::fromUtf8(instanceId));
+
+		return response;
+	}
+
+	if (instancePtr->GetStatus() != imtauth::IServerInstance::S_AUTHORIZED){
+		errorMessage = QStringLiteral("The server is not authorized");
+
+		return response;
+	}
+
+	// The token first: the next request with it holds the new permissions
+	const TokenState tokenState = GetTokenState(*instancePtr);
+	if (tokenState == TS_UNKNOWN){
+		errorMessage = QStringLiteral("The token of the server could not be read");
+
+		return response;
+	}
+
+	if (tokenState == TS_WORKING && !m_tokenManagerCompPtr->SetTokenScopes(instancePtr->GetTokenId(), scopes)){
+		errorMessage = QStringLiteral("Unable to change the permissions of the token of the server");
+
+		return response;
+	}
+
+	instancePtr->SetScopes(scopes);
+	if (!StoreInstance(instanceId, *instancePtr, false)){
+		errorMessage = QStringLiteral("The permissions of the server could not be stored");
+
+		return response;
+	}
+
+	response.success = true;
+	response.scopes.Emplace().FromList(scopes);
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CServerInstanceChangePayload CServerTokenControllerComp::OnRejectServerInstance(
+			const sdl::V1_0::imtauth::CRejectServerInstanceGqlRequest& rejectServerInstanceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CServerInstanceChangePayload response;
+	response.success = false;
+
+	if (!CheckSuperuserSession(gqlRequest, errorMessage) || !CheckInstanceCollection(errorMessage)){
+		return response;
+	}
+
+	const auto arguments = rejectServerInstanceRequest.GetRequestedArguments();
+	const QByteArray instanceId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
+
+	QMutexLocker locker(&m_instanceMutex);
+
+	InstancePtr instancePtr = GetInstance(instanceId);
+	if (!instancePtr.IsValid()){
+		errorMessage = QStringLiteral("The server '%1' is not registered").arg(QString::fromUtf8(instanceId));
+
+		return response;
+	}
+
+	// A rejected server stops at once
+	if (!RevokeInstanceToken(*instancePtr)){
+		errorMessage = QStringLiteral("The token of the server could not be revoked");
+
+		return response;
+	}
+
+	instancePtr->SetStatus(imtauth::IServerInstance::S_REJECTED);
+	response.success = StoreInstance(instanceId, *instancePtr, false);
+	if (!*response.success){
+		errorMessage = QStringLiteral("The rejection of the server could not be stored");
+	}
+
+	return response;
+}
+
+
+sdl::V1_0::imtauth::CServerInstanceChangePayload CServerTokenControllerComp::OnRemoveServerInstance(
+			const sdl::V1_0::imtauth::CRemoveServerInstanceGqlRequest& removeServerInstanceRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	sdl::V1_0::imtauth::CServerInstanceChangePayload response;
+	response.success = false;
+
+	if (!CheckSuperuserSession(gqlRequest, errorMessage) || !CheckInstanceCollection(errorMessage)){
+		return response;
+	}
+
+	const auto arguments = removeServerInstanceRequest.GetRequestedArguments();
+	const QByteArray instanceId = arguments.input.has_value() && arguments.input->id ? QByteArray(*arguments.input->id) : QByteArray();
+
+	QMutexLocker locker(&m_instanceMutex);
+
+	InstancePtr instancePtr = GetInstance(instanceId);
+	if (!instancePtr.IsValid()){
+		errorMessage = QStringLiteral("The server '%1' is not registered").arg(QString::fromUtf8(instanceId));
+
+		return response;
+	}
+
+	if (!RevokeInstanceToken(*instancePtr)){
+		errorMessage = QStringLiteral("The token of the server could not be revoked");
+
+		return response;
+	}
+
+	response.success = m_instanceCollectionCompPtr->RemoveElements({instanceId});
+	if (!*response.success){
+		errorMessage = QStringLiteral("The server could not be removed");
+	}
+
+	return response;
+}
+
+
 // private methods
 
 bool CServerTokenControllerComp::CheckSuperuserSession(const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
 	if (!IsSuperuserSessionRequest(gqlRequest)){
-		errorMessage = QStringLiteral("Server tokens are managed by a superuser session");
+		errorMessage = QStringLiteral("The servers of products are managed by a superuser session");
+
+		return false;
+	}
+
+	return true;
+}
+
+
+bool CServerTokenControllerComp::CheckInstanceCollection(QString& errorMessage) const
+{
+	if (!m_instanceCollectionCompPtr.IsValid() || !m_instanceFactoryCompPtr.IsValid()){
+		errorMessage = QStringLiteral("%1 does not take servers of products").arg(QString::fromUtf8(GetOwnProductId()));
 
 		return false;
 	}
@@ -366,48 +638,172 @@ QByteArray CServerTokenControllerComp::GetOwnProductId() const
 }
 
 
-bool CServerTokenControllerComp::CheckAnotherProduct(const QByteArray& clientProductId, QString& errorMessage) const
+CServerTokenControllerComp::InstancePtr CServerTokenControllerComp::GetInstance(const QByteArray& instanceId, bool* isReadPtr) const
 {
-	if (clientProductId.isEmpty() || clientProductId == GetOwnProductId()){
-		errorMessage = QStringLiteral("A server token is issued to the server of another product");
-
-		return false;
+	if (isReadPtr != nullptr){
+		*isReadPtr = true;
 	}
 
-	return true;
-}
-
-
-bool CServerTokenControllerComp::CheckClientProduct(const QByteArray& clientProductId, QString& errorMessage) const
-{
-	if (!CheckAnotherProduct(clientProductId, errorMessage)){
-		return false;
+	if (!imtbase::isValidUuid(instanceId)){
+		return InstancePtr();
 	}
 
+	// Selected by the ID, so a failed read is told from an absent server
 	bool isRead = true;
-	if (!m_clientProductCatalogCompPtr->IsClientProduct(clientProductId, &isRead)){
-		errorMessage = isRead
-					? QStringLiteral("The product '%1' is not a client of this server").arg(QString::fromUtf8(clientProductId))
-					: QStringLiteral("The client products of this server could not be read");
+	const QByteArrayList ids = imtauth::CollectionSelection::SelectIds(
+				*m_instanceCollectionCompPtr,
+				imtauth::CollectionSelection::ColumnEquals("Id", instanceId),
+				QByteArrayList(),
+				&isRead);
+	if (!isRead){
+		if (isReadPtr != nullptr){
+			*isReadPtr = false;
+		}
 
-		return false;
+		return InstancePtr();
 	}
 
-	return true;
+	if (!ids.contains(instanceId)){
+		return InstancePtr();
+	}
+
+	imtbase::IObjectCollection::DataPtr dataPtr;
+	const imtauth::IServerInstance* storedPtr = m_instanceCollectionCompPtr->GetObjectData(instanceId, dataPtr)
+				? dynamic_cast<const imtauth::IServerInstance*>(dataPtr.GetPtr())
+				: nullptr;
+	InstancePtr instancePtr;
+	if (storedPtr != nullptr){
+		instancePtr = m_instanceFactoryCompPtr.CreateInstance();
+	}
+	if (!instancePtr.IsValid() || !instancePtr->CopyFrom(*storedPtr)){
+		if (isReadPtr != nullptr){
+			*isReadPtr = false;
+		}
+
+		return InstancePtr();
+	}
+
+	return instancePtr;
 }
 
 
-imtauth::IPersonalAccessTokenSharedPtr CServerTokenControllerComp::GetServerToken(const QByteArray& tokenId, QString& errorMessage) const
+bool CServerTokenControllerComp::StoreInstance(const QByteArray& instanceId, const imtauth::IServerInstance& instance, bool isNew) const
 {
-	// Personal tokens of users are not touched here
-	const imtauth::IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerCompPtr->GetToken(tokenId);
-	if (!tokenPtr.IsValid() || tokenPtr->GetClientProductId().isEmpty()){
-		errorMessage = QStringLiteral("The server token does not exist");
-
-		return imtauth::IPersonalAccessTokenSharedPtr();
+	if (isNew){
+		return m_instanceCollectionCompPtr->InsertNewObject(*m_instanceTypeIdAttrPtr, QString(), QString(), &instance, instanceId) == instanceId;
 	}
 
-	return tokenPtr;
+	return m_instanceCollectionCompPtr->SetObjectData(instanceId, instance);
+}
+
+
+int CServerTokenControllerComp::PurgePendingInstances() const
+{
+	bool isRead = true;
+	const QByteArrayList pendingIds = imtauth::CollectionSelection::SelectIds(
+				*m_instanceCollectionCompPtr,
+				imtauth::CollectionSelection::ColumnEquals("Status", imtauth::ToString(imtauth::IServerInstance::S_PENDING).toUtf8()),
+				{"Status"},
+				&isRead);
+	if (!isRead){
+		return -1;
+	}
+
+	const QDateTime oldest = QDateTime::currentDateTimeUtc().addSecs(-qint64(*m_pendingLifetimeAttrPtr));
+
+	int pendingCount = 0;
+	QByteArrayList staleIds;
+	for (const QByteArray& instanceId : pendingIds){
+		const InstancePtr instancePtr = GetInstance(instanceId, &isRead);
+		if (!isRead){
+			return -1;
+		}
+
+		// A collection that does not know the filter returns every server
+		if (!instancePtr.IsValid() || instancePtr->GetStatus() != imtauth::IServerInstance::S_PENDING){
+			continue;
+		}
+
+		// A pending server never had a token: nothing to revoke
+		if (instancePtr->GetTokenId().isEmpty() && instancePtr->GetLastSeenAt().isValid() && instancePtr->GetLastSeenAt() < oldest){
+			staleIds.append(instanceId);
+		}
+		else{
+			++pendingCount;
+		}
+	}
+
+	if (!staleIds.isEmpty() && !m_instanceCollectionCompPtr->RemoveElements(staleIds)){
+		return -1;
+	}
+
+	return pendingCount;
+}
+
+
+CServerTokenControllerComp::TokenState CServerTokenControllerComp::GetTokenState(const imtauth::IServerInstance& instance) const
+{
+	const QByteArray tokenId = instance.GetTokenId();
+	if (tokenId.isEmpty()){
+		return TS_NONE;
+	}
+
+	const imtauth::IPersonalAccessTokenSharedPtr tokenPtr = m_tokenManagerCompPtr->GetToken(tokenId);
+	if (tokenPtr.IsValid()){
+		return tokenPtr->IsRevoked() ? TS_REVOKED : TS_WORKING;
+	}
+
+	// Not found, or not read: the list of the tokens of its product tells
+	bool isRead = false;
+	const QByteArrayList tokenIds = m_tokenManagerCompPtr->GetServerTokenIds(instance.GetClientProductId(), &isRead);
+	if (!isRead || tokenIds.contains(tokenId)){
+		return TS_UNKNOWN;
+	}
+
+	return TS_NONE;
+}
+
+
+bool CServerTokenControllerComp::RevokeInstanceToken(const imtauth::IServerInstance& instance) const
+{
+	switch (GetTokenState(instance)){
+	case TS_WORKING:
+		return m_tokenManagerCompPtr->RevokeToken(instance.GetTokenId());
+	case TS_UNKNOWN:
+		return false;
+	default:
+		return true;
+	}
+}
+
+
+QByteArray CServerTokenControllerComp::IssueInstanceToken(imtauth::IServerInstance& instance, QString& errorMessage) const
+{
+	QByteArrayList scopes = instance.GetScopes();
+	if (!NormalizeScopes(scopes, errorMessage)){
+		return QByteArray();
+	}
+
+	const QString instanceName = instance.GetInstanceName().isEmpty() ? instance.GetHostName() : instance.GetInstanceName();
+
+	// No expiration: it would stop a working server
+	const imtauth::IPersonalAccessTokenManager::TokenCreationResult result = m_tokenManagerCompPtr->CreateToken(
+				QByteArray(),
+				GetOwnProductId(),
+				instanceName.isEmpty() ? QString::fromUtf8(instance.GetProductId()) : instanceName,
+				QStringLiteral("Issued to the authorized server of %1").arg(QString::fromUtf8(instance.GetClientProductId())),
+				scopes,
+				QDateTime(),
+				instance.GetClientProductId());
+	if (!result.success){
+		errorMessage = QStringLiteral("Unable to create the token of the server");
+
+		return QByteArray();
+	}
+
+	instance.SetTokenId(result.tokenId);
+
+	return result.rawToken;
 }
 
 
@@ -426,7 +822,8 @@ bool CServerTokenControllerComp::NormalizeScopes(QByteArrayList& scopes, QString
 	for (const QByteArray& permissionId : requested){
 		bool isKnown = false;
 		for (const QByteArray& catalogId : catalog){
-			if (imtauth::HasPermission(QByteArrayList{catalogId}, permissionId)){
+			if (catalogId == imtauth::s_resetUserPasswordPermission
+						? permissionId == catalogId : imtauth::HasPermission(QByteArrayList{catalogId}, permissionId)){
 				held.append(catalogId);
 				isKnown = true;
 			}
@@ -440,6 +837,9 @@ bool CServerTokenControllerComp::NormalizeScopes(QByteArrayList& scopes, QString
 	}
 
 	held += imtlic::CollectImpliedPermissions(tree, held);
+	if (!requested.contains(imtauth::s_resetUserPasswordPermission)){
+		held.removeAll(imtauth::s_resetUserPasswordPermission);
+	}
 
 	const QSet<QByteArray> heldSet(held.cbegin(), held.cend());
 	scopes.clear();
@@ -459,15 +859,34 @@ void CServerTokenControllerComp::BuildTokenTree(imtlic::CProductInfo& tree) cons
 	tree.SetProductId(GetOwnProductId());
 
 	// A product takes only an identifiable feature at its root
-	auto addFeature = [&tree](const QByteArray& featureId, const imtlic::IFeatureInfo& sourceInfo){
+	auto addFeature = [this, &tree](const QByteArray& featureId, const imtlic::IFeatureInfo& sourceInfo){
 		imtlic::CIdentifiableFeatureInfo featureInfo;
 		if (featureInfo.imtlic::CFeatureInfo::CopyFrom(sourceInfo)){
 			featureInfo.SetObjectUuid(featureId);
+			// The configured provider supplements matching roots only. These scopes bound a
+			// server token; they do not grant the caller a product or organization role.
+			if (m_organizationPermissionsCompPtr.IsValid()){
+				const auto scopeRootPtr = m_organizationPermissionsCompPtr->GetFeatureInfo(featureInfo.GetFeatureId());
+				if (scopeRootPtr.IsValid()){
+					imtlic::MergeSubFeatures(*scopeRootPtr, featureInfo);
+				}
+			}
 			tree.AddFeature(featureId, featureInfo);
 		}
 	};
 
 	VisitTreeFeatures(addFeature);
+	if (*m_offerResetUserPasswordAttrPtr){
+		const QByteArray featureId = imtauth::s_resetUserPasswordPermission.mid(1);
+		imtlic::CIdentifiableFeatureInfo permission;
+		const QByteArray objectId = QByteArrayLiteral("d4bfefbe-22f7-4050-88d3-24731eb243b6");
+		permission.SetObjectUuid(objectId);
+		permission.SetFeatureId(featureId);
+		permission.SetFeatureName(QStringLiteral("Reset user passwords"));
+		permission.SetFeatureDescription(QStringLiteral("Allow this server to forward a superuser's password reset for any account, including accounts shared across products."));
+		permission.SetIsPermission(true);
+		tree.AddFeature(objectId, permission);
+	}
 }
 
 
@@ -490,6 +909,7 @@ bool CServerTokenControllerComp::VisitTreeFeatures(const std::function<void(cons
 
 	return true;
 }
+
 
 
 } // namespace imtauthgql

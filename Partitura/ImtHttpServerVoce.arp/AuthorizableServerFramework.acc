@@ -29,6 +29,12 @@
         <Element Id="AuthenticationManager" PackageId="ImtAuthVoce" ComponentId="AuthenticationManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="BindingManager" Type="Reference" ExportId="BindingManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DelegatedAccess" Type="Reference" ExportId="DelegatedAccess">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ServerTokenReceiver" Type="Reference" ExportId="ServerTokenReceiver">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -53,6 +59,9 @@
                     <AttributeInfo Id="TenantManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PumaClientEngine/RemoteTenantController"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="SourceUserCollection" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PumaClientEngine/UserRemoteRepository"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -64,6 +73,30 @@
                     </AttributeInfo>
                     <AttributeInfo Id="UserSettingsCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="UserSettingsRepository"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="AuthServerLogDataProvider" PackageId="ImtServerAppPck" ComponentId="RemoteBinaryDataProvider">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Command-ID" Type="Id" ExportId="AuthServerLogId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RemoteDataId" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="GetServerLog"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="PumaServerConnectionInterface">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ServerPrefix" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="Puma"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Timeout" Type="Integer" ExportId="">
+                        <Data IsEnabled="true" Value="30"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
@@ -132,16 +165,43 @@
                     <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TicketViewAllPermissionId" Type="Id" ExportId="TicketViewAllPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketAssignPermissionId" Type="Id" ExportId="TicketAssignPermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TicketSchedulePermissionId" Type="Id" ExportId="TicketSchedulePermissionId">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>
         <Element Id="HttpServerFramework" PackageId="ImtHttpServerVoce" ComponentId="HttpServerFramework">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedHttpRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MaxRequestBodySize" Type="Integer" ExportId="MaxRequestBodySize">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RequestHandler" Type="Factory" ExportId="RequestHandler">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
@@ -157,6 +217,12 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -218,16 +284,22 @@
         <Element Id="PumaClientEngine" PackageId="ImtGraphQlVoce" ComponentId="PumaGQLClientEngine">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
-                    <AttributeInfo Id="AccessTokenParam" Type="Reference" ExportId="AccessTokenParam">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="AuthenticationManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="AuthenticationManager"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="EnrollmentPollInterval" Type="Integer" ExportId="PumaEnrollmentPollInterval">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="InstanceNameParam" Type="Reference" ExportId="InstanceNameParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="AuthServerLogId" Type="Id" ExportId="AuthServerLogId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
@@ -240,6 +312,9 @@
                         <Data IsEnabled="true" Value="WebSocketServerFramework"/>
                     </AttributeInfo>
                     <AttributeInfo Id="RuntimeStatus" Type="Reference" ExportId="RuntimeStatus">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SecretStore" Type="Reference" ExportId="SecretStore">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ServerConnectionInterface" Type="Reference" ExportId="PumaServerConnectionInterface">
@@ -261,6 +336,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ProductNotificationTypes" Type="Reference[]" ExportId="ProductNotificationTypes">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UseServerTokenWithoutCaller" Type="Boolean" ExportId="UseServerTokenWithoutCaller">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -344,6 +422,9 @@
         <Element Id="WebSocketServerFramework" PackageId="ImtHttpServerVoce" ComponentId="WebSocketServerFramework">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedWebSocketRemoteConnections">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="AccessModels" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
@@ -352,6 +433,18 @@
                                 <Value>PumaClientEngine/CachedGroupCollection</Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitEnabledParam" Type="Reference" ExportId="RequestRateLimitEnabledParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClients" Type="String[]" ExportId="RequestRateLimitExemptClients">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="RequestRateLimitExemptClientsParam" Type="Reference" ExportId="RequestRateLimitExemptClientsParam">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ServerTokenReceiver" Type="Reference" ExportId="ServerTokenReceiver">
                         <Data IsEnabled="false"/>
@@ -397,6 +490,12 @@
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxies" Type="String[]" ExportId="TrustedProxies">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TrustedProxiesParam" Type="Reference" ExportId="TrustedProxiesParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="WebServerConnectionInterface" Type="Reference" ExportId="ServerInterface">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -413,7 +512,11 @@
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="AttachmentStorage" ComponentId="DeskController/AttachmentStorage"/>
+        <Component ExportedId="TicketCollection" ComponentId="DeskController/TicketCollection"/>
+        <Component ExportedId="TicketActionCollection" ComponentId="DeskController/TicketActionCollection"/>
+        <Component ExportedId="TicketEntityReferenceStorage" ComponentId="DeskController/EntityReferenceStorage"/>
         <Component ExportedId="AuthenticationManager" ComponentId="AuthenticationManager"/>
+        <Component ExportedId="AuthServerLogDataProvider" ComponentId="AuthServerLogDataProvider"/>
         <Component ExportedId="AuthServerVersionInfo" ComponentId="PumaClientEngine/AuthServerVersionInfo"/>
         <Component ExportedId="CachedGroupCollection" ComponentId="PumaClientEngine/CachedGroupCollection"/>
         <Component ExportedId="CachedRoleCollection" ComponentId="PumaClientEngine/CachedRoleCollection"/>
@@ -435,5 +538,10 @@
         <Component ExportedId="WebSocketServerFramework" ComponentId="WebSocketServerFramework"/>
         <Component ExportedId="NotificationSender" ComponentId="PumaClientEngine/NotificationSender"/>
         <Component ExportedId="TicketNotificationProducer" ComponentId="DeskController/TicketNotificationProducer"/>
+        <Component ExportedId="RemoteContractController" ComponentId="PumaClientEngine/RemoteContractController"/>
+        <Component ExportedId="RemoteContractDocumentJournal" ComponentId="PumaClientEngine/RemoteContractDocumentJournal"/>
+        <Component ExportedId="ServerCredential" ComponentId="PumaClientEngine/ServerCredential"/>
+        <Component ExportedId="SpaceAccessProvider" ComponentId="PumaClientEngine/RemoteAuthorizationController"/>
+        <Component ExportedId="PumaSubscriptionManager" ComponentId="PumaClientEngine/SubscriptionManager"/>
     </ExportedComponents>
 </Acf>

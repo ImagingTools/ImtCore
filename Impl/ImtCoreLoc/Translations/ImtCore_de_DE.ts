@@ -2,6 +2,29 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de_DE">
 <context>
+    <name>AccountLockBanner</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+52"/>
+        <source>Account locked</source>
+        <translation>Konto gesperrt</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Too many invalid sign-in attempts. Sign-in stays blocked until the account is unlocked.</source>
+        <translation>Zu viele ungültige Anmeldeversuche. Die Anmeldung bleibt gesperrt, bis das Konto entsperrt wird.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Too many invalid sign-in attempts. Sign-in is blocked for about %1 min.</source>
+        <translation>Zu viele ungültige Anmeldeversuche. Die Anmeldung ist für etwa %1 Min. gesperrt.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
+</context>
+<context>
     <name>AddressEditor</name>
     <message>
         <location filename="../../../Qml/imtgeogui/AddressEditor.qml" line="+15"/>
@@ -132,7 +155,7 @@
 <context>
     <name>ApplicationInfoProvider</name>
     <message>
-        <location filename="../../../Qml/imtgui/Application/ApplicationInfoProvider.qml" line="+101"/>
+        <location filename="../../../Qml/imtgui/Application/ApplicationInfoProvider.qml" line="+109"/>
         <source>Unable to reach server</source>
         <translation>Server nicht erreichbar</translation>
     </message>
@@ -140,7 +163,7 @@
 <context>
     <name>ApplicationMain</name>
     <message>
-        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+102"/>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+79"/>
         <source>Connecting to the authorization server...</source>
         <translation>Verbindung zum Autorisierungsserver wird hergestellt...</translation>
     </message>
@@ -155,22 +178,29 @@
         <translation>Anmeldung, Benutzer und Berechtigungen werden vom Autorisierungsserver bereitgestellt, daher ist die Anwendung angehalten, bis er wieder verfügbar ist. Die geöffneten Seiten bleiben unverändert; die Verbindung wird automatisch wiederhergestellt.</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+19"/>
         <source>Connecting to </source>
         <translation>Verbindung zu </translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+0"/>
+        <source>Connecting to the server...</source>
+        <translation>Verbindung zum Server wird hergestellt...</translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <location line="+20"/>
         <source>The connection to the server is lost</source>
         <translation>Die Verbindung zum Server wurde unterbrochen</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-19"/>
+        <location line="+20"/>
         <source>The application is paused until the connection is back. The open pages stay as they are.</source>
         <translation>Die Anwendung ist angehalten, bis die Verbindung wiederhergestellt ist. Die geöffneten Seiten bleiben unverändert.</translation>
     </message>
     <message>
-        <location line="+294"/>
+        <location line="+302"/>
         <source>Network</source>
         <translation>Netzwerk</translation>
     </message>
@@ -183,6 +213,10 @@
         <location line="+1"/>
         <source>About</source>
         <translation>Über</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Server</translation>
     </message>
 </context>
 <context>
@@ -256,31 +290,5987 @@
 <context>
     <name>Attribute</name>
     <message>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="+1109"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+239"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+39"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+1524"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+859"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+90"/>
         <source>Admin</source>
         <translation>Verwaltung</translation>
     </message>
     <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
         <source>Search</source>
         <translation>Suche</translation>
     </message>
     <message>
+        <location line="-20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-28"/>
         <source>Support</source>
         <translation>Support</translation>
     </message>
     <message>
+        <location line="-1048"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-214"/>
+        <source>. ImagingTools</source>
+        <translation>. ImagingTools</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1494"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-832"/>
+        <source>Client (CommandLine)</source>
+        <translation>Client (Befehlszeile)</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location line="+792"/>
+        <location line="+16"/>
+        <location line="+80"/>
+        <location line="+94"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+772"/>
+        <location line="+4"/>
+        <location line="+14"/>
+        <location line="+14"/>
+        <location line="+82"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+560"/>
+        <location line="+4"/>
+        <location line="+14"/>
+        <location line="+16"/>
+        <location line="+80"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location line="+1224"/>
+        <location line="+4"/>
+        <location line="+14"/>
+        <location line="+14"/>
+        <location line="+82"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location line="+1384"/>
+        <location line="+16"/>
+        <location line="+80"/>
+        <location line="+94"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+590"/>
+        <location line="+14"/>
+        <location line="+82"/>
+        <location line="+94"/>
+        <location line="+4"/>
+        <source>ImagingTools</source>
+        <translation>ImagingTools</translation>
+    </message>
+    <message>
+        <location line="-988"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-890"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1344"/>
+        <source>Design token generator</source>
+        <translation>Design-Token-Generator</translation>
+    </message>
+    <message>
+        <location line="+570"/>
+        <location line="+242"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+830"/>
+        <location line="+156"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-70"/>
+        <location line="+290"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+1088"/>
+        <location line="+182"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-1504"/>
+        <location line="+1340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-170"/>
+        <location line="+308"/>
+        <source>Light</source>
+        <translation>Hell</translation>
+    </message>
+    <message>
+        <location line="-240"/>
+        <location line="+242"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-154"/>
+        <location line="+156"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-288"/>
+        <location line="+290"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-180"/>
+        <location line="+182"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-1338"/>
+        <location line="+1340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-306"/>
+        <location line="+308"/>
+        <source>Dark</source>
+        <translation>Dunkel</translation>
+    </message>
+    <message>
+        <location line="-310"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-256"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-1414"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Puma Connection Interface</source>
+        <translation>Puma-Verbindungsschnittstelle</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+6"/>
+        <location line="+336"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-152"/>
+        <location line="+2"/>
+        <location line="+152"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-266"/>
+        <location line="+2"/>
+        <location line="+266"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+10"/>
+        <location line="+276"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+10"/>
+        <location line="+1426"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-278"/>
+        <location line="+4"/>
+        <location line="+276"/>
+        <location line="+10"/>
+        <source>Server Connection Interface</source>
+        <translation>Serververbindungsschnittstelle</translation>
+    </message>
+    <message>
+        <location line="-344"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-290"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-1440"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <source>gRPC Connection Interface</source>
+        <translation>gRPC-Verbindungsschnittstelle</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+14"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+18"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+18"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+16"/>
+        <location line="+6"/>
+        <source>Server Address</source>
+        <translation>Serveradresse</translation>
+    </message>
+    <message>
+        <location line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
+        <source>SMTP</source>
+        <translation>SMTP</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+4"/>
+        <source>Port</source>
+        <translation>Port</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <location line="+1054"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-278"/>
+        <location line="+264"/>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-400"/>
+        <location line="+382"/>
+        <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-296"/>
+        <location line="+284"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location line="+10"/>
+        <location line="+1330"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-408"/>
+        <location line="+398"/>
+        <location line="+12"/>
+        <source>Username</source>
+        <translation>Benutzername</translation>
+    </message>
+    <message>
+        <location line="-1040"/>
+        <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-112"/>
+        <location line="+132"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-1306"/>
+        <location line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+18"/>
+        <location line="+32"/>
+        <source>Verify Mode</source>
+        <translation>Prüfmodus</translation>
+    </message>
+    <message>
+        <location line="-48"/>
+        <location line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-50"/>
+        <location line="+52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-130"/>
+        <location line="+122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-32"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-30"/>
+        <location line="+32"/>
+        <source>SSL Protocol</source>
+        <translation>SSL-Protokoll</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-28"/>
+        <source>Local Cert</source>
+        <translation>Lokales Zertifikat</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>SSL Configuration</source>
+        <translation>SSL-Konfiguration</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-124"/>
+        <location line="+130"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <location line="+40"/>
+        <source>Activate it if you want your server to work using SSL</source>
+        <translation>Aktivieren Sie diese Option, wenn Ihr Server SSL verwenden soll</translation>
+    </message>
+    <message>
+        <location line="-30"/>
+        <location line="+42"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-20"/>
+        <location line="+32"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-24"/>
+        <location line="+36"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-142"/>
+        <location line="+34"/>
+        <location line="+110"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-40"/>
+        <location line="+28"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-38"/>
+        <location line="+26"/>
+        <location line="+34"/>
+        <source>Enable SSL</source>
+        <translation>SSL aktivieren</translation>
+    </message>
+    <message>
+        <location line="-68"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-64"/>
+        <source>Ca Cert</source>
+        <translation>CA-Zertifikat</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <location line="+70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+24"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+14"/>
+        <location line="+76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-88"/>
+        <location line="+110"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+16"/>
+        <location line="+66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+28"/>
+        <location line="+52"/>
+        <source>Key Type</source>
+        <translation>Schlüsseltyp</translation>
+    </message>
+    <message>
+        <location line="-72"/>
+        <location line="+30"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-64"/>
+        <location line="+22"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-66"/>
+        <location line="+24"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-154"/>
+        <location line="+34"/>
+        <location line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+16"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-56"/>
+        <location line="+12"/>
+        <location line="+34"/>
+        <source>Private Key</source>
+        <translation>Privater Schlüssel</translation>
+    </message>
+    <message>
+        <location line="-56"/>
+        <location line="+72"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-50"/>
+        <location line="+66"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-54"/>
+        <location line="+70"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-106"/>
+        <location line="+22"/>
+        <location line="+86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-54"/>
+        <location line="+60"/>
+        <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-52"/>
+        <location line="+58"/>
+        <location line="+20"/>
+        <source>Algorithm</source>
+        <translation>Algorithmus</translation>
+    </message>
+    <message>
+        <location line="-86"/>
+        <location line="+4"/>
+        <location line="+42"/>
+        <location line="+30"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-84"/>
+        <location line="+4"/>
+        <location line="+40"/>
+        <location line="+30"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-76"/>
+        <location line="+6"/>
+        <location line="+30"/>
+        <location line="+30"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-130"/>
+        <location line="+24"/>
+        <location line="+22"/>
+        <location line="+76"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-78"/>
+        <location line="+4"/>
+        <location line="+32"/>
+        <location line="+24"/>
+        <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-80"/>
+        <location line="+10"/>
+        <location line="+28"/>
+        <location line="+24"/>
+        <location line="+20"/>
+        <source>Encoding Format</source>
+        <translation>Kodierungsformat</translation>
+    </message>
+    <message>
+        <location line="-78"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-76"/>
+        <location line="+60"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-82"/>
+        <location line="+66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-86"/>
+        <location line="+92"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-88"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-78"/>
+        <location line="+74"/>
+        <source>Select the file with your private key</source>
+        <translation>Wählen Sie die Datei mit Ihrem privaten Schlüssel aus</translation>
+    </message>
+    <message>
+        <location line="-74"/>
+        <location line="+14"/>
+        <location line="+36"/>
+        <location line="+34"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-68"/>
+        <location line="+6"/>
+        <location line="+38"/>
+        <location line="+34"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-64"/>
+        <location line="+6"/>
+        <location line="+34"/>
+        <location line="+34"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-130"/>
+        <location line="+28"/>
+        <location line="+22"/>
+        <location line="+72"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-82"/>
+        <location line="+12"/>
+        <location line="+32"/>
+        <location line="+28"/>
+        <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-80"/>
+        <location line="+8"/>
+        <location line="+34"/>
+        <location line="+28"/>
+        <location line="+20"/>
+        <source>File Path</source>
+        <translation>Dateipfad</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+452"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-874"/>
+        <location line="+2"/>
+        <location line="+874"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1012"/>
+        <location line="+2"/>
+        <location line="+1012"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-80"/>
+        <location line="+2"/>
+        <location line="+554"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+12"/>
+        <location line="+2"/>
+        <location line="+712"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1010"/>
+        <location line="+2"/>
+        <location line="+1012"/>
+        <location line="+2"/>
+        <source>Attachment</source>
+        <translation>Anhang</translation>
+    </message>
+    <message>
+        <location line="-452"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-554"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-724"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>ChatMessage</source>
+        <translation>ChatMessage</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+94"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+96"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-180"/>
+        <location line="+18"/>
+        <location line="+164"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+86"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+98"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-182"/>
+        <location line="+18"/>
+        <location line="+166"/>
+        <location line="+2"/>
+        <source>Conversation</source>
+        <translation>Unterhaltung</translation>
+    </message>
+    <message>
+        <location line="-186"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-188"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-74"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-190"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-198"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-86"/>
+        <location line="+34"/>
+        <source>Local Certificate</source>
+        <translation>Lokales Zertifikat</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-20"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-20"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-32"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-32"/>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-32"/>
+        <location line="+34"/>
+        <source>CA Certificate</source>
+        <translation>CA-Zertifikat</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <source>Certificate Files</source>
+        <translation>Zertifikatsdateien</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>Verification Mode</source>
+        <translation>Prüfmodus</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Protocol</source>
+        <translation>Protokoll</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
+        <source>Key Password</source>
+        <translation>Schlüsselpasswort</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+24"/>
+        <source>Key Files</source>
+        <translation>Schlüsseldateien</translation>
+    </message>
+    <message>
+        <location line="-156"/>
+        <location line="+162"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-960"/>
+        <location line="+966"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location line="+172"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-84"/>
+        <location line="+90"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location line="+616"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <location line="+62"/>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-348"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-508"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-236"/>
+        <source>Icons/Ticket</source>
+        <translation>Icons/Ticket</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Tickets</source>
+        <translation>Tickets</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Icons/Conversation</source>
+        <translation>Icons/Conversation</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Conversations</source>
+        <translation>Unterhaltungen</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+18"/>
+        <source>{actor} assigned you to &quot;{subject}&quot;</source>
+        <translation>{actor} hat Sie „{subject}“ zugewiesen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Ticket assigned</source>
+        <translation>Ticket zugewiesen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
+        <location line="+8"/>
+        <source>Ticket</source>
+        <translation>Ticket</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <source>{count, plural, =1 {New message in &quot;{subject}&quot;} other {# new messages in &quot;{subject}&quot;}}</source>
+        <translation>{count, plural, =1 {Neue Nachricht in „{subject}“} other {# neue Nachrichten in „{subject}“}}</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+618"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-676"/>
+        <location line="+674"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-538"/>
+        <location line="+536"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-840"/>
+        <location line="+842"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+978"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-548"/>
+        <location line="+550"/>
+        <source>New message</source>
+        <translation>Neue Nachricht</translation>
+    </message>
+    <message>
+        <location line="-1098"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+300"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+636"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-424"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-682"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-934"/>
+        <source>STL</source>
+        <translation>STL</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OBJ</source>
+        <translation>OBJ</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Z</source>
+        <translation>Z</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+1560"/>
+        <location line="+2"/>
+        <location line="+2"/>
+        <source>rad</source>
+        <translation>rad</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Search radius</source>
+        <translation>Suchradius</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Mu</source>
+        <translation>Mu</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Minimum angle</source>
+        <translation>Minimaler Winkel</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Maximum angle</source>
+        <translation>Maximaler Winkel</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Maximum surface angle</source>
+        <translation>Maximaler Oberflächenwinkel</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Maximum nearest neighbors</source>
+        <translation>Maximale Anzahl nächster Nachbarn</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+492"/>
+        <location line="+68"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-774"/>
+        <location line="+68"/>
+        <location line="+12"/>
+        <location line="+696"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-942"/>
+        <location line="+68"/>
+        <location line="+14"/>
+        <location line="+862"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+548"/>
+        <location line="+68"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+806"/>
+        <location line="+68"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1596"/>
+        <location line="+648"/>
+        <location line="+68"/>
+        <location line="+14"/>
+        <source>Preference File</source>
+        <translation>Einstellungsdatei</translation>
+    </message>
+    <message>
+        <location line="-566"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-624"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-882"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-722"/>
+        <source>Design</source>
+        <translation>Design</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+168"/>
+        <location line="+338"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-764"/>
+        <location line="+8"/>
+        <location line="+758"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-928"/>
+        <location line="+6"/>
+        <location line="+594"/>
+        <location line="+330"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+198"/>
+        <location line="+362"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+172"/>
+        <location line="+644"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+654"/>
+        <location line="+12"/>
+        <location line="+502"/>
+        <source>Language</source>
+        <translation>Sprache</translation>
+    </message>
+    <message>
+        <location line="-514"/>
+        <location line="+512"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-756"/>
+        <location line="+746"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-922"/>
+        <location line="+918"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-576"/>
+        <location line="+578"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-834"/>
+        <location line="+836"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1176"/>
+        <location line="+678"/>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <location line="-520"/>
+        <location line="+2"/>
+        <location line="+558"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-708"/>
+        <location line="+2"/>
+        <location line="+708"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-880"/>
+        <location line="+2"/>
+        <location line="+874"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-572"/>
+        <location line="+2"/>
+        <location line="+608"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-830"/>
+        <location line="+2"/>
+        <location line="+866"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-676"/>
+        <location line="+2"/>
+        <location line="+712"/>
+        <location line="+2"/>
+        <source>Preferences</source>
+        <translation>Voreinstellungen</translation>
+    </message>
+    <message>
+        <location line="-660"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-102"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-100"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-840"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-974"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+792"/>
+        <location line="+14"/>
+        <source>fullPrepayment</source>
+        <translation>Vollständige Vorauszahlung</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <location line="+14"/>
+        <source>prepayment</source>
+        <translation>Vorauszahlung</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <location line="+14"/>
+        <source>advance</source>
+        <translation>Anzahlung</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <location line="+14"/>
+        <source>fullPayment</source>
+        <translation>Vollständige Zahlung</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <location line="+14"/>
+        <source>partialPayment</source>
+        <translation>Teilzahlung</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location line="+14"/>
+        <location line="+10"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location line="+10"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location line="+14"/>
+        <location line="+10"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location line="+14"/>
+        <location line="+134"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location line="+14"/>
+        <location line="+10"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <location line="+14"/>
+        <location line="+10"/>
+        <location line="+10"/>
+        <source>credit</source>
+        <translation>Kredit</translation>
+    </message>
+    <message>
+        <location line="-32"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-32"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-32"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-156"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-32"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-32"/>
+        <location line="+14"/>
+        <source>creditPayment</source>
+        <translation>Kreditzahlung</translation>
+    </message>
+    <message>
+        <location line="-246"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-246"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-150"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-150"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-150"/>
+        <location line="+62"/>
+        <source>commodity</source>
+        <translation>Ware</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>excise</source>
+        <translation>Verbrauchsteuerpflichtige Ware</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>job</source>
+        <translation>Arbeit</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>service</source>
+        <translation>Dienstleistung</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>gamblingBet</source>
+        <translation>Glücksspieleinsatz</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>gamblingPrize</source>
+        <translation>Glücksspielgewinn</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>lottery</source>
+        <translation>Lotterie</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>lotteryPrize</source>
+        <translation>Lotteriegewinn</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>intellectualActivity</source>
+        <translation>Geistiges Eigentum</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>payment</source>
+        <translation>Zahlung</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>agentCommission</source>
+        <translation>Vermittlungsprovision</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>pay</source>
+        <translation>Gebühr</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>another</source>
+        <translation>Sonstiges</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>proprietaryLaw</source>
+        <translation>Eigentumsrecht</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>nonOperatingIncome</source>
+        <translation>Nichtbetriebliche Erträge</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>otherContributions</source>
+        <translation>Sonstige Beiträge</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>merchantTax</source>
+        <translation>Handelsabgabe</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>resortFee</source>
+        <translation>Kurtaxe</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>deposit</source>
+        <translation>Pfand</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>consumption</source>
+        <translation>Verbrauch</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>soleProprietorCPIContributions</source>
+        <translation>Rentenversicherungsbeiträge (Einzelunternehmer)</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>cpiContributions</source>
+        <translation>Rentenversicherungsbeiträge</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>soleProprietorCMIContributions</source>
+        <translation>Krankenversicherungsbeiträge (Einzelunternehmer)</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>cmiContributions</source>
+        <translation>Krankenversicherungsbeiträge</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>csiContributions</source>
+        <translation>Sozialversicherungsbeiträge</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>casinoPayment</source>
+        <translation>Kasinozahlung</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>fundsIssuance</source>
+        <translation>Auszahlung von Geldmitteln</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>exciseWithoutMarking</source>
+        <translation>Verbrauchsteuerpflichtige Ware ohne Kennzeichnung</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>exciseWithMarking</source>
+        <translation>Verbrauchsteuerpflichtige Ware mit Kennzeichnung</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>commodityWithoutMarking</source>
+        <translation>Ware ohne Kennzeichnung</translation>
+    </message>
+    <message>
+        <location line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-60"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>commodityWithMarking</source>
+        <translation>Ware mit Kennzeichnung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-218"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-246"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-218"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-218"/>
+        <location line="+48"/>
+        <source>piece</source>
+        <translation>Stück</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>gram</source>
+        <translation>Gramm</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>kilogram</source>
+        <translation>Kilogramm</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>ton</source>
+        <translation>Tonne</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>centimeter</source>
+        <translation>Zentimeter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>decimeter</source>
+        <translation>Dezimeter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>meter</source>
+        <translation>Meter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>squareCentimeter</source>
+        <translation>Quadratzentimeter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>squareDecimeter</source>
+        <translation>Quadratdezimeter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>squareMeter</source>
+        <translation>Quadratmeter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>milliliter</source>
+        <translation>Milliliter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>liter</source>
+        <translation>Liter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>cubicMeter</source>
+        <translation>Kubikmeter</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>kilowattHour</source>
+        <translation>Kilowattstunde</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>gkal</source>
+        <translation>Gigakalorie</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>day</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>hour</source>
+        <translation>Stunde</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>minute</source>
+        <translation>Minute</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>second</source>
+        <translation>Sekunde</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>kilobyte</source>
+        <translation>Kilobyte</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>megabyte</source>
+        <translation>Megabyte</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>gigabyte</source>
+        <translation>Gigabyte</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>terabyte</source>
+        <translation>Terabyte</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location line="+48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <location line="+48"/>
+        <source>otherUnits</source>
+        <translation>Sonstige Einheiten</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+30"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+154"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+154"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+154"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+154"/>
+        <location line="+10"/>
+        <source>cash</source>
+        <translation>Bar</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <location line="+10"/>
+        <source>electronically</source>
+        <translation>Elektronisch</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <location line="+10"/>
+        <source>prepaid</source>
+        <translation>Vorausbezahlt</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <location line="+10"/>
+        <source>other</source>
+        <translation>Sonstiges</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+8"/>
+        <source>Sell</source>
+        <translation>Verkauf</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <location line="+8"/>
+        <source>Buy</source>
+        <translation>Einkauf</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <location line="+8"/>
+        <source>SellReturn</source>
+        <translation>Verkaufsrückgabe</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <location line="+8"/>
+        <source>BuyReturn</source>
+        <translation>Einkaufsrückgabe</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>Receipt</source>
+        <translation>Beleg</translation>
+    </message>
+    <message>
+        <location line="+42"/>
+        <location line="+108"/>
+        <location line="+592"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-1550"/>
+        <location line="+124"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1556"/>
+        <location line="+1102"/>
+        <location line="+108"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+68"/>
+        <location line="+108"/>
+        <location line="+596"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+42"/>
+        <location line="+108"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1556"/>
+        <location line="+1102"/>
+        <location line="+60"/>
+        <source>NO_USER_MANAGEMENT</source>
+        <translation>NO_USER_MANAGEMENT</translation>
+    </message>
+    <message>
+        <location line="-698"/>
+        <location line="+108"/>
+        <location line="+592"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-184"/>
+        <location line="+124"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1208"/>
+        <location line="+1102"/>
+        <location line="+108"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-702"/>
+        <location line="+108"/>
+        <location line="+596"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-190"/>
+        <location line="+108"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1160"/>
+        <location line="+1102"/>
+        <location line="+60"/>
+        <source>OPTIONAL_USER_MANAGEMENT</source>
+        <translation>OPTIONAL_USER_MANAGEMENT</translation>
+    </message>
+    <message>
+        <location line="-698"/>
+        <location line="+108"/>
+        <location line="+592"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-184"/>
+        <location line="+124"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1208"/>
+        <location line="+1102"/>
+        <location line="+108"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-702"/>
+        <location line="+108"/>
+        <location line="+596"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-190"/>
+        <location line="+108"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1160"/>
+        <location line="+1102"/>
+        <location line="+60"/>
+        <source>STRONG_USER_MANAGEMENT</source>
+        <translation>STRONG_USER_MANAGEMENT</translation>
+    </message>
+    <message>
+        <location line="-694"/>
+        <location line="+112"/>
+        <location line="+500"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-180"/>
+        <location line="+128"/>
+        <location line="+808"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-430"/>
+        <location line="+328"/>
+        <location line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-698"/>
+        <location line="+112"/>
+        <location line="+530"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-186"/>
+        <location line="+112"/>
+        <location line="+814"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-398"/>
+        <location line="+348"/>
+        <location line="+56"/>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="-610"/>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-934"/>
+        <location line="+122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-110"/>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-640"/>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-924"/>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-60"/>
+        <location line="+62"/>
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+    <message>
+        <location line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-120"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Token issued</source>
+        <translation>Token ausgestellt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Last used</source>
+        <translation>Zuletzt verwendet</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+564"/>
+        <location line="+176"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location line="+224"/>
+        <location line="+664"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1056"/>
+        <location line="+684"/>
+        <location line="+382"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+12"/>
+        <location line="+584"/>
+        <location line="+154"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+234"/>
+        <location line="+648"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1114"/>
+        <location line="+664"/>
+        <location line="+458"/>
+        <source>Import</source>
+        <translation>Importieren</translation>
+    </message>
+    <message>
+        <location line="-738"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-886"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-744"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-876"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>New product</source>
+        <translation>Neues Produkt</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+432"/>
+        <location line="+130"/>
+        <location line="+84"/>
+        <location line="+6"/>
+        <location line="+8"/>
+        <location line="+80"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location line="+76"/>
+        <location line="+148"/>
+        <location line="+534"/>
+        <location line="+136"/>
+        <location line="+56"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1064"/>
+        <location line="+288"/>
+        <location line="+264"/>
+        <location line="+134"/>
+        <location line="+58"/>
+        <location line="+6"/>
+        <location line="+310"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+428"/>
+        <location line="+6"/>
+        <location line="+28"/>
+        <location line="+136"/>
+        <location line="+68"/>
+        <location line="+80"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+146"/>
+        <location line="+86"/>
+        <location line="+508"/>
+        <location line="+132"/>
+        <location line="+78"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1128"/>
+        <location line="+512"/>
+        <location line="+28"/>
+        <location line="+134"/>
+        <location line="+76"/>
+        <location line="+6"/>
+        <location line="+366"/>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <location line="-742"/>
+        <location line="+562"/>
+        <location line="+178"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-958"/>
+        <location line="+232"/>
+        <location line="+650"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1066"/>
+        <location line="+690"/>
+        <location line="+372"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-744"/>
+        <location line="+590"/>
+        <location line="+156"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-960"/>
+        <location line="+228"/>
+        <location line="+640"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1120"/>
+        <location line="+662"/>
+        <location line="+460"/>
+        <source>Export</source>
+        <translation>Exportieren</translation>
+    </message>
+    <message>
+        <location line="-736"/>
+        <location line="+110"/>
+        <location line="+318"/>
+        <location line="+124"/>
+        <location line="+104"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-874"/>
+        <location line="+64"/>
+        <location line="+56"/>
+        <location line="+102"/>
+        <location line="+526"/>
+        <location line="+128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1058"/>
+        <location line="+284"/>
+        <location line="+266"/>
+        <location line="+126"/>
+        <location line="+384"/>
+        <location line="+110"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-752"/>
+        <location line="+112"/>
+        <location line="+352"/>
+        <location line="+126"/>
+        <location line="+76"/>
+        <location line="+78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-870"/>
+        <location line="+110"/>
+        <location line="+40"/>
+        <location line="+84"/>
+        <location line="+510"/>
+        <location line="+124"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1116"/>
+        <location line="+502"/>
+        <location line="+28"/>
+        <location line="+134"/>
+        <location line="+400"/>
+        <location line="+58"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location line="-734"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-874"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-102"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-734"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-860"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>External Identity</source>
+        <translation>Externe Identität</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+30"/>
+        <source>Public URL of the sign-in callback, registered at the providers as redirect URI</source>
+        <translation>Öffentliche URL des Anmelde-Callbacks, bei den Anbietern als Weiterleitungs-URI registriert</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Services ID</source>
+        <translation>Services-ID</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Client secret JWT signed with the Sign in with Apple key</source>
+        <translation>Client-Secret-JWT, signiert mit dem Schlüssel von „Mit Apple anmelden“</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Name shown on the sign-in button</source>
+        <translation>Name auf der Anmeldeschaltfläche</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Optional, the claims of the ID token are used without it</source>
+        <translation>Optional, ohne sie werden die Claims des ID-Tokens verwendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Expected &apos;iss&apos; claim of the ID token</source>
+        <translation>Erwarteter &apos;iss&apos;-Claim des ID-Tokens</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-50"/>
+        <source>Callback URL</source>
+        <translation>Callback-URL</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Google Client ID</source>
+        <translation>Google-Client-ID</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Google Client Secret</source>
+        <translation>Google-Client-Secret</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Apple Client ID</source>
+        <translation>Apple-Client-ID</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Apple Client Secret</source>
+        <translation>Apple-Client-Secret</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Facebook App ID</source>
+        <translation>Facebook-App-ID</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Facebook App Secret</source>
+        <translation>Facebook-App-Secret</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect Provider Name</source>
+        <translation>Name des OpenID-Connect-Anbieters</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect Authorization Endpoint</source>
+        <translation>OpenID-Connect-Autorisierungsendpunkt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect Token Endpoint</source>
+        <translation>OpenID-Connect-Token-Endpunkt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect User Info Endpoint</source>
+        <translation>OpenID-Connect-UserInfo-Endpunkt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect Issuer</source>
+        <translation>OpenID-Connect-Aussteller</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect Client ID</source>
+        <translation>OpenID-Connect-Client-ID</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>OpenID Connect Client Secret</source>
+        <translation>OpenID-Connect-Client-Secret</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+30"/>
+        <source>LDAP</source>
+        <translation>LDAP</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+18"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>Second Factor</source>
+        <translation>Zweiter Faktor</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <location line="+4"/>
+        <source>OAuthClient</source>
+        <translation>OAuthClient</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <location line="+4"/>
+        <source>OAuthGrant</source>
+        <translation>OAuthGrant</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <location line="+2"/>
+        <source>Personal Access Token</source>
+        <translation>Persönliches Zugriffstoken</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+34"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+34"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+34"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-134"/>
+        <location line="+2"/>
+        <source>Server Instance</source>
+        <translation>Serverinstanz</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+16"/>
+        <source>New Customer</source>
+        <translation>Neuer Kunde</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <source>Action</source>
+        <translation>Aktion</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
+        <source>Target</source>
+        <translation>Ziel</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Timestamp</source>
+        <translation>Zeitstempel</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>User Action</source>
+        <translation>Benutzeraktion</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+338"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+646"/>
+        <location line="+12"/>
+        <location line="+760"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-598"/>
+        <location line="+6"/>
+        <location line="+594"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+364"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+646"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-514"/>
+        <location line="+16"/>
+        <location line="+502"/>
+        <source>Design Schema</source>
+        <translation>Designschema</translation>
+    </message>
+    <message>
+        <location line="-342"/>
+        <location line="+312"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-792"/>
+        <location line="+794"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-624"/>
+        <location line="+628"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-374"/>
+        <location line="+344"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-658"/>
+        <location line="+628"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-534"/>
+        <location line="+536"/>
+        <source>User Settings</source>
+        <translation>Benutzereinstellungen</translation>
+    </message>
+    <message>
+        <location line="+110"/>
+        <location line="+98"/>
+        <location line="+82"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-1502"/>
+        <location line="+160"/>
+        <location line="+654"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1200"/>
+        <location line="+282"/>
+        <location line="+392"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+100"/>
+        <location line="+76"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-616"/>
+        <location line="+82"/>
+        <location line="+648"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1094"/>
+        <location line="+510"/>
+        <location line="+160"/>
+        <source>New</source>
+        <translation>Neu</translation>
+    </message>
+    <message>
+        <location line="-84"/>
+        <location line="+146"/>
+        <location line="+424"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-812"/>
+        <location line="+224"/>
+        <location line="+420"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-608"/>
+        <location line="+218"/>
+        <location line="+218"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-786"/>
+        <location line="+14"/>
+        <location line="+692"/>
+        <location line="+90"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-728"/>
+        <location line="+144"/>
+        <location line="+424"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-602"/>
+        <location line="+420"/>
+        <location line="+14"/>
+        <location line="+6"/>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <location line="-652"/>
+        <location line="+76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-652"/>
+        <location line="+834"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-226"/>
+        <location line="+414"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-138"/>
+        <location line="+56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-578"/>
+        <location line="+740"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <location line="+176"/>
+        <source>Undo</source>
+        <translation>Rückgängig</translation>
+    </message>
+    <message>
+        <location line="-88"/>
+        <location line="+86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-836"/>
+        <location line="+828"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-416"/>
+        <location line="+408"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-68"/>
+        <location line="+64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-742"/>
+        <location line="+734"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-174"/>
+        <location line="+178"/>
+        <source>Redo</source>
+        <translation>Wiederholen</translation>
+    </message>
+    <message>
+        <location line="-90"/>
+        <location line="+12"/>
+        <location line="+76"/>
+        <location line="+286"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-824"/>
+        <location line="+326"/>
+        <location line="+494"/>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-494"/>
+        <location line="+90"/>
+        <location line="+408"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1284"/>
+        <location line="+1224"/>
+        <location line="+12"/>
+        <location line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-730"/>
+        <location line="+338"/>
+        <location line="+404"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-478"/>
+        <location line="+296"/>
+        <location line="+166"/>
+        <location line="+8"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location line="-280"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-834"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-414"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-744"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-168"/>
+        <source>qrc:/qml/imtcolgui/CollectionWorkspacePageView.qml</source>
+        <translation>qrc:/qml/imtcolgui/CollectionWorkspacePageView.qml</translation>
+    </message>
+    <message>
+        <location line="-170"/>
+        <location line="+122"/>
+        <location line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+74"/>
+        <location line="+582"/>
+        <location line="+86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+224"/>
+        <location line="+14"/>
+        <location line="+86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-230"/>
+        <location line="+86"/>
+        <location line="+128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-18"/>
+        <location line="+670"/>
+        <location line="+122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <location line="+82"/>
+        <location line="+122"/>
+        <source>Settings</source>
+        <translation>Einstellungen</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-670"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-98"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-790"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-206"/>
+        <source>http://localhost:7778</source>
+        <translation>http://localhost:7778</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>AddressElements</source>
+        <translation>Adresselemente</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Message Info</source>
+        <translation>Nachrichteninfo</translation>
+    </message>
+    <message>
+        <location line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-520"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+120"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-520"/>
+        <source>Roles</source>
+        <translation>Rollen</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Users</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-14"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <location line="+62"/>
+        <source>ConnectedProduct</source>
+        <translation>ConnectedProduct</translation>
+    </message>
+    <message>
+        <location line="-52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-56"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-56"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-56"/>
+        <location line="+2"/>
+        <source>ContractEvent</source>
+        <translation>ContractEvent</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>ContractPartyPrivateInfo</source>
+        <translation>ContractPartyPrivateInfo</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>PartyRole</source>
+        <translation>PartyRole</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+376"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+394"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+318"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1350"/>
+        <location line="+1352"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+410"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+406"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location line="-374"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-392"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-316"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-408"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-404"/>
+        <location line="+2"/>
+        <source>ContractType</source>
+        <translation>ContractType</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+32"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+36"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+36"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-40"/>
+        <location line="+2"/>
+        <location line="+40"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+32"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+36"/>
+        <location line="+2"/>
+        <source>CrossTenantMessage</source>
+        <translation>CrossTenantMessage</translation>
+    </message>
+    <message>
+        <location line="-32"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-36"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-36"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-32"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+2"/>
+        <source>DocumentShare</source>
+        <translation>DocumentShare</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+28"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location line="+2"/>
+        <location line="+28"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location line="+2"/>
+        <location line="+28"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+28"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <location line="+32"/>
+        <location line="+2"/>
+        <source>OrderRequest</source>
+        <translation>OrderRequest</translation>
+    </message>
+    <message>
+        <location line="-28"/>
+        <location line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-28"/>
+        <location line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-28"/>
+        <location line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
+        <location line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-28"/>
+        <location line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-32"/>
+        <location line="+34"/>
+        <source>ProductPermissionSnapshot</source>
+        <translation>ProductPermissionSnapshot</translation>
+    </message>
+    <message>
+        <location line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-18"/>
+        <source>Role Name</source>
+        <translation>Rollenbezeichnung</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>New Role</source>
+        <translation>Neue Rolle</translation>
+    </message>
+    <message>
+        <location line="-122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-126"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-126"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-126"/>
+        <source>qrc:/qml/imtguigql/GqlCollectionDocManagerPageView.qml</source>
+        <translation>qrc:/qml/imtguigql/GqlCollectionDocManagerPageView.qml</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+18"/>
+        <source>Icons/Dashboard</source>
+        <translation>Icons/Dashboard</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
+        <source>qrc:/qml/imtauthgui/UserActionCollectionView.qml</source>
+        <translation>qrc:/qml/imtauthgui/UserActionCollectionView.qml</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+16"/>
+        <source>Icons/AdminPanel</source>
+        <translation>Icons/AdminPanel</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
+        <source>qrc:/qml/imtauthgui/AdministrationView.qml</source>
+        <translation>qrc:/qml/imtauthgui/AdministrationView.qml</translation>
+    </message>
+    <message>
+        <location line="-26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
+        <source>Icons/SupportDesk</source>
+        <translation>Icons/SupportDesk</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>qrc:/qml/imtdeskgui/TicketCollectionView.qml</source>
+        <translation>qrc:/qml/imtdeskgui/TicketCollectionView.qml</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+12"/>
+        <source>Icons/Notification</source>
+        <translation>Icons/Notification</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
+        <source>qrc:/qml/imtnotifygui/NotificationsPage.qml</source>
+        <translation>qrc:/qml/imtnotifygui/NotificationsPage.qml</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Notifications</source>
         <translation>Benachrichtigungen</translation>
     </message>
     <message>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+12"/>
+        <source>qrc:/qml/imtdocgui/SearchPageSingleDocumentView.qml</source>
+        <translation>qrc:/qml/imtdocgui/SearchPageSingleDocumentView.qml</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>qrc:/qml/imtgui/View/SearchPage.qml</source>
+        <translation>qrc:/qml/imtgui/View/SearchPage.qml</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Icons/Search</source>
+        <translation>Icons/Search</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-34"/>
+        <source>Icons/Organization</source>
+        <translation>Icons/Organization</translation>
+    </message>
+    <message>
+        <location line="-388"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+952"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+784"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-382"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-676"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+812"/>
+        <source>Assign tags</source>
+        <translation>Tags zuweisen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+42"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+40"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+38"/>
+        <location line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+40"/>
+        <location line="+38"/>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <location line="-74"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-58"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-54"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-78"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-78"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-74"/>
+        <location line="+38"/>
+        <source>Something is not working</source>
+        <translation>Etwas funktioniert nicht</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>Improvements or additions to documentation</source>
+        <translation>Verbesserungen oder Ergänzungen der Dokumentation</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>This already exists</source>
+        <translation>Das gibt es bereits</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>New feature or request</source>
+        <translation>Neue Funktion oder Anfrage</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>Good for newcomers</source>
+        <translation>Gut für Einsteiger</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>Extra attention is needed</source>
+        <translation>Besondere Aufmerksamkeit erforderlich</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>This does not seem right</source>
+        <translation>Das scheint nicht richtig zu sein</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>Further information is requested</source>
+        <translation>Weitere Informationen werden benötigt</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>This will not be worked on</source>
+        <translation>Daran wird nicht gearbeitet</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-74"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-70"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>bug</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>documentation</source>
+        <translation>Dokumentation</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>duplicate</source>
+        <translation>Duplikat</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>enhancement</source>
+        <translation>Verbesserung</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>good first issue</source>
+        <translation>Gut für den Einstieg</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>help wanted</source>
+        <translation>Hilfe gesucht</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>invalid</source>
+        <translation>ungültig</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>question</source>
+        <translation>Frage</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-34"/>
+        <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
+        <location line="+38"/>
+        <source>wontfix</source>
+        <translation>wird nicht behoben</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-20"/>
+        <location line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-56"/>
+        <location line="+78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-38"/>
+        <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-36"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-74"/>
+        <location line="+78"/>
+        <source>TagAssignment</source>
+        <translation>TagAssignment</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-100"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+12"/>
+        <source>Task</source>
+        <translation>Aufgabe</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+2"/>
+        <source>TicketAction</source>
+        <translation>TicketAction</translation>
+    </message>
+    <message>
+        <location line="+192"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-300"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-134"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+306"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+1282"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-150"/>
+        <source>Progress</source>
+        <translation>Fortschritt</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Installed product</source>
+        <translation>Installiertes Produkt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Due</source>
+        <translation>Fällig</translation>
+    </message>
+    <message>
+        <location line="+86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-756"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-762"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-716"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-768"/>
+        <source>qrc:/qml/imtauthgui/TenantCollectionView.qml</source>
+        <translation>qrc:/qml/imtauthgui/TenantCollectionView.qml</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
         <source>Organizations</source>
         <translation>Organisationen</translation>
     </message>
     <message>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+28"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+40"/>
+        <source>Your code to confirm the new e-mail of your account: %1
+
+The code is valid for a few minutes. If you did not change the e-mail of an account, ignore this letter.</source>
+        <translation>Ihr Code zur Bestätigung der neuen E-Mail-Adresse Ihres Kontos: %1
+
+Der Code ist einige Minuten gültig. Wenn Sie die E-Mail-Adresse eines Kontos nicht geändert haben, ignorieren Sie diese Nachricht.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Imaging Tools: Confirm your new e-mail</source>
+        <translation>Imaging Tools: Bestätigen Sie Ihre neue E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+130"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+132"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location line="+128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1464"/>
+        <location line="+1470"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+130"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <location line="+132"/>
+        <source>Session</source>
+        <translation>Sitzung</translation>
+    </message>
+    <message>
+        <location line="-122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-126"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-126"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-122"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-126"/>
+        <source>qrc:/qml/imtguigql/GqlSingleDocCollectionPageView.qml</source>
+        <translation>qrc:/qml/imtguigql/GqlSingleDocCollectionPageView.qml</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+60"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+58"/>
+        <source>Your code to confirm the e-mail of your new account: %1
+
+The code is valid for a few minutes. If you did not create an account, ignore this letter.</source>
+        <translation>Ihr Code zur Bestätigung der E-Mail-Adresse Ihres neuen Kontos: %1
+
+Der Code ist einige Minuten gültig. Wenn Sie kein Konto erstellt haben, ignorieren Sie diese Nachricht.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Imaging Tools: Confirm your e-mail</source>
+        <translation>Imaging Tools: Bestätigen Sie Ihre E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Somebody tried to create an account with this e-mail address. It already belongs to an account, so no account was created.
+
+If it was you, sign in, or restore your password if you forgot it. Otherwise ignore this letter.</source>
+        <translation>Jemand hat versucht, mit dieser E-Mail-Adresse ein Konto zu erstellen. Sie gehört bereits zu einem Konto, daher wurde kein Konto erstellt.
+
+Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, falls Sie es vergessen haben. Andernfalls ignorieren Sie diese Nachricht.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Imaging Tools: Sign-up with your e-mail</source>
+        <translation>Imaging Tools: Registrierung mit Ihrer E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+26"/>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+32"/>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1588"/>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+32"/>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+32"/>
+        <location line="+2"/>
+        <location line="+48"/>
+        <location line="+2"/>
+        <source>TenantConnectionCode</source>
+        <translation>TenantConnectionCode</translation>
+    </message>
+    <message>
+        <location line="-48"/>
+        <location line="+2"/>
+        <location line="+52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-48"/>
+        <location line="+2"/>
+        <location line="+52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-48"/>
+        <location line="+2"/>
+        <location line="+52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-48"/>
+        <location line="+2"/>
+        <location line="+52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-48"/>
+        <location line="+2"/>
+        <location line="+52"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-48"/>
+        <location line="+2"/>
+        <location line="+52"/>
+        <location line="+2"/>
+        <source>TenantConnection</source>
+        <translation>TenantConnection</translation>
+    </message>
+    <message>
+        <location line="-52"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-52"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-52"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-52"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-52"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-52"/>
+        <location line="+2"/>
+        <location line="+44"/>
+        <location line="+2"/>
+        <source>TenantConnectionRequest</source>
+        <translation>TenantConnectionRequest</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-44"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-44"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-44"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-44"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <source>TenantEntityBinding</source>
+        <translation>TenantEntityBinding</translation>
+    </message>
+    <message>
+        <location line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+196"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <source>TenantInvitation</source>
+        <translation>TenantInvitation</translation>
+    </message>
+    <message>
+        <location line="-180"/>
+        <location line="+2"/>
+        <location line="+184"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-196"/>
+        <location line="+2"/>
+        <location line="+196"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+184"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+180"/>
+        <location line="+2"/>
+        <source>TenantMembership</source>
+        <translation>TenantMembership</translation>
+    </message>
+    <message>
+        <location line="-184"/>
+        <location line="+2"/>
+        <location line="+334"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+330"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-196"/>
+        <location line="+2"/>
+        <location line="+346"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+330"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-184"/>
+        <location line="+2"/>
+        <location line="+334"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-180"/>
+        <location line="+2"/>
+        <location line="+330"/>
+        <location line="+2"/>
+        <source>Tenant</source>
+        <translation>Mandant</translation>
+    </message>
+    <message>
+        <location line="-334"/>
+        <location line="+368"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-330"/>
+        <location line="+364"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-346"/>
+        <location line="+380"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-330"/>
+        <location line="+364"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-334"/>
+        <location line="+368"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-330"/>
+        <location line="+364"/>
+        <source>User Connection</source>
+        <translation>Benutzerverbindung</translation>
+    </message>
+    <message>
+        <location line="-356"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-352"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-368"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-352"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-356"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-352"/>
+        <source>Parent</source>
+        <translation>Übergeordnet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>My role</source>
+        <translation>Meine Rolle</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location line="+336"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+352"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+336"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+336"/>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <location line="-694"/>
+        <location line="+100"/>
+        <location line="+256"/>
+        <location line="+340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-334"/>
+        <location line="+336"/>
+        <location line="+142"/>
+        <location line="+100"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-350"/>
+        <location line="+352"/>
+        <location line="+154"/>
+        <location line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-334"/>
+        <location line="+336"/>
+        <location line="+936"/>
+        <location line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-338"/>
+        <location line="+340"/>
+        <location line="+130"/>
+        <location line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-334"/>
+        <location line="+336"/>
+        <location line="+158"/>
+        <location line="+92"/>
+        <source>Created</source>
+        <translation>Erstellt</translation>
+    </message>
+    <message>
+        <location line="-338"/>
+        <location line="+340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-576"/>
+        <location line="+336"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-600"/>
+        <location line="+352"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1366"/>
+        <location line="+336"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-564"/>
+        <location line="+340"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-584"/>
+        <location line="+336"/>
+        <source>Updated</source>
+        <translation>Aktualisiert</translation>
+    </message>
+    <message>
+        <location line="-286"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-268"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-294"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-218"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-262"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-258"/>
+        <source>Belongs to the same group as the other party</source>
+        <translation>Gehört zur selben Gruppe wie die andere Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Affiliate</source>
+        <translation>Verbundenes Unternehmen</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+26"/>
+        <source>Controls the other party</source>
+        <translation>Kontrolliert die andere Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+282"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location line="+248"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+290"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+282"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location line="+202"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <location line="+218"/>
+        <source>Parent organization</source>
+        <translation>Muttergesellschaft</translation>
+    </message>
+    <message>
+        <location line="-200"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-206"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-224"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-292"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-264"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-208"/>
+        <source>Performs the work of the contract</source>
+        <translation>Führt die Arbeiten des Vertrags aus</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contractor</source>
+        <translation>Auftragnehmer</translation>
+    </message>
+    <message>
+        <location line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-54"/>
+        <source>Cooperates with the other party on equal terms</source>
+        <translation>Arbeitet gleichberechtigt mit der anderen Partei zusammen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Partner</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-38"/>
+        <source>The parties keep the information of each other confidential</source>
+        <translation>Die Parteien behandeln die Informationen der jeweils anderen vertraulich</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Non-disclosure agreement</source>
+        <translation>Geheimhaltungsvereinbarung</translation>
+    </message>
+    <message>
+        <location line="+66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+66"/>
+        <source>Orders goods or services from the other party</source>
+        <translation>Bestellt Waren oder Leistungen bei der anderen Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Customer</source>
+        <translation>Kunde</translation>
+    </message>
+    <message>
+        <location line="-78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+38"/>
+        <source>Answers for the obligations of a party</source>
+        <translation>Haftet für die Verpflichtungen einer Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Guarantor</source>
+        <translation>Bürge</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-82"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-10"/>
+        <source>Two organizations work together</source>
+        <translation>Zwei Organisationen arbeiten zusammen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Cooperation</source>
+        <translation>Zusammenarbeit</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+102"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <source>Performs a part of the work for the contractor</source>
+        <translation>Führt einen Teil der Arbeiten für den Auftragnehmer aus</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Subcontractor</source>
+        <translation>Subunternehmer</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-14"/>
+        <source>Delivery of goods to a customer</source>
+        <translation>Lieferung von Waren an einen Kunden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Supply</source>
+        <translation>Lieferung</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-90"/>
+        <source>Provides services to the other party</source>
+        <translation>Erbringt Leistungen für die andere Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Service provider</source>
+        <translation>Dienstleister</translation>
+    </message>
+    <message>
+        <location line="-62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-118"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+94"/>
+        <source>Resells the products of the other party</source>
+        <translation>Verkauft die Produkte der anderen Partei weiter</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Distributor</source>
+        <translation>Händler</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-30"/>
+        <source>Delivers goods to the other party</source>
+        <translation>Liefert Waren an die andere Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Supplier</source>
+        <translation>Lieferant</translation>
+    </message>
+    <message>
+        <location line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-62"/>
+        <source>General terms the later contracts of the parties refer to</source>
+        <translation>Allgemeine Bedingungen, auf die spätere Verträge der Parteien verweisen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Framework agreement</source>
+        <translation>Rahmenvertrag</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+98"/>
+        <source>Services provided to a customer</source>
+        <translation>Für einen Kunden erbrachte Leistungen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Services</source>
+        <translation>Dienstleistungen</translation>
+    </message>
+    <message>
+        <location line="-102"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-86"/>
+        <source>Acts on behalf of the other party</source>
+        <translation>Handelt im Namen der anderen Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Agent</source>
+        <translation>Vertreter</translation>
+    </message>
+    <message>
+        <location line="+70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-30"/>
+        <source>Controlled by the other party</source>
+        <translation>Wird von der anderen Partei kontrolliert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Subsidiary</source>
+        <translation>Tochtergesellschaft</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+38"/>
+        <source>Grants the right to use its property</source>
+        <translation>Gewährt das Recht zur Nutzung seines Eigentums</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Licensor</source>
+        <translation>Lizenzgeber</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-110"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Uses the property of the licensor</source>
+        <translation>Nutzt das Eigentum des Lizenzgebers</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Licensee</source>
+        <translation>Lizenznehmer</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+128"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+18"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+62"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+110"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+70"/>
+        <location line="+2"/>
+        <source>TenantDirectoryProfile</source>
+        <translation>TenantDirectoryProfile</translation>
+    </message>
+    <message>
+        <location line="+160"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+100"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+154"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+60"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+122"/>
+        <source>&quot;{partner}&quot; requests changes of the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ fordert Änderungen am Vertrag „{subject}“ an</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract changes requested</source>
+        <translation>Vertragsänderungen angefordert</translation>
+    </message>
+    <message>
+        <location line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-74"/>
+        <source>The contract &quot;{subject}&quot; is concluded</source>
+        <translation>Der Vertrag „{subject}“ ist geschlossen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract concluded</source>
+        <translation>Vertrag geschlossen</translation>
+    </message>
+    <message>
+        <source>&quot;{partner}&quot; asks you to accept the terms of the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ bittet Sie, die Bedingungen des Vertrags „{subject}“ anzunehmen</translation>
+    </message>
+    <message>
+        <source>Contract terms to accept</source>
+        <translation>Vertragsbedingungen zur Annahme</translation>
+    </message>
+    <message>
+        <location line="-74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-28"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-130"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+42"/>
+        <source>Message from organization</source>
+        <translation>Nachricht von einer Organisation</translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+124"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-40"/>
+        <source>Your permissions in &quot;{subject}&quot; were changed</source>
+        <translation>Ihre Berechtigungen in „{subject}“ wurden geändert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Permissions changed</source>
+        <translation>Berechtigungen geändert</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-68"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-18"/>
+        <source>The invitation to &quot;{subject}&quot; was withdrawn</source>
+        <translation>Die Einladung zu „{subject}“ wurde zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Invitation withdrawn</source>
+        <translation>Einladung zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-124"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+114"/>
+        <source>&quot;{partner}&quot; declined the connection request of &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat die Verbindungsanfrage von „{subject}“ abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Connection request rejected</source>
+        <translation>Verbindungsanfrage abgelehnt</translation>
+    </message>
+    <message>
+        <location line="-84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-142"/>
+        <source>&quot;{partner}&quot; wants to connect to &quot;{subject}&quot;</source>
+        <translation>„{partner}“ möchte sich mit „{subject}“ verbinden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Connection request received</source>
+        <translation>Verbindungsanfrage erhalten</translation>
+    </message>
+    <message>
+        <location line="+76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+88"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>The contract &quot;{subject}&quot; was replaced by a new one</source>
+        <translation>Der Vertrag „{subject}“ wurde durch einen neuen ersetzt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract replaced</source>
+        <translation>Vertrag ersetzt</translation>
+    </message>
+    <message>
+        <location line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+48"/>
+        <source>&quot;{partner}&quot; left the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat den Vertrag „{subject}“ verlassen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Party left the contract</source>
+        <translation>Partei ist aus dem Vertrag ausgetreten</translation>
+    </message>
+    <message>
+        <location line="+130"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
+        <source>&quot;{partner}&quot; declined the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat den Vertrag „{subject}“ abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract declined</source>
+        <translation>Vertrag abgelehnt</translation>
+    </message>
+    <message>
+        <location line="-86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+86"/>
+        <source>The connection of &quot;{subject}&quot; with &quot;{partner}&quot; was removed</source>
+        <translation>Die Verbindung von „{subject}“ mit „{partner}“ wurde entfernt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Connection removed</source>
+        <translation>Verbindung entfernt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-88"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-14"/>
+        <source>&quot;{partner}&quot; gave notice to leave the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat den Vertrag „{subject}“ gekündigt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract notice</source>
+        <translation>Vertragskündigung</translation>
+    </message>
+    <message>
+        <location line="-24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-34"/>
+        <source>You are now the owner of &quot;{subject}&quot;</source>
+        <translation>Sie sind jetzt Eigentümer von „{subject}“</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Ownership received</source>
+        <translation>Eigentum erhalten</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-78"/>
+        <source>New message from &quot;{subject}&quot;</source>
+        <translation>Neue Nachricht von „{subject}“</translation>
+    </message>
+    <message>
+        <location line="-96"/>
+        <location line="+236"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-166"/>
+        <location line="+198"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-56"/>
+        <location line="+126"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-192"/>
+        <location line="+146"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-208"/>
+        <location line="+120"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-120"/>
+        <location line="+160"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="-62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+32"/>
+        <source>You are no longer a member of &quot;{subject}&quot;</source>
+        <translation>Sie sind kein Mitglied von „{subject}“ mehr</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Membership ended</source>
+        <translation>Mitgliedschaft beendet</translation>
+    </message>
+    <message>
+        <location line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+56"/>
+        <source>&quot;{partner}&quot; invites you to the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ lädt Sie zum Vertrag „{subject}“ ein</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract invitation</source>
+        <translation>Vertragseinladung</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+92"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+120"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-48"/>
+        <source>&quot;{partner}&quot; accepted the connection request of &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat die Verbindungsanfrage von „{subject}“ angenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Connection request approved</source>
+        <translation>Verbindungsanfrage angenommen</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-68"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+28"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-4"/>
+        <source>Contract permissions received</source>
+        <translation>Vertragsberechtigungen erhalten</translation>
+    </message>
+    <message>
+        <location line="+54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>{actor} declined the invitation to &quot;{subject}&quot;</source>
+        <translation>{actor} hat die Einladung zu „{subject}“ abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Invitation declined</source>
+        <translation>Einladung abgelehnt</translation>
+    </message>
+    <message>
+        <location line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+92"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-78"/>
+        <source>{actor} accepted the invitation to &quot;{subject}&quot;</source>
+        <translation>{actor} hat die Einladung zu „{subject}“ angenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Invitation accepted</source>
+        <translation>Einladung angenommen</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-92"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-68"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-22"/>
+        <source>The contract &quot;{subject}&quot; was cancelled</source>
+        <translation>Der Vertrag „{subject}“ wurde zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract cancelled</source>
+        <translation>Vertrag zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+120"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-100"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+22"/>
+        <source>{actor} invited you to &quot;{subject}&quot;</source>
+        <translation>{actor} hat Sie zu „{subject}“ eingeladen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Invitation received</source>
+        <translation>Einladung erhalten</translation>
+    </message>
+    <message>
+        <location line="-74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-80"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+12"/>
+        <source>Contract signed</source>
+        <translation>Vertrag unterschrieben</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-26"/>
+        <source>{member} is now the owner of &quot;{subject}&quot;</source>
+        <translation>{member} ist jetzt Eigentümer von „{subject}“</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Ownership transferred</source>
+        <translation>Eigentum übertragen</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+82"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+98"/>
+        <source>{member} is no longer a member of &quot;{subject}&quot;</source>
+        <translation>{member} ist kein Mitglied von „{subject}“ mehr</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Member left</source>
+        <translation>Mitglied ausgetreten</translation>
+    </message>
+    <message>
+        <location line="-86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-68"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+118"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-56"/>
+        <source>Connection</source>
+        <translation>Verbindung</translation>
+    </message>
+    <message>
+        <location line="-18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+16"/>
+        <source>Connection request</source>
+        <translation>Verbindungsanfrage</translation>
+    </message>
+    <message>
+        <location line="-404"/>
+        <location line="+388"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-366"/>
+        <location line="+674"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-290"/>
+        <location line="+698"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+1106"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-18"/>
+        <location line="+434"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-316"/>
+        <location line="+684"/>
+        <source>Alias</source>
+        <translation>Alias</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-672"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-696"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-432"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-682"/>
+        <source>/// \file $(FilePath)</source>
+        <translation>/// \file $(FilePath)</translation>
+    </message>
+    <message>
+        <location line="+160"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+408"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+416"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1086"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+164"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+390"/>
+        <source>New Organization</source>
+        <translation>Neue Organisation</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Leave from organization</source>
+        <translation>Organisation verlassen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Leave</source>
+        <translation>Verlassen</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <location line="+26"/>
+        <source>Switch to this organization</source>
+        <translation>Zu dieser Organisation wechseln</translation>
+    </message>
+    <message>
+        <location line="-276"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-308"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-222"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-318"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-298"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-282"/>
+        <source>Industry</source>
+        <translation>Branche</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>For you</source>
+        <translation>Für Sie</translation>
+    </message>
+    <message>
+        <location line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+124"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+118"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+146"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+250"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+150"/>
+        <source>&quot;{partner}&quot; shared documents with your organization by the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat über den Vertrag „{subject}“ Dokumente mit Ihrer Organisation geteilt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract documents received</source>
+        <translation>Vertragsdokumente erhalten</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+78"/>
+        <source>&quot;{partner}&quot; took back documents shared by the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat über den Vertrag „{subject}“ geteilte Dokumente zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract documents taken back</source>
+        <translation>Vertragsdokumente zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+56"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-62"/>
+        <source>&quot;{partner}&quot; refused documents shared by the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat über den Vertrag „{subject}“ geteilte Dokumente abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract documents refused</source>
+        <translation>Vertragsdokumente abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
+        <source>&quot;{partner}&quot; changed the access to its documents by the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat den Zugriff auf ihre Dokumente über den Vertrag „{subject}“ geändert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract documents changed</source>
+        <translation>Vertragsdokumente geändert</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+92"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+128"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+96"/>
+        <source>Switch to organization</source>
+        <translation>Zur Organisation wechseln</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+14"/>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Members Count</source>
+        <translation>Anzahl der Mitglieder</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>New Tenant</source>
+        <translation>Neuer Mandant</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Leave this organization</source>
+        <translation>Diese Organisation verlassen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+338"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Group Name</source>
+        <translation>Gruppenname</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Members</source>
+        <translation>Mitglieder</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>New Group</source>
+        <translation>Neue Gruppe</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>Email</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Last Connection</source>
+        <translation>Letzte Verbindung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>New User</source>
+        <translation>Neuer Benutzer</translation>
+    </message>
+    <message>
+        <location line="-610"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+214"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+220"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+672"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+212"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+238"/>
+        <source>Report</source>
+        <translation>Bericht</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Report Files</source>
+        <translation>Berichtsdateien</translation>
+    </message>
+    <message>
+        <location line="-208"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-190"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-194"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-194"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-210"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-208"/>
+        <source>(C) 2020 ImagingTools GmbH. All rights reserved.</source>
+        <translation>(C) 2020 ImagingTools GmbH. Alle Rechte vorbehalten.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
+        <source>New sensor</source>
+        <translation>Neuer Sensor</translation>
+    </message>
+    <message>
+        <location line="-342"/>
+        <location line="+344"/>
+        <location line="+96"/>
+        <location line="+14"/>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-648"/>
+        <location line="+638"/>
+        <location line="+14"/>
+        <location line="+96"/>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-8"/>
+        <location line="+14"/>
+        <location line="+96"/>
+        <location line="+16"/>
+        <location line="+482"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-368"/>
+        <location line="+360"/>
+        <location line="+14"/>
+        <location line="+96"/>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-656"/>
+        <location line="+658"/>
+        <location line="+96"/>
+        <location line="+10"/>
+        <location line="+88"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <location line="+96"/>
+        <location line="+12"/>
+        <location line="+86"/>
+        <location line="+308"/>
+        <source>Server</source>
+        <translation>Server</translation>
+    </message>
+    <message>
+        <location line="-188"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-104"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-590"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-108"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-188"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-498"/>
+        <source>Last Message</source>
+        <translation>Letzte Nachricht</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Unread</source>
+        <translation>Ungelesen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Participants</source>
+        <translation>Teilnehmer</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Last Updated</source>
+        <translation>Zuletzt aktualisiert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Full Screen</source>
+        <translation>Vollbild</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>(C) 2018 ImagingTools GmbH. All rights reserved.</source>
+        <translation>(C) 2018 ImagingTools GmbH. Alle Rechte vorbehalten.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+12"/>
+        <source>English</source>
+        <translation>Englisch</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>German</source>
+        <translation>Deutsch</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Russian</source>
+        <translation>Russisch</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Swedish</source>
+        <translation>Schwedisch</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+14"/>
+        <source>PageViewParam</source>
+        <translation>PageViewParam</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <source>Page View Params</source>
+        <translation>Seitenansichtsparameter</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+16"/>
+        <source>DocumentInfo</source>
+        <translation>Dokumenteninfo</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
+        <source>Network</source>
+        <translation>Netzwerk</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Tracing Level</source>
+        <translation>Protokollierungsstufe</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>qrc:/qml/imtdocgui/MultiDocWorkspacePageView.qml</source>
+        <translation>qrc:/qml/imtdocgui/MultiDocWorkspacePageView.qml</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Mark all notifications as read</source>
+        <translation>Alle Benachrichtigungen als gelesen markieren</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Mark all as read</source>
+        <translation>Alle als gelesen markieren</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Mark the selected notifications as read</source>
+        <translation>Ausgewählte Benachrichtigungen als gelesen markieren</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Mark as read</source>
+        <translation>Als gelesen markieren</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Notification</source>
+        <translation>Benachrichtigung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Severity</source>
+        <translation>Schweregrad</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>../../imtdocgui/MultiDocWorkspacePageView.qml</source>
+        <translation>../../imtdocgui/MultiDocWorkspacePageView.qml</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+12"/>
+        <source>Icons/AppIcon</source>
+        <translation>Icons/AppIcon</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$</source>
+        <translation>^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Database Settings</source>
+        <translation>Datenbankeinstellungen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>:/qml/imtgui/Settings/DatabaseInput.qml</source>
+        <translation>:/qml/imtgui/Settings/DatabaseInput.qml</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
+        <source>Instance Mask</source>
+        <translation>Instanzmaske</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>:/qml/imtgui/Settings/SettingsTextInput.qml</source>
+        <translation>:/qml/imtgui/Settings/SettingsTextInput.qml</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>qrc:/qml/imtdocgui/SingleDocumentWorkspacePageView.qml</source>
+        <translation>qrc:/qml/imtdocgui/SingleDocumentWorkspacePageView.qml</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Restore</source>
+        <translation>Wiederherstellen</translation>
+    </message>
+    <message>
+        <location line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Duplicate</source>
+        <translation>Duplizieren</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Remove All</source>
+        <translation>Alle entfernen</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+8"/>
+        <source>Restore All</source>
+        <translation>Alle wiederherstellen</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+20"/>
+        <source>Icons/Undo</source>
+        <translation>Icons/Undo</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
+        <source>Icons/Close</source>
+        <translation>Icons/Close</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>Icons/History</source>
+        <translation>Icons/History</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>History</source>
+        <translation>Änderungsverlauf</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+14"/>
+        <source>Icons/Redo</source>
+        <translation>Icons/Redo</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+12"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-16"/>
+        <location line="+8"/>
+        <source>Icons/Save</source>
+        <translation>Icons/Save</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>#</source>
+        <translation>#</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>Priority</source>
+        <translation>Priorität</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Assignees</source>
+        <translation>Bearbeiter</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
+        <source>ImtCore</source>
+        <translation>ImtCore</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-220"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+24"/>
+        <source>Text file</source>
+        <translation>Textdatei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+2"/>
+        <location line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location line="+2"/>
+        <location line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location line="+2"/>
+        <location line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location line="+4"/>
+        <location line="+2"/>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location line="+2"/>
+        <location line="+4"/>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <location line="+2"/>
+        <location line="+4"/>
+        <location line="+2"/>
+        <source>Edit License</source>
+        <translation>Lizenz bearbeiten</translation>
+    </message>
+    <message>
+        <location line="-32"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-224"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-226"/>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-32"/>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-34"/>
+        <location line="+10"/>
+        <source>Client</source>
+        <translation>Client</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-6"/>
+        <source>. xxxx &lt;my company&gt;</source>
+        <translation>. xxxx &lt;meine Firma&gt;</translation>
+    </message>
+    <message>
+        <location line="+102"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-532"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-574"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+248"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-744"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-768"/>
         <source>Workspace</source>
         <translation>Arbeitsbereich</translation>
     </message>
     <message>
         <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+81"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+101"/>
         <source>Security-ID</source>
         <translation>Sicherheits-ID</translation>
     </message>
@@ -290,13 +6280,37 @@
         <translation>Administrator</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-560"/>
+        <location line="+24"/>
+        <location line="+110"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+776"/>
+        <location line="+24"/>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+938"/>
+        <location line="+18"/>
+        <location line="+106"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-472"/>
+        <location line="+36"/>
+        <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-794"/>
+        <location line="+8"/>
+        <location line="+116"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+934"/>
+        <location line="+16"/>
+        <location line="+112"/>
         <source>Password</source>
         <translation>Passwort</translation>
     </message>
     <message>
         <location line="+31"/>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+139"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+39"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-202"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-1002"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+132"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-174"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+576"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+26"/>
         <source>Product</source>
         <translation>Produkt</translation>
     </message>
@@ -307,16 +6321,58 @@
     </message>
     <message>
         <location line="+2"/>
-        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="-38"/>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="-39"/>
-        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp" line="+785"/>
-        <location line="+1508"/>
+        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="-42"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="-40"/>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp" line="+804"/>
+        <location line="+1665"/>
         <location line="+107"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-98"/>
+        <location line="+132"/>
+        <location line="+676"/>
+        <location line="+58"/>
+        <location line="+338"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-114"/>
+        <location line="+144"/>
+        <location line="+154"/>
+        <location line="+58"/>
+        <location line="+334"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1088"/>
+        <location line="+58"/>
+        <location line="+350"/>
+        <location line="+26"/>
+        <location line="+556"/>
+        <location line="+132"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-826"/>
+        <location line="+334"/>
+        <location line="+354"/>
+        <location line="+40"/>
+        <location line="+128"/>
+        <location line="+630"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-98"/>
+        <location line="+132"/>
+        <location line="+168"/>
+        <location line="+58"/>
+        <location line="+338"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-980"/>
+        <location line="+58"/>
+        <location line="+334"/>
+        <location line="+26"/>
+        <location line="+592"/>
+        <location line="+40"/>
         <source>Description</source>
         <translation>Beschreibung</translation>
     </message>
     <message>
         <location line="+1"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-1240"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-726"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-142"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-768"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-732"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-10"/>
         <source>Product-ID</source>
         <translation>Produkt-ID</translation>
     </message>
@@ -332,7 +6388,7 @@
     </message>
     <message>
         <location line="+7"/>
-        <location filename="../../../Include/imtauthdb/CRoleDatabaseDelegateComp.cpp" line="+91"/>
+        <location filename="../../../Include/imtauthdb/CRoleDatabaseDelegateComp.cpp" line="+95"/>
         <source>Parent Role</source>
         <translation>Übergeordnete Rolle</translation>
     </message>
@@ -345,8 +6401,8 @@
     </message>
     <message>
         <location line="+9"/>
-        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+70"/>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+71"/>
+        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+74"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+72"/>
         <location filename="../../../Include/imtauthdb/CPermissionPathMigrationComp.cpp" line="-11"/>
         <location line="+17"/>
         <source>Prohibition</source>
@@ -354,32 +6410,104 @@
     </message>
     <message>
         <location line="-31"/>
-        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="-71"/>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="-72"/>
-        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp" line="-1668"/>
-        <location line="+1553"/>
+        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="-75"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="-73"/>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp" line="-1825"/>
+        <location line="+1710"/>
         <location line="+66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-2"/>
+        <location line="+456"/>
+        <location line="+420"/>
+        <location line="+338"/>
+        <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location line="+366"/>
+        <location line="+334"/>
+        <location line="+38"/>
+        <location line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-924"/>
+        <location line="+350"/>
+        <location line="+38"/>
+        <location line="+50"/>
+        <location line="+484"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-720"/>
+        <location line="+334"/>
+        <location line="+366"/>
+        <location line="+18"/>
+        <location line="+486"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location line="+368"/>
+        <location line="+338"/>
+        <location line="+38"/>
+        <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-984"/>
+        <location line="+334"/>
+        <location line="+38"/>
+        <location line="+50"/>
+        <location line="+560"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+8"/>
-        <location filename="../../../Include/imtauthdb/CUserGroupDatabaseDelegateComp.cpp" line="+191"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+9"/>
+        <location filename="../../../Include/imtauthdb/CUserGroupDatabaseDelegateComp.cpp" line="+204"/>
         <source>Parent Group</source>
         <translation>Übergeordnete Gruppe</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location filename="../../../Include/imtauthdb/CUserDatabaseDelegateComp.cpp" line="+51"/>
-        <location line="+75"/>
+        <location filename="../../../Include/imtauthdb/CUserDatabaseDelegateComp.cpp" line="+54"/>
+        <location line="+79"/>
         <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-1106"/>
+        <location line="+600"/>
+        <location line="+126"/>
+        <location line="+378"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-622"/>
+        <location line="+78"/>
+        <location line="+126"/>
+        <location line="+374"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1058"/>
+        <location line="+132"/>
+        <location line="+390"/>
+        <location line="+682"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1208"/>
+        <location line="+702"/>
+        <location line="+162"/>
+        <location line="+606"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-624"/>
+        <location line="+96"/>
+        <location line="+122"/>
+        <location line="+378"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1114"/>
+        <location line="+128"/>
+        <location line="+374"/>
+        <location line="+586"/>
         <source>User</source>
         <translation>Benutzer</translation>
     </message>
     <message>
-        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+61"/>
+        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+65"/>
         <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+45"/>
         <location filename="../../../Include/imtauthdb/CRoleDatabaseDelegateComp.cpp" line="-31"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-502"/>
+        <location line="+68"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-506"/>
+        <location line="+76"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-1202"/>
+        <location line="+74"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location line="+34"/>
+        <location line="+54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-502"/>
+        <location line="+68"/>
+        <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-1086"/>
+        <location line="+70"/>
+        <location line="+22"/>
         <source>Role</source>
         <translation>Rolle</translation>
     </message>
@@ -389,11 +6517,29 @@
         <location line="+67"/>
         <location line="+15"/>
         <location line="+39"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-88"/>
+        <location line="+120"/>
+        <location line="+368"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-94"/>
+        <location line="+126"/>
+        <location line="+364"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-94"/>
+        <location line="+126"/>
+        <location line="+380"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1566"/>
+        <location line="+692"/>
+        <location line="+784"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-92"/>
+        <location line="+124"/>
+        <location line="+368"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-98"/>
+        <location line="+130"/>
+        <location line="+364"/>
         <source>Group</source>
         <translation>Gruppe</translation>
     </message>
     <message>
-        <location line="-17"/>
+        <location line="-21"/>
         <source>User-ID</source>
         <translation>Benutzerkennung</translation>
     </message>
@@ -403,7 +6549,7 @@
         <translation>E-Mail</translation>
     </message>
     <message>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="-63"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="-64"/>
         <source>Group-ID</source>
         <translation>Guppen-ID</translation>
     </message>
@@ -417,27 +6563,515 @@
         <source>No</source>
         <translation>Nein</translation>
     </message>
+    <message>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-1512"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-1354"/>
+        <source>? ImagingTools</source>
+        <translation>? ImagingTools</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>OAS Code generator</source>
+        <translation>OAS-Codegenerator</translation>
+    </message>
+    <message>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <source>SDL Generator version</source>
+        <translation>Version des SDL-Generators</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>SDL Code generator</source>
+        <translation>SDL-Codegenerator</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>SDL code generator</source>
+        <translation>SDL-Codegenerator</translation>
+    </message>
+    <message>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DdlCodeCreator/CDdlCodeCreator.cpp" line="-272"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-298"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-292"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+156"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+1134"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-264"/>
+        <source>Save the terms of the contract</source>
+        <translation>Vertragsbedingungen speichern</translation>
+    </message>
+    <message>
+        <location line="-64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-76"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-8"/>
+        <source>Send the contract to the parties for their answer</source>
+        <translation>Den Vertrag den Parteien zur Antwort senden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Send to the parties</source>
+        <translation>An die Parteien senden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-30"/>
+        <source>Approve the terms for your organization</source>
+        <translation>Die Bedingungen für Ihre Organisation genehmigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Approve</source>
+        <translation>Genehmigen</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-30"/>
+        <source>Sign the contract for your organization</source>
+        <translation>Den Vertrag für Ihre Organisation unterzeichnen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Sign</source>
+        <translation>Unterzeichnen</translation>
+    </message>
+    <message>
+        <location line="-26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-86"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-62"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+18"/>
+        <source>Tell the initiator what to change</source>
+        <translation>Dem Initiator mitteilen, was zu ändern ist</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Ask for changes</source>
+        <translation>Änderungen anfordern</translation>
+    </message>
+    <message>
+        <location line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+46"/>
+        <source>Your organization does not conclude the contract</source>
+        <translation>Ihre Organisation schließt den Vertrag nicht ab</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Decline</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-46"/>
+        <source>Withdraw the contract sent to the parties</source>
+        <translation>Den an die Parteien gesendeten Vertrag zurückziehen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Withdraw offer</source>
+        <translation>Angebot zurückziehen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-54"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+46"/>
+        <source>Remove the draft never sent</source>
+        <translation>Den nie gesendeten Entwurf löschen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Remove draft</source>
+        <translation>Entwurf löschen</translation>
+    </message>
+    <message>
+        <location line="-82"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+94"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+18"/>
+        <source>Your organization leaves the contract after the notice period</source>
+        <translation>Ihre Organisation verlässt den Vertrag nach der Kündigungsfrist</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Give notice</source>
+        <translation>Kündigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-10"/>
+        <source>Your organization stays in the contract</source>
+        <translation>Ihre Organisation bleibt im Vertrag</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Revoke notice</source>
+        <translation>Kündigung zurücknehmen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-66"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-90"/>
+        <source>The contract is not renewed at the end of its period</source>
+        <translation>Der Vertrag wird am Ende seiner Laufzeit nicht verlängert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Stop renewal</source>
+        <translation>Verlängerung beenden</translation>
+    </message>
+    <message>
+        <location line="+178"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+214"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+232"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+204"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+182"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+210"/>
+        <source>&quot;{partner}&quot; took back the permissions it gave by the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat die durch den Vertrag „{subject}“ erteilten Berechtigungen zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract permissions taken back</source>
+        <translation>Vertragsberechtigungen zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-88"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+6"/>
+        <source>&quot;{partner}&quot; changed the terms of the contract &quot;{subject}&quot;: review them again</source>
+        <translation>„{partner}“ hat die Bedingungen des Vertrags „{subject}“ geändert: prüfen Sie sie erneut</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract terms changed</source>
+        <translation>Vertragsbedingungen geändert</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+136"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+28"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-74"/>
+        <source>&quot;{partner}&quot; removed your organization from the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat Ihre Organisation aus dem Vertrag „{subject}“ entfernt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Removed from a contract</source>
+        <translation>Aus einem Vertrag entfernt</translation>
+    </message>
+    <message>
+        <source>Included in a contract</source>
+        <translation>In einen Vertrag aufgenommen</translation>
+    </message>
+    <message>
+        <location line="-48"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+106"/>
+        <source>&quot;{partner}&quot; revoked its notice and stays in the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat die Kündigung zurückgenommen und bleibt im Vertrag „{subject}“</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract notice revoked</source>
+        <translation>Kündigung zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="-36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+80"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-64"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>&quot;{partner}&quot; will not renew the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ wird den Vertrag „{subject}“ nicht verlängern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract renewal stopped</source>
+        <translation>Vertragsverlängerung beendet</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-46"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-30"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-74"/>
+        <source>{count, plural, =1 {&quot;{partner}&quot; signed the contract &quot;{subject}&quot;} other {# parties signed the contract &quot;{subject}&quot;, the latest &quot;{partner}&quot;}}</source>
+        <translation>{count, plural, =1 {„{partner}“ hat den Vertrag „{subject}“ unterzeichnet} other {# Parteien haben den Vertrag „{subject}“ unterzeichnet, zuletzt „{partner}“}}</translation>
+    </message>
+    <message>
+        <location line="-14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+70"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+52"/>
+        <source>&quot;{partner}&quot; gave your organization permissions by the contract &quot;{subject}&quot;</source>
+        <translation>„{partner}“ hat Ihrer Organisation Berechtigungen nach dem Vertrag „{subject}“ erteilt</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-12"/>
+        <source>The contract &quot;{subject}&quot; ends on {date}</source>
+        <translation>Der Vertrag „{subject}“ endet am {date}</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract ends soon</source>
+        <translation>Vertrag endet bald</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+42"/>
+        <source>Until {date} you can refuse the renewal of the contract &quot;{subject}&quot;</source>
+        <translation>Bis {date} können Sie die Verlängerung des Vertrags „{subject}“ ablehnen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Contract renewal deadline</source>
+        <translation>Frist für die Ablehnung der Verlängerung</translation>
+    </message>
+    <message>
+        <location line="-1058"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-468"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+800"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+540"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-436"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+628"/>
+        <source>Host</source>
+        <translation>Host</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Last request</source>
+        <translation>Letzte Anfrage</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Token last used</source>
+        <translation>Token zuletzt verwendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Registered</source>
+        <translation>Registriert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
+        <source>Verification code</source>
+        <translation>Bestätigungscode</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Authorize</source>
+        <translation>Autorisieren</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-2"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="-4"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+4"/>
+        <source>Reject</source>
+        <translation>Ablehnen</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+359"/>
-        <location line="+22"/>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+469"/>
+        <location line="+33"/>
         <source>Access denied. Please sign in again.</source>
         <translation>Zugriff verweigert. Bitte melden Sie sich erneut an.</translation>
     </message>
     <message>
-        <location line="+51"/>
+        <location line="+213"/>
         <source>Your session is no longer valid. Please sign in again.</source>
         <translation>Ihre Sitzung ist nicht mehr gültig. Bitte melden Sie sich erneut an.</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+61"/>
+        <location line="+8"/>
+        <location line="+795"/>
+        <location line="+133"/>
+        <source>The signed-in session has changed. Please sign in again.</source>
+        <translation>Die angemeldete Sitzung hat sich geändert. Bitte melden Sie sich erneut an.</translation>
+    </message>
+    <message>
+        <location line="-845"/>
         <source>Your session has expired. Please sign in again.</source>
         <translation>Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.</translation>
     </message>
     <message>
-        <location line="+297"/>
+        <location line="+417"/>
         <source>The current organization has been deleted. Switching to no organization.</source>
         <translation>Die aktuelle Organisation wurde gelöscht. Es wird zu keiner Organisation gewechselt.</translation>
     </message>
@@ -452,23 +7086,34 @@
         <translation>Die Organisation kann nicht gewechselt werden</translation>
     </message>
     <message>
-        <location line="+73"/>
+        <location line="+78"/>
+        <location line="+37"/>
         <source>The user has been successfully registered</source>
         <translation>Der Benutzer wurde erfolgreich registriert</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+26"/>
         <source>Password changed successfully</source>
         <translation>Passwort wurde erfolgreich geändert</translation>
     </message>
     <message>
-        <location line="+243"/>
+        <location line="+282"/>
+        <source>The current organization was removed. Please sign in again.</source>
+        <translation>Die aktuelle Organisation wurde entfernt. Bitte melden Sie sich erneut an.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>The organization selection was refused.</source>
+        <translation>Die Auswahl der Organisation wurde abgelehnt.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <location line="+8"/>
         <source>Unable to activate the organization</source>
         <translation>Die Organisation kann nicht aktiviert werden</translation>
     </message>
     <message>
-        <location line="+157"/>
+        <location line="+181"/>
         <source>The sign-in could not be completed</source>
         <translation>Die Anmeldung konnte nicht abgeschlossen werden</translation>
     </message>
@@ -483,7 +7128,7 @@
         <translation>Das Konto wurde verknüpft</translation>
     </message>
     <message>
-        <location line="-814"/>
+        <location line="-1037"/>
         <source>Your password expires in %1 day(s). Please change it in your profile.</source>
         <translation>Ihr Passwort läuft in %1 Tag(en) ab. Bitte ändern Sie es in Ihrem Profil.</translation>
     </message>
@@ -491,7 +7136,7 @@
 <context>
     <name>AuthorizationPage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+226"/>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+273"/>
         <source>Welcome</source>
         <translation>Willkommen</translation>
     </message>
@@ -501,48 +7146,64 @@
         <translation>Willkommen zu</translation>
     </message>
     <message>
-        <location line="+89"/>
+        <location line="+154"/>
         <source>Password</source>
         <translation>Passwort</translation>
     </message>
     <message>
-        <location line="+85"/>
+        <location line="+115"/>
         <source>Remember me</source>
         <translation>Login merken</translation>
     </message>
     <message>
-        <location line="+327"/>
+        <location line="+369"/>
+        <location line="+104"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="-607"/>
+        <location line="-848"/>
         <source>Unable to change the password.</source>
         <translation>Das Passwort konnte nicht geändert werden.</translation>
     </message>
     <message>
-        <location line="-52"/>
-        <location line="+199"/>
-        <source>Username</source>
-        <translation>Benutzername</translation>
+        <location line="-85"/>
+        <location line="+292"/>
+        <source>Username or e-mail</source>
+        <translation>Benutzername oder E-Mail</translation>
     </message>
     <message>
-        <location line="-183"/>
+        <location line="-278"/>
         <source>Username or password is incorrect</source>
         <translation>Benutzername oder Passwort ist falsch</translation>
     </message>
     <message>
-        <location line="+202"/>
-        <source>Enter your username</source>
-        <translation>Geben Sie Ihren Benutzernamen ein</translation>
+        <location line="+260"/>
+        <source>I have read and accept the notice above</source>
+        <translation>Ich habe den obigen Hinweis gelesen und akzeptiere ihn</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+37"/>
+        <source>Enter your username or e-mail</source>
+        <translation>Geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein</translation>
+    </message>
+    <message>
+        <location line="+53"/>
         <source>Enter your password</source>
         <translation>Geben Sie Ihr Passwort ein</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+59"/>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Code aus Ihrer Authenticator-App oder ein Wiederherstellungscode</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>6-digit code</source>
+        <translation>6-stelliger Code</translation>
+    </message>
+    <message>
+        <location line="+40"/>
         <source>Forgot password?</source>
         <translation>Passwort vergessen?</translation>
     </message>
@@ -552,7 +7213,17 @@
         <translation>Anmelden</translation>
     </message>
     <message>
-        <location line="+64"/>
+        <location line="+0"/>
+        <source>Verify</source>
+        <translation>Bestätigen</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Accept the notice above to sign in</source>
+        <translation>Akzeptieren Sie den obigen Hinweis, um sich anzumelden</translation>
+    </message>
+    <message>
+        <location line="+67"/>
         <source>or continue with</source>
         <translation>oder weiter mit</translation>
     </message>
@@ -568,20 +7239,60 @@
     </message>
     <message>
         <location line="+36"/>
-        <location line="+63"/>
-        <location line="+28"/>
+        <location line="+85"/>
+        <location line="+36"/>
         <source>Sign up</source>
         <translation>Registrieren</translation>
     </message>
     <message>
-        <location line="-58"/>
+        <location line="-88"/>
         <source>Your password has expired</source>
         <translation>Ihr Passwort ist abgelaufen</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+78"/>
         <source>Unable to register the user</source>
         <translation>Der Benutzer konnte nicht registriert werden</translation>
+    </message>
+    <message>
+        <location line="+88"/>
+        <source>Confirm your e-mail</source>
+        <translation>Bestätigen Sie Ihre E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Unable to confirm the e-mail</source>
+        <translation>Die E-Mail-Adresse konnte nicht bestätigt werden</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Confirm</source>
+        <translation>Bestätigen</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Code</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the code</source>
+        <translation>Code eingeben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <translation>An die E-Mail-Adresse des neuen Kontos wurde ein Code gesendet. Das Konto wird angelegt, sobald Sie ihn eingeben.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Send the code again</source>
+        <translation>Code erneut senden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send</source>
+        <translation>Senden</translation>
     </message>
 </context>
 <context>
@@ -616,61 +7327,73 @@
     <name>CAccountInfoEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CAccountInfoEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+332"/>
         <source>Edit Account Information</source>
         <translation>Account bearbeiten</translation>
     </message>
     <message>
         <location line="+112"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Load...</source>
         <translation>Laden...</translation>
     </message>
     <message>
         <location line="+23"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
         <location line="+108"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Account Type</source>
         <translation>Accounttyp</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Account Name</source>
         <translation>Accountname</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Account Description</source>
         <translation>Account Beschreibung</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Company Address</source>
         <translation>Firmenadresse</translation>
     </message>
     <message>
         <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Country</source>
         <translation>Land</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>City</source>
         <translation>Stadt</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Postal Code</source>
         <translation>PLZ</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Street</source>
         <translation>Straße</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAccountInfoEditorComp.h" line="+1"/>
         <source>Account Owner</source>
         <translation>Account Eigentümer</translation>
     </message>
@@ -679,34 +7402,114 @@
     <name>CAddressEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CAddressEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAddressEditorComp.h" line="+113"/>
         <source>Edit Addresses</source>
         <translation>Adressen bearbeiten</translation>
     </message>
     <message>
         <location line="+27"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAddressEditorComp.h" line="+1"/>
         <source>Country</source>
         <translation>Land</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAddressEditorComp.h" line="+1"/>
         <source>City</source>
         <translation>Stadt</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAddressEditorComp.h" line="+1"/>
         <source>Postal code</source>
         <translation>PLZ</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CAddressEditorComp.h" line="+1"/>
         <source>Street</source>
         <translation>Straße</translation>
+    </message>
+</context>
+<context>
+    <name>CAuthorizationControllerComp</name>
+    <message>
+        <location filename="../../../Include/imtauthgql/CAuthorizationControllerComp.cpp" line="+36"/>
+        <source>Accept the system use notification to sign in</source>
+        <translation>Akzeptieren Sie den Systemnutzungshinweis, um sich anzumelden</translation>
+    </message>
+    <message>
+        <location line="+135"/>
+        <source>Invalid login or password. Login: &apos;%1&apos;</source>
+        <translation>Ungültiger Login oder ungültiges Passwort. Login: &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Attempts left before the account is locked for %1: %2.</source>
+        <translation>Verbleibende Versuche, bevor das Konto für %1 gesperrt wird: %2.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Attempts left before the account is locked until an administrator unlocks it: %1.</source>
+        <translation>Verbleibende Versuche, bevor das Konto bis zur Entsperrung durch einen Administrator gesperrt wird: %1.</translation>
+    </message>
+    <message>
+        <location line="+45"/>
+        <source>It stays locked until an administrator unlocks it.</source>
+        <translation>Es bleibt gesperrt, bis ein Administrator es entsperrt.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Try again in %1.</source>
+        <translation>Versuchen Sie es in %1 erneut.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Too many invalid sign-in attempts. The account is locked. %1</source>
+        <translation>Zu viele ungültige Anmeldeversuche. Das Konto ist gesperrt. %1</translation>
+    </message>
+    <message>
+        <location line="+122"/>
+        <source>1 second</source>
+        <translation>1 Sekunde</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 seconds</source>
+        <translation>%1 Sekunden</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>1 minute</source>
+        <translation>1 Minute</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 minutes</source>
+        <translation>%1 Minuten</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1 hours</source>
+        <translation>%1 Stunden</translation>
+    </message>
+    <message>
+        <location line="+208"/>
+        <location line="+50"/>
+        <source>The second factor cannot be checked at the moment. Please try again later.</source>
+        <translation>Der zweite Faktor kann im Moment nicht geprüft werden. Bitte versuchen Sie es später erneut.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The code is wrong or was already used.</source>
+        <translation>Der Code ist falsch oder wurde bereits verwendet.</translation>
     </message>
 </context>
 <context>
     <name>CButtonBasedSelectionGuiComp</name>
     <message>
         <location filename="../../../Include/imtgui/CButtonBasedSelectionGuiComp.ui" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CButtonBasedSelectionGuiComp.h" line="+55"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -759,6 +7562,7 @@
     <name>CCompositeObjectViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CCompositeObjectViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCompositeObjectViewComp.h" line="+50"/>
         <source>Main Window</source>
         <translation>Hauptfenster</translation>
     </message>
@@ -767,71 +7571,85 @@
     <name>CContactInfoEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CContactInfoEditorComp.ui" line="+47"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+207"/>
         <source>Gender</source>
         <translation>Geschlecht</translation>
     </message>
     <message>
         <location line="-12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Birthday</source>
         <translation>Geburtstag</translation>
     </message>
     <message>
         <location line="-21"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-2"/>
         <source>Edit Contact Information</source>
         <translation>Kontaktinformationen bearbeiten</translation>
     </message>
     <message>
         <location line="+9"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+1"/>
         <source>E-Mail</source>
         <translation>E-Mail</translation>
     </message>
     <message>
         <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+3"/>
         <source>First Name</source>
         <translation>Vorname</translation>
     </message>
     <message>
         <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+1"/>
         <source>Last Name</source>
         <translation>Familienname</translation>
     </message>
     <message>
         <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+1"/>
         <source>Nickname</source>
         <translation>Spitzname</translation>
     </message>
     <message>
         <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+1"/>
         <source>Addresses</source>
         <translation>Adressen</translation>
     </message>
     <message>
         <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+1"/>
         <source>Add</source>
         <translation>Hinzufügen</translation>
     </message>
     <message>
         <location line="+17"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+1"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
         <location line="+45"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="+5"/>
         <source>Country</source>
         <translation>Land</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>City</source>
         <translation>Stadt</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Postal Code</source>
         <translation>PLZ</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Straße</translation>
     </message>
@@ -840,11 +7658,13 @@
     <name>CCustomLayoutSettings</name>
     <message>
         <location filename="../../../Include/imtgui/CCustomLayoutSettings.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+380"/>
         <source>Dialog</source>
         <translation>Dialog</translation>
     </message>
     <message>
         <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+1"/>
         <source>Fixed Layouts</source>
         <translation>Fixe Layouts</translation>
     </message>
@@ -860,21 +7680,35 @@
         <location line="+44"/>
         <location line="+44"/>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+1"/>
+        <location line="+2"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
         <source>All Layouts</source>
         <translation>Alle Layouts</translation>
     </message>
     <message>
         <location line="-422"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="-28"/>
         <source>Border Enabled</source>
         <translation>Umrandung aktiviert</translation>
     </message>
     <message>
         <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+2"/>
         <source>...</source>
         <translation>...</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+1"/>
         <source>Border Color</source>
         <translation>Farbe der Umrandung</translation>
     </message>
@@ -885,52 +7719,68 @@
         <location line="+44"/>
         <location line="+44"/>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+2"/>
+        <location line="+6"/>
+        <location line="+6"/>
+        <location line="+3"/>
+        <location line="+3"/>
+        <location line="+3"/>
         <source>0</source>
         <translation>0</translation>
     </message>
     <message>
         <location line="-301"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="-20"/>
         <source>Min Width</source>
         <translation>Minimale Breite</translation>
     </message>
     <message>
         <location line="+37"/>
         <location line="+88"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+2"/>
+        <location line="+6"/>
         <source>16777215</source>
         <translation>16777215</translation>
     </message>
     <message>
         <location line="-81"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="-5"/>
         <source>Max Width</source>
         <translation>Maximale Breite</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+3"/>
         <source>Min Height</source>
         <translation>Minimale Höhe</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+3"/>
         <source>Max Height</source>
         <translation>Maximale Höhe</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+3"/>
         <source>Left Margin</source>
         <translation>Abstand Links</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+3"/>
         <source>Right Margin</source>
         <translation>Abstand Rechts</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+3"/>
         <source>Top Margin</source>
         <translation>Abstand Oben</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutSettings.h" line="+3"/>
         <source>Bottom Margin</source>
         <translation>Abstand Unten</translation>
     </message>
@@ -939,6 +7789,7 @@
     <name>CCustomLayoutWidgetForm</name>
     <message>
         <location filename="../../../Include/imtgui/CCustomLayoutWidgetForm.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutWidgetForm.h" line="+280"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -952,17 +7803,29 @@
         <location line="+45"/>
         <location line="+23"/>
         <location line="+129"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutWidgetForm.h" line="+1"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <location line="+1"/>
+        <location line="+3"/>
         <source>...</source>
         <translation>...</translation>
     </message>
     <message>
         <location line="-7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutWidgetForm.h" line="-1"/>
         <source>Set Icon</source>
         <translation>Bild setzen</translation>
     </message>
     <message>
         <location line="+29"/>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CCustomLayoutWidgetForm.h" line="+2"/>
+        <location line="+1"/>
         <source>No Name</source>
         <translation>&lt;Kein Name&gt;</translation>
     </message>
@@ -971,41 +7834,49 @@
     <name>CDatabaseLoginSettingsEditorComp</name>
     <message>
         <location filename="../../../Include/imtdbgui/CDatabaseLoginSettingsEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+148"/>
         <source>Form</source>
         <translation>Datenbankeinstellungen</translation>
     </message>
     <message>
         <location line="+8"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>Host</source>
         <translation>Host</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>Database Name</source>
         <translation>Datenbankname</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>User</source>
         <translation>Benutzer</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>Password</source>
         <translation>Passwort</translation>
     </message>
     <message>
         <location line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>Use SSL</source>
         <translation>SSL benutzen</translation>
     </message>
     <message>
         <location line="+36"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdbgui/ui_CDatabaseLoginSettingsEditorComp.h" line="+1"/>
         <source>Test Connection</source>
         <translation>Verbindung testen</translation>
     </message>
@@ -1055,6 +7926,7 @@
     <name>CDeviceSelectionGuiComp</name>
     <message>
         <location filename="../../../Include/imtdevgui/CDeviceSelectionGuiComp.ui" line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtdevgui/ui_CDeviceSelectionGuiComp.h" line="+73"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1063,6 +7935,7 @@
     <name>CEventStatisticsViewComp</name>
     <message>
         <location filename="../../../Include/imtloggui/CEventStatisticsViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtloggui/ui_CEventStatisticsViewComp.h" line="+55"/>
         <source>ScrollArea</source>
         <translation>ScrollArea</translation>
     </message>
@@ -1071,6 +7944,7 @@
     <name>CEventViewComp</name>
     <message>
         <location filename="../../../Include/imtloggui/CEventViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtloggui/ui_CEventViewComp.h" line="+41"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1079,16 +7953,19 @@
     <name>CFeatureInfoEditorGuiComp</name>
     <message>
         <location filename="../../../Include/imtlicgui/CFeatureInfoEditorGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+73"/>
         <source>Feature Information</source>
         <translation>Feature Information</translation>
     </message>
     <message>
         <location line="+9"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+1"/>
         <source>Feature Name</source>
         <translation>Feature</translation>
     </message>
     <message>
         <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+1"/>
         <source>Feature-ID</source>
         <translation>Feature-ID</translation>
     </message>
@@ -1137,16 +8014,19 @@
     <name>CLicenseInfoEditorGuiComp</name>
     <message>
         <location filename="../../../Include/imtlicgui/CLicenseInfoEditorGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CLicenseInfoEditorGuiComp.h" line="+73"/>
         <source>Edit License</source>
         <translation>Lizenz bearbeiten</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CLicenseInfoEditorGuiComp.h" line="+1"/>
         <source>License Name</source>
         <translation>Name</translation>
     </message>
     <message>
         <location line="+12"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CLicenseInfoEditorGuiComp.h" line="+1"/>
         <source>License-ID</source>
         <translation>Lizenz-ID</translation>
     </message>
@@ -1155,6 +8035,7 @@
     <name>CMenuPanel</name>
     <message>
         <location filename="../../../Include/imtwidgets/CMenuPanel.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtwidgets/ui_CMenuPanel.h" line="+104"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1163,6 +8044,7 @@
     <name>CMultiParamsSetGuiComp</name>
     <message>
         <location filename="../../../Include/imtgui/CMultiParamsSetGuiComp.ui" line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiParamsSetGuiComp.h" line="+62"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1171,26 +8053,31 @@
     <name>CMultiSelectionEditorComp</name>
     <message>
         <location filename="../../../Include/imtgui/CMultiSelectionEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiSelectionEditorComp.h" line="+103"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+44"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiSelectionEditorComp.h" line="+1"/>
         <source>Deselect All</source>
         <translation>Auswahl aufheben</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiSelectionEditorComp.h" line="+1"/>
         <source>Select All</source>
         <translation>Alles auswählen</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiSelectionEditorComp.h" line="+1"/>
         <source>Invert</source>
         <translation>Invertieren</translation>
     </message>
     <message>
         <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiSelectionEditorComp.h" line="+1"/>
         <source>Exclusive</source>
         <translation>Exklusiv</translation>
     </message>
@@ -1222,6 +8109,7 @@
     <name>CObjectCollectionMetaInfoViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CObjectCollectionMetaInfoViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionMetaInfoViewComp.h" line="+77"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1230,31 +8118,37 @@
     <name>CObjectCollectionRevisionDialog</name>
     <message>
         <location filename="../../../Include/imtgui/CObjectCollectionRevisionDialog.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h" line="+78"/>
         <source>Select revision</source>
         <translation>Revision auswählen</translation>
     </message>
     <message>
         <location line="+25"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h" line="+2"/>
         <source>Revision</source>
         <translation>Revision</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h" line="+2"/>
         <source>Backup time</source>
         <translation>Zeitpunkt der Archivierung</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h" line="+2"/>
         <source>User</source>
         <translation>Benutzer</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h" line="+2"/>
         <source>SW Version</source>
         <translation>Software-Version</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionRevisionDialog.h" line="+2"/>
         <source>Comment</source>
         <translation>Kommentar</translation>
     </message>
@@ -1263,31 +8157,37 @@
     <name>CObjectCollectionViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CObjectCollectionViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionViewComp.h" line="+264"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+37"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionViewComp.h" line="+2"/>
         <source>1</source>
         <translation>1</translation>
     </message>
     <message>
         <location line="+105"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionViewComp.h" line="+1"/>
         <source>Enter some text to filter the item list</source>
         <translation>Suchbegriff eingeben</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionViewComp.h" line="+1"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
         <location line="+157"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionViewComp.h" line="+1"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
         <location line="+43"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CObjectCollectionViewComp.h" line="+1"/>
         <source>TextLabel</source>
         <translation>TextLabel</translation>
     </message>
@@ -1296,6 +8196,7 @@
     <name>CPageDecoratorComp</name>
     <message>
         <location filename="../../../Include/imtgui/CPageDecoratorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPageDecoratorComp.h" line="+145"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1304,26 +8205,31 @@
     <name>CPaginationGuiComp</name>
     <message>
         <location filename="../../../Include/imtgui/CPaginationGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPaginationGuiComp.h" line="+123"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+85"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPaginationGuiComp.h" line="+1"/>
         <source>&lt;&lt;</source>
         <translation>&lt;&lt;</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPaginationGuiComp.h" line="+1"/>
         <source>&lt;</source>
         <translation>&lt;</translation>
     </message>
     <message>
         <location line="+40"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPaginationGuiComp.h" line="+1"/>
         <source>&gt;</source>
         <translation>&gt;</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPaginationGuiComp.h" line="+1"/>
         <source>&gt;&gt;</source>
         <translation>&gt;&gt;</translation>
     </message>
@@ -1332,41 +8238,49 @@
     <name>CPersonalAccessTokenManagerGuiComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CPersonalAccessTokenManagerGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+135"/>
         <source>Personal Access Token Manager</source>
         <translation>Persönlicher-Zugriffstoken-Manager</translation>
     </message>
     <message>
         <location line="+21"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>User: &lt;not set&gt;</source>
         <translation>Benutzer: &lt;nicht gesetzt&gt;</translation>
     </message>
     <message>
         <location line="+29"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>Personal Access Tokens</source>
         <translation>Persönliche Zugriffstoken</translation>
     </message>
     <message>
         <location line="+19"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>Create</source>
         <translation>Erstellen</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>Revoke</source>
         <translation>Widerrufen</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>Delete</source>
         <translation>Löschen</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
     </message>
     <message>
         <location line="+25"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CPersonalAccessTokenManagerGuiComp.h" line="+1"/>
         <source>Token Details</source>
         <translation>Token-Details</translation>
     </message>
@@ -1375,31 +8289,37 @@
     <name>CPluginStatusViewerComp</name>
     <message>
         <location filename="../../../Include/imtgui/CPluginStatusViewerComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPluginStatusViewerComp.h" line="+62"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+25"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPluginStatusViewerComp.h" line="+2"/>
         <source>TimeStamp</source>
         <translation>Zeitstempel</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPluginStatusViewerComp.h" line="+2"/>
         <source>Status</source>
         <translation>Status</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPluginStatusViewerComp.h" line="+2"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPluginStatusViewerComp.h" line="+2"/>
         <source>Path</source>
         <translation>Pfad</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPluginStatusViewerComp.h" line="+2"/>
         <source>Error</source>
         <translation>Fehler</translation>
     </message>
@@ -1408,6 +8328,7 @@
     <name>CPopupTestGuiComp</name>
     <message>
         <location filename="../../../Include/imtgui/CPopupTestGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+389"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1416,105 +8337,132 @@
         <location line="+20"/>
         <location line="+474"/>
         <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
+        <location line="+1"/>
+        <location line="+24"/>
+        <location line="+1"/>
         <source>Anchor</source>
         <translation>Anker</translation>
     </message>
     <message>
         <location line="-449"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="-24"/>
         <source>Standart popup</source>
         <translation>Standard Popup</translation>
     </message>
     <message>
         <location line="+15"/>
         <location line="+124"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
+        <location line="+7"/>
         <source>Info</source>
         <translation>Information</translation>
     </message>
     <message>
         <location line="-111"/>
         <location line="+121"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="-6"/>
+        <location line="+7"/>
         <source>Warning</source>
         <translation>Warnung</translation>
     </message>
     <message>
         <location line="-108"/>
         <location line="+115"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="-6"/>
+        <location line="+7"/>
         <source>Error</source>
         <translation>Fehler</translation>
     </message>
     <message>
         <location line="-102"/>
         <location line="+109"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="-6"/>
+        <location line="+7"/>
         <source>Critical</source>
         <translation>Kritisch</translation>
     </message>
     <message>
         <location line="-78"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="-6"/>
         <source>Extended popup</source>
         <translation>Popup erweitert</translation>
     </message>
     <message>
         <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Category</source>
         <translation>Kategorie</translation>
     </message>
     <message>
         <location line="+9"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>None</source>
         <translation>Keine</translation>
     </message>
     <message>
         <location line="+47"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+5"/>
         <source>Timeout</source>
         <translation>Zeit abgelaufen</translation>
     </message>
     <message>
         <location line="+9"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Require user action</source>
         <translation>Benötigt Benutzeraktion</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>5s</source>
         <translation>5s</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>10s</source>
         <translation>10s</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>15s</source>
         <translation>15s</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>20s</source>
         <translation>20s</translation>
     </message>
     <message>
         <location line="+53"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Message</source>
         <translation>Meldung</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Widget without close control</source>
         <translation>Assistent ohne Schließkontrolle</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Widget with close control</source>
         <translation>Assistent mit Schließkontrolle</translation>
     </message>
     <message>
         <location line="+39"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Allow closing on mouse click</source>
         <translation>Schließen über Mausklick erlaubt</translation>
     </message>
     <message>
         <location line="+55"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CPopupTestGuiComp.h" line="+1"/>
         <source>Use area provider</source>
         <translation>Bereichsanbieter verwenden</translation>
     </message>
@@ -1523,36 +8471,43 @@
     <name>CProductInstanceInfoEditorComp</name>
     <message>
         <location filename="../../../Include/imtlicgui/CProductInstanceInfoEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="+120"/>
         <source>Edit Product Instance</source>
         <translation>Produktinstanz bearbeiten</translation>
     </message>
     <message>
         <location line="+15"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="+1"/>
         <source>Instance-ID</source>
         <translation>MAC-Adresse</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="+1"/>
         <source>Customer</source>
         <translation>Kunde</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="+1"/>
         <source>Product</source>
         <translation>Produkt</translation>
     </message>
     <message>
         <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="+1"/>
         <source>Licenses</source>
         <translation>Lizenzen</translation>
     </message>
     <message>
         <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="+3"/>
         <source>License</source>
         <translation>Lizenz</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoEditorComp.h" line="-1"/>
         <source>Expiration</source>
         <translation>Gültig bis</translation>
     </message>
@@ -1561,52 +8516,63 @@
     <name>CProductInstanceInfoViewComp</name>
     <message>
         <location filename="../../../Include/imtlicgui/CProductInstanceInfoViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+184"/>
         <source>Edit Product Instance</source>
         <translation>Produktinstanz bearbeiten</translation>
     </message>
     <message>
         <location line="+41"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+2"/>
         <source>Create Transaction Code...</source>
         <translation>Transaktionscode erstellen...</translation>
     </message>
     <message>
         <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+2"/>
         <source>Load License...</source>
         <translation>Lizenz laden...</translation>
     </message>
     <message>
         <location line="+32"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+2"/>
         <source>Instance-ID</source>
         <translation>MAC-Adresse</translation>
     </message>
     <message>
         <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+1"/>
         <source>Customer</source>
         <translation>Kunde</translation>
     </message>
     <message>
         <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+1"/>
         <source>Product</source>
         <translation>Produkt</translation>
     </message>
     <message>
         <location line="+28"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+1"/>
         <source>Features</source>
         <translation>Features</translation>
     </message>
     <message>
         <location line="+31"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="+4"/>
         <source>Feature</source>
         <translation>Feature</translation>
     </message>
     <message>
         <location line="-173"/>
         <location line="+178"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="-12"/>
+        <location line="+11"/>
         <source>License</source>
         <translation>Lizenz</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CProductInstanceInfoViewComp.h" line="-1"/>
         <source>Valid</source>
         <translation>Gültig</translation>
     </message>
@@ -1615,11 +8581,13 @@
     <name>CProgressDialog</name>
     <message>
         <location filename="../../../Include/imtgui/CProgressDialog.ui" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CProgressDialog.h" line="+83"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+68"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CProgressDialog.h" line="+2"/>
         <source>Some work in progress...</source>
         <translation>In Bearbeitung...</translation>
     </message>
@@ -1628,101 +8596,244 @@
     <name>CRemoteStandardLoginGuiComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+404"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+89"/>
-        <location line="+346"/>
+        <location line="+366"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
+        <location line="+11"/>
         <source>Password</source>
         <translation>Passwort</translation>
     </message>
     <message>
-        <location line="-339"/>
+        <location line="-359"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="-10"/>
         <source>User</source>
         <translation>Benutzer</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+17"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
+        <source>Code</source>
+        <translation>Code</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Code aus Ihrer Authenticator-App oder ein Wiederherstellungscode</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
         <source>Remember me</source>
         <translation>Login merken</translation>
     </message>
     <message>
         <location line="+29"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+2"/>
         <source>Login</source>
         <translation>Einloggen</translation>
     </message>
     <message>
         <location line="+29"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
         <source>Please enter your credentials to log in.</source>
         <translation>Bitte die Logindaten eingeben</translation>
     </message>
     <message>
         <location line="+163"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+2"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
         <location line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
         <source>Please, enter the password for system administrator</source>
         <translation>Bitte das Passwort für den Systemadministrator eingeben</translation>
     </message>
     <message>
         <location line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+2"/>
         <source>Confirm Password</source>
         <translation>Passwort bestätigen</translation>
     </message>
     <message>
         <location line="+55"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
         <source>No connection to the server</source>
         <translation>Keine Verbindung zu dem Server</translation>
     </message>
     <message>
         <location line="+38"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h" line="+1"/>
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+332"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
     </message>
 </context>
 <context>
     <name>CReportDocumentViewComp</name>
     <message>
         <location filename="../../../Include/imtreportgui/CReportDocumentViewComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtreportgui/ui_CReportDocumentViewComp.h" line="+51"/>
         <source>Report</source>
         <translation>Bericht</translation>
+    </message>
+</context>
+<context>
+    <name>CRoleDocumentValidatorComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CRoleDocumentValidatorComp.cpp" line="+55"/>
+        <source>Role-ID can&apos;t be empty!</source>
+        <translation>Die Role-ID darf nicht leer sein!</translation>
+    </message>
+    <message>
+        <location line="+132"/>
+        <source>Role with ID: &apos;%1&apos; already exists</source>
+        <translation>Eine Rolle mit der ID &apos;%1&apos; existiert bereits</translation>
+    </message>
+    <message>
+        <location line="-78"/>
+        <source>Permission &apos;%1&apos; is not allowed for tenant &apos;%2&apos;</source>
+        <translation>Die Berechtigung &apos;%1&apos; ist für die Organisation &apos;%2&apos; nicht erlaubt</translation>
+    </message>
+    <message>
+        <location line="+55"/>
+        <location line="+17"/>
+        <source>The roles cannot be read to check the role ID</source>
+        <translation>Die Rollen können nicht gelesen werden, um die Rollen-ID zu prüfen</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>The parent role &apos;%1&apos; belongs to another organization</source>
+        <translation>Die übergeordnete Rolle &apos;%1&apos; gehört zu einer anderen Organisation</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>The parent role &apos;%1&apos; belongs to another product</source>
+        <translation>Die übergeordnete Rolle &apos;%1&apos; gehört zu einem anderen Produkt</translation>
     </message>
 </context>
 <context>
     <name>CServerConnectionEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CServerConnectionEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CServerConnectionEditorComp.h" line="+114"/>
         <source>Edit Addresses</source>
         <translation>Adressen bearbeiten</translation>
     </message>
     <message>
         <location line="+27"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CServerConnectionEditorComp.h" line="+1"/>
         <source>Host</source>
         <translation>Host</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CServerConnectionEditorComp.h" line="+1"/>
         <source>HTTP Port</source>
         <translation>HTTP-Port</translation>
     </message>
     <message>
         <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CServerConnectionEditorComp.h" line="+1"/>
         <source>Websocket Port</source>
         <translation>WebSocket-Port</translation>
     </message>
     <message>
         <location line="+18"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CServerConnectionEditorComp.h" line="+1"/>
         <source>gRPC Port</source>
         <translation>gRPC-Port</translation>
+    </message>
+</context>
+<context>
+    <name>CServerSettingsControllerComp</name>
+    <message>
+        <source>Only the superuser may read the settings of the server</source>
+        <translation>Nur der Superuser darf die Servereinstellungen lesen</translation>
+    </message>
+    <message>
+        <source>The settings of the server are not available</source>
+        <translation>Die Servereinstellungen sind nicht verfügbar</translation>
+    </message>
+    <message>
+        <source>The settings of the server cannot be read</source>
+        <translation>Die Servereinstellungen können nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>Only the superuser may change the settings of the server</source>
+        <translation>Nur der Superuser darf die Servereinstellungen ändern</translation>
+    </message>
+    <message>
+        <source>The section and its data are required</source>
+        <translation>Der Abschnitt und seine Daten sind erforderlich</translation>
+    </message>
+    <message>
+        <source>The data of the section are invalid</source>
+        <translation>Die Daten des Abschnitts sind ungültig</translation>
+    </message>
+    <message>
+        <source>Only the superuser may send a test mail</source>
+        <translation>Nur der Superuser darf eine Test-E-Mail senden</translation>
+    </message>
+    <message>
+        <source>This server sends no mails</source>
+        <translation>Dieser Server sendet keine E-Mails</translation>
+    </message>
+    <message>
+        <source>A valid e-mail address of the recipient is required</source>
+        <translation>Eine gültige E-Mail-Adresse des Empfängers ist erforderlich</translation>
+    </message>
+    <message>
+        <source>Test mail</source>
+        <translation>Test-E-Mail</translation>
+    </message>
+    <message>
+        <source>This is a test mail of the server. The settings of the mail server work.</source>
+        <translation>Dies ist eine Test-E-Mail des Servers. Die Einstellungen des Mailservers funktionieren.</translation>
+    </message>
+    <message>
+        <source>The test mail could not be sent. Check the settings of the mail server</source>
+        <translation>Die Test-E-Mail konnte nicht gesendet werden. Prüfen Sie die Einstellungen des Mailservers</translation>
+    </message>
+    <message>
+        <source>Unknown section '%1'</source>
+        <translation>Unbekannter Abschnitt '%1'</translation>
+    </message>
+    <message>
+        <source>The settings could not be changed</source>
+        <translation>Die Einstellungen konnten nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>The server is busy, the settings were not read or changed. Try again later</source>
+        <translation>Der Server ist ausgelastet, die Einstellungen wurden weder gelesen noch geändert. Versuchen Sie es später erneut</translation>
     </message>
 </context>
 <context>
     <name>CSimpleAttributeManagerViewComp</name>
     <message>
         <location filename="../../../Include/imtgui/CSimpleAttributeManagerViewComp.ui" line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CSimpleAttributeManagerViewComp.h" line="+55"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
@@ -1731,16 +8842,19 @@
     <name>CStandardAccountMenuComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CStandardAccountMenuComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardAccountMenuComp.h" line="+158"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardAccountMenuComp.h" line="+3"/>
         <source>Preferences</source>
         <translation>Voreinstellungen</translation>
     </message>
     <message>
         <location line="+39"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardAccountMenuComp.h" line="+2"/>
         <source>Logout</source>
         <translation>Ausloggen</translation>
     </message>
@@ -1749,32 +8863,39 @@
     <name>CStandardDocumentViewDecorator</name>
     <message>
         <location filename="../../../Include/imtgui/CStandardDocumentViewDecorator.ui" line="+207"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CStandardDocumentViewDecorator.h" line="+227"/>
         <source>Undo</source>
         <translation>Rückgängig</translation>
     </message>
     <message>
         <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CStandardDocumentViewDecorator.h" line="+1"/>
         <source>Redo</source>
         <translation>Wiederholen</translation>
     </message>
     <message>
         <location line="-79"/>
         <location line="+17"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CStandardDocumentViewDecorator.h" line="-3"/>
+        <location line="+1"/>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
     <message>
         <location line="-51"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CStandardDocumentViewDecorator.h" line="-3"/>
         <source>New</source>
         <translation>Neu</translation>
     </message>
     <message>
         <location line="+17"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CStandardDocumentViewDecorator.h" line="+1"/>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
     <message>
         <location line="+175"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CStandardDocumentViewDecorator.h" line="+5"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
@@ -1783,135 +8904,177 @@
     <name>CStandardLoginGuiComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+326"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+96"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+1"/>
         <source>User</source>
         <translation>Benutzer</translation>
     </message>
     <message>
         <location line="+60"/>
         <location line="+234"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+3"/>
+        <location line="+6"/>
         <source>Password</source>
         <translation>Passwort</translation>
     </message>
     <message>
         <location line="-287"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="-8"/>
         <source>Remember me</source>
         <translation>Login merken</translation>
     </message>
     <message>
         <location line="+95"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+4"/>
         <source>Login</source>
         <translation>Einloggen</translation>
     </message>
     <message>
         <location line="-65"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="-3"/>
         <source>Please enter your credentials to log in.</source>
         <translation>Bitte die Logindaten eingeben.</translation>
     </message>
     <message>
         <location line="+153"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+5"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
         <location line="+74"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+1"/>
         <source>Please, enter the password for system administrator</source>
         <translation>Bitte das Passwort für den Systemadministrator eingeben</translation>
     </message>
     <message>
         <location line="+50"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+2"/>
         <source>Confirm Password</source>
         <translation>Passwort bestätigen</translation>
     </message>
     <message>
         <location line="+42"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CStandardLoginGuiComp.h" line="+1"/>
         <source>No connection to the server</source>
         <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+267"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+10"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.ui" line="+3"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
     </message>
 </context>
 <context>
     <name>CTaskManagerGuiComp</name>
     <message>
         <location filename="../../../Include/imthypegui/CTaskManagerGuiComp.ui" line="+100"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+251"/>
         <source>Add</source>
         <translation>Hinzufügen</translation>
     </message>
     <message>
         <location line="+29"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Duplicate current inspection</source>
         <translation>Aktuelle Inspektion duplizieren</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Duplicate</source>
         <translation>Duplizieren</translation>
     </message>
     <message>
         <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Remove current inspection</source>
         <translation>Aktuelle Inspektion entfernen</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
         <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Show acquisition manager</source>
         <translation>Erfassungsmanager anzeigen</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Inputs...</source>
         <translation>Eingaben...</translation>
     </message>
     <message>
         <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Show trigger table</source>
         <translation>Triggertabelle anzeigen</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Triggers...</source>
         <translation>Trigger...</translation>
     </message>
     <message>
         <location line="+22"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Hide inspections list</source>
         <translation>Inspektionsliste ausblenden</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Hide</source>
         <translation>Ausblenden</translation>
     </message>
     <message>
         <location line="+26"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Run all inspections</source>
         <translation>Alle Inspektionen ausführen</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Test Product</source>
         <translation>Produkt testen</translation>
     </message>
     <message>
         <location line="+45"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+1"/>
         <source>Total Inspections:</source>
         <translation>Inspektionen gesamt:</translation>
     </message>
     <message>
         <location line="+61"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Show inspections list</source>
         <translation>Inspektionsliste anzeigen</translation>
     </message>
     <message>
         <location line="+3"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskManagerGuiComp.h" line="+2"/>
         <source>Show</source>
         <translation>Anzeigen</translation>
     </message>
@@ -1920,36 +9083,43 @@
     <name>CTaskSettingsDialog</name>
     <message>
         <location filename="../../../Include/imthypegui/CTaskSettingsDialog.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+159"/>
         <source>Task Settings</source>
         <translation>Aufgabeneinstellungen</translation>
     </message>
     <message>
         <location line="+6"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+1"/>
         <source>Active</source>
         <translation>Aktiv</translation>
     </message>
     <message>
         <location line="+7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+1"/>
         <source>Task Name</source>
         <translation>Aufgabenname</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+1"/>
         <source>User-ID</source>
         <translation>Benutzerkennung</translation>
     </message>
     <message>
         <location line="+10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+1"/>
         <source>Input-ID</source>
         <translation>Eingabe-ID</translation>
     </message>
     <message>
         <location line="+29"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+1"/>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
     <message>
         <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsDialog.h" line="+1"/>
         <source>Description</source>
         <translation>Beschreibung</translation>
     </message>
@@ -1958,36 +9128,43 @@
     <name>CTaskSettingsGuiComp</name>
     <message>
         <location filename="../../../Include/imthypegui/CTaskSettingsGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="+159"/>
         <source>Task Settings</source>
         <translation>Aufgabeneinstellungen</translation>
     </message>
     <message>
         <location line="+31"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="+1"/>
         <source>Active</source>
         <translation>Aktiv</translation>
     </message>
     <message>
         <location line="+24"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="+3"/>
         <source>Task Name</source>
         <translation>Aufgabenname</translation>
     </message>
     <message>
         <location line="-10"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="-1"/>
         <source>User-ID</source>
         <translation>Benutzerkennung</translation>
     </message>
     <message>
         <location line="-7"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="-1"/>
         <source>Input-ID</source>
         <translation>Eingabe-ID</translation>
     </message>
     <message>
         <location line="+52"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="+3"/>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
     <message>
         <location line="+34"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imthypegui/ui_CTaskSettingsGuiComp.h" line="+1"/>
         <source>Description</source>
         <translation>Beschreibung</translation>
     </message>
@@ -1996,6 +9173,7 @@
     <name>CThumbnailDecoratorGuiComp</name>
     <message>
         <location filename="../../../Include/imtgui/CThumbnailDecoratorGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+536"/>
         <source>Main Window</source>
         <translation>Hauptfenster</translation>
     </message>
@@ -2003,36 +9181,45 @@
         <location line="+114"/>
         <location line="+50"/>
         <location line="+20"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+3"/>
+        <location line="+1"/>
+        <location line="+1"/>
         <source>...</source>
         <translation>...</translation>
     </message>
     <message>
         <location line="+35"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+1"/>
         <source>Welcome</source>
         <translation>Willkommen</translation>
     </message>
     <message>
         <location line="+93"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+1"/>
         <source>Commands</source>
         <translation>Befehle</translation>
     </message>
     <message>
         <location line="+27"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+1"/>
         <source>Log out</source>
         <translation>Ausloggen</translation>
     </message>
     <message>
         <location line="+19"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+4"/>
         <source>Dashboard</source>
         <translation>Dashboard</translation>
     </message>
     <message>
         <location line="+90"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+2"/>
         <source>Quit</source>
         <translation>Beenden</translation>
     </message>
     <message>
         <location line="+203"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+4"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
@@ -2041,66 +9228,79 @@
     <name>CTimeFilterParamEditorComp</name>
     <message>
         <location filename="../../../Include/imtgui/CTimeFilterParamEditorComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+95"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Total Period</source>
         <translation>Gesamter Zeitraum</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last Hour</source>
         <translation>Letzte Stunde</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last 4 Hours</source>
         <translation>Letzten 4 Stunden</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last 8 Hours</source>
         <translation>Letzten 8 Stunden</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last Day</source>
         <translation>Gestern</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last Week</source>
         <translation>Letzte Woche</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last Month</source>
         <translation>Letzter Monat</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last Quarter</source>
         <translation>Letztes Quartal</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>Last Year</source>
         <translation>Letztes Jahr</translation>
     </message>
     <message>
         <location line="+5"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>User-Defined</source>
         <translation>Benutzerdefiniert</translation>
     </message>
     <message>
         <location line="+41"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+2"/>
         <source>From</source>
         <translation>von</translation>
     </message>
     <message>
         <location line="+16"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CTimeFilterParamEditorComp.h" line="+1"/>
         <source>To</source>
         <translation>bis</translation>
     </message>
@@ -2108,7 +9308,7 @@
 <context>
     <name>Calendar</name>
     <message>
-        <location filename="../../../Qml/imtcontrols/Inputs/Calendar.qml" line="+70"/>
+        <location filename="../../../Qml/imtcontrols/Inputs/Calendar.qml" line="+78"/>
         <source>January</source>
         <translation>Januar</translation>
     </message>
@@ -2500,7 +9700,7 @@
         <translation>Nichts ausgewählt</translation>
     </message>
     <message>
-        <location line="+494"/>
+        <location line="+495"/>
         <source>Try a different search</source>
         <translation>Versuchen Sie eine andere Suche</translation>
     </message>
@@ -2527,6 +9727,22 @@
     </message>
 </context>
 <context>
+    <name>CollectionComboBox</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionComboBox.qml" line="+33"/>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionComboBoxElementView</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionComboBoxElementView.qml" line="+29"/>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+</context>
+<context>
     <name>CollectionFieldFilterDelegate</name>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionFieldFilterDelegate.qml" line="+50"/>
@@ -2537,7 +9753,7 @@
 <context>
     <name>CollectionRepresentation</name>
     <message>
-        <location filename="../../../Qml/imtguigql/CollectionRepresentation.qml" line="+418"/>
+        <location filename="../../../Qml/imtguigql/CollectionRepresentation.qml" line="+429"/>
         <source>Unable to remove elements</source>
         <translation>Elemente können nicht entfernt werden</translation>
     </message>
@@ -2601,12 +9817,7 @@
         <translation>Ausgewähltes Element löschen</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Remove selected item from the collection ?</source>
-        <translation>Artikel aus der Sammlung entfernen?</translation>
-    </message>
-    <message>
-        <location line="+134"/>
+        <location line="+150"/>
         <source>Please enter the name of the new node</source>
         <translation>Bitte geben Sie den Namen des neuen Knotens ein</translation>
     </message>
@@ -2621,7 +9832,7 @@
         <translation>Bitte die Beschreibung des Dokuments eingeben:</translation>
     </message>
     <message>
-        <location line="+75"/>
+        <location line="+76"/>
         <source>Rename document</source>
         <translation>Dokument umbenennen</translation>
     </message>
@@ -2636,10 +9847,12 @@
         <translation>Beschreibung setzen</translation>
     </message>
     <message>
+        <location line="-150"/>
         <source>Delete the selected item?</source>
         <translation>Ausgewähltes Element löschen?</translation>
     </message>
     <message>
+        <location line="-3"/>
         <source>Delete &quot;%1&quot;?</source>
         <translation>„%1“ löschen?</translation>
     </message>
@@ -2655,7 +9868,7 @@
 <context>
     <name>CollectionView</name>
     <message>
-        <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+615"/>
+        <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+756"/>
         <source>Select an item to view additional information</source>
         <translation>Wählen Sie ein Element aus, um weitere Informationen anzuzeigen</translation>
     </message>
@@ -2673,6 +9886,11 @@
         <translation>Noch keine Einträge vorhanden</translation>
     </message>
     <message>
+        <location line="-3"/>
+        <source>Unable to load the list</source>
+        <translation>Die Liste konnte nicht geladen werden</translation>
+    </message>
+    <message>
         <location line="+12"/>
         <source>%1 filters are narrowing this list down.</source>
         <translation>%1 Filter schränken diese Liste ein.</translation>
@@ -2683,12 +9901,12 @@
         <translation>Elemente, die dieser Sammlung hinzugefügt werden, erscheinen hier.</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+40"/>
         <source>Clear all filters</source>
         <translation>Alle Filter löschen</translation>
     </message>
     <message>
-        <location line="+145"/>
+        <location line="+144"/>
         <source>Hide filters</source>
         <translation>Filter ausblenden</translation>
     </message>
@@ -2711,17 +9929,12 @@
         <translation>Ausgewähltes Element löschen</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Remove selected item from the collection ?</source>
-        <translation>Artikel aus der Sammlung entfernen?</translation>
-    </message>
-    <message>
-        <location line="+120"/>
+        <location line="+125"/>
         <source>The object has been successfully imported</source>
         <translation>Objekt wurde erfolgreich importiert</translation>
     </message>
     <message>
-        <location line="+101"/>
+        <location line="+100"/>
         <source>Duplicate</source>
         <translation>Duplizieren</translation>
     </message>
@@ -2761,12 +9974,12 @@
         <translation>Datei importieren</translation>
     </message>
     <message>
-        <location line="+104"/>
+        <location line="+105"/>
         <source>Save file</source>
         <translation>Datei speichern</translation>
     </message>
     <message>
-        <location line="+65"/>
+        <location line="+100"/>
         <source>Delete all items with the current filter?</source>
         <translation>Alle Elemente mit dem aktuellen Filter löschen?</translation>
     </message>
@@ -2826,7 +10039,7 @@
         <translation>Geben Sie den Namen ein</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+44"/>
         <source>Deleting elements</source>
         <translation>Elemente löschen</translation>
     </message>
@@ -2836,19 +10049,23 @@
         <translation>Elemente wiederherstellen</translation>
     </message>
     <message>
-        <location line="-114"/>
+        <location line="-116"/>
         <source>Set description</source>
         <translation>Beschreibung setzen</translation>
     </message>
     <message>
+        <location line="-167"/>
+        <location line="+17"/>
         <source>Delete the selected item?</source>
         <translation>Ausgewähltes Element löschen?</translation>
     </message>
     <message>
+        <location line="-12"/>
         <source>Delete the selected items (%1)?</source>
         <translation>Ausgewählte Elemente (%1) löschen?</translation>
     </message>
     <message>
+        <location line="+8"/>
         <source>Delete &quot;%1&quot;?</source>
         <translation>„%1“ löschen?</translation>
     </message>
@@ -2891,9 +10108,17 @@
     </message>
 </context>
 <context>
+    <name>CommandRepresentationController</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/CommandRepresentationController.qml" line="+84"/>
+        <source>The server did not answer. The current state is shown.</source>
+        <translation>Der Server hat nicht geantwortet. Der aktuelle Stand wird angezeigt.</translation>
+    </message>
+</context>
+<context>
     <name>Configurator</name>
     <message>
-        <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+39"/>
+        <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+38"/>
         <source>Settings have been saved successfully</source>
         <translation>Einstellungen wurden erfolgreich gespeichert</translation>
     </message>
@@ -2924,64 +10149,1687 @@
     </message>
 </context>
 <context>
-    <name>ContractView</name>
+    <name>ConnectedProductCollectionView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+42"/>
-        <source>Relationship and counterparty tenant are required.</source>
-        <translation>Beziehung und Partnermandant sind erforderlich.</translation>
+        <location filename="../../../Qml/imtguigql/ConnectedProductCollectionView.qml" line="+26"/>
+        <source>Removing a product</source>
+        <translation>Produkt wird entfernt</translation>
     </message>
     <message>
-        <location line="+46"/>
-        <source>Cooperation Contract</source>
-        <translation>Kooperationsvertrag</translation>
+        <location line="+2"/>
+        <source>All tokens of its servers are revoked. Its roles stay.</source>
+        <translation>Alle Token seiner Server werden widerrufen. Seine Rollen bleiben erhalten.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Relationship</source>
-        <translation>Beziehung</translation>
+        <location line="+3"/>
+        <source>Product</source>
+        <translation>Produkt</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectedProductView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+87"/>
+        <location line="+70"/>
+        <source>General</source>
+        <translation>Allgemein</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <location line="+102"/>
-        <source>Select relationship...</source>
-        <translation>Beziehung auswählen...</translation>
-    </message>
-    <message>
-        <location line="-95"/>
-        <location line="+27"/>
-        <source>Select</source>
-        <translation>Auswählen</translation>
-    </message>
-    <message>
-        <location line="-17"/>
-        <source>Counterparty Tenant</source>
-        <translation>Partnermandant</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <location line="+55"/>
-        <source>Select tenant...</source>
-        <translation>Mandant auswählen...</translation>
-    </message>
-    <message>
-        <location line="-37"/>
-        <source>Scope</source>
-        <translation>Umfang</translation>
+        <location line="-68"/>
+        <source>Servers</source>
+        <translation>Server</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Optional — agreed scope of cooperation</source>
-        <translation>Optional — vereinbarter Umfang der Zusammenarbeit</translation>
+        <source>Administration</source>
+        <translation>Administration</translation>
+    </message>
+    <message>
+        <location line="+78"/>
+        <source>Product-ID</source>
+        <translation>Produkt-ID</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The ID cannot be changed after saving: tokens, roles and permissions refer to it</source>
+        <translation>Die ID kann nach dem Speichern nicht geändert werden: Tokens, Rollen und Berechtigungen verweisen darauf</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Tokens, roles and permissions refer to this ID, so it cannot be changed</source>
+        <translation>Tokens, Rollen und Berechtigungen verweisen auf diese ID, daher kann sie nicht geändert werden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the ID of the product</source>
+        <translation>Geben Sie die ID des Produkts ein</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the name</source>
+        <translation>Geben Sie den Namen ein</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the description</source>
+        <translation>Geben Sie die Beschreibung ein</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectedProductsPage</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/ConnectedProductsPage.qml" line="+31"/>
+        <source>Products</source>
+        <translation>Produkte</translation>
+    </message>
+</context>
+<context>
+    <name>ConstrainedIntegerParamEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/ConstrainedIntegerParamEditor.qml" line="+33"/>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Geben Sie eine ganze Zahl von %1 bis %2 ein</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAllocationDialog</name>
+    <message>
+        <source>Choose among the permissions your organization holds. A user of %1 gets them once the user has accepted the terms of the contract.</source>
+        <translation>Wählen Sie aus den Berechtigungen Ihrer Organisation. Ein Benutzer von %1 erhält sie, sobald er die Vertragsbedingungen angenommen hat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+51"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+135"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="-136"/>
+        <source>Give</source>
+        <translation>Erteilen</translation>
+    </message>
+    <message>
+        <location line="+129"/>
+        <source>Choose the party receiving the permissions</source>
+        <translation>Wählen Sie die Partei, die die Berechtigungen erhält</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>To</source>
+        <translation>An</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Choose among the permissions your organization holds. %1 gives them to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Wählen Sie aus den Berechtigungen Ihrer Organisation. %1 gibt sie an seine Gruppen weiter; solange der Vertrag gilt, arbeiten deren Mitglieder damit in Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>the party</source>
+        <translation>die Partei</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Your organization holds no permissions to give. They are chosen on the page Available permissions.</source>
+        <translation>Ihre Organisation hat keine Berechtigungen zu vergeben. Sie werden auf der Seite „Verfügbare Berechtigungen“ gewählt.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Until</source>
+        <translation>Bis</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Empty: while the contract is in force</source>
+        <translation>Leer: solange der Vertrag gilt</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Comment</source>
+        <translation>Kommentar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Optional</source>
+        <translation>Optional</translation>
+    </message>
+    <message>
+        <location line="-128"/>
+        <source>Template of the role %1</source>
+        <translation>Vorlage der Rolle %1</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Permissions chosen one by one</source>
+        <translation>Einzeln gewählte Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
+        <translation>Die Berechtigungen folgen der Vorlage: eine Änderung der Rolle ändert sie in jedem Vertrag, in dem sie vergeben wurde</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Given once: a change of a template does not change them</source>
+        <translation>Einmal vergeben: eine Änderung einer Vorlage ändert sie nicht</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Die Vorlage wird in der Rolle auf der Seite Rollen der Parteien bearbeitet. %1 gibt die Berechtigungen an ihre Gruppen weiter; solange der Vertrag gilt, arbeiten deren Mitglieder damit in Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt, sobald sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDialog.qml" line="+20"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Unsaved changes</source>
+        <translation>Nicht gespeicherte Änderungen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The changes of the terms are not saved. Close the contract and lose them?</source>
+        <translation>Die Änderungen der Bedingungen sind nicht gespeichert. Den Vertrag schließen und sie verwerfen?</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+</context>
+<context>
+    <name>ContractDocumentsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+84"/>
+        <location line="+48"/>
+        <source>Internal</source>
+        <translation>Intern</translation>
+    </message>
+    <message>
+        <location line="-48"/>
+        <source>All parties</source>
+        <translation>Alle Parteien</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <source>Replaced</source>
+        <translation>Ersetzt</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Current</source>
+        <translation>Aktuell</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>part of the terms</source>
+        <translation>Teil der Bedingungen</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>The files of the terms were signed with the contract and stay. An internal document is seen by your organization only.</source>
+        <translation>Die Dateien der Bedingungen wurden mit dem Vertrag unterzeichnet und bleiben. Ein internes Dokument sieht nur Ihre Organisation.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The shared files are part of the terms: a new one asks the parties again. An internal document is seen by your organization only.</source>
+        <translation>Die gemeinsamen Dateien gehören zu den Bedingungen: Eine neue Datei legt sie den Parteien erneut vor. Ein internes Dokument sieht nur Ihre Organisation.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The initiator attaches the files of the terms. Your organization attaches internal documents, seen by it only.</source>
+        <translation>Die Dateien der Bedingungen fügt der Initiator an. Ihre Organisation fügt interne Dokumente an, die nur sie sieht.</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Seen by your organization only</source>
+        <translation>Nur für Ihre Organisation sichtbar</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Your organization attaches only internal documents now</source>
+        <translation>Ihre Organisation fügt jetzt nur interne Dokumente an</translation>
+    </message>
+    <message>
+        <location line="+64"/>
+        <source>New version...</source>
+        <translation>Neue Version...</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Actions</source>
+        <translation>Aktionen</translation>
+    </message>
+    <message>
+        <location line="-147"/>
+        <source>Attach file</source>
+        <translation>Datei anfügen</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>No files</source>
+        <translation>Keine Dateien</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>File</source>
+        <translation>Datei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Added</source>
+        <translation>Hinzugefügt</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Seen by</source>
+        <translation>Sichtbar für</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Download</source>
+        <translation>Herunterladen</translation>
+    </message>
+</context>
+<context>
+    <name>ContractFilterDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/ContractFilterDelegate.qml" line="+19"/>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Shared under a contract</source>
+        <translation>Über einen Vertrag geteilt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not shared under a contract</source>
+        <translation>Nicht über einen Vertrag geteilt</translation>
+    </message>
+</context>
+<context>
+    <name>ContractJournalPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+32"/>
+        <source>internal</source>
+        <translation>intern</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>No entries yet.</source>
+        <translation>Noch keine Einträge.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Time</source>
+        <translation>Zeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Event</source>
+        <translation>Ereignis</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Comment</source>
+        <translation>Kommentar</translation>
+    </message>
+</context>
+<context>
+    <name>ContractLinksPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+31"/>
+        <source>Not saved yet</source>
+        <translation>Noch nicht gespeichert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>In force</source>
+        <translation>In Kraft</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Once all parties sign</source>
+        <translation>Sobald alle Parteien unterzeichnen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Once the contract comes into force</source>
+        <translation>Sobald der Vertrag in Kraft tritt</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Ended</source>
+        <translation>Beendet</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>The links appear with the parties.</source>
+        <translation>Die Verbindungen entstehen mit den Parteien.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A link is a pair of parties that work with each other under the contract: every two parties, or the central party with each other one when the type says so. While the contract is in force, Documents lets the two share documents, and permissions are given only within a link (page Permissions). Without a link two parties of the same contract have nothing to do with each other.</source>
+        <translation>Eine Verbindung ist ein Paar von Parteien, die im Rahmen des Vertrags zusammenarbeiten: je zwei Parteien oder, wenn der Typ es vorgibt, die zentrale Partei mit jeder anderen. Solange der Vertrag gilt, teilen die beiden über „Dokumente“ Dokumente, und Berechtigungen werden nur innerhalb einer Verbindung vergeben (Seite „Berechtigungen“). Ohne Verbindung haben zwei Parteien desselben Vertrags nichts miteinander zu tun.</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+2"/>
+        <source>Its role</source>
+        <translation>Ihre Rolle</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>Other party</source>
+        <translation>Andere Partei</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Documents</source>
+        <translation>Dokumente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+</context>
+<context>
+    <name>ContractMembersPage</name>
+    <message>
+        <source>1 user</source>
+        <translation>1 Benutzer</translation>
+    </message>
+    <message>
+        <source>Accepted by %1 of %2</source>
+        <translation>Angenommen von %1 von %2</translation>
+    </message>
+    <message>
+        <source>%1 users</source>
+        <translation>%1 Benutzer</translation>
+    </message>
+    <message>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Der Vertrag erfordert keine Annahme: Die Benutzer der Gruppen erhalten seine Berechtigungen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>Remind</source>
+        <translation>Erinnern</translation>
+    </message>
+    <message>
+        <source>The users who have not answered are reminded</source>
+        <translation>Die Benutzer ohne Antwort werden erinnert</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>Antwort</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Beantwortet</translation>
+    </message>
+    <message>
+        <source>Reason</source>
+        <translation>Grund</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartiesPage</name>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups get its permissions at once.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen erhalten seine Berechtigungen sofort.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+49"/>
+        <source>leaves on %1</source>
+        <translation>scheidet am %1 aus</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>(you)</source>
+        <translation>(Sie)</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Not sent yet</source>
+        <translation>Noch nicht gesendet</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch oder, sobald der Entwurf gespeichert ist, jede Organisation über ihren Verbindungscode.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The organizations bound by the contract. Each one signs it for itself: one signature of a user with the right to sign is enough.</source>
+        <translation>Die durch den Vertrag gebundenen Organisationen. Jede unterzeichnet ihn für sich: Eine Unterschrift eines Benutzers mit Unterschriftsrecht genügt.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Add party</source>
+        <translation>Partei hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Add by code</source>
+        <translation>Per Code hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Signed</source>
+        <translation>Unterzeichnet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Found by</source>
+        <translation>Gefunden über</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Notes</source>
+        <translation>Hinweise</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Change role...</source>
+        <translation>Rolle ändern...</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location line="+39"/>
+        <source>Actions</source>
+        <translation>Aktionen</translation>
+    </message>
+    <message>
+        <location line="-156"/>
+        <source>left on %1</source>
+        <translation>ausgeschieden am %1</translation>
+    </message>
+    <message>
+        <source>(group)</source>
+        <translation>(Gruppe)</translation>
+    </message>
+    <message>
+        <source>Its users answer</source>
+        <translation>Jeder antwortet</translation>
+    </message>
+    <message>
+        <source>A contract of the organization with its own groups: the organization signs it alone, the users of the groups accept its terms each for themselves.</source>
+        <translation>Ein Vertrag der Organisation mit ihren eigenen Gruppen: Die Organisation unterzeichnet ihn allein, die Benutzer der Gruppen nehmen seine Bedingungen jeder für sich an.</translation>
+    </message>
+    <message>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch oder, sobald der Entwurf gespeichert ist, eine beliebige Organisation über ihren Verbindungscode. Oder binden Sie Gruppen Ihrer Organisation.</translation>
+    </message>
+    <message>
+        <source>Groups...</source>
+        <translation>Gruppen...</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartyDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+36"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+73"/>
+        <source>The organizations of the address book and the parties of your other contracts.</source>
+        <translation>Die Organisationen des Adressbuchs und die Parteien Ihrer anderen Verträge.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No organization to invite yet: add a partner to the address book or invite one by its code.</source>
+        <translation>Noch keine Organisation zum Einladen: Fügen Sie einen Partner zum Adressbuch hinzu oder laden Sie eine Organisation per Code ein.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <location line="+10"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Choose the organization</source>
+        <translation>Wählen Sie die Organisation</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Enter the code the organization gave you</source>
+        <translation>Geben Sie den Code ein, den Ihnen die Organisation gegeben hat</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Connection code</source>
+        <translation>Verbindungscode</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The code the organization gave you</source>
+        <translation>Der Code, den Ihnen die Organisation gegeben hat</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Choose the role of the organization in the contract</source>
+        <translation>Wählen Sie die Rolle der Organisation im Vertrag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPeriodPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+36"/>
+        <source>On the day the last party signs</source>
+        <translation>Am Tag der letzten Unterschrift</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+3"/>
+        <source>On a date</source>
+        <translation>An einem Datum</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Never: no end</source>
+        <translation>Nie: unbefristet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>After a number of days</source>
+        <translation>Nach einer Anzahl von Tagen</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>The contract comes into force on %1</source>
+        <translation>Der Vertrag tritt am %1 in Kraft</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The contract comes into force on the day the last party signs</source>
+        <translation>Der Vertrag tritt am Tag der letzten Unterschrift in Kraft</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>and runs for %1 days.</source>
+        <translation>und läuft %1 Tage.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>and runs until %1.</source>
+        <translation>und läuft bis zum %1.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>and runs with no end.</source>
+        <translation>und läuft unbefristet.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Then it is renewed for %1 days each time, unless a party stops the renewal %2 days before the end.</source>
+        <translation>Danach verlängert er sich jeweils um %1 Tage, sofern keine Partei die Verlängerung %2 Tage vor dem Ende beendet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>A party may leave it with a notice of %1 days.</source>
+        <translation>Eine Partei kann ihn mit einer Frist von %1 Tagen kündigen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A party may leave it at once.</source>
+        <translation>Eine Partei kann ihn sofort verlassen.</translation>
+    </message>
+    <message>
+        <location line="+63"/>
+        <source>Comes into force</source>
+        <translation>Tritt in Kraft</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Ends</source>
+        <translation>Endet</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Runs for</source>
+        <translation>Laufzeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Counted from the day it comes into force</source>
+        <translation>Gerechnet ab dem Tag des Inkrafttretens</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+36"/>
+        <location line="+14"/>
+        <location line="+16"/>
+        <source>days</source>
+        <translation>Tage</translation>
+    </message>
+    <message>
+        <location line="-57"/>
+        <source>Last day</source>
+        <translation>Letzter Tag</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Renewed automatically</source>
+        <translation>Verlängert sich automatisch</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Renewed for</source>
+        <translation>Verlängert um</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>A party stops the renewal at least</source>
+        <translation>Eine Partei beendet die Verlängerung mindestens</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Days before the end</source>
+        <translation>Tage vor dem Ende</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Notice to leave</source>
+        <translation>Kündigungsfrist</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A party leaves this long after its notice; 0: at once</source>
+        <translation>So lange nach der Kündigung scheidet eine Partei aus; 0: sofort</translation>
+    </message>
+    <message>
+        <source>Each user accepts the terms</source>
+        <translation>Jeder Benutzer nimmt die Bedingungen an</translation>
+    </message>
+    <message>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Ein Benutzer der Gruppen erhält die Berechtigungen des Vertrags, sobald er dessen Bedingungen angenommen hat</translation>
+    </message>
+    <message>
+        <source>Transition period</source>
+        <translation>Übergangszeit</translation>
+    </message>
+    <message>
+        <source>A user who accepted the contract this one replaces keeps it this long while not answering</source>
+        <translation>Ein Benutzer, der den hierdurch ersetzten Vertrag angenommen hat, behält ihn so lange, bis er antwortet</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPermissionsPage</name>
+    <message>
+        <source>The organization gives its permissions to its groups and may take them back at any time. A user of a group gets them once the user has accepted the terms.</source>
+        <translation>Die Organisation gibt ihren Gruppen Berechtigungen und kann sie jederzeit zurücknehmen. Ein Benutzer einer Gruppe erhält sie, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+107"/>
+        <source>1 permission (role %1)</source>
+        <translation>1 Berechtigung (Rolle %1)</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>In force</source>
+        <translation>In Kraft</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Once all parties sign</source>
+        <translation>Sobald alle Parteien unterzeichnen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Once the contract comes into force</source>
+        <translation>Sobald der Vertrag in Kraft tritt</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Not in force</source>
+        <translation>Nicht in Kraft</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Set by receiver</source>
+        <translation>Legt Empfänger fest</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>No permissions are given yet.</source>
+        <translation>Es sind noch keine Berechtigungen erteilt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
+        <translation>Jede Partei erteilt ihre eigenen Berechtigungen den Parteien, mit denen sie verbunden ist, und kann sie jederzeit zurücknehmen. Der Empfänger wählt, welche seiner Gruppen sie erhalten: für alle seine Verträge, für diesen Vertrag oder für eine Zuteilung (Schaltfläche „Gruppen“). Solange der Vertrag gilt, arbeiten die Mitglieder dieser Gruppen in der Organisation des Gebers. Nur der Empfänger sieht und wählt seine Gruppen.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Give permissions</source>
+        <translation>Berechtigungen erteilen</translation>
+    </message>
+    <message>
+        <location line="+129"/>
+        <source>Gives</source>
+        <translation>Erteilt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Receives</source>
+        <translation>Erhält</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Until</source>
+        <translation>Bis</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+41"/>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
+    </message>
+    <message>
+        <location line="-40"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="+52"/>
+        <source>Take back</source>
+        <translation>Zurücknehmen</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>Valid From</source>
-        <translation>Gültig ab</translation>
+        <source>Take back permissions</source>
+        <translation>Berechtigungen zurücknehmen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Take back these permissions? The members of the other organization lose them at once.</source>
+        <translation>Diese Berechtigungen zurücknehmen? Die Mitglieder der anderen Organisation verlieren sie sofort.</translation>
+    </message>
+    <message>
+        <location line="-266"/>
+        <source>%1 permissions (role %2)</source>
+        <translation>%1 Berechtigungen (Rolle %2)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Nothing for now (role %1)</source>
+        <translation>Derzeit nichts (Rolle %1)</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <source>own</source>
+        <translation>eigene</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>as in the contract</source>
+        <translation>wie im Vertrag</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <location line="+122"/>
+        <source>as in the organization</source>
+        <translation>wie in der Organisation</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>Who of us gets what the partners give: %1 (%2)</source>
+        <translation>Wer bei uns erhält, was die Partner erteilen: %1 (%2)</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>chosen for this contract</source>
+        <translation>für diesen Vertrag gewählt</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Change</source>
+        <translation>Ändern</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>As in the organization</source>
+        <translation>Wie in der Organisation</translation>
+    </message>
+    <message>
+        <location line="+139"/>
+        <source>As in the contract</source>
+        <translation>Wie im Vertrag</translation>
+    </message>
+    <message>
+        <location line="-103"/>
+        <source>The partners gave 1 permission, but nobody here gets it yet.</source>
+        <translation>Die Partner haben 1 Berechtigung erteilt, aber bei uns erhält sie noch niemand.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The partners gave %1 permissions, but nobody here gets them yet.</source>
+        <translation>Die Partner haben %1 Berechtigungen erteilt, aber bei uns erhält sie noch niemand.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A member allowed to distribute the permissions of contracts chooses the groups.</source>
+        <translation>Die Gruppen wählt ein Mitglied, das die Berechtigungen aus Verträgen verteilen darf.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Choose groups for this contract</source>
+        <translation>Gruppen für diesen Vertrag wählen</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Set for the whole organization</source>
+        <translation>Für die ganze Organisation festlegen</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Die Benutzer der Liste erhalten die der Liste gegebenen Berechtigungen, solange der Vertrag gilt, sobald sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Die Benutzer der Liste erhalten die der Liste gegebenen Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt und nachdem sie seine Bedingungen angenommen haben.</translation>
+    </message>
+    <message>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractReasonDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+25"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reason</source>
+        <translation>Grund</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+57"/>
+        <source>Required</source>
+        <translation>Erforderlich</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Optional</source>
+        <translation>Optional</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Leave at once because of a breach</source>
+        <translation>Wegen eines Verstoßes sofort austreten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Without the notice period. The breach is the reason.</source>
+        <translation>Ohne Kündigungsfrist. Der Verstoß ist der Grund.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractReferenceDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+27"/>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+60"/>
+        <source>The organization has no other sent contract to refer to.</source>
+        <translation>Die Organisation hat keinen anderen gesendeten Vertrag, auf den verwiesen werden kann.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Choose the contract</source>
+        <translation>Wählen Sie den Vertrag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Choose how the contracts are related</source>
+        <translation>Wählen Sie, wie die Verträge zusammenhängen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reference</source>
+        <translation>Verweis</translation>
+    </message>
+</context>
+<context>
+    <name>ContractReferencesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+61"/>
+        <source>A contract replacing another one ends it once concluded; a contract under a framework contract gives no more than it.</source>
+        <translation>Ein Vertrag, der einen anderen ersetzt, beendet ihn mit seinem Abschluss; ein Vertrag unter einem Rahmenvertrag gewährt nicht mehr als dieser.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Refer to a contract</source>
+        <translation>Auf einen Vertrag verweisen</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Reference</source>
+        <translation>Verweis</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Number</source>
+        <translation>Nummer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+</context>
+<context>
+    <name>ContractRoleSlotDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+29"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+51"/>
+        <source>Choose the role</source>
+        <translation>Wählen Sie die Rolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>At least</source>
+        <translation>Mindestens</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>At most</source>
+        <translation>Höchstens</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>0: any number</source>
+        <translation>0: beliebig viele</translation>
+    </message>
+</context>
+<context>
+    <name>ContractSignDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractSignDialog.qml" line="+26"/>
+        <source>Sign</source>
+        <translation>Unterschreiben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>You sign revision %1 of the terms for your organization. A change of the terms asks for the signatures again.</source>
+        <translation>Sie unterschreiben Revision %1 der Bedingungen für Ihre Organisation. Eine Änderung der Bedingungen erfordert erneute Unterschriften.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>e.g. Director</source>
+        <translation>z. B. Geschäftsführer</translation>
+    </message>
+</context>
+<context>
+    <name>ContractStateBar</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+30"/>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Negotiation</source>
+        <translation>Verhandlung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Signing</source>
+        <translation>Unterzeichnung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In force</source>
+        <translation>In Kraft</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ended</source>
+        <translation>Beendet</translation>
+    </message>
+    <message>
+        <location line="+160"/>
+        <source>(you)</source>
+        <translation>(Sie)</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTermsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+108"/>
+        <source>Enter the name of the contract</source>
+        <translation>Geben Sie den Namen des Vertrags ein</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>e.g. Supply agreement</source>
+        <translation>z. B. Liefervertrag</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>Valid Until</source>
-        <translation>Gültig bis</translation>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A type offers its periods, its roles and the links of the parties</source>
+        <translation>Ein Typ gibt seine Fristen, Rollen und Verbindungen der Parteien vor</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Optional: what the contract is about</source>
+        <translation>Optional: worum es im Vertrag geht</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Terms</source>
+        <translation>Bedingungen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The terms agreed, or attach the main text</source>
+        <translation>Die vereinbarten Bedingungen, oder fügen Sie den Haupttext an</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTexts</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+14"/>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Negotiation</source>
+        <translation>Verhandlung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Signing</source>
+        <translation>Unterzeichnung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Rejected</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Cancelled</source>
+        <translation>Zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+22"/>
+        <location line="+50"/>
+        <source>Signed</source>
+        <translation>Unterschrieben</translation>
+    </message>
+    <message>
+        <location line="-70"/>
+        <source>Active</source>
+        <translation>Aktiv</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Expired</source>
+        <translation>Abgelaufen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Terminated</source>
+        <translation>Beendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Superseded</source>
+        <translation>Ersetzt</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Invited</source>
+        <translation>Eingeladen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reviewing</source>
+        <translation>In Prüfung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+50"/>
+        <source>Changes requested</source>
+        <translation>Änderungen angefordert</translation>
+    </message>
+    <message>
+        <location line="-48"/>
+        <location line="+50"/>
+        <source>Approved</source>
+        <translation>Genehmigt</translation>
+    </message>
+    <message>
+        <location line="-46"/>
+        <location line="+50"/>
+        <source>Declined</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <location line="-48"/>
+        <location line="+56"/>
+        <source>Notice given</source>
+        <translation>Gekündigt</translation>
+    </message>
+    <message>
+        <location line="-54"/>
+        <source>Withdrawn</source>
+        <translation>Ausgetreten</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Initiator</source>
+        <translation>Initiator</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Address book</source>
+        <translation>Adressbuch</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Connection code</source>
+        <translation>Verbindungscode</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Directory</source>
+        <translation>Verzeichnis</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Party of a common contract</source>
+        <translation>Partei eines gemeinsamen Vertrags</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>Permissions given</source>
+        <translation>Berechtigungen erteilt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Permissions taken back</source>
+        <translation>Berechtigungen zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="-42"/>
+        <source>Replaces</source>
+        <translation>Ersetzt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Under the framework contract</source>
+        <translation>Unter dem Rahmenvertrag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Related to</source>
+        <translation>Bezogen auf</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Created</source>
+        <translation>Erstellt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Terms changed</source>
+        <translation>Bedingungen geändert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Party added</source>
+        <translation>Partei hinzugefügt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Sent to the parties</source>
+        <translation>An die Parteien gesendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Offer withdrawn</source>
+        <translation>Angebot zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Concluded</source>
+        <translation>Geschlossen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Document attached</source>
+        <translation>Dokument angehängt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Document replaced</source>
+        <translation>Dokument ersetzt</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Notice revoked</source>
+        <translation>Kündigung zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Party left</source>
+        <translation>Partei ausgetreten</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Renewal stopped</source>
+        <translation>Verlängerung beendet</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Replaced by a new contract</source>
+        <translation>Durch einen neuen Vertrag ersetzt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Internal data changed</source>
+        <translation>Interne Daten geändert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Permissions given to groups</source>
+        <translation>Berechtigungen an Gruppen vergeben</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reminder sent</source>
+        <translation>Erinnerung gesendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Received documents given to groups</source>
+        <translation>Erhaltene Dokumente an Gruppen gegeben</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Documents shared</source>
+        <translation>Dokumente geteilt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Access to documents changed</source>
+        <translation>Zugriff auf Dokumente geändert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Documents taken back</source>
+        <translation>Dokumente zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Documents refused</source>
+        <translation>Dokumente abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Documents taken again</source>
+        <translation>Dokumente erneut angenommen</translation>
+    </message>
+    <message>
+        <location line="+142"/>
+        <source>One party linked with every other one</source>
+        <translation>Eine Partei mit jeder anderen verbunden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Chosen by the initiator</source>
+        <translation>Vom Initiator gewählt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Every party linked with every other one</source>
+        <translation>Jede Partei mit jeder anderen verbunden</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Yes</source>
+        <translation>Ja</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>No</source>
+        <translation>Nein</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>not started</source>
+        <translation>nicht begonnen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>open-ended</source>
+        <translation>unbefristet</translation>
+    </message>
+    <message>
+        <location line="-162"/>
+        <source>Permissions changed by the template</source>
+        <translation>Berechtigungen durch die Vorlage geändert</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Nobody</source>
+        <translation>Niemand</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>1 group</source>
+        <translation>1 Gruppe</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>%1 groups</source>
+        <translation>%1 Gruppen</translation>
+    </message>
+    <message>
+        <source>Not answered</source>
+        <translation>Keine Antwort</translation>
+    </message>
+    <message>
+        <source>Accepted</source>
+        <translation>Angenommen</translation>
+    </message>
+    <message>
+        <source>Not answered, keeps the replaced contract</source>
+        <translation>Keine Antwort, behält den ersetzten Vertrag</translation>
+    </message>
+    <message>
+        <source>Terms accepted by a user</source>
+        <translation>Bedingungen von einem Benutzer angenommen</translation>
+    </message>
+    <message>
+        <source>Terms refused by a user</source>
+        <translation>Bedingungen von einem Benutzer abgelehnt</translation>
+    </message>
+    <message>
+        <source>Refused</source>
+        <translation>Abgelehnt</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTypeDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+21"/>
+        <source>New type of contracts</source>
+        <translation>Neuer Vertragstyp</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Type of contracts</source>
+        <translation>Vertragstyp</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Restore</source>
+        <translation>Wiederherstellen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTypeView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+76"/>
+        <source>A system type is the same for every organization and is read only. Create your own type if you need other terms.</source>
+        <translation>Ein Systemtyp ist für alle Organisationen gleich und schreibgeschützt. Legen Sie einen eigenen Typ an, wenn Sie andere Bedingungen brauchen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>You can read the type but not change it.</source>
+        <translation>Sie können den Typ lesen, aber nicht ändern.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The type is archived: its contracts keep it, new contracts are not offered it. Restore it to use it again.</source>
+        <translation>Der Typ ist archiviert: Seine Verträge behalten ihn, neuen Verträgen wird er nicht angeboten. Stellen Sie ihn wieder her, um ihn erneut zu verwenden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A new contract of this type gets these terms; the initiator can still change them in the contract.</source>
+        <translation>Ein neuer Vertrag dieses Typs erhält diese Bedingungen; der Initiator kann sie im Vertrag noch ändern.</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>A type needs a name.</source>
+        <translation>Ein Typ braucht einen Namen.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Choose the role linked with every other party.</source>
+        <translation>Wählen Sie die Rolle, die mit jeder anderen Partei verbunden ist.</translation>
+    </message>
+    <message>
+        <location line="+55"/>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Period</source>
+        <translation>Laufzeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Parties by role</source>
+        <translation>Parteien nach Rolle</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Enter the name of the type</source>
+        <translation>Geben Sie den Namen des Typs ein</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>e.g. Supply agreement</source>
+        <translation>z. B. Liefervertrag</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -2989,19 +11837,711 @@
         <translation>Beschreibung</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Optional description</source>
-        <translation>Optionale Beschreibung</translation>
+        <location line="+2"/>
+        <source>Optional</source>
+        <translation>Optional</translation>
     </message>
     <message>
         <location line="+5"/>
+        <source>Prefix of the numbers</source>
+        <translation>Präfix der Nummern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>e.g. SUP</source>
+        <translation>z. B. SUP</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Links</source>
+        <translation>Verbindungen</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Choose the role linked with every other party</source>
+        <translation>Wählen Sie die Rolle, die mit jeder anderen Partei verbunden ist</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Linked with every other party</source>
+        <translation>Mit jeder anderen Partei verbunden</translation>
+    </message>
+    <message>
+        <location line="+64"/>
+        <source>Term</source>
+        <translation>Laufzeit</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>0 for no term</source>
+        <translation>0 für unbefristet</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+16"/>
+        <location line="+11"/>
+        <location line="+10"/>
+        <source>days</source>
+        <translation>Tage</translation>
+    </message>
+    <message>
+        <location line="-31"/>
+        <source>Renewed automatically</source>
+        <translation>Verlängert sich automatisch</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Renewal period</source>
+        <translation>Verlängerungszeitraum</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Stop the renewal at least</source>
+        <translation>Verlängerung beenden mindestens</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Days before the end of the term</source>
+        <translation>Tage vor dem Ende der Laufzeit</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Notice period</source>
+        <translation>Kündigungsfrist</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A party leaves this long after its notice; 0: at once</source>
+        <translation>So lange nach der Kündigung scheidet eine Partei aus; 0: sofort</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Any</source>
+        <translation>Beliebig</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>How many parties of a role a contract of this type takes. A role without a slot is free.</source>
+        <translation>Wie viele Parteien einer Rolle ein Vertrag dieses Typs aufnimmt. Eine Rolle ohne Vorgabe ist frei.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <location line="+79"/>
+        <source>Add role</source>
+        <translation>Rolle hinzufügen</translation>
+    </message>
+    <message>
+        <location line="-51"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>At least</source>
+        <translation>Mindestens</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>At most</source>
+        <translation>Höchstens</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Parties of the role</source>
+        <translation>Parteien der Rolle</translation>
+    </message>
+    <message>
+        <location line="-522"/>
+        <source>A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.</source>
+        <translation>Ein Systemtyp ist für alle Organisationen gleich: nur die Rollen der Parteien sind die Ihrer Organisation. Legen Sie einen eigenen Typ an, wenn Sie andere Bedingungen brauchen.</translation>
+    </message>
+    <message>
+        <location line="+418"/>
+        <source>Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.</source>
+        <translation>Ihre Organisation hat eigene Rollen für diesen Systemtyp festgelegt. Wie viele Parteien einer Rolle ein Vertrag dieses Typs aufnimmt; eine Rolle ohne Platz ist frei.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Roles of the system</source>
+        <translation>Rollen des Systems</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The roles of the system type again, for new contracts of your organization</source>
+        <translation>Wieder die Rollen des Systemtyps, für neue Verträge Ihrer Organisation</translation>
+    </message>
+</context>
+<context>
+    <name>ContractView</name>
+    <message>
+        <source>The contract is in force. A user of its groups gets its permissions once the user has accepted its terms.</source>
+        <translation>Der Vertrag ist in Kraft. Ein Benutzer seiner Gruppen erhält seine Berechtigungen, sobald er die Bedingungen angenommen hat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1153"/>
+        <source>Responsible</source>
+        <translation>Verantwortlich</translation>
+    </message>
+    <message>
+        <location line="+155"/>
+        <source>Organization owner (default)</source>
+        <translation>Organisationsinhaber (Standard)</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Contract notifications for this organization go to the responsible person. If nobody is assigned, the organization owner receives them.</source>
+        <translation>Vertragsbenachrichtigungen für diese Organisation erhält die verantwortliche Person. Ist niemand zugewiesen, gehen sie an den Organisationsinhaber.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Responsible person</source>
+        <translation>Verantwortliche Person</translation>
+    </message>
+    <message>
+        <location line="-386"/>
+        <source>The responsible person was saved</source>
+        <translation>Die verantwortliche Person wurde gespeichert</translation>
+    </message>
+    <message>
+        <location line="-549"/>
+        <location line="+656"/>
+        <source>New contract</source>
+        <translation>Neuer Vertrag</translation>
+    </message>
+    <message>
+        <location line="-639"/>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <location line="+68"/>
+        <source>A contract needs a name.</source>
+        <translation>Ein Vertrag benötigt einen Namen.</translation>
+    </message>
+    <message>
+        <location line="+436"/>
+        <source>The draft was created</source>
+        <translation>Der Entwurf wurde erstellt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The terms were saved</source>
+        <translation>Die Bedingungen wurden gespeichert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The contract was sent to the parties</source>
+        <translation>Der Vertrag wurde an die Parteien gesendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The contract was signed</source>
+        <translation>Der Vertrag wurde unterschrieben</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The terms were approved</source>
+        <translation>Die Bedingungen wurden genehmigt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The document was attached</source>
+        <translation>Das Dokument wurde angehängt</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>The draft was removed</source>
+        <translation>Der Entwurf wurde entfernt</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Document</source>
+        <translation>Dokument</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>State: %1</source>
+        <translation>Status: %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>revision %1</source>
+        <translation>Revision %1</translation>
+    </message>
+    <message>
+        <location line="-164"/>
+        <source>terminating on %1</source>
+        <translation>endet am %1</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>a party asked for changes</source>
+        <translation>eine Partei hat Änderungen angefordert</translation>
+    </message>
+    <message>
+        <location line="-625"/>
+        <source>Remove draft</source>
+        <translation>Entwurf entfernen</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The parties are told the offer is withdrawn.</source>
+        <translation>Die Parteien werden über die Rücknahme des Angebots informiert.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Withdraw</source>
+        <translation>Zurückziehen</translation>
+    </message>
+    <message>
+        <location line="+1113"/>
+        <source>Ask for changes</source>
+        <translation>Änderungen anfordern</translation>
+    </message>
+    <message>
+        <location line="-1107"/>
+        <source>The initiator sees what you ask to change.</source>
+        <translation>Der Initiator sieht, was Sie ändern möchten.</translation>
+    </message>
+    <message>
+        <location line="-11"/>
+        <source>Remove the draft? It was never sent, so the parties do not see it.</source>
+        <translation>Den Entwurf löschen? Er wurde nie gesendet, die Parteien sehen ihn nicht.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Ask</source>
+        <translation>Anfordern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Decline</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The organization does not conclude the contract.</source>
+        <translation>Die Organisation schließt den Vertrag nicht.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Save the changes first: the parties get the saved terms.</source>
+        <translation>Speichern Sie zuerst die Änderungen: Die Parteien erhalten die gespeicherten Bedingungen.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Add at least one more party before sending the contract.</source>
+        <translation>Fügen Sie vor dem Senden mindestens eine weitere Partei hinzu.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Name the contract, choose its type and add the parties on the page Parties. Save the draft: the parties see the contract only after it is sent.</source>
+        <translation>Benennen Sie den Vertrag, wählen Sie seinen Typ und fügen Sie auf der Seite „Parteien“ die Parteien hinzu. Speichern Sie den Entwurf: Die Parteien sehen den Vertrag erst nach dem Senden.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>The draft is saved. Check the parties, the links and the permissions, then send the contract to the parties.</source>
+        <translation>Der Entwurf ist gespeichert. Prüfen Sie Parteien, Verbindungen und Berechtigungen und senden Sie dann den Vertrag an die Parteien.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The draft is prepared by the initiator.</source>
+        <translation>Den Entwurf bereitet der Initiator vor.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Changes asked by %1. Change the terms and save: every party is asked again.</source>
+        <translation>Änderungen angefordert von %1. Ändern Sie die Bedingungen und speichern Sie: Alle Parteien werden erneut gefragt.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Read the terms and answer: approve them, sign the contract, or ask for changes.</source>
+        <translation>Lesen Sie die Bedingungen und antworten Sie: Genehmigen Sie sie, unterzeichnen Sie den Vertrag oder fordern Sie Änderungen an.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Your organization approved the terms. Sign the contract to conclude it.</source>
+        <translation>Ihre Organisation hat die Bedingungen genehmigt. Unterzeichnen Sie den Vertrag, um ihn abzuschließen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Your organization signed. The contract is concluded once every party has signed.</source>
+        <translation>Ihre Organisation hat unterzeichnet. Der Vertrag ist geschlossen, sobald alle Parteien unterzeichnet haben.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Your organization asked for changes. The initiator changes the terms and asks again.</source>
+        <translation>Ihre Organisation hat Änderungen angefordert. Der Initiator ändert die Bedingungen und fragt erneut.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Your organization declined the contract.</source>
+        <translation>Ihre Organisation hat den Vertrag abgelehnt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The parties are reading the terms.</source>
+        <translation>Die Parteien lesen die Bedingungen.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Your organization left the contract on %1. The other parties go on with it; for your organization it stays in the history.</source>
+        <translation>Ihre Organisation hat den Vertrag am %1 verlassen. Die anderen Parteien führen ihn fort; für Ihre Organisation bleibt er im Verlauf.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Your organization gave notice and leaves the contract on %1. Until then the notice can be revoked.</source>
+        <translation>Ihre Organisation hat gekündigt und verlässt den Vertrag am %1. Bis dahin kann die Kündigung zurückgenommen werden.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>A party gave notice: the contract ends on %1. It is in force until then.</source>
+        <translation>Eine Partei hat gekündigt: Der Vertrag endet am %1. Bis dahin gilt er.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The contract is in force: the links and the permissions given in it work until it ends.</source>
+        <translation>Der Vertrag gilt: Die Verbindungen und die darin erteilten Berechtigungen wirken bis zu seinem Ende.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Your organization declined the contract. The initiator may change the parties and ask again.</source>
+        <translation>Ihre Organisation hat den Vertrag abgelehnt. Der Initiator kann die Parteien ändern und erneut fragen.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Declined by %1. Remove or replace the party on the page Parties and save to ask the parties again, or withdraw the offer.</source>
+        <translation>Abgelehnt von %1. Entfernen oder ersetzen Sie die Partei auf der Seite „Parteien“ und speichern Sie, um erneut zu fragen, oder ziehen Sie das Angebot zurück.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Declined by %1. The initiator decides how to go on.</source>
+        <translation>Abgelehnt von %1. Der Initiator entscheidet über das weitere Vorgehen.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The initiator withdrew the offer: the contract was not concluded. It stays in the history of the parties.</source>
+        <translation>Der Initiator hat das Angebot zurückgezogen: Der Vertrag wurde nicht geschlossen. Er bleibt im Verlauf der Parteien.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The contract was not concluded. It stays in the history of the parties.</source>
+        <translation>Der Vertrag wurde nicht geschlossen. Er bleibt im Verlauf der Parteien.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The contract is closed. It stays in the history of the parties.</source>
+        <translation>Der Vertrag ist abgeschlossen. Er bleibt im Verlauf der Parteien.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Correct the fields marked on the page Terms.</source>
+        <translation>Korrigieren Sie die markierten Felder auf der Seite „Bedingungen“.</translation>
+    </message>
+    <message>
+        <location line="+370"/>
+        <source>Your organization leaves the contract at once, without the notice period. The breach is the reason.</source>
+        <translation>Ihre Organisation verlässt den Vertrag sofort, ohne Kündigungsfrist. Grund ist der Verstoß.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Your organization leaves the contract on %1, after the notice period of %2 days. The other parties are told now.</source>
+        <translation>Ihre Organisation verlässt den Vertrag am %1, nach der Kündigungsfrist von %2 Tagen. Die anderen Parteien werden jetzt benachrichtigt.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The contract has no notice period: your organization leaves it at once.</source>
+        <translation>Der Vertrag hat keine Kündigungsfrist: Ihre Organisation verlässt ihn sofort.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No two other parties stay linked with each other, so the contract ends then.</source>
+        <translation>Keine zwei anderen Parteien bleiben miteinander verbunden, daher endet der Vertrag dann.</translation>
+    </message>
+    <message>
+        <location line="+39"/>
+        <source>not renewed: a party stopped the renewal</source>
+        <translation>keine Verlängerung: eine Partei hat sie beendet</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>renewed automatically</source>
+        <translation>verlängert sich automatisch</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>%1 leaves on %2</source>
+        <translation>%1 scheidet am %2 aus</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>replaced by another contract on %1</source>
+        <translation>am %1 durch einen anderen Vertrag ersetzt</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>The offer was withdrawn</source>
+        <translation>Das Angebot wurde zurückgezogen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The initiator was asked for changes</source>
+        <translation>Der Initiator wurde um Änderungen gebeten</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The contract was declined</source>
+        <translation>Der Vertrag wurde abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The notice was given</source>
+        <translation>Die Kündigung wurde ausgesprochen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The notice was revoked</source>
+        <translation>Die Kündigung wurde zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The contract will not be renewed</source>
+        <translation>Der Vertrag wird nicht verlängert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The party was added</source>
+        <translation>Die Partei wurde hinzugefügt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The groups were saved</source>
+        <translation>Die Gruppen wurden gespeichert</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The permissions were given</source>
+        <translation>Die Berechtigungen wurden erteilt</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The permissions were taken back</source>
+        <translation>Die Berechtigungen wurden zurückgenommen</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <location line="+86"/>
+        <source>Another user</source>
+        <translation>Ein anderer Benutzer</translation>
+    </message>
+    <message>
+        <location line="-711"/>
+        <source>%1 changed the contract</source>
+        <translation>%1 hat den Vertrag geändert</translation>
+    </message>
+    <message>
+        <location line="+669"/>
+        <source>unsaved changes</source>
+        <translation>nicht gespeicherte Änderungen</translation>
+    </message>
+    <message>
+        <location line="+41"/>
+        <source>%1 changed the terms meanwhile (revision %2). Your changes are based on revision %3 and cannot be saved: reload the contract and make them again.</source>
+        <translation>%1 hat die Bedingungen inzwischen geändert (Revision %2). Ihre Änderungen beruhen auf Revision %3 und können nicht gespeichert werden: Laden Sie den Vertrag neu und nehmen Sie sie erneut vor.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Reload</source>
+        <translation>Neu laden</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Period</source>
+        <translation>Laufzeit</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Links</source>
+        <translation>Verbindungen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Contract files</source>
+        <translation>Vertragsdateien</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Shared documents</source>
+        <translation>Geteilte Dokumente</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>There is no partner to add. Add one on the page Partners of the organization, or save the draft and add an organization by its connection code.</source>
+        <translation>Es gibt keinen Partner zum Hinzufügen. Fügen Sie einen auf der Seite „Partner“ der Organisation hinzu, oder speichern Sie den Entwurf und fügen Sie eine Organisation über ihren Verbindungscode hinzu.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization.</source>
+        <translation>Es gibt keinen Partner zum Hinzufügen. Fügen Sie eine Organisation über ihren Verbindungscode oder einen Partner auf der Seite „Partner“ der Organisation hinzu.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Save the changes first: a party found by its code is added to the saved terms.</source>
+        <translation>Speichern Sie zuerst die Änderungen: Eine per Code gefundene Partei wird zu den gespeicherten Bedingungen hinzugefügt.</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Your organization is linked with no party yet: the permissions are given within a saved link (page Links).</source>
+        <translation>Ihre Organisation ist noch mit keiner Partei verbunden: Berechtigungen werden innerhalb einer gespeicherten Verbindung erteilt (Seite „Verbindungen“).</translation>
+    </message>
+    <message>
+        <location line="+164"/>
+        <source>Withdraw the offer</source>
+        <translation>Angebot zurückziehen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Decline the contract</source>
+        <translation>Vertrag ablehnen</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <location line="+2"/>
+        <source>Give notice</source>
+        <translation>Kündigen</translation>
+    </message>
+    <message>
+        <location line="-277"/>
+        <source>Parties</source>
+        <translation>Parteien</translation>
+    </message>
+    <message>
+        <location line="+234"/>
+        <source>Add party</source>
+        <translation>Partei hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Give permissions</source>
+        <translation>Berechtigungen vergeben</translation>
+    </message>
+    <message>
+        <location line="-309"/>
+        <source>Other contracts</source>
+        <translation>Andere Verträge</translation>
+    </message>
+    <message>
+        <location line="+324"/>
+        <source>Refer to a contract</source>
+        <translation>Auf einen Vertrag verweisen</translation>
+    </message>
+    <message>
+        <location line="-316"/>
+        <source>Journal</source>
+        <translation>Journal</translation>
+    </message>
+    <message>
+        <location line="+224"/>
+        <source>Role of the party</source>
+        <translation>Rolle der Partei</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>The organization leaves the contract when the notice period ends. The other parties are told now.</source>
+        <translation>Die Organisation tritt mit Ablauf der Kündigungsfrist aus dem Vertrag aus. Die anderen Parteien werden jetzt informiert.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Sign the contract</source>
+        <translation>Vertrag unterschreiben</translation>
+    </message>
+    <message>
+        <location line="-86"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location line="+132"/>
+        <source>Save document</source>
+        <translation>Dokument speichern</translation>
+    </message>
+    <message>
+        <location line="-343"/>
         <source>Terms</source>
         <translation>Bedingungen</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Optional free-form terms metadata</source>
-        <translation>Optionale Freitext-Metadaten zu den Bedingungen</translation>
+        <source>Your group is a party of the contract. Read the terms and accept them: you get the permissions of the contract once you accept.</source>
+        <translation>Ihre Gruppe ist Partei des Vertrags. Lesen Sie die Bedingungen und nehmen Sie sie an: Die Berechtigungen des Vertrags erhalten Sie nach der Annahme.</translation>
+    </message>
+    <message>
+        <source>The contract replaces one you accepted, which still holds for you until the transition period ends. Read the new terms and accept them.</source>
+        <translation>Der Vertrag ersetzt einen von Ihnen angenommenen, der für Sie bis zum Ende der Übergangszeit gilt. Lesen Sie die neuen Bedingungen und nehmen Sie sie an.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms: the permissions of the contract are yours while it is in force.</source>
+        <translation>Sie haben die Bedingungen angenommen: Die Berechtigungen des Vertrags gehören Ihnen, solange er gilt.</translation>
+    </message>
+    <message>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Sie haben die Bedingungen abgelehnt: Sie haben keine Berechtigungen des Vertrags. Sie können sie noch annehmen.</translation>
+    </message>
+    <message>
+        <source>Your answer was saved</source>
+        <translation>Ihre Antwort wurde gespeichert</translation>
+    </message>
+    <message>
+        <source>The users who have not answered were reminded</source>
+        <translation>Die Benutzer ohne Antwort wurden erinnert</translation>
+    </message>
+    <message>
+        <source>Accept the terms</source>
+        <translation>Bedingungen annehmen</translation>
+    </message>
+    <message>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Ohne die Bedingungen haben Sie keine Berechtigungen des Vertrags. Die Organisation sieht Ihren Grund.</translation>
+    </message>
+    <message>
+        <source>Users of the groups</source>
+        <translation>Benutzer der Gruppen</translation>
+    </message>
+    <message>
+        <source>Groups bound by the contract</source>
+        <translation>Durch den Vertrag gebundene Gruppen</translation>
+    </message>
+    <message>
+        <source>Decline the terms</source>
+        <translation>Bedingungen ablehnen</translation>
+    </message>
+    <message>
+        <source>The contract ends then for all its users.</source>
+        <translation>Der Vertrag endet dann für alle seine Benutzer.</translation>
     </message>
 </context>
 <context>
@@ -3107,118 +12647,9 @@
     </message>
 </context>
 <context>
-    <name>CrossOrgGrantView</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/CrossOrgGrantView.qml" line="+135"/>
-        <source>This grant was created for your organization (read-only)</source>
-        <translation>Diese Freigabe wurde für Ihre Organisation erstellt (schreibgeschützt)</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Name</source>
-        <translation>Name</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Generated from the organization and the roles if left empty</source>
-        <translation>Wird aus der Organisation und den Rollen generiert, wenn leer</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Granting Organization</source>
-        <translation>Gewährende Organisation</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Target Organization</source>
-        <translation>Zielorganisation</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <location line="+133"/>
-        <source>Select organization...</source>
-        <translation>Organisation auswählen...</translation>
-    </message>
-    <message>
-        <location line="-126"/>
-        <source>Select</source>
-        <translation>Auswählen</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Remove</source>
-        <translation>Entfernen</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Roles</source>
-        <translation>Rollen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Add Role</source>
-        <translation>Rolle hinzufügen</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Description</source>
-        <translation>Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Optional description</source>
-        <translation>Optionale Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <source>Active</source>
-        <translation>Aktiv</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Expires At</source>
-        <translation>Läuft ab am</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The grant will expire on the selected date</source>
-        <translation>Die Freigabe läuft am ausgewählten Datum ab</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>7 Days</source>
-        <translation>7 Tage</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>30 Days</source>
-        <translation>30 Tage</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>60 Days</source>
-        <translation>60 Tage</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>90 Days</source>
-        <translation>90 Tage</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>No Expiration</source>
-        <translation>Kein Ablaufdatum</translation>
-    </message>
-    <message>
-        <location line="+38"/>
-        <source>No connected organizations. Connect one under Relationships first.</source>
-        <translation>Keine verbundenen Organisationen. Verbinden Sie zuerst eine unter „Beziehungen“.</translation>
-    </message>
-</context>
-<context>
     <name>CustomTextField</name>
     <message>
-        <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+283"/>
+        <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+289"/>
         <source>Show password</source>
         <translation>Passwort anzeigen</translation>
     </message>
@@ -3246,7 +12677,12 @@
         <translation>Passwort</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+2"/>
+        <source>Leave empty to keep the current password</source>
+        <translation>Leer lassen, um das aktuelle Passwort beizubehalten</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
@@ -3369,22 +12805,7 @@
 <context>
     <name>DateInput</name>
     <message>
-        <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+35"/>
-        <source>Wrong date format!</source>
-        <translation>Falsches Datumsformat!</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Invalid month value!</source>
-        <translation>Ungültiger Monatswert!</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Invalid day value!</source>
-        <translation>Ungültiger Tageswert!</translation>
-    </message>
-    <message>
-        <location line="+230"/>
+        <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+286"/>
         <source>Date:</source>
         <translation>Datum:</translation>
     </message>
@@ -3453,6 +12874,14 @@
     </message>
 </context>
 <context>
+    <name>DateTimePickerElementView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/DateTimePickerElementView.qml" line="+20"/>
+        <source>dd.mm.yyyy</source>
+        <translation>TT.MM.JJJJ</translation>
+    </message>
+</context>
+<context>
     <name>Decorators</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Base/Decorators.qml" line="+1323"/>
@@ -3464,6 +12893,152 @@
         <location line="+1"/>
         <source>Completed</source>
         <translation>Abgeschlossen</translation>
+    </message>
+</context>
+<context>
+    <name>DirectoryProfileDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+31"/>
+        <source>Add to address book</source>
+        <translation>Zum Adressbuch hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Already in your address book: you can make a contract with it.</source>
+        <translation>Bereits in Ihrem Adressbuch: Sie können mit ihr einen Vertrag schließen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Your request waits for its answer.</source>
+        <translation>Ihre Anfrage wartet auf Antwort.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>It asked to join your address book: answer the request in the address book.</source>
+        <translation>Sie möchte in Ihr Adressbuch aufgenommen werden: Beantworten Sie die Anfrage im Adressbuch.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Ask it to join your address book. It also accepts contracts from organizations it does not know yet.</source>
+        <translation>Bitten Sie sie, Ihrem Adressbuch beizutreten. Sie nimmt auch Verträge von noch unbekannten Organisationen an.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Ask it to join your address book: after it accepts, you can make contracts with it.</source>
+        <translation>Bitten Sie sie, Ihrem Adressbuch beizutreten: Nach ihrer Zustimmung können Sie Verträge mit ihr schließen.</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>About</source>
+        <translation>Über</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>The organization tells nothing about itself.</source>
+        <translation>Die Organisation gibt nichts über sich an.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Offers</source>
+        <translation>Bietet</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Website</source>
+        <translation>Website</translation>
+    </message>
+</context>
+<context>
+    <name>DirectoryProfileEditDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+21"/>
+        <source>Profile in the directory</source>
+        <translation>Profil im Verzeichnis</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+125"/>
+        <source>The others see this in the search and choose a partner by it. The members and the contracts of the organization stay hidden.</source>
+        <translation>Andere sehen dies in der Suche und wählen danach einen Partner. Die Mitglieder und Verträge der Organisation bleiben verborgen.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>About the organization</source>
+        <translation>Über die Organisation</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>What the organization does, in a sentence or two</source>
+        <translation>Was die Organisation tut, in ein oder zwei Sätzen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Industry</source>
+        <translation>Branche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>e.g. Logistics</source>
+        <translation>z. B. Logistik</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>e.g. Germany</source>
+        <translation>z. B. Deutschland</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Website</source>
+        <translation>Website</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>e.g. example.com</source>
+        <translation>z. B. example.com</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>https:// is added when the address has no scheme</source>
+        <translation>https:// wird ergänzt, wenn die Adresse kein Schema hat</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>The roles the organization offers, e.g. Supplier: they help the others choose a role for you in a contract.</source>
+        <translation>Die Rollen, die die Organisation anbietet, z. B. Lieferant: Sie helfen anderen, Ihnen in einem Vertrag eine Rolle zu geben.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Offered</source>
+        <translation>Angeboten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
     </message>
 </context>
 <context>
@@ -3591,7 +13166,7 @@
         <translation>Dokument auf die ausgewählte Revision zurücksetzen?</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>Remove revision</source>
         <translation>Revision entfernen</translation>
     </message>
@@ -3642,7 +13217,7 @@
 <context>
     <name>DocumentServiceBase</name>
     <message>
-        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+170"/>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Dieses Dokument wurde für Ihre Organisation nur zur Ansicht freigegeben. Änderungen können nicht gespeichert werden.</translation>
     </message>
@@ -3652,7 +13227,7 @@
         <translation>&lt;unbenannt&gt;</translation>
     </message>
     <message>
-        <location line="+537"/>
+        <location line="+560"/>
         <location line="+13"/>
         <location line="+14"/>
         <source>Invalid user-ID</source>
@@ -3734,7 +13309,7 @@
 <context>
     <name>EntityContextTicketsPanel</name>
     <message>
-        <location filename="../../../Qml/imtdeskgui/EntityContextTicketsPanel.qml" line="+129"/>
+        <location filename="../../../Qml/imtdeskgui/EntityContextTicketsPanel.qml" line="+131"/>
         <source>Tickets</source>
         <translation>Tickets</translation>
     </message>
@@ -3850,6 +13425,44 @@
         <location filename="../../../Qml/imtchatgui/EntitySearchPopup.qml" line="+113"/>
         <source>No results for &quot;%1&quot;</source>
         <translation>Keine Ergebnisse für „%1“</translation>
+    </message>
+</context>
+<context>
+    <name>EntityTagsDialog</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/EntityTagsDialog.qml" line="+33"/>
+        <source>Tags of %1 objects</source>
+        <translation>Tags von %1 Objekten</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Apply</source>
+        <translation>Anwenden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>%1 documents selected</source>
+        <translation>%1 Dokumente ausgewählt</translation>
+    </message>
+    <message>
+        <location line="+155"/>
+        <source>Documents:</source>
+        <translation>Dokumente:</translation>
+    </message>
+    <message>
+        <location line="+69"/>
+        <source>Space toggles a tag, Ctrl+Enter applies, Esc cancels</source>
+        <translation>Leertaste schaltet einen Tag um, Strg+Eingabe übernimmt, Esc bricht ab</translation>
     </message>
 </context>
 <context>
@@ -4206,12 +13819,202 @@
         <source>Allows removing a connection to another organization.</source>
         <translation>Ermöglicht das Entfernen einer Verbindung zu einer anderen Organisation.</translation>
     </message>
+    <message>
+        <location line="+3"/>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Provides access to the contracts with other organizations.</source>
+        <translation>Zugriff auf die Verträge mit anderen Organisationen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>View Contracts</source>
+        <translation>Verträge anzeigen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows viewing the contracts, their attachments and journals.</source>
+        <translation>Erlaubt das Anzeigen der Verträge, ihrer Anhänge und Journale.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Edit Contracts</source>
+        <translation>Verträge bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows drafting and sending contracts, asking for changes and adding attachments.</source>
+        <translation>Erlaubt das Entwerfen und Senden von Verträgen, das Anfordern von Änderungen und das Anhängen von Dokumenten.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Approve Contracts</source>
+        <translation>Verträge genehmigen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows approving the terms of a contract inside the organization.</source>
+        <translation>Erlaubt das Genehmigen der Vertragsbedingungen innerhalb der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Sign Contracts</source>
+        <translation>Verträge unterschreiben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows signing and declining contracts, leaving and terminating them.</source>
+        <translation>Erlaubt das Unterschreiben und Ablehnen von Verträgen sowie den Austritt und die Beendigung.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Give Permissions</source>
+        <translation>Berechtigungen erteilen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows giving the permissions of the organization to the other parties of its contracts and taking them back.</source>
+        <translation>Erlaubt, die Berechtigungen der Organisation den anderen Parteien ihrer Verträge zu erteilen und zurückzunehmen.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Distribute Received Permissions</source>
+        <translation>Erhaltene Berechtigungen verteilen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows giving the permissions received by a contract to the groups of the organization.</source>
+        <translation>Erlaubt die Vergabe per Vertrag erhaltener Berechtigungen an die Gruppen der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Roles of Parties</source>
+        <translation>Rollen der Parteien</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Provides access to the roles the organization plays in contracts.</source>
+        <translation>Zugriff auf die Rollen der Organisation in Verträgen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Edit Roles of Parties</source>
+        <translation>Rollen der Parteien bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows creating, changing and archiving the roles of parties of the organization.</source>
+        <translation>Erlaubt das Erstellen, Ändern und Archivieren der Parteirollen der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Types of Contracts</source>
+        <translation>Vertragstypen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Provides access to the templates of contracts of the organization.</source>
+        <translation>Zugriff auf die Vertragsvorlagen der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Edit Types of Contracts</source>
+        <translation>Vertragstypen bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows creating, changing and archiving the types of contracts of the organization.</source>
+        <translation>Erlaubt das Erstellen, Ändern und Archivieren der Vertragstypen der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Directory</source>
+        <translation>Verzeichnis</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Provides access to the profile of the organization in the directory.</source>
+        <translation>Zugriff auf das Profil der Organisation im Verzeichnis.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Edit Profile in Directory</source>
+        <translation>Profil im Verzeichnis bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows publishing the organization in the directory and changing its profile.</source>
+        <translation>Erlaubt das Veröffentlichen der Organisation im Verzeichnis und das Ändern ihres Profils.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imttaggql/CTagPermissionsProviderComp.cpp" line="+49"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Provides access to the tags.</source>
+        <translation>Gewährt Zugriff auf die Tags.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>View Tags</source>
+        <translation>Tags anzeigen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows seeing the tag catalog and the tags of objects.</source>
+        <translation>Erlaubt, den Tag-Katalog und die Tags von Objekten zu sehen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Assign Tags</source>
+        <translation>Tags zuweisen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows adding tags to objects and removing them.</source>
+        <translation>Erlaubt, Objekten Tags hinzuzufügen und sie zu entfernen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Manage Tags</source>
+        <translation>Tags verwalten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows creating, changing and deleting the tags of the organization.</source>
+        <translation>Erlaubt, die Tags der Organisation zu erstellen, zu ändern und zu löschen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Documents</source>
+        <translation>Dokumente</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Provides access to the documents of the organization as a whole.</source>
+        <translation>Gewährt Zugriff auf die Dokumente der Organisation insgesamt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Transfer Own Documents</source>
+        <translation>Eigene Dokumente verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/COrganizationsPermissionsProviderComp.cpp"/>
+        <source>Allows moving the documents the user created to another organization of the user or to the personal space.</source>
+        <translation>Erlaubt, die vom Benutzer erstellten Dokumente in eine andere seiner Organisationen oder in den persönlichen Bereich zu verschieben.</translation>
+    </message>
 </context>
 <context>
     <name>FeatureEditor</name>
     <message>
         <location filename="../../../Qml/imtlicgui/FeatureEditor.qml" line="+341"/>
-        <location line="+963"/>
+        <location line="+965"/>
         <source>Feature Name</source>
         <translation>Feature</translation>
     </message>
@@ -4221,12 +14024,12 @@
         <translation>Featurenamen eingeben</translation>
     </message>
     <message>
-        <location line="-1113"/>
+        <location line="-1115"/>
         <source>Untitled feature</source>
         <translation>Unbenanntes Feature</translation>
     </message>
     <message>
-        <location line="+579"/>
+        <location line="+581"/>
         <source>Unnamed row - name and Feature ID are missing</source>
         <translation>Unbenannte Zeile – Name und Feature-ID fehlen</translation>
     </message>
@@ -4598,13 +14401,13 @@
 <context>
     <name>FileSystemBrowserDialog</name>
     <message>
-        <location filename="../../../Qml/imtguigql/FileSystemBrowserDialog.qml" line="+232"/>
-        <location line="+866"/>
+        <location filename="../../../Qml/imtguigql/FileSystemBrowserDialog.qml" line="+351"/>
+        <location line="+1140"/>
         <source>This PC</source>
         <translation>Dieser PC</translation>
     </message>
     <message>
-        <location line="-274"/>
+        <location line="-280"/>
         <source>A file is selected - choose a folder instead</source>
         <translation>Eine Datei ist ausgewählt – wählen Sie stattdessen einen Ordner</translation>
     </message>
@@ -4619,12 +14422,14 @@
         <translation>Auswahl ist hier nicht erlaubt</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+10"/>
+        <location line="+3"/>
         <source>1 item</source>
         <translation>1 Element</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-2"/>
+        <location line="+2"/>
         <source>%1 items</source>
         <translation>%1 Elemente</translation>
     </message>
@@ -4659,12 +14464,12 @@
         <translation>Keine Elemente entsprechen „%1“</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+4"/>
         <source>%1 items selected</source>
         <translation>%1 Elemente ausgewählt</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+3"/>
         <source>Nothing selected</source>
         <translation>Nichts ausgewählt</translation>
     </message>
@@ -4696,12 +14501,12 @@
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location line="+111"/>
+        <location line="+133"/>
         <source>Search %1</source>
         <translation>%1 durchsuchen</translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+128"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
@@ -4726,12 +14531,12 @@
         <translation>Größe</translation>
     </message>
     <message>
-        <location line="+201"/>
+        <location line="+226"/>
         <source>Load more...</source>
         <translation>Mehr laden...</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+59"/>
         <source>Can&apos;t load this location</source>
         <translation>Dieser Speicherort kann nicht geladen werden</translation>
     </message>
@@ -4741,7 +14546,7 @@
         <translation>Keine passenden Elemente</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+2"/>
         <source>No files of the allowed types</source>
         <translation>Keine Dateien der zulässigen Typen</translation>
     </message>
@@ -4751,17 +14556,34 @@
         <translation>Dieser Ordner ist leer</translation>
     </message>
     <message>
+        <location line="+0"/>
         <source>This folder has no subfolders</source>
         <translation>Dieser Ordner enthält keine Unterordner</translation>
     </message>
     <message>
+        <location line="-1090"/>
         <source>This location is outside the start folder</source>
         <translation>Dieser Ort liegt außerhalb des Startordners</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="-828"/>
+        <source>Show only highlighted</source>
+        <translation>Nur hervorgehobene anzeigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>No highlighted items</source>
+        <translation>Keine hervorgehobenen Elemente</translation>
+    </message>
+    <message>
+        <location line="+1930"/>
         <source>Try a different filter, or clear it to see all items</source>
         <translation>Versuchen Sie einen anderen Filter oder entfernen Sie ihn, um alle Elemente anzuzeigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Clear &quot;%1&quot; to see all items</source>
+        <translation>„%1“ leeren, um alle Elemente zu sehen</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -4792,7 +14614,7 @@
 <context>
     <name>FilterDelegateBase</name>
     <message>
-        <location filename="../../../Qml/imtgui/Panels/FilterDelegateBase.qml" line="+53"/>
+        <location filename="../../../Qml/imtgui/Panels/FilterDelegateBase.qml" line="+57"/>
         <source>Narrowed by %1: %2</source>
         <translation>Eingeschränkt nach %1: %2</translation>
     </message>
@@ -4805,17 +14627,17 @@
 <context>
     <name>FilterPanelDecorator</name>
     <message>
-        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+448"/>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+454"/>
         <source>%1 more filters</source>
         <translation>%1 weitere Filter</translation>
     </message>
     <message>
-        <location line="+142"/>
+        <location line="+144"/>
         <source>Clear</source>
         <translation>Zurücksetzen</translation>
     </message>
     <message>
-        <location line="+44"/>
+        <location line="+47"/>
         <source>Document State</source>
         <translation>Dokumentstatus</translation>
     </message>
@@ -4835,7 +14657,7 @@
         <translation>Erstellungsdatum</translation>
     </message>
     <message>
-        <location line="+148"/>
+        <location line="+159"/>
         <source>Reset all filters - %1 active</source>
         <translation>Alle Filter zurücksetzen – %1 aktiv</translation>
     </message>
@@ -4864,7 +14686,7 @@
 <context>
     <name>FilterableSelectGqlDataProvider</name>
     <message>
-        <location filename="../../../Qml/imtguigql/FilterableSelectGqlDataProvider.qml" line="+138"/>
+        <location filename="../../../Qml/imtguigql/FilterableSelectGqlDataProvider.qml" line="+140"/>
         <source>Failed to load items</source>
         <translation>Elemente konnten nicht geladen werden</translation>
     </message>
@@ -4887,7 +14709,7 @@
         <translation>Keine Elemente gefunden</translation>
     </message>
     <message>
-        <location line="+618"/>
+        <location line="+631"/>
         <source>Selected</source>
         <translation>Ausgewählt</translation>
     </message>
@@ -4917,16 +14739,19 @@
     <name>Form</name>
     <message>
         <location filename="../../../Include/imtwidgets/CToolButton.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtwidgets/ui_CToolButton.h" line="+88"/>
         <source>Tool Button</source>
         <translation>Werkzeugschaltfläche</translation>
     </message>
     <message>
         <location line="+33"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtwidgets/ui_CToolButton.h" line="+1"/>
         <source>...</source>
         <translation>...</translation>
     </message>
     <message>
         <location line="+35"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtwidgets/ui_CToolButton.h" line="+1"/>
         <source>Add New Wizard</source>
         <translation>Neues Wizard</translation>
     </message>
@@ -4969,9 +14794,36 @@
     </message>
 </context>
 <context>
+    <name>GqlBasedContractsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/GqlBasedContractsApiClient.qml" line="+263"/>
+        <source>The request failed</source>
+        <translation>Die Anfrage ist fehlgeschlagen</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <location line="+39"/>
+        <location line="+19"/>
+        <location line="+19"/>
+        <location line="+18"/>
+        <location line="+18"/>
+        <location line="+20"/>
+        <location line="+17"/>
+        <location line="+19"/>
+        <location line="+18"/>
+        <location line="+18"/>
+        <source>The server returned no data. Please try again.</source>
+        <translation>Der Server hat keine Daten geliefert. Bitte versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+</context>
+<context>
     <name>GqlBasedDataModelController</name>
     <message>
-        <location filename="../../../Qml/imtguigql/GqlBasedDataModelController.qml" line="+109"/>
+        <location filename="../../../Qml/imtguigql/GqlBasedDataModelController.qml" line="+111"/>
         <source>Network error</source>
         <translation>Netzwerkfehler</translation>
     </message>
@@ -4979,9 +14831,17 @@
 <context>
     <name>GqlBasedDataModelProvider</name>
     <message>
-        <location filename="../../../Qml/imtguigql/GqlBasedDataModelProvider.qml" line="+114"/>
+        <location filename="../../../Qml/imtguigql/GqlBasedDataModelProvider.qml" line="+115"/>
         <source>Network error</source>
         <translation>Netzwerkfehler</translation>
+    </message>
+</context>
+<context>
+    <name>GqlBasedDirectoryDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/GqlBasedDirectoryDataProvider.qml" line="+63"/>
+        <source>The directory could not be searched</source>
+        <translation>Das Verzeichnis konnte nicht durchsucht werden</translation>
     </message>
 </context>
 <context>
@@ -4993,55 +14853,80 @@
     </message>
 </context>
 <context>
-    <name>GqlBasedProfileApiClient</name>
+    <name>GqlBasedServerSettingsController</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/GqlBasedProfileApiClient.qml" line="+166"/>
-        <source>(delegated)</source>
-        <translation>(delegiert)</translation>
+        <source>Server tokens</source>
+        <translation>Server-Token</translation>
     </message>
     <message>
-        <location line="+14"/>
-        <source>No organization</source>
-        <translation>Keine Organisation</translation>
+        <source>Servers that connect without a valid server token will be refused. Enable server tokens?</source>
+        <translation>Server, die sich ohne gültiges Server-Token verbinden, werden abgewiesen. Server-Token aktivieren?</translation>
+    </message>
+    <message>
+        <source>Unable to save the server settings</source>
+        <translation>Die Servereinstellungen konnten nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <source>Unable to send the test mail</source>
+        <translation>Die Test-E-Mail konnte nicht gesendet werden</translation>
+    </message>
+    <message>
+        <source>The server settings are still being saved. Try again when it is finished</source>
+        <translation>Die Servereinstellungen werden noch gespeichert. Versuchen Sie es erneut, wenn das abgeschlossen ist</translation>
     </message>
 </context>
 <context>
     <name>GqlBasedTenantManagementApiClient</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+299"/>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+289"/>
         <source>Invitation resent</source>
         <translation>Einladung erneut gesendet</translation>
-    </message>
-    <message>
-        <location line="+1510"/>
-        <source>The changes could not be saved</source>
-        <translation>Die Änderungen konnten nicht gespeichert werden</translation>
     </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+378"/>
-        <location line="+145"/>
-        <location line="+168"/>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+383"/>
+        <location line="+146"/>
+        <location line="+169"/>
         <source>The changes could not be saved</source>
         <translation>Die Änderungen konnten nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location line="+57"/>
+        <source>Two-factor authentication has been reset</source>
+        <translation>Die Zwei-Faktor-Authentifizierung wurde zurückgesetzt</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Two-factor authentication could not be reset</source>
+        <translation>Die Zwei-Faktor-Authentifizierung konnte nicht zurückgesetzt werden</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>The account has been unlocked</source>
+        <translation>Das Konto wurde entsperrt</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The account could not be unlocked</source>
+        <translation>Das Konto konnte nicht entsperrt werden</translation>
     </message>
 </context>
 <context>
     <name>GqlSdlRequestSender</name>
     <message>
-        <location filename="../../../Qml/imtguigql/GqlSdlRequestSender.qml" line="+66"/>
+        <location filename="../../../Qml/imtguigql/GqlSdlRequestSender.qml" line="+77"/>
         <source>The server returned no data. Please try again.</source>
         <translation>Der Server hat keine Daten zurückgegeben. Bitte versuchen Sie es erneut.</translation>
     </message>
     <message>
-        <location line="+141"/>
+        <location line="+147"/>
         <source>Network error</source>
         <translation>Netwerzkfehler</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+17"/>
         <location line="+6"/>
         <source>Unable to read the server response</source>
         <translation>Die Serverantwort konnte nicht gelesen werden</translation>
@@ -5126,14 +15011,14 @@
 <context>
     <name>InputDialog</name>
     <message>
-        <location filename="../../../Qml/imtcontrols/Dialogs/InputDialog.qml" line="+20"/>
-        <location line="+17"/>
+        <location filename="../../../Qml/imtcontrols/Dialogs/InputDialog.qml" line="+24"/>
+        <location line="+39"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location line="-16"/>
-        <location line="+17"/>
+        <location line="-38"/>
+        <location line="+39"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -5164,19 +15049,19 @@
 <context>
     <name>LicenseEditor</name>
     <message>
-        <location filename="../../../Qml/imtlicgui/LicenseEditor.qml" line="+572"/>
+        <location filename="../../../Qml/imtlicgui/LicenseEditor.qml" line="+599"/>
         <source>Enter the license name</source>
         <translation>Linzenznamen eingeben</translation>
     </message>
     <message>
-        <location line="-254"/>
-        <location line="+528"/>
+        <location line="-258"/>
+        <location line="+539"/>
         <location line="+17"/>
         <source>Required by %1</source>
         <translation>Erforderlich für %1</translation>
     </message>
     <message>
-        <location line="-541"/>
+        <location line="-552"/>
         <source>Set inside</source>
         <translation>Teilweise festgelegt</translation>
     </message>
@@ -5197,18 +15082,18 @@
     </message>
     <message>
         <location line="+177"/>
-        <location line="+56"/>
+        <location line="+60"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location line="-54"/>
-        <location line="+544"/>
+        <location line="-58"/>
+        <location line="+555"/>
         <source>Inherited licenses</source>
         <translation>Geerbte Lizenzen</translation>
     </message>
     <message>
-        <location line="-479"/>
+        <location line="-486"/>
         <source>License name</source>
         <translation>Lizenzname</translation>
     </message>
@@ -5224,17 +15109,17 @@
     </message>
     <message>
         <location line="+10"/>
-        <location line="+147"/>
+        <location line="+154"/>
         <source>Description</source>
         <translation>Beschreibung</translation>
     </message>
     <message>
-        <location line="-146"/>
+        <location line="-153"/>
         <source>Enter the description</source>
         <translation>Geben Sie die Beschreibung ein</translation>
     </message>
     <message>
-        <location line="+101"/>
+        <location line="+108"/>
         <source>In license</source>
         <translation>In der Lizenz</translation>
     </message>
@@ -5377,12 +15262,12 @@
         <translation>Zurücksetzen</translation>
     </message>
     <message>
-        <location line="-456"/>
+        <location line="-463"/>
         <source>Product</source>
         <translation>Produkt</translation>
     </message>
     <message>
-        <location line="-101"/>
+        <location line="-105"/>
         <source>Features</source>
         <translation>Features</translation>
     </message>
@@ -5429,13 +15314,13 @@
 <context>
     <name>MenuPanel</name>
     <message>
-        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+541"/>
-        <location line="+468"/>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+655"/>
+        <location line="+507"/>
         <source>Expand menu</source>
         <translation>Menü ausklappen</translation>
     </message>
     <message>
-        <location line="-369"/>
+        <location line="-408"/>
         <source>Back</source>
         <translation>Zurück</translation>
     </message>
@@ -5446,12 +15331,12 @@
     </message>
     <message>
         <location line="+30"/>
-        <location line="+318"/>
+        <location line="+357"/>
         <source>Collapse menu</source>
         <translation>Menü einklappen</translation>
     </message>
     <message>
-        <location line="-221"/>
+        <location line="-260"/>
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
@@ -5515,7 +15400,7 @@
         <translation>Meldung</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+10"/>
         <location line="+11"/>
         <source>Yes</source>
         <translation>Ja</translation>
@@ -5613,6 +15498,14 @@
     </message>
 </context>
 <context>
+    <name>MetaInfo</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+152"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+</context>
+<context>
     <name>MetaInfoListDelegate</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+157"/>
@@ -5626,9 +15519,67 @@
     </message>
 </context>
 <context>
+    <name>MfaEnrollmentDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+14"/>
+        <source>Set up two-factor authentication</source>
+        <translation>Zwei-Faktor-Authentifizierung einrichten</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Confirm</source>
+        <translation>Bestätigen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Two-factor authentication cannot be set up in this application</source>
+        <translation>Die Zwei-Faktor-Authentifizierung kann in dieser Anwendung nicht eingerichtet werden</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Two-factor authentication could not be set up</source>
+        <translation>Die Zwei-Faktor-Authentifizierung konnte nicht eingerichtet werden</translation>
+    </message>
+    <message>
+        <location line="+42"/>
+        <source>Add this account to an authenticator app (for example Microsoft Authenticator, Google Authenticator or FreeOTP) with the key below, then enter the 6-digit code the app shows.</source>
+        <translation>Fügen Sie dieses Konto mit dem Schlüssel unten einer Authenticator-App hinzu (zum Beispiel Microsoft Authenticator, Google Authenticator oder FreeOTP) und geben Sie dann den 6-stelligen Code ein, den die App anzeigt.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Key</source>
+        <translation>Schlüssel</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Link for the app</source>
+        <translation>Link für die App</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Code from the app</source>
+        <translation>Code aus der App</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>6-digit code</source>
+        <translation>6-stelliger Code</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again.</source>
+        <translation>Die Zwei-Faktor-Authentifizierung ist eingerichtet. Bewahren Sie diese Wiederherstellungscodes sicher auf: Mit jedem können Sie sich einmal anmelden, wenn Sie Ihr Telefon verlieren. Sie werden nicht erneut angezeigt.</translation>
+    </message>
+</context>
+<context>
     <name>ModalDialogManager</name>
     <message>
-        <location filename="../../../Qml/imtcontrols/Dialogs/ModalDialogManager.qml" line="+220"/>
+        <location filename="../../../Qml/imtcontrols/Dialogs/ModalDialogManager.qml" line="+221"/>
         <source>Information</source>
         <translation>Information</translation>
     </message>
@@ -5651,7 +15602,7 @@
 <context>
     <name>MultiDocWorkspaceView</name>
     <message>
-        <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+251"/>
+        <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+252"/>
         <source>Save document</source>
         <translation>Dokument speichern</translation>
     </message>
@@ -5661,7 +15612,7 @@
         <translation>Alle Änderungen speichern?</translation>
     </message>
     <message>
-        <location line="+127"/>
+        <location line="+150"/>
         <source>Close document</source>
         <translation>Dokument schließen</translation>
     </message>
@@ -5713,11 +15664,13 @@
     <name>MultiStatusProviderGui</name>
     <message>
         <location filename="../../../Include/imtgui/CMultiStatusProviderGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiStatusProviderGuiComp.h" line="+92"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
     <message>
         <location line="+25"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiStatusProviderGuiComp.h" line="+1"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;StatusIcon&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;StatusIcon&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
@@ -5791,37 +15744,32 @@
     <name>NotificationsPage</name>
     <message>
         <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+121"/>
-        <location line="+218"/>
+        <location line="+217"/>
         <source>Critical</source>
         <translation>Kritisch</translation>
     </message>
     <message>
-        <location line="-214"/>
-        <location line="+212"/>
+        <location line="-213"/>
+        <location line="+211"/>
         <source>Warning</source>
         <translation>Warnung</translation>
     </message>
     <message>
-        <location line="-208"/>
-        <location line="+209"/>
+        <location line="-207"/>
+        <location line="+208"/>
         <source>Error</source>
         <translation>Fehler</translation>
     </message>
     <message>
-        <location line="-206"/>
-        <location line="+204"/>
+        <location line="-205"/>
+        <location line="+203"/>
         <source>Information</source>
         <translation>Information</translation>
     </message>
     <message>
-        <location line="-170"/>
+        <location line="-169"/>
         <source>Removing notifications</source>
         <translation>Benachrichtigungen entfernen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Remove the selected notifications?</source>
-        <translation>Ausgewählte Benachrichtigungen entfernen?</translation>
     </message>
     <message>
         <location line="+151"/>
@@ -5846,11 +15794,6 @@
         <source>Deleting a feature</source>
         <translation>Feature löschen</translation>
     </message>
-    <message>
-        <location line="+1"/>
-        <source>Delete the selected feature ?</source>
-        <translation>Wollen Sie das ausgewählte Element löschen?</translation>
-    </message>
 </context>
 <context>
     <name>PackageViewItemDelegate</name>
@@ -5868,25 +15811,23 @@
 <context>
     <name>PageAboutProvider</name>
     <message>
-        <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+87"/>
-        <source>Server Version</source>
-        <translation>Serverversion</translation>
-    </message>
-    <message>
-        <location line="+8"/>
+        <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+90"/>
         <source>Services</source>
         <translation>Dienste</translation>
     </message>
+</context>
+<context>
+    <name>PagesManager</name>
     <message>
-        <location line="+3"/>
-        <source>Server Log</source>
-        <translation>Serverprotokoll</translation>
+        <location filename="../../../Qml/imtgui/Application/PagesManager.qml" line="+114"/>
+        <source>No page of the application is available to you. Ask the administrator for access.</source>
+        <translation>Keine Seite der Anwendung ist für Sie verfügbar. Bitten Sie den Administrator um Zugriff.</translation>
     </message>
 </context>
 <context>
     <name>PagesProvider</name>
     <message>
-        <location filename="../../../Qml/imtgui/Application/PagesProvider.qml" line="+60"/>
+        <location filename="../../../Qml/imtgui/Application/PagesProvider.qml" line="+63"/>
         <source>Failed to load application pages. Please try again.</source>
         <translation>Anwendungsseiten konnten nicht geladen werden. Bitte versuchen Sie es erneut.</translation>
     </message>
@@ -5907,6 +15848,466 @@
         <location line="+102"/>
         <source>Per page:</source>
         <translation>Pro Seite:</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerInviteDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+29"/>
+        <source>Send request</source>
+        <translation>Anfrage senden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Organizations do not see each other. You can connect by the code the partner gave you, or to an organization listed in the directory.</source>
+        <translation>Organisationen sehen einander nicht. Sie können sich per Code des Partners oder mit einer Organisation aus dem Verzeichnis verbinden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The request goes to &quot;%1&quot; found in the directory.</source>
+        <translation>Die Anfrage geht an „%1“ aus dem Verzeichnis.</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Enter the code the partner gave you</source>
+        <translation>Geben Sie den Code ein, den Ihnen der Partner gegeben hat</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Partner&apos;s code</source>
+        <translation>Code des Partners</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter code...</source>
+        <translation>Code eingeben...</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Message to the partner</source>
+        <translation>Nachricht an den Partner</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Optional</source>
+        <translation>Optional</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
+        <translation>Sobald der Partner annimmt, stehen die Organisationen im Adressbuch der jeweils anderen. Rollen, Bedingungen und Datenzugriff werden in einem Vertrag vereinbart.</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleContractsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+64"/>
+        <source>The roles give nothing your organization may give in contracts</source>
+        <translation>Die Rollen vergeben nichts, was Ihre Organisation in Verträgen vergeben darf</translation>
+    </message>
+    <message>
+        <location line="-2"/>
+        <source>The role gives its roles in the contracts of %1</source>
+        <translation>Die Rolle vergibt ihre Rollen in den Verträgen von %1</translation>
+    </message>
+    <message>
+        <location line="+60"/>
+        <source>Refused: %1</source>
+        <translation>Abgelehnt: %1</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Given now</source>
+        <translation>Jetzt vergeben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Given</source>
+        <translation>Vergeben</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>Give the roles</source>
+        <translation>Rollen vergeben</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>Given: %1, had it already: %2, refused: %3</source>
+        <translation>Vergeben: %1, bereits vorhanden: %2, abgelehnt: %3</translation>
+    </message>
+    <message>
+        <location line="+139"/>
+        <source>Not given yet</source>
+        <translation>Noch nicht vergeben</translation>
+    </message>
+    <message>
+        <location line="-297"/>
+        <source>Giving...</source>
+        <translation>Wird vergeben...</translation>
+    </message>
+    <message>
+        <location line="+353"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Roles</source>
+        <translation>Rollen</translation>
+    </message>
+    <message>
+        <location line="-355"/>
+        <source>No roles are given yet</source>
+        <translation>Noch keine Rollen gewählt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save the role to give the changed roles</source>
+        <translation>Speichern Sie die Rolle, um die geänderten Rollen zu vergeben</translation>
+    </message>
+    <message>
+        <location line="+116"/>
+        <source>Give the roles to %1 parties?</source>
+        <translation>Die Rollen an %1 Parteien vergeben?</translation>
+    </message>
+    <message>
+        <location line="+123"/>
+        <source>Give to ticked (%1)</source>
+        <translation>An Markierte vergeben (%1)</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Give to all found (%1)</source>
+        <translation>An alle Gefundenen vergeben (%1)</translation>
+    </message>
+    <message>
+        <location line="+97"/>
+        <source>Nothing found</source>
+        <translation>Nichts gefunden</translation>
+    </message>
+    <message>
+        <location line="-35"/>
+        <source>Choose roles</source>
+        <translation>Rollen wählen</translation>
+    </message>
+    <message>
+        <location line="-103"/>
+        <source>Clear</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <location line="-15"/>
+        <source>Contract or party</source>
+        <translation>Vertrag oder Partei</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+22"/>
+        <source>New role</source>
+        <translation>Neue Rolle</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+37"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Restore</source>
+        <translation>Wiederherstellen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleTemplatePage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+222"/>
+        <source>Gives 1 permission</source>
+        <translation>Vergibt 1 Berechtigung</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>Gives 1 permission, %1 stay out</source>
+        <translation>Vergibt 1 Berechtigung, %1 bleiben außen vor</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).</source>
+        <translation>Diese Rollen vergeben in Verträgen nichts: Ihre Organisation darf keine ihrer Berechtigungen vergeben (Seite Verfügbare Berechtigungen).</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Only the members who give permissions in contracts choose the roles to give.</source>
+        <translation>Nur Mitglieder, die in Verträgen Berechtigungen vergeben, wählen die zu vergebenden Rollen.</translation>
+    </message>
+    <message>
+        <location line="-134"/>
+        <source>A role in %1</source>
+        <translation>Eine Rolle in %1</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Given in %1</source>
+        <translation>Vergeben in %1</translation>
+    </message>
+    <message>
+        <location line="+106"/>
+        <source>Given in the contracts of %1</source>
+        <translation>Vergeben in den Verträgen von %1</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.</source>
+        <translation>Diese Rolle vergibt Rollen Ihrer Organisation in %1. Hier gewählte Rollen werden stattdessen in diesem Produkt vergeben, und was die Rolle in %1 vergeben hat, wird zurückgenommen.</translation>
+    </message>
+    <message>
+        <location line="-123"/>
+        <source>Not available</source>
+        <translation>Nicht verfügbar</translation>
+    </message>
+    <message>
+        <location line="+92"/>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Automatisch vergeben, wenn ein Vertrag unterzeichnet wird</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.</source>
+        <translation>Eine Partei in dieser Rolle erhält diese Rollen, wenn Ihre Organisation einen Vertrag unterzeichnet. Änderungen der Rollen erreichen jeden Vertrag, in dem sie vergeben wurden.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Gives %1 permissions, %2 stay out</source>
+        <translation>Vergibt %1 Berechtigungen, %2 bleiben außen vor</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Gives %1 permissions</source>
+        <translation>Vergibt %1 Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Filter the roles...</source>
+        <translation>Rollen filtern...</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Not given in contracts</source>
+        <translation>In Verträgen nicht vergeben</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No roles are given yet. Add roles of your organization.</source>
+        <translation>Noch keine Rollen gewählt. Fügen Sie Rollen Ihrer Organisation hinzu.</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>+ Add roles</source>
+        <translation>+ Rollen hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Type or choose a role</source>
+        <translation>Rolle eingeben oder wählen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No other roles of your organization in this product</source>
+        <translation>Keine weiteren Rollen Ihrer Organisation in diesem Produkt</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Create a role</source>
+        <translation>Rolle anlegen</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Add (%1)</source>
+        <translation>Hinzufügen (%1)</translation>
+    </message>
+    <message>
+        <location line="-210"/>
+        <source>The roles of your organization could not be read</source>
+        <translation>Die Rollen Ihrer Organisation konnten nicht gelesen werden</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+254"/>
+        <source>Take back roles</source>
+        <translation>Rollen zurücknehmen</translation>
+    </message>
+    <message>
+        <location line="-29"/>
+        <source>The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?</source>
+        <translation>Die Rolle vergibt Rollen in %1. Beim Speichern werden die gewählten Rollen stattdessen in diesem Produkt vergeben, und was sie in %1 vergeben hat, wird sofort zurückgenommen. Speichern?</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The roles taken out are taken back at once in every contract the role gave them in. Save?</source>
+        <translation>Die entfernten Rollen werden sofort in jedem Vertrag zurückgenommen, in dem die Rolle sie vergeben hat. Speichern?</translation>
+    </message>
+    <message>
+        <location line="+179"/>
+        <source>Enter the name of the role</source>
+        <translation>Geben Sie den Namen der Rolle ein</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Optional</source>
+        <translation>Optional</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Role of a party</source>
+        <translation>Rolle einer Partei</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Offered when a party is added to a contract</source>
+        <translation>Wird angeboten, wenn eine Partei einem Vertrag hinzugefügt wird</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Role in a link</source>
+        <translation>Rolle in einer Verbindung</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Offered for the sides of a link between two parties</source>
+        <translation>Wird für die Seiten einer Verbindung zwischen zwei Parteien angeboten</translation>
+    </message>
+    <message>
+        <location line="-183"/>
+        <source>A role is used for a party, in a link or both: turn one of them on</source>
+        <translation>Eine Rolle gilt für eine Partei, in einer Verbindung oder beides: Schalten Sie eine davon ein</translation>
+    </message>
+    <message>
+        <location line="+191"/>
+        <source>Paired role</source>
+        <translation>Gegenrolle</translation>
+    </message>
+    <message>
+        <location line="-232"/>
+        <source>Roles to give</source>
+        <translation>Zu vergebende Rollen</translation>
+    </message>
+    <message>
+        <location line="-35"/>
+        <source>Create a role</source>
+        <translation>Rolle anlegen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The roles to give are not saved. Leave this role and lose them?</source>
+        <translation>Die zu vergebenden Rollen sind nicht gespeichert. Diese Rolle verlassen und sie verwerfen?</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <location line="+117"/>
+        <source>General</source>
+        <translation>Allgemein</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>e.g. Subscriber</source>
+        <translation>z. B. Abonnent</translation>
+    </message>
+    <message>
+        <location line="-338"/>
+        <source>System role, read only</source>
+        <translation>Systemrolle, schreibgeschützt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Read only</source>
+        <translation>Schreibgeschützt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archived. Restore the role to change it</source>
+        <translation>Archiviert. Stellen Sie die Rolle wieder her, um sie zu ändern</translation>
+    </message>
+    <message>
+        <location line="+358"/>
+        <source>Turn on at least one of them</source>
+        <translation>Schalten Sie mindestens eine davon ein</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>The other side of a link, e.g. Customer for Supplier</source>
+        <translation>Die andere Seite einer Verbindung, z. B. Kunde für Lieferant</translation>
+    </message>
+    <message>
+        <location line="-368"/>
+        <source>System role: only the roles to give are of your organization</source>
+        <translation>Systemrolle: nur die zu vergebenden Rollen gehören Ihrer Organisation</translation>
     </message>
 </context>
 <context>
@@ -6278,12 +16679,12 @@
     </message>
     <message>
         <location line="+37"/>
-        <location line="+320"/>
+        <location line="+321"/>
         <source>No permissions match the filter.</source>
         <translation>Keine Berechtigungen entsprechen dem Filter.</translation>
     </message>
     <message>
-        <location line="-320"/>
+        <location line="-321"/>
         <source>No permissions are selected.</source>
         <translation>Es sind keine Berechtigungen ausgewählt.</translation>
     </message>
@@ -6298,9 +16699,17 @@
         <translation>Berechtigung</translation>
     </message>
     <message>
-        <location line="+255"/>
+        <location line="+256"/>
         <source>Select a permission to see its path, source and requirements</source>
         <translation>Wählen Sie eine Berechtigung aus, um ihren Pfad, ihre Quelle und ihre Anforderungen zu sehen</translation>
+    </message>
+</context>
+<context>
+    <name>Piechart</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/Piechart.qml" line="+88"/>
+        <source>No Data</source>
+        <translation>Keine Daten</translation>
     </message>
 </context>
 <context>
@@ -6334,6 +16743,18 @@
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Die Einstellungen konnten nicht gespeichert werden</translation>
+    </message>
+</context>
+<context>
+    <name>ProductCollectionView</name>
+    <message>
+        <location filename="../../../Qml/imtlicgui/ProductCollectionView.qml" line="+36"/>
+        <source>Product</source>
+        <translation>Produkt</translation>
+    </message>
 </context>
 <context>
     <name>ProductCollectionViewCommandsDelegate</name>
@@ -6343,12 +16764,7 @@
         <translation>Produkt entfernen</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Delete the selected product ?</source>
-        <translation>Möchten das ausgewählte Produkt entfernen?</translation>
-    </message>
-    <message>
-        <location line="+6"/>
+        <location line="+7"/>
         <source>Export the product to a file</source>
         <translation>Produkt in eine Datei exportieren</translation>
     </message>
@@ -6384,12 +16800,12 @@ Datei auswählen und importieren?</translation>
 <context>
     <name>ProductView</name>
     <message>
-        <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+1148"/>
+        <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+1186"/>
         <source>Description</source>
         <translation>Beschreibung</translation>
     </message>
     <message>
-        <location line="-670"/>
+        <location line="-694"/>
         <source>%1 needs %2; the rest of this feature comes with it, as its parts are not optional</source>
         <translation>%1 benötigt %2; der Rest dieses Features wird mit übernommen, da seine Teile nicht optional sind</translation>
     </message>
@@ -6425,13 +16841,13 @@ Datei auswählen und importieren?</translation>
     </message>
     <message>
         <location line="+328"/>
-        <location line="+379"/>
+        <location line="+403"/>
         <location line="+52"/>
         <source>Required by %1</source>
         <translation>Erforderlich für %1</translation>
     </message>
     <message>
-        <location line="-426"/>
+        <location line="-450"/>
         <source>Came along</source>
         <translation>Mit übernommen</translation>
     </message>
@@ -6472,12 +16888,27 @@ Datei auswählen und importieren?</translation>
         <translation>Produktnamen eingeben</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+4"/>
+        <source>Please enter the product name</source>
+        <translation>Bitte geben Sie den Produktnamen ein</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Product ID</source>
+        <translation>Produkt-ID</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Generated from the product name</source>
+        <translation>Aus dem Produktnamen erzeugt</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>Category</source>
         <translation>Kategorie</translation>
     </message>
     <message>
-        <location line="+92"/>
+        <location line="+97"/>
         <source>Feature</source>
         <translation>Feature</translation>
     </message>
@@ -6499,12 +16930,12 @@ Datei auswählen und importieren?</translation>
     </message>
     <message>
         <location line="-28"/>
-        <location line="+205"/>
+        <location line="+208"/>
         <source>Untitled feature</source>
         <translation>Unbenanntes Feature</translation>
     </message>
     <message>
-        <location line="-146"/>
+        <location line="-149"/>
         <source>No description</source>
         <translation>Keine Beschreibung</translation>
     </message>
@@ -6574,9 +17005,19 @@ Datei auswählen und importieren?</translation>
         <translation>Keine Features hinzugefügt</translation>
     </message>
     <message>
+        <location line="+2"/>
+        <source>The feature catalog is empty: create a feature, then add it to the product</source>
+        <translation>Der Funktionskatalog ist leer: Erstellen Sie eine Funktion und fügen Sie sie dann dem Produkt hinzu</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Use Add feature to build this product</source>
         <translation>Verwenden Sie „Feature hinzufügen“, um dieses Produkt zusammenzustellen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Create feature</source>
+        <translation>Funktion erstellen</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -6695,7 +17136,7 @@ Datei auswählen und importieren?</translation>
         <translation>Das Profil konnte nicht gespeichert werden.</translation>
     </message>
     <message>
-        <location line="+63"/>
+        <location line="+85"/>
         <source>Account</source>
         <translation>Konto</translation>
     </message>
@@ -6795,6 +17236,31 @@ Datei auswählen und importieren?</translation>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <location line="-528"/>
+        <source>The e-mail changes when you enter the code sent to it</source>
+        <translation>Die E-Mail-Adresse wird geändert, sobald Sie den an sie gesendeten Code eingeben</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The new e-mail is confirmed</source>
+        <translation>Die neue E-Mail-Adresse ist bestätigt</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Confirm your new e-mail</source>
+        <translation>Bestätigen Sie Ihre neue E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the code sent to the new e-mail</source>
+        <translation>Geben Sie den an die neue E-Mail-Adresse gesendeten Code ein</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the code</source>
+        <translation>Code eingeben</translation>
+    </message>
 </context>
 <context>
     <name>ProfileLinkedAccountsPage</name>
@@ -6865,89 +17331,6 @@ Datei auswählen und importieren?</translation>
         <location filename="../../../Qml/imtauthgui/ProfileNoticeBanner.qml" line="+86"/>
         <source>Dismiss</source>
         <translation>Schließen</translation>
-    </message>
-</context>
-<context>
-    <name>ProfileOrganizationsPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/ProfileOrganizationsPage.qml" line="+69"/>
-        <source>Invitation accepted</source>
-        <translation>Einladung angenommen</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Invitation declined</source>
-        <translation>Einladung abgelehnt</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>You have left the organization</source>
-        <translation>Sie haben die Organisation verlassen</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Unable to complete the request.</source>
-        <translation>Die Anfrage konnte nicht abgeschlossen werden.</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Leave organization</source>
-        <translation>Organisation verlassen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Are you sure you want to leave &quot;%1&quot;?</source>
-        <translation>Möchten Sie „%1“ wirklich verlassen?</translation>
-    </message>
-    <message>
-        <location line="+51"/>
-        <source>Current organization</source>
-        <translation>Aktuelle Organisation</translation>
-    </message>
-    <message>
-        <location line="+48"/>
-        <source>No organization</source>
-        <translation>Keine Organisation</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>You are currently working in this organization. Everything you do applies here.</source>
-        <translation>Sie arbeiten derzeit in dieser Organisation. Alle Ihre Aktionen gelten hier.</translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <source>Pending invitations</source>
-        <translation>Ausstehende Einladungen</translation>
-    </message>
-    <message>
-        <location line="+57"/>
-        <source>Accept</source>
-        <translation>Annehmen</translation>
-    </message>
-    <message>
-        <location line="+27"/>
-        <source>Reject</source>
-        <translation>Ablehnen</translation>
-    </message>
-    <message>
-        <location line="+34"/>
-        <source>Other organizations</source>
-        <translation>Andere Organisationen</translation>
-    </message>
-    <message>
-        <location line="+74"/>
-        <source>Switch</source>
-        <translation>Wechseln</translation>
-    </message>
-    <message>
-        <location line="+31"/>
-        <source>Leave</source>
-        <translation>Verlassen</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>You are not a member of any other organization yet.</source>
-        <translation>Sie sind noch kein Mitglied einer anderen Organisation.</translation>
     </message>
 </context>
 <context>
@@ -7133,7 +17516,7 @@ Datei auswählen und importieren?</translation>
 <context>
     <name>ProfileView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/ProfileView.qml" line="+202"/>
+        <location filename="../../../Qml/imtauthgui/ProfileView.qml" line="+184"/>
         <source>My Account</source>
         <translation>Mein Konto</translation>
     </message>
@@ -7141,11 +17524,6 @@ Datei auswählen und importieren?</translation>
         <location line="+37"/>
         <source>General</source>
         <translation>Allgemein</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Organizations</source>
-        <translation>Organisationen</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -7951,13 +18329,13 @@ Fehler: 0</translation>
         <translation>Kategorie</translation>
     </message>
     <message>
-        <location filename="../../../Include/imtdb/CDatabaseEngineComp.cpp" line="+297"/>
+        <location filename="../../../Include/imtdb/CDatabaseEngineComp.cpp" line="+347"/>
         <location line="+295"/>
         <source>Maintenance database name was not set</source>
         <translation>Name der Wartungsdatenbank wurde nicht festgelegt</translation>
     </message>
     <message>
-        <location line="+110"/>
+        <location line="+108"/>
         <source>Database settings were not set. Use default database configuration</source>
         <translation>Datenbankeinstellungen wurden nicht festgelegt. Standard-Datenbankkonfiguration wird verwendet</translation>
     </message>
@@ -7998,7 +18376,7 @@ Fehler: 0</translation>
         <translation>Fehler beim Entfernen des Undo-Datenverzeichnisses: </translation>
     </message>
     <message>
-        <location filename="../../../Include/imtduckdb/CDuckDatabaseEngineComp.cpp" line="+438"/>
+        <location filename="../../../Include/imtduckdb/CDuckDatabaseEngineComp.cpp" line="+459"/>
         <source>Database file path was not set. Using an in-memory DuckDB database</source>
         <translation>Datenbankdateipfad wurde nicht festgelegt. Eine In-Memory-DuckDB-Datenbank wird verwendet</translation>
     </message>
@@ -8037,103 +18415,31 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
-    <name>RelationshipView</name>
+    <name>ReceivedGroupsPopup</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/RelationshipView.qml" line="+75"/>
-        <source>Select the partner organization.</source>
-        <translation>Wählen Sie die Partnerorganisation aus.</translation>
+        <source>Filter groups...</source>
+        <translation>Gruppen filtern...</translation>
     </message>
     <message>
-        <location line="+68"/>
-        <source>Partner Organization</source>
-        <translation>Partnerorganisation</translation>
+        <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+27"/>
+        <source>Groups receiving the permissions</source>
+        <translation>Gruppen, die die Berechtigungen erhalten</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <location line="+70"/>
-        <source>Select organization...</source>
-        <translation>Organisation auswählen...</translation>
-    </message>
-    <message>
-        <location line="-64"/>
-        <source>Select</source>
-        <translation>Auswählen</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>My Role</source>
-        <translation>Meine Rolle</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Partner Role</source>
-        <translation>Partnerrolle</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Scope</source>
-        <translation>Umfang</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Optional — empty applies to all resources</source>
-        <translation>Optional — leer gilt für alle Ressourcen</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Description</source>
-        <translation>Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Optional description</source>
-        <translation>Optionale Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>The changes take effect when the partner organization approves them.</source>
-        <translation>Die Änderungen werden wirksam, sobald die Partnerorganisation sie genehmigt.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>The relationship comes into force when the partner organization approves it.</source>
-        <translation>Die Beziehung tritt in Kraft, sobald die Partnerorganisation sie genehmigt.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Sending...</source>
-        <translation>Wird gesendet...</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Propose Changes</source>
-        <translation>Änderungen vorschlagen</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Send Proposal</source>
-        <translation>Vorschlag senden</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>No connected organizations. Connect one under Relationships first.</source>
-        <translation>Keine verbundenen Organisationen. Verbinden Sie zuerst eine unter „Beziehungen“.</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Choose another organization. Current and partner organizations must be different.</source>
-        <translation>Wählen Sie eine andere Organisation. Aktuelle Organisation und Partnerorganisation müssen sich unterscheiden.</translation>
+        <location line="+22"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
     </message>
 </context>
 <context>
     <name>RemoteCollectionView</name>
     <message>
-        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+142"/>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+180"/>
         <source>The documents have been shared</source>
         <translation>Die Dokumente wurden freigegeben</translation>
     </message>
     <message>
-        <location line="+154"/>
+        <location line="+205"/>
         <source>This table has been modified from another computer</source>
         <translation>Diese Tabelle wurde auf einem anderen Computer geändert</translation>
     </message>
@@ -8141,6 +18447,11 @@ Fehler: 0</translation>
         <location line="+13"/>
         <source>Update</source>
         <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml"/>
+        <source>Documents moved: %1</source>
+        <translation>Verschobene Dokumente: %1</translation>
     </message>
 </context>
 <context>
@@ -8267,12 +18578,7 @@ Fehler: 0</translation>
         <translation>Rolle löschen</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>Delete the selected role ?</source>
-        <translation>Möchten Sie die ausgewählte Rolle löschen?</translation>
-    </message>
-    <message>
-        <location line="+3"/>
+        <location line="+4"/>
         <source>Role</source>
         <translation>Rolle</translation>
     </message>
@@ -8284,28 +18590,23 @@ Fehler: 0</translation>
         <source>Deleting a role</source>
         <translation>Rolle entfernen</translation>
     </message>
-    <message>
-        <location line="+1"/>
-        <source>Delete the selected role ?</source>
-        <translation>Möchten Sie die ausgewählte Rolle löschen?</translation>
-    </message>
 </context>
 <context>
     <name>RoleView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+292"/>
-        <location line="+63"/>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+317"/>
+        <location line="+72"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location line="-59"/>
-        <location line="+417"/>
+        <location line="-68"/>
+        <location line="+440"/>
         <source>History</source>
         <translation>Änderungsverlauf</translation>
     </message>
     <message>
-        <location line="-341"/>
+        <location line="-350"/>
         <source>Role Name</source>
         <translation>Rollenbezeichnung</translation>
     </message>
@@ -8315,7 +18616,7 @@ Fehler: 0</translation>
         <translation>Rollenbezeichnung eingeben</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+31"/>
         <source>Role-ID</source>
         <translation>Rollen-ID</translation>
     </message>
@@ -8330,13 +18631,13 @@ Fehler: 0</translation>
         <translation>Geben Sie die Beschreibung ein</translation>
     </message>
     <message>
-        <location line="+85"/>
-        <location line="+143"/>
+        <location line="+90"/>
+        <location line="+137"/>
         <source>Updating...</source>
         <translation>Wird aktualisiert...</translation>
     </message>
     <message>
-        <location line="-134"/>
+        <location line="-128"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
@@ -8347,7 +18648,7 @@ Fehler: 0</translation>
         <translation>Übergeordnete Rolle hinzufügen</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+33"/>
         <source>Role</source>
         <translation>Rolle</translation>
     </message>
@@ -8377,23 +18678,25 @@ Fehler: 0</translation>
         <translation>Keine Berechtigungen verfügbar.</translation>
     </message>
     <message>
-        <location line="-385"/>
-        <location line="+203"/>
+        <location line="-404"/>
+        <location line="+228"/>
         <location line="+58"/>
         <source>Parent Roles</source>
         <translation>Übergeordnete Rollen</translation>
     </message>
     <message>
-        <location line="-260"/>
-        <location line="+345"/>
+        <location line="-285"/>
+        <location line="+364"/>
         <source>Permissions</source>
         <translation>Berechtigungen</translation>
     </message>
     <message>
+        <location line="-267"/>
         <source>Please enter the role name, the Role-ID is made from it</source>
         <translation>Bitte geben Sie den Rollennamen ein, die Role-ID wird daraus gebildet</translation>
     </message>
     <message>
+        <location line="-301"/>
         <source>Correct the highlighted fields before saving</source>
         <translation>Korrigieren Sie vor dem Speichern die markierten Felder</translation>
     </message>
@@ -8507,6 +18810,17 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>SecretParamEditor</name>
+    <message>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Das Passwort ist gesetzt. Leer lassen, um es beizubehalten.</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>Nicht gesetzt</translation>
+    </message>
+</context>
+<context>
     <name>SelectableCollectionEditor</name>
     <message>
         <location filename="../../../Qml/imtguigql/SelectableCollectionEditor.qml" line="+70"/>
@@ -8563,7 +18877,7 @@ Fehler: 0</translation>
         <translation>Port für HTTP-Dienstanfragen</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+17"/>
         <source>Web Socket Port</source>
         <translation>WebSocket-Port</translation>
     </message>
@@ -8573,7 +18887,7 @@ Fehler: 0</translation>
         <translation>Port für WebSocket-Verbindungen und Subscriptions</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+17"/>
         <source>Secure Connection</source>
         <translation>Sichere Verbindung</translation>
     </message>
@@ -8581,6 +18895,155 @@ Fehler: 0</translation>
         <location line="+1"/>
         <source>Uses encrypted HTTPS and secure WebSocket connections</source>
         <translation>Verwendet verschlüsselte HTTPS- und sichere WebSocket-Verbindungen</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceCollectionView</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/ServerInstanceCollectionView.qml" line="+84"/>
+        <location line="+106"/>
+        <source>Waiting</source>
+        <translation>Wartet</translation>
+    </message>
+    <message>
+        <location line="-95"/>
+        <source>Just now</source>
+        <translation>Gerade eben</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 min ago</source>
+        <translation>vor %1 Min.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 h ago</source>
+        <translation>vor %1 Std.</translation>
+    </message>
+    <message>
+        <location line="+98"/>
+        <source>Product</source>
+        <translation>Produkt</translation>
+    </message>
+    <message>
+        <location line="+83"/>
+        <source>Never</source>
+        <translation>Nie</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>No token</source>
+        <translation>Kein Token</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Never used</source>
+        <translation>Nie verwendet</translation>
+    </message>
+    <message>
+        <location line="-260"/>
+        <location line="+114"/>
+        <source>Authorized</source>
+        <translation>Autorisiert</translation>
+    </message>
+    <message>
+        <location line="-110"/>
+        <location line="+111"/>
+        <source>Rejected</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <location line="-7"/>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="+74"/>
+        <source>%1, now %2</source>
+        <translation>%1, jetzt %2</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceDialogs</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+43"/>
+        <source>The server is not registered anymore</source>
+        <translation>Der Server ist nicht mehr registriert</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Remove %1 servers?</source>
+        <translation>%1 Server entfernen?</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Reject the server?</source>
+        <translation>Server ablehnen?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Its token is revoked at once and the server stops working with this server.</source>
+        <translation>Sein Token wird sofort widerrufen, und der Server arbeitet nicht mehr mit diesem Server.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Its token is revoked at once. A running server registers again and waits for the authorization.</source>
+        <translation>Sein Token wird sofort widerrufen. Ein laufender Server registriert sich erneut und wartet auf die Autorisierung.</translation>
+    </message>
+    <message>
+        <location line="-37"/>
+        <source>Remove the server?</source>
+        <translation>Server entfernen?</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>Permissions of the server</source>
+        <translation>Berechtigungen des Servers</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Authorize the server</source>
+        <translation>Server autorisieren</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <location line="+44"/>
+        <source>Apply</source>
+        <translation>Übernehmen</translation>
+    </message>
+    <message>
+        <location line="-44"/>
+        <location line="+44"/>
+        <source>Authorize</source>
+        <translation>Autorisieren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>%1 on %2</source>
+        <translation>%1 auf %2</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Verification code: %1. Authorize the server only if its log shows the same code.</source>
+        <translation>Bestätigungscode: %1. Autorisieren Sie den Server nur, wenn sein Protokoll denselben Code zeigt.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstancesPage</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/ServerInstancesPage.qml" line="+56"/>
+        <source>Servers waiting for the authorization: %1. Compare the verification code with the log of the server before authorizing it.</source>
+        <translation>Auf Autorisierung wartende Server: %1. Vergleichen Sie vor der Autorisierung den Bestätigungscode mit dem Protokoll des Servers.</translation>
     </message>
 </context>
 <context>
@@ -8633,9 +19096,22 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>ServerTokenPermissionsView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerTokenPermissionsView.qml" line="+53"/>
+        <source>The server has no permissions to give to this token.</source>
+        <translation>Der Server hat keine Berechtigungen, die diesem Token gegeben werden können.</translation>
+    </message>
+</context>
+<context>
     <name>ServiceDependencyView</name>
     <message>
-        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+66"/>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+72"/>
+        <source>Save file</source>
+        <translation>Datei speichern</translation>
+    </message>
+    <message>
+        <location line="+115"/>
         <source>Connected</source>
         <translation>Verbunden</translation>
     </message>
@@ -8649,11 +19125,105 @@ Fehler: 0</translation>
         <source>Unknown</source>
         <translation>Unbekannt</translation>
     </message>
+    <message>
+        <location line="+5"/>
+        <source>no server token</source>
+        <translation>kein Server-Token</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>server token is refused</source>
+        <translation>Server-Token wird abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+125"/>
+        <source>Download Log</source>
+        <translation>Protokoll herunterladen</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsValidation</name>
+    <message>
+        <source>The parameter cannot be changed</source>
+        <translation>Der Parameter kann nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>The data are invalid or incomplete</source>
+        <translation>Die Daten sind ungültig oder unvollständig</translation>
+    </message>
+    <message>
+        <source>The value is missing</source>
+        <translation>Der Wert fehlt</translation>
+    </message>
+    <message>
+        <source>%1 is out of the allowed limits %2...%3</source>
+        <translation>%1 liegt außerhalb der zulässigen Grenzen %2...%3</translation>
+    </message>
+    <message>
+        <source>No option is selected</source>
+        <translation>Keine Option ausgewählt</translation>
+    </message>
+    <message>
+        <source>The selected option %1 does not exist</source>
+        <translation>Die ausgewählte Option %1 existiert nicht</translation>
+    </message>
+    <message>
+        <source>The interval or the start time is missing</source>
+        <translation>Das Intervall oder die Startzeit fehlt</translation>
+    </message>
+    <message>
+        <source>The interval must not be negative</source>
+        <translation>Das Intervall darf nicht negativ sein</translation>
+    </message>
+    <message>
+        <source>The start time '%1' does not match the format %2</source>
+        <translation>Die Startzeit '%1' entspricht nicht dem Format %2</translation>
+    </message>
+    <message>
+        <source>The HTTP port %1 is out of the allowed limits 1...65535</source>
+        <translation>Der HTTP-Port %1 liegt außerhalb der zulässigen Grenzen 1...65535</translation>
+    </message>
+    <message>
+        <source>The WebSocket port %1 is out of the allowed limits 1...65535</source>
+        <translation>Der WebSocket-Port %1 liegt außerhalb der zulässigen Grenzen 1...65535</translation>
+    </message>
+    <message>
+        <source>The parameters cannot be changed</source>
+        <translation>Die Parameter können nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>The list of parameters is missing</source>
+        <translation>Die Liste der Parameter fehlt</translation>
+    </message>
+    <message>
+        <source>A parameter has no ID</source>
+        <translation>Ein Parameter hat keine ID</translation>
+    </message>
+    <message>
+        <source>%1: the parameter is given twice</source>
+        <translation>%1: der Parameter ist doppelt angegeben</translation>
+    </message>
+    <message>
+        <source>%1: unknown parameter</source>
+        <translation>%1: unbekannter Parameter</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid</source>
+        <translation>%1: die Daten sind ungültig</translation>
+    </message>
+    <message>
+        <source>%1: the parameter cannot be changed</source>
+        <translation>%1: der Parameter kann nicht geändert werden</translation>
+    </message>
+    <message>
+        <source>%1: the data are invalid or incomplete</source>
+        <translation>%1: die Daten sind ungültig oder unvollständig</translation>
+    </message>
 </context>
 <context>
     <name>ShareDocumentDialog</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+25"/>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+27"/>
         <source>Share &quot;%1&quot;</source>
         <translation>„%1“ freigeben</translation>
     </message>
@@ -8663,7 +19233,7 @@ Fehler: 0</translation>
         <translation>%1 Dokumente freigeben</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+25"/>
         <source>Share</source>
         <translation>Freigeben</translation>
     </message>
@@ -8673,79 +19243,94 @@ Fehler: 0</translation>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location line="+82"/>
-        <location line="+232"/>
+        <location line="+155"/>
+        <location line="+245"/>
         <source>Can edit</source>
         <translation>Kann bearbeiten</translation>
     </message>
     <message>
-        <location line="-232"/>
-        <location line="+225"/>
+        <location line="-245"/>
+        <location line="+238"/>
         <source>Can view</source>
         <translation>Kann anzeigen</translation>
     </message>
     <message>
-        <location line="-178"/>
+        <location line="-234"/>
+        <source>Has %1 of %2</source>
+        <translation>Hat %1 von %2</translation>
+    </message>
+    <message>
+        <location line="+62"/>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>There is nobody to share with. Documents are shared with the parties of a contract in force whose links allow to share documents.</source>
+        <translation>Es gibt niemanden, mit dem geteilt werden kann. Dokumente werden mit den Parteien eines gültigen Vertrags geteilt, dessen Verknüpfungen das Teilen von Dokumenten erlauben.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Share with (%1 selected)</source>
+        <translation>Teilen mit (%1 ausgewählt)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>Share with</source>
         <translation>Freigeben für</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Clear selection</source>
-        <translation>Auswahl aufheben</translation>
+        <location line="+6"/>
+        <source>Check the organizations under each contract the documents go under. An organization may get them under several contracts.</source>
+        <translation>Markieren Sie die Organisationen unter jedem Vertrag, unter dem die Dokumente geteilt werden. Eine Organisation kann sie über mehrere Verträge erhalten.</translation>
     </message>
     <message>
-        <location line="+0"/>
-        <source>Select all</source>
-        <translation>Alles auswählen</translation>
+        <location line="+70"/>
+        <source>Contract %1</source>
+        <translation>Vertrag %1</translation>
     </message>
     <message>
-        <location line="+31"/>
-        <source>Loading organizations...</source>
-        <translation>Organisationen werden geladen...</translation>
+        <location line="+72"/>
+        <source>The organizations can open and change the documents. Only yours can delete them.</source>
+        <translation>Die Organisationen können die Dokumente öffnen und ändern. Nur Ihre kann sie löschen.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>There are no related organizations. Documents can be shared only with organizations that have an active relationship with yours.</source>
-        <translation>Es gibt keine verbundenen Organisationen. Dokumente können nur für Organisationen freigegeben werden, die eine aktive Beziehung zu Ihrer Organisation haben.</translation>
+        <source>The organizations can open the documents, but cannot change them.</source>
+        <translation>Die Organisationen können die Dokumente öffnen, aber nicht ändern.</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+96"/>
+        <source>The organizations to share with could not be read</source>
+        <translation>Die Organisationen zum Teilen konnten nicht gelesen werden</translation>
+    </message>
+    <message>
+        <location line="-133"/>
         <source>Remove access</source>
         <translation>Zugriff entfernen</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+34"/>
         <source>Access</source>
         <translation>Zugriff</translation>
     </message>
     <message>
-        <location line="+40"/>
-        <source>Members of the organizations can open and change the document. Only your organization can delete it.</source>
-        <translation>Mitglieder der Organisationen können das Dokument öffnen und ändern. Nur Ihre Organisation kann es löschen.</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Members of the organizations can open the document, but cannot change it.</source>
-        <translation>Mitglieder der Organisationen können das Dokument öffnen, aber nicht ändern.</translation>
-    </message>
-    <message>
-        <location line="+17"/>
+        <location line="+32"/>
         <source>Expires</source>
         <translation>Läuft ab</translation>
     </message>
     <message>
-        <location line="+31"/>
+        <location line="+19"/>
         <source>Message</source>
         <translation>Meldung</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+1"/>
         <source>Optional note for the organizations</source>
         <translation>Optionale Notiz für die Organisationen</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+17"/>
         <source>Never</source>
         <translation>Nie</translation>
     </message>
@@ -8809,7 +19394,7 @@ Fehler: 0</translation>
 <context>
     <name>SimpleCollectionPage</name>
     <message>
-        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+128"/>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+135"/>
         <source>Are you sure you want to delete &quot;%1&quot;? This action cannot be undone.</source>
         <translation>Möchten Sie „%1“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.</translation>
     </message>
@@ -8819,7 +19404,7 @@ Fehler: 0</translation>
         <translation>Möchten Sie %1 ausgewählte(s) Element(e) wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.</translation>
     </message>
     <message>
-        <location line="+149"/>
+        <location line="+177"/>
         <source>Create %1</source>
         <translation>%1 erstellen</translation>
     </message>
@@ -8840,12 +19425,12 @@ Fehler: 0</translation>
         <translation>%1 löschen</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+45"/>
         <source>Create New %1</source>
         <translation>Neu: %1 erstellen</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+24"/>
         <source>Edit %1</source>
         <translation>%1 bearbeiten</translation>
     </message>
@@ -8997,14 +19582,23 @@ Fehler: 0</translation>
     <name>SingleStatusProviderGui</name>
     <message>
         <location filename="../../../Include/imtgui/CSingleStatusProviderGuiComp.ui" line="+14"/>
+        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CSingleStatusProviderGuiComp.h" line="+59"/>
         <source>Form</source>
         <translation>Form</translation>
     </message>
 </context>
 <context>
+    <name>StandartSplashScreen</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/StandartSplashScreen.qml" line="+96"/>
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+</context>
+<context>
     <name>StructureAddressView</name>
     <message>
-        <location filename="../../../Qml/imtgeogui/StructureAddressView.qml" line="+22"/>
+        <location filename="../../../Qml/imtgeogui/StructureAddressView.qml" line="+23"/>
         <source>Country</source>
         <translation>Land</translation>
     </message>
@@ -9065,7 +19659,7 @@ Fehler: 0</translation>
     </message>
     <message>
         <location line="+0"/>
-        <location line="+88"/>
+        <location line="+109"/>
         <source>Other</source>
         <translation>Sonstiges</translation>
     </message>
@@ -9080,7 +19674,7 @@ Fehler: 0</translation>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location line="+369"/>
+        <location line="+370"/>
         <source>Add</source>
         <translation>Hinzufügen</translation>
     </message>
@@ -9100,7 +19694,7 @@ Fehler: 0</translation>
         <translation>Zurücksetzen</translation>
     </message>
     <message>
-        <location line="+64"/>
+        <location line="+65"/>
         <source>Remove address</source>
         <translation>Adresse entfernen</translation>
     </message>
@@ -9152,6 +19746,194 @@ Fehler: 0</translation>
         <source>Create account</source>
         <translation>Konto erstellen</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="-98"/>
+        <source>Setup token</source>
+        <translation>Setup-Token</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Der Server hat das Setup-Token in eine Datei auf seinem Rechner geschrieben. Das Protokoll des Servers nennt die Datei.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+2"/>
+        <source>Enter the setup token</source>
+        <translation>Setup-Token eingeben</translation>
+    </message>
+</context>
+<context>
+    <name>SupportAssistant</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/SupportAssistant.qml" line="+144"/>
+        <source>This application</source>
+        <translation>Diese Anwendung</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Page: %1</source>
+        <translation>Seite: %1</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>on page %1</source>
+        <translation>auf Seite %1</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Thank you! This is what support will get. Check it and press &quot;Send to support&quot;.</source>
+        <translation>Danke! Das erhält der Support. Prüfen Sie es und klicken Sie auf „An den Support senden“.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Page</source>
+        <translation>Seite</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Done! Your request #%1 is with support now. You will be notified when it is answered.</source>
+        <translation>Fertig! Ihre Anfrage #%1 ist beim Support. Sie werden benachrichtigt, sobald sie beantwortet wird.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done! Your request is with support now. You will be notified when it is answered.</source>
+        <translation>Fertig! Ihre Anfrage ist beim Support. Sie werden benachrichtigt, sobald sie beantwortet wird.</translation>
+    </message>
+    <message>
+        <location line="+114"/>
+        <source>Something wrong? Ask support</source>
+        <translation>Etwas stimmt nicht? Fragen Sie den Support</translation>
+    </message>
+    <message>
+        <location line="+137"/>
+        <source>Support</source>
+        <translation>Support</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Tell us what went wrong</source>
+        <translation>Sagen Sie uns, was schiefgelaufen ist</translation>
+    </message>
+    <message>
+        <location line="+79"/>
+        <source>Hi! Describe the problem in your own words, the way you would tell a colleague.</source>
+        <translation>Hallo! Beschreiben Sie das Problem mit Ihren eigenen Worten – so, wie Sie es einem Kollegen erzählen würden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I will attach what you are looking at, so support sees exactly where it happened.</source>
+        <translation>Ich hänge an, was Sie gerade sehen, damit der Support genau weiß, wo es passiert ist.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Something does not work</source>
+        <translation>Etwas funktioniert nicht</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>When I </source>
+        <translation>Wenn ich </translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How can I </source>
+        <translation>Wie kann ich </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>I have a question</source>
+        <translation>Ich habe eine Frage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>I have an idea</source>
+        <translation>Ich habe eine Idee</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>It would help if </source>
+        <translation>Es wäre hilfreich, wenn </translation>
+    </message>
+    <message>
+        <location line="+80"/>
+        <source>Your request to support</source>
+        <translation>Ihre Anfrage an den Support</translation>
+    </message>
+    <message>
+        <location line="+49"/>
+        <source>Problem</source>
+        <translation>Problem</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Question</source>
+        <translation>Frage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Idea</source>
+        <translation>Idee</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The request could not be sent. Check the connection and try again.</source>
+        <translation>Die Anfrage konnte nicht gesendet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Sending…</source>
+        <translation>Wird gesendet…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Send to support</source>
+        <translation>An den Support senden</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Change text</source>
+        <translation>Text ändern</translation>
+    </message>
+    <message>
+        <location line="+56"/>
+        <source>Request #%1 created</source>
+        <translation>Anfrage #%1 erstellt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Request created</source>
+        <translation>Anfrage erstellt</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Open ticket</source>
+        <translation>Ticket öffnen</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>New request</source>
+        <translation>Neue Anfrage</translation>
+    </message>
+    <message>
+        <location line="+107"/>
+        <source>Describe the problem…</source>
+        <translation>Beschreiben Sie das Problem…</translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>Enter zum Senden · Umschalt+Enter für eine neue Zeile</translation>
+    </message>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
@@ -9159,6 +19941,29 @@ Fehler: 0</translation>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Einstellung konnte nicht geöffnet werden</translation>
+    </message>
+</context>
+<context>
+    <name>TestMailPanel</name>
+    <message>
+        <source>Test mail recipient</source>
+        <translation>Empfänger der Test-E-Mail</translation>
+    </message>
+    <message>
+        <source>E-mail address</source>
+        <translation>E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <source>Send test mail</source>
+        <translation>Test-E-Mail senden</translation>
+    </message>
+    <message>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Die E-Mail wird mit den gespeicherten Einstellungen gesendet</translation>
+    </message>
+    <message>
+        <source>The server took the test mail and sends it now. Whether it was delivered is written in the log of the server</source>
+        <translation>Der Server hat die Test-E-Mail übernommen und sendet sie jetzt. Ob sie zugestellt wurde, steht im Protokoll des Servers</translation>
     </message>
 </context>
 <context>
@@ -9313,6 +20118,236 @@ Eingabe-ID: </translation>
     </message>
 </context>
 <context>
+    <name>TagCatalogPanel</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/TagCatalogPanel.qml" line="+89"/>
+        <source>Delete the tag &apos;%1&apos;? It disappears from %2 objects.</source>
+        <translation>Tag „%1“ löschen? Er verschwindet von %2 Objekten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete the tag &apos;%1&apos;?</source>
+        <translation>Tag „%1“ löschen?</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Reload tags</source>
+        <translation>Tags neu laden</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>New tag</source>
+        <translation>Neuer Tag</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>New tag (Alt+N)</source>
+        <translation>Neuer Tag (Alt+N)</translation>
+    </message>
+    <message>
+        <location line="+48"/>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Objects</source>
+        <translation>Objekte</translation>
+    </message>
+    <message>
+        <location line="+71"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>No tags yet</source>
+        <translation>Noch keine Tags</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Filter tags...</source>
+        <translation>Tags filtern...</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Error loading tags</source>
+        <translation>Fehler beim Laden der Tags</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Delete tag</source>
+        <translation>Tag löschen</translation>
+    </message>
+</context>
+<context>
+    <name>TagColorPalette</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/TagColorPalette.qml" line="+135"/>
+        <source>Hex color</source>
+        <translation>Hex-Farbe</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Random</source>
+        <translation>Zufällig</translation>
+    </message>
+</context>
+<context>
+    <name>TagEditorDialog</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/TagEditorDialog.qml" line="+40"/>
+        <source>New tag</source>
+        <translation>Neuer Tag</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Edit tag</source>
+        <translation>Tag bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location line="+140"/>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Tag name</source>
+        <translation>Tag-Name</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Optional description</source>
+        <translation>Optionale Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Color</source>
+        <translation>Farbe</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>System tag (visible to every organization)</source>
+        <translation>System-Tag (für jede Organisation sichtbar)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>System tag: no organization is selected</source>
+        <translation>System-Tag: Keine Organisation ist ausgewählt</translation>
+    </message>
+</context>
+<context>
+    <name>TagFilterDelegate</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/TagFilterDelegate.qml" line="+39"/>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>none</source>
+        <translation>keine</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 tags</source>
+        <translation>%1 Tags</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>not %1</source>
+        <translation>nicht %1</translation>
+    </message>
+    <message>
+        <location line="+74"/>
+        <source>Any</source>
+        <translation>Beliebig</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Objects with any of the ticked tags (Alt+1)</source>
+        <translation>Objekte mit einem der markierten Tags (Alt+1)</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Objects with all of the ticked tags (Alt+2)</source>
+        <translation>Objekte mit allen markierten Tags (Alt+2)</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Exclude</source>
+        <translation>Ausschließen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Objects without any of the ticked tags (Alt+3)</source>
+        <translation>Objekte ohne einen der markierten Tags (Alt+3)</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>No tags</source>
+        <translation>Keine Tags</translation>
+    </message>
+</context>
+<context>
+    <name>TagSelectPopup</name>
+    <message>
+        <location filename="../../../Qml/imttaggui/TagSelectPopup.qml" line="+30"/>
+        <source>Filter tags...</source>
+        <translation>Tags filtern...</translation>
+    </message>
+</context>
+<context>
     <name>TenantCollectionListView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantCollectionListView.qml" line="+13"/>
@@ -9343,7 +20378,7 @@ Eingabe-ID: </translation>
 <context>
     <name>TenantCollectionView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantCollectionView.qml" line="+70"/>
+        <location filename="../../../Qml/imtauthgui/TenantCollectionView.qml" line="+66"/>
         <source>Leave organization</source>
         <translation>Organisation verlassen</translation>
     </message>
@@ -9353,7 +20388,7 @@ Eingabe-ID: </translation>
         <translation>Möchten Sie „%1“ wirklich verlassen?</translation>
     </message>
     <message>
-        <location line="+145"/>
+        <location line="+75"/>
         <source>Owner</source>
         <translation>Eigentümer</translation>
     </message>
@@ -9369,36 +20404,11 @@ Eingabe-ID: </translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Invited</source>
-        <translation>Eingeladen</translation>
-    </message>
-    <message>
-        <location line="+3"/>
         <source>Delegated</source>
         <translation>Delegiert</translation>
     </message>
     <message>
-        <location line="+59"/>
-        <source>Invited by: %1</source>
-        <translation>Eingeladen von: %1</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Unknown</source>
-        <translation>Unbekannt</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Accept</source>
-        <translation>Annehmen</translation>
-    </message>
-    <message>
-        <location line="+26"/>
-        <source>Reject</source>
-        <translation>Ablehnen</translation>
-    </message>
-    <message>
-        <location line="+67"/>
+        <location line="+60"/>
         <source>No parent</source>
         <translation>Kein übergeordnetes Element</translation>
     </message>
@@ -9435,12 +20445,7 @@ Eingabe-ID: </translation>
         <translation>Ich bin Mitglied</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <source>I am invited</source>
-        <translation>Ich bin eingeladen</translation>
-    </message>
-    <message>
-        <location line="+115"/>
+        <location line="+106"/>
         <source>Activate organization</source>
         <translation>Organisation aktivieren</translation>
     </message>
@@ -9450,17 +20455,7 @@ Eingabe-ID: </translation>
         <translation>„%1“ ist inaktiv. Aktivieren und zu ihr wechseln?</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>Switch organization</source>
-        <translation>Organisation wechseln</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>An organization can be edited only while you work in it. Switch to &quot;%1&quot; and open it?</source>
-        <translation>Eine Organisation kann nur bearbeitet werden, während Sie in ihr arbeiten. Zu „%1“ wechseln und sie öffnen?</translation>
-    </message>
-    <message>
-        <location line="+146"/>
+        <location line="+153"/>
         <source>Remove organization</source>
         <translation>Organisation entfernen</translation>
     </message>
@@ -9480,459 +20475,524 @@ Eingabe-ID: </translation>
         <translation>%1 Organisationen entfernen?</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+36"/>
         <source>Only the members of &quot;%1&quot; can edit it.</source>
         <translation>Nur die Mitglieder von „%1“ können sie bearbeiten.</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+56"/>
         <source>Organization</source>
         <translation>Organisation</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+50"/>
         <source>The organization &quot;%1&quot; was created inactive. Activate it to work in it.</source>
         <translation>Die Organisation „%1“ wurde inaktiv erstellt. Aktivieren Sie sie, um in ihr zu arbeiten.</translation>
     </message>
 </context>
 <context>
-    <name>TenantConnectOrganizationPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/TenantConnectOrganizationPage.qml" line="+98"/>
-        <source>Connection request sent successfully</source>
-        <translation>Verbindungsanfrage erfolgreich gesendet</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <location line="+15"/>
-        <source>Approve failed</source>
-        <translation>Genehmigung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+15"/>
-        <source>Reject failed</source>
-        <translation>Ablehnung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+15"/>
-        <source>Cancel failed</source>
-        <translation>Abbruch fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Approved</source>
-        <translation>Genehmigt</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Connection request approved</source>
-        <translation>Verbindungsanfrage genehmigt</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Rejected</source>
-        <translation>Abgelehnt</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Connection request rejected</source>
-        <translation>Verbindungsanfrage abgelehnt</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Canceled</source>
-        <translation>Abgebrochen</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>Connection request canceled</source>
-        <translation>Verbindungsanfrage abgebrochen</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Connection removed</source>
-        <translation>Verbindung entfernt</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <location line="+84"/>
-        <source>Unknown Organization</source>
-        <translation>Unbekannte Organisation</translation>
-    </message>
-    <message>
-        <location line="+27"/>
-        <source>Connect Organization</source>
-        <translation>Organisation verbinden</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Enter the Connection Code of the organization you want to connect with.</source>
-        <translation>Geben Sie den Verbindungscode der Organisation ein, mit der Sie sich verbinden möchten.</translation>
-    </message>
-    <message>
-        <location line="+31"/>
-        <source>Connection Code</source>
-        <translation>Verbindungscode</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Enter code...</source>
-        <translation>Code eingeben...</translation>
-    </message>
-    <message>
-        <location line="+18"/>
-        <source>Message (optional)</source>
-        <translation>Nachricht (optional)</translation>
-    </message>
-    <message>
-        <location line="+15"/>
-        <source>Add a message...</source>
-        <translation>Nachricht hinzufügen...</translation>
-    </message>
-    <message>
-        <location line="+16"/>
-        <source>Sending...</source>
-        <translation>Wird gesendet...</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Send Request</source>
-        <translation>Anfrage senden</translation>
-    </message>
-    <message>
-        <location line="+23"/>
-        <source>Incoming Requests</source>
-        <translation>Eingehende Anfragen</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>No pending incoming requests.</source>
-        <translation>Keine ausstehenden eingehenden Anfragen.</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Sent Requests</source>
-        <translation>Gesendete Anfragen</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>No pending sent requests.</source>
-        <translation>Keine ausstehenden gesendeten Anfragen.</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Established Connections</source>
-        <translation>Bestehende Verbindungen</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Organizations you are connected with.</source>
-        <translation>Organisationen, mit denen Sie verbunden sind.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>No established connections yet.</source>
-        <translation>Noch keine bestehenden Verbindungen.</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <location line="+15"/>
-        <location line="+15"/>
-        <source>Organization</source>
-        <translation>Organisation</translation>
-    </message>
-    <message>
-        <location line="-29"/>
-        <location line="+15"/>
-        <source>Message</source>
-        <translation>Meldung</translation>
-    </message>
-    <message>
-        <location line="-14"/>
-        <source>Received</source>
-        <translation>Empfangen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+15"/>
-        <source>State</source>
-        <translation>Zustand</translation>
-    </message>
-    <message>
-        <location line="-1"/>
-        <source>Sent</source>
-        <translation>Gesendet</translation>
-    </message>
-    <message>
-        <location line="+14"/>
-        <source>Owner</source>
-        <translation>Eigentümer</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Connected since</source>
-        <translation>Verbunden seit</translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <source>Approving...</source>
-        <translation>Wird genehmigt...</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Rejecting...</source>
-        <translation>Wird abgelehnt...</translation>
-    </message>
-    <message>
-        <location line="+24"/>
-        <source>Approve</source>
-        <translation>Genehmigen</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Reject</source>
-        <translation>Ablehnen</translation>
-    </message>
-    <message>
-        <location line="+27"/>
-        <source>Canceling...</source>
-        <translation>Wird abgebrochen...</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Cancel</source>
-        <translation>Abbrechen</translation>
-    </message>
-    <message>
-        <location line="+25"/>
-        <source>Remove</source>
-        <translation>Entfernen</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <source>Remove connection</source>
-        <translation>Verbindung entfernen</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Are you sure you want to remove the connection with &quot;%1&quot;?
-
-All relationships with this organization will also be removed.</source>
-        <translation>Möchten Sie die Verbindung mit „%1“ wirklich entfernen?
-
-Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
-    </message>
-</context>
-<context>
     <name>TenantConnectionCodePage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+79"/>
-        <source>Connection Code</source>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+54"/>
+        <source>The code was copied</source>
+        <translation>Der Code wurde kopiert</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Change the connection code</source>
+        <translation>Verbindungscode ändern</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The organizations that have the old code cannot use it any more. Change the code?</source>
+        <translation>Organisationen mit dem alten Code können ihn nicht mehr verwenden. Den Code ändern?</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>The code was changed. Give the new one to the organizations that should connect.</source>
+        <translation>Der Code wurde geändert. Geben Sie den neuen an die Organisationen weiter, die sich verbinden sollen.</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Connection code</source>
         <translation>Verbindungscode</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>Share this code with other organizations so they can send you a connection request.</source>
-        <translation>Teilen Sie diesen Code mit anderen Organisationen, damit diese Ihnen eine Verbindungsanfrage senden können.</translation>
+        <location line="+6"/>
+        <source>Give the code to an organization you know: with it, it sends your organization a request to join the address book.</source>
+        <translation>Geben Sie den Code einer Organisation, die Sie kennen: Damit sendet sie Ihrer Organisation eine Anfrage zur Aufnahme ins Adressbuch.</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+9"/>
+        <source>Your code</source>
+        <translation>Ihr Code</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>Loading...</source>
         <translation>Wird geladen...</translation>
     </message>
     <message>
-        <location line="+57"/>
-        <source>Copied!</source>
-        <translation>Kopiert!</translation>
+        <location line="+11"/>
+        <source>Copy the code</source>
+        <translation>Code kopieren</translation>
     </message>
     <message>
-        <location line="+12"/>
-        <source>Regenerate Code</source>
-        <translation>Code neu generieren</translation>
+        <location line="+10"/>
+        <source>Change code</source>
+        <translation>Code ändern</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <source>Regenerate Connection Code</source>
-        <translation>Verbindungscode neu generieren</translation>
+        <location line="+11"/>
+        <source>Connecting by code</source>
+        <translation>Verbindung per Code</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Organizations can send a request by this code</source>
+        <translation>Organisationen können mit diesem Code eine Anfrage senden</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Are you sure you want to regenerate the connection code? The old code will stop working.</source>
-        <translation>Möchten Sie den Verbindungscode wirklich neu generieren? Der alte Code funktioniert dann nicht mehr.</translation>
+        <source>Nobody can send a request by the code now</source>
+        <translation>Derzeit kann niemand mit dem Code eine Anfrage senden</translation>
+    </message>
+</context>
+<context>
+    <name>TenantContractTypesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+20"/>
+        <source>Type of contracts</source>
+        <translation>Vertragstyp</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <source>Access</source>
-        <translation>Zugriff</translation>
+        <location line="+1"/>
+        <source>Types of contracts</source>
+        <translation>Vertragstypen</translation>
     </message>
     <message>
-        <location line="+29"/>
-        <source>Allow other organizations to connect by code</source>
-        <translation>Anderen Organisationen die Verbindung per Code erlauben</translation>
+        <location line="+1"/>
+        <source>+ New type</source>
+        <translation>+ Neuer Typ</translation>
     </message>
     <message>
-        <location line="+28"/>
-        <source>When disabled, other organizations cannot send you connection requests using your code.</source>
-        <translation>Wenn deaktiviert, können andere Organisationen Ihnen mit Ihrem Code keine Verbindungsanfragen senden.</translation>
+        <location line="+1"/>
+        <source>A type offers a new contract its periods, the roles of the parties, the links between them and the documents it needs.</source>
+        <translation>Ein Typ gibt einem neuen Vertrag seine Fristen, die Rollen der Parteien und die Verbindungen zwischen ihnen vor.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No types yet.</source>
+        <translation>Noch keine Typen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archive type</source>
+        <translation>Typ archivieren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archive types</source>
+        <translation>Typen archivieren</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Prefix</source>
+        <translation>Präfix</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Term</source>
+        <translation>Laufzeit</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Renewal</source>
+        <translation>Verlängerung</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+41"/>
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n Tag</numerusform>
+            <numerusform>%n Tage</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>No term</source>
+        <translation>Unbefristet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Automatic</source>
+        <translation>Automatisch</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>No</source>
+        <translation>Nein</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archived</source>
+        <translation>Archiviert</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In use</source>
+        <translation>In Verwendung</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>The system types stay, and archived types are archived already. Only the own types of the organization are archived.</source>
+        <translation>Die Systemtypen bleiben, archivierte Typen sind bereits archiviert. Archiviert werden nur die eigenen Typen der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Archive &quot;%1&quot;? The contracts of this type keep it; it is not offered for new contracts.</source>
+        <translation>„%1“ archivieren? Die Verträge dieses Typs behalten ihn; für neue Verträge wird er nicht angeboten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archive %1 selected type(s)? The contracts of these types keep them; they are not offered for new contracts.</source>
+        <translation>%1 ausgewählte(n) Typ(en) archivieren? Die Verträge dieser Typen behalten sie; für neue Verträge werden sie nicht angeboten.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>The type was saved</source>
+        <translation>Der Typ wurde gespeichert</translation>
+    </message>
+    <message>
+        <location line="-52"/>
+        <source>System, own roles</source>
+        <translation>System, eigene Rollen</translation>
     </message>
 </context>
 <context>
     <name>TenantContractsPage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+23"/>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+19"/>
         <source>Contract</source>
         <translation>Vertrag</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Cooperation Contracts</source>
-        <translation>Kooperationsverträge</translation>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Manage bilateral cooperation agreements with partner tenants.</source>
-        <translation>Verwalten Sie bilaterale Kooperationsvereinbarungen mit Partnermandanten.</translation>
-    </message>
-    <message>
-        <location line="+34"/>
-        <source>Contract created successfully</source>
-        <translation>Vertrag erfolgreich erstellt</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Contract status updated</source>
-        <translation>Vertragsstatus aktualisiert</translation>
-    </message>
-    <message>
-        <location line="+7"/>
-        <source>Contract terminated</source>
-        <translation>Vertrag beendet</translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>+ Create Contract</source>
-        <translation>+ Vertrag erstellen</translation>
-    </message>
-    <message>
-        <location line="+45"/>
-        <source>Target: %1</source>
-        <translation>Ziel: %1</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Status: %1   Scope: %2</source>
-        <translation>Status: %1   Bereich: %2</translation>
+        <source>+ New contract</source>
+        <translation>+ Neuer Vertrag</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Draft</source>
-        <translation>Entwurf</translation>
+        <source>The agreements of the organization with other organizations: the parties, their roles, the permissions they give each other and the documents.</source>
+        <translation>Die Vereinbarungen der Organisation mit anderen Organisationen: die Parteien, ihre Rollen, die Berechtigungen, die sie einander geben, und die Dokumente.</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>All</source>
-        <translation>Alle</translation>
+        <source>No contracts</source>
+        <translation>Keine Verträge</translation>
     </message>
     <message>
-        <location line="+10"/>
-        <source>Valid: %1 – %2</source>
-        <translation>Gültig: %1 – %2</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>now</source>
-        <translation>jetzt</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>open</source>
-        <translation>offen</translation>
-    </message>
-    <message>
-        <location line="+21"/>
-        <source>Activate</source>
-        <translation>Aktivieren</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Terminate</source>
-        <translation>Beenden</translation>
-    </message>
-</context>
-<context>
-    <name>TenantCrossOrgGrantsPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/TenantCrossOrgGrantsPage.qml" line="+21"/>
-        <source>Grant</source>
-        <translation>Gewähren</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cross Organization Grants</source>
-        <translation>Organisationsübergreifende Freigaben</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Delegate scoped access from this organization to another organization.</source>
-        <translation>Delegieren Sie eingeschränkten Zugriff von dieser Organisation an eine andere Organisation.</translation>
-    </message>
-    <message>
-        <location line="+13"/>
-        <source>Organization</source>
-        <translation>Organisation</translation>
+        <location line="+17"/>
+        <source>Number</source>
+        <translation>Nummer</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Roles</source>
-        <translation>Rollen</translation>
+        <source>Name</source>
+        <translation>Name</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Direction</source>
-        <translation>Richtung</translation>
+        <source>Parties</source>
+        <translation>Parteien</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>State</source>
-        <translation>Zustand</translation>
+        <translation>Status</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Expires</source>
-        <translation>Läuft ab</translation>
+        <source>Period</source>
+        <translation>Zeitraum</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Description</source>
-        <translation>Beschreibung</translation>
+        <source>Product</source>
+        <translation>Produkt</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <source>Received</source>
-        <translation>Empfangen</translation>
+        <location line="+63"/>
+        <source>your signature is awaited</source>
+        <translation>Ihre Unterschrift wird erwartet</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>your answer is awaited</source>
+        <translation>Ihre Antwort wird erwartet</translation>
     </message>
     <message>
         <location line="+2"/>
-        <source>Granted</source>
-        <translation>Gewährt</translation>
+        <source>terminating</source>
+        <translation>endet</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Inactive</source>
-        <translation>Inaktiv</translation>
+        <location line="+2"/>
+        <source>expiring</source>
+        <translation>läuft ab</translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <location line="+2"/>
+        <source>Draft</source>
+        <translation>Entwurf</translation>
+    </message>
+    <message>
+        <source>The contracts of the organization with your groups. A contract asking for your acceptance gives you its permissions once you accept its terms.</source>
+        <translation>Die Verträge der Organisation mit Ihren Gruppen. Ein Vertrag, der Ihre Zustimmung verlangt, gibt Ihnen seine Berechtigungen, sobald Sie seine Bedingungen annehmen.</translation>
+    </message>
+    <message>
+        <source>No contract binds your groups</source>
+        <translation>Kein Vertrag bindet Ihre Gruppen</translation>
+    </message>
+</context>
+<context>
+    <name>TenantDirectoryProfileSection</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+117"/>
+        <source>The server returned no data.</source>
+        <translation>Der Server hat keine Daten geliefert.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Your organization is shown in the directory</source>
+        <translation>Ihre Organisation wird im Verzeichnis angezeigt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The settings of the directory were saved</source>
+        <translation>Die Verzeichniseinstellungen wurden gespeichert</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The profile was saved</source>
+        <translation>Das Profil wurde gespeichert</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Directory of the organizations</source>
+        <translation>Verzeichnis der Organisationen</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>A listed organization is found by the others on their page Find an organization. Only this profile is shown: the members and the contracts stay hidden.</source>
+        <translation>Eine gelistete Organisation finden andere auf ihrer Seite „Organisation finden“. Nur dieses Profil wird angezeigt: Mitglieder und Verträge bleiben verborgen.</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>The profile of the organization could not be read: %1</source>
+        <translation>Das Profil der Organisation konnte nicht gelesen werden: %1</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Show in the directory</source>
+        <translation>Im Verzeichnis anzeigen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The others find you by the name &quot;%1&quot;</source>
+        <translation>Andere finden Sie unter dem Namen „%1“</translation>
     </message>
     <message>
         <location line="+0"/>
-        <source>Active</source>
-        <translation>Aktiv</translation>
+        <source>The others find you in the search</source>
+        <translation>Andere finden Sie in der Suche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Now the others cannot find you in the search</source>
+        <translation>Jetzt können andere Sie nicht in der Suche finden</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Contracts from unknown organizations</source>
+        <translation>Verträge von unbekannten Organisationen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Also organizations outside your address book</source>
+        <translation>Auch von Organisationen außerhalb Ihres Adressbuchs</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>Found in the search</source>
+        <translation>In der Suche auffindbar</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Hidden from the search</source>
+        <translation>In der Suche verborgen</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>No description yet.</source>
+        <translation>Noch keine Beschreibung.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Offers: %1</source>
+        <translation>Bietet: %1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Tell the others about your organization: what it does, its industry and the roles it offers. An empty profile is hard to choose.</source>
+        <translation>Erzählen Sie anderen von Ihrer Organisation: was sie tut, ihre Branche und die angebotenen Rollen. Ein leeres Profil wird selten gewählt.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Edit profile</source>
+        <translation>Profil bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Fill in the profile</source>
+        <translation>Profil ausfüllen</translation>
+    </message>
+</context>
+<context>
+    <name>TenantDirectorySearchPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+21"/>
+        <location line="+23"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="-22"/>
+        <source>Organizations</source>
+        <translation>Organisationen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Find an organization</source>
+        <translation>Organisation finden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The organizations listed in the directory. Type a part of the name, the description or the industry; open one to see its profile and ask it to join your address book.</source>
+        <translation>Die im Verzeichnis gelisteten Organisationen. Geben Sie einen Teil des Namens, der Beschreibung oder der Branche ein; öffnen Sie eine, um ihr Profil zu sehen und sie in Ihr Adressbuch einzuladen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Name, description or industry</source>
+        <translation>Name, Beschreibung oder Branche</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Type a part of the name of an organization to find it.</source>
+        <translation>Geben Sie einen Teil des Namens einer Organisation ein, um sie zu finden.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No organization found. Try another text, or invite a partner by its connection code in the address book.</source>
+        <translation>Keine Organisation gefunden. Versuchen Sie einen anderen Text oder laden Sie einen Partner per Verbindungscode im Adressbuch ein.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Industry</source>
+        <translation>Branche</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>For you</source>
+        <translation>Für Sie</translation>
+    </message>
+    <message>
+        <location line="+58"/>
+        <source>In your address book</source>
+        <translation>In Ihrem Adressbuch</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Request sent</source>
+        <translation>Anfrage gesendet</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Asks to join yours</source>
+        <translation>Möchte in Ihres</translation>
+    </message>
+    <message>
+        <location line="+39"/>
+        <source>The request was sent. The organization joins your address book once it accepts.</source>
+        <translation>Die Anfrage wurde gesendet. Die Organisation wird in Ihr Adressbuch aufgenommen, sobald sie zustimmt.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Set up your profile</source>
+        <translation>Richten Sie Ihr Profil ein</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <location line="+62"/>
+        <source>Add to address book</source>
+        <translation>Zum Adressbuch hinzufügen</translation>
+    </message>
+    <message>
+        <location line="-14"/>
+        <source>Profile of the organization</source>
+        <translation>Profil der Organisation</translation>
     </message>
 </context>
 <context>
     <name>TenantDocumentSharesPage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+63"/>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+107"/>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
@@ -9942,7 +21002,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Ansicht</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+3"/>
         <source>%1, until %2</source>
         <translation>%1, bis %2</translation>
     </message>
@@ -9962,111 +21022,276 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Aktiv</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+135"/>
+        <location line="+309"/>
         <source>Revoke</source>
         <translation>Widerrufen</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>Groups (%1)...</source>
-        <translation>Gruppen (%1)...</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Groups...</source>
-        <translation>Gruppen...</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="-305"/>
+        <location line="+228"/>
         <source>Decline</source>
         <translation>Ablehnen</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="-225"/>
+        <location line="+208"/>
         <source>Accept</source>
         <translation>Annehmen</translation>
     </message>
     <message>
-        <location line="+77"/>
-        <source>Received</source>
-        <translation>Empfangen</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>Documents shared with this organization are visible to its members within their own permissions. Restrict a received document to some groups to hide it from the others.</source>
-        <translation>Für diese Organisation freigegebene Dokumente sind für ihre Mitglieder im Rahmen ihrer eigenen Berechtigungen sichtbar. Beschränken Sie ein empfangenes Dokument auf bestimmte Gruppen, um es vor den anderen auszublenden.</translation>
-    </message>
-    <message>
-        <location line="+8"/>
+        <location line="-41"/>
         <source>No documents are shared with this organization</source>
         <translation>Für diese Organisation sind keine Dokumente freigegeben</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <source>Shared by us</source>
-        <translation>Von uns freigegeben</translation>
-    </message>
-    <message>
-        <location line="+5"/>
+        <location line="+95"/>
         <source>This organization shares no documents</source>
         <translation>Diese Organisation gibt keine Dokumente frei</translation>
     </message>
     <message>
-        <location line="+19"/>
-        <location line="+16"/>
+        <location line="-99"/>
+        <location line="+1"/>
+        <location line="+94"/>
+        <location line="+1"/>
         <source>Document</source>
         <translation>Dokument</translation>
     </message>
     <message>
-        <location line="-15"/>
+        <location line="-460"/>
+        <location line="+679"/>
+        <source>All members</source>
+        <translation>Alle Mitglieder</translation>
+    </message>
+    <message>
+        <location line="-677"/>
+        <source>Groups (%1)</source>
+        <translation>Gruppen (%1)</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <location line="+677"/>
+        <source>Distributors only</source>
+        <translation>Nur Verteiler</translation>
+    </message>
+    <message>
+        <location line="-675"/>
+        <source>As decided for the contract</source>
+        <translation>Wie für den Vertrag entschieden</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>As the product decides</source>
+        <translation>Wie das Produkt entscheidet</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Not in force</source>
+        <translation>Nicht in Kraft</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <source>Revoke the share?</source>
+        <translation>Freigabe widerrufen?</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Revoke %1 shares?</source>
+        <translation>%1 Freigaben widerrufen?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The organizations lose the access to the documents at once. To give it back, the documents have to be shared again.</source>
+        <translation>Die Organisationen verlieren den Zugriff auf die Dokumente sofort. Um ihn zurückzugeben, müssen die Dokumente erneut geteilt werden.</translation>
+    </message>
+    <message>
+        <location line="+111"/>
+        <location line="+293"/>
+        <source>Change access...</source>
+        <translation>Zugriff ändern...</translation>
+    </message>
+    <message>
+        <location line="-289"/>
+        <source>Who sees it...</source>
+        <translation>Wer sieht es...</translation>
+    </message>
+    <message>
+        <location line="+90"/>
+        <source>Received (%1)</source>
+        <translation>Erhalten (%1)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Shared by us (%1)</source>
+        <translation>Von uns geteilt (%1)</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Documents other organizations share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.</source>
+        <translation>Dokumente, die andere Organisationen über Verträge mit Ihrer teilen. Ihre Mitglieder sehen sie im Rahmen ihrer eigenen Berechtigungen, soweit Ihre Organisation sie ihnen gibt.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Documents your organization shares with other organizations under contracts.</source>
+        <translation>Dokumente, die Ihre Organisation über Verträge mit anderen Organisationen teilt.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Received under this contract are seen by: %1</source>
+        <translation>Die über diesen Vertrag erhaltenen sehen: %1</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Change...</source>
+        <translation>Ändern...</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <location line="+1"/>
         <source>From</source>
         <translation>Von</translation>
     </message>
     <message>
+        <location line="-1"/>
         <location line="+1"/>
-        <location line="+16"/>
+        <location line="+94"/>
+        <location line="+1"/>
         <source>Access</source>
         <translation>Zugriff</translation>
     </message>
     <message>
-        <location line="-15"/>
-        <location line="+16"/>
+        <location line="-96"/>
+        <location line="+1"/>
+        <location line="+94"/>
+        <location line="+1"/>
         <source>State</source>
         <translation>Zustand</translation>
     </message>
     <message>
-        <location line="-2"/>
+        <location line="-96"/>
+        <location line="+1"/>
+        <source>Seen by</source>
+        <translation>Sichtbar für</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <location line="+95"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location line="-92"/>
+        <location line="+95"/>
+        <source>No documents match the filter</source>
+        <translation>Keine Dokumente entsprechen dem Filter</translation>
+    </message>
+    <message>
+        <location line="-94"/>
+        <location line="+95"/>
+        <source>Filter documents...</source>
+        <translation>Dokumente filtern...</translation>
+    </message>
+    <message>
+        <location line="-72"/>
+        <source>Who sees them...</source>
+        <translation>Wer sieht sie...</translation>
+    </message>
+    <message>
+        <location line="+67"/>
+        <location line="+1"/>
         <source>To</source>
         <translation>An</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+104"/>
         <location line="+60"/>
         <source>Actions</source>
         <translation>Aktionen</translation>
     </message>
     <message>
-        <location line="+24"/>
-        <source>Groups seeing the document</source>
-        <translation>Gruppen, die das Dokument sehen</translation>
+        <location line="+25"/>
+        <source>Documents received under the contract</source>
+        <translation>Über den Vertrag erhaltene Dokumente</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+0"/>
+        <source>Who sees the documents</source>
+        <translation>Wer die Dokumente sieht</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Some groups</source>
+        <translation>Einige Gruppen</translation>
+    </message>
+    <message>
+        <location line="+44"/>
+        <source>The documents shared with your organization under the contract follow this decision, unless it was decided for a document itself.</source>
+        <translation>Die über den Vertrag mit Ihrer Organisation geteilten Dokumente folgen dieser Entscheidung, sofern nicht für ein Dokument selbst entschieden wurde.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Distributors are the members allowed to distribute the received documents.</source>
+        <translation>Verteiler sind die Mitglieder, die die erhaltenen Dokumente weitergeben dürfen.</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Access to the documents</source>
+        <translation>Zugriff auf die Dokumente</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>Can view</source>
+        <translation>Kann anzeigen</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Can edit</source>
+        <translation>Kann bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Optional note for the organizations</source>
+        <translation>Optionale Notiz für die Organisationen</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Never expires</source>
+        <translation>Läuft nie ab</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>In 7 days</source>
+        <translation>In 7 Tagen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>In 30 days</source>
+        <translation>In 30 Tagen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>In 90 days</source>
+        <translation>In 90 Tagen</translation>
+    </message>
+    <message>
+        <location line="+90"/>
+        <source>The decision could not be stored</source>
+        <translation>Die Entscheidung konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location line="-344"/>
+        <location line="+146"/>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-145"/>
+        <location line="+146"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location line="+31"/>
-        <source>Without groups every member of the organization sees the document.</source>
-        <translation>Ohne Gruppen sieht jedes Mitglied der Organisation das Dokument.</translation>
-    </message>
-    <message>
-        <location line="+10"/>
+        <location line="-57"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
     </message>
@@ -10075,72 +21300,107 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Add Group</source>
         <translation>Gruppe hinzufügen</translation>
     </message>
+    <message>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Dokumente, die Sie mit Organisationen im Rahmen Ihrer Verträge mit ihnen teilen.</translation>
+    </message>
+    <message>
+        <source>You share no documents</source>
+        <translation>Sie teilen keine Dokumente</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+206"/>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+318"/>
+        <location line="+7"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <location line="+11"/>
+        <location line="-6"/>
+        <location line="+8"/>
         <source>Available permissions</source>
         <translation>Verfügbare Berechtigungen</translation>
     </message>
     <message>
-        <location line="-8"/>
-        <source>Members</source>
-        <translation>Mitglieder</translation>
-    </message>
-    <message>
-        <location line="+2"/>
+        <location line="+8"/>
         <source>Roles</source>
         <translation>Rollen</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+2"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
     </message>
     <message>
-        <location line="+6"/>
-        <source>Grants</source>
-        <translation>Freigaben</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>Relationships</source>
-        <translation>Beziehungen</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Connection Code</source>
-        <translation>Verbindungscode</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Connect Organization</source>
-        <translation>Organisation verbinden</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>My Relationships</source>
-        <translation>Meine Beziehungen</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Proposals</source>
-        <translation>Vorschläge</translation>
+        <location line="-13"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
     </message>
     <message>
         <location line="+7"/>
-        <source>Shared Documents</source>
-        <translation>Freigegebene Dokumente</translation>
+        <source>People</source>
+        <translation>Personen</translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+2"/>
+        <source>Members and invitations</source>
+        <translation>Mitglieder und Einladungen</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Partners</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Address book</source>
+        <translation>Adressbuch</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Find an organization</source>
+        <translation>Organisation finden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>How others find you</source>
+        <translation>Wie andere Sie finden</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Shared documents</source>
+        <translation>Geteilte Dokumente</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <location line="+2"/>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <location line="-146"/>
+        <source>Discard the changes?</source>
+        <translation>Änderungen verwerfen?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The changes of the organization are not saved.</source>
+        <translation>Die Änderungen der Organisation sind nicht gespeichert.</translation>
+    </message>
+    <message>
+        <location line="+149"/>
+        <source>Types of contracts</source>
+        <translation>Vertragstypen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Roles of the parties</source>
+        <translation>Rollen der Parteien</translation>
+    </message>
+    <message>
+        <location line="+168"/>
         <source>Invitation created successfully</source>
         <translation>Einladung erfolgreich erstellt</translation>
     </message>
@@ -10174,11 +21434,20 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>You have been removed from this organization. Closing editor.</source>
         <translation>Sie wurden aus dieser Organisation entfernt. Der Editor wird geschlossen.</translation>
     </message>
+    <message>
+        <location line="-205"/>
+        <source>Received permissions</source>
+        <translation>Erhaltene Berechtigungen</translation>
+    </message>
+    <message>
+        <source>My contracts</source>
+        <translation>Meine Verträge</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantEditorStateManager.qml" line="+163"/>
+        <location filename="../../../Qml/imtauthgui/TenantEditorStateManager.qml" line="+177"/>
         <source>by %1</source>
         <translation>von %1</translation>
     </message>
@@ -10191,17 +21460,27 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TenantGeneralPage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+53"/>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+188"/>
         <source>No parent</source>
         <translation>Kein übergeordnetes Element</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="-35"/>
         <source>Organization</source>
         <translation>Organisation</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-57"/>
+        <source>Deactivate the organization?</source>
+        <translation>Organisation deaktivieren?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The members cannot work in an inactive organization until it is activated again.</source>
+        <translation>Die Mitglieder können in einer inaktiven Organisation nicht arbeiten, bis sie wieder aktiviert wird.</translation>
+    </message>
+    <message>
+        <location line="+65"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
@@ -10226,7 +21505,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Übergeordnete Organisation</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="+8"/>
         <location line="+18"/>
         <location line="+8"/>
         <source>Owner</source>
@@ -10254,9 +21533,29 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Sie werden Eigentümer. Die Eigentümerschaft kann später auf der Seite „Mitglieder“ an ein Mitglied übertragen werden.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>Active</source>
         <translation>Aktiv</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Saving...</source>
+        <translation>Wird gespeichert...</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Discard</source>
+        <translation>Verwerfen</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
     </message>
 </context>
 <context>
@@ -10305,7 +21604,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Verwalten Sie die Mitglieder der Organisation. Hier erstellte Benutzer werden automatisch Mitglieder.</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+28"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
@@ -10326,13 +21625,13 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="+18"/>
-        <location line="+719"/>
-        <location line="+87"/>
+        <location line="+800"/>
+        <location line="+95"/>
         <source>Transfer Ownership</source>
         <translation>Eigentümerschaft übertragen</translation>
     </message>
     <message>
-        <location line="-805"/>
+        <location line="-894"/>
         <source>Are you sure you want to transfer ownership to &quot;%1&quot;?</source>
         <translation>Möchten Sie die Eigentümerschaft wirklich an „%1“ übertragen?</translation>
     </message>
@@ -10348,29 +21647,29 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="+12"/>
-        <location line="+590"/>
+        <location line="+666"/>
         <source>Revoke Invitation</source>
         <translation>Einladung widerrufen</translation>
     </message>
     <message>
-        <location line="-589"/>
+        <location line="-665"/>
         <source>Are you sure you want to revoke the invitation of &quot;%1&quot;?</source>
         <translation>Möchten Sie die Einladung von „%1“ wirklich widerrufen?</translation>
     </message>
     <message>
         <location line="+10"/>
-        <location line="+680"/>
-        <location line="+94"/>
+        <location line="+761"/>
+        <location line="+102"/>
         <source>Leave Organization</source>
         <translation>Organisation verlassen</translation>
     </message>
     <message>
-        <location line="-773"/>
+        <location line="-862"/>
         <source>Are you sure you want to leave this organization? You will lose access to it.</source>
         <translation>Möchten Sie diese Organisation wirklich verlassen? Sie verlieren den Zugriff darauf.</translation>
     </message>
     <message>
-        <location line="+98"/>
+        <location line="+111"/>
         <source>Organization Permissions</source>
         <translation>Organisationsberechtigungen</translation>
     </message>
@@ -10395,13 +21694,13 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Anwenden</translation>
     </message>
     <message>
-        <location line="+66"/>
-        <location line="+252"/>
+        <location line="+71"/>
+        <location line="+302"/>
         <source>Invited</source>
         <translation>Eingeladen</translation>
     </message>
     <message>
-        <location line="-179"/>
+        <location line="-229"/>
         <source>Exclude</source>
         <translation>Ausschließen</translation>
     </message>
@@ -10436,7 +21735,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Einladung erstellen</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+103"/>
+        <source>Administrator</source>
+        <translation>Administrator</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Special permissions</source>
+        <translation>Besondere Berechtigungen</translation>
+    </message>
+    <message>
+        <location line="+13"/>
         <source>Pending</source>
         <translation>Ausstehend</translation>
     </message>
@@ -10451,12 +21760,27 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Widerrufen</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+161"/>
+        <source>Make Administrator</source>
+        <translation>Zum Administrator machen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Make Member</source>
+        <translation>Zum Mitglied machen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Permissions in Detail...</source>
+        <translation>Berechtigungen im Detail...</translation>
+    </message>
+    <message>
+        <location line="-181"/>
         <source>Member</source>
         <translation>Mitglied</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="-7"/>
         <source>Owner</source>
         <translation>Eigentümer</translation>
     </message>
@@ -10466,12 +21790,12 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Ersteller</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="+31"/>
         <source>Active</source>
         <translation>Aktiv</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+3"/>
         <source>You</source>
         <translation>Sie</translation>
     </message>
@@ -10481,23 +21805,18 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>%1 Organisationsberechtigung(en)</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+54"/>
         <source>Resend Invitation</source>
         <translation>Einladung erneut senden</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+68"/>
         <source>Actions</source>
         <translation>Aktionen</translation>
     </message>
     <message>
-        <location line="+24"/>
-        <source>Manage Organization Permissions...</source>
-        <translation>Organisationsberechtigungen verwalten...</translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <location line="+80"/>
+        <location line="+35"/>
+        <location line="+88"/>
         <source>Exclude from Organization</source>
         <translation>Aus Organisation ausschließen</translation>
     </message>
@@ -10568,60 +21887,295 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
-    <name>TenantMyConnectionsPage</name>
+    <name>TenantPartnersPage</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantMyConnectionsPage.qml" line="+21"/>
-        <source>Relationship</source>
-        <translation>Beziehung</translation>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+96"/>
+        <source>The request was sent to the partner</source>
+        <translation>Die Anfrage wurde an den Partner gesendet</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Relationships</source>
-        <translation>Beziehungen</translation>
+        <source>The partner was added to the address book</source>
+        <translation>Der Partner wurde zum Adressbuch hinzugefügt</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>My Relationships</source>
-        <translation>Meine Beziehungen</translation>
+        <source>The request was declined</source>
+        <translation>Die Anfrage wurde abgelehnt</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Business relationships with other organizations. Creating or modifying a relationship requires approval from both parties.</source>
-        <translation>Geschäftsbeziehungen mit anderen Organisationen. Das Erstellen oder Ändern einer Beziehung erfordert die Zustimmung beider Seiten.</translation>
+        <source>The request was withdrawn</source>
+        <translation>Die Anfrage wurde zurückgezogen</translation>
     </message>
     <message>
-        <location line="+11"/>
+        <location line="+4"/>
+        <source>The partner was removed from the address book</source>
+        <translation>Der Partner wurde aus dem Adressbuch entfernt</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <location line="+12"/>
+        <source>Unknown organization</source>
+        <translation>Unbekannte Organisation</translation>
+    </message>
+    <message>
+        <location line="-10"/>
+        <source>Waiting for your answer</source>
+        <translation>Wartet auf Ihre Antwort</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Waiting for the partner</source>
+        <translation>Wartet auf den Partner</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>In the address book</source>
+        <translation>Im Adressbuch</translation>
+    </message>
+    <message>
+        <location line="+116"/>
+        <source>Address book</source>
+        <translation>Adressbuch</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.</source>
+        <translation>Das Adressbuch der Organisation. Die Bedingungen der Zusammenarbeit mit einem Partner werden in einem Vertrag vereinbart.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Find in the directory</source>
+        <translation>Im Verzeichnis suchen</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+101"/>
+        <source>Invite partner</source>
+        <translation>Partner einladen</translation>
+    </message>
+    <message>
+        <location line="-90"/>
+        <source>No partners yet. Invite one by the code the partner gave you or find one in the directory.</source>
+        <translation>Noch keine Partner. Laden Sie einen per Code ein oder finden Sie einen im Verzeichnis.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
         <source>Partner</source>
         <translation>Partner</translation>
     </message>
     <message>
-        <location line="+0"/>
-        <source>Partner role</source>
-        <translation>Rolle des Partners</translation>
+        <location line="+1"/>
+        <source>Message</source>
+        <translation>Nachricht</translation>
     </message>
     <message>
-        <location line="+0"/>
-        <source>Our role</source>
-        <translation>Unsere Rolle</translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>Status</source>
+        <location line="+1"/>
+        <source>State</source>
         <translation>Status</translation>
     </message>
     <message>
+        <location line="+25"/>
+        <source>Accept</source>
+        <translation>Annehmen</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Decline</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Withdraw</source>
+        <translation>Zurückziehen</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>Remove partner</source>
+        <translation>Partner entfernen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remove &quot;%1&quot; from the address book? The contracts with this organization stay in force.</source>
+        <translation>„%1“ aus dem Adressbuch entfernen? Die Verträge mit dieser Organisation bleiben in Kraft.</translation>
+    </message>
+</context>
+<context>
+    <name>TenantPartyRolesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+92"/>
+        <source>1 role</source>
+        <translation>1 Rolle</translation>
+    </message>
+    <message>
         <location line="+0"/>
-        <source>Description</source>
-        <translation>Beschreibung</translation>
+        <source>%1 roles</source>
+        <translation>%1 Rollen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 in %2</source>
+        <translation>%1 in %2</translation>
+    </message>
+    <message>
+        <location line="-74"/>
+        <source>Role</source>
+        <translation>Rolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Roles of the parties</source>
+        <translation>Rollen der Parteien</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>+ New role</source>
+        <translation>+ Neue Rolle</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The roles an organization has in a contract and towards another party. The system roles are given to every organization.</source>
+        <translation>Die Rollen einer Organisation in einem Vertrag und gegenüber einer anderen Partei. Die Systemrollen hat jede Organisation.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>No roles yet.</source>
+        <translation>Noch keine Rollen.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archive role</source>
+        <translation>Rolle archivieren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archive roles</source>
+        <translation>Rollen archivieren</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Used for</source>
+        <translation>Verwendet für</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Paired role</source>
+        <translation>Gegenrolle</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location line="+36"/>
+        <source>Party and link</source>
+        <translation>Partei und Verbindung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Link</source>
+        <translation>Verbindung</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Archived</source>
+        <translation>Archiviert</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In use</source>
+        <translation>In Verwendung</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>The system roles stay, and archived roles are archived already. Only the own roles of the organization are archived.</source>
+        <translation>Die Systemrollen bleiben, archivierte Rollen sind bereits archiviert. Archiviert werden nur die eigenen Rollen der Organisation.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Archive &quot;%1&quot;? The contracts using it keep it; it is not offered for new contracts.</source>
+        <translation>„%1“ archivieren? Die Verträge, die sie verwenden, behalten sie; für neue Verträge wird sie nicht angeboten.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Archive %1 selected role(s)? The contracts using them keep them; they are not offered for new contracts.</source>
+        <translation>%1 ausgewählte Rolle(n) archivieren? Die Verträge, die sie verwenden, behalten sie; für neue Verträge werden sie nicht angeboten.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>The role was saved</source>
+        <translation>Die Rolle wurde gespeichert</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The permissions given by the template changed in %1 contract(s)</source>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen wurden in %1 Vertrag/Verträgen geändert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The permissions given by the template stayed as they were in:</source>
+        <translation>Die nach der Vorlage vergebenen Berechtigungen blieben unverändert in:</translation>
+    </message>
+    <message>
+        <location line="-117"/>
+        <source>Roles to give</source>
+        <translation>Zu vergebende Rollen</translation>
     </message>
     <message>
         <location line="+49"/>
-        <source>The proposal was sent to the partner organization</source>
-        <translation>Der Vorschlag wurde an die Partnerorganisation gesendet</translation>
+        <source>%1, on signing</source>
+        <translation>%1, bei Unterzeichnung</translation>
     </message>
 </context>
 <context>
     <name>TenantPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Discard</source>
+        <translation>Verwerfen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+0"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+92"/>
         <source>Other permissions</source>
@@ -10694,100 +22248,45 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
-    <name>TenantRelationshipProposalsPage</name>
+    <name>TenantPropertiesRepresentationController</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/TenantRelationshipProposalsPage.qml" line="+82"/>
-        <source>Change of the relationship</source>
-        <translation>Änderung der Beziehung</translation>
+        <location filename="../../../Qml/imtauthgui/TenantPropertiesRepresentationController.qml" line="+75"/>
+        <location line="+9"/>
+        <source>The organization could not be saved</source>
+        <translation>Die Organisation konnte nicht gespeichert werden</translation>
+    </message>
+</context>
+<context>
+    <name>TenantReceivedPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+74"/>
+        <source>The groups were saved</source>
+        <translation>Die Gruppen wurden gespeichert</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>End of the relationship</source>
-        <translation>Beendigung der Beziehung</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>New relationship</source>
-        <translation>Neue Beziehung</translation>
-    </message>
-    <message>
-        <location line="+69"/>
-        <source>Relationship proposal approved</source>
-        <translation>Beziehungsvorschlag genehmigt</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>Relationship proposal rejected</source>
-        <translation>Beziehungsvorschlag abgelehnt</translation>
+        <location line="+39"/>
+        <source>Received permissions</source>
+        <translation>Erhaltene Berechtigungen</translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Relationship proposal withdrawn</source>
-        <translation>Beziehungsvorschlag zurückgezogen</translation>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <translation>Wer von unseren Mitgliedern die Berechtigungen erhält, die die Partner unter Verträgen erteilen. Ein Vertrag oder eine einzelne Zuteilung kann auf der Karte des Vertrags, Registerkarte Berechtigungen, eigene Gruppen wählen. Solange keine Gruppen gewählt sind, erhält sie niemand.</translation>
     </message>
     <message>
-        <location line="+35"/>
-        <source>Incoming Proposals</source>
-        <translation>Eingehende Vorschläge</translation>
-    </message>
-    <message>
-        <location line="+6"/>
-        <source>A relationship comes into force or changes only when both organizations agree.</source>
-        <translation>Eine Beziehung tritt nur in Kraft oder ändert sich, wenn beide Organisationen zustimmen.</translation>
+        <location line="+9"/>
+        <source>Groups</source>
+        <translation>Gruppen</translation>
     </message>
     <message>
         <location line="+7"/>
-        <source>No proposals are waiting for your answer.</source>
-        <translation>Keine Vorschläge warten auf Ihre Antwort.</translation>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
     </message>
     <message>
-        <location line="+21"/>
-        <source>Sent Proposals</source>
-        <translation>Gesendete Vorschläge</translation>
-    </message>
-    <message>
-        <location line="+5"/>
-        <source>No proposals are waiting for the partner&apos;s answer.</source>
-        <translation>Keine Vorschläge warten auf die Antwort des Partners.</translation>
-    </message>
-    <message>
-        <location line="+20"/>
-        <location line="+14"/>
-        <source>Partner</source>
-        <translation>Partner</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+14"/>
-        <source>Proposal</source>
-        <translation>Vorschlag</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+14"/>
-        <source>Roles</source>
-        <translation>Rollen</translation>
-    </message>
-    <message>
-        <location line="-13"/>
-        <location line="+14"/>
-        <source>Description</source>
-        <translation>Beschreibung</translation>
-    </message>
-    <message>
-        <location line="+22"/>
-        <source>Approve</source>
-        <translation>Genehmigen</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Reject</source>
-        <translation>Ablehnen</translation>
-    </message>
-    <message>
-        <location line="+23"/>
-        <source>Withdraw</source>
-        <translation>Zurückziehen</translation>
+        <location line="+9"/>
+        <source>Change</source>
+        <translation>Ändern</translation>
     </message>
 </context>
 <context>
@@ -10893,7 +22392,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TicketCollectionView</name>
     <message>
-        <location filename="../../../Qml/imtdeskgui/TicketCollectionView.qml" line="+143"/>
+        <location filename="../../../Qml/imtdeskgui/TicketCollectionView.qml" line="+253"/>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Installed product</source>
+        <translation>Installiertes Produkt</translation>
+    </message>
+    <message>
+        <location line="+84"/>
         <source>Status</source>
         <translation>Status</translation>
     </message>
@@ -11004,7 +22513,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TicketEditor</name>
     <message>
-        <location filename="../../../Qml/imtdeskgui/TicketEditor.qml" line="+165"/>
+        <location filename="../../../Qml/imtdeskgui/TicketEditor.qml" line="+187"/>
         <source>Copied to clipboard</source>
         <translation>In die Zwischenablage kopiert</translation>
     </message>
@@ -11026,13 +22535,13 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     <message>
         <location line="+10"/>
         <location line="+14"/>
-        <location line="+2163"/>
+        <location line="+2388"/>
         <location line="+266"/>
         <source>Unknown</source>
         <translation>Unbekannt</translation>
     </message>
     <message>
-        <location line="-2438"/>
+        <location line="-2663"/>
         <location line="+2"/>
         <source>Message</source>
         <translation>Meldung</translation>
@@ -11044,12 +22553,12 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="+0"/>
-        <location line="+2369"/>
+        <location line="+2594"/>
         <source>file</source>
         <translation>Datei</translation>
     </message>
     <message>
-        <location line="-2179"/>
+        <location line="-2404"/>
         <location line="+27"/>
         <source>Failed to upload attachment: %1</source>
         <translation>Anhang konnte nicht hochgeladen werden: %1</translation>
@@ -11060,17 +22569,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Anhang konnte nicht gelesen werden: %1</translation>
     </message>
     <message>
-        <location line="+160"/>
+        <location line="+205"/>
         <source>You have been removed from the assignees of this ticket. The view is now read-only.</source>
         <translation>Sie wurden als Bearbeiter dieses Tickets entfernt. Die Ansicht ist jetzt schreibgeschützt.</translation>
     </message>
     <message>
-        <location line="+64"/>
+        <location line="+77"/>
         <source>Saved</source>
         <translation>Gespeichert</translation>
     </message>
     <message>
-        <location line="+224"/>
+        <location line="+175"/>
         <source>New Ticket</source>
         <translation>Neues Ticket</translation>
     </message>
@@ -11090,12 +22599,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Beschreibung</translation>
     </message>
     <message>
-        <location line="+85"/>
+        <location line="+10"/>
+        <source>No description</source>
+        <translation>Keine Beschreibung</translation>
+    </message>
+    <message>
+        <location line="+150"/>
         <source>Describe the issue...</source>
         <translation>Problem beschreiben...</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+76"/>
         <source>Properties</source>
         <translation>Eigenschaften</translation>
     </message>
@@ -11110,12 +22624,38 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Priorität</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="+26"/>
+        <location line="+22"/>
         <source>Status</source>
         <translation>Status</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+25"/>
+        <source>Start date</source>
+        <translation>Startdatum</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Due date</source>
+        <translation>Fälligkeitsdatum</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Project</source>
+        <translation>Projekt</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Set by the installed product</source>
+        <translation>Vom installierten Produkt festgelegt</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Installed product</source>
+        <translation>Installiertes Produkt</translation>
+    </message>
+    <message>
+        <location line="+47"/>
         <source>Assignees</source>
         <translation>Bearbeiter</translation>
     </message>
@@ -11316,17 +22856,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="+23"/>
-        <location line="+114"/>
+        <location line="+137"/>
         <source>Uploading...</source>
         <translation>Wird hochgeladen...</translation>
     </message>
     <message>
-        <location line="-40"/>
+        <location line="-51"/>
         <source>Write a comment...</source>
         <translation>Kommentar schreiben...</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+51"/>
         <source>Send</source>
         <translation>Senden</translation>
     </message>
@@ -11349,6 +22889,210 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+1"/>
         <source>You have read-only access to this ticket. Only the reporter, assignees, and administrators can edit.</source>
         <translation>Sie haben nur Lesezugriff auf dieses Ticket. Nur der Melder, die Bearbeiter und Administratoren können es bearbeiten.</translation>
+    </message>
+</context>
+<context>
+    <name>TicketEnumNames</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/TicketEnumNames.qml" line="+16"/>
+        <source>Access request</source>
+        <translation>Zugriffsanfrage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Support request</source>
+        <translation>Supportanfrage</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Feature request</source>
+        <translation>Funktionswunsch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Bug report</source>
+        <translation>Fehlerbericht</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+10"/>
+        <source>Closed</source>
+        <translation>Geschlossen</translation>
+    </message>
+    <message>
+        <location line="-6"/>
+        <source>New</source>
+        <translation>Neu</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Triaged</source>
+        <translation>Gesichtet</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Assigned</source>
+        <translation>Zugewiesen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+29"/>
+        <source>In progress</source>
+        <translation>In Bearbeitung</translation>
+    </message>
+    <message>
+        <location line="-28"/>
+        <location line="+29"/>
+        <source>On hold</source>
+        <translation>Zurückgestellt</translation>
+    </message>
+    <message>
+        <location line="-28"/>
+        <source>Resolved</source>
+        <translation>Gelöst</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Rejected</source>
+        <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Low</source>
+        <translation>Niedrig</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Medium</source>
+        <translation>Mittel</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>High</source>
+        <translation>Hoch</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Critical</source>
+        <translation>Kritisch</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Completed</source>
+        <translation>Abgeschlossen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Not planned</source>
+        <translation>Nicht geplant</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Reopened</source>
+        <translation>Wiedereröffnet</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Internal</source>
+        <translation>Intern</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>External</source>
+        <translation>Extern</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Planned</source>
+        <translation>Geplant</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Done</source>
+        <translation>Fertig</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancelled</source>
+        <translation>Zurückgezogen</translation>
+    </message>
+</context>
+<context>
+    <name>TicketHistoryPanel</name>
+    <message>
+        <location filename="../../../Qml/imtdeskgui/TicketHistoryPanel.qml" line="+56"/>
+        <source>Created</source>
+        <translation>Erstellt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Status changed</source>
+        <translation>Status geändert</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Assignees changed</source>
+        <translation>Bearbeiter geändert</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Schedule changed</source>
+        <translation>Zeitplan geändert</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Priority changed</source>
+        <translation>Priorität geändert</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Result</source>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Keep status</source>
+        <translation>Status beibehalten</translation>
+    </message>
+    <message>
+        <location line="+60"/>
+        <source>Unable to save the result</source>
+        <translation>Das Ergebnis konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Execution history</source>
+        <translation>Ausführungsverlauf</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>No recorded actions yet</source>
+        <translation>Noch keine erfassten Aktionen</translation>
+    </message>
+    <message>
+        <location line="+47"/>
+        <source>Add result</source>
+        <translation>Ergebnis hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Describe what was done...</source>
+        <translation>Beschreiben Sie, was getan wurde...</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>Save result</source>
+        <translation>Ergebnis speichern</translation>
     </message>
 </context>
 <context>
@@ -11504,6 +23248,66 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Custom</source>
         <translation>Benutzerdefiniert</translation>
     </message>
+    <message>
+        <location line="+21"/>
+        <source>Jan</source>
+        <translation>Jan</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Feb</source>
+        <translation>Feb</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Mar</source>
+        <translation>Mär</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Apr</source>
+        <translation>Apr</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>May</source>
+        <translation>Mai</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Jun</source>
+        <translation>Jun</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Jul</source>
+        <translation>Jul</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Aug</source>
+        <translation>Aug</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Sep</source>
+        <translation>Sep</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Oct</source>
+        <translation>Okt</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Nov</source>
+        <translation>Nov</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Dec</source>
+        <translation>Dez</translation>
+    </message>
 </context>
 <context>
     <name>TimeFilterParamView</name>
@@ -11561,14 +23365,9 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>TimeInput</name>
     <message>
-        <location filename="../../../Qml/imtcontrols/Inputs/TimeInput.qml" line="+154"/>
+        <location filename="../../../Qml/imtcontrols/Inputs/TimeInput.qml" line="+152"/>
         <source>Time:</source>
         <translation>Uhrzeit:</translation>
-    </message>
-    <message>
-        <location line="+87"/>
-        <source>Wrong time format!</source>
-        <translation>Falsches Uhrzeitformat!</translation>
     </message>
 </context>
 <context>
@@ -11603,6 +23402,282 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
+    <name>CObjectCollectionControllerCompBase</name>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents of the collection &apos;%1&apos; cannot be transferred</source>
+        <translation>Dokumente der Sammlung &apos;%1&apos; können nicht verschoben werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only a user can transfer documents</source>
+        <translation>Nur ein Benutzer kann Dokumente verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Documents and the target space are required</source>
+        <translation>Dokumente und Zielbereich sind erforderlich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the organization could not be read. Try again.</source>
+        <translation>Der Zugriff auf die Organisation konnte nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not transfer documents of the organization</source>
+        <translation>Sie dürfen keine Dokumente dieser Organisation verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The access to the target space could not be read. Try again.</source>
+        <translation>Der Zugriff auf den Zielbereich konnte nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user has no access to the target space</source>
+        <translation>Sie haben keinen Zugriff auf den Zielbereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>You are not an active member of this organization</source>
+        <translation>Sie sind kein aktives Mitglied dieser Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The personal space is not available</source>
+        <translation>Der persönliche Bereich ist nicht verfügbar</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Organization not found</source>
+        <translation>Organisation nicht gefunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The organization is not active</source>
+        <translation>Die Organisation ist nicht aktiv</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The user may not create documents of this kind in the target space</source>
+        <translation>Sie dürfen im Zielbereich keine Dokumente dieser Art erstellen</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The owners of the documents could not be read. Try again.</source>
+        <translation>Die Eigentümer der Dokumente konnten nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the author can transfer the document</source>
+        <translation>Nur der Autor kann das Dokument verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is already in the target space</source>
+        <translation>Das Dokument befindet sich bereits im Zielbereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be revoked</source>
+        <translation>Die Freigaben des Dokuments konnten nicht widerrufen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document could not be moved, e.g. the target space has one with the same key</source>
+        <translation>Das Dokument konnte nicht verschoben werden, z. B. weil der Zielbereich eines mit demselben Schlüssel hat</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document was changed meanwhile</source>
+        <translation>Das Dokument wurde inzwischen geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The result of the transfer could not be read</source>
+        <translation>Das Ergebnis der Verschiebung konnte nicht gelesen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document is not in this space: it was moved or removed</source>
+        <translation>Das Dokument ist nicht in diesem Bereich: es wurde verschoben oder entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The document belongs to more than one space</source>
+        <translation>Das Dokument gehört zu mehr als einem Bereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>The shares of the document could not be read. Try again.</source>
+        <translation>Die Freigaben des Dokuments konnten nicht gelesen werden. Versuchen Sie es erneut.</translation>
+    </message>
+</context>
+<context>
+    <name>TransferDocumentsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Creator</source>
+        <translation>Ersteller</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Member</source>
+        <translation>Mitglied</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Unnamed document</source>
+        <translation>Unbenanntes Dokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move &quot;%1&quot;</source>
+        <translation>„%1“ verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move %1 documents</source>
+        <translation>%1 Dokumente verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move</source>
+        <translation>Verschieben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Personal space</source>
+        <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move (%1)</source>
+        <translation>Verschieben (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>There is no other space to move the documents to. Documents move between your organizations and your personal space.</source>
+        <translation>Es gibt keinen anderen Bereich für die Dokumente. Dokumente werden zwischen Ihren Organisationen und Ihrem persönlichen Bereich verschoben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Move to</source>
+        <translation>Verschieben nach</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Checking the documents...</source>
+        <translation>Dokumente werden geprüft...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Shares to revoke: %1. The organizations they are shared with lose access.</source>
+        <translation>Zu widerrufende Freigaben: %1. Die Organisationen, für die sie freigegeben sind, verlieren den Zugriff.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be checked</source>
+        <translation>Die Dokumente konnten nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Find a space</source>
+        <translation>Bereich suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Nothing found</source>
+        <translation>Nichts gefunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Choose where to move the documents.</source>
+        <translation>Wählen Sie, wohin die Dokumente verschoben werden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Not moved</source>
+        <translation>Nicht verschoben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved, shares revoked: %1</source>
+        <translation>Wird verschoben, entzogene Freigaben: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Will be moved</source>
+        <translation>Wird verschoben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved</source>
+        <translation>Verschoben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moving the documents...</source>
+        <translation>Die Dokumente werden verschoben...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Moved to &quot;%1&quot;: %2. Not moved: %3.</source>
+        <translation>Nach „%1“ verschoben: %2. Nicht verschoben: %3.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: %2 will be moved, %3 stay here.</source>
+        <translation>Nach „%1“: %2 werden verschoben, %3 bleiben hier.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>To &quot;%1&quot;: all %2 will be moved.</source>
+        <translation>Nach „%1“: alle %2 werden verschoben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Documents (%1)</source>
+        <translation>Dokumente (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents could not be moved</source>
+        <translation>Die Dokumente konnten nicht verschoben werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>The documents keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Die Dokumente behalten ihre IDs. Verweise anderer Dokumente auf sie werden als nicht verfügbar angezeigt, bis diese ebenfalls verschoben werden. Tags und Gruppen dieses Bereichs werden nicht verschoben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>Only the documents you created can be moved. They keep their IDs. Links of other documents to them show as unavailable until those are moved as well. Tags and groups of this space do not move.</source>
+        <translation>Nur selbst erstellte Dokumente können verschoben werden. Sie behalten ihre IDs. Verweise anderer Dokumente auf sie werden als nicht verfügbar angezeigt, bis diese ebenfalls verschoben werden. Tags und Gruppen dieses Bereichs werden nicht verschoben.</translation>
+    </message>
+</context>
+<context>
     <name>TreeExplorerView</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+40"/>
@@ -11630,14 +23705,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Dieser Ordner ist leer</translation>
     </message>
     <message>
-        <source>This folder has no subfolders</source>
-        <translation>Dieser Ordner enthält keine Unterordner</translation>
-    </message>
-    <message>
-        <source>This location is outside the start folder</source>
-        <translation>Dieser Ort liegt außerhalb des Startordners</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>No matching items</source>
         <translation>Keine passenden Elemente</translation>
@@ -11648,7 +23715,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Erstellen Sie ein Element, um diese Ebene zu beginnen</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+8"/>
         <source>Select a row to work with it</source>
         <translation>Wählen Sie eine Zeile aus, um damit zu arbeiten</translation>
     </message>
@@ -11658,7 +23725,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Drücken Sie „Bearbeiten“ oder F2, um diese Zeile zu ändern</translation>
     </message>
     <message>
-        <location line="+99"/>
+        <location line="+100"/>
         <source>Untitled item</source>
         <translation>Unbenanntes Element</translation>
     </message>
@@ -11695,47 +23762,47 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="-71"/>
-        <location line="+745"/>
+        <location line="+759"/>
         <source>Open</source>
         <translation>Offen</translation>
     </message>
     <message>
-        <location line="-744"/>
+        <location line="-758"/>
         <source>Show what is inside the selected row</source>
         <translation>Inhalt der ausgewählten Zeile anzeigen</translation>
     </message>
     <message>
         <location line="+11"/>
-        <location line="+748"/>
+        <location line="+762"/>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
     <message>
-        <location line="-737"/>
-        <location line="+752"/>
+        <location line="-751"/>
+        <location line="+766"/>
         <source>Rename</source>
         <translation>Umbenennen</translation>
     </message>
     <message>
-        <location line="-741"/>
-        <location line="+756"/>
+        <location line="-755"/>
+        <location line="+770"/>
         <source>Move</source>
         <translation>Verschieben</translation>
     </message>
     <message>
-        <location line="-744"/>
-        <location line="+760"/>
+        <location line="-758"/>
+        <location line="+774"/>
         <source>Remove %1</source>
         <translation>%1 entfernen</translation>
     </message>
     <message>
-        <location line="-760"/>
-        <location line="+760"/>
+        <location line="-774"/>
+        <location line="+774"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location line="-750"/>
+        <location line="-764"/>
         <source>More commands</source>
         <translation>Weitere Befehle</translation>
     </message>
@@ -11765,12 +23832,12 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Ziehen zum Ändern der Größe, Doppelklick zum Zurücksetzen der Spalten</translation>
     </message>
     <message>
-        <location line="+315"/>
+        <location line="+321"/>
         <source>Try a different search</source>
         <translation>Versuchen Sie eine andere Suche</translation>
     </message>
     <message>
-        <location line="+96"/>
+        <location line="+104"/>
         <source>Open a row with Edit and fill in the missing values.</source>
         <translation>Öffnen Sie eine Zeile mit Bearbeiten und füllen Sie die fehlenden Werte aus.</translation>
     </message>
@@ -11880,7 +23947,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>UserGeneralEditor</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+113"/>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+139"/>
         <source>Username</source>
         <translation>Benutzername</translation>
     </message>
@@ -11981,6 +24048,26 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Unable to change the password.</source>
         <translation>Das Passwort konnte nicht geändert werden.</translation>
     </message>
+    <message>
+        <location line="+18"/>
+        <source>Two-factor authentication</source>
+        <translation>Zwei-Faktor-Authentifizierung</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Reset</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Reset two-factor authentication</source>
+        <translation>Zwei-Faktor-Authentifizierung zurücksetzen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The user signs in with the password only and sets up a new authenticator app. Continue?</source>
+        <translation>Der Benutzer meldet sich nur mit dem Passwort an und richtet eine neue Authenticator-App ein. Fortfahren?</translation>
+    </message>
 </context>
 <context>
     <name>UserGroupCollectionView</name>
@@ -11993,7 +24080,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>UserGroupView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+113"/>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+115"/>
         <location line="+79"/>
         <source>General</source>
         <translation>Allgemein</translation>
@@ -12016,12 +24103,12 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+605"/>
+        <location line="+599"/>
         <source>History</source>
         <translation>Änderungsverlauf</translation>
     </message>
     <message>
-        <location line="-519"/>
+        <location line="-513"/>
         <source>Group Name</source>
         <translation>Gruppenname</translation>
     </message>
@@ -12102,7 +24189,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Rolle hinzufügen</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+28"/>
         <source>Role</source>
         <translation>Rolle</translation>
     </message>
@@ -12122,7 +24209,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <translation>Die Gruppe gewährt ihren Mitgliedern keine Berechtigungen.</translation>
     </message>
     <message>
-        <location line="-585"/>
+        <location line="-579"/>
         <location line="+186"/>
         <location line="+58"/>
         <source>Parent Groups</source>
@@ -12143,42 +24230,93 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>UserPanel</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+159"/>
-        <source>(delegated)</source>
-        <translation>(delegiert)</translation>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+164"/>
+        <source>Delegated</source>
+        <translation>Delegiert</translation>
     </message>
     <message>
-        <location line="+138"/>
+        <location line="+2"/>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Creator</source>
+        <translation>Ersteller</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Member</source>
+        <translation>Mitglied</translation>
+    </message>
+    <message>
+        <location line="+124"/>
+        <location line="+146"/>
+        <location line="+260"/>
+        <source>Personal space</source>
+        <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <location line="-365"/>
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
     <message>
-        <location line="+56"/>
-        <location line="+337"/>
+        <location line="+96"/>
+        <source>Invitations: %1</source>
+        <translation>Einladungen: %1</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Work in</source>
+        <translation>Arbeiten in</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>All organizations</source>
+        <translation>Alle Organisationen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+436"/>
         <source>Profile</source>
         <translation>Benutzerprofil</translation>
     </message>
     <message>
-        <location line="-333"/>
-        <source>Organization</source>
-        <translation>Organisation</translation>
+        <location line="-301"/>
+        <source>Accept</source>
+        <translation>Annehmen</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <location line="+146"/>
-        <source>No organization</source>
-        <translation>Keine Organisation</translation>
+        <location line="+33"/>
+        <source>Reject</source>
+        <translation>Ablehnen</translation>
     </message>
     <message>
-        <location line="-141"/>
+        <location line="-167"/>
         <source>Logout</source>
         <translation>Ausloggen</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Organisation suchen</translation>
+    </message>
+    <message>
+        <source>No organizations found</source>
+        <translation>Keine Organisationen gefunden</translation>
+    </message>
+</context>
+<context>
+    <name>UserSettingsController</name>
+    <message>
+        <source>Unable to save the settings</source>
+        <translation>Die Einstellungen konnten nicht gespeichert werden</translation>
     </message>
 </context>
 <context>
     <name>UserTokenProvider</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/UserTokenProvider.qml" line="+63"/>
+        <location filename="../../../Qml/imtauthgui/UserTokenProvider.qml" line="+90"/>
         <source>This account has been deactivated. Please contact your administrator.</source>
         <translation>Dieses Konto wurde deaktiviert. Bitte wenden Sie sich an Ihren Administrator.</translation>
     </message>
@@ -12186,18 +24324,18 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>UserView</name>
     <message>
-        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+133"/>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+147"/>
         <source>Correct the highlighted fields before saving</source>
         <translation>Korrigieren Sie vor dem Speichern die markierten Felder</translation>
     </message>
     <message>
         <location line="+24"/>
-        <location line="+155"/>
+        <location line="+160"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location line="-151"/>
+        <location line="-156"/>
         <source>User Roles</source>
         <translation>Benutzerrollen</translation>
     </message>
@@ -12213,12 +24351,12 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location line="+602"/>
+        <location line="+609"/>
         <source>History</source>
         <translation>Änderungsverlauf</translation>
     </message>
     <message>
-        <location line="-432"/>
+        <location line="-426"/>
         <source>System Information</source>
         <translation>Systeminformation</translation>
     </message>
@@ -12235,24 +24373,24 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
     <message>
         <location line="-58"/>
-        <location line="+154"/>
+        <location line="+148"/>
         <source>Updating...</source>
         <translation>Wird aktualisiert...</translation>
     </message>
     <message>
-        <location line="-145"/>
-        <location line="+154"/>
+        <location line="-139"/>
+        <location line="+148"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location line="-133"/>
+        <location line="-127"/>
         <location line="+29"/>
         <source>Add Role</source>
         <translation>Rolle hinzufügen</translation>
     </message>
     <message>
-        <location line="+34"/>
+        <location line="+28"/>
         <source>Role</source>
         <translation>Rolle</translation>
     </message>
@@ -12628,7 +24766,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>imtauth::CUserChangeGeneratorComp</name>
     <message>
-        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+84"/>
+        <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="+88"/>
         <source>Added to group &apos;%1&apos;</source>
         <translation>Zur Gruppe hinzugefügt: &apos;%1&apos;</translation>
     </message>
@@ -12686,7 +24824,7 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>imtauth::CUserGroupChangeGeneratorComp</name>
     <message>
-        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+90"/>
+        <location filename="../../../Include/imtauth/CUserGroupChangeGeneratorComp.cpp" line="+91"/>
         <source>Added parent group &apos;%1&apos;</source>
         <translation>Übergeordnete Gruppe hinzugefügt: &apos;%1&apos;</translation>
     </message>
@@ -12762,22 +24900,17 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>imtauthgql::CUserCollectionControllerComp</name>
     <message>
-        <location filename="../../../Include/imtauthgql/CUserCollectionControllerComp.cpp" line="+415"/>
+        <location filename="../../../Include/imtauthgql/CUserCollectionControllerComp.cpp" line="+401"/>
         <source>Internal</source>
         <translation>Intern</translation>
     </message>
     <message>
-        <location line="-354"/>
+        <location line="-335"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Benutzername kann nicht leer sein!</translation>
     </message>
     <message>
-        <location line="+29"/>
-        <source>Username already exists</source>
-        <translation>Benutzername existiert bereits</translation>
-    </message>
-    <message>
-        <location line="+118"/>
+        <location line="+128"/>
         <source>Users</source>
         <translation>Benutzer</translation>
     </message>
@@ -12785,22 +24918,22 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>imtauthgql::CUserGroupCollectionControllerComp</name>
     <message>
-        <location filename="../../../Include/imtauthgql/CUserGroupCollectionControllerComp.cpp" line="+117"/>
+        <location filename="../../../Include/imtauthgql/CUserGroupCollectionControllerComp.cpp" line="+241"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
+    </message>
+    <message>
+        <location line="+195"/>
+        <source>Internal</source>
+        <translation>Intern</translation>
     </message>
 </context>
 <context>
     <name>imtauthgql::CUserRepresentationController</name>
     <message>
-        <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+45"/>
+        <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+46"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Benutzername darf nicht leer sein!</translation>
-    </message>
-    <message>
-        <location line="+28"/>
-        <source>Username already exists</source>
-        <translation>Benutzername ist bereits vorhanden</translation>
     </message>
 </context>
 <context>
@@ -12911,9 +25044,32 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
+    <name>imtauthgui::CLdapGroupTreeController</name>
+    <message>
+        <location filename="../../../Include/imtauthgui/CLdapGroupTreeController.cpp" line="+230"/>
+        <source>The LDAP groups could not be read. Please check the LDAP group filter (base DN) and the connection to the domain.</source>
+        <translation>Die LDAP-Gruppen konnten nicht gelesen werden. Bitte prüfen Sie den LDAP-Gruppenfilter (Basis-DN) und die Verbindung zur Domäne.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reading of LDAP groups is supported on Windows only.</source>
+        <translation>Das Lesen von LDAP-Gruppen wird nur unter Windows unterstützt.</translation>
+    </message>
+</context>
+<context>
     <name>imtauthgui::CRemoteStandardLoginGuiComp</name>
     <message>
-        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+225"/>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+237"/>
+        <source>Enter the code from your authenticator app</source>
+        <translation>Geben Sie den Code aus Ihrer Authenticator-App ein</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Set up two-factor authentication in the web application first</source>
+        <translation>Richten Sie die Zwei-Faktor-Authentifizierung zuerst in der Webanwendung ein</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>Login failed</source>
         <translation>Login fehlgeschlagen</translation>
     </message>
@@ -12947,6 +25103,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Password doesn&apos;t match</source>
         <translation>Passwörter stimmen nicht überein</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CRemoteStandardLoginGuiComp.cpp" line="+462"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
+    </message>
 </context>
 <context>
     <name>imtauthgui::CStandardLoginGuiComp</name>
@@ -12974,6 +25145,26 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+62"/>
         <source>Password doesn&apos;t match</source>
         <translation>Passwörter stimmen nicht überein</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+27"/>
+        <source>Please enter the setup token</source>
+        <translation>Bitte das Setup-Token eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauthgui/CStandardLoginGuiComp.cpp" line="+313"/>
+        <source>No connection to the server</source>
+        <translation>Keine Verbindung zu dem Server</translation>
+    </message>
+    <message>
+        <location line="+77"/>
+        <source>Cannot check the superuser status</source>
+        <translation>Der Status des Superusers kann nicht geprüft werden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Retry</source>
+        <translation>Wiederholen</translation>
     </message>
 </context>
 <context>
@@ -13037,12 +25228,12 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>imtdb::CSqlDatabaseObjectDelegateCompBase</name>
     <message>
-        <location filename="../../../Include/imtdb/CSqlDatabaseObjectDelegateCompBase.cpp" line="+819"/>
+        <location filename="../../../Include/imtdb/CSqlDatabaseObjectDelegateCompBase.cpp" line="+815"/>
         <source>Collection table auto-creation failed; see previous errors. Component initialization was stopped</source>
         <translation>Automatische Erstellung der Sammlungstabelle fehlgeschlagen; siehe vorherige Fehler. Die Initialisierung der Komponente wurde abgebrochen</translation>
     </message>
     <message>
-        <location line="+33"/>
+        <location line="+39"/>
         <source>Table creation script path is empty</source>
         <translation>Pfad des Tabellenerstellungsskripts ist leer</translation>
     </message>
@@ -13590,6 +25781,21 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <source>Collection</source>
         <translation>Datenbank</translation>
     </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Revisions...</source>
+        <translation>Revisionen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Revision</source>
+        <translation>Revision</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtgui/CObjectCollectionViewDelegate.cpp"/>
+        <source>Show the revisions of the selected object: changes, comparison and restore</source>
+        <translation>Revisionen des ausgewählten Objekts anzeigen: Änderungen, Vergleich und Wiederherstellung</translation>
+    </message>
 </context>
 <context>
     <name>imtgui::CPluginStatusMonitorViewDelegateComp</name>
@@ -13977,6 +26183,19 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
+    <name>imtlicgql</name>
+    <message>
+        <location filename="../../../Include/imtlicgql/ProductRepresentation.cpp" line="+185"/>
+        <source>Product Name cannot be empty</source>
+        <translation>Der Produktname darf nicht leer sein</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Product Name is empty</source>
+        <translation>Der Produktname ist leer</translation>
+    </message>
+</context>
+<context>
     <name>imtlicgql::CAccountControllerComp</name>
     <message>
         <location filename="../../../Include/imtlicgql/CAccountControllerComp.cpp" line="+119"/>
@@ -14043,19 +26262,6 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
         <location line="+98"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>Objekt kann nicht abgerufen werden. GQL-Eingabeparameter sind ungültig.</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CProductCollectionControllerComp</name>
-    <message>
-        <location filename="../../../Include/imtlicgql/CProductCollectionControllerComp.cpp" line="+515"/>
-        <source>Product Name cannot be empty</source>
-        <translation>Produktname darf nicht leer sein</translation>
-    </message>
-    <message>
-        <location line="+38"/>
-        <source>Product Name is empty</source>
-        <translation>Produktname ist leer</translation>
     </message>
 </context>
 <context>
@@ -14472,14 +26678,14 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
 <context>
     <name>imtservergql::CObjectCollectionControllerCompBase</name>
     <message>
-        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp" line="-212"/>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp" line="-211"/>
         <source>Internal error</source>
         <translation>Interner Fehler</translation>
     </message>
     <message>
-        <location line="+503"/>
+        <location line="+505"/>
         <location line="+25"/>
-        <location line="+129"/>
+        <location line="+144"/>
         <source>Unable to import the object. GQL input params is invalid.</source>
         <translation>Objekt kann nicht importiert werden. GQL-Eingabeparameter sind ungültig.</translation>
     </message>
@@ -14493,80 +26699,111 @@ Alle Beziehungen zu dieser Organisation werden ebenfalls entfernt.</translation>
     </message>
 </context>
 <context>
-    <name>ConnectedProductCollectionView</name>
+    <name>OrganizationChoiceDialog</name>
     <message>
-        <source>All tokens of its servers are revoked. Its roles stay.</source>
-        <translation>Alle Token seiner Server werden widerrufen. Seine Rollen bleiben erhalten.</translation>
+        <source>Choose an organization</source>
+        <translation>Organisation auswählen</translation>
+    </message>
+    <message>
+        <source>Personal space</source>
+        <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <source>Your own documents</source>
+        <translation>Ihre eigenen Dokumente</translation>
+    </message>
+    <message>
+        <source>Delegated</source>
+        <translation>Delegiert</translation>
+    </message>
+    <message>
+        <source>Owner</source>
+        <translation>Eigentümer</translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation>Ersteller</translation>
+    </message>
+    <message>
+        <source>Member</source>
+        <translation>Mitglied</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Die Organisation, die Sie für die Anmeldung gewählt haben, steht Ihnen nicht mehr zur Verfügung. Bitte wählen Sie erneut.</translation>
+    </message>
+    <message>
+        <source>Find an organization</source>
+        <translation>Organisation suchen</translation>
+    </message>
+    <message>
+        <source>No organization matches the search</source>
+        <translation>Keine Organisation entspricht der Suche</translation>
+    </message>
+    <message>
+        <source>Remember my choice on this device</source>
+        <translation>Auswahl auf diesem Gerät merken</translation>
     </message>
 </context>
 <context>
-    <name>CRoleDocumentValidatorComp</name>
+    <name>UserPanel</name>
     <message>
-        <source>Role-ID can&apos;t be empty!</source>
-        <translation>Die Role-ID darf nicht leer sein!</translation>
+        <source>Ask for the organization on sign-in</source>
+        <translation>Organisation bei der Anmeldung abfragen</translation>
     </message>
     <message>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>Eine Rolle mit der ID &apos;%1&apos; existiert bereits</translation>
-    </message>
-    <message>
-        <source>Permission &apos;%1&apos; is not allowed for tenant &apos;%2&apos;</source>
-        <translation>Die Berechtigung &apos;%1&apos; ist für die Organisation &apos;%2&apos; nicht erlaubt</translation>
-    </message>
-    <message>
-        <source>The parent role &apos;%1&apos; belongs to another organization</source>
-        <translation>Die übergeordnete Rolle &apos;%1&apos; gehört zu einer anderen Organisation</translation>
-    </message>
-    <message>
-        <source>The parent role &apos;%1&apos; belongs to another product</source>
-        <translation>Die übergeordnete Rolle &apos;%1&apos; gehört zu einem anderen Produkt</translation>
+        <source>You will choose the organization on your next sign-in</source>
+        <translation>Sie wählen die Organisation bei der nächsten Anmeldung</translation>
     </message>
 </context>
 <context>
-    <name>CAuthorizationControllerComp</name>
+    <name>MultiPageView</name>
     <message>
-        <source>Invalid login or password. Login: &apos;%1&apos;</source>
-        <translation>Ungültiger Login oder ungültiges Passwort. Login: &apos;%1&apos;</translation>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>The changes are not saved</source>
+        <translation>Die Änderungen sind nicht gespeichert</translation>
     </message>
     <message>
-        <source>Attempts left before the account is locked for %1: %2.</source>
-        <translation>Verbleibende Versuche, bevor das Konto für %1 gesperrt wird: %2.</translation>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+0"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Pflichtfelder sind nicht ausgefüllt: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <source>Could not load the permissions</source>
+        <translation>Die Berechtigungen konnten nicht geladen werden</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 hat den Vertrag abgelehnt. Beim Entfernen aus der Liste wird die Antwort vergessen: erneut hinzugefügt, antwortet der Benutzer neu.</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <source>Organizations</source>
+        <translation>Organisationen</translation>
     </message>
     <message>
-        <source>Attempts left before the account is locked until an administrator unlocks it: %1.</source>
-        <translation>Verbleibende Versuche, bevor das Konto bis zur Entsperrung durch einen Administrator gesperrt wird: %1.</translation>
+        <source>My proposals</source>
+        <translation>Meine Vorschläge</translation>
     </message>
     <message>
-        <source>It stays locked until an administrator unlocks it.</source>
-        <translation>Es bleibt gesperrt, bis ein Administrator es entsperrt.</translation>
-    </message>
-    <message>
-        <source>Try again in %1.</source>
-        <translation>Versuchen Sie es in %1 erneut.</translation>
-    </message>
-    <message>
-        <source>Too many invalid sign-in attempts. The account is locked. %1</source>
-        <translation>Zu viele ungültige Anmeldeversuche. Das Konto ist gesperrt. %1</translation>
-    </message>
-    <message>
-        <source>1 second</source>
-        <translation>1 Sekunde</translation>
-    </message>
-    <message>
-        <source>%1 seconds</source>
-        <translation>%1 Sekunden</translation>
-    </message>
-    <message>
-        <source>1 minute</source>
-        <translation>1 Minute</translation>
-    </message>
-    <message>
-        <source>%1 minutes</source>
-        <translation>%1 Minuten</translation>
-    </message>
-    <message>
-        <source>%1 hours</source>
-        <translation>%1 Stunden</translation>
+        <source>Shared documents</source>
+        <translation>Geteilte Dokumente</translation>
     </message>
 </context>
 </TS>

@@ -68,6 +68,10 @@ public:
 			A second notification with the same key in the same inbox is ignored.
 		*/
 		QByteArray dedupKey;
+
+		// With a remote inbox, give the queued first delivery attempt a short head start
+		// before returning to a caller that can immediately read the inbox. Retries stay asynchronous.
+		bool waitForInitialDelivery = false;
 	};
 
 	/**
@@ -81,6 +85,10 @@ public:
 		invitation is revoked: of its users, or of every user when it names none.
 	*/
 	virtual bool Withdraw(const Audience& audience, const QByteArray& groupKey) = 0;
+
+	// Prune a group in local inboxes, keeping entries (and deduplication keys) for the named users.
+	// Relays must explicitly implement this operation, never treat it as a blanket withdrawal.
+	virtual bool WithdrawExcept(const Audience& /*retained*/, const QByteArray& /*key*/) { return false; }
 };
 
 

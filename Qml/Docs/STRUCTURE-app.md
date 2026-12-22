@@ -244,18 +244,6 @@
 
 - `updateGui()`
 
-<a id="type-imtauthgui-TenantCrossOrgGrantsPage"></a>
-#### `TenantCrossOrgGrantsPage`
-
-Экранная страница организации (tenant) — самостоятельный раздел интерфейса, встраиваемый в навигацию или рабочую область.
-
-- **Файл:** [Pages/TenantCrossOrgGrantsPage.qml](imtauthgui/Pages/TenantCrossOrgGrantsPage.qml)
-- **Базовый тип:** [`TenantSimpleCollectionPage`](#type-imtauthgui-TenantSimpleCollectionPage)
-
-**Функции**
-
-- `removeItems(ids)`
-
 <a id="type-imtauthgui-TenantGeneralPage"></a>
 #### `TenantGeneralPage`
 
@@ -362,7 +350,7 @@
 
 - **Файл:** [Pages/TenantSimpleCollectionPage.qml](imtauthgui/Pages/TenantSimpleCollectionPage.qml)
 - **Базовый тип:** [`ViewBase`](imtgui/View/ViewBase.qml)
-- **Наследники:** [`TenantContractsPage`](#type-imtauthgui-TenantContractsPage), [`TenantCrossOrgGrantsPage`](#type-imtauthgui-TenantCrossOrgGrantsPage), [`TenantGroupsPage`](#type-imtauthgui-TenantGroupsPage), [`TenantMembersPage`](#type-imtauthgui-TenantMembersPage), [`TenantMessagesPage`](#type-imtauthgui-TenantMessagesPage), [`TenantMyConnectionsPage`](#type-imtauthgui-TenantMyConnectionsPage), [`TenantRolesPage`](#type-imtauthgui-TenantRolesPage)
+- **Наследники:** [`TenantContractsPage`](#type-imtauthgui-TenantContractsPage), [`TenantGroupsPage`](#type-imtauthgui-TenantGroupsPage), [`TenantMembersPage`](#type-imtauthgui-TenantMembersPage), [`TenantMessagesPage`](#type-imtauthgui-TenantMessagesPage), [`TenantMyConnectionsPage`](#type-imtauthgui-TenantMyConnectionsPage), [`TenantRolesPage`](#type-imtauthgui-TenantRolesPage)
 
 **Свойства**
 
@@ -455,45 +443,27 @@
 <a id="type-imtauthgui-ContractView"></a>
 #### `ContractView`
 
-Визуальное представление контрактов: отображает данные и обрабатывает действия пользователя.
+Карточка контракта с точки зрения одной из сторон: условия, стороны с их состояниями и подписями, связи между сторонами, распределения прав, ссылки на другие контракты, документы, внутренние данные организации и журнал. Действия (отправка, согласование, подпись, отказ, уведомление о выходе, расторжение) предлагаются по состоянию контракта и стороны.
 
-- **Файл:** [Views/ContractView.qml](imtauthgui/Views/ContractView.qml)
-- **Базовый тип:** [`ViewBase`](imtgui/View/ViewBase.qml)
+- **Файл:** [ContractView.qml](../imtauthgui/ContractView.qml)
+- **Базовый тип:** `Item`
 
 **Свойства**
 
-- `apiClient: var`
-- `tenantData: var`
+- `tenantId: string`, `tenantName: string`
+- `contractId: string` — пусто для нового контракта
+- `contractsApiClient: var` — [`ContractsApiClient`](../imtauthgui/ContractsApiClient.qml)
+- `tenantApiClient: var` — `TenantManagementApiClient` (права и группы организации)
+- `stateManager: var`
 
 **Сигналы**
 
-- `contractCreated()`
+- `closeRequested()`
 
 **Функции**
 
-- `updateGui()`
-- `updateModel()`
-- `submitContract()`
-
-<a id="type-imtauthgui-CrossOrgGrantView"></a>
-#### `CrossOrgGrantView`
-
-Визуальное представление кросс-орг. грантов: отображает данные и обрабатывает действия пользователя.
-
-- **Файл:** [Views/CrossOrgGrantView.qml](imtauthgui/Views/CrossOrgGrantView.qml)
-- **Базовый тип:** [`ViewBase`](imtgui/View/ViewBase.qml)
-
-**Свойства**
-
-- `grantData: var`
-- `apiClient: var`
-- `isReadOnly: bool`
-
-**Функции**
-
-- `expiresAtToIndex(iso)`
-- `updateGui()`
-- `updateModel()`
+- `save()`
+- `run(command, comment)`
 
 <a id="type-imtauthgui-MessageView"></a>
 #### `MessageView`
@@ -599,25 +569,6 @@
 
 - `apiClient: var`
 
-<a id="type-imtauthgui-RelationshipView"></a>
-#### `RelationshipView`
-
-Визуальное представление связей организаций: отображает данные и обрабатывает действия пользователя.
-
-- **Файл:** [Views/RelationshipView.qml](imtauthgui/Views/RelationshipView.qml)
-- **Базовый тип:** [`ViewBase`](imtgui/View/ViewBase.qml)
-
-**Свойства**
-
-- `relationshipData: var`
-- `apiClient: var`
-- `tenantData: var`
-
-**Функции**
-
-- `updateGui()`
-- `updateModel()`
-
 <a id="type-imtauthgui-RoleCollectionView"></a>
 #### `RoleCollectionView`
 
@@ -679,61 +630,34 @@
 - `fontPixelSize: int`
 - `boldText: bool`
 
-<a id="type-imtauthgui-TenantCollectionListView"></a>
-#### `TenantCollectionListView`
+<a id="type-imtauthgui-OrganizationEditorDialog"></a>
+#### `OrganizationEditorDialog`
 
-Представление коллекции организации (tenant): список/таблица элементов с выбором, фильтрацией и командами.
+Редактор текущей организации в модальном диалоге; открывается из `UserPanel` (страницы со списком всех организаций нет). Новая организация создаётся в нём же.
 
-- **Файл:** [Views/TenantCollectionListView.qml](imtauthgui/Views/TenantCollectionListView.qml)
-- **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
+- **Файл:** [OrganizationEditorDialog.qml](imtauthgui/OrganizationEditorDialog.qml)
+- **Базовый тип:** `Dialog` (imtcontrols)
 
 **Свойства**
 
-- `collectionId: string`
-- `tenantId: string`
-- `filterPlaceholder: string`
-- `emptyMessage: string`
-- `canManage: bool`
-- `selectionMode: string`
-- `menuCommands: var`
-- `selectionManager: alias` — только чтение
+- `tenantId: string` — пусто: новая организация
+- `tenantName: string`
+- `relationScope: string` — отношение пользователя к организации (`Owner`, `Member`, …), решает про «Покинуть»/«Удалить»
+- `openContractsPage: bool`, `contractToOpenId: string`, `roleToOpenId: string` — раздел, открываемый сразу
+- `apiClient: TenantManagementApiClient`, `contractsApiClient: ContractsApiClient`, `documentService` — по умолчанию создаются GQL-реализации
+- `permissionPath: string`
 
 **Сигналы**
 
-- `editRequested(string itemId, string itemName, string itemDescription)`
-- `deleteRequested(string itemId, string itemName)`
-- `menuCommandTriggered(string commandId, string itemId, string itemName)`
-- `selectionChanged(var selectedIds)`
+- `organizationCreated(string tenantId, string tenantName, bool isActive)`
+- `organizationLeft(string tenantId)`
 
 **Функции**
 
-- `refresh()`
-
-<a id="type-imtauthgui-TenantCollectionView"></a>
-#### `TenantCollectionView`
-
-Представление коллекции организации (tenant): список/таблица элементов с выбором, фильтрацией и командами.
-
-- **Файл:** [Views/TenantCollectionView.qml](imtauthgui/Views/TenantCollectionView.qml)
-- **Базовый тип:** [`RemoteCollectionView`](#type-imtguigql-RemoteCollectionView)
-
-**Свойства**
-
-- `tenantManagementApiClient: GqlBasedTenantManagementApiClient`
-- `acceptInvitationInput: AcceptTenantInvitationInput`
-- `acceptInvitationSender: GqlSdlRequestSender`
-- `rejectInvitationInput: RejectTenantInvitationInput`
-- `rejectInvitationSender: GqlSdlRequestSender`
-
-**Функции**
-
-- `acceptInvitation(invitationId)`
-- `rejectInvitation(invitationId)`
-- `switchToTenant(tenantId)`
-- `openTenantDocument(tenantId)`
-- `requestOpenTenantDocument(tenantId, tenantName)`
-- `closeTenantEditorsForSwitch(activeTenantId)`
-- `leaveTenant(tenantId)`
+- `requestClose()` — закрыть, спросив о несохранённых изменениях
+- `closeNow()`
+- `canLeave()`, `canRemove()`
+- `leave()`, `remove()`
 
 <a id="type-imtauthgui-TenantTableContainer"></a>
 #### `TenantTableContainer`
@@ -1095,7 +1019,6 @@
 - `storage: Settings`
 - `requestProxy: XmlHttpRequestProxy`
 - `userTokenProvider: UserTokenProvider`
-- `tenantCollectionListener: RemoteCollectionChangeListener`
 - `registerUserInput: RegisterUserInput`
 - `registerUserRequestSender: GqlSdlRequestSender`
 - `changePasswordInput: ChangePasswordInput`
@@ -1166,7 +1089,7 @@
 - `isSimpleUserManagement()`
 - `changePassword(userId, oldPassword, newPassword)`
 - `registerUser(userData)`
-- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)`
+- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)`
 
 <a id="type-imtauthgui-PermissionsController"></a>
 #### `PermissionsController` · **singleton**
@@ -1265,6 +1188,7 @@
 
 - `getSettings()`
 - `saveParam()`
+- `saveParamData(json, changedIds, callback)`
 
 ### Providers/ — Провайдеры
 
@@ -1362,6 +1286,7 @@
 - `systemId: string`
 - `productId: string`
 - `permissions: var`
+- `isSuperuser: bool`
 - `isTokenGlobal: bool`
 - `modelState: string`
 - `request: GqlSdlRequestSender`
@@ -1376,7 +1301,7 @@
 
 - `getHeaders()`
 - `authorization(loginF, passwordF)`
-- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)`
+- `setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)`
 
 ### Api/ — Сеть и API
 
@@ -1442,33 +1367,22 @@
 - `roleObjectTypeId: string`
 - `groupObjectTypeId: string`
 - `userObjectTypeId: string`
-- `crossOrgGrantObjectTypeId: string`
-- `contractObjectTypeId: string`
-- `relationshipObjectTypeId: string`
+- `nextUserIsExternal: bool` — следующий новый пользователь организации внешний: не участник, организация остаётся его создателем
 - `crossTenantMessageObjectTypeId: string`
 - `roleDocumentManager: var` — только чтение
 - `groupDocumentManager: var` — только чтение
 - `userDocumentManager: var` — только чтение
-- `relationshipDocumentManager: var` — только чтение
-- `crossOrgGrantDocumentManager: var` — только чтение
 - `permissionsProvider: var` — только чтение
 - `allPermissions: var`
 - `tenantPermissions: var`
 - `organizationPermissions: var`
 - `memberOrganizationPermissions: var`
-- `contractsModel: ListModel`
-- `tenantRelationshipsModel: ListModel`
-- `connectionRequestsModel: ListModel`
-- `connectionsModel: ListModel`
-- `relationshipProposalsModel: ListModel`
 - `crossTenantMessagesModel: ListModel`
 - `orderRequestsModel: ListModel`
 - `roleListDataProvider: FilterableSelectGqlDataProvider`
 - `groupListDataProvider: FilterableSelectGqlDataProvider`
 - `invitableUsersListDataProvider: FilterableSelectGqlDataProvider`
 - `tenantsListDataProvider: FilterableSelectGqlDataProvider`
-- `tenantRelationshipsListDataProvider: FilterableSelectGqlDataProvider`
-- `crossOrgGrantsListDataProvider: FilterableSelectGqlDataProvider`
 - `connectionsDataProvider: FilterableSelectGqlDataProvider`
 
 **Сигналы**
@@ -1480,7 +1394,6 @@
 - `memberRemoved(string userId)`
 - `roleCreated()`
 - `rolesRemoved()`
-- `crossOrgGrantsRemoved()`
 - `roleUpdated(string roleId)`
 - `roleDataReceived(var data)`
 - `groupCreated()`
@@ -1524,16 +1437,7 @@
 - `connectionRequestApproved(string connectionId)`
 - `connectionRequestRejected()`
 - `connectionRequestCanceled()`
-- `connectionRequestsReceived()`
-- `connectionsReceived()`
 - `connectionRemoved(string connectionId)`
-- `tenantRelationshipRemoved()`
-- `tenantRelationshipsReceived()`
-- `relationshipProposalCreated()`
-- `relationshipProposalApproved(string relationshipId)`
-- `relationshipProposalRejected()`
-- `relationshipProposalCanceled()`
-- `relationshipProposalsReceived()`
 
 **Функции**
 
@@ -1550,31 +1454,18 @@
 - `fetchAllPermissions()`
 - `fetchTenantPermissions(tenantId)`
 - `fetchOrganizationPermissions(tenantId, userId)`
-- `revokeCrossOrgGrant(grantId)`
-- `removeCrossOrgGrants(grantIds)`
 - `fetchContracts(tenantId)`
-- `createContract(relationshipId, sourceTenantId, targetTenantId, scope, validFrom, validUntil, description, terms)`
-- `updateContractStatus(contractId, status)`
-- `terminateContract(contractId)`
 - `getConnectionCode(tenantId)`
 - `regenerateConnectionCode(tenantId)`
 - `setAllowConnectionsByCode(tenantId, allow)`
-- `fetchConnectionRequests(tenantId)`
+- `fetchAddressBookPage(tenantId, request, callback)` — порция адресной книги: `request` `{text, partnerIds, offset, count}`, ответ `{entries, totalCount, incomingRequestCount}`; `count` 0 — только счёт
 - `createConnectionRequest(sourceTenantId, connectionCode, message)`
 - `approveConnectionRequest(requestId, tenantId)`
 - `rejectConnectionRequest(requestId, tenantId)`
 - `cancelConnectionRequest(requestId, tenantId)`
-- `fetchConnections(tenantId)`
 - `removeConnection(connectionId, tenantId)`
-- `fetchTenantRelationships(tenantId)`
-- `removeTenantRelationship(tenantId, relationshipId)`
-- `fetchRelationshipProposals(tenantId)`
-- `createRelationshipProposal(connectionId, initiatorTenantId, proposalType, proposedSourceRole, proposedTargetRole, proposedScope, proposedDescription, message)`
-- `approveRelationshipProposal(proposalId, tenantId)`
-- `rejectRelationshipProposal(proposalId, tenantId)`
-- `cancelRelationshipProposal(proposalId, tenantId)`
 - `fetchCrossTenantMessages(tenantId, direction)`
-- `sendCrossTenantMessage(sourceTenantId, targetTenantId, relationshipId, messageType, payload, sourceObjectId, customType, expiresAt)`
+- `sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt)`
 - `updateCrossTenantMessageStatus(messageId, status, errorMessage)`
 - `fetchOrderRequests(tenantId)`
 - `confirmOrderRequest(orderRequestId, note)`
@@ -1642,18 +1533,11 @@
 - `roleObjectTypeId: string`
 - `groupObjectTypeId: string`
 - `userObjectTypeId: string`
+- `nextUserIsExternal: bool`
 - `permissionsProvider: var`
 - `allPermissions: var`
 - `tenantPermissions: var`
-- `crossOrgGrantDocumentManager: var`
-- `crossOrgGrantsListDataProvider: var`
 - `tenantsListDataProvider: var`
-- `tenantRelationshipsListDataProvider: var`
-- `contractsModel: var`
-- `connectionRequestsModel: var`
-- `connectionsModel: var`
-- `tenantRelationshipsModel: var`
-- `relationshipProposalsModel: var`
 - `crossTenantMessagesModel: var`
 - `orderRequestsModel: var`
 
@@ -1676,7 +1560,6 @@
 - `userRemoved(string userId)`
 - `userUpdated(string userId)`
 - `userDataReceived(var data)`
-- `crossOrgGrantsRemoved()`
 - `contractCreated(string contractId)`
 - `contractStatusUpdated(string contractId)`
 - `contractTerminated(string contractId)`
@@ -1689,16 +1572,7 @@
 - `connectionRequestApproved(string connectionId)`
 - `connectionRequestRejected()`
 - `connectionRequestCanceled()`
-- `connectionRequestsReceived()`
-- `connectionsReceived()`
 - `connectionRemoved(string connectionId)`
-- `tenantRelationshipRemoved()`
-- `tenantRelationshipsReceived()`
-- `relationshipProposalCreated()`
-- `relationshipProposalApproved(string relationshipId)`
-- `relationshipProposalRejected()`
-- `relationshipProposalCanceled()`
-- `relationshipProposalsReceived()`
 - `crossTenantMessageSent(string messageId)`
 - `crossTenantMessageStatusUpdated(string messageId)`
 - `crossTenantMessagesReceived(var messages)`
@@ -1742,31 +1616,18 @@
 - `setRolePermissionsTenantId(tenantId)`
 - `fetchAllPermissions()`
 - `fetchTenantPermissions(tenantId)`
-- `revokeCrossOrgGrant(grantId)`
-- `removeCrossOrgGrants(grantIds)`
 - `fetchContracts(tenantId)`
-- `createContract(relationshipId, sourceTenantId, targetTenantId, scope, validFrom, validUntil, description, terms)`
-- `updateContractStatus(contractId, status)`
-- `terminateContract(contractId)`
 - `getConnectionCode(tenantId)`
 - `regenerateConnectionCode(tenantId)`
 - `setAllowConnectionsByCode(tenantId, allow)`
-- `fetchConnectionRequests(tenantId)`
+- `fetchAddressBookPage(tenantId, request, callback)` — порция адресной книги: `request` `{text, partnerIds, offset, count}`, ответ `{entries, totalCount, incomingRequestCount}`; `count` 0 — только счёт
 - `createConnectionRequest(sourceTenantId, connectionCode, message)`
 - `approveConnectionRequest(requestId, tenantId)`
 - `rejectConnectionRequest(requestId, tenantId)`
 - `cancelConnectionRequest(requestId, tenantId)`
-- `fetchConnections(tenantId)`
 - `removeConnection(connectionId, tenantId)`
-- `fetchTenantRelationships(tenantId)`
-- `removeTenantRelationship(tenantId, relationshipId)`
-- `fetchRelationshipProposals(tenantId)`
-- `createRelationshipProposal(connectionId, initiatorTenantId, proposalType, proposedSourceRole, proposedTargetRole, proposedScope, proposedDescription, message)`
-- `approveRelationshipProposal(proposalId, tenantId)`
-- `rejectRelationshipProposal(proposalId, tenantId)`
-- `cancelRelationshipProposal(proposalId, tenantId)`
 - `fetchCrossTenantMessages(tenantId, direction)`
-- `sendCrossTenantMessage(sourceTenantId, targetTenantId, relationshipId, messageType, payload, sourceObjectId, customType, expiresAt)`
+- `sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt)`
 - `updateCrossTenantMessageStatus(messageId, status, errorMessage)`
 - `fetchOrderRequests(tenantId)`
 - `confirmOrderRequest(orderRequestId, note)`
@@ -4266,7 +4127,7 @@
 
 - **Файл:** [Views/RemoteCollectionView.qml](imtguigql/Views/RemoteCollectionView.qml)
 - **Базовый тип:** [`CollectionView`](#type-imtcolgui-CollectionView)
-- **Наследники:** [`ConversationCollectionView`](#type-imtchatgui-ConversationCollectionView), [`FeatureCollectionView`](#type-imtlicgui-FeatureCollectionView), [`LicenseCollectionView`](#type-imtlicgui-LicenseCollectionView), [`MessageCollectionView`](#type-imtcolgui-MessageCollectionView), [`ProductCollectionView`](#type-imtlicgui-ProductCollectionView), [`RoleCollectionView`](#type-imtauthgui-RoleCollectionView), [`TenantCollectionView`](#type-imtauthgui-TenantCollectionView), [`TicketCollectionView`](#type-imtdeskgui-TicketCollectionView), [`UserActionCollectionView`](#type-imtauthgui-UserActionCollectionView), [`UserCollectionView`](#type-imtauthgui-UserCollectionView), [`UserGroupCollectionView`](#type-imtauthgui-UserGroupCollectionView)
+- **Наследники:** [`ConversationCollectionView`](#type-imtchatgui-ConversationCollectionView), [`FeatureCollectionView`](#type-imtlicgui-FeatureCollectionView), [`LicenseCollectionView`](#type-imtlicgui-LicenseCollectionView), [`MessageCollectionView`](#type-imtcolgui-MessageCollectionView), [`ProductCollectionView`](#type-imtlicgui-ProductCollectionView), [`RoleCollectionView`](#type-imtauthgui-RoleCollectionView), [`TicketCollectionView`](#type-imtdeskgui-TicketCollectionView), [`UserActionCollectionView`](#type-imtauthgui-UserActionCollectionView), [`UserCollectionView`](#type-imtauthgui-UserCollectionView), [`UserGroupCollectionView`](#type-imtauthgui-UserGroupCollectionView)
 
 **Свойства**
 

@@ -15,7 +15,7 @@ MetaInfoViewDelegateBase {
 
 		property string dateStr: root.viewData
 		onDateStrChanged: {
-			text = new Date(dateStr).toLocaleString()
+			text = Functions.dateTimeText(dateStr)
 		}
 	}
 }

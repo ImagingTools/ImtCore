@@ -2,36 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ja_JP">
 <context>
-    <name>AccountCollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">編集</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">削除</translation>
-    </message>
-</context>
-<context>
-    <name>AccountEditor</name>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">国</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="obsolete">都市</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="obsolete">郵便番号</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="obsolete">通り</translation>
-    </message>
-</context>
-<context>
     <name>AdministrationUi</name>
     <message>
         <location filename="../../../Qml/imtauthgui/AdministrationUi.qml" line="+12"/>
@@ -126,10 +96,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2"/>
         <source>Report Files</source>
         <translation>レポートファイル</translation>
-    </message>
-    <message>
-        <source>3D-Viewer</source>
-        <translation type="vanished">3Dビューアー</translation>
     </message>
     <message>
         <location line="-354"/>
@@ -662,10 +628,6 @@
         <translation>新規</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation type="obsolete">追加</translation>
-    </message>
-    <message>
         <location line="-636"/>
         <location line="+378"/>
         <location line="+126"/>
@@ -696,10 +658,6 @@
         <location line="+78"/>
         <source>Remove</source>
         <translation>削除</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation type="obsolete">削除</translation>
     </message>
     <message>
         <location line="+40"/>
@@ -815,10 +773,6 @@
         <location line="+8"/>
         <source>Client</source>
         <translation>クライアント</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">製品</translation>
     </message>
     <message>
         <location line="+178"/>
@@ -3557,10 +3511,6 @@
         <translation>Icons/Dashboard</translation>
     </message>
     <message>
-        <source>ImagingTools GmbH</source>
-        <translation type="vanished">ImagingTools GmbH</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="-14"/>
         <source>User-ID</source>
         <translation>ユーザーID</translation>
@@ -4272,10 +4222,6 @@
 <context>
     <name>CFeatureInfoEditorGuiComp</name>
     <message>
-        <source>Main Window</source>
-        <translation type="vanished">メインウィンドウ</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtlicgui/CFeatureInfoEditorGuiComp.ui" line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+73"/>
         <source>Feature Information</source>
@@ -4292,47 +4238,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+1"/>
         <source>Feature-ID</source>
         <translation>フィーチャーID</translation>
-    </message>
-</context>
-<context>
-    <name>CFeaturePackageGuiComp</name>
-    <message>
-        <source>Feature Package</source>
-        <translation type="vanished">フィーチャーパッケージ</translation>
-    </message>
-</context>
-<context>
-    <name>CFeatureTreeGuiComp</name>
-    <message>
-        <source>Main Window</source>
-        <translation type="vanished">メインウィンドウ</translation>
-    </message>
-    <message>
-        <source>Feature Tree</source>
-        <translation type="vanished">フィーチャーツリー</translation>
-    </message>
-</context>
-<context>
-    <name>CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Select revision</source>
-        <translation type="vanished">バージョンを選択</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">改訂</translation>
-    </message>
-    <message>
-        <source>Backup time</source>
-        <translation type="vanished">バックアップ時間</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">ユーザー</translation>
-    </message>
-    <message>
-        <source>Comment</source>
-        <translation type="vanished">コメント</translation>
     </message>
 </context>
 <context>
@@ -4377,10 +4282,6 @@
 </context>
 <context>
     <name>CLicenseInfoEditorGuiComp</name>
-    <message>
-        <source>Main Window</source>
-        <translation type="vanished">メインウィンドウ</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtlicgui/CLicenseInfoEditorGuiComp.ui" line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CLicenseInfoEditorGuiComp.h" line="+73"/>
@@ -4947,13 +4848,6 @@
     </message>
 </context>
 <context>
-    <name>CProductLicensingInfoGuiComp</name>
-    <message>
-        <source>Product Licensing</source>
-        <translation type="vanished">製品ライセンス付与</translation>
-    </message>
-</context>
-<context>
     <name>CProgressDialog</name>
     <message>
         <location filename="../../../Include/imtgui/CProgressDialog.ui" line="+20"/>
@@ -5419,26 +5313,10 @@
         <translation>閉じる</translation>
     </message>
     <message>
-        <source>Remember me</source>
-        <translation type="vanished">ログイン状態を保存する</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation type="vanished">ログ</translation>
-    </message>
-    <message>
         <location line="-312"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="-10"/>
         <source>Log out</source>
         <translation>ログアウト</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation type="vanished">設定</translation>
-    </message>
-    <message>
-        <source>Keyboard</source>
-        <translation type="vanished">キーボード</translation>
     </message>
     <message>
         <location line="+19"/>
@@ -5451,18 +5329,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+2"/>
         <source>Quit</source>
         <translation>終了</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">ユーザー</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="vanished">パスワード</translation>
-    </message>
-    <message>
-        <source>Login</source>
-        <translation type="vanished">ログイン</translation>
     </message>
 </context>
 <context>
@@ -5858,10 +5724,6 @@
 <context>
     <name>ChangePasswordDialog</name>
     <message>
-        <source>OK</source>
-        <translation type="obsolete">OK</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+15"/>
         <source>Save</source>
         <translation>保存</translation>
@@ -5974,14 +5836,6 @@
 </context>
 <context>
     <name>CollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">編集</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">削除</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+529"/>
         <source>Please select an item for showing additional informations</source>
@@ -6122,13 +5976,6 @@
     </message>
 </context>
 <context>
-    <name>CollectionViewCommandsObserver</name>
-    <message>
-        <source>Open</source>
-        <translation type="obsolete">開く</translation>
-    </message>
-</context>
-<context>
     <name>ComboBoxAddressElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/ComboBoxAddressElementView.qml" line="+13"/>
@@ -6189,50 +6036,10 @@
     </message>
 </context>
 <context>
-    <name>ContactInfoEditor</name>
+    <name>ConstrainedIntegerParamEditor</name>
     <message>
-        <source>first name</source>
-        <translation type="vanished">姓</translation>
-    </message>
-    <message>
-        <source>last name</source>
-        <translation type="vanished">名</translation>
-    </message>
-    <message>
-        <source>nic name</source>
-        <translation type="vanished">ニックネーム</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">国</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="obsolete">都市</translation>
-    </message>
-    <message>
-        <source>Postal code</source>
-        <translation type="obsolete">郵便番号</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="obsolete">通り</translation>
-    </message>
-    <message>
-        <source>Account Owner</source>
-        <translation type="obsolete">アカウントのオーナー</translation>
-    </message>
-    <message>
-        <source>Gender</source>
-        <translation type="obsolete">性別</translation>
-    </message>
-    <message>
-        <source>Nickname</source>
-        <translation type="obsolete">ニックネーム</translation>
-    </message>
-    <message>
-        <source>Addresses</source>
-        <translation type="obsolete">住所</translation>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>%1 から %2 までの整数を入力してください</translation>
     </message>
 </context>
 <context>
@@ -6664,14 +6471,6 @@
 <context>
     <name>DocumentWorkspaceCommandsDelegate</name>
     <message>
-        <source>Edit</source>
-        <translation type="obsolete">編集</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">削除</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/DocumentWorkspaceCommandsDelegate.qml" line="+12"/>
         <source>Document history</source>
         <translation>ドキュメント履歴</translation>
@@ -6698,28 +6497,6 @@
         <location line="+1"/>
         <source>Please enter a value greater than or equal to</source>
         <translation>以上の値を入力してください:</translation>
-    </message>
-</context>
-<context>
-    <name>EditFeatureDialog</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="obsolete">フィーチャー名</translation>
-    </message>
-</context>
-<context>
-    <name>EditLicenseDialog</name>
-    <message>
-        <source>License-ID</source>
-        <translation type="obsolete">ライセンスID</translation>
-    </message>
-    <message>
-        <source>License Name</source>
-        <translation type="obsolete">ライセンス名</translation>
-    </message>
-    <message>
-        <source>Edit License</source>
-        <translation type="obsolete">ライセンスを編集</translation>
     </message>
 </context>
 <context>
@@ -6856,10 +6633,6 @@
 </context>
 <context>
     <name>FilterPanelDecorator</name>
-    <message>
-        <source>Enter some text to filter the item list</source>
-        <translation type="obsolete">項目リストをフィルタするテキストを入力します</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+217"/>
         <source>Document State</source>
@@ -7061,13 +6834,6 @@
     </message>
 </context>
 <context>
-    <name>GroupEditor</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">説明</translation>
-    </message>
-</context>
-<context>
     <name>InputActions</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/InputActions.qml" line="+37"/>
@@ -7108,25 +6874,6 @@
         <location line="+17"/>
         <source>Cancel</source>
         <translation>キャンセル</translation>
-    </message>
-</context>
-<context>
-    <name>InstallationInfoEditor</name>
-    <message>
-        <source>Instance-ID</source>
-        <translation type="obsolete">MACアドレス</translation>
-    </message>
-    <message>
-        <source>Customer</source>
-        <translation type="obsolete">顧客</translation>
-    </message>
-    <message>
-        <source>Product</source>
-        <translation type="obsolete">製品</translation>
-    </message>
-    <message>
-        <source>Licenses</source>
-        <translation type="obsolete">ライセンス</translation>
     </message>
 </context>
 <context>
@@ -7185,29 +6932,11 @@
     </message>
 </context>
 <context>
-    <name>LicenseInstanceItemDelegate</name>
-    <message>
-        <source>Unlimited</source>
-        <translation type="obsolete">無制限</translation>
-    </message>
-</context>
-<context>
     <name>LogView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/LogView.qml" line="+31"/>
         <source>Log</source>
         <translation>ログ</translation>
-    </message>
-</context>
-<context>
-    <name>LoginDialog</name>
-    <message>
-        <source>Remember me</source>
-        <translation type="obsolete">ログイン状態を保存する</translation>
-    </message>
-    <message>
-        <source>Login</source>
-        <translation type="obsolete">ログイン</translation>
     </message>
 </context>
 <context>
@@ -7323,10 +7052,6 @@
 <context>
     <name>MultiDocWorkspaceView</name>
     <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="obsolete">ドキュメント名を入力してください:</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+172"/>
         <source>Save document</source>
         <translation>ドキュメントを保存</translation>
@@ -7409,21 +7134,6 @@
     </message>
 </context>
 <context>
-    <name>PackageView</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="obsolete">フィーチャー名</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="obsolete">フィーチャーID</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">説明</translation>
-    </message>
-</context>
-<context>
     <name>PackageViewItemDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageViewItemDelegate.qml" line="+152"/>
@@ -7483,10 +7193,6 @@
         <location line="+2"/>
         <source>Enter the new password</source>
         <translation>新しいパスワードを入力してください</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">パスワード</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -7837,13 +7543,6 @@
     </message>
 </context>
 <context>
-    <name>PreferencePage</name>
-    <message>
-        <source>Close</source>
-        <translation type="obsolete">閉じる</translation>
-    </message>
-</context>
-<context>
     <name>ProductCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/ProductCollectionViewCommandsDelegate.qml" line="+15"/>
@@ -7878,14 +7577,6 @@
 </context>
 <context>
     <name>ProductView</name>
-    <message>
-        <source>License Name</source>
-        <translation type="obsolete">ライセンス名</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="obsolete">ライセンスID</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+50"/>
         <source>Feature Name</source>
@@ -8274,54 +7965,6 @@
         <translation>ログアウト</translation>
     </message>
     <message>
-        <source>Target file &apos;%1&apos; could not be created</source>
-        <translation type="vanished">ターゲットファイル&apos;%1&apos;を作成できませんでした</translation>
-    </message>
-    <message>
-        <source>Target folder &apos;%1&apos; could not be created</source>
-        <translation type="vanished">ターゲットフォルダ &apos;%1&apos; を作成できませんでした</translation>
-    </message>
-    <message>
-        <source>File &apos;%1&apos; could not be removed. Error status: %2</source>
-        <translation type="vanished">ファイル &apos;%1&apos; を削除できませんでした。エラーステータス: %2</translation>
-    </message>
-    <message>
-        <source>Revision &apos;%1&apos; does not contain object data file</source>
-        <translation type="vanished">改訂 &apos;%1&apos; にはオブジェクトデータファイルが含まれていません</translation>
-    </message>
-    <message>
-        <source>File doesn&apos;t exist &apos;%1&apos;</source>
-        <translation type="vanished">ファイルが存在しません &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>File &apos;%1&apos; could not be copied to %2</source>
-        <translation type="vanished">ファイルを &apos;%1&apos; から &apos;%2&apos; へコピーできませんでした</translation>
-    </message>
-    <message>
-        <source>File could not be saved into &apos;%1&apos;</source>
-        <translation type="vanished">ファイルを &apos;%1&apos; に保存できませんでした</translation>
-    </message>
-    <message>
-        <source>Revision contents file &apos;%1&apos; not exists</source>
-        <translation type="vanished">改訂コンテンツファイル &apos;%1&apos; がありません</translation>
-    </message>
-    <message>
-        <source>Revision &apos;%1&apos; could not be decompressed</source>
-        <translation type="vanished">改訂 &apos;%1&apos; を解凍できませんでした</translation>
-    </message>
-    <message>
-        <source>No compressor component. Load history container failed</source>
-        <translation type="vanished">圧縮コンポーネントがありません。履歴コンテナの読み込みに失敗しました</translation>
-    </message>
-    <message>
-        <source>Cannot create temporary folder. Load history container failed</source>
-        <translation type="vanished">一時フォルダを作成できません。履歴コンテナの読み込みに失敗しました</translation>
-    </message>
-    <message>
-        <source>Unable to deserialize history container &quot;%1&quot;. History container skipped</source>
-        <translation type="vanished">履歴コンテナ &quot;%1&quot; を直列化できません。履歴コンテナがスキップされました</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtloggui/CProductionQualityItem.cpp" line="+106"/>
         <source>Oks: %1
 Warnings: %2
@@ -8407,10 +8050,6 @@ NOK: 0
         <location line="+2"/>
         <source>Gender</source>
         <translation>性別</translation>
-    </message>
-    <message>
-        <source>Person</source>
-        <translation type="vanished">人物</translation>
     </message>
     <message>
         <location filename="../../../Include/imtauth/CAccountInfoMetaInfoCreatorComp.cpp" line="+43"/>
@@ -8596,10 +8235,6 @@ NOK: 0
         <translation>ドキュメントを別名で保存します...</translation>
     </message>
     <message>
-        <source>Features</source>
-        <translation type="vanished">フィーチャー</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtlic/CProductInstanceMetaInfo.cpp" line="+18"/>
         <location filename="../../../Include/imtlic/CProductLicensingInfoMetaInfoCreatorComp.cpp" line="+67"/>
         <source>Licenses</source>
@@ -8695,30 +8330,6 @@ NOK: 0
         <translation>IDが&apos;%1&apos;のフィーチャーはIDが&apos;%2&apos;のフィーチャーに依存しています</translation>
     </message>
     <message>
-        <source>Feature</source>
-        <translation type="vanished">フィーチャー</translation>
-    </message>
-    <message>
-        <source>License file &apos;%1&apos; doesn&apos;t exist</source>
-        <translation type="vanished">ライセンスファイル &apos;%1&apos; が存在しません</translation>
-    </message>
-    <message>
-        <source>You have no valid license to run this software anymore. You have %1 day(s) to update your system with a valid license</source>
-        <translation type="vanished">このソフトウェアを実行するための有効なライセンスが切れています。有効なライセンスでシステムを更新できる日数は&apos;%1&apos;日間です</translation>
-    </message>
-    <message>
-        <source>You have no license to run this software. License file: &apos;%1&apos;</source>
-        <translation type="vanished">このソフトウェアを実行できるライセンスがありません。ライセンスファイル: &apos;%1&apos;</translation>
-    </message>
-    <message>
-        <source>License fingerprint could not be updated</source>
-        <translation type="vanished">ライセンスフィンガープリントを更新できませんでした</translation>
-    </message>
-    <message>
-        <source>License was successfully loaded</source>
-        <translation type="vanished">ライセンスが正常に読み込まれました</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtrest/CHttpHtmlFolderBasedServletComp.cpp" line="+92"/>
         <source>Directory</source>
         <translation>ディレクトリ</translation>
@@ -8752,18 +8363,6 @@ NOK: 0
         <location line="+13"/>
         <source>Parent direcotry</source>
         <translation>親ディレクトリ</translation>
-    </message>
-    <message>
-        <source>Palette file parsing error</source>
-        <translation type="vanished">パレットファイル構文解析エラー</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation type="vanished">明るい</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="vanished">暗い</translation>
     </message>
     <message>
         <location filename="../../../Include/imtgeo/CAddressCollectionControllerComp.cpp" line="+58"/>
@@ -8996,43 +8595,6 @@ NOK: 0
     </message>
 </context>
 <context>
-    <name>QuaGzipFile</name>
-    <message>
-        <source>QIODevice::Append is not supported for GZIP</source>
-        <translation type="vanished">GZIPではQIODevice::Appendがサポートされていません</translation>
-    </message>
-    <message>
-        <source>Opening gzip for both reading and writing is not supported</source>
-        <translation type="vanished">書き込みおよび読み取り用としてGZIPを開くことはできません</translation>
-    </message>
-    <message>
-        <source>You can open a gzip either for reading or for writing. Which is it?</source>
-        <translation type="vanished">GZIPは読み取り用または書き込み用として開くことができます。どちらで開きますか?</translation>
-    </message>
-    <message>
-        <source>Could not gzopen() file</source>
-        <translation type="vanished">ファイルをgzopen()することができませんでした</translation>
-    </message>
-</context>
-<context>
-    <name>QuaZIODevice</name>
-    <message>
-        <source>QIODevice::Append is not supported for QuaZIODevice</source>
-        <translation type="vanished">QuaZIODeviceではQIODevice::Appendがサポートされていません</translation>
-    </message>
-    <message>
-        <source>QIODevice::ReadWrite is not supported for QuaZIODevice</source>
-        <translation type="vanished">QuaZIODeviceではQIODevice::ReadWriteがサポートされていません</translation>
-    </message>
-</context>
-<context>
-    <name>QuaZipFile</name>
-    <message>
-        <source>ZIP/UNZIP API error %1</source>
-        <translation type="vanished">ZIP/UNZIP APIエラー %1</translation>
-    </message>
-</context>
-<context>
     <name>RemoteCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+157"/>
@@ -9056,13 +8618,6 @@ NOK: 0
         <location line="+1"/>
         <source>Delete the selected role ?</source>
         <translation>選択したロールを削除しますか？</translation>
-    </message>
-</context>
-<context>
-    <name>RoleEditor</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">説明</translation>
     </message>
 </context>
 <context>
@@ -9283,10 +8838,6 @@ NOK: 0
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Password</source>
-        <translation type="obsolete">パスワード</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Please fill in the information for the system administrator</source>
         <translation>システム管理者の情報を入力してください</translation>
@@ -9319,16 +8870,6 @@ NOK: 0
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>Close document</source>
-        <translation type="vanished">ドキュメントを閉じる</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">ドキュメントの変更を保存しますか
-%1</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
@@ -9408,13 +8949,6 @@ Input-ID: </source>
         <location line="+1"/>
         <source>Reset header settings to default ?</source>
         <translation>ヘッダー設定を既定値にリセットしますか？</translation>
-    </message>
-</context>
-<context>
-    <name>TableInstanceLicensesDelegate</name>
-    <message>
-        <source>Unlimited</source>
-        <translation type="obsolete">無制限</translation>
     </message>
 </context>
 <context>
@@ -9591,14 +9125,6 @@ Input-ID: </source>
 <context>
     <name>UserCollectionView</name>
     <message>
-        <source>Edit</source>
-        <translation type="obsolete">編集</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">削除</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+60"/>
         <source>System Info</source>
         <translation>システム情報</translation>
@@ -9652,17 +9178,6 @@ Input-ID: </source>
         <location line="+7"/>
         <source>No groups</source>
         <translation>グループがありません</translation>
-    </message>
-</context>
-<context>
-    <name>UserEditor</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">パスワード</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="obsolete">名前</translation>
     </message>
 </context>
 <context>
@@ -9757,17 +9272,6 @@ Input-ID: </source>
     <message>
         <source>Unable to change the password.</source>
         <translation>パスワードを変更できませんでした。</translation>
-    </message>
-</context>
-<context>
-    <name>UserGroupCollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">編集</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">削除</translation>
     </message>
 </context>
 <context>
@@ -10401,10 +9905,6 @@ Input-ID: </source>
         <source>Account Description</source>
         <translation>アカウントの説明</translation>
     </message>
-    <message>
-        <source>Account Desciption</source>
-        <translation type="vanished">アカウントの説明</translation>
-    </message>
 </context>
 <context>
     <name>imtauthgui::CContactInfoEditorComp</name>
@@ -10519,13 +10019,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtbase::CDatabaseAccessSettingsRepresentationControllerComp</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">パスワード</translation>
-    </message>
-</context>
-<context>
     <name>imtbase::CDocumentChangeGeneratorCompBase</name>
     <message>
         <location filename="../../../Include/imtbase/CDocumentChangeGeneratorCompBase.cpp" line="+121"/>
@@ -10631,10 +10124,6 @@ Input-ID: </source>
 <context>
     <name>imtgui::CDocumentCollectionViewDelegateComp</name>
     <message>
-        <source>Edit</source>
-        <translation type="vanished">編集</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/CDocumentCollectionViewDelegateComp.cpp" line="+80"/>
         <source>Collection Manager</source>
         <translation>コレクションマネージャー</translation>
@@ -10660,29 +10149,9 @@ Input-ID: </source>
         <translation>ファイル &apos;%1&apos; をインポートできませんでした。ファイルコンテンツの読み込みが失敗しました</translation>
     </message>
     <message>
-        <source>File &quot;%1&quot;could not be exported</source>
-        <translation type="vanished">ファイル&quot;%1&quot;をエクスポートできませんでした</translation>
-    </message>
-    <message>
         <location line="+44"/>
         <source>Remove</source>
         <translation>削除</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">選択したドキュメントをコレクションから削除</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; is currently being edited and cannot be deleted</source>
-        <translation type="vanished">ドキュメント &apos;%1&apos; は現在編集中のため削除できません</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; could not be opened</source>
-        <translation type="vanished">ドキュメント&apos;%1&apos;をインポートできませんでした</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">既存のオブジェクトを編集</translation>
     </message>
     <message>
         <location line="+538"/>
@@ -10724,110 +10193,6 @@ Input-ID: </source>
         <location line="+17"/>
         <source>Item &quot;%1&quot; could not be opened</source>
         <translation>項目 "%1" を開けませんでした</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiComp</name>
-    <message>
-        <source>Document Name</source>
-        <translation type="vanished">ドキュメント名</translation>
-    </message>
-    <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="vanished">ドキュメント名を入力してください:</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">エラー</translation>
-    </message>
-    <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">ドキュメント名に許可されていない文字が含まれています</translation>
-    </message>
-    <message>
-        <source>The document name cannot be empty!</source>
-        <translation type="vanished">ドキュメント名は空白にできません!</translation>
-    </message>
-    <message>
-        <source>File could not be saved!</source>
-        <translation type="vanished">ファイルを保存できませんでした!</translation>
-    </message>
-    <message>
-        <source>&amp;Undo</source>
-        <translation type="vanished">取り消し (U)</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation type="vanished">取り消し</translation>
-    </message>
-    <message>
-        <source>Undo last document changes</source>
-        <translation type="vanished">直前のドキュメントの変更を取り消します</translation>
-    </message>
-    <message>
-        <source>&amp;Redo</source>
-        <translation type="vanished">やり直し (R)</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation type="vanished">やり直し</translation>
-    </message>
-    <message>
-        <source>Redo last document changes</source>
-        <translation type="vanished">直前のドキュメントの変更をやり直します</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">閉じる (C)</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">閉じる</translation>
-    </message>
-    <message>
-        <source>Close the document</source>
-        <translation type="vanished">ドキュメントを閉じます</translation>
-    </message>
-    <message>
-        <source>&amp;Save</source>
-        <translation type="vanished">保存 (S)</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">保存</translation>
-    </message>
-    <message>
-        <source>Save the document changes</source>
-        <translation type="vanished">ドキュメントの変更を保存します</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>&lt;no name&gt;</source>
-        <translation type="vanished">&lt;名前なし&gt;</translation>
-    </message>
-    <message>
-        <source>%1 &lt;%2&gt;</source>
-        <translation type="vanished">%1 &lt;%2&gt;</translation>
-    </message>
-    <message>
-        <source>Close document</source>
-        <translation type="vanished">ドキュメントを閉じる</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">ドキュメントの変更を保存しますか
-%1</translation>
-    </message>
-    <message>
-        <source>Tab %1</source>
-        <translation type="vanished">タブ%1</translation>
-    </message>
-    <message>
-        <source>Document could not be opened</source>
-        <translation type="vanished">ドキュメントを開けませんでした</translation>
     </message>
 </context>
 <context>
@@ -10956,16 +10321,6 @@ Input-ID: </source>
         <translation>%1 &lt;%2&gt;</translation>
     </message>
     <message>
-        <source>Close document</source>
-        <translation type="vanished">ドキュメントを閉じる</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">ドキュメントの変更を保存しますか
-%1</translation>
-    </message>
-    <message>
         <location line="+230"/>
         <source>Tab %1</source>
         <translation>タブ%1</translation>
@@ -11011,49 +10366,6 @@ Input-ID: </source>
         <location line="+0"/>
         <source>Document could not be exported</source>
         <translation>ドキュメントをエクスポートできませんでした</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CObjectCollectionViewComp</name>
-    <message>
-        <source>Reading collection...</source>
-        <translation type="vanished">コレクションを読み取っています...</translation>
-    </message>
-    <message>
-        <source>Update...</source>
-        <translation type="vanished">更新...</translation>
-    </message>
-    <message>
-        <source>Edit...</source>
-        <translation type="vanished">編集...</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">削除</translation>
-    </message>
-    <message>
-        <source>Set Description...</source>
-        <translation type="vanished">説明を設定...</translation>
-    </message>
-    <message>
-        <source>Rename...</source>
-        <translation type="vanished">名前変更...</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">名前</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="vanished">新規オブジェクト名を入力</translation>
-    </message>
-    <message>
-        <source>Enter object description</source>
-        <translation type="vanished">オブジェクトの説明を入力</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">説明</translation>
     </message>
 </context>
 <context>
@@ -11106,10 +10418,6 @@ Input-ID: </source>
         <translation>エラー</translation>
     </message>
     <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">ドキュメント名に許可されていない文字が含まれています</translation>
-    </message>
-    <message>
         <location line="+192"/>
         <source>Name</source>
         <translation>名前</translation>
@@ -11118,14 +10426,6 @@ Input-ID: </source>
         <location line="-450"/>
         <source>Edit</source>
         <translation>編集</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="obsolete">新規オブジェクト名を入力</translation>
-    </message>
-    <message>
-        <source>Set Description...</source>
-        <translation type="obsolete">説明を設定...</translation>
     </message>
     <message>
         <location line="+383"/>
@@ -11200,10 +10500,6 @@ Input-ID: </source>
         <translation>ファイルへエクスポート...</translation>
     </message>
     <message>
-        <source>Export data from the collection to a file</source>
-        <translation type="vanished">コレクションからファイルへデータをエクスポートします</translation>
-    </message>
-    <message>
         <location line="+1"/>
         <source>Restore revision...</source>
         <translation>改訂を復元...</translation>
@@ -11252,10 +10548,6 @@ Input-ID: </source>
         <location line="+128"/>
         <source>Enter object description</source>
         <translation>オブジェクトの説明を入力してください</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">選択したドキュメントをコレクションから削除</translation>
     </message>
     <message>
         <location line="-976"/>
@@ -11313,10 +10605,6 @@ Input-ID: </source>
 <context>
     <name>imtgui::CPluginStatusMonitorViewDelegateComp</name>
     <message>
-        <source>Status</source>
-        <translation type="vanished">ステータス</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/CPluginStatusMonitorViewDelegateComp.cpp" line="+253"/>
         <source>Name</source>
         <translation>名前</translation>
@@ -11362,17 +10650,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtgui::CStandardCollectionDelegateComp</name>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">編集</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">既存のオブジェクトを編集</translation>
-    </message>
-</context>
-<context>
     <name>imtgui::CStandardCollectionViewDelegateComp</name>
     <message>
         <location filename="../../../Include/imtgui/CStandardCollectionViewDelegateComp.cpp" line="+26"/>
@@ -11405,18 +10682,6 @@ Input-ID: </source>
         <location line="+0"/>
         <source>Do you really want to quit?</source>
         <translation>終了してもよろしいですか?</translation>
-    </message>
-    <message>
-        <source>Login failed</source>
-        <translation type="vanished">ログイン失敗</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">エラー</translation>
-    </message>
-    <message>
-        <source>Wrong password</source>
-        <translation type="vanished">パスワードが正しくありません</translation>
     </message>
     <message>
         <location line="+416"/>
@@ -11677,17 +10942,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtlicgql::CAccountCollectionControllerComp</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">説明</translation>
-    </message>
-    <message>
-        <source>Account Name</source>
-        <translation type="obsolete">アカウント名</translation>
-    </message>
-</context>
-<context>
     <name>imtlicgql::CAccountControllerComp</name>
     <message>
         <location filename="../../../Include/imtlicgql/CAccountControllerComp.cpp" line="+114"/>
@@ -11726,24 +10980,6 @@ Input-ID: </source>
         <location line="+52"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>オブジェクトを取得できません。GQL入力パラメーターが無効です。</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CFeaturePackageCollectionControllerComp</name>
-    <message>
-        <source>Features</source>
-        <translation type="obsolete">フィーチャー</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CInstallationCollectionControllerComp</name>
-    <message>
-        <source>Instance-ID</source>
-        <translation type="obsolete">MACアドレス</translation>
-    </message>
-    <message>
-        <source>Licenses</source>
-        <translation type="obsolete">ライセンス</translation>
     </message>
 </context>
 <context>
@@ -11808,21 +11044,6 @@ Input-ID: </source>
         <location line="+3"/>
         <source>Description</source>
         <translation>説明</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgui::CFeaturePackageGuiComp</name>
-    <message>
-        <source>Unsaved Features</source>
-        <translation type="vanished">保存されていないフィーチャー</translation>
-    </message>
-    <message>
-        <source>Missing Features</source>
-        <translation type="vanished">欠落フィーチャー</translation>
-    </message>
-    <message>
-        <source>ID: %1</source>
-        <translation type="vanished">ID: %1</translation>
     </message>
 </context>
 <context>
@@ -11943,17 +11164,6 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtlicgui::CProductLicensingInfoGuiComp</name>
-    <message>
-        <source>Missing Features</source>
-        <translation type="vanished">欠落フィーチャー</translation>
-    </message>
-    <message>
-        <source>ID: %1</source>
-        <translation type="vanished">ID: %1</translation>
-    </message>
-</context>
-<context>
     <name>imtlog::CEventHistoryControllerComp</name>
     <message>
         <location filename="../../../Include/imtlog/CEventHistoryControllerComp.cpp" line="+169"/>
@@ -11972,38 +11182,7 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtlog::CEventHistoryGroupController</name>
-    <message>
-        <source>Unable to serialize message history container &quot;%1&quot;. Event container skipped</source>
-        <translation type="vanished">メッセージ履歴コンテナ &quot;%1&quot; を直列化できません。イベントコンテナがスキップされました</translation>
-    </message>
-    <message>
-        <source>Unable to compress message history container &quot;%1&quot;. Event container skipped</source>
-        <translation type="vanished">圧縮メッセージ履歴コンテナ &quot;%1&quot; を直列化できません。イベントコンテナがスキップされました</translation>
-    </message>
-    <message>
-        <source>Unable to copy history archive to repository. Event container skipped</source>
-        <translation type="vanished">履歴アーカイブをリポジトリにコピーできません。イベントコンテナがスキップされました</translation>
-    </message>
-    <message>
-        <source>Cannot create temporary folder. Event container skipped</source>
-        <translation type="vanished">一時フォルダを作成できません。イベントコンテナがスキップされました</translation>
-    </message>
-</context>
-<context>
     <name>imtlog::CMessagesController</name>
-    <message>
-        <source>Unable to serialize message history container &quot;%1&quot;. Event container skipped</source>
-        <translation type="vanished">メッセージ履歴コンテナ &quot;%1&quot; を直列化できません。イベントコンテナがスキップされました</translation>
-    </message>
-    <message>
-        <source>Unable to compress message history container &quot;%1&quot;. Event container skipped</source>
-        <translation type="vanished">圧縮メッセージ履歴コンテナ &quot;%1&quot; を直列化できません。イベントコンテナがスキップされました</translation>
-    </message>
-    <message>
-        <source>Unable to copy history archive to repository. Event container skipped</source>
-        <translation type="vanished">履歴アーカイブをリポジトリにコピーできません。イベントコンテナがスキップされました</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtlog/CMessagesController.cpp" line="+341"/>
         <source>Cannot create temporary folder. Event container skipped</source>
@@ -12130,34 +11309,11 @@ Input-ID: </source>
     </message>
 </context>
 <context>
-    <name>imtqml::CQuickApplicationComp</name>
-    <message>
-        <source>Quit</source>
-        <translation type="vanished">終了</translation>
-    </message>
-</context>
-<context>
     <name>imtrepo::CFileCollectionComp</name>
     <message>
         <location filename="../../../Include/imtrepo/CFileCollectionComp.cpp" line="+704"/>
         <source>File could not be inserted into the repository</source>
         <translation>ファイルをリポジトリに挿入できませんでした</translation>
-    </message>
-    <message>
-        <source>Unable read item file &apos;%1&apos;</source>
-        <translation type="vanished">項目ファイル &apos;%1&apos; を読み取れません</translation>
-    </message>
-    <message>
-        <source>Item file not found in &apos;%1&apos;</source>
-        <translation type="vanished">&apos;%1&apos; の中に項目ファイルが見つかりません</translation>
-    </message>
-    <message>
-        <source>Target folder &apos;%1&apos; could not be created</source>
-        <translation type="vanished">ターゲットフォルダ &apos;%1&apos; を作成できませんでした</translation>
-    </message>
-    <message>
-        <source>Input file name %1 renamed to %2</source>
-        <translation type="vanished">入力ファイル名%1の名前が%2に変更されました</translation>
     </message>
     <message>
         <location line="+326"/>
@@ -12177,214 +11333,6 @@ Input-ID: </source>
         <location line="+145"/>
         <source>Temp folder could not be created</source>
         <translation>一時フォルダを作成できませんでした</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionDelegateComp</name>
-    <message>
-        <source>Collection Manager</source>
-        <translation type="vanished">コレクションマネージャー</translation>
-    </message>
-    <message>
-        <source>The file could not be created</source>
-        <translation type="vanished">ファイルを作成できませんでした</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">削除</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">選択したドキュメントをコレクションから削除</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; is currently being edited and cannot be deleted</source>
-        <translation type="vanished">ドキュメント &apos;%1&apos; は現在編集中のため削除できません</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot;could not be opened</source>
-        <translation type="vanished">ドキュメント &quot;%1&quot; を開けませんでした</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">編集</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">既存のオブジェクトを編集</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">最初の改訂</translation>
-    </message>
-    <message>
-        <source>Comment your changes</source>
-        <translation type="vanished">変更のコメント</translation>
-    </message>
-    <message>
-        <source>Please enter comment for your changes</source>
-        <translation type="vanished">変更に関するコメントを入力してください</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionViewDelegateComp</name>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">編集</translation>
-    </message>
-    <message>
-        <source>Collection Manager</source>
-        <translation type="vanished">コレクションマネージャー</translation>
-    </message>
-    <message>
-        <source>The file could not be created</source>
-        <translation type="vanished">ファイルを作成できませんでした</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">削除</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">選択したドキュメントをコレクションから削除</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot; is currently being edited and cannot be deleted</source>
-        <translation type="vanished">ドキュメント &apos;%1&apos; は現在編集中のため削除できません</translation>
-    </message>
-    <message>
-        <source>Document &quot;%1&quot;could not be opened</source>
-        <translation type="vanished">ドキュメント &quot;%1&quot; を開けませんでした</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">既存のオブジェクトを編集</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">最初の改訂</translation>
-    </message>
-    <message>
-        <source>Comment your changes</source>
-        <translation type="vanished">変更のコメント</translation>
-    </message>
-    <message>
-        <source>Please enter comment for your changes</source>
-        <translation type="vanished">変更に関するコメントを入力してください</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">復元</translation>
-    </message>
-    <message>
-        <source>Revision package not found</source>
-        <translation type="vanished">改訂パッケージが見つかりません</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation type="vanished">エクスポート</translation>
-    </message>
-    <message>
-        <source>Export File</source>
-        <translation type="vanished">ファイルをエクスポート</translation>
-    </message>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">コレクション</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">ドキュメントをエクスポートできませんでした</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionViewDelegate</name>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">タイプ</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">説明</translation>
-    </message>
-    <message>
-        <source>Added</source>
-        <translation type="vanished">追加</translation>
-    </message>
-    <message>
-        <source>Last Modified</source>
-        <translation type="vanished">最終修正</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">最初の改訂</translation>
-    </message>
-    <message>
-        <source>Import from File...</source>
-        <translation type="vanished">ファイルからインポート...</translation>
-    </message>
-    <message>
-        <source>Import</source>
-        <translation type="vanished">インポート</translation>
-    </message>
-    <message>
-        <source>Import existing file into the collection</source>
-        <translation type="vanished">既存のファイルをコレクションへインポートします</translation>
-    </message>
-    <message>
-        <source>Export to File...</source>
-        <translation type="vanished">ファイルへエクスポート...</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation type="vanished">エクスポート</translation>
-    </message>
-    <message>
-        <source>Export data from the collection to a file</source>
-        <translation type="vanished">コレクションからファイルへデータをエクスポートします</translation>
-    </message>
-    <message>
-        <source>Restore revision...</source>
-        <translation type="vanished">改訂を復元...</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">復元</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">名前</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">バックアップからデータを復元します</translation>
-    </message>
-    <message>
-        <source>Import File</source>
-        <translation type="vanished">ファイルをインポート</translation>
-    </message>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">コレクション</translation>
-    </message>
-    <message>
-        <source>Document could not be imported</source>
-        <translation type="vanished">ドキュメントをインポートできませんでした</translation>
-    </message>
-    <message>
-        <source>All known documents (%1)</source>
-        <translation type="vanished">すべての既知のドキュメント (%1)</translation>
-    </message>
-    <message>
-        <source>Export File</source>
-        <translation type="vanished">ファイルをエクスポート</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">ドキュメントをエクスポートできませんでした</translation>
     </message>
 </context>
 <context>
@@ -12509,17 +11457,6 @@ Input-ID: </source>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+294"/>
         <source>Internal error</source>
         <translation>内部エラー</translation>
-    </message>
-</context>
-<context>
-    <name>imtstyle::CImtStyle</name>
-    <message>
-        <source>Light</source>
-        <translation type="vanished">明るい</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="vanished">暗い</translation>
     </message>
 </context>
 </TS>

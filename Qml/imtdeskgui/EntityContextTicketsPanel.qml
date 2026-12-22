@@ -44,6 +44,8 @@ Item {
 		ticketsProvider.refresh()
 	}
 
+	readonly property TicketEnumNames enumNames: TicketEnumNames {}
+
 	function openTicket(ticketId) {
 		if (!ticketId) {
 			return
@@ -315,7 +317,7 @@ Item {
 						Text {
 							id: statusLabel
 							anchors.centerIn: parent
-							text: ticketDelegate.statusText ? qsTr(ticketDelegate.statusText) : ""
+							text: enumNames.statusName(ticketDelegate.statusText)
 							font.pixelSize: Style.fontSizeM
 							font.bold: true
 							color: Style.highlightedTextColor
@@ -342,7 +344,7 @@ Item {
 						Text {
 							id: priorityLabel
 							anchors.centerIn: parent
-							text: ticketDelegate.priorityText ? qsTr(ticketDelegate.priorityText) : ""
+							text: enumNames.priorityName(ticketDelegate.priorityText)
 							font.pixelSize: Style.fontSizeM
 							font.bold: true
 							color: Style.highlightedTextColor

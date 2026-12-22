@@ -44,13 +44,21 @@ iauth::CUser* CSimpleLoginWrapComp::GetLoggedUser() const
 
 bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& password)
 {
+	return LoginWithSecondFactor(userName, password, QString()) == LR_OK;
+}
+
+
+// reimplemented (imtauth::ISecondFactorLogin)
+
+imtauth::ISecondFactorLogin::LoginResult CSimpleLoginWrapComp::LoginWithSecondFactor(const QString& userName, const QString& password, const QString& secondFactorCode)
+{
 	if (!m_applicationInfoCompPtr.IsValid()){
 		Q_ASSERT_X(false, "Attribute 'ApplicationInfo' was not set", "CSimpleLoginWrapComp");
-		return false;
+		return LR_FAILED;
 	}
 
 	if (!m_loggedUserToken.isEmpty()){
-		return false;
+		return LR_FAILED;
 	}
 
 	namespace authsdl = sdl::V1_0::imtauth;
@@ -61,6 +69,9 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 	arguments.input->login = QString(userName);
 	arguments.input->password = QString(password);
 	arguments.input->productId = QByteArray(productId);
+	if (!secondFactorCode.isEmpty()){
+		arguments.input->mfaCode = QString(secondFactorCode);
+	}
 
 	imtgql::CGqlRequest gqlRequest;
 	if (authsdl::CAuthorizationGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
@@ -69,12 +80,21 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 		QString errorMessage;
 		Response response = SendModelRequest<Response>(gqlRequest, errorMessage);
 		if (!errorMessage.isEmpty()){
-			return false;
+			return LR_FAILED;
+		}
+
+		// The password was right, but the server waits for the second factor
+		if (response.mfaSetupRequired && *response.mfaSetupRequired){
+			return LR_SECOND_FACTOR_SETUP_REQUIRED;
+		}
+
+		if (response.mfaRequired && *response.mfaRequired){
+			return LR_SECOND_FACTOR_REQUIRED;
 		}
 
 		// An expired password or a deactivated account is answered without a token
 		if (!response.token || response.token->isEmpty()){
-			return false;
+			return LR_FAILED;
 		}
 
 		m_loggedUserPassword = password.toUtf8();
@@ -85,7 +105,7 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 
 		m_userInfoPtr.FromUnique(m_userInfoFactCompPtr.CreateInstance());
 		if (!m_userInfoPtr.IsValid()){
-			return false;
+			return LR_FAILED;
 		}
 
 		if (response.username){
@@ -118,10 +138,10 @@ bool CSimpleLoginWrapComp::Login(const QString& userName, const QString& passwor
 			m_loggedUserName = *response.username;
 		}
 
-		return true;
+		return LR_OK;
 	}
 
-	return false;
+	return LR_FAILED;
 }
 
 
@@ -139,92 +159,6 @@ bool CSimpleLoginWrapComp::Logout()
 		m_userInfoPtr.Reset();
 		m_gqlContextSharedPtr.Reset();
 		imtgql::CGqlRequestContextManager::SetContext(nullptr);
-
-		return true;
-	}
-
-	return false;
-}
-
-
-bool CSimpleLoginWrapComp::LoginWithRefreshToken(const QString& userName, const QByteArray& refreshToken)
-{
-	if (!m_applicationInfoCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'ApplicationInfo' was not set", "CSimpleLoginWrapComp");
-		return false;
-	}
-
-	if (!m_loggedUserToken.isEmpty()){
-		return false;
-	}
-
-	// Use Sessions SDL schema to refresh token
-	namespace sessionsdl = sdl::V1_0::imtauth;
-
-	sessionsdl::RefreshTokenRequestArguments arguments;
-	arguments.input.emplace();
-	arguments.input->refreshToken = refreshToken;
-
-	imtgql::CGqlRequest gqlRequest;
-	if (sessionsdl::CRefreshTokenGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
-		typedef sessionsdl::CRefreshTokenPayload Response;
-
-		QString errorMessage;
-		Response response = SendModelRequest<Response>(gqlRequest, errorMessage);
-		if (!errorMessage.isEmpty()){
-			return false;
-		}
-
-		if (!response.ok.has_value() || !*response.ok){
-			return false;
-		}
-
-		if (!response.userSession.has_value()){
-			return false;
-		}
-
-		QByteArray productId = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_APPLICATION_ID).toUtf8();
-
-		// Set up user session with refreshed tokens
-		m_userInfoPtr.FromUnique(m_userInfoFactCompPtr.CreateInstance());
-		if (!m_userInfoPtr.IsValid()){
-			return false;
-		}
-
-		// Extract session data from response
-		QByteArray userId;
-		if (response.userSession->userId.has_value()){
-			userId = *response.userSession->userId;
-			m_loggedUserName = userId;
-		}
-		else{
-			// Fallback to username if userId not in response.
-			// This can occur when refreshing an older session token that
-			// was created before userId was added to the response.
-			// In such cases, the username parameter provides the login identifier.
-			m_loggedUserName = userName.toUtf8();
-		}
-
-		m_userInfoPtr->SetId(m_loggedUserName);
-
-		if (response.userSession->accessToken.has_value()){
-			m_loggedUserToken = *response.userSession->accessToken;
-		}
-		if (response.userSession->refreshToken.has_value()){
-			m_loggedUserRefreshToken = *response.userSession->refreshToken;
-		}
-
-		imtqml::CGqlModel::SetGlobalAccessToken(m_loggedUserToken);
-
-		m_gqlContextSharedPtr.Reset();
-		m_gqlContextSharedPtr = new imtgql::CGqlContext();
-		m_gqlContextSharedPtr->SetToken(m_loggedUserToken);
-		m_gqlContextSharedPtr->SetProductId(productId);
-
-		imtgql::CGqlRequestContextManager::SetContext(m_gqlContextSharedPtr.GetPtr());
-
-		istd::CChangeNotifier notifier(this);
-		Q_UNUSED(notifier);
 
 		return true;
 	}
@@ -298,20 +232,6 @@ void CSimpleLoginWrapComp::SetPermissions(const QByteArray& /*userId*/, const QB
 QByteArray CSimpleLoginWrapComp::GetLoggedUserId() const
 {
 	return m_loggedUserId;
-}
-
-
-imtauth::IUserInfoUniquePtr CSimpleLoginWrapComp::GetLoggedUserInfo() const
-{
-	if (!m_userInfoPtr.IsValid()){
-		return nullptr;
-	}
-
-	imtauth::IUserInfoUniquePtr retVal;
-
-	retVal.MoveCastedPtr(m_userInfoPtr->CloneMe());
-
-	return retVal;
 }
 
 

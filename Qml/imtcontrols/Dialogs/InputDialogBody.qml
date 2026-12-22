@@ -15,6 +15,13 @@ Item {
 
 	property bool selectTextOnStart: false;
 
+	// Set to the field explicitly: its binding to inputValue can be broken by the field itself (see InputDialog).
+	onInputValueChanged: {
+		if (inputField.text !== inputDialogBodyContainer.inputValue){
+			inputField.text = inputDialogBodyContainer.inputValue;
+		}
+	}
+
     Component.onCompleted: {
         inputField.forceActiveFocus();
     }

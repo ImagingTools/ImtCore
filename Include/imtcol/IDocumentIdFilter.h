@@ -10,7 +10,10 @@ namespace imtcol
 {
 
 
-class IDocumentIdFilter: virtual public iser::ISerializable
+/**
+	The parameter "DocumentIdFilter" of the document tables. It is read for the time of the transition only.
+*/
+class [[deprecated("Use imtcol::IObjectIdFilter, the parameter IObjectIdFilter::PARAM_ID")]] IDocumentIdFilter: virtual public iser::ISerializable
 {
 public:
 	enum ConditionType

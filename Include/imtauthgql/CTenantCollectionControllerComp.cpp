@@ -9,8 +9,10 @@
 #include <iprm/CParamsSet.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CEnableableParam.h>
+#include <iprm/CTextParam.h>
 
 // ImtCore includes
+#include <imtgql/imtgql.h>
 #include <imtauth/ITenantInfo.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
@@ -148,6 +150,16 @@ void CTenantCollectionControllerComp::SetAdditionalFilters(
 	userIdParamPtr->SetId(userId);
 	filterParamsPtr->SetEditableParameter("UserId", userIdParamPtr, true);
 
+	// The organizations giving the user permissions by their contracts are related to it as delegated
+	if (m_delegatedAccessCompPtr.IsValid() && userId != s_noUserId){
+		const QByteArrayList delegatingTenantIds = m_delegatedAccessCompPtr->GetDelegatingTenantIds(userId, imtgql::GetRequestProductId(gqlRequest));
+		if (!delegatingTenantIds.isEmpty()){
+			iprm::CTextParam* tenantIdsParamPtr = new iprm::CTextParam();
+			tenantIdsParamPtr->SetText(QString::fromUtf8(delegatingTenantIds.join(',')));
+			filterParamsPtr->SetEditableParameter("DelegatingTenantIds", tenantIdsParamPtr, true);
+		}
+	}
+
 	// System administrators get a global view, the others see only the tenants they are related to.
 	if (userInfoPtr == nullptr || !userInfoPtr->IsAdmin()){
 		filterParamsPtr->SetEditableParameter("RelatedTenantsOnly", new iprm::CEnableableParam(true), true);
@@ -206,7 +218,41 @@ bool CTenantCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayLis
 		return false;
 	}
 
-	return BaseClass::OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage);
+	if (!BaseClass::OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage)){
+		return false;
+	}
+
+	if (m_membershipManagerCompPtr.IsValid()){
+		QHash<QByteArray, QList<QVariantMap>> removals;
+		for (const QByteArray& tenantId : elementIds){
+			removals.insert(tenantId, CollectMembershipRemovals(*m_membershipManagerCompPtr, tenantId, m_objectCollectionCompPtr->GetElementInfo(tenantId, imtbase::ICollectionInfo::EIT_NAME).toString()));
+		}
+
+		QMutexLocker locker(&m_membershipRemovalsMutex);
+		m_membershipRemovals.insert(removals);
+	}
+
+	return true;
+}
+
+
+void CTenantCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest) const
+{
+	BaseClass::OnAfterRemoveElements(elementIds, gqlRequest);
+
+	if (!m_membershipManagerCompPtr.IsValid()){
+		return;
+	}
+
+	QList<QVariantMap> removals;
+	{
+		QMutexLocker locker(&m_membershipRemovalsMutex);
+		for (const QByteArray& tenantId : elementIds){
+			removals += m_membershipRemovals.take(tenantId);
+		}
+	}
+
+	PublishMembershipRemovals(*m_membershipManagerCompPtr, removals);
 }
 
 

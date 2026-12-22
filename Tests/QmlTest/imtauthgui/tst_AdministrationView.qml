@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
 import imtcontrols 1.0
 import imtauthgui 1.0
 import imtqmltest 1.0
@@ -40,21 +41,25 @@ TestCase {
 
 	property string previousLogin: ""
 	property var previousPermissions: []
+	property bool previousIsSuperuser: false
 
 	function init(){
 		GqlTestTransport.reset()
 		NavigationController.clear()
 		previousLogin = AuthorizationController.userTokenProvider.login
 		previousPermissions = AuthorizationController.userTokenProvider.permissions
+		previousIsSuperuser = AuthorizationController.userTokenProvider.isSuperuser
 
 		AuthorizationController.userTokenProvider.login = "user"
 		AuthorizationController.userTokenProvider.permissions = []
+		AuthorizationController.userTokenProvider.isSuperuser = false
 	}
 
 	function cleanup(){
 		NavigationController.clear()
 		AuthorizationController.userTokenProvider.login = previousLogin
 		AuthorizationController.userTokenProvider.permissions = previousPermissions
+		AuthorizationController.userTokenProvider.isSuperuser = previousIsSuperuser
 	}
 
 	function createView(){
@@ -69,6 +74,21 @@ TestCase {
 		}
 
 		return ids
+	}
+
+	function findItem(item, objectName){
+		if (item.objectName === objectName){
+			return item
+		}
+
+		for (let i = 0; i < item.children.length; ++i){
+			let found = findItem(item.children[i], objectName)
+			if (found){
+				return found
+			}
+		}
+
+		return null
 	}
 
 	function verifyCurrentPage(view, pageId){
@@ -90,14 +110,15 @@ TestCase {
 
 	function test_rolesComeFirstWhenAllPagesAreAllowed_data(){
 		return [
-			{tag: "Superuser", login: "su", permissions: []},
-			{tag: "Permissions", login: "user", permissions: ["/Administration/Roles/ViewPage", "/Administration/Users/ViewPage", "/Administration/Groups/ViewPage"]}
+			{tag: "Superuser", login: "su", isSuperuser: true, permissions: []},
+			{tag: "Permissions", login: "user", isSuperuser: false, permissions: ["/Administration/Roles/ViewPage", "/Administration/Users/ViewPage", "/Administration/Groups/ViewPage"]}
 		]
 	}
 
 	function test_rolesComeFirstWhenAllPagesAreAllowed(data){
 		AuthorizationController.userTokenProvider.login = data.login
 		AuthorizationController.userTokenProvider.permissions = data.permissions
+		AuthorizationController.userTokenProvider.isSuperuser = data.isSuperuser
 
 		let view = createView()
 
@@ -142,5 +163,45 @@ TestCase {
 		NavigationController.navigate("Administration/Tools")
 
 		verifyCurrentPage(view, "Tools")
+	}
+
+	function test_assistantStateAddsPageWithoutRebuildingOthers(){
+		AuthorizationController.userTokenProvider.permissions = ["/Administration/Assistant/ViewPage"]
+		let view = createView()
+		view.multiPageView.removePage("Assistant")
+		view.assistantSupported = false
+		view.multiPageView.activatePage(view.multiPageView.getIndexById("Tools"))
+		let toolsPage = view.multiPageView.getPageById("Tools")
+		let existingIds = pageIds(view)
+
+		view.onAssistantStateChanged({"active": false})
+
+		compare(pageIds(view), existingIds.concat(["Assistant"]))
+		compare(view.multiPageView.getPageById("Tools"), toolsPage)
+		verifyCurrentPage(view, "Tools")
+		let adminNavigation = null
+		for (let i = 0; i < NavigationController.navigableItems.length; ++i){
+			let item = NavigationController.navigableItems[i]
+			if (item.parentSegment === "Administration"){
+				adminNavigation = item
+			}
+		}
+
+		verify(adminNavigation !== null)
+		verify(adminNavigation.paths.indexOf("Assistant") >= 0)
+	}
+
+	function test_assistantButtonFitsCompactSidebar(){
+		AuthorizationController.userTokenProvider.permissions = ["/Administration/Assistant/ViewPage"]
+		let view = createView()
+		view.multiPageView.removePage("Assistant")
+		view.assistantSupported = false
+		view.onAssistantStateChanged({"active": true})
+		view.parent.width = view.multiPageView.panelWidth + 100
+
+		let button = findItem(view, "AdministrationAssistantButton")
+		verify(button)
+		tryVerify(function(){ return view.multiPageView.compact }, 2000)
+		compare(button.width, Style.iconSizeS)
 	}
 }

@@ -1,0 +1,1080 @@
+schema {
+	query: Query
+	mutation: Mutation
+	subscription: Subscription
+	namespace: imtauth
+	version: 1.0
+}
+
+# --- Contracts of organizations ---
+
+enum ContractState {
+	Draft
+	Negotiation
+	Signing
+	Rejected
+	Cancelled
+	Signed
+	Active
+	Expired
+	Terminated
+	Superseded
+}
+
+enum ContractPartyState {
+	Invited
+	Reviewing
+	ChangesRequested
+	Approved
+	Signed
+	Declined
+	NoticeGiven
+	Withdrawn
+}
+
+enum ContractReferenceType {
+	Supersedes
+	Framework
+	Related
+}
+
+enum ContractPartyChannel {
+	Initiator
+	AddressBook
+	ConnectionCode
+	Directory
+	CoParty
+}
+
+# Who a counterparty is; the users and the audience lists come with the contracts with people
+enum CounterpartyKind {
+	Organization
+}
+
+# An organization's own group, a party of an internal contract, or the list of the users a contract with people
+# addresses (at most one per contract; its users are read with GetContractAudience)
+enum ContractPartyKind {
+	Organization
+	Group
+	Audience
+}
+
+# How a user came into the list of a contract
+enum ContractAudienceSource {
+	Manual
+	Import
+	CreatedUsers
+	Filter
+	UserRequest
+}
+
+# A user of a group bound by an internal contract. Transition is kept for compatibility; the server no longer returns it.
+enum ContractMemberState {
+	Pending
+	Accepted
+	Declined
+	Transition
+}
+
+enum ContractEventType {
+	Created
+	Updated
+	PartyAdded
+	Submitted
+	Cancelled
+	ChangesRequested
+	Approved
+	Signed
+	Declined
+	Concluded
+	AttachmentAdded
+	AttachmentReplaced
+	NoticeGiven
+	NoticeRevoked
+	Withdrawn
+	NonRenewalNotice
+	PermissionsGiven
+	PermissionsWithdrawn
+	Superseded
+	PrivateInfoChanged
+	AllocationGroupsChanged
+	ReminderSent
+	DocumentDistributionChanged
+	DocumentsShared
+	DocumentSharesChanged
+	DocumentSharesRevoked
+	DocumentSharesDeclined
+	DocumentSharesAccepted
+	PermissionsChanged
+	TermsAccepted
+	TermsDeclined
+	AudienceAdded
+	AudienceRemoved
+}
+
+type ContractSignature {
+	userId: ID
+	userName: String
+	position: String
+	signedAt: String
+	revision: Int
+	contentHash: String
+}
+
+type ContractParty {
+	# The organization, the group for a group party, the list of the contract for an audience party
+	tenantId: ID!
+	tenantName: String
+	kind: ContractPartyKind
+	roleId: ID
+	roleName: String
+	channel: ContractPartyChannel
+	state: ContractPartyState
+	stateComment: String
+	stateChangedAt: String
+	signatures: [ContractSignature]
+	withdrawAt: String
+	withdrawReason: String
+	nonRenewalNoticeAt: String
+	# Signed and not left now
+	isBound: Boolean
+}
+
+input ContractPartyInput {
+	# Any text for an audience party: the server gives the list the ID of the contract
+	tenantId: ID!
+	roleId: ID
+	kind: ContractPartyKind
+}
+
+type ContractLink {
+	linkId: ID!
+	tenantAId: ID!
+	tenantBId: ID!
+	roleAId: ID
+	roleAName: String
+	roleBId: ID
+	roleBName: String
+	validFrom: String
+	validUntil: String
+	isMessagingAllowed: Boolean
+	isSharingAllowed: Boolean
+	isInForce: Boolean
+}
+
+input ContractLinkInput {
+	# Empty for a new link
+	linkId: ID
+	tenantAId: ID!
+	tenantBId: ID!
+	roleAId: ID
+	roleBId: ID
+	validFrom: String
+	validUntil: String
+	isMessagingAllowed: Boolean
+	isSharingAllowed: Boolean
+}
+
+type ContractAllocation {
+	allocationId: ID!
+	linkId: ID!
+	grantorTenantId: ID!
+	granteeTenantId: ID!
+	# A role of the grantor whose template the permissions follow; empty for permissions chosen one by one
+	templateRoleId: ID
+	templateRoleName: String
+	permissionIds: [ID]
+	validFrom: String
+	validUntil: String
+	comment: String
+	isInForce: Boolean
+}
+
+type ContractReference {
+	contractId: ID!
+	referenceType: ContractReferenceType
+	contractNumber: String
+	contractName: String
+}
+
+input ContractReferenceInput {
+	contractId: ID!
+	referenceType: ContractReferenceType
+}
+
+type ContractAttachment {
+	attachmentId: ID!
+	fileName: String
+	mimeType: String
+	fileSize: Int
+	contentHash: String
+	addedByTenantId: ID
+	addedByUserId: ID
+	addedAt: String
+	replacesAttachmentId: ID
+	isReplaced: Boolean
+	isInternal: Boolean
+}
+
+type ContractRoleSlot {
+	roleId: ID!
+	minCount: Int
+	maxCount: Int
+}
+
+type Contract {
+	isReadOnly: Boolean
+	productId: ID!
+	id: ID!
+	number: String
+	name: String
+	description: String
+	terms: String
+	typeId: ID
+	typeName: String
+	initiatorTenantId: ID
+	createdByUserId: ID
+	effectiveFrom: String
+	termDays: Int
+	validUntil: String
+	autoRenew: Boolean
+	renewalPeriodDays: Int
+	renewalNoticeDays: Int
+	terminationNoticeDays: Int
+	# Internal contracts: every user of a bound group accepts the terms
+	personalAcceptanceRequired: Boolean
+	# Internal contracts: the days a user who did not answer yet keeps the rights both contracts give
+	transitionPeriodDays: Int
+	parties: [ContractParty]
+	links: [ContractLink]
+	allocations: [ContractAllocation]
+	references: [ContractReference]
+	attachments: [ContractAttachment]
+	roleSlots: [ContractRoleSlot]
+	revision: Int
+	contentHash: String
+	submittedAt: String
+	cancelledAt: String
+	signedAt: String
+	terminatedAt: String
+	terminationReason: String
+	supersededBy: ID
+	supersededAt: String
+	createdAt: String
+	updatedAt: String
+	# Computed from the facts at the time of the answer
+	state: ContractState
+	isChangesRequested: Boolean
+	isTerminating: Boolean
+	isExpiring: Boolean
+	effectiveStart: String
+	periodEnd: String
+	endsAt: String
+	endedAt: String
+	# The parties are the organization and its own groups
+	isInternal: Boolean
+	# The answer of the asking user, for an internal contract binding a group of the user
+	memberState: ContractMemberState
+}
+
+type ContractListItem {
+	isReadOnly: Boolean
+	productId: ID!
+	id: ID!
+	number: String
+	name: String
+	typeName: String
+	initiatorTenantId: ID
+	partyNames: [String]
+	state: ContractState
+	# The state of the organization asking
+	partyState: ContractPartyState
+	isMyTurnToSign: Boolean
+	isChangesRequested: Boolean
+	isTerminating: Boolean
+	isExpiring: Boolean
+	effectiveStart: String
+	periodEnd: String
+	endedAt: String
+	updatedAt: String
+	isInternal: Boolean
+	# The answer of the asking user, for an internal contract binding a group of the user
+	memberState: ContractMemberState
+	# The contract binds a group of the asking user now
+	isMember: Boolean
+}
+
+input ContractDraftInput {
+	name: String!
+	description: String
+	terms: String
+	typeId: ID
+	effectiveFrom: String
+	termDays: Int
+	validUntil: String
+	autoRenew: Boolean
+	renewalPeriodDays: Int
+	renewalNoticeDays: Int
+	terminationNoticeDays: Int
+	personalAcceptanceRequired: Boolean
+	transitionPeriodDays: Int
+	parties: [ContractPartyInput]
+	links: [ContractLinkInput]
+	references: [ContractReferenceInput]
+}
+
+type ContractAllocationGroups {
+	allocationId: ID!
+	groupIds: [ID]
+}
+
+type ContractPrivateInfo {
+	internalNumber: String
+	responsibleUserId: ID
+	notes: String
+	attachments: [ContractAttachment]
+	allocationGroups: [ContractAllocationGroups]
+	reminderDays: Int
+	# Who of the organization sees the documents shared with it under the contract: Undistributed, AllMembers or Groups; empty when not decided
+	documentDistributionMode: String
+	documentGroupIds: [ID]
+	# Who of the organization gets what the other parties give it under the contract, unless chosen for an allocation
+	receivedGroupsChosen: Boolean
+	receivedGroupIds: [ID]
+	# The groups the organization chose for all its contracts, followed while the contract chooses none
+	organizationReceivedGroupIds: [ID]
+	updatedAt: String
+}
+
+type ContractEvent {
+	id: ID!
+	eventType: ContractEventType
+	tenantId: ID
+	tenantName: String
+	userId: ID
+	userName: String
+	time: String
+	revision: Int
+	comment: String
+	subjectId: ID
+	isPrivate: Boolean
+	# The other organization of a private event between two, e.g. the one documents are shared with
+	peerTenantId: ID
+	peerTenantName: String
+}
+
+# Who of the asking organization sees the documents shared with it under a contract
+type ContractShareDistribution {
+	contractId: ID!
+	distributionMode: String
+	groupIds: [ID]
+}
+
+# A contract named as its parties see it
+type ContractTitle {
+	contractId: ID!
+	number: String
+	name: String
+}
+
+type RelatedTenant {
+	tenantId: ID!
+	tenantName: String
+	isEffective: Boolean
+	relatedContractIds: [ID]
+	sharingContractIds: [ID]
+	# The contracts documents can be shared under now, without the replaced ones
+	sharingContracts: [ContractTitle]
+	# The decisions of the asking organization for its sharing contracts that have one
+	sharingDistributions: [ContractShareDistribution]
+	relatedSince: String
+}
+
+# A contract with people of the organization in force: the users it binds give the organization their personal documents under it
+type AudienceSharingContract {
+	contractId: ID!
+	number: String
+	name: String
+	isAcceptanceRequired: Boolean
+	# Grows with every change of the list and every answer of its users
+	audienceRevision: Int
+	# The decision of the organization about the documents it gets under the contract, if it has one
+	distribution: ContractShareDistribution
+}
+
+type ContractPartyCandidate {
+	tenantId: ID!
+	tenantName: String
+	channel: ContractPartyChannel
+}
+
+# A party of the contracts of an organization and what binds them; drafts, rejected and cancelled contracts bind nothing
+type Counterparty {
+	id: ID!
+	name: String
+	kind: CounterpartyKind
+	isActive: Boolean
+	# In the address book of the organization
+	isInAddressBook: Boolean
+	# Signed or in force
+	activeContractCount: Int
+	# Being negotiated or signed
+	pendingContractCount: Int
+	# Expired, terminated or superseded
+	endedContractCount: Int
+	# The first contract with it was sent
+	since: String
+	# The last change of a contract with it
+	lastChangedAt: String
+}
+
+# --- Requests ---
+
+input ContractTenantInput {
+	tenantId: ID!
+}
+
+# The organizations the asking user may give its personal documents, and the contracts with people it may give them under
+input PersonalShareTargetsInput {
+	# Only this contract, when given
+	contractId: ID
+}
+
+# The users of the list of the contract bound by it now, among the given ones; at most 500 at a time
+input FilterBoundAudienceInput {
+	tenantId: ID!
+	contractId: ID!
+	userIds: [ID]
+}
+
+# A page of the contracts of the organization, most recently changed first
+input GetContractsInput {
+	tenantId: ID!
+	# Part of the number or of the name
+	text: String
+	# Only the contracts binding a group of the asking user; a user without Contracts/View sees only these
+	myGroupsOnly: Boolean
+	# Without the drafts never sent, which have no number yet
+	sentOnly: Boolean
+	# Without this contract, e.g. the one a reference is chosen for
+	excludedContractId: ID
+	# Only the contracts with this party
+	counterpartyId: ID
+	offset: Int
+	# Without it, every contract to the end
+	count: Int
+}
+
+# The parties of the contracts of the organization, by name, a portion at a time
+input GetCounterpartiesInput {
+	tenantId: ID!
+	# Part of the name
+	text: String
+	# Only the ones with a contract signed or in force
+	activeOnly: Boolean
+	offset: Int
+	# Without it, every counterparty to the end; 0 counts only
+	count: Int
+}
+
+# The organizations that may be invited to a contract of the organization, by name, a portion at a time
+input GetContractPartyCandidatesInput {
+	tenantId: ID!
+	# Part of the name
+	text: String
+	# Not offered, e.g. the parties already chosen
+	excludedTenantIds: [ID]
+	offset: Int
+	# Without it, every candidate to the end
+	count: Int
+}
+
+input ContractIdInput {
+	tenantId: ID!
+	contractId: ID!
+}
+
+# A command on a contract: the revision the caller read, a comment or a reason where the command takes one
+input ContractCommandInput {
+	tenantId: ID!
+	contractId: ID!
+	revision: Int
+	comment: String
+}
+
+type ContractCommandPayload {
+	success: Boolean
+	contractId: ID
+	revision: Int
+	errorMessage: String
+	# The command failed for a while, e.g. the storage did not answer: the same request may be sent again
+	isRetryable: Boolean
+}
+
+input CreateContractInput {
+	tenantId: ID!
+	draft: ContractDraftInput!
+}
+
+input UpdateContractInput {
+	tenantId: ID!
+	contractId: ID!
+	revision: Int!
+	draft: ContractDraftInput!
+}
+
+input AddContractPartyByCodeInput {
+	tenantId: ID!
+	contractId: ID!
+	revision: Int!
+	connectionCode: String!
+	roleId: ID
+}
+
+input SignContractInput {
+	tenantId: ID!
+	contractId: ID!
+	revision: Int!
+	position: String
+}
+
+input GiveContractNoticeInput {
+	tenantId: ID!
+	contractId: ID!
+	reason: String
+	isImmediate: Boolean
+}
+
+# The organization gives its own permissions to a party it is linked with: the template of one of its roles, or permissions chosen one by one
+input GiveContractPermissionsInput {
+	tenantId: ID!
+	contractId: ID!
+	granteeTenantId: ID!
+	templateRoleId: ID
+	permissionIds: [ID]
+	validUntil: String
+	comment: String
+}
+
+input ContractAllocationTargetInput {
+	contractId: ID!
+	granteeTenantId: ID!
+}
+
+# The organization gives the same permissions, usually the template of one of its roles, to the parties of many contracts at once
+input GiveContractPermissionsToManyInput {
+	tenantId: ID!
+	templateRoleId: ID
+	permissionIds: [ID]
+	validUntil: String
+	comment: String
+	targets: [ContractAllocationTargetInput]
+	# Instead of the targets: every party that matches the filter and has not the template yet
+	allMatching: Boolean
+	filter: ContractAllocationTargetFilter
+}
+
+enum ContractAllocationResultStatus {
+	Done
+	Unchanged
+	Failed
+}
+
+# What became of the permissions of one party of a contract
+type ContractAllocationResult {
+	contractId: ID!
+	granteeTenantId: ID
+	allocationId: ID
+	status: ContractAllocationResultStatus
+	errorMessage: String
+}
+
+type GiveContractPermissionsToManyPayload {
+	success: Boolean
+	results: [ContractAllocationResult]
+	errorMessage: String
+}
+
+# Which parties of the contracts are listed: all parts of the filter must match.
+# The template of a role is given to the parties in this role only: the others are never listed.
+input ContractAllocationTargetFilter {
+	# A part of the number or the name of the contract, of the name of the party or of its role
+	text: String
+	# Only the parties that have not the template yet
+	onlyNotGiven: Boolean
+}
+
+# The parties of the contracts of the organization it may give permissions to now, a page of them
+input GetContractAllocationTargetsInput {
+	tenantId: ID!
+	# The template whose receivers are marked, may be empty
+	templateRoleId: ID
+	filter: ContractAllocationTargetFilter
+	offset: Int
+	# Empty for all
+	count: Int
+}
+
+type ContractAllocationTarget {
+	contractId: ID!
+	number: String
+	name: String
+	state: ContractState
+	granteeTenantId: ID!
+	granteeName: String
+	# The role of the party towards the organization
+	granteeRoleId: ID
+	granteeRoleName: String
+	# The party received the template already
+	isGiven: Boolean
+}
+
+# The permissions the organization may give under its contracts: of the product and held by it
+type GetContractGrantablePermissionsPayload {
+	permissionIds: [ID]
+	errorMessage: String
+}
+
+type GetContractAllocationTargetsPayload {
+	targets: [ContractAllocationTarget]
+	# The parties that match the filter, and the ones of them without the template
+	totalCount: Int
+	notGivenCount: Int
+	errorMessage: String
+}
+
+input WithdrawContractPermissionsInput {
+	tenantId: ID!
+	contractId: ID!
+	allocationId: ID!
+}
+
+input AddContractAttachmentInput {
+	tenantId: ID!
+	contractId: ID!
+	fileName: String!
+	mimeType: String
+	# Base64 of the file
+	data: String!
+	replacesAttachmentId: ID
+	isInternal: Boolean
+}
+
+input GetContractAttachmentInput {
+	tenantId: ID!
+	contractId: ID!
+	attachmentId: ID!
+}
+
+type GetContractAttachmentPayload {
+	fileName: String
+	mimeType: String
+	data: String
+	errorMessage: String
+}
+
+input SetContractPrivateInfoInput {
+	tenantId: ID!
+	contractId: ID!
+	internalNumber: String
+	responsibleUserId: ID
+	notes: String
+	reminderDays: Int
+}
+
+# What a product server did to the documents shared under a contract of the product; seen by the two parties of the shares only
+input ContractDocumentEventInput {
+	# Given once by the product server: an event sent again is recorded once
+	eventId: ID
+	contractId: ID!
+	eventType: ContractEventType!
+	# The party that acted
+	tenantId: ID!
+	# The other party of the shares
+	peerTenantId: ID!
+	userId: ID
+	userName: String
+	comment: String
+}
+
+input AddContractDocumentEventsInput {
+	events: [ContractDocumentEventInput]!
+}
+
+# The organization decides who of it sees the documents shared with it under the contract; an empty mode leaves it to the product
+input SetContractDocumentDistributionInput {
+	tenantId: ID!
+	contractId: ID!
+	distributionMode: String
+	groupIds: [ID]
+}
+
+# The groups getting what the other parties give the organization: for an allocation, for a contract (no allocation)
+# or for all contracts of the product (no contract). inherit drops the choice, so the level above decides
+input SetContractAllocationGroupsInput {
+	tenantId: ID!
+	contractId: ID
+	allocationId: ID
+	inherit: Boolean
+	groupIds: [ID]
+}
+
+type GetContractsPayload {
+	contracts: [ContractListItem]
+	# The number of all contracts the request selects, of every page
+	totalCount: Int
+	# The groups the organization chose for what it receives under all its contracts
+	receivedGroupIds: [ID]
+	errorMessage: String
+}
+
+type GetContractPayload {
+	contract: Contract
+	privateInfo: ContractPrivateInfo
+	errorMessage: String
+}
+
+# A page of the journal, the newest records first
+input GetContractEventsInput {
+	tenantId: ID!
+	contractId: ID!
+	# Empty for all
+	eventTypes: [ContractEventType]
+	offset: Int
+	# Empty for a page of 50; at most 500
+	count: Int
+}
+
+type GetContractEventsPayload {
+	events: [ContractEvent]
+	# The records the request selects, of every page
+	totalCount: Int
+	errorMessage: String
+}
+
+type GetRelatedTenantsPayload {
+	tenantName: String
+	relatedTenants: [RelatedTenant]
+	errorMessage: String
+}
+
+type GetAudienceSharingContractsPayload {
+	contracts: [AudienceSharingContract]
+	errorMessage: String
+}
+
+type GetPersonalShareTargetsPayload {
+	relatedTenants: [RelatedTenant]
+	errorMessage: String
+}
+
+type FilterBoundAudiencePayload {
+	userIds: [ID]
+	errorMessage: String
+}
+
+type GetCounterpartiesPayload {
+	counterparties: [Counterparty]
+	# The counterparties the filter selects, of every portion
+	totalCount: Int
+	errorMessage: String
+}
+
+type GetContractPartyCandidatesPayload {
+	candidates: [ContractPartyCandidate]
+	# The candidates the text selects, of every portion
+	totalCount: Int
+	errorMessage: String
+}
+
+# A user of the organization accepts or declines the terms of an internal contract binding a group of the user
+input AnswerContractInput {
+	tenantId: ID!
+	contractId: ID!
+	revision: Int!
+	isAccepted: Boolean!
+	# Required for a decline
+	comment: String
+}
+
+# The users of the groups bound by an internal contract, a page of them
+input GetContractMembersInput {
+	tenantId: ID!
+	contractId: ID!
+	# Empty for all
+	state: ContractMemberState
+	offset: Int
+	# Empty for all
+	count: Int
+}
+
+type ContractMember {
+	userId: ID!
+	userName: String
+	groupIds: [ID]
+	groupNames: [String]
+	state: ContractMemberState
+	answeredAt: String
+	comment: String
+}
+
+type GetContractMembersPayload {
+	members: [ContractMember]
+	# The members that match the state, all members and the ones who accepted
+	totalCount: Int
+	memberCount: Int
+	acceptedCount: Int
+	unansweredCount: Int
+	errorMessage: String
+}
+
+# --- The users a contract with people addresses ---
+
+# A user of the list of a contract
+type ContractAudienceUser {
+	userId: ID!
+	userName: String
+	source: ContractAudienceSource
+	addedAt: String
+	# Empty: as the contract requires it
+	acceptanceRequired: Boolean
+	state: ContractMemberState
+	answeredAt: String
+	# The reason the user gave with the answer
+	comment: String
+}
+
+# A page of the list, by name; the counts are of the whole list
+input GetContractAudienceInput {
+	tenantId: ID!
+	contractId: ID!
+	# Part of the name
+	text: String
+	# Empty for every answer
+	state: ContractMemberState
+	offset: Int
+	count: Int
+}
+
+type GetContractAudiencePayload {
+	users: [ContractAudienceUser]
+	# The users the text and the state select, of every page
+	totalCount: Int
+	audienceCount: Int
+	acceptedCount: Int
+	declinedCount: Int
+	errorMessage: String
+}
+
+# The members of the organization and the users it created that the list does not have yet
+input GetContractAudienceCandidatesInput {
+	tenantId: ID!
+	contractId: ID!
+	text: String
+	offset: Int
+	count: Int
+}
+
+type ContractAudienceCandidate {
+	userId: ID!
+	userName: String
+	# A member of the organization, else a user it created
+	isMember: Boolean
+}
+
+type GetContractAudienceCandidatesPayload {
+	candidates: [ContractAudienceCandidate]
+	totalCount: Int
+	errorMessage: String
+}
+
+input AddContractAudienceInput {
+	tenantId: ID!
+	contractId: ID!
+	userIds: [ID]
+	# Every user the organization created, instead of userIds; the server selects them
+	allCreatedUsers: Boolean
+	# Empty: as the contract requires it
+	acceptanceRequired: Boolean
+}
+
+# Users found by their logins or e-mail addresses, separated by lines, commas or semicolons
+input ImportContractAudienceInput {
+	tenantId: ID!
+	contractId: ID!
+	text: String!
+	acceptanceRequired: Boolean
+}
+
+input RemoveContractAudienceInput {
+	tenantId: ID!
+	contractId: ID!
+	userIds: [ID]
+}
+
+type ContractAudienceChangePayload {
+	success: Boolean
+	addedCount: Int
+	# Users the list had already
+	alreadyCount: Int
+	removedCount: Int
+	# Users and identifiers that are no user the organization can add
+	notFound: [String]
+	errorMessage: String
+}
+
+# --- The contracts of the asking user ---
+
+# The contracts of the asking user from every organization: the ones whose list has the user and the internal ones
+# binding a group of the user, concluded or ended since. The ones in force the user did not answer come first.
+input GetMyContractsInput {
+	# A part of the number, the name or the organization
+	text: String
+	# Empty for every answer; Pending: in force and not answered
+	state: ContractMemberState
+	offset: Int
+	count: Int
+}
+
+type MyContract {
+	id: ID!
+	number: String
+	name: String
+	typeName: String
+	organizationId: ID
+	organizationName: String
+	state: ContractState
+	isTerminating: Boolean
+	isExpiring: Boolean
+	effectiveStart: String
+	periodEnd: String
+	endedAt: String
+	updatedAt: String
+	revision: Int
+	# The contract addresses the user by its list, else it binds a group of the user
+	isInAudience: Boolean
+	# The user is asked to accept the contract; else the contract gives its permissions at once and the user may refuse
+	isAnswerAsked: Boolean
+	memberState: ContractMemberState
+	answeredAt: String
+	# What the user wrote with the answer, the reason of a refusal; GetMyContract only, the lists leave it empty
+	answerComment: String
+}
+
+# The terms of a contract of the user and its row in the list of the user
+type GetMyContractPayload {
+	contract: Contract
+	myContract: MyContract
+	errorMessage: String
+}
+
+type GetMyContractsPayload {
+	contracts: [MyContract]
+	# The contracts the text and the state select, of every page
+	totalCount: Int
+	# The contracts in force the user did not answer, whatever the text and the state
+	unansweredCount: Int
+	errorMessage: String
+}
+
+input MyContractInput {
+	contractId: ID!
+}
+
+# The user accepts or refuses a contract of its own, from wherever it works
+input AnswerMyContractInput {
+	contractId: ID!
+	revision: Int!
+	isAccepted: Boolean!
+	# Required for a refusal
+	comment: String
+}
+
+# --- Notifications ---
+
+enum EContractNotificationType {
+	ContractChanged
+}
+
+type ContractNotification {
+	notificationType: EContractNotificationType!
+	contractId: ID!
+	tenantId: ID!
+	# The user whose change is told
+	sourceUserId: ID
+	sourceUserName: String
+}
+
+input ContractNotificationSubscriptionInput {
+	userId: ID!
+}
+
+# A contract changed: the servers of the products drop what they computed for the access of their sessions
+type ContractsChangedNotification {
+	productId: ID!
+	contractId: ID!
+}
+
+type Query {
+	GetContracts (input: GetContractsInput): GetContractsPayload!
+	GetContract (input: ContractIdInput): GetContractPayload!
+	GetContractEvents (input: GetContractEventsInput): GetContractEventsPayload!
+	GetContractAttachment (input: GetContractAttachmentInput): GetContractAttachmentPayload!
+	GetRelatedTenants (input: ContractTenantInput): GetRelatedTenantsPayload!
+	# The contracts with people of the organization its users give it their personal documents under
+	GetAudienceSharingContracts (input: ContractTenantInput): GetAudienceSharingContractsPayload!
+	# The organizations and contracts the asking user may give its personal documents under; no permission needed
+	GetPersonalShareTargets (input: PersonalShareTargetsInput): GetPersonalShareTargetsPayload!
+	FilterBoundAudience (input: FilterBoundAudienceInput): FilterBoundAudiencePayload!
+	GetContractPartyCandidates (input: GetContractPartyCandidatesInput): GetContractPartyCandidatesPayload!
+	GetCounterparties (input: GetCounterpartiesInput): GetCounterpartiesPayload!
+	GetContractAllocationTargets (input: GetContractAllocationTargetsInput): GetContractAllocationTargetsPayload!
+	GetContractGrantablePermissions (input: ContractTenantInput): GetContractGrantablePermissionsPayload!
+	GetContractMembers (input: GetContractMembersInput): GetContractMembersPayload!
+	# The internal contracts binding the groups of the asking user, and the contracts addressing the user
+	GetMemberContracts (input: ContractTenantInput): GetContractsPayload!
+	GetContractAudience (input: GetContractAudienceInput): GetContractAudiencePayload!
+	GetContractAudienceCandidates (input: GetContractAudienceCandidatesInput): GetContractAudienceCandidatesPayload!
+	# The contracts of the asking user from every organization; no permission needed
+	GetMyContracts (input: GetMyContractsInput): GetMyContractsPayload!
+	# A contract of the asking user, as its users read it
+	GetMyContract (input: MyContractInput): GetMyContractPayload!
+}
+
+type Mutation {
+	CreateContract (input: CreateContractInput): ContractCommandPayload!
+	UpdateContract (input: UpdateContractInput): ContractCommandPayload!
+	AddContractPartyByCode (input: AddContractPartyByCodeInput): ContractCommandPayload!
+	RemoveContract (input: ContractCommandInput): ContractCommandPayload!
+	SubmitContract (input: ContractCommandInput): ContractCommandPayload!
+	CancelContract (input: ContractCommandInput): ContractCommandPayload!
+	RequestContractChanges (input: ContractCommandInput): ContractCommandPayload!
+	ApproveContract (input: ContractCommandInput): ContractCommandPayload!
+	SignContract (input: SignContractInput): ContractCommandPayload!
+	DeclineContract (input: ContractCommandInput): ContractCommandPayload!
+	GiveContractNotice (input: GiveContractNoticeInput): ContractCommandPayload!
+	RevokeContractNotice (input: ContractCommandInput): ContractCommandPayload!
+	GiveContractNonRenewalNotice (input: ContractCommandInput): ContractCommandPayload!
+	GiveContractPermissions (input: GiveContractPermissionsInput): ContractCommandPayload!
+	GiveContractPermissionsToMany (input: GiveContractPermissionsToManyInput): GiveContractPermissionsToManyPayload!
+	WithdrawContractPermissions (input: WithdrawContractPermissionsInput): ContractCommandPayload!
+	AddContractAttachment (input: AddContractAttachmentInput): ContractCommandPayload!
+	SetContractPrivateInfo (input: SetContractPrivateInfoInput): ContractCommandPayload!
+	SetContractAllocationGroups (input: SetContractAllocationGroupsInput): ContractCommandPayload!
+	SetContractDocumentDistribution (input: SetContractDocumentDistributionInput): ContractCommandPayload!
+	# Only the server of the product of the contracts
+	AddContractDocumentEvents (input: AddContractDocumentEventsInput): ContractCommandPayload!
+	AnswerContract (input: AnswerContractInput): ContractCommandPayload!
+	# Reminds the users who did not answer yet
+	RemindContractMembers (input: ContractCommandInput): ContractCommandPayload!
+	AddContractAudience (input: AddContractAudienceInput): ContractAudienceChangePayload!
+	ImportContractAudience (input: ImportContractAudienceInput): ContractAudienceChangePayload!
+	RemoveContractAudience (input: RemoveContractAudienceInput): ContractAudienceChangePayload!
+	AnswerMyContract (input: AnswerMyContractInput): ContractCommandPayload!
+}
+
+type Subscription {
+	OnContractNotification (input: ContractNotificationSubscriptionInput): ContractNotification!
+	OnContractsChanged: ContractsChangedNotification!
+}
+

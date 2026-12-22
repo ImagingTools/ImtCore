@@ -32,6 +32,7 @@ struct MockUserInfo
 	QByteArray userId;
 	bool isAdmin = false;
 	QByteArrayList groups;
+	QByteArrayList permissions;
 };
 
 struct MockTicket
@@ -67,6 +68,58 @@ inline bool IsCurrentUserAdmin(const MockContext* contextPtr)
 		return false;
 	}
 	return contextPtr->userInfoPtr->isAdmin;
+}
+
+inline bool HasMockPermission(const MockContext* contextPtr, const QByteArray& permissionId)
+{
+	return contextPtr != nullptr
+				&& contextPtr->userInfoPtr != nullptr
+				&& !permissionId.isEmpty()
+				&& contextPtr->userInfoPtr->permissions.contains(permissionId);
+}
+
+inline bool CanViewAllTickets(const MockContext* contextPtr, const QByteArray& viewAllPermissionId)
+{
+	if (IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+	return HasMockPermission(contextPtr, viewAllPermissionId);
+}
+
+inline bool AreOtherAssigneesChanged(
+	const MockContext* contextPtr,
+	const QByteArrayList& oldAssigneeIds,
+	const QByteArrayList& newAssigneeIds)
+{
+	const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+
+	for (const QByteArray& assigneeId : newAssigneeIds){
+		if (assigneeId != userId && !oldAssigneeIds.contains(assigneeId)){
+			return true;
+		}
+	}
+	for (const QByteArray& assigneeId : oldAssigneeIds){
+		if (assigneeId != userId && !newAssigneeIds.contains(assigneeId)){
+			return true;
+		}
+	}
+	return false;
+}
+
+inline bool CanAssignOthers(const MockContext* contextPtr, const QByteArray& assignPermissionId)
+{
+	if (assignPermissionId.isEmpty() || IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+	return HasMockPermission(contextPtr, assignPermissionId);
+}
+
+inline bool CanScheduleTickets(const MockContext* contextPtr, const QByteArray& schedulePermissionId)
+{
+	if (schedulePermissionId.isEmpty() || IsCurrentUserAdmin(contextPtr)){
+		return true;
+	}
+	return HasMockPermission(contextPtr, schedulePermissionId);
 }
 
 inline bool IsCurrentUserRelatedToTicket(
@@ -120,12 +173,13 @@ inline bool IsCurrentUserInSameGroupAsReporter(
 inline bool HasTicketVisibility(
 	const MockContext* contextPtr,
 	const MockTicket* ticketPtr,
-	const MockReporterGroups* reporterGroupsPtr)
+	const MockReporterGroups* reporterGroupsPtr,
+	const QByteArray& viewAllPermissionId = QByteArray())
 {
 	if (ticketPtr == nullptr){
 		return false;
 	}
-	if (IsCurrentUserAdmin(contextPtr)){
+	if (CanViewAllTickets(contextPtr, viewAllPermissionId)){
 		return true;
 	}
 
@@ -232,6 +286,22 @@ private Q_SLOTS:
 	void testHasTicketVisibility_Assignee();
 	void testHasTicketVisibility_SameGroup();
 	void testHasTicketVisibility_NoAccess();
+	void testHasTicketVisibility_ViewAllPermission();
+	void testHasTicketVisibility_ViewAllPermissionNotConfigured();
+
+	// CanAssignOthers / AreOtherAssigneesChanged
+	void testCanAssignOthers_NoPermissionConfigured();
+	void testCanAssignOthers_WithPermission();
+	void testCanAssignOthers_WithoutPermission();
+	void testAreOtherAssigneesChanged_SelfOnly();
+	void testAreOtherAssigneesChanged_OtherAdded();
+	void testAreOtherAssigneesChanged_OtherRemoved();
+
+	// CanScheduleTickets
+	void testCanScheduleTickets_NoPermissionConfigured();
+	void testCanScheduleTickets_Admin();
+	void testCanScheduleTickets_WithPermission();
+	void testCanScheduleTickets_WithoutPermission();
 
 	// CanEditTicket
 	void testCanEditTicket_Admin();

@@ -239,6 +239,7 @@ private Q_SLOTS:
 	// Permission-scope authorization
 	void testOwnerCannotRestoreCreatorRevokedPermissions();
 	void testCreatorCanChangePermissions();
+	void testSubOrganizationOwnerCanChangePermissions();
 
 private:
 	imtauth::CMockTenantManager* m_managerPtr = nullptr;

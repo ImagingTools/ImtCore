@@ -12,7 +12,6 @@
 #include <imtdb/imtdb.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <iprm/TParamsPtr.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -87,8 +86,7 @@ CTenantEntityBindingDbDelegateComp::NewObjectQuery CTenantEntityBindingDbDelegat
 			? imtdb::NULL_DATA_LITERAL
 			: QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(createdByUserId)));
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid() &&
-			m_databaseEngineCompPtr->GetDatabaseDriverId() == "QSQLITE";
+	const bool isSqlite = IsSqliteDriver();
 	const QString conflictPrefix = isSqlite
 			? QStringLiteral("INSERT OR IGNORE INTO")
 			: QStringLiteral("INSERT INTO");
@@ -110,37 +108,6 @@ CTenantEntityBindingDbDelegateComp::NewObjectQuery CTenantEntityBindingDbDelegat
 			 onConflictSuffix).toUtf8();
 
 	return result;
-}
-
-
-QByteArray CTenantEntityBindingDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	// Bindings are immutable — no update logic needed
-	return QByteArray();
-}
-
-
-QByteArray CTenantEntityBindingDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	return QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
-			.arg(*m_tableNameAttrPtr, escapedIds.join(", ")).toUtf8();
 }
 
 
@@ -170,26 +137,6 @@ QByteArray CTenantEntityBindingDbDelegateComp::CreateDeleteObjectSetQuery(
 }
 
 
-QByteArray CTenantEntityBindingDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CTenantEntityBindingDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 bool CTenantEntityBindingDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 		const QSqlRecord& record,
 		idoc::IDocumentMetaInfo& metaInfo) const
@@ -216,19 +163,6 @@ void CTenantEntityBindingDbDelegateComp::OnComponentCreated()
 				!imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, QStringLiteral(R"("%1")").arg(tableName), QStringLiteral("TenantType"), QStringLiteral("INTEGER"), QStringLiteral("0"))){
 		SendErrorMessage(0, QStringLiteral("The column 'TenantType' could not be added to the table '%1'").arg(tableName));
 	}
-}
-
-
-idoc::MetaInfoPtr CTenantEntityBindingDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantEntityBindingDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

@@ -18,5 +18,11 @@ namespace imtclientgql
 */
 QString GetReplyErrorMessage(const QNetworkReply& reply, const QByteArray& body);
 
+/**
+	The client ID of an installation as the remote server knows it in <ProductId>-<ClientId>: the trimmed setting,
+	the host name when it is empty, characters other than letters, digits, '_', '.' and '-' replaced by '_', at most 64 characters.
+*/
+QByteArray GetInstallationClientId(const QString& clientIdSetting);
+
 
 } // namespace imtclientgql

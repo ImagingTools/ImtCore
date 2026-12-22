@@ -17,6 +17,15 @@ Column {
 
 	signal emitUpdateModel();
 	signal emitUpdateGui();
+	signal unlockAccountRequested();
+	// An administrator asked to remove the second factor of this user (lost phone)
+	signal resetMfaRequested();
+
+	// The editor shows a stored user in the administration; the server allows the reset to administrators only
+	property bool canResetMfa: false;
+
+	// The unlock request of the superuser is running.
+	property alias accountUnlocking: accountLockBanner.unlocking;
 
 	property alias usernameInput: usernameInput_;
 	property alias nameInput: nameInput_;
@@ -35,8 +44,8 @@ Column {
 
 	property bool updatingGui: false;
 
-	// Validation messages appear only once a field is edited or revealValidationErrors() is called (sign-up form).
-	property bool deferValidationErrors: false;
+	// Validation messages appear only once a field is edited or revealValidationErrors() is called (on a save).
+	property bool deferValidationErrors: true;
 
 	function revealValidationErrors(){
 		usernameInput_.revealError();
@@ -68,6 +77,10 @@ Column {
 			enabledSwitch_.checked = container.userData.m_enabled === false ? false : true;
 		}
 
+		let accountLock = container.userData.hasAccountLock() ? container.userData.m_accountLock : null;
+		accountLockBanner.locked = accountLock ? accountLock.m_locked === true : false;
+		accountLockBanner.remainingSecs = accountLock && accountLock.hasRemainingSecs() ? accountLock.m_remainingSecs : -1;
+
 		container.updatingGui = false;
 	}
 
@@ -78,7 +91,7 @@ Column {
 
 		let violatedRules = container.passwordPolicy ? container.passwordPolicy.validate(usernameInput_.text, passwordInput_.text) : [];
 
-		return violatedRules.length === 0;
+		return (!container.passwordPolicy || container.passwordPolicy.loaded) && violatedRules.length === 0;
 	}
 
 	function updateModel(){
@@ -98,6 +111,19 @@ Column {
 		}
 	}
 
+	AccountLockBanner {
+		id: accountLockBanner;
+
+		objectName: "AccountLockBanner";
+		width: parent.width;
+		// Mirrors the server side guard of UnlockUser
+		canUnlock: AuthorizationController.loggedUserIsSuperuser() && !container.readOnly;
+
+		onUnlockRequested: {
+			container.unlockAccountRequested();
+		}
+	}
+
 	GroupElementView {
 		id: generalGroup;
 
@@ -111,6 +137,7 @@ Column {
 			objectName: "UsernameInput";
 
 			name: qsTr("Username");
+			isRequired: true;
 			placeHolderText: qsTr("Enter the username");
 			readOnly: container.readOnly;
 			showErrorWhenInvalid: true;
@@ -140,6 +167,7 @@ Column {
 			objectName: "UserNameInput";
 
 			name: qsTr("Name");
+			isRequired: true;
 			placeHolderText: qsTr("Enter the name");
 			readOnly: container.readOnly;
 			showErrorWhenInvalid: true;
@@ -169,6 +197,7 @@ Column {
 			objectName: "MailInput";
 
 			name: qsTr("Email Address");
+			isRequired: true;
 			textInputValidator: mailValid;
 
 			placeHolderText: qsTr("Enter the email");
@@ -208,6 +237,16 @@ Column {
 		width: parent.width;
 
 		property string policyErrorText: "";
+
+		Connections {
+			target: container.passwordPolicy;
+
+			function onPolicyReceived(){
+				if (passwordInput_.visible && container.userData && passwordInput_.text !== ""){
+					passwordGroup.checkPassword();
+				}
+			}
+		}
 
 		Component.onCompleted: {
 			if (container.passwordPolicy){
@@ -257,8 +296,9 @@ Column {
 		}
 
 		function checkPassword(){
+			// No password yet: told after an edit of the confirmation or a save
 			if (passwordInput_.text === ""){
-				confirmPassword.bottomComp = emptyPasswordErrorComp;
+				confirmPassword.bottomComp = container.deferValidationErrors && !confirmPassword.errorRevealed ? emptyComp : emptyPasswordErrorComp;
 				return;
 			}
 
@@ -296,8 +336,16 @@ Column {
 			// Test instrumentation - see usernameInput_'s comment above. Inert.
 			objectName: "PasswordInput";
 			name: qsTr("Password");
+			isRequired: true;
 			placeHolderText: qsTr("Enter the password");
-			description: container.passwordPolicy ? container.passwordPolicy.requirementsText(false) : "";
+			bottomComp: Component {
+				PasswordRequirementsView {
+					width: parent.width;
+					policy: container.passwordPolicy;
+					login: usernameInput_.text;
+					password: passwordInput_.text;
+				}
+			}
 			echoMode: TextInput.Password;
 			readOnly: container.readOnly;
 			visible: passwordGroup.visible;
@@ -334,7 +382,8 @@ Column {
 				Button {
 					width: Style.buttonWidthXXL;
 					height: Style.controlHeightM;
-					text: qsTr("Change");
+					objectName: "ChangePasswordCommand";
+					text: AuthorizationController.loggedUserIsSuperuser() ? qsTr("Reset password") : qsTr("Change password");
 					onClicked: {
 						ModalDialogManager.openDialog(changePasswordComp, {});
 					}
@@ -344,7 +393,7 @@ Column {
 			Component {
 				id: changePasswordComp;
 				ChangePasswordDialog {
-					title: qsTr("Change Password");
+					title: currentPasswordInputVisible ? qsTr("Change Password") : qsTr("Reset Password");
 					currentPasswordInputVisible: !AuthorizationController.loggedUserIsSuperuser();
 					login: container.userData ? container.userData.m_username : "";
 					policy: container.passwordPolicy;
@@ -366,6 +415,10 @@ Column {
 					passwordChangeConnections.enabled = false;
 
 					let fallback = qsTr("Unable to change the password.");
+					if (AuthorizationController.loggedUserIsSuperuser() && violatedRules && violatedRules.indexOf("InvalidCredentials") >= 0){
+						PopupManager.addErrorMessage(qsTr("The password reset could not be authorized."), true);
+						return;
+					}
 					PopupManager.addErrorMessage(
 								container.passwordPolicy
 									? container.passwordPolicy.describeFailure(violatedRules, fallback)
@@ -375,6 +428,32 @@ Column {
 
 				function onChangePasswordSuccessfully() {
 					passwordChangeConnections.enabled = false;
+				}
+			}
+		}
+
+		ElementView {
+			id: resetMfaElement_;
+			objectName: "ResetMfaElement";
+
+			name: qsTr("Two-factor authentication");
+			visible: container.canResetMfa && !container.readOnly;
+
+			controlComp: Component {
+				Button {
+					width: Style.buttonWidthXXL;
+					height: Style.controlHeightM;
+					text: qsTr("Reset");
+					onClicked: {
+						ModalDialogManager.showConfirmationDialog(
+									qsTr("Reset two-factor authentication"),
+									qsTr("The user signs in with the password only and sets up a new authenticator app. Continue?"),
+									function(result){
+										if (result === Enums.yes){
+											container.resetMfaRequested();
+										}
+									});
+					}
 				}
 			}
 		}

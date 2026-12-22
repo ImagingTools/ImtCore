@@ -11,49 +11,6 @@ namespace imtauth
 {
 
 
-// protected methods
-
-QString CUserChangeGeneratorComp::GetRoleName(const QByteArray& roleId) const
-{
-	if (!IsUuid(roleId)){
-		return roleId;
-	}
-
-	if (m_roleCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_roleCollectionCompPtr->GetObjectData(roleId, dataPtr)){
-			const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(dataPtr.GetPtr());
-			if (roleInfoPtr != nullptr){
-				return roleInfoPtr->GetRoleName();
-			}
-		}
-	}
-
-	// Falling back to the raw ID keeps a deleted role traceable in the history.
-	return roleId;
-}
-
-
-QString CUserChangeGeneratorComp::GetGroupName(const QByteArray& groupId) const
-{
-	if (!IsUuid(groupId)){
-		return groupId;
-	}
-
-	if (m_userGroupCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_userGroupCollectionCompPtr->GetObjectData(groupId, dataPtr)){
-			const imtauth::IUserGroupInfo* groupInfoPtr = dynamic_cast<const imtauth::IUserGroupInfo*>(dataPtr.GetPtr());
-			if (groupInfoPtr != nullptr){
-				return groupInfoPtr->GetName();
-			}
-		}
-	}
-
-	return groupId;
-}
-
-
 // reimplemented (imtbase::CDocumentChangeGeneratorCompBase)
 
 bool CUserChangeGeneratorComp::CompareDocuments(
@@ -82,7 +39,11 @@ bool CUserChangeGeneratorComp::CompareDocuments(
 	InsertFlagChange(documentChangeCollection, "Admin", QT_TRANSLATE_NOOP("Attribute", "Administrator"), oldUserInfoPtr->IsAdmin(), newUserInfoPtr->IsAdmin());
 
 	// The hash itself must never reach the history, only the fact that it was replaced.
-	if (oldUserInfoPtr->GetPasswordHash() != newUserInfoPtr->GetPasswordHash()){
+	// A new hash of the same password (a renewed format) keeps the change time and the password history: no change.
+	const bool isPasswordChanged = oldUserInfoPtr->GetPasswordHash() != newUserInfoPtr->GetPasswordHash()
+				&& (oldUserInfoPtr->GetPasswordChangedAt() != newUserInfoPtr->GetPasswordChangedAt()
+					|| oldUserInfoPtr->GetPasswordHistory() != newUserInfoPtr->GetPasswordHistory());
+	if (isPasswordChanged){
 		InsertOperationDescription(documentChangeCollection, "ChangePassword", "Password", QT_TRANSLATE_NOOP("Attribute", "Password"));
 	}
 
@@ -161,19 +122,19 @@ QString CUserChangeGeneratorComp::CreateCustomOperationDescription(const imtbase
 	const QByteArray newValue = operationDescription.GetNewValue();
 
 	if (typeId == "AddGroup"){
-		return Translate(QT_TR_NOOP("Added to group '%1'"), languageId, translationContext).arg(GetGroupName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added to group '%1'"), languageId, translationContext).arg(FindObjectName(m_userGroupCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveGroup"){
-		return Translate(QT_TR_NOOP("Removed from group '%1'"), languageId, translationContext).arg(GetGroupName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed from group '%1'"), languageId, translationContext).arg(FindObjectName(m_userGroupCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddRole"){
-		return Translate(QT_TR_NOOP("Added role '%1'"), languageId, translationContext).arg(GetRoleName(newValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Added role '%1'"), languageId, translationContext).arg(FindObjectName(m_roleCollectionCompPtr.GetPtr(), newValue).toHtmlEscaped());
 	}
 
 	if (typeId == "RemoveRole"){
-		return Translate(QT_TR_NOOP("Removed role '%1'"), languageId, translationContext).arg(GetRoleName(oldValue).toHtmlEscaped());
+		return Translate(QT_TR_NOOP("Removed role '%1'"), languageId, translationContext).arg(FindObjectName(m_roleCollectionCompPtr.GetPtr(), oldValue).toHtmlEscaped());
 	}
 
 	if (typeId == "AddProduct"){

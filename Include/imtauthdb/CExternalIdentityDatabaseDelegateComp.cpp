@@ -104,53 +104,6 @@ QByteArray CExternalIdentityDatabaseDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QByteArray CExternalIdentityDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArrayList& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList encodedIds;
-	for (const QByteArray& objectId : objectIds){
-		encodedIds.append(QStringLiteral("'%1'").arg(SqlEncode(QString::fromUtf8(objectId))));
-	}
-
-	return QStringLiteral(R"(DELETE FROM "ExternalIdentities" WHERE "Id" IN (%1);)").arg(encodedIds.join(QStringLiteral(", "))).toUtf8();
-}
-
-
-QByteArray CExternalIdentityDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CExternalIdentityDatabaseDelegateComp::CreateRenameObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*newObjectName*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CExternalIdentityDatabaseDelegateComp::CreateDescriptionObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const QString& /*description*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 // private static methods
 
 QString CExternalIdentityDatabaseDelegateComp::ToSqlDateTime(const QDateTime& dateTime)

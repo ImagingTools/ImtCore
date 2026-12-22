@@ -115,41 +115,6 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CTestDatabaseDelegateComp::Create
 }
 
 
-QByteArray CTestDatabaseDelegateComp::CreateDeleteObjectsQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArrayList& objectIds,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList quotedIds;
-	for (const QByteArray& objectId : objectIds){
-		quotedIds << QStringLiteral("'%1'").arg(objectId);
-	}
-
-	QString query = QString(
-						"DELETE FROM \"%1\" WHERE \"%2\" IN (%3);")
-						.arg(
-							QString::fromUtf8(*m_tableNameAttrPtr),
-							QString::fromUtf8(*m_objectIdColumnAttrPtr),
-							quotedIds.join(", ")
-							);
-
-	return query.toUtf8();
-}
-
-
-QByteArray CTestDatabaseDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /* paramsPtr */,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
 QByteArray CTestDatabaseDelegateComp::CreateUpdateObjectQuery(
 			const imtbase::IObjectCollection& /* collection */,
 			const QByteArray& objectId,

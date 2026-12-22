@@ -10,6 +10,11 @@
 #include <imtchat/IConversation.h>
 #include <imtbase/IObjectCollection.h>
 
+// <windows.h> maps these names to their A/W variants, which breaks overriding of the interface methods
+#ifdef SendMessage
+#undef SendMessage
+#endif
+
 
 namespace imtchat
 {

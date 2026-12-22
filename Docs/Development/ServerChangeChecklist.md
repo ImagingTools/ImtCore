@@ -45,6 +45,9 @@ A `ComplexFilter` must select the same rows on PostgreSQL, SQLite and DuckDB.
 | A non-UUID value in a UUID column is an SQL error on PostgreSQL. | Use `imtauth::CollectionSelection::SelectIds`, which returns no rows for such a value. |
 | A collection that does not know a filter returns every id. | Always verify the loaded objects as well. |
 
+To find a value without regard to case, do not rely on `LIKE` / `ILIKE`. Store a key of the value in a column of its
+own and compare it exactly, like `LoginKey` and `RoleIdKey` (`imtauthdb::IdentifierKeyColumn`).
+
 **Known limitation:** the duplicate-name check of organizations (`ITenantManager::FindTenantIdsByName`) does not find duplicates on SQLite that differ only in the case of non-ASCII letters.
 
 ## 5. When you add a helper, use it everywhere
@@ -81,7 +84,12 @@ When you reorder an operation (for example a cascade before the change), list th
 - Mutation-check every new test: break the code it protects, see the test fail, and restore the code.
 - Cover the paths from item 2, the states from item 1 and the failed reads from item 7, not only the happy path.
 
-## 10. Before you say "done"
+## 10. Keep state between requests out of the handler tree
+
+Every worker thread owns its own copy of the handler tree, so a controller member written by one request is not seen by the next one. State that a later request reads (pending confirmations, counters, caches) belongs in a shared component created once at server level. See [SharedRequestState.md](SharedRequestState.md).
+*Example:* the registrations that wait for their code were kept in `CUserControllerComp`; the confirmation reached another worker and failed with "The code is wrong or expired".
+
+## 11. Before you say "done"
 
 - Run a strict code review of your own diff and verify each finding against the code.
 - Build and run the QtTests of every affected repository, including product tests that are not built by default (for example, Puma `pumatest` requires `BUILD_TESTING`).

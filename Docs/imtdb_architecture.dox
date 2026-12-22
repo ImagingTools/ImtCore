@@ -123,16 +123,10 @@ The interface layer defines the core abstractions for database management:
         and dependent metadata management</td></tr>
 <tr><td>@ref imtdb::CSqlDatabaseDocumentDelegateLegacyComp</td>
     <td>Legacy version of document delegate for backward compatibility</td></tr>
-<tr><td>@ref imtdb::CSqlJsonDatabaseDelegateComp</td>
-    <td>Extension supporting JSON-based object serialization and deserialization</td></tr>
 <tr><td>@ref imtdb::CSqlDatabaseDocumentDelegateComp</td>
     <td>Unified document delegate supporting both PostgreSQL and SQLite via GetDatabaseDriverId()</td></tr>
-<tr><td>@ref imtdb::CSqliteJsonDatabaseDelegateComp</td>
-    <td>SQLite-specific JSON delegate implementation</td></tr>
 <tr><td>@ref imtdb::CSqlDatabaseObjectCollectionIterator</td>
     <td>Iterator for traversing SQL query results and converting records to objects</td></tr>
-<tr><td>@ref imtdb::CSqlDatabaseCollectionStructureIterator</td>
-    <td>Iterator for traversing hierarchical tree structures in database</td></tr>
 </table>
 
 @subsection imtdb_arch_metadata Metadata Management
@@ -157,10 +151,6 @@ The interface layer defines the core abstractions for database management:
     <td>SQLite-specific JSON extraction using functions: `json_extract()`, `json_type()`</td></tr>
 <tr><td>@ref imtdb::CComplexCollectionFilterConverter</td>
     <td>Converts filter parameters (IParamsSet) to SQL WHERE clauses with proper escaping</td></tr>
-<tr><td>@ref imtdb::CSqlStructureDelegateCompBase</td>
-    <td>Base class for hierarchical structure management (tree nodes and leaves)</td></tr>
-<tr><td>@ref imtdb::CSqlStructureDelegateComp</td>
-    <td>Concrete implementation of structure delegate for tree-based data</td></tr>
 </table>
 
 @subsection imtdb_arch_migrations Migrations & Versioning
@@ -405,7 +395,7 @@ CSqlDatabaseTransactionManagerComp::StartTransaction()
     <td>IDatabaseObjectDelegate, CSqlDatabaseObjectDelegateCompBase</td>
     <td>SQL generation strategies, object-relational mapping</td></tr>
 <tr><td><b>Document Management</b></td>
-    <td>CSqlDatabaseDocumentDelegateComp, CSqlJsonDatabaseDelegateComp</td>
+    <td>CSqlDatabaseDocumentDelegateComp</td>
     <td>Serialization of complex objects, JSON-based document storage</td></tr>
 <tr><td><b>Metadata System</b></td>
     <td>IJsonBasedMetaInfoDelegate, CStandardSqlMetaInfoTableDelegateComp</td>
@@ -413,9 +403,6 @@ CSqlDatabaseTransactionManagerComp::StartTransaction()
 <tr><td><b>Revision Control</b></td>
     <td>CSqlDatabaseDocumentDelegateComp (IRevisionController)</td>
     <td>Audit trail, version history, object change tracking</td></tr>
-<tr><td><b>Hierarchical Data</b></td>
-    <td>CSqlStructureDelegateCompBase, CSqlDatabaseCollectionStructureIterator</td>
-    <td>Tree-structured data, parent-child relationships</td></tr>
 <tr><td><b>Schema Migrations</b></td>
     <td>IMigrationController, CMigrationControllerComp</td>
     <td>Database versioning, schema evolution, upgrade scripts</td></tr>
@@ -471,6 +458,54 @@ For audit trail functionality:
 - **UserId**: User who made the change
 - **OperationDescription**: Change description
 - **RevisionTimestamp**: When revision was created
+
+@subsection imtdb_schema_document_indexes Unique Indexes of Document Tables
+
+A document table (CSqlDatabaseDocumentDelegateCompBase) keeps one row per revision of a document; the current one
+is \c Active. A new revision deactivates the current row of the document (\c Active or \c Disabled) and inserts the
+new \c Active row; the \c InActive rows of the history are not written again. On PostgreSQL with READ COMMITTED two
+concurrent writers of one document would both succeed and leave two \c Active rows, so every document table has two
+unique indexes (imtdb::DocumentTableIndexes):
+
+- \c <Table>DocumentRevisionUniqueIndex on \c DocumentId and the revision number of \c RevisionInfo;
+- \c <Table>ActiveDocumentUniqueIndex on \c DocumentId where \c State is \c Active.
+
+A name longer than the 63 bytes PostgreSQL keeps would be cut, for a table name of 63 bytes to the name of the table
+itself, and the index would not be created. Such a name is replaced by the start of the table name, \c _ and a hash
+of the full name, on every database.
+
+The delegate creates the missing ones when its component is created, also for tables created before. Before an index
+is created, the rows that would violate it are repaired and their number is logged: surplus current rows (\c Active or
+\c Disabled) become \c InActive (the highest revision stays), rows that repeat a revision number of their document are removed (the
+current row, otherwise the newest, stays). A view or a foreign table (e.g. the users of a product server, read from
+the authorization server through postgres_fdw) is left alone: its rows are indexed in the database that stores them.
+
+The second of two concurrent writers is refused by an index and its write fails. CSqlDatabaseObjectCollectionComp
+recognizes the refusal by the index name and reports it through imtbase::IObjectCollection::GetLastOperationStatus()
+as \c OS_CONFLICT; callers answer with imtbase::GetWriteFailureMessage(), so the user reloads the document instead
+of having the first change overwritten silently.
+
+How two concurrent writers of one document meet on PostgreSQL:
+
+- The first writer deactivates the current row and so locks it until its transaction ends. The second writer waits
+  for that lock in its own \c UPDATE.
+- When the first one commits, the \c UPDATE of the second finds the row \c InActive and changes nothing; the new row of
+  the first one is not visible to that statement. Its \c INSERT then meets the committed \c Active row in
+  \c <Table>ActiveDocumentUniqueIndex and is refused (SQLSTATE 23505). If the first one rolls back, the second goes on.
+- Only the current row is locked. A writer that set all rows of the document \c InActive locked the whole history,
+  row by row; two writers took these locks in different order and one of them was aborted with a deadlock
+  (SQLSTATE 40P01), which is reported as an ordinary failure, not as \c OS_CONFLICT. With 20 threads saving three
+  documents, about every tenth save failed so. RestoreRevision deactivates the same way.
+
+On SQLite the writers of the database run one after another (\c busy_timeout), so there is no conflict there.
+
+The indexes guard the rule "at most one \c Active row per document"; they are not an optimistic lock:
+
+- A save that starts after the other one has committed is not refused, even if it was made from the older state of
+  the document; the later save wins. To refuse it, the writer would have to state the revision it changed.
+- A removal (\c Active to \c Disabled) that waits for a concurrent save finds no \c Active row afterwards and removes
+  nothing, although it succeeds; a save that waits for a concurrent removal makes the removed document current again.
+  Neither adds a second \c Active row, so neither is refused.
 
 @subsection imtdb_schema_hierarchy Hierarchical Tables
 

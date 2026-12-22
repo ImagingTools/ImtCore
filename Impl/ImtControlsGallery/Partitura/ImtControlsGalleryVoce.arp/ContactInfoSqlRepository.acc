@@ -44,6 +44,9 @@
                     <AttributeInfo Id="SqlJsonXPathExtractor" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PostgresXPathExtractor"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TaggableEntityType" Type="Id" ExportId="">
+                        <Data IsEnabled="true" Value="ContactInfos"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="TableName" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="ContactInfos"/>
                     </AttributeInfo>

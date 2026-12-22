@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include <imtgql/imtgql.h>
+#include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 
 
@@ -59,9 +59,12 @@ void CSubscriberCompBase::OnComponentCreated()
 			subscriptionField.InsertField("id");
 			gqlRequest.AddField("data", subscriptionField);
 
-			const QByteArray serverToken = m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();
-			if (!serverToken.isEmpty()){
-				imtgql::SetServerRequestContext(gqlRequest, serverToken);
+			if (m_serverCredentialCompPtr.IsValid()){
+				// The server subscribes on its own: the subscription manager sends the token the server holds when it registers,
+				// so a token got later (e.g. once the connection is approved) is used when the subscription is tried again
+				imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+				contextPtr->SetPrincipalKind(imtgql::IGqlContext::PK_SERVICE);
+				gqlRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 			}
 
 			m_subscriptionIds << m_subscriptionManagerCompPtr->RegisterSubscription(gqlRequest, *this);

@@ -6,6 +6,7 @@
 #include <imtclientgql/TClientRequestManagerCompWrap.h>
 #include <imtauth/IExternalLoginCallbackHandler.h>
 #include <imtauth/IJwtSessionController.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Authorization_fwd.h>
 
 
@@ -20,6 +21,7 @@ namespace imtauthgql
 */
 class CRemoteAuthorizationControllerComp:
 		virtual public imtauth::IExternalLoginCallbackHandler,
+		virtual public ISpaceAccessProvider,
 		public imtclientgql::TClientRequestManagerCompWrap<
 					sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase>
 {
@@ -28,6 +30,7 @@ public:
 
 	I_BEGIN_COMPONENT(CRemoteAuthorizationControllerComp);
 		I_REGISTER_INTERFACE(imtauth::IExternalLoginCallbackHandler);
+		I_REGISTER_INTERFACE(ISpaceAccessProvider);
 		I_ASSIGN(m_jwtSessionControllerCompPtr, "JwtSessionController", "Sessions as this server knows them: a logout drops what it keeps of the token", false, "JwtSessionController");
 	I_END_COMPONENT;
 
@@ -36,7 +39,15 @@ public:
 				const QByteArray& state,
 				const QByteArray& code,
 				const QString& providerError,
-				QString& message) const override;
+				QString& message,
+				QByteArray& browserKey) const override;
+
+	// reimplemented (imtauthgql::ISpaceAccessProvider)
+	virtual bool GetSpaceAccess(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				imtbase::TenantType tenantType,
+				SpaceAccess& access) const override;
 
 protected:
 	// reimplemented (sdl::V1_0::imtauth::CAuthorizationGqlHandlerCompBase)
@@ -61,6 +72,14 @@ protected:
 				const sdl::V1_0::imtauth::CGetExternalLoginProvidersGqlRequest& getExternalLoginProvidersRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFindExternalLoginProviderPayload OnFindExternalLoginProvider(
+				const sdl::V1_0::imtauth::CFindExternalLoginProviderGqlRequest& findExternalLoginProviderRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSystemUseNotification OnGetSystemUseNotification(
+				const sdl::V1_0::imtauth::CGetSystemUseNotificationGqlRequest& getSystemUseNotificationRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CExternalIdentityList OnGetExternalIdentities(
 				const sdl::V1_0::imtauth::CGetExternalIdentitiesGqlRequest& getExternalIdentitiesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -79,6 +98,34 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CUnlinkExternalIdentityPayload OnUnlinkExternalIdentity(
 				const sdl::V1_0::imtauth::CUnlinkExternalIdentityGqlRequest& unlinkExternalIdentityRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaStatusPayload OnGetMfaStatus(
+				const sdl::V1_0::imtauth::CGetMfaStatusGqlRequest& getMfaStatusRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaEnrollmentPayload OnBeginMfaEnrollment(
+				const sdl::V1_0::imtauth::CBeginMfaEnrollmentGqlRequest& beginMfaEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaRecoveryCodesPayload OnCompleteMfaEnrollment(
+				const sdl::V1_0::imtauth::CCompleteMfaEnrollmentGqlRequest& completeMfaEnrollmentRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaRecoveryCodesPayload OnRegenerateMfaRecoveryCodes(
+				const sdl::V1_0::imtauth::CRegenerateMfaRecoveryCodesGqlRequest& regenerateMfaRecoveryCodesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaResultPayload OnDisableMfa(
+				const sdl::V1_0::imtauth::CDisableMfaGqlRequest& disableMfaRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CMfaResultPayload OnResetUserMfa(
+				const sdl::V1_0::imtauth::CResetUserMfaGqlRequest& resetUserMfaRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CSpaceAccessPayload OnGetSpaceAccess(
+				const sdl::V1_0::imtauth::CGetSpaceAccessGqlRequest& getSpaceAccessRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 

@@ -1,6 +1,0 @@
-{
-    "includes": [
-        "./config/level1.json"
-    ],
-    "dirs": []
-}

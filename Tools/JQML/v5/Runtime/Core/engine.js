@@ -18,6 +18,7 @@ const DESTROYED = 1
 const BLOCKED = 2
 const COMPLETED = 4
 const DELETING = 8         // in a tree being destroyed (QQmlData::isQueuedForDeletion): no bindings, no guard notifications
+const DELETE_LATER = 16    // its delete is posted (QObjectPrivate::deleteLaterCalled)
 
 // binding flags
 const EVALUATING = 1
@@ -63,7 +64,13 @@ class DepLink {
     }
 }
 
+// Small objects only pay for the dense pairs. Index high-cardinality sources once
+// the linear scan exceeds 32 distinct signals (not 32 handlers of one signal).
+const INDEXED_SLOTS = 64
+const slotIndexes = new WeakMap()
+
 function slotOf(subs, signal){
+    if(subs.length > INDEXED_SLOTS) return slotIndexes.get(subs).get(signal) ?? -1
     for(let i = 0; i < subs.length; i += 2){
         if(subs[i] === signal) return i
     }
@@ -80,6 +87,17 @@ function headOf(obj, signal){
 // push() would reserve about 16 slots on most objects, which have a few signals subscribed to
 function addSlot(source, subs, signal, link){
     let size = subs ? subs.length : 0
+    if(size >= INDEXED_SLOTS){
+        let index = slotIndexes.get(subs)
+        if(!index){
+            index = new Map()
+            for(let i = 0; i < size; i += 2) index.set(subs[i], i)
+            slotIndexes.set(subs, index)
+        }
+        index.set(signal, size)
+        subs.push(signal, link)
+        return
+    }
     let grown = new Array(size + 2)
     for(let i = 0; i < size; i++) grown[i] = subs[i]
     grown[size] = signal
@@ -101,14 +119,39 @@ function subscribe(link){
         link.prevSub = tail
         head.prevSub = link
     }
+    if(!(link.flags & DEP) && source.$disconnectIndex){
+        const index = source.$disconnectIndex.get(link.signal)
+        if(index) indexConnection(index, link)
+    }
     stats.links++
     return link
 }
 
-function unsubscribe(link){
-    if(link.flags & DEAD) return
+// An owned connection is reachable from both ends. Retire it from the receiver
+// even when the sender dies first or a caller unsubscribes by handle.
+function retire(link){
     link.flags |= DEAD
     stats.links--
+    if(link.flags & DEP) return
+    if(link.owner){
+        link.owner.$inbound.delete(link)
+        link.owner = null
+    }
+    const index = link.source.$disconnectIndex?.get(link.signal)
+    if(index){
+        const entry = index.get(link.fn)
+        if(entry === link) index.delete(link.fn)
+        else if(entry instanceof Set){
+            entry.delete(link)
+            if(!entry.size) index.delete(link.fn)
+        }
+        if(!index.size) link.source.$disconnectIndex.delete(link.signal)
+    }
+}
+
+function unsubscribe(link){
+    if(link.flags & DEAD) return
+    retire(link)
     let source = link.source
     if(source.$f & DESTROYED || !source.$subs) return
     let subs = source.$subs
@@ -120,6 +163,18 @@ function unsubscribe(link){
         if(next){
             next.prevSub = link.prevSub
             subs[i + 1] = next
+        } else if(subs.length > INDEXED_SLOTS){
+            // Slot order is private. The linked list within each signal keeps emission order.
+            const index = slotIndexes.get(subs)
+            const last = subs.length - 2
+            index.delete(link.signal)
+            if(i !== last){
+                subs[i] = subs[last]
+                subs[i + 1] = subs[last + 1]
+                index.set(subs[i], i)
+            }
+            subs.length = last
+            if(last === INDEXED_SLOTS) slotIndexes.delete(subs)
         } else {
             subs.splice(i, 2)
         }
@@ -130,32 +185,69 @@ function unsubscribe(link){
     }
 }
 
+// Most signals are disconnected from the head, or by handle. Only index a
+// signal after a long search. Preserve insertion order for duplicate callbacks.
+function indexConnection(index, link){
+    const first = index.get(link.fn)
+    if(!first) index.set(link.fn, link)
+    else if(first instanceof Link) index.set(link.fn, new Set([first, link]))
+    else first.add(link)
+}
+
+const DISCONNECT_SCAN_LIMIT = 32
+
+function findConnection(source, signal, head, fn, receiver){
+    let index = source.$disconnectIndex?.get(signal)
+    if(index){
+        const entry = index.get(fn)
+        if(!entry) return null
+        if(entry instanceof Link) return entry.receiver === receiver ? entry : null
+        for(let link of entry) if(link.receiver === receiver) return link
+        return null
+    }
+    let visited = 0
+    for(let link = head; link; link = link.nextSub){
+        if(link.flags & DEP) continue
+        if(++visited === DISCONNECT_SCAN_LIMIT){
+            index = new Map()
+            for(let item = head; item; item = item.nextSub){
+                if(!(item.flags & DEP)) indexConnection(index, item)
+            }
+            if(!source.$disconnectIndex) source.$disconnectIndex = new Map()
+            source.$disconnectIndex.set(signal, index)
+        }
+        if(link.fn === fn && link.receiver === receiver) return link
+    }
+    return null
+}
+
 // owner: the object whose destruction removes the connection (QObjectPrivate::connect with a receiver)
 function connect(source, signal, fn, receiver = null, priority = PRIORITY_NORMAL, owner = null){
     let link = subscribe(new Link(source, signal, priority === PRIORITY_GEOMETRY ? GEOMETRY : 0, fn, receiver, null))
-    if(owner !== null && owner !== source) (owner.$inbound || (owner.$inbound = [])).push(link)
+    if(owner !== null && owner !== source){
+        link.owner = owner
+        if(!owner.$inbound) owner.$inbound = new Set()
+        owner.$inbound.add(link)
+    }
     return link
 }
 
-function disconnect(source, signal, fn, receiver = null, owner = null){
-    for(let link = headOf(source, signal); link; link = link.nextSub){
-        if(!(link.flags & DEP) && link.fn === fn && link.receiver === receiver){
-            unsubscribe(link)
-            let inbound = owner !== null ? owner.$inbound : null
-            let at = inbound ? inbound.indexOf(link) : -1
-            if(at >= 0) inbound.splice(at, 1)
-            return true
-        }
-    }
-    return false
+function disconnect(source, signal, fn, receiver = null){
+    const head = headOf(source, signal)
+    if(!head) return false
+    const link = !(head.flags & DEP) && head.fn === fn && head.receiver === receiver
+        ? head : findConnection(source, signal, head, fn, receiver)
+    if(!link) return false
+    unsubscribe(link)
+    return true
 }
 
 // obj is destroyed: the connections it receives go (a destroyed receiver is disconnected)
 function dropConnections(obj){
     let inbound = obj.$inbound
     if(!inbound) return
+    for(let link of inbound) unsubscribe(link)
     obj.$inbound = null
-    for(let i = 0; i < inbound.length; i++) unsubscribe(inbound[i])
 }
 
 function connectHandler(source, signal, fn, scope){
@@ -177,8 +269,7 @@ function dropSubscribers(obj){
     for(let i = 1; i < subs.length; i += 2){
         for(let link = subs[i]; link; link = link.nextSub){
             if(link.flags & DEAD) continue
-            link.flags |= DEAD
-            stats.links--
+            retire(link)
         }
     }
     obj.$subs = null
@@ -264,21 +355,23 @@ function reportError(error, where){
 let depth = 0
 let dirty = []
 let callLater = []
-let deleteLater = []
 let polish = []
 
 function beginUpdate(){
     depth++
 }
 
+function inUpdate(){
+    return depth > 0
+}
+
 function endUpdate(){
     if(--depth > 0) return
     depth++
     try {
-        // Order: deferred calls, DOM writes, deferred deletes. Polish runs with the next frame, and while one is
-        // pending the DOM waits for it: a frame is rendered after its items are polished (QQuickWindow::polishItems).
-        // What a pass queues (a call or a delete from Component.onDestruction, an item changed by a delete) runs in
-        // another pass: the event loop would take it at once, nothing else may come to run it
+        // Order: deferred calls, DOM writes. Polish runs with the next frame, and while one is pending the DOM waits
+        // for it: a frame is rendered after its items are polished (QQuickWindow::polishItems). A delete is a posted
+        // event (QObject::deleteLater), see sendPostedEvents
         do {
             while(callLater.length){
                 let calls = callLater
@@ -295,12 +388,7 @@ function endUpdate(){
                 }
                 if(sceneChanged) sceneChanged()
             }
-            if(deleteLater.length){
-                let objects = deleteLater
-                deleteLater = []
-                for(let obj of objects) obj.$destroyNow()
-            }
-        } while(callLater.length || deleteLater.length || (dirty.length && !polish.length))
+        } while(callLater.length || (dirty.length && !polish.length))
     } finally {
         depth--
     }
@@ -416,7 +504,9 @@ const TIMER_BUDGET = 8
 let dueTimers = new Set()
 
 function timerScheduled(timer, interval){
-    timer.$due = now() + interval
+    // Zero timers are posted events. A frame can process their passes before polish,
+    // but must not take them out of order or dispatch them inside a synchronous update.
+    timer.$due = interval === 0 ? null : now() + interval
     dueTimers.delete(timer)
     dueTimers.add(timer)
 }
@@ -425,20 +515,23 @@ function timerDone(timer){
     dueTimers.delete(timer)
 }
 
-function runDueTimers(){
+function runDueTimers(canDispatch){
     let start = now()
-    while(dueTimers.size){
+    while(dueTimers.size && !stopped){
         let time = now()
         let due = []
+        let posted = false
         for(let timer of dueTimers){
-            if(timer.$due <= time) due.push(timer)
+            if(timer.$due === null) posted = true
+            else if(timer.$due <= time) due.push(timer)
         }
-        if(!due.length) return
+        if(posted && canDispatch) sendPostedEvents()
+        else if(!due.length) return
         // one pass of the event loop: the timers in the order they expire, the same expiry in the order they
         // started (stable sort)
         due.sort((a, b) => a.$due - b.$due)
         for(let timer of due){
-            if(dueTimers.has(timer) && timer.$due <= time) timer.$fireNow()
+            if(dueTimers.has(timer) && timer.$due !== null && timer.$due <= time) timer.$fireNow()
         }
         if(now() - start >= TIMER_BUDGET) return
     }
@@ -455,8 +548,9 @@ function runFrame(){
         polish = polishNextFrame.concat(polish)
         polishNextFrame = []
     }
+    let canDispatch = !inUpdate()
     batch(() => {
-        runDueTimers()
+        runDueTimers(canDispatch)
         let items = frameItems
         frameItems = []
         for(let item of items){
@@ -467,15 +561,20 @@ function runFrame(){
     })
 }
 
+function onFrame(){
+    dispatchPostedEvents()
+    runFrame()
+}
+
 function requestFrame(){
     if(frameRequested) return
     frameRequested = true
     if(typeof requestAnimationFrame !== 'function'){
-        frameTimer = setTimeout(runFrame, FRAME_INTERVAL)
+        frameTimer = setTimeout(onFrame, FRAME_INTERVAL)
         return
     }
-    frameHandle = requestAnimationFrame(runFrame)
-    frameTimer = setTimeout(runFrame, HIDDEN_FRAME_INTERVAL)
+    frameHandle = requestAnimationFrame(onFrame)
+    frameTimer = setTimeout(onFrame, HIDDEN_FRAME_INTERVAL)
 }
 
 function queueFrame(item){
@@ -495,9 +594,139 @@ function queueCall(fn){
     if(depth === 0) batch(() => {})
 }
 
+// ---- posted events (QCoreApplication::postEvent) -----------------------------------------------------------------------
+// The event loop takes the events posted before a pass in their order, never one posted in the pass itself
+// (QCoreApplicationPrivate::sendPostedEvents stops at insertionOffset). Only dispatch at task boundaries:
+// a batch can also start in a Promise callback, before the current task has finished.
+// - a delete (QObject::deleteLater, QML destroy()): once per object (deleteLaterCalled); the object lives until then;
+// - an event of the runtime (postFunction), such as the end of an asynchronous load of a component;
+// - the call of the delayed calls (QQmlDelayedCallQueue::ticked), posted when the first call is asked for and none is
+//   outstanding: it runs every call asked for until then, the ones asked for after it was posted too.
+
+// a task of its own: a message of a channel, which the browser does not throttle like a nested setTimeout
+let postTask = null
+function makePostTask(){
+    if(typeof MessageChannel === 'function'){
+        let channel = new MessageChannel()
+        let pending = []
+        channel.port1.onmessage = () => {
+            let fns = pending
+            pending = []
+            for(let fn of fns) fn()
+        }
+        // node: the port does not keep the process alive
+        if(typeof channel.port1.unref === 'function') channel.port1.unref()
+        return (fn) => {
+            pending.push(fn)
+            channel.port2.postMessage(0)
+        }
+    }
+    return (fn) => setTimeout(fn, 0)
+}
+
+let postedEvents = []
+let postedScheduled = false
+
+function postEvent(event){
+    postedEvents.push(event)
+    schedulePosted()
+}
+
+// QObject::deleteLater: the object is deleted by the event loop, once
 function queueDelete(obj){
-    deleteLater.push(obj)
-    if(depth === 0) batch(() => {})
+    if(obj.$f & (DELETE_LATER | DESTROYED)) return
+    obj.$f |= DELETE_LATER
+    postEvent({ obj, fn: null })
+}
+
+// an event posted by the runtime: fn runs in a later pass, in the order of the posted events
+function postFunction(fn){
+    postEvent({ obj: null, fn })
+}
+
+// QQmlDelayedCallQueue::m_delayedFunctionCalls; entry: { fn, thisObject, args, guard, guarded }, fn and thisObject name
+// the call (a function, or a method of an object)
+let delayedCalls = []
+let callbackOutstanding = false
+
+// QQmlDelayedCallQueue::addUniquelyAndExecuteLater: a call asked for again before it ran moves to the end of the queue and
+// takes the arguments of the last request; the guard is taken when the entry has none (m_objectGuard.isNull())
+function postCall(fn, thisObject, args, guard){
+    let index = delayedCalls.findIndex(call => call.fn === fn && call.thisObject === thisObject)
+    let call
+    if(index >= 0){
+        call = delayedCalls[index]
+        delayedCalls.splice(index, 1)
+    } else {
+        call = { fn, thisObject, args, guard: null, guarded: false }
+    }
+    delayedCalls.push(call)
+    if(!call.guard || call.guard.$f & DESTROYED){
+        if(guard){
+            call.guard = guard
+            call.guarded = true
+        }
+    }
+    call.args = args
+    if(!callbackOutstanding){
+        callbackOutstanding = true
+        postEvent({ obj: null, fn: null })
+    }
+}
+
+// QQmlDelayedCallQueue::ticked: the calls asked for so far; what they ask for is posted again
+function ticked(){
+    callbackOutstanding = false
+    let calls = delayedCalls
+    delayedCalls = []
+    for(let call of calls){
+        // DelayedFunctionCall::execute: a call guarded by a deleted object is dropped
+        if(call.guarded && (!call.guard || call.guard.$f & DESTROYED)) continue
+        try {
+            call.fn.apply(call.thisObject, call.args)
+        } catch(error) {
+            reportError(error, 'Qt.callLater')
+        }
+    }
+}
+
+function schedulePosted(){
+    if(postedScheduled) return
+    postedScheduled = true
+    if(!postTask) postTask = makePostTask()
+    postTask(runPostedTask)
+}
+
+function runPostedTask(){
+    postedScheduled = false
+    dispatchPostedEvents()
+}
+
+function dispatchPostedEvents(){
+    if(!stopped && postedEvents.length) batch(sendPostedEvents)
+}
+
+function sendPostedEvents(){
+    let events = postedEvents
+    postedEvents = []
+    // Qt.quit() in an event ends the event loop after this pass: the other events of the pass still come
+    for(let event of events){
+        if(event.fn){
+            try {
+                event.fn()
+            } catch(error) {
+                reportError(error, 'posted event')
+            }
+        } else if(!event.obj) ticked()
+        else if(!(event.obj.$f & DESTROYED)) event.obj.$destroyNow()
+    }
+    if(postedEvents.length) schedulePosted()
+}
+
+// the posted events, in the passes of the event loop that would follow, until none is left (at most rounds passes):
+// for a test or a benchmark, which has no event loop between its steps
+function sendPostedEventsNow(rounds = 100){
+    for(let i = 0; i < rounds && postedEvents.length; i++) batch(sendPostedEvents)
 }
 
 // ---- emission ----------------------------------------------------------------
@@ -535,11 +764,23 @@ function emit(obj, signal, a, b){
     emitArgs(obj, signal, null, a, b)
 }
 
-function emitArgs(obj, signal, args, a, b){
+function emitArgs(obj, signal, args, a, b, allowTail){
     if(obj.$f & (DESTROYED | BLOCKED)) return
     let head = headOf(obj, signal)
     let handler = obj.constructor.$type.handlers[signal]
     if(!head && !handler) return
+    // A single endpoint has no siblings to snapshot or reorder. A setter with
+    // no work after its notification can hand the next binding to the same loop.
+    if(head && !handler && !head.nextSub){
+        if(allowTail && depth && (head.flags & DEP)) return head.binding
+        beginUpdate()
+        try {
+            fire(head, args, a, b)
+        } finally {
+            endUpdate()
+        }
+        return
+    }
 
     beginUpdate()
     let start = scratch.length
@@ -623,7 +864,14 @@ function track(obj, signal){
         activeCursor = link.nextDep
         return
     }
-    for(link = binding.deps; link; link = link.nextDep){
+    // A live dependency is in both lists. Search from both ends of the edge,
+    // stopping when the shorter list is exhausted (wide expressions).
+    let subscriber = binding.deps && headOf(obj, signal)
+    for(link = binding.deps; link && subscriber; link = link.nextDep, subscriber = subscriber.nextSub){
+        if((subscriber.flags & DEP) && subscriber.binding === binding){
+            mark(subscriber, binding)
+            return
+        }
         if(link.source === obj && link.signal === signal){
             mark(link, binding)
             return
@@ -637,6 +885,19 @@ function track(obj, signal){
     else binding.deps = link
     activeTail = link
     subscribe(link)
+}
+
+// Only the alias' own notifier is captured. The getter still follows the current object,
+// while Qt may keep listening to the originally declared object or have no notifier.
+function readNestedAlias(target, signal, source, property, field){
+    track(target, signal)
+    const previous = active
+    active = null
+    try {
+        return source?.[property]?.[field]
+    } finally {
+        active = previous
+    }
 }
 
 function evaluate(binding){
@@ -684,51 +945,67 @@ function sweep(binding){
     }
 }
 
-// Like QQmlBinding::update: the flag covers evaluation, the write and the notification.
-function runBinding(binding){
-    if(binding.flags & DISPOSED || binding.target.$f & (DESTROYED | DELETING)) return
+function canUpdate(binding){
+    if(binding.flags & DISPOSED || binding.target.$f & (DESTROYED | DELETING)) return false
     if(binding.scope && scopeCleared(binding.scope)){
-        binding.target.$takeBinding(binding.prop)
+        binding.target.$takeBinding(binding.prop, binding)
         disposeBinding(binding)
-        return
+        return false
     }
     if(binding.flags & UPDATING){
         let name = binding.target.constructor.$type.props[binding.prop].name
         // QQuickAnchorsPrivate::updateHorizontalAnchors: an anchor update may nest up to three levels
         if(!(binding.flags & SETTER)){
             console.warn('JQML: ' + binding.target.constructor.name + ': Binding loop detected for property "' + name + '"' + (binding.fn.name ? ' (' + binding.fn.name + ')' : ''))
-            return
+            return false
         }
         if(binding.flags >= 3 * DEPTH){
             console.warn('JQML: Possible anchor loop detected on ' + (name === 'x' || name === 'width' ? 'horizontal' : 'vertical') + ' anchor.')
-            return
+            return false
         }
     }
-    binding.flags += DEPTH
-    binding.flags |= UPDATING
-    let previousBinding = runningBinding, previousFailed = runningFailed
-    runningBinding = binding
-    runningFailed = false
+    return true
+}
+
+// Like QQmlBinding::update, UPDATING covers evaluation, write and all nested
+// notifications. Keep the ancestors marked until the last synchronous write.
+// A branch, handler or custom setter still runs in the usual notification order.
+const updating = []
+function runBinding(binding){
+    if(!canUpdate(binding)) return
+    const start = updating.length
+    const previousBinding = runningBinding, previousFailed = runningFailed
+    const previousActive = active
     try {
-        let value = evaluate(binding)
-        // an error further down the notification does not stop the other subscribers of the signal. The write reads
-        // with no binding active: a binding enabled by a read of another one's evaluation (flushPending) gives that one
-        // no dependency on what its setter reads (QQmlBinding::update captures the expression only)
-        if(value !== NO_VALUE){
-            let previousActive = active
+        for(;;){
+            binding.flags += DEPTH
+            binding.flags |= UPDATING
+            runningBinding = binding
+            runningFailed = false
+            const value = evaluate(binding)
+            if(value === NO_VALUE) break
+            // A write (including a binding enabled by flushPending) must not
+            // collect dependencies for the expression that triggered it.
             active = null
+            let next
             try {
-                binding.target.$write(binding.prop, value)
+                next = binding.target.$write(binding.prop, value, true)
             } catch(error) {
                 reportError(error, binding.target.constructor.name + '.' + binding.target.constructor.$type.props[binding.prop].name)
-            } finally {
-                active = previousActive
             }
+            if(!runningFailed && erroredBindings.size) erroredBindings.delete(binding)
+            if(!next || !(next instanceof Binding) || !canUpdate(next)) break
+            updating.push(binding)
+            binding = next
         }
-        if(!runningFailed && erroredBindings.size) erroredBindings.delete(binding)
     } finally {
-        binding.flags -= DEPTH
-        if(binding.flags < DEPTH) binding.flags &= ~UPDATING
+        for(;;){
+            binding.flags -= DEPTH
+            if(binding.flags < DEPTH) binding.flags &= ~UPDATING
+            if(updating.length === start) break
+            binding = updating.pop()
+        }
+        active = previousActive
         runningBinding = previousBinding
         runningFailed = previousFailed
     }
@@ -804,14 +1081,17 @@ function completionOrder(current){
     if(!current.completed.length) return current.completed
     let pending = new Set(current.completed)
     let order = []
-    let visit = (obj) => {
-        if(pending.delete(obj)) order.push(obj)
-        let children = obj.$children
-        if(children){
-            for(let i = children.length - 1; i >= 0; i--) visit(children[i])
+    const stack = []
+    for(let root of current.roots){
+        stack.push(root)
+        while(stack.length && pending.size){
+            const obj = stack.pop()
+            if(pending.delete(obj)) order.push(obj)
+            const children = obj.$children
+            if(children) for(let child of children) stack.push(child)
         }
+        if(!pending.size) break
     }
-    for(let root of current.roots) visit(root)
     for(let obj of current.completed){
         if(pending.has(obj)) order.push(obj)
     }
@@ -885,11 +1165,13 @@ function enablePending(binding){
 // QObjectWrapper::getProperty -> QQmlData::flushPendingBinding: reading a property whose binding is still
 // pending enables that binding first. Anchors are bindings of anchors.*, not of x/width, so they stay pending
 function flushPending(obj, prop){
-    for(let binding = obj.$bindings; binding; binding = binding.next){
+    for(let binding = obj.$bindings; binding;){
+        const next = binding.next
         if(binding.prop === prop && binding.flags & PENDING && !(binding.flags & SETTER)){
             enablePending(binding)
-            return
+            if(binding.field === undefined) return
         }
+        binding = next
     }
 }
 
@@ -898,15 +1180,48 @@ function scheduleCompleted(obj){
     else obj.$complete()
 }
 
+// An on-demand snapshot. No global object registry or extra counters on hot paths.
+// Count only the supplied ownership tree and already materialized groups.
+function inspect(root){
+    const tree = { objects: 0, bindings: 0, dependencies: 0, maxDependencies: 0, inbound: 0, deadInbound: 0, facades: 0 }
+    const seen = new Set()
+    const stack = root ? [root] : []
+    while(stack.length){
+        const obj = stack.pop()
+        if(!obj || seen.has(obj) || obj.$f & DESTROYED) continue
+        seen.add(obj)
+        tree.objects++
+        if(obj.$children) for(let child of obj.$children) stack.push(child)
+        if(obj.$valueObjects) for(let child of obj.$valueObjects) if(child.$valueOwner === obj) stack.push(child)
+        for(let id of obj.constructor.$type.groups) if(obj.$v[id]) stack.push(obj.$v[id])
+        if(obj.$facades) tree.facades += typeof obj.$facades === 'function' ? 1 : obj.$facades.size
+        if(obj.$inbound) for(let link of obj.$inbound){
+            tree.inbound++
+            if(link.flags & DEAD) tree.deadInbound++
+        }
+        for(let binding = obj.$bindings; binding; binding = binding.next){
+            tree.bindings++
+            let count = 0
+            for(let link = binding.deps; link; link = link.nextDep) count++
+            tree.dependencies += count
+            tree.maxDependencies = Math.max(tree.maxDependencies, count)
+        }
+    }
+    const queues = { calls: callLater.length, deletes: postedEvents.filter(event => event.obj).length, dirty: dirty.length,
+        polish: polish.length + polishNextFrame.length, frames: frameItems.length, timers: dueTimers.size }
+    return { tree, queues, stats: { ...stats } }
+}
+
 module.exports = {
     PENDING,
     PRIORITY_GEOMETRY, PRIORITY_CROSS, PRIORITY_HANDLER, PRIORITY_NORMAL,
     DESTROYED, BLOCKED, COMPLETED, DELETING, SETTER,
     clearScope, scopeCleared, nextScope, parentScope, make, inContext, buildIn,
-    Link, Binding, stats,
+    Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
-    emit, emitArgs, track, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
+    emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
+    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, postFunction, dispatchPostedEvents, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
+    postCall,
     timerScheduled, timerDone,
     beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
     reportError,

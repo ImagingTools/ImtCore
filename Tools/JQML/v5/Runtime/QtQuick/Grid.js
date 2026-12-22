@@ -56,15 +56,15 @@ class Grid extends Positioner {
         engine.emitArgs(this, Positioner.SIGNAL_positioningComplete, [])
     }
     $write(id, value){
-        if(id === Grid.ROWSPACING) this.$rowSpacingSet = value !== undefined
-        if(id === Grid.COLUMNSPACING) this.$columnSpacingSet = value !== undefined
+        if(id === Grid.ROWSPACING) this.$rowSpacingSet = value >= 0
+        if(id === Grid.COLUMNSPACING) this.$columnSpacingSet = value >= 0
         super.$write(id, value)
     }
 }
 defineType(Grid, {
     props: {
-        rows: { kind: 'int', effect: relayout }, columns: { kind: 'int', effect: relayout },
-        rowSpacing: { kind: 'real', effect: relayout }, columnSpacing: { kind: 'real', effect: relayout },
+        rows: { kind: 'int', initial: -1, effect: relayout }, columns: { kind: 'int', initial: -1, effect: relayout },
+        rowSpacing: { kind: 'real', initial: -1, effect: relayout }, columnSpacing: { kind: 'real', initial: -1, effect: relayout },
         flow: { kind: 'int', effect: relayout },
         layoutDirection: { kind: 'int', effect: (grid) => { engine.emit(grid, Grid.SIGNAL_effectiveLayoutDirectionChanged); relayout(grid) } },
         effectiveLayoutDirection: { kind: 'int', readonly: true },

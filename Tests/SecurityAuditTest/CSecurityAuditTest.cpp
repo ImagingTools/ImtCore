@@ -1,0 +1,570 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
+#include "CSecurityAuditTest.h"
+
+
+// Qt includes
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
+// ACF includes
+#include <icomp/TSimComponentWrap.h>
+#include <icomp/TSimComponentsFactory.h>
+#include <iprm/CEnableableParamComp.h>
+#include <iprm/CComposedParamsSetComp.h>
+#include <iprm/CTextParamComp.h>
+#include <itest/CStandardTestExecutor.h>
+
+// ImtCore includes
+#include <imtauth/CSecurityAuditLogComp.h>
+#include <imtauth/CSettingsAuditComp.h>
+#include <imtauth/CSetupTokenComp.h>
+#include <imtauth/CUserInfo.h>
+#include <imtauth/SecurityAudit.h>
+#include <imtrest/Test/TSimModelComponentPtr.h>
+
+
+namespace
+{
+
+
+typedef imtauth::ISecurityAuditLog Audit;
+
+
+/**
+	Keeps the reported events.
+*/
+class CRecordingAuditLogComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::ISecurityAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CRecordingAuditLogComp);
+		I_REGISTER_INTERFACE(imtauth::ISecurityAuditLog);
+	I_END_COMPONENT;
+
+	virtual void ReportSecurityEvent(const Event& event) const override
+	{
+		m_events.append(event);
+	}
+
+	mutable QList<Event> m_events;
+};
+
+
+QList<QJsonObject> ReadLines(const QString& filePath)
+{
+	QList<QJsonObject> retVal;
+
+	QFile file(filePath);
+	if (!file.open(QIODevice::ReadOnly)){
+		return retVal;
+	}
+
+	const QList<QByteArray> lines = file.readAll().split('\n');
+	for (const QByteArray& line : lines){
+		if (!line.isEmpty()){
+			retVal.append(QJsonDocument::fromJson(line).object());
+		}
+	}
+
+	return retVal;
+}
+
+
+Audit::Event MakeEvent(const QByteArray& eventId, const QString& details = QString())
+{
+	Audit::Event event;
+	event.eventId = eventId;
+	event.outcome = Audit::O_FAILURE;
+	event.actorId = "alice";
+	event.subjectId = "bob";
+	event.productId = "Puma";
+	event.details = details;
+
+	return event;
+}
+
+
+} // anonymous namespace
+
+
+void CSecurityAuditTest::testEventLine_Fields()
+{
+	const QDateTime time(QDate(2026, 12, 1), QTime(10, 20, 30, 400), Qt::UTC);
+	const QByteArray line = imtauth::CSecurityAuditLogComp::CreateEventLine(MakeEvent("SignIn", "Password"), time);
+	QVERIFY(!line.contains('\n'));
+
+	const QJsonObject object = QJsonDocument::fromJson(line).object();
+	QCOMPARE(object.value("time").toString(), QString("2026-12-01T10:20:30.400Z"));
+	QCOMPARE(object.value("event").toString(), QString("SignIn"));
+	QCOMPARE(object.value("outcome").toString(), QString("failure"));
+	QCOMPARE(object.value("actor").toString(), QString("alice"));
+	QCOMPARE(object.value("subject").toString(), QString("bob"));
+	QCOMPARE(object.value("product").toString(), QString("Puma"));
+	QCOMPARE(object.value("details").toString(), QString("Password"));
+	QCOMPARE(object.value("severity").toString(), QString("warning"));
+
+	// Empty fields are left out
+	Audit::Event event;
+	event.eventId = "SignOut";
+	const QJsonObject shortObject = QJsonDocument::fromJson(imtauth::CSecurityAuditLogComp::CreateEventLine(event, time)).object();
+	QCOMPARE(shortObject.value("outcome").toString(), QString("success"));
+	QCOMPARE(shortObject.value("severity").toString(), QString("info"));
+	QVERIFY(!shortObject.contains("actor") && !shortObject.contains("details"));
+}
+
+
+void CSecurityAuditTest::testSeverity_FromEventAndOutcome()
+{
+	auto severityOf = [](const QByteArray& eventId, Audit::Outcome outcome, const QString& details = QString(), Audit::Severity severity = Audit::S_DEFAULT){
+		Audit::Event event;
+		event.eventId = eventId;
+		event.outcome = outcome;
+		event.details = details;
+		event.severity = severity;
+
+		return imtauth::GetSecurityEventSeverity(event);
+	};
+
+	namespace Events = imtauth::SecurityAuditEvents;
+	namespace Reasons = imtauth::SessionEndReasons;
+
+	QCOMPARE(severityOf(Events::s_signIn, Audit::O_SUCCESS), Audit::S_INFO);
+	QCOMPARE(severityOf(Events::s_passwordVerification, Audit::O_FAILURE), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_superuserSetup, Audit::O_FAILURE), Audit::S_WARNING);
+
+	// Successful, but protective or weakening an account
+	QCOMPARE(severityOf(Events::s_accountLocked, Audit::O_SUCCESS), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_secondFactorRemoved, Audit::O_SUCCESS), Audit::S_WARNING);
+
+	// The end of a session: ordinary, refused, or a sign of a stolen token
+	QCOMPARE(severityOf(Events::s_sessionEnded, Audit::O_SUCCESS, Reasons::s_expired), Audit::S_INFO);
+	QCOMPARE(severityOf(Events::s_sessionEnded, Audit::O_FAILURE, Reasons::s_removed), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_sessionEnded, Audit::O_SUCCESS, Reasons::s_refreshTokenReuse), Audit::S_CRITICAL);
+
+	// A severity given with the event wins
+	QCOMPARE(severityOf(Events::s_setupRequired, Audit::O_SUCCESS, QString(), Audit::S_WARNING), Audit::S_WARNING);
+	QCOMPARE(severityOf(Events::s_signIn, Audit::O_FAILURE, QString(), Audit::S_CRITICAL), Audit::S_CRITICAL);
+
+	// And is written to the line
+	Audit::Event event = MakeEvent(Events::s_sessionEnded, Reasons::s_refreshTokenReuse);
+	event.outcome = Audit::O_SUCCESS;
+	const QJsonObject object = QJsonDocument::fromJson(imtauth::CSecurityAuditLogComp::CreateEventLine(event, QDateTime::currentDateTimeUtc())).object();
+	QCOMPARE(object.value("severity").toString(), QString("critical"));
+}
+
+
+void CSecurityAuditTest::testSetupToken_IssuedOwnerOnlyAndChecked()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("Setup/setup-token.txt");
+
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+	audit->InitComponent();
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+	setupToken->SetStringAttr("FilePath", filePath);
+	setupToken->SetRef("SecurityAuditLog", audit);
+	setupToken->InitComponent();
+
+	const imtauth::ISetupTokenController& controller = static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl());
+
+	// No token before it is asked for
+	QVERIFY(!QFile::exists(filePath));
+	QVERIFY(controller.ReadSetupToken().isEmpty());
+	QVERIFY(!controller.CheckSetupToken("imt_stp_"));
+
+	QString location;
+	QVERIFY(controller.EnsureSetupToken(&location));
+	QCOMPARE(location, filePath);
+	const QByteArray token = controller.ReadSetupToken();
+	QVERIFY(token.startsWith("imt_stp_"));
+	QCOMPARE(token.size(), 40);
+
+#ifdef Q_OS_UNIX
+	const QFileDevice::Permissions permissions = QFile::permissions(filePath);
+	QVERIFY(permissions.testFlag(QFileDevice::ReadOwner));
+	QVERIFY(!permissions.testFlag(QFileDevice::ReadGroup) && !permissions.testFlag(QFileDevice::ReadOther));
+#endif
+
+	// The audit trail names the file, never the token
+	QCOMPARE(audit->m_events.size(), 1);
+	QCOMPARE(audit->m_events[0].eventId, imtauth::SecurityAuditEvents::s_setupTokenIssued);
+	QVERIFY(audit->m_events[0].details.contains(QStringLiteral("setup-token.txt")));
+	QVERIFY(!audit->m_events[0].details.contains(QString::fromUtf8(token)));
+
+	QVERIFY(controller.CheckSetupToken(token));
+	QVERIFY(controller.CheckSetupToken(token + "\n"));
+	QVERIFY(!controller.CheckSetupToken(QByteArray()));
+	QVERIFY(!controller.CheckSetupToken(token.left(token.size() - 1)));
+	QVERIFY(!controller.CheckSetupToken(imtauth::CSetupTokenComp::CreateToken()));
+
+	// Kept while it is not used, also by another instance on the same file (a restart)
+	QVERIFY(controller.EnsureSetupToken());
+	QCOMPARE(controller.ReadSetupToken(), token);
+	QCOMPARE(audit->m_events.size(), 1);
+
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> restarted;
+	restarted->SetStringAttr("FilePath", filePath);
+	restarted->InitComponent();
+	QVERIFY(static_cast<const imtauth::ISetupTokenController&>(restarted.GetImpl()).CheckSetupToken(token));
+
+	// Used once
+	QVERIFY(controller.RemoveSetupToken());
+	QVERIFY(!QFile::exists(filePath));
+	QVERIFY(!controller.CheckSetupToken(token));
+	QVERIFY(controller.RemoveSetupToken());
+
+	// A new setup gets a new token
+	QVERIFY(controller.EnsureSetupToken());
+	QVERIFY(controller.ReadSetupToken() != token);
+}
+
+
+void CSecurityAuditTest::testSetupToken_UntrustedFileIsReplaced()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("setup-token.txt");
+
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+	setupToken->SetStringAttr("FilePath", filePath);
+	setupToken->InitComponent();
+	const imtauth::ISetupTokenController& controller = static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl());
+
+	// A file written by somebody else with a token of his choice is not a token
+	QFile file(filePath);
+	QVERIFY(file.open(QIODevice::WriteOnly));
+	file.write("chosen-by-an-attacker\n");
+	file.close();
+	QVERIFY(controller.ReadSetupToken().isEmpty());
+	QVERIFY(!controller.CheckSetupToken("chosen-by-an-attacker"));
+
+#ifdef Q_OS_UNIX
+	// A well-formed token that others can read proves nothing
+	const QByteArray readableToken = imtauth::CSetupTokenComp::CreateToken();
+	QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+	file.write(readableToken + "\n");
+	file.close();
+	QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadOther));
+	QVERIFY(!controller.CheckSetupToken(readableToken));
+#endif
+
+	// Replaced by a new one, owner-only
+	QVERIFY(controller.EnsureSetupToken());
+	const QByteArray token = controller.ReadSetupToken();
+	QVERIFY(token.startsWith("imt_stp_"));
+	QVERIFY(controller.CheckSetupToken(token));
+#ifdef Q_OS_UNIX
+	QVERIFY(token != readableToken);
+	QVERIFY(!QFile::permissions(filePath).testFlag(QFileDevice::ReadOther));
+#endif
+}
+
+
+void CSecurityAuditTest::testSetupToken_WithoutFileIsRefused()
+{
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
+	setupToken->InitComponent();
+	const imtauth::ISetupTokenController& controller = static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl());
+
+	QVERIFY(!controller.EnsureSetupToken());
+	QVERIFY(controller.ReadSetupToken().isEmpty());
+	QVERIFY(!controller.CheckSetupToken(imtauth::CSetupTokenComp::CreateToken()));
+
+	// Two tokens are hardly ever the same
+	QVERIFY(imtauth::CSetupTokenComp::CreateToken() != imtauth::CSetupTokenComp::CreateToken());
+}
+
+
+void CSecurityAuditTest::testSanitize_MasksSecrets()
+{
+	typedef imtauth::CSecurityAuditLogComp Comp;
+
+	QCOMPARE(Comp::SanitizeText("token imt_pat_AbC123.def-xyz used", 100), QString("token imt_pat_*** used"));
+	QCOMPARE(Comp::SanitizeText("refresh imt_ort_grant.secret", 100), QString("refresh imt_ort_***"));
+	QCOMPARE(Comp::SanitizeText("server imt_srv_AbC123.def-xyz used", 100), QString("server imt_srv_*** used"));
+	QCOMPARE(Comp::SanitizeText("setup imt_stp_AbC123-def_xyz used", 100), QString("setup imt_stp_*** used"));
+	QCOMPARE(Comp::SanitizeText("jwt eyJhbGciOi.eyJzdWIiOiJ.sig_1 end", 100), QString("jwt [jwt] end"));
+	QCOMPARE(Comp::SanitizeText("Authorization: Bearer abc.def", 100), QString("Authorization: Bearer ***"));
+	QCOMPARE(Comp::SanitizeText("hash $pbkdf2-sha256$i=600000$c2FsdA$aGFzaA x", 100), QString("hash [hash] x"));
+	QCOMPARE(Comp::SanitizeText("md5 0123456789abcdef0123456789abcdef", 100), QString("md5 [hash]"));
+	QCOMPARE(Comp::SanitizeText("line\nbreak\ttab", 100), QString("line break tab"));
+	QCOMPARE(Comp::SanitizeText("abcdef", 3), QString("abc…"));
+
+	// IDs and logins stay readable
+	QCOMPARE(Comp::SanitizeText("4b0f8c2e-1a2b-4c3d-9e8f-0a1b2c3d4e5f alice", 100), QString("4b0f8c2e-1a2b-4c3d-9e8f-0a1b2c3d4e5f alice"));
+
+	// The line of an event carries the masked text
+	const QByteArray line = Comp::CreateEventLine(MakeEvent("TokenIssued", "imt_pat_secretvalue"), QDateTime::currentDateTimeUtc());
+	QVERIFY(!line.contains("secretvalue"));
+}
+
+
+void CSecurityAuditTest::testFile_WritesLinesOwnerOnly()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("Audit/security.log");
+
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetStringAttr("FilePath", filePath);
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->InitComponent();
+
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("SignIn"));
+	audit.ReportSecurityEvent(MakeEvent("SignOut"));
+
+	const QList<QJsonObject> lines = ReadLines(filePath);
+	QCOMPARE(lines.size(), 2);
+	QCOMPARE(lines[0].value("event").toString(), QString("SignIn"));
+	QCOMPARE(lines[1].value("event").toString(), QString("SignOut"));
+
+#ifdef Q_OS_UNIX
+	const QFileDevice::Permissions permissions = QFile::permissions(filePath);
+	QVERIFY(permissions.testFlag(QFileDevice::ReadOwner) && permissions.testFlag(QFileDevice::WriteOwner));
+	QVERIFY(!permissions.testFlag(QFileDevice::ReadGroup) && !permissions.testFlag(QFileDevice::ReadOther));
+	QVERIFY(!permissions.testFlag(QFileDevice::WriteGroup) && !permissions.testFlag(QFileDevice::WriteOther));
+#endif
+}
+
+
+void CSecurityAuditTest::testFile_RotatesBySize()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("security.log");
+
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetStringAttr("FilePath", filePath);
+	auditLog->SetIntAttr("MaxFileSize", 64 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 2);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+
+	QFile currentFile(filePath);
+	QVERIFY(currentFile.open(QIODevice::WriteOnly));
+	const QByteArray oversizedContent(64 * 1024, 'x');
+	QCOMPARE(currentFile.write(oversizedContent), qint64(oversizedContent.size()));
+	currentFile.close();
+
+	const QString firstArchivePath = filePath + QStringLiteral(".1");
+	QFile firstArchive(firstArchivePath);
+	QVERIFY(firstArchive.open(QIODevice::WriteOnly));
+	QCOMPARE(firstArchive.write("archive"), qint64(7));
+	firstArchive.close();
+#ifdef Q_OS_UNIX
+	QVERIFY(firstArchive.setPermissions(
+		QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+		QFileDevice::ReadGroup | QFileDevice::WriteGroup |
+		QFileDevice::ReadOther | QFileDevice::WriteOther));
+#endif
+
+	auditLog->InitComponent();
+
+	// About 1 KiB per line: 300 lines fill more than four files of 64 KiB
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("InitialRotation"));
+#ifdef Q_OS_UNIX
+	const QFileDevice::Permissions archivedPermissions = QFile::permissions(filePath + QStringLiteral(".2"));
+	QVERIFY(archivedPermissions.testFlag(QFileDevice::ReadOwner) && archivedPermissions.testFlag(QFileDevice::WriteOwner));
+	QVERIFY(!archivedPermissions.testFlag(QFileDevice::ReadGroup) && !archivedPermissions.testFlag(QFileDevice::ReadOther));
+	QVERIFY(!archivedPermissions.testFlag(QFileDevice::WriteGroup) && !archivedPermissions.testFlag(QFileDevice::WriteOther));
+#endif
+	QVERIFY(QFile::remove(filePath));
+	QVERIFY(QFile::remove(filePath + QStringLiteral(".1")));
+	QVERIFY(QFile::remove(filePath + QStringLiteral(".2")));
+
+	const QString details(900, QLatin1Char('x'));
+	for (int index = 0; index < 300; ++index){
+		audit.ReportSecurityEvent(MakeEvent(QByteArray::number(index), details));
+	}
+
+	QVERIFY(QFile::exists(filePath));
+	QVERIFY(QFile::exists(filePath + ".1"));
+	QVERIFY(QFile::exists(filePath + ".2"));
+	QVERIFY(!QFile::exists(filePath + ".3"));
+	QVERIFY(QFileInfo(filePath).size() <= 64 * 1024);
+	QVERIFY(QFileInfo(filePath + ".1").size() <= 64 * 1024);
+
+	// The newest event is in the current file, the older ones in the rotated files, in order
+	const QList<QJsonObject> current = ReadLines(filePath);
+	const QList<QJsonObject> previous = ReadLines(filePath + ".1");
+	QCOMPARE(current.last().value("event").toString(), QString("299"));
+	QCOMPARE(previous.last().value("event").toString().toInt() + 1, current.first().value("event").toString().toInt());
+}
+
+
+void CSecurityAuditTest::testOptOut_WritesNothing()
+{
+	QTemporaryDir directory;
+	QVERIFY(directory.isValid());
+	const QString filePath = directory.filePath("security.log");
+
+	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> enabled;
+	enabled->InitComponent();
+	static_cast<iprm::IEnableableParam&>(enabled.GetImpl()).SetEnabled(false);
+
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetStringAttr("FilePath", filePath);
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->SetRef("EnabledParam", enabled);
+	auditLog->InitComponent();
+
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("SignIn"));
+	QVERIFY(!QFile::exists(filePath));
+
+	static_cast<iprm::IEnableableParam&>(enabled.GetImpl()).SetEnabled(true);
+	audit.ReportSecurityEvent(MakeEvent("SignIn"));
+	QCOMPARE(ReadLines(filePath).size(), 1);
+}
+
+
+void CSecurityAuditTest::testWithoutFile_ReportsToLogOnly()
+{
+	// A composition that sets no path (e.g. a server that only forwards the events to its log)
+	icomp::TSimSharedComponentPtr<imtauth::CSecurityAuditLogComp> auditLog;
+	auditLog->SetIntAttr("MaxFileSize", 10 * 1024 * 1024);
+	auditLog->SetIntAttr("MaxFileCount", 3);
+	auditLog->SetBoolAttr("ForwardToLog", false);
+	auditLog->SetBoolAttr("UseSyslog", false);
+	auditLog->InitComponent();
+
+	const Audit& audit = static_cast<const Audit&>(auditLog.GetImpl());
+	audit.ReportSecurityEvent(MakeEvent("ConfigurationChanged"));
+}
+
+
+void CSecurityAuditTest::testUserChange_CreatedPasswordAndRights()
+{
+	imtauth::CUserInfo previous;
+	previous.SetId("bob");
+	previous.SetPasswordHash("old-hash");
+	previous.SetPasswordChangedAt(QDateTime::currentDateTimeUtc().addDays(-10));
+	previous.AddToGroup("g1");
+	previous.AddRole("Puma", "viewer");
+
+	imtauth::CUserInfo current;
+	current.CopyFrom(previous);
+	current.SetPasswordHash("new-hash");
+	current.SetPasswordChangedAt(QDateTime::currentDateTimeUtc());
+	current.SetEnabled(false);
+	current.RemoveFromGroup("g1");
+	current.AddToGroup("g2");
+	current.AddRole("Puma", "editor");
+
+	const QList<Audit::Event> events = imtauth::CreateUserChangeAuditEvents(previous, QByteArrayList(), current, "Puma", "Puma", "admin");
+	QCOMPARE(events.size(), 2);
+
+	QCOMPARE(events[0].eventId, imtauth::SecurityAuditEvents::s_passwordReset);
+	QCOMPARE(events[0].actorId, QByteArray("admin"));
+	QCOMPARE(events[0].subjectId, QByteArray("bob"));
+	QVERIFY(!events[0].details.contains("hash"));
+
+	QCOMPARE(events[1].eventId, imtauth::SecurityAuditEvents::s_userRightsChanged);
+	QVERIFY(events[1].details.contains("account disabled"));
+	QVERIFY(events[1].details.contains("groups: added g2; removed g1"));
+	QVERIFY(events[1].details.contains("roles: added editor"));
+
+	// Nothing changed: no event
+	QVERIFY(imtauth::CreateUserChangeAuditEvents(current, QByteArrayList(), current, "Puma", "Puma", "admin").isEmpty());
+
+	// A new user
+	imtauth::CUserInfo empty;
+	const QList<Audit::Event> createdEvents = imtauth::CreateUserChangeAuditEvents(empty, QByteArrayList(), current, "Puma", "Puma", "admin");
+	QVERIFY(!createdEvents.isEmpty());
+	QCOMPARE(createdEvents[0].eventId, imtauth::SecurityAuditEvents::s_userCreated);
+}
+
+
+void CSecurityAuditTest::testUserChange_RenewedHashIsNoPasswordChange()
+{
+	imtauth::CUserInfo previous;
+	previous.SetId("bob");
+	previous.SetPasswordHash("md5-hash");
+
+	imtauth::CUserInfo current;
+	current.CopyFrom(previous);
+	current.SetPasswordHash("$pbkdf2-sha256$renewed");
+
+	QVERIFY(imtauth::CreateUserChangeAuditEvents(previous, QByteArrayList(), current, "Puma", "Puma", "admin").isEmpty());
+
+	// The first local password of an existing account without one is a password set for the user
+	imtauth::CUserInfo externalUser;
+	externalUser.SetId("carol");
+
+	imtauth::CUserInfo internalUser;
+	internalUser.CopyFrom(externalUser);
+	internalUser.SetPasswordHash("$pbkdf2-sha256$first");
+	internalUser.SetPasswordChangedAt(QDateTime::currentDateTimeUtc());
+
+	const QList<Audit::Event> firstPasswordEvents = imtauth::CreateUserChangeAuditEvents(externalUser, QByteArrayList(), internalUser, "Puma", "Puma", "admin");
+	QCOMPARE(firstPasswordEvents.size(), 1);
+	QCOMPARE(firstPasswordEvents[0].eventId, imtauth::SecurityAuditEvents::s_passwordReset);
+}
+
+
+void CSecurityAuditTest::testSettings_ReportsChangedGroupsOnly()
+{
+	TSimModelComponentPtr<iprm::CTextParamComp> serverParam;
+	TSimModelComponentPtr<iprm::CTextParamComp> policyParam;
+	serverParam->InitComponent();
+	policyParam->InitComponent();
+
+	TSimModelComponentPtr<iprm::CComposedParamsSetComp> settings;
+	settings->InsertMultiRef("Parameters", serverParam);
+	settings->InsertMultiRef("Parameters", policyParam);
+	settings->InsertMultiAttr("ParametersId", QByteArray("Server"));
+	settings->InsertMultiAttr("ParametersId", QByteArray("PasswordPolicy"));
+	settings->InsertMultiAttr("ParametersName", QString("Server"));
+	settings->InsertMultiAttr("ParametersName", QString("Password Policy"));
+	settings->InsertMultiAttr("ParametersDescription", QString());
+	settings->InsertMultiAttr("ParametersDescription", QString());
+	settings->SetIdAttr("TypeId", "Default");
+	settings->InitComponent();
+
+	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> recorder;
+	recorder->InitComponent();
+
+	icomp::TSimSharedComponentPtr<imtauth::CSettingsAuditComp> settingsAudit;
+	settingsAudit->SetRef("Settings", settings);
+	settingsAudit->SetRef("SecurityAuditLog", recorder);
+	settingsAudit->SetStringAttr("SettingsName", "Server settings");
+	settingsAudit->InitComponent();
+
+	iprm::IParamsSet& paramsSet = static_cast<iprm::IParamsSet&>(settings.GetImpl());
+	iprm::ITextParam* policyTextPtr = dynamic_cast<iprm::ITextParam*>(paramsSet.GetEditableParameter("PasswordPolicy"));
+	QVERIFY(policyTextPtr != nullptr);
+
+	policyTextPtr->SetText("12");
+	QVERIFY(!recorder->m_events.isEmpty());
+	const Audit::Event& event = recorder->m_events.last();
+	QCOMPARE(event.eventId, imtauth::SecurityAuditEvents::s_configurationChanged);
+	QCOMPARE(event.subjectId, QByteArray("Server settings"));
+	QCOMPARE(event.details, QString("Changed: PasswordPolicy"));
+	QVERIFY(!event.details.contains("12"));
+
+	// The same value again is no change
+	const int count = int(recorder->m_events.size());
+	policyTextPtr->SetText("12");
+	QCOMPARE(int(recorder->m_events.size()), count);
+
+	QCOMPARE(imtauth::CSettingsAuditComp::GetChangedGroups({{"A", "1"}, {"B", "2"}}, {{"A", "1"}, {"B", "3"}, {"C", "4"}}), QByteArrayList() << "B" << "C");
+}
+
+
+I_ADD_TEST(CSecurityAuditTest);
+
+

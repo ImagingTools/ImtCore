@@ -148,6 +148,12 @@ QHostAddress CHttpRequest::GetRemoteAddress() const
 }
 
 
+void CHttpRequest::SetRemoteAddress(const QHostAddress& remoteAddress)
+{
+	m_remoteAddress = remoteAddress;
+}
+
+
 std::shared_ptr<IHttpRequestBodySink> CHttpRequest::GetBodySink() const
 {
 	return m_bodySinkPtr;

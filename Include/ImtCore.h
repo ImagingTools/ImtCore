@@ -54,10 +54,9 @@ SQL and NoSQL database connectivity and management.
 - imtmdbx - MDBX embedded database wrapper
 - imtmongo - MongoDB integration and utilities
 
-\subsection LicensingSystem 4. Licensing System (4 libraries)
-Software and hardware product license management. (\ref Include/imtlic/README.md, \ref Include/imtlicgql/README.md, \ref Include/imtlicdb/README.md)
+\subsection LicensingSystem 4. Licensing System (3 libraries)
+Software and hardware product license management. (\ref Include/imtlic/README.md, \ref Include/imtlicgql/README.md)
 - imtlic - License management core (features, instances, validation)
-- imtlicdb - License database persistence
 - imtlicgql - License GraphQL API
 - imtlicgui - License management UI
 

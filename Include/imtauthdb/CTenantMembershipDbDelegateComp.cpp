@@ -10,7 +10,6 @@
 #include <imtauth/ITenantMembership.h>
 #include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/imtdb.h>
-#include <idoc/CStandardDocumentMetaInfo.h>
 
 
 namespace imtauthdb
@@ -147,56 +146,6 @@ QByteArray CTenantMembershipDbDelegateComp::CreateUpdateObjectQuery(
 }
 
 
-QByteArray CTenantMembershipDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QStringList escapedIds;
-	for (const QByteArray& id : objectIds){
-		escapedIds << QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(id)));
-	}
-
-	return QStringLiteral(R"(DELETE FROM "%1" WHERE "Id" IN (%2);)")
-			.arg(*m_tableNameAttrPtr, escapedIds.join(", ")).toUtf8();
-}
-
-
-QByteArray CTenantMembershipDbDelegateComp::CreateDeleteObjectSetQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const iprm::IParamsSet* /*paramsPtr*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CTenantMembershipDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	// Memberships don't have a name field
-	return QByteArray();
-}
-
-
-QByteArray CTenantMembershipDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	// Memberships don't have a description field
-	return QByteArray();
-}
-
-
 bool CTenantMembershipDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 		const QSqlRecord& record,
 		idoc::IDocumentMetaInfo& metaInfo) const
@@ -212,19 +161,6 @@ bool CTenantMembershipDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
 	}
 
 	return true;
-}
-
-
-idoc::MetaInfoPtr CTenantMembershipDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	idoc::MetaInfoPtr metaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-	return metaInfoPtr;
-}
-
-
-bool CTenantMembershipDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
 }
 
 

@@ -9,19 +9,31 @@ namespace imtdoc
 // public methods
 
 CDocumentSavedEvent::CDocumentSavedEvent(
-	const QByteArray& userId,
+	const QByteArray& workspaceId,
 	const QByteArray& documentId,
 	const QByteArray& documentTypeId,
 	const QString& documentName,
 	const QByteArray& documentSourceRef,
 	bool isDirty)
 {
-	m_userId = userId;
+	m_workspaceId = workspaceId;
 	m_documentId = documentId;
 	m_documentTypeId = documentTypeId;
 	m_documentName = documentName;
 	m_documentSourceRef = documentSourceRef;
 	m_isDirty = isDirty;
+}
+
+
+void CDocumentSavedEvent::SetSavedDocumentData(const istd::IChangeableSharedPtr& documentPtr)
+{
+	m_savedDocumentPtr = documentPtr;
+}
+
+
+istd::IChangeableSharedPtr CDocumentSavedEvent::GetSavedDocumentData() const
+{
+	return m_savedDocumentPtr;
 }
 
 
@@ -34,5 +46,4 @@ QByteArray CDocumentSavedEvent::Type() const
 
 
 } // namespace imtdoc
-
 

@@ -38,6 +38,10 @@ GqlRequest {
 		SDL object created from sdlObjectComp
 	*/
 	property var sdlObject: null;
+
+	// Enable for handlers that only copy data from the response or use it synchronously.
+	property bool releasePreviousResponse: false
+	property QtObject __ownedResponse: null
 	
 	/**
 		SDL structure that will come from the server
@@ -49,6 +53,18 @@ GqlRequest {
 
 	// Unique ID of the last sent request (X-Request-ID header), e.g. a DocumentChanged notification names the request that made the change
 	property string requestId: ""
+
+	// The ID of the request whose answer onResult() or onError() handles now: one sender may have several requests on their way,
+	// and they may answer in another order. The answer of the last request has responseRequestId === requestId
+	property string responseRequestId: ""
+
+	// Drops the answers of the requests sent before the last one: for a search, where only the last text counts
+	property bool dropOutdatedResponses: false
+
+	// True while the answer handled now is of the last request sent
+	function isLatestResponse(){
+		return root.responseRequestId === root.requestId
+	}
 
 	// Emitted once per request: -1 - error, 1 - success response. A request refused as Unauthorized
 	// ends when the authorization decides: sent again with a new token, or onAuthorizationLost()
@@ -74,8 +90,14 @@ GqlRequest {
 			return;
 		}
 
-		if (sdlObjectComp){
-			sdlObject = sdlObjectComp.createObject(root)
+		if (root.sdlObjectComp){
+			let previous = root.__ownedResponse
+			let response = root.sdlObjectComp.createObject(root)
+			root.__ownedResponse = root.releasePreviousResponse ? response : null
+			root.sdlObject = response
+			if (previous && root.releasePreviousResponse){
+				previous.destroy()
+			}
 		}
 		
 		if (sdlObject){
@@ -204,6 +226,16 @@ GqlRequest {
 	}
 
 	onStateChanged: {
+		if (state === "Loading"){
+			return
+		}
+
+		// A client that does not name the answered request (replyRequestId) answers the last one
+		root.responseRequestId = root.replyRequestId ? root.replyRequestId : root.requestId
+		if (root.dropOutdatedResponses && (state === "Ready" || state === "Error") && !root.isLatestResponse()){
+			return
+		}
+
 		if (state === "Error"){
 			// Transport-level failure (server unreachable, 5xx, empty body). Passing
 			// no type deliberately opens no modal: this state is now reached by every
@@ -215,7 +247,7 @@ GqlRequest {
 		}
 		else if (state === "Forbidden"){
 			// Not refreshed: the authorization signs out. No modal, the request ends failed
-			root.finished(-1);
+			root.onAuthorizationLost();
 		}
 		else if (state === "Unauthorized"){
 			// Not ended here: AuthorizationController sends it again after the refresh or calls onAuthorizationLost()

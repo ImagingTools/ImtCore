@@ -142,8 +142,8 @@ FilterDelegateBase {
 		}
 
 		function formatShortMonth(date){
-			let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-							"Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+			let months = [qsTr("Jan"), qsTr("Feb"), qsTr("Mar"), qsTr("Apr"), qsTr("May"), qsTr("Jun"),
+							qsTr("Jul"), qsTr("Aug"), qsTr("Sep"), qsTr("Oct"), qsTr("Nov"), qsTr("Dec")]
 			let day = String(date.getDate()).padStart(2, '0')
 			let month = months[date.getMonth()]
 			return day + " " + month

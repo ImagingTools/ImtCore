@@ -11,6 +11,14 @@
 #include <QtCore/QString>
 #include <QtCore/QUuid>
 
+// ACF includes
+#include <iprm/IParamsSet.h>
+
+
+namespace iqt
+{
+	class ITranslationManager;
+}
 
 
 /**
@@ -19,6 +27,9 @@
 */
 namespace imtbase
 {
+
+
+class IObjectCollection;
 
 /**
 	\brief This is a similar implementation from the Guidelines Support Library (GSL), which is used deliberately for explicit type narrowing. 
@@ -54,6 +65,21 @@ static const inline QByteArray s_permissionPathHeaderId = QByteArrayLiteral("per
 static const inline QByteArray s_languageIdHeaderId = QByteArrayLiteral("languageid");
 // Unique ID of a client request; e.g. a DocumentChanged notification names the request that made the change
 static const inline QByteArray s_requestIdHeaderId = QByteArrayLiteral("X-Request-ID");
+// ID of the document action a server-side request writes into (see imtdb::IDocumentActionJournal); set only by the server itself,
+// the context creators remove it from the requests of clients
+static const inline QByteArray s_documentActionHeaderId = QByteArrayLiteral("x-imt-document-action");
+
+
+/**
+	A text of an .acc file in the given language: the texts of the attributes are translated in the context "Attribute".
+*/
+QString TranslateAttributeText(const iqt::ITranslationManager* translationManagerPtr, const QString& text, const QByteArray& languageId);
+
+/**
+	The message of a failed write to \a collection for its caller: a concurrent change of the same object
+	(IObjectCollection::OS_CONFLICT) has its own message, every other failure gets \a failureMessage.
+*/
+QString GetWriteFailureMessage(const IObjectCollection& collection, const QString& failureMessage);
 
 
 inline bool isValidUuid(const QByteArray& value)
@@ -77,6 +103,26 @@ inline bool isValidUuid(const QByteArray& value)
 	const QUuid uuid(idText);
 	return !uuid.isNull();
 }
+
+
+/**
+	Tells whether \a paramsSet holds the parameter \a paramId of another type than \a Interface. A selection that cannot apply
+	such a parameter is not made, instead of being made without it.
+*/
+template<class Interface>
+bool HasParameterOfAnotherType(const iprm::IParamsSet& paramsSet, const QByteArray& paramId)
+{
+	const iser::ISerializable* parameterPtr = paramsSet.GetParameter(paramId);
+
+	return parameterPtr != nullptr && dynamic_cast<const Interface*>(parameterPtr) == nullptr;
+}
+
+
+
+/**
+	The IDs once each, in their order and without empty ones: a list can have tens of thousands of them.
+*/
+QByteArrayList UniqueIds(const QByteArrayList& ids);
 
 
 } // namespace imtbase

@@ -25,7 +25,7 @@ public:
 		I_ASSIGN(m_smtpClientCompPtr, "SmtpClient", "SMTP client", false, "SmtpClient");
 		I_ASSIGN(m_smtpMessageCreatorCompPtr, "SmtpMessageCreator", "SMTP message creator", false, "SmtpMessageCreator");
 		I_ASSIGN(m_subjectAttrPtr, "Subject", "Subject of the letter", true, "Imaging Tools: Password Recovery");
-		I_ASSIGN(m_bodyTemplateAttrPtr, "BodyTemplate", "Text of the letter, %1 is the account name and %2 is the code", true, "Your code to restore access to the '%1' account : %2");
+		I_ASSIGN(m_bodyTemplateAttrPtr, "BodyTemplate", "Text of the letter, %1 is the code; nothing the user can write goes into it", true, "Your code to restore access to your account: %1\n\nThe code is valid for a few minutes. If you did not ask for it, ignore this letter: your password stays unchanged.");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IUserVerificationCodeSender)

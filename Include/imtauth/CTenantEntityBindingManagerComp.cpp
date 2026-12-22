@@ -171,6 +171,29 @@ QByteArrayList CTenantEntityBindingManagerComp::GetEntityIds(const QByteArray& t
 }
 
 
+QByteArrayList CTenantEntityBindingManagerComp::GetTenantIds(const QByteArray& entityType, const QByteArray& entityId) const
+{
+	QByteArrayList retVal;
+	if (entityType.isEmpty() || entityId.isEmpty()){
+		return retVal;
+	}
+
+	imtbase::IComplexCollectionFilter::FilterExpression filterExpr;
+	filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("EntityType", QString::fromUtf8(entityType));
+	filterExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("EntityId", QString::fromUtf8(entityId));
+
+	for (const QByteArray& bindingId : SelectBindingIds(filterExpr, nullptr)){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const ITenantEntityBinding* bindingPtr = m_bindingsCollectionCompPtr->GetObjectData(bindingId, dataPtr) ? dynamic_cast<const ITenantEntityBinding*>(dataPtr.GetPtr()) : nullptr;
+		if (bindingPtr != nullptr && !bindingPtr->GetTenantId().isEmpty() && !retVal.contains(bindingPtr->GetTenantId())){
+			retVal.append(bindingPtr->GetTenantId());
+		}
+	}
+
+	return retVal;
+}
+
+
 bool CTenantEntityBindingManagerComp::HasOrganizationBinding(const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr) const
 {
 	if (entityType.isEmpty() || entityId.isEmpty()){

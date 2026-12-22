@@ -44,6 +44,8 @@ its current state and the rest of the request is applied.
   enabled one.
 - `imtauthgql::CUserControllerComp::OnRegisterUser` — self-registration always creates an enabled
   account, regardless of what the (unauthenticated) request sends.
+  The account is stored only after `ConfirmRegistration` with the code sent to its e-mail
+  (see [EmailVerification.md](EmailVerification.md)).
 
 Ignoring the field rather than refusing the request matters: the administration UI does not fill it
 for a non-superuser, so it arrives as `enabled: false`, and refusing it left non-superusers unable to
@@ -91,8 +93,8 @@ ImtCore integrates with LDAP / Active Directory:
 - `imtauthgql::CLdapAuthorizationControllerComp` — authenticates users against the directory and
   joins them into the user collection on first login.
 - `imtauth::CLdapCredentialControllerComp` — validates directory credentials.
-- `imtauth::CLdapUserCollectionControllerComp` / `CLdapUserCollectionJoinerComp` — synchronize
-  directory accounts into the user collection.
+- `imtauth::CLdapUserCollectionControllerComp` — reads the directory accounts; the authorization controller
+  takes the SID and the e-mail of an account from it.
 - `UserData.systemInfos` (`SystemInfo` in `Users.sdl`) records which identity system each account
   belongs to; roles and groups are assigned locally, so authorization stays under local control
   even for externally managed accounts.

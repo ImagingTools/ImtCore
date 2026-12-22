@@ -104,6 +104,7 @@ private slots:
 	void ExtensionFilterStarAllowsExtensionlessTest();
 	void SortByNameDescendingTest();
 	void SortBySizeFilesAfterDirsTest();
+	void FolderSizesTest();
 
 private:
 	void ConfigureProvider(const QString& rootPath, bool showFiles = true, bool showHidden = false);

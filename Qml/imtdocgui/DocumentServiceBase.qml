@@ -18,6 +18,9 @@ QtObject {
 	property var doRedoOverride: null
 	property var getUndoInfoOverride: null
 
+	// Closed here, not yet closed on the server: documentId -> objectId. Lists and notifications do not bring them back.
+	property var __serverClosingDocuments: ({})
+
 	signal startGetOpenedDocumentList()
 	signal openedDocumentListReceived(var documentListInfo)
 	signal openedDocumentListReceiveFailed(string message)
@@ -420,6 +423,10 @@ QtObject {
 		return index >= 0
 	}
 
+	function documentIsClosingOnServer(documentId){
+		return root.__serverClosingDocuments[documentId] !== undefined
+	}
+
 	function updateDocumentRepresentation(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index >= 0){
@@ -511,6 +518,12 @@ QtObject {
 		}
 
 		return __internal.openedDocuments[index].name
+	}
+
+	function documentHasPendingUpdates(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+		return decorator ? decorator.hasPendingDocumentUpdates() : false
 	}
 
 	function documentIsDirty(documentId){
@@ -667,6 +680,18 @@ QtObject {
 		__internal.maybeEmitDocumentReady(documentId)
 	}
 
+	// A view the editor of the document creates itself, e.g. a page of the editor: the hosts do not create it, so it brings its representation controller
+	function onEmbeddedViewCreated(documentId, view, viewTypeId, representationControllerComp){
+		let index = getDocumentIndexByDocumentId(documentId)
+		if (index < 0 || !view || !viewTypeId || !representationControllerComp){
+			console.error("Unable to add embedded view '" + viewTypeId + "' to document '" + documentId + "'")
+			return
+		}
+
+		__internal.openedDocuments[index].embeddedControllerComps[viewTypeId] = representationControllerComp
+		__internal.openedDocuments[index].addView(viewTypeId, view)
+	}
+
 	function getDocumentServiceActiveView(){
 		return __internal.documentManagerActiveView
 	}
@@ -764,7 +789,7 @@ QtObject {
 			return
 		}
 
-		if (documentIsOpened(documentId)){
+		if (documentIsOpened(documentId) || documentIsClosingOnServer(documentId)){
 			return
 		}
 
@@ -780,7 +805,7 @@ QtObject {
 			return
 		}
 
-		if (documentIsOpened(documentId)){
+		if (documentIsOpened(documentId) || documentIsClosingOnServer(documentId)){
 			return
 		}
 
@@ -881,6 +906,8 @@ QtObject {
 				property bool isClosing: false
 				property bool representationReceived: false
 				property var views: ({})
+				// ViewTypeId -> representation controller factory of an embedded view (see onEmbeddedViewCreated)
+				property var embeddedControllerComps: ({})
 				property DocumentDecorator documentDecorator: DocumentDecorator {
 					documentId: documentData.id
 					documentName: documentData.name
@@ -910,7 +937,9 @@ QtObject {
 				signal viewAdded(string viewTypeId, var view)
 
 				onViewAdded: {
-					let representationControllerFactory = root.getDocumentRepresentationControllerFactory(typeId, viewTypeId)
+					let representationControllerFactory = viewTypeId in embeddedControllerComps
+								? embeddedControllerComps[viewTypeId]
+								: root.getDocumentRepresentationControllerFactory(typeId, viewTypeId)
 					if (representationControllerFactory === null){
 						console.error("Unable to register view '"+viewTypeId+"' to document '"+id+"'")
 						return

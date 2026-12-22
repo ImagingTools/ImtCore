@@ -967,6 +967,14 @@ ViewBase {
 		}
 	}
 
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Product name")
+		isMissing: !productViewContainer.productData || productViewContainer.productData.m_productName === ""
+	}
+
 	Component {
 		id: generalPageComp
 

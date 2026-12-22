@@ -36,6 +36,7 @@
 #include <imtservergql/CDocumentRevisionControllerComp.h>
 #include <imtservergql/CCommandsControllerComp.h>
 #include <imtservergql/CSettingsControllerComp.h>
+#include <imtservergql/CServerSettingsControllerComp.h>
 #include <imtservergql/CProgressManagerPublisherComp.h>
 #include <imtservergql/CGqlCollectionImportControllerComp.h>
 #include <imtservergql/CCollectionImportControllerComp.h>
@@ -49,6 +50,9 @@
 #include <imtservergql/CSimpleGqlContextCreatorComp.h>
 #include <imtservergql/CFilterableSelectControllerComp.h>
 #include <imtservergql/CFileSystemControllerComp.h>
+#include <imtservergql/CFileSystemPublisherComp.h>
+#include <imtservergql/CFileSystemUploadControllerComp.h>
+#include <imtservergql/CFileSystemUploadPublisherComp.h>
 #include <imtservergql/CUserGroupParamsSetJoinerComp.h>
 
 
@@ -87,6 +91,7 @@ typedef imtservergql::CHeadersDataProviderComp HeadersDataProvider;
 typedef imtservergql::CDocumentRevisionControllerComp DocumentRevisionController;
 typedef imtservergql::CCommandsControllerComp CommandsController;
 typedef imtservergql::CSettingsControllerComp SettingsController;
+typedef imtservergql::CServerSettingsControllerComp ServerSettingsController;
 typedef imtservergql::CProgressManagerPublisherComp ProgressManagerPublisher;
 typedef imtservergql::CGqlCollectionImportControllerComp GqlCollectionImportController;
 typedef imtservergql::CCollectionImportControllerComp CollectionImportController;
@@ -101,6 +106,9 @@ typedef imtservergql::CSimpleGqlContextCreatorComp SimpleGqlContextCreator;
 typedef imtservergql::CFilterableSelectControllerComp FilterableSelectController;
 typedef imtservergql::CUserGroupParamsSetJoinerComp UserGroupParamsSetJoiner;
 typedef imtservergql::CFileSystemControllerComp FileSystemController;
+typedef imtservergql::CFileSystemPublisherComp FileSystemPublisher;
+typedef imtservergql::CFileSystemUploadControllerComp FileSystemUploadController;
+typedef imtservergql::CFileSystemUploadPublisherComp FileSystemUploadPublisher;
 
 
 } // namespace ImtServerGqlPck

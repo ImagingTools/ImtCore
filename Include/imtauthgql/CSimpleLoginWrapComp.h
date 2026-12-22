@@ -20,6 +20,7 @@
 #include <imtauth/ISuperuserProvider.h>
 #include <imtauth/IUserPermissionsController.h>
 #include <imtauth/ILoginInfoProvider.h>
+#include <imtauth/ISecondFactorLogin.h>
 
 
 namespace imtauthgql
@@ -31,6 +32,7 @@ class CSimpleLoginWrapComp:
 			public iauth::ILogin,
 			public iauth::IRightsProvider,
 			public imtauth::IAccessTokenProvider,
+			virtual public imtauth::ISecondFactorLogin,
 			virtual public imtauth::IUserPermissionsController,
 			virtual public imtauth::ILoginInfoProvider
 {
@@ -41,6 +43,7 @@ public:
 		I_REGISTER_INTERFACE(ILogin);
 		I_REGISTER_INTERFACE(IRightsProvider);
 		I_REGISTER_INTERFACE(IAccessTokenProvider);
+		I_REGISTER_INTERFACE(imtauth::ISecondFactorLogin);
 		I_REGISTER_INTERFACE(imtauth::IUserPermissionsController);
 		I_REGISTER_INTERFACE(imtauth::ILoginInfoProvider);
 		I_ASSIGN(m_userInfoFactCompPtr, "UserFactory", "Factory used for creation of the new user", true, "UserFactory");
@@ -56,8 +59,10 @@ public:
 	virtual bool Login(const QString& userName, const QString& password) override;
 	virtual bool Logout() override;
 
+	// reimplemented (imtauth::ISecondFactorLogin)
+	virtual LoginResult LoginWithSecondFactor(const QString& userName, const QString& password, const QString& secondFactorCode) override;
+
 	// Additional login methods
-	virtual bool LoginWithRefreshToken(const QString& userName, const QByteArray& refreshToken);
 	virtual QByteArray GetRefreshToken() const;
 
 	// reimplemented (iauth::IRightsProvider)
@@ -74,7 +79,6 @@ public:
 
 	// reimplemented (imtauth::ILoginInfoProvider)
 	virtual QByteArray GetLoggedUserId() const override;
-	virtual imtauth::IUserInfoUniquePtr GetLoggedUserInfo() const override;
 
 private:
 	mutable iauth::CUser m_loggedUser;

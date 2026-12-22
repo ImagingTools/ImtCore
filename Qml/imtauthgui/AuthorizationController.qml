@@ -27,23 +27,44 @@ QtObject {
 	signal loginFailed(string message);
 	// The credentials are right, but the password has expired and must be changed before the login
 	signal passwordChangeRequired();
+	// The password was right; the sign-in waits for the code of the second factor (mfaCode)
+	signal mfaRequired();
+	// The password was right; a second factor must be set up first (MfaApiClient)
+	signal mfaSetupRequired();
 	
 	signal loggedIn();
 	signal loggedOut();
 	signal tenantSelected(string tenantId);
 	signal tenantSelectionFailed(string error);
+	// Allows document views that do not register a global service to veto an implicit switch.
+	signal checkImplicitTenantSwitch(var request);
+
+	function canSwitchTenantImplicitly(hasUnsavedDocuments){
+		var request = {"blocked": hasUnsavedDocuments === true}
+		root.checkImplicitTenantSwitch(request)
+		return !request.blocked
+	}
 	signal changePasswordSuccessfully();
 	signal changePasswordFailed(string message, var violatedRules);
 	signal registerSuccessfully();
 	signal registerFailed(string message, var violatedRules);
+	// The account is created after the code sent to its e-mail is confirmed
+	signal registrationConfirmationRequired(string registrationId);
+	signal registrationConfirmationFailed(string message);
 
 	// --- Sign-in with external accounts (Google, Apple, Facebook) ---
 	signal externalLoginProvidersLoaded();
+	// The system use notification (IEC 62443-4-2 CR 1.12) was read from the server
+	signal systemUseNotificationLoaded();
 	signal externalAccountLinked(string providerId);
 	signal externalLoginFailed(string message);
+	// The external account is known; the sign-in waits for the code of the second factor (completeExternalLoginWithCode)
+	signal externalLoginMfaRequired(string message);
+	// The organization of the user signs in with this provider only
+	signal externalProviderRequired(string providerId, string providerName);
 
 	// --- Tenant membership lifecycle events ---
-	// Emitted by membership-aware views (e.g. TenantCollectionView) so other
+	// Emitted by membership-aware views (e.g. the user panel) so other
 	// components anywhere in the app (e.g. an open TenantEditor) can react and
 	// reload without being directly coupled to the originating view.
 	signal tenantInvitationReceived(string tenantId, string tenantName, string role);
@@ -64,6 +85,13 @@ QtObject {
 
 	// Properties to store remember me state and credentials
 	property bool rememberMe: false
+	// System use notification shown before the sign-in; empty: none
+	property string systemUseNotificationText: ""
+	property bool systemUseNotificationAcknowledgmentRequired: false
+	// Set by the sign-in page when the user accepts the notification; sent with every sign-in
+	property bool systemUseNotificationAccepted: false
+	// The notification is being read: the sign-in waits for it, so it is not refused for a notification not shown yet
+	property bool systemUseNotificationLoading: false
 	property string lastUser: ""
 	property string storedRefreshToken: ""
 	property bool __loginSettingsLoading: false
@@ -72,10 +100,15 @@ QtObject {
 	property var __permissionsRefreshCallbacks: []
 	property bool __tenantRemovalSwitchInProgress: false
 	property bool __tenantSwitchInProgress: false
+	readonly property bool tenantSwitchInProgress: root.__tenantSwitchInProgress
 	property string __pendingTenantId: ""
 	property bool __hasPendingTenantSwitch: false
 	// An inactive organization cannot be selected; it is activated outside of any organization first.
 	property string __activationTenantId: ""
+	// Asks after an interactive sign-in which organization to enter: chooseOrganization(userId), answered by enterOrganization
+	property var organizationChooser: null
+	// The organization chosen at sign-in is being entered: the application is shown once it is
+	property bool __loginOrganizationPending: false
 
 	property bool __refreshInProgress: false
 	property int __sessionGeneration: 0
@@ -137,13 +170,11 @@ QtObject {
 		root.refreshPendingInvitations()
 		__membershipSubscription.registerSubscription()
 		__organizationMembersSubscription.registerSubscription()
-		tenantCollectionListener.registerSubscription()
 	}
 
 	function __stopTenantTracking() {
 		__membershipSubscription.unRegisterSubscription()
 		__organizationMembersSubscription.unRegisterSubscription()
-		tenantCollectionListener.unRegisterSubscription()
 	}
 
 	function __updatePendingInvitations(invitationsList) {
@@ -289,10 +320,14 @@ QtObject {
 				root.tenantInvitationRejected(tenantId, membershipId)
 			} else if (notificationType === "OwnershipTransferred" || notificationType === 3) {
 				root.tenantOwnershipTransferred(tenantId)
+				if (tenantId !== "" && tenantId === root.currentTenantId){
+					root.__onAccessChanged(true)
+				}
 			} else if (notificationType === "MembershipRoleChanged" || notificationType === 4) {
 				root.tenantMembershipRoleChanged(tenantId, userId, role)
 			} else if (notificationType === "MembershipRemoved" || notificationType === 5) {
 				root.tenantMembershipRemoved(tenantId, userId)
+				root.__leaveRemovedTenant(tenantId, userId)
 			} else if (notificationType === "InvitationRevoked" || notificationType === 6) {
 				root.tenantInvitationRevoked(tenantId, membershipId)
 			}
@@ -597,7 +632,10 @@ QtObject {
 			function getHeaders() { return request.sessionOwner.getHeaders() }
 			function onResult(data) {
 				if (request.canDispatch()) {
-					if (request.sessionOwner === root.logoutRefreshGqlSender) {
+					if (request.sessionOwner === root.logoutGqlSender && data && data.logoutUrl) {
+						root.__openProviderLogout(data.logoutUrl)
+					}
+					else if (request.sessionOwner === root.logoutRefreshGqlSender) {
 						if (data && data.ok && data.userSession && data.userSession.accessToken)
 							root.__sendLogout(data.userSession.accessToken, "")
 					}
@@ -720,6 +758,8 @@ QtObject {
 	// cannot distinguish two sessions of the same account.
 	function __sharedRefreshToken() {
 		let local = root.userTokenProvider.refreshToken
+		if (Qt.platform.os === "web" && !root.rememberMe)
+			return local
 		let localAccess = root.getAccessToken()
 		let browserToken = String(root.storage.value("refreshToken", ""))
 		let browserAccess = String(root.storage.value("accessToken", ""))
@@ -877,7 +917,10 @@ QtObject {
 				if (item.gqlRequestRef && item.gqlData !== undefined && item.gqlData !== null) {
 					if (item.gqlRequestRef.sessionOwner)
 						item.gqlRequestRef.accessToken = root.getAccessToken()
-					item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders)
+					if (item.gqlRequestRef.responseContext !== undefined)
+						item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders, item.gqlRequestRef.responseContext)
+					else
+						item.gqlRequestRef.setGqlQuery(item.gqlData, item.gqlHeaders)
 				}
 			} catch (e) {
 				// One stale/destroyed sender (e.g. the view that issued it was closed while
@@ -921,8 +964,8 @@ QtObject {
 			// would risk clobbering an active session.
 			if (status === "EXISTS" && !root.isLoggedIn()){
 				if (Qt.platform.os === "web"){
-					// Check storage for existing session tokens
-					let token = root.storage.value("accessToken", "");
+					// An opted-out login must not be restored from persisted session data.
+					let token = root.rememberMe ? root.storage.value("accessToken", "") : "";
 					if (token && token !== ""){
 						root.readDataFromStorage()
 						root.setAccessToken(root.getAccessToken())
@@ -952,13 +995,17 @@ QtObject {
 	
 	property UserTokenProvider userTokenProvider: UserTokenProvider {
 		productId: root.productId;
+		systemUseNotificationAccepted: root.systemUseNotificationAccepted;
 		onAccepted: {
 			root.__endSessionWork()
 			let claims = root.__readTokenClaims(accessToken)
 			root.currentTenantId = claims && claims.tenantId ? claims.tenantId : ""
 			root.currentTenantName = ""
-			if (!root.rememberMe)
+			if (!root.rememberMe) {
 				root.clearRefreshToken()
+				if (Qt.platform.os === "web")
+					root.removeDataFromStorage()
+			}
 			root.saveRefreshTokenIfRememberMe();
 
 			if (isTokenGlobal){
@@ -967,7 +1014,7 @@ QtObject {
 			}
 
 			root.refreshPermissions(function(){
-				root.loggedIn();
+				root.__startSession();
 			});
 
 			if (passwordExpiresInDays > 0){
@@ -983,6 +1030,18 @@ QtObject {
 		onPasswordExpired: {
 			root.passwordChangeRequired();
 		}
+
+		onMfaRequired: {
+			root.mfaRequired();
+		}
+
+		onMfaSetupRequired: {
+			root.mfaSetupRequired();
+		}
+
+		onExternalProviderRequired: {
+			root.externalProviderRequired(providerId, providerName);
+		}
 	}
 	
 	function readDataFromStorage(){
@@ -996,6 +1055,7 @@ QtObject {
 		userTokenProvider.systemId = storage.value("systemId", "");
 		userTokenProvider.productId = storage.value("productId", "");
 		userTokenProvider.permissions = normalizePermissions(storage.value("permissions", ""));
+		userTokenProvider.isSuperuser = storage.value("isSuperuser", "") === "true";
 		root.currentTenantId = storage.value("tenantId", "");
 		root.currentTenantName = storage.value("tenantName", "");
 	}
@@ -1011,11 +1071,13 @@ QtObject {
 		}
 
 		root.currentTenantName = tenantName;
-		if (Qt.platform.os === "web" && root.__checkSharedSession())
+		if (Qt.platform.os === "web" && root.__browserSessionStored && root.__checkSharedSession())
 			storage.setValue("tenantName", tenantName);
 	}
 
 	function saveDataToStorage(){
+		if (!root.rememberMe)
+			return
 		root.__browserSessionStored = true
 		storage.setValue("accessToken", userTokenProvider.accessToken);
 		storage.setValue("refreshToken", userTokenProvider.refreshToken);
@@ -1024,6 +1086,7 @@ QtObject {
 		storage.setValue("systemId", userTokenProvider.systemId);
 		storage.setValue("productId", userTokenProvider.productId);
 		storage.setValue("permissions", normalizePermissions(userTokenProvider.permissions).join(';'));
+		storage.setValue("isSuperuser", userTokenProvider.isSuperuser ? "true" : "false");
 		storage.setValue("tenantId", root.currentTenantId);
 		storage.setValue("tenantName", root.currentTenantName);
 	}
@@ -1036,6 +1099,7 @@ QtObject {
 		storage.remove("systemId");
 		storage.remove("productId");
 		storage.remove("permissions");
+		storage.remove("isSuperuser");
 		storage.remove("tenantId");
 		storage.remove("tenantName");
 	}
@@ -1092,7 +1156,7 @@ QtObject {
 	}
 	
 	function loggedUserIsSuperuser(){
-		return userTokenProvider.login === "su";
+		return userTokenProvider.isSuperuser;
 	}
 	
 	function getLoggedUserId(){
@@ -1128,6 +1192,13 @@ QtObject {
 		root.__logoutToken = ""
 	}
 
+	// The session came from an external provider: the provider ends its own session too (single logout)
+	function __openProviderLogout(logoutUrl) {
+		let url = String(logoutUrl)
+		if (url.indexOf("https://") === 0 || url.indexOf("http://") === 0)
+			Qt.openUrlExternally(url)
+	}
+
 	function __endSessionWork() {
 		root.__sessionGeneration++
 		root.__browserSessionStored = false
@@ -1143,8 +1214,63 @@ QtObject {
 		root.__hasPendingTenantSwitch = false
 		root.__pendingTenantId = ""
 		root.__activationTenantId = ""
+		root.__loginOrganizationPending = false
 		root.__recentRetries = []
 		root.__dropPendingRequests()
+	}
+
+	// After an interactive sign-in the user chooses the organization to work in; a restored session keeps its own
+	function __startSession() {
+		if (root.tenantsEnabled && root.currentTenantId === "" && root.organizationChooser) {
+			root.organizationChooser.chooseOrganization(root.userTokenProvider.userId)
+			return
+		}
+
+		root.loggedIn()
+	}
+
+	// tenantId: the organization chosen at sign-in, empty for the personal space
+	function enterOrganization(tenantId) {
+		// Signed out while the choice was open
+		if (root.userTokenProvider.accessToken === "")
+			return
+
+		if (!tenantId || tenantId === root.currentTenantId) {
+			root.loggedIn()
+			return
+		}
+
+		root.__loginOrganizationPending = true
+		root.selectTenant(tenantId)
+	}
+
+	function __loginOrganizationKey() {
+		return "Login_organization_" + root.userTokenProvider.userId
+	}
+
+	// The remembered choice of this user on this device: an organization id, "personal" or empty
+	function rememberedLoginOrganization() {
+		if (root.userTokenProvider.userId === "")
+			return ""
+
+		let value = root.storage.value(root.__loginOrganizationKey(), "")
+		return value ? String(value) : ""
+	}
+
+	function rememberLoginOrganization(tenantId) {
+		if (root.userTokenProvider.userId === "")
+			return
+
+		root.storage.setValue(root.__loginOrganizationKey(), tenantId ? tenantId : "personal")
+		root.organizationsChanged()
+	}
+
+	function forgetLoginOrganization() {
+		if (root.userTokenProvider.userId === "")
+			return
+
+		root.storage.setValue(root.__loginOrganizationKey(), "")
+		root.organizationsChanged()
 	}
 	
 	// reasonMessage: optional user-facing explanation for forced logout (session expiry, etc.).
@@ -1155,6 +1281,7 @@ QtObject {
 	}
 
 	function __endLocalSession(reasonMessage, ownsSession) {
+		let ownsBrowserStorage = ownsSession && root.__browserSessionStored
 		let ownsSettings = ownsSession && (!root.storage.value("Login_storedRefreshToken", "") || root.rememberMe)
 		root.__endSessionWork()
 		if (reasonMessage && reasonMessage !== ""){
@@ -1167,14 +1294,17 @@ QtObject {
 		userTokenProvider.refreshToken = ""
 		userTokenProvider.systemId = ""
 		userTokenProvider.permissions = []
+		userTokenProvider.isSuperuser = false
 		currentTenantId = ""
 		currentTenantName = ""
+		// The next user reads and accepts the system use notification again
+		systemUseNotificationAccepted = false
 		pendingInvitations = []
 		pendingInvitationsCount = 0
 		setAccessToken("");
 		setRefreshToken("");
 		
-		if (ownsSession && Qt.platform.os === "web"){
+		if (ownsBrowserStorage && Qt.platform.os === "web"){
 			removeDataFromStorage();
 		}
 		
@@ -1208,9 +1338,13 @@ QtObject {
 		}
 	}
 	
+	// Code of the second factor sent with the next login; the page sets it when the server asks for it
+	property string mfaCode: ""
+
 	function login(login, password){
 		root.__sessionGeneration++
-		userTokenProvider.authorization(login, password)
+		userTokenProvider.authorization(login, password, root.mfaCode)
+		root.mfaCode = ""
 	}
 	
 	function getUserMode(){
@@ -1225,31 +1359,19 @@ QtObject {
 		return currentTenantId
 	}
 
-	function _isCurrentTenantRemoved(changeInfo) {
-		if (!changeInfo || changeInfo.operation !== "removed")
-			return false
+	// The user left the organization of the session: the session goes on without an organization
+	function __leaveRemovedTenant(tenantId, userId) {
+		if (!tenantId || tenantId !== root.currentTenantId)
+			return
 
-		if (!root.currentTenantId || root.currentTenantId === "")
-			return false
-
-		var removedIds = changeInfo.itemIds || []
-		for (var i = 0; i < removedIds.length; i++) {
-			if (removedIds[i] === root.currentTenantId)
-				return true
-		}
-
-		return false
-	}
-
-	function _handleRemovedTenant(changeInfo) {
-		if (!_isCurrentTenantRemoved(changeInfo))
+		if (userId !== root.userTokenProvider.userId)
 			return
 
 		if (root.__tenantRemovalSwitchInProgress)
 			return
 
 		root.__tenantRemovalSwitchInProgress = true
-		PopupManager.addInfoMessage(qsTr("The current organization has been deleted. Switching to no organization."), true)
+		PopupManager.addInfoMessage(qsTr("You are no longer a member of the current organization. Switching to no organization."), true)
 		root.selectTenant("")
 	}
 
@@ -1304,6 +1426,12 @@ QtObject {
 			root.handleAuthFailure("", null)
 		}
 
+		// The organization chosen at sign-in is entered, or could not be: the application opens in the session there is
+		if (root.__loginOrganizationPending) {
+			root.__loginOrganizationPending = false
+			root.loggedIn()
+		}
+
 		root.__startPendingTenantSwitch()
 	}
 
@@ -1316,21 +1444,6 @@ QtObject {
 		__hasPendingTenantSwitch = false
 		if (tenantId !== root.currentTenantId)
 			root.selectTenant(tenantId)
-	}
-
-	property RemoteCollectionChangeListener tenantCollectionListener: RemoteCollectionChangeListener {
-		collectionId: "Tenants"
-		currentUserId: root.userTokenProvider.userId
-		autoSubscribe: false
-
-		onRemoved: {
-			console.log("RemoteCollectionChangeListener onRemoved", changeInfo)
-			root._handleRemovedTenant(changeInfo)
-		}
-
-		function getHeaders() {
-			return {}
-		}
 	}
 
 	function isStrongUserManagement(){
@@ -1353,8 +1466,8 @@ QtObject {
 		registerUserRequestSender.send(registerUserInput)
 	}
 
-	function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions){
-		userTokenProvider.setLoginData(refreshToken, accessToken, userId, login, systemId, permissions)
+	function setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser){
+		userTokenProvider.setLoginData(refreshToken, accessToken, userId, login, systemId, permissions, isSuperuser)
 	}
 
 	property RegisterUserInput registerUserInput: RegisterUserInput {
@@ -1373,6 +1486,9 @@ QtObject {
 						PopupManager.addSuccessMessage(qsTr("The user has been successfully registered"), true);
 						root.registerSuccessfully();
 					}
+					else if (m_registrationId != ""){
+						root.registrationConfirmationRequired(m_registrationId);
+					}
 					else{
 						root.registerFailed(m_message, m_violatedRules);
 					}
@@ -1387,6 +1503,39 @@ QtObject {
 		}
 	}
 	
+	function confirmRegistration(registrationId, code){
+		confirmRegistrationInput.m_registrationId = registrationId;
+		confirmRegistrationInput.m_code = code;
+		confirmRegistrationRequestSender.send(confirmRegistrationInput);
+	}
+
+	property ConfirmRegistrationInput confirmRegistrationInput: ConfirmRegistrationInput {}
+
+	property GqlSdlRequestSender confirmRegistrationRequestSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		requestType: 1; // Mutation
+		gqlCommandId: ImtauthUsersSdlCommandIds.s_confirmRegistration;
+
+		sdlObjectComp: Component {
+			ConfirmRegistrationPayload {
+				onFinished: {
+					if (m_success){
+						PopupManager.addSuccessMessage(qsTr("The user has been successfully registered"), true);
+						root.registerSuccessfully();
+					}
+					else{
+						root.registrationConfirmationFailed(m_message);
+					}
+				}
+			}
+		}
+
+		function onError(message, type) {
+			console.warn("Auth: confirmRegistration request error:", message, type);
+			root.registrationConfirmationFailed(message);
+		}
+	}
+
 	property ChangePasswordInput changePasswordInput : ChangePasswordInput {}
 	property GqlSdlRequestSender changePasswordGqlSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
@@ -1432,6 +1581,16 @@ QtObject {
 			var headers = ({})
 			headers[root.authenticationTokenHeaderId] = root.__logoutToken
 			return headers
+		}
+
+		sdlObjectComp: Component {
+			LogoutPayload {
+				onFinished: {
+					if (m_logoutUrl !== ""){
+						root.__openProviderLogout(m_logoutUrl)
+					}
+				}
+			}
 		}
 
 	}
@@ -1589,6 +1748,7 @@ QtObject {
 						root.userTokenProvider.refreshToken = m_userSession.m_refreshToken;
 						root.userTokenProvider.userId = m_userSession.m_userId;
 						root.userTokenProvider.login = root.refreshTokenForLoginGqlSender.userName;
+						root.userTokenProvider.isSuperuser = m_userSession.m_isSuperuser === true;
 						root.currentTenantId = m_userSession.m_tenantId || "";
 						root.currentTenantName = m_userSession.m_tenantName || "";
 						
@@ -1671,7 +1831,8 @@ QtObject {
 						Events.sendEvent("AccessTokenRefreshed", {})
 
 						root.refreshPermissions(function(){
-							root.tenantSelected(root.currentTenantId);
+							if (!root.__loginOrganizationPending)
+								root.tenantSelected(root.currentTenantId);
 							root.__completeTenantSwitch()
 							root.__continueTenantActivation()
 						});
@@ -1733,6 +1894,15 @@ QtObject {
 	// The provider page opens in the browser; the server receives its answer, this client polls for the result.
 	// A browser opens a window only within a click, so the logins are prepared before: the click opens a ready URL.
 
+	function loadSystemUseNotification(){
+		root.systemUseNotificationLoading = true
+		root.__sendWithoutAccessToken(systemUseNotificationGqlSender)
+		// A request that could not be sent does not hold the sign-in
+		if (systemUseNotificationGqlSender.state !== "Loading"){
+			root.systemUseNotificationLoading = false
+		}
+	}
+
 	function loadExternalLoginProviders(){
 		if (!root.externalLoginEnabled){
 			root.cancelExternalLogin()
@@ -1764,11 +1934,24 @@ QtObject {
 	function prepareExternalLogins(isLink){
 		let queue = root.__prepareQueue.slice()
 		for (let i = 0; i < root.externalLoginProviders.length; i++){
-			queue.push({ "providerId": String(root.externalLoginProviders[i].id), "isLink": isLink })
+			let providerId = String(root.externalLoginProviders[i].id)
+			if (!root.__isPrepareQueued(queue, providerId, isLink)){
+				queue.push({ "providerId": providerId, "isLink": isLink })
+			}
 		}
 		root.__prepareQueue = queue
 
 		root.__prepareNextExternalLogin()
+	}
+
+	function __isPrepareQueued(queue, providerId, isLink){
+		for (let i = 0; i < queue.length; i++){
+			if (queue[i].providerId === providerId && queue[i].isLink === isLink){
+				return true
+			}
+		}
+
+		return false
 	}
 
 	function __prepareNextExternalLogin(){
@@ -1784,6 +1967,7 @@ QtObject {
 		prepareExternalLoginInput.m_providerId = next.providerId
 		prepareExternalLoginInput.m_productId = root.productId
 		prepareExternalLoginInput.m_link = next.isLink
+		prepareExternalLoginInput.m_systemUseNotificationAccepted = root.systemUseNotificationAccepted
 
 		if (next.isLink){
 			prepareExternalLoginGqlSender.send(prepareExternalLoginInput)
@@ -1861,6 +2045,7 @@ QtObject {
 		beginExternalLoginInput.m_providerId = providerId
 		beginExternalLoginInput.m_productId = root.productId
 		beginExternalLoginInput.m_link = isLink
+		beginExternalLoginInput.m_systemUseNotificationAccepted = root.systemUseNotificationAccepted
 
 		if (isLink){
 			beginExternalLoginGqlSender.send(beginExternalLoginInput)
@@ -1918,6 +2103,18 @@ QtObject {
 			return
 		}
 
+		// Every poll without the code would count as a failed attempt: the login waits for the code of the user
+		if (status === "MfaRequired"){
+			externalLoginPollTimer.stop()
+			root.externalLoginMfaRequired(message ? message : "")
+			return
+		}
+
+		if (status === "MfaSetupRequired"){
+			root.__failExternalLogin(message ? message : qsTr("Set up two-factor authentication with the password sign-in first"))
+			return
+		}
+
 		let providerId = root.externalLoginProviderId
 
 		if (status === "SignedIn" && authorization){
@@ -1928,7 +2125,8 @@ QtObject {
 						authorization.m_userId,
 						authorization.m_username,
 						authorization.m_systemId,
-						root.normalizePermissions(authorization.m_permissions))
+						root.normalizePermissions(authorization.m_permissions),
+						authorization.m_isSuperuser)
 			return
 		}
 
@@ -1942,12 +2140,62 @@ QtObject {
 		root.__failExternalLogin(message)
 	}
 
+	// Finish an external login that waits for the second factor (externalLoginMfaRequired)
+	function completeExternalLoginWithCode(code){
+		if (root.__externalLoginId === "" || completeExternalLoginGqlSender.state === "Loading"){
+			return
+		}
+
+		completeExternalLoginInput.m_loginId = root.__externalLoginId
+		completeExternalLoginInput.m_mfaCode = code
+		root.__sendWithoutAccessToken(completeExternalLoginGqlSender, completeExternalLoginInput)
+		completeExternalLoginInput.m_mfaCode = ""
+	}
+
 	property Timer externalLoginPollTimer: Timer {
 		interval: 2000
 		repeat: true
 
 		onTriggered: {
 			root.__pollExternalLogin()
+		}
+	}
+
+	property GqlSdlRequestSender systemUseNotificationGqlSender: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthAuthorizationSdlCommandIds.s_getSystemUseNotification
+
+		// Every answer ends the waiting, also a refused request that gets no onError()
+		onFinished: {
+			root.systemUseNotificationLoading = false
+		}
+
+		sdlObjectComp: Component {
+			SystemUseNotification {
+				onFinished: {
+					root.systemUseNotificationText = m_enabled && m_text ? m_text : ""
+					root.systemUseNotificationAcknowledgmentRequired = m_enabled && m_acknowledgmentRequired
+					root.systemUseNotificationLoaded()
+				}
+			}
+		}
+
+		function createQueryParams(query){
+		}
+
+		function getHeaders(){
+			return root.__emptyAuthTokenHeaders()
+		}
+
+		function onError(message, type){
+			// Older servers know no notification. A failed read is shown as none too: the sign-in page reads it again
+			// after a refused sign-in, and the server still refuses a sign-in it requires the acceptance for
+			console.warn("Auth: the system use notification is not available:", message)
+			// A failed read ends the waiting too, else the sign-in stays disabled
+			root.systemUseNotificationLoading = false
+			root.systemUseNotificationText = ""
+			root.systemUseNotificationAcknowledgmentRequired = false
+			root.systemUseNotificationLoaded()
 		}
 	}
 

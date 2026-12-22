@@ -25,12 +25,17 @@
 #include <imtserverapp/CComplexCollectionFilterRepresentationController.h>
 #include <imtserverapp/CDocumentFilterRepresentationController.h>
 #include <imtserverapp/CDocumentIdFilterRepresentationController.h>
+#include <imtserverapp/CObjectIdFilterRepresentationController.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtauth/IUserActionManager.h>
 #include <imtauth/CTenantFilterParam.h>
+#include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IDocumentShareManager.h>
+#include <imtauth/IDocumentTenantTransfer.h>
+#include <imtauthgql/ISpaceAccessProvider.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection_fwd.h>
 
 
@@ -55,6 +60,9 @@ public:
 		I_ASSIGN(m_collectionIdAttrPtr, "CollectionId", "Collection-ID", true, "");
 		I_ASSIGN(m_collectionNameAttrPtr, "CollectionName", "Collection Name", true, "");
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Manager of the document shares; if set, documents of the collection can be shared with related organizations", false, "DocumentShareManager");
+		I_ASSIGN(m_contractDocumentJournalCompPtr, "ContractDocumentJournal", "Journal of the contracts told what is done to the shared documents", false, "ContractDocumentJournal");
+		I_ASSIGN(m_documentTenantTransferCompPtr, "DocumentTenantTransfer", "Moves the documents of the collection to another space; if set, documents can be transferred", false, "DocumentTenantTransfer");
+		I_ASSIGN(m_spaceAccessProviderCompPtr, "SpaceAccessProvider", "Access of the user to the spaces the documents are transferred between", false, "SpaceAccessProvider");
 		I_ASSIGN_MULTI_0(m_headerFilterHeaderIdsAttrPtr, "HeaderFilterHeaderIds", "Request headers that restrict a list to one value of a field (e.g. a page showing one product category)", false);
 		I_ASSIGN_MULTI_0(m_headerFilterFieldIdsAttrPtr, "HeaderFilterFieldIds", "Fields restricted by the headers of HeaderFilterHeaderIds, in the same order", false);
 	I_END_COMPONENT
@@ -63,6 +71,9 @@ protected:
 	I_ATTR(QByteArray, m_collectionIdAttrPtr);
 	I_ATTR(QString, m_collectionNameAttrPtr);
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
+	I_REF(imtauth::IContractDocumentJournal, m_contractDocumentJournalCompPtr);
+	I_REF(imtauth::IDocumentTenantTransfer, m_documentTenantTransferCompPtr);
+	I_REF(imtauthgql::ISpaceAccessProvider, m_spaceAccessProviderCompPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterHeaderIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterFieldIdsAttrPtr);
 };
@@ -203,12 +214,20 @@ public:
 				const sdl::V1_0::imtbase::CGetDocumentSharesGqlRequest& getDocumentSharesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CGetDocumentShareTargetsPayload OnGetDocumentShareTargets(
+				const sdl::V1_0::imtbase::CGetDocumentShareTargetsGqlRequest& getDocumentShareTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CShareDocumentsPayload OnShareDocuments(
 				const sdl::V1_0::imtbase::CShareDocumentsGqlRequest& shareDocumentsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CRevokeDocumentSharesPayload OnRevokeDocumentShares(
 				const sdl::V1_0::imtbase::CRevokeDocumentSharesGqlRequest& revokeDocumentSharesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CTransferDocumentsPayload OnTransferDocuments(
+				const sdl::V1_0::imtbase::CTransferDocumentsGqlRequest& transferDocumentsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 
@@ -264,6 +283,38 @@ protected:
 	virtual QJsonObject ExportObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 
 	virtual bool ConvertObject(const istd::IChangeable& source, istd::IChangeable& target, QString& errorMessage) const;
+	/**
+		Prepare an imported object for the collection of the tenant of the request, after it is converted and before it is checked and inserted.
+		The default implementation accepts the object unchanged.
+	*/
+	virtual bool PrepareImportedObject(const imtgql::CGqlRequest& gqlRequest, istd::IChangeable& object, QString& errorMessage) const;
+
+	struct PreparedObjectImport
+	{
+		QByteArray objectId;
+		QByteArray typeId;
+		QString name;
+		QString description;
+		istd::IChangeableUniquePtr objectPtr;
+	};
+
+	enum class ImportIdCheck
+	{
+		RequireUnused,
+		DeferToCaller // For a read-only plan with a caller-specific scope check.
+	};
+
+	bool PrepareObjectImport(
+				const sdl::V1_0::imtbase::CImportObjectInput& input,
+				const QByteArray& data,
+				const imtgql::CGqlRequest& gqlRequest,
+				ImportIdCheck idCheck,
+				PreparedObjectImport& prepared,
+				QString& errorMessage) const;
+	bool InsertPreparedObjectImport(
+				const PreparedObjectImport& prepared,
+				const imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const;
 	virtual int GetObjectTypeIdIndex(const QByteArray& typeId) const;
 	virtual int GetMimeTypeIndex(const QString& mimeType) const;
 	virtual QString GetExtensionFromMimeType(const imtbase::CMimeType& mimeType) const;
@@ -370,6 +421,17 @@ protected:
 				const QByteArray& objectId,
 				const istd::IChangeable& object,
 				QString& errorMessage) const;
+	/**
+		Adapt an object received as raw data by \c SetObjectData to the stored object it overwrites, after \ref CheckObjectData
+		and before it is stored. A controller whose \ref CreateAdaptedObjectData hands out a part of the object keeps the rest of
+		the stored object here. The default implementation changes nothing.
+		\param objectId ID of the object to overwrite.
+	*/
+	virtual bool AdaptObjectToStore(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				istd::IChangeable& object,
+				QString& errorMessage) const;
 	virtual bool CheckObjectAccess(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,
@@ -382,9 +444,50 @@ protected:
 	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds) const;
 
 	/**
+		Check a document of the collection before it is transferred to another space.
+		\param reason Why the document stays, shown to the user.
+	*/
+	virtual bool CheckDocumentTransfer(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				QString& reason) const;
+
+	/**
+		Translate a message of the document transfer to the language of the request.
+	*/
+	QString TranslateTransferText(const imtgql::CGqlRequest& gqlRequest, const QByteArray& text) const;
+
+	/**
+		Tell whether the access to a space holds one of the declared permissions; nothing declared needs nothing.
+	*/
+	bool HoldsSpacePermissions(
+				const imtgql::CGqlRequest& gqlRequest,
+				const imtauthgql::ISpaceAccessProvider::SpaceAccess& access,
+				const QByteArrayList& declaredPermissions,
+				bool isOrganization) const;
+
+	/**
+		Add to the access the permissions its permissions imply in the product of the request, within the bound of the space.
+	*/
+	void AddImpliedSpacePermissions(
+				const imtgql::CGqlRequest& gqlRequest,
+				imtbase::TenantType tenantType,
+				imtauthgql::ISpaceAccessProvider::SpaceAccess& access) const;
+	void TransferReadyDocuments(
+				const imtgql::CGqlRequest& gqlRequest,
+				const imtauth::IDocumentTenantTransfer::DocumentOwners& owners,
+				const QHash<QByteArray, imtauth::DocumentShares>& sharesByObject,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				QList<sdl::V1_0::imtbase::CDocumentTransferItem>& items) const;
+	bool RevokeTransferredShares(const imtgql::CGqlRequest& gqlRequest, const imtauth::DocumentShares& shares) const;
+
+	/**
 		Add the sharing fields to a list item: the related organizations and the access level of the requesting one.
 	*/
-	void SetupSharingInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QJsonObject& itemObj) const;
+	void SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
 	void AppendSharingMetaInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QList<sdl::V1_0::imtbase::CParameter>& parameters) const;
 	QJsonObject CreateElementMetaInfoResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 
@@ -406,7 +509,11 @@ protected:
 protected:
 	// Helper to build the OR-contains filter used by search (shared by count + paged item fetch).
 	void BuildSearchComplexFilter(const QString& text, sdl::V1_0::imtbase::CComplexCollectionFilter& outFilter) const;
-	bool GetParamsSetFromRepresentation(sdl::V1_0::imtbase::CParamsSet& representation, iprm::IParamsSet& paramsSet) const;
+	/**
+		Read the parameters of a request into \a paramsSet. A registered filter that the request sends is added to the set
+		first, a filter that it does not send stays out of the selection.
+	*/
+	bool GetParamsSetFromRepresentation(sdl::V1_0::imtbase::CParamsSet& representation, iprm::CParamsSet& paramsSet) const;
 	bool RegisterFilterToSelectionParams(
 				iser::ISerializable& filterParam,
 				const imtserverapp::IJsonRepresentationController& representationController);
@@ -466,6 +573,11 @@ protected:
 
 	QByteArray ExtractObjectIdFromGetObjectTypeIdGqlRequest(const imtgql::CGqlRequest& gqlRequest) const;
 	QByteArray ExtractObjectIdFromGetObjectDataGqlRequest(const imtgql::CGqlRequest& gqlRequest) const;
+	/**
+		Create the context of inserting a new object: by the operation context controller if it is set, otherwise from the request.
+		The context names the tenant the new object belongs to. The returned pointer is owned by the caller.
+	*/
+	imtbase::IOperationContext* CreateInsertOperationContext(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable* objectPtr) const;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -493,11 +605,13 @@ private:
 	iprm::CParamsSet m_selectionParams;
 	imtcol::CDocumentCollectionFilter m_documentCollectionFilter;
 	imtcol::CDocumentIdFilter m_documentIdFilter;
+	imtcol::CObjectIdFilter m_objectIdFilter;
 	imtbase::CComplexCollectionFilter m_complexCollectionFilter;
 	imtserverapp::CParamSetRepresentationController m_paramSetRepresentationController;
 	imtserverapp::CDocumentFilterRepresentationController m_documentFilterRepresentationController;
 	imtserverapp::CComplexCollectionFilterRepresentationController m_complexCollectionFilterRepresentationController;
 	imtserverapp::CDocumentIdFilterRepresentationController m_documentIdFilterRepresentationController;
+	imtserverapp::CObjectIdFilterRepresentationController m_objectIdFilterRepresentationController;
 
 protected:
 	I_MULTIATTR(QByteArray, m_replaceableFieldsAttrPtr);

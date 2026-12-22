@@ -27,6 +27,7 @@ public:
 	virtual bool RevokeToken(const QByteArray& tokenId) override;
 	virtual bool SetTokenScopes(const QByteArray& tokenId, const QByteArrayList& scopes) override;
 	virtual bool UpdateLastUsedAt(const QByteArray& tokenId, const QDateTime& usedAt) override;
+	virtual imtauth::IPersonalAccessTokenManager::DeletionResult DeleteActiveToken(const QByteArray& tokenId) override;
 	virtual QByteArray GetSelectionQuery(const QByteArray& objectId = QByteArray(), int offset = 0, int count = -1,
 				const iprm::IParamsSet* paramsPtr = nullptr) const override;
 
@@ -49,10 +50,6 @@ public:
 				const imtbase::IObjectCollection& collection,
 				const QByteArrayList& objectIds,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateDeleteObjectSetQuery(
-				const imtbase::IObjectCollection& collection,
-				const iprm::IParamsSet* paramsPtr = nullptr,
-				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
 	virtual QByteArray CreateRenameObjectQuery(
 				const imtbase::IObjectCollection& collection,
 				const QByteArray& objectId,
@@ -66,9 +63,6 @@ public:
 
 protected:
 	virtual bool CreateTableIfNeeded() override;
-	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
 
 private:
 	bool CheckSchema() const;

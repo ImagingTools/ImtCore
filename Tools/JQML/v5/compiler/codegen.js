@@ -8,6 +8,7 @@ const { rewriteValue, rewriteHandler, rewriteMethod, methodWaits, expressionText
 const { emitScript, loadScript, isPure } = require('./scripts')
 const { checkFile } = require('./checks')
 const { inlineModel } = require('./model')
+const { selectVersion } = require('./moduleVersion')
 const { qtModule, transitiveModules, IMPORTED_TYPES } = require('../Runtime/Qt/modules')
 
 const JS_GLOBALS = new Set([
@@ -16,7 +17,7 @@ const JS_GLOBALS = new Set([
     'parseInt', 'parseFloat', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI', 'decodeURI', 'escape', 'unescape',
     'console', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'arguments', 'eval', 'window', 'document',
     'navigator', 'location', 'localStorage', 'XMLHttpRequest', 'FileReader', 'Blob', 'URL', 'performance',
-    'qsTr', 'qsTranslate', 'Uint8Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
+    'qsTr', 'qsTranslate', 'qsTrId', 'QT_TR_NOOP', 'Uint8Array', 'Int32Array', 'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView',
     'globalThis', 'BigInt', 'Intl', 'Reflect', 'Proxy', 'alert', 'print', 'gc',
 ])
 
@@ -29,7 +30,7 @@ const NATIVE_TYPES = new Map([
 
 const QML_KIND = {
     int: 'int', real: 'real', double: 'real', bool: 'bool', string: 'string', url: 'string',
-    color: 'color', var: 'var', variant: 'var', Component: 'component',
+    point: 'point', size: 'size', rect: 'rect', color: 'color', var: 'var', variant: 'var', Component: 'component',
 }
 
 const IDENT = /^[A-Za-z_$][\w$]*$/
@@ -43,6 +44,11 @@ const LIST_VALUE = new Set(['states', 'transitions', 'targets', 'animations', 'c
 
 // the list properties of an item an alias can name: an object declared in such an alias is appended to the list
 const LIST_ALIAS = new Set(['data', 'children', 'resources'])
+const VALUE_ALIAS_TYPES = new Set(['color', 'point', 'size', 'rect', 'font', 'vector2d', 'vector3d', 'vector4d', 'quaternion', 'matrix4x4'])
+
+function isDefaultParentAlias(alias){
+    return alias && alias.path.length >= 2 && ['data', 'children'].includes(alias.path[alias.path.length - 1])
+}
 
 class TypeRef {
     constructor(name, kind, Class, file, ref){
@@ -176,8 +182,12 @@ class Codegen {
             let target = String(imp.path || '').replace(/^["']|["']$/g, '')
             if(target.endsWith('.js')) continue
             if(imp.isModule && !imp.as && NATIVE_TYPES.has(target)) for(let name of NATIVE_TYPES.get(target)) file.nativeNames.add(name)
-            let source = imp.isModule ? (this.modules.has(target) ? { module: target } : qtModule(target) ? { qt: target } : null) : imp.dirKey ? { dir: imp.dirKey } : null
-            if(imp.as) file.namespaces.set(imp.as, source)
+            let source = imp.isModule ? (this.modules.has(target) ? { module: target, version: imp.version } : qtModule(target) ? { qt: target } : null) : imp.dirKey ? { dir: imp.dirKey } : null
+            if(imp.as){
+                let previous = file.namespaces.get(imp.as)
+                if(source && previous) source.alternatives = [previous].concat(previous.alternatives || [])
+                file.namespaces.set(imp.as, source)
+            }
             else if(source) file.typeImports.unshift(source)
         }
         // QQmlObjectCreator::init makes the scripts of a document with its context: its own, then those of its modules
@@ -199,6 +209,13 @@ class Codegen {
         if(source.qt){
             let module = qtModule(source.qt)
             return IMPORTED_TYPES.has(name) && module.types.has(name) ? this.types.get(module.key(name)) || null : null
+        }
+        if(source.module){
+            let candidates = (this.byName.get(name) || []).filter(file => file.module === source.module && file.qmlVersion !== undefined)
+            if(candidates.length){
+                let found = selectVersion(candidates, source.version, file => file.qmlVersion)
+                return found ? found.typeRef : null
+            }
         }
         let types = source.module ? this.modules.get(source.module) : this.byDir.get(source.dir)
         let found = types && types.get(name)
@@ -255,7 +272,12 @@ class Codegen {
         if(!qualifier && file && file.inlineTypes && file.inlineTypes.has(name)) return file.inlineTypes.get(name).typeRef
         if(qualifier){
             let source = file.namespaces.get(qualifier)
-            return source && (this.importedType(source, name) || this.transitiveType([source], name))
+            let found = null
+            for(let candidate of source ? [source].concat(source.alternatives || []) : []){
+                found = this.importedType(candidate, name) || this.transitiveType([candidate], name)
+                if(found) break
+            }
+            return found
                 || (IMPORTED_TYPES.has(name) ? null : this.types.get(name)) || null
         }
         if(this.types.has(name) && !IMPORTED_TYPES.has(name)) return this.types.get(name)
@@ -332,6 +354,41 @@ class Codegen {
         return this.ownMember(el, name) || this.typeMember(el.typeRef, name)
     }
 
+    aliasIntermediate(file, el, alias){
+        let [id, property] = alias.path
+        let target = file.elements.find(candidate => candidate.scope === el.scope && candidate.id === id)
+        let member = target && this.member(target, property)
+        const visited = new Set()
+        while(member?.kind === 'alias' && member.alias?.path.length === 2){
+            if(visited.has(member.alias)) return {}
+            visited.add(member.alias)
+            const [nextId, nextProperty] = member.alias.path
+            target = this.elementById(member.own.scope, nextId)
+            property = nextProperty
+            member = target && this.member(target, property)
+        }
+        return { target, property, member }
+    }
+
+    aliasValueKind(file, el, alias){
+        if(alias.path.length !== 3) return null
+        const {member} = this.aliasIntermediate(file, el, alias)
+        if(member?.prop?.kind === 'color') return 'color'
+        return VALUE_ALIAS_TYPES.has(member?.qmlType) ? member.qmlType : null
+    }
+
+    // Qt resolves a nested QObject alias' notifier through an object declaration.
+    // An expression providing the intermediate object is still read by the getter.
+    aliasHasBoundIntermediate(file, el, alias){
+        if(alias.path.length !== 3 || alias.valueKind) return false
+        const {target, property, member} = this.aliasIntermediate(file, el, alias)
+        if(member?.kind !== 'prop' || !member.own) return false
+        let assignment = target.assigns.find(a => a.name === property)
+            || member.own.assigns.find(a => a.name === property)
+            || member.own.propdefs.find(def => def.name === property)
+        return assignment?.value && !isConstant(assignment.value)
+    }
+
     // the attached object of a type of a module (ScrollBar.vertical, ContextMenu.menu, Layout.fillWidth): only with the
     // module imported (Qt: "Non-existent attached object"); a member of the item otherwise
     attachedMember(file, el, name){
@@ -383,10 +440,60 @@ class Codegen {
         return typeRef.kind === 'qml' ? '(' + typeRef.ref + '$())' : typeRef.ref
     }
 
+    // ---- properties declared again ------------------------------------------------------
+    // A property that a derived type declares again overrides the property of its base (QQmlPropertyCache), and the code
+    // of the base keeps its own: the name is resolved in the context of the file the code is written in. file.shadowed:
+    // the names of the root of a file that a type built on it (an element or the root of another file of the bundle)
+    // declares again (their change signals stay the derived ones, as in Qt: root.nameChanged.connect, Connections). The code of the file reaches the root of its component for them through
+    // JQ.sv(root, T_File), the object as the file sees it (Runtime/Core/type.js scopedView); other code is unchanged.
+    computeShadowed(){
+        for(let file of this.files.values()) file.shadowed = new Set()
+        for(let file of this.files.values()){
+            for(let el of file.elements){
+                let names = el.propdefs.map(p => p.name).concat(el.aliases.map(a => a.name))
+                if(!names.length) continue
+                for(let type = el.typeRef, depth = 0; type && type.kind === 'qml' && depth < 64; type = type.file.root.typeRef, depth++){
+                    for(let name of names){
+                        let known = this.typeMember(type, name)
+                        if(!known || (known.kind !== 'prop' && known.kind !== 'alias')) continue
+                        type.file.shadowed.add(name)
+                    }
+                }
+            }
+        }
+    }
+
+    // the root of the component of the file from the scope of an element, when the file has names declared again
+    shadowRoot(file, scope){
+        if(!file.shadowed || !file.shadowed.size) return null
+        let depth = 0
+        for(; scope && scope !== file.scopes[0]; scope = scope.parent) depth++
+        return scope ? '$s' + '.$p'.repeat(depth) + '[0]' : null
+    }
+
+    // `alias name: root.prop` of the root of the component of the file, prop declared again by a derived type
+    aliasShadowed(file, el, alias){
+        return alias.path.length === 2 && el.scope === file.scopes[0] && el.scope.ids.get(alias.path[0]) === 0
+            && !!file.shadowed && file.shadowed.has(alias.path[1])
+    }
+
+    // the root of the component as the code of its file sees it (computeShadowed)
+    scopedRoot(file, expr){
+        return 'JQ.sv(' + expr + ',' + file.typeRef.ref + ')'
+    }
+
+    // the target of a value written to a property of the root of the file while it is built
+    ownTarget(file, el, v, name){
+        return el === file.root && file.shadowed && file.shadowed.has(name) ? this.scopedRoot(file, v) : v
+    }
+
     // ---- name resolution -----------------------------------------------------------
 
     // memberEl: element whose members are the scope object (PropertyChanges: its target)
     resolver(el, selfExpr, file, memberEl){
+        // the root of the component of the file and the names a derived type declares again (computeShadowed)
+        let shadowRoot = this.shadowRoot(file, el.scope)
+        const shadowed = (name) => !!shadowRoot && file.shadowed.has(name)
         const resolve = (name) => {
             if(name === '$self' || name === '$s' || name === 'JQ') return null
             // qsTr of a QML document translates in the context of its file (lupdate: the file's base name)
@@ -399,7 +506,7 @@ class Codegen {
             if(name === 'parent') return selfExpr + '.parent'
             // ListView in an expression is the type (ListView.Horizontal); its attached group only takes handlers
             const valueMember = (target) => { let m = this.member(target, name); return m && !(m.group && m.group.$handlersOnly) }
-            if(valueMember(memberEl || el)) return selfExpr + '.' + name
+            if(valueMember(memberEl || el)) return (!memberEl && el === file.root && shadowed(name) ? this.scopedRoot(file, selfExpr) : selfExpr) + '.' + name
             depth = 0
             for(let scope = el.scope; scope; scope = scope.parent, depth++){
                 if(depth > 0 && scope.ids.has(name)) return '$s' + '.$p'.repeat(depth) + '[' + scope.ids.get(name) + ']'
@@ -407,7 +514,8 @@ class Codegen {
                     return 'JQ.mctx($s' + '.$p'.repeat(depth) + ').' + name
                 }
                 if(scope.root && scope.root !== el && valueMember(scope.root)){
-                    return '$s' + '.$p'.repeat(depth) + '[0].' + name
+                    let root = '$s' + '.$p'.repeat(depth) + '[0]'
+                    return (scope === file.scopes[0] && shadowed(name) ? this.scopedRoot(file, root) : root) + '.' + name
                 }
             }
             if(name === 'Qt') return file.createsComponents || file.createsQmlObjects ? file.typeRef.ref + '$qt' : 'JQ.Qt'
@@ -419,6 +527,7 @@ class Codegen {
             let type = this.typeOf(name, file)
             if(type) return (type.kind === 'qml' ? type.file.singleton : type.Class.$singleton) ? 'JQ.singleton(' + this.use(type) + ')' : this.use(type)
             if(this.moduleScripts.has(name)) return 'JQ.si(' + this.moduleScripts.get(name) + ',' + this.documentScope(file, el) + ')'
+            if(name === 'Promise') return 'JQ.Promise'
             if(JS_GLOBALS.has(name)) return null
             // inside a delegate an unknown name is a model role: `text: name`
             depth = 0
@@ -442,9 +551,22 @@ class Codegen {
         // scope object when the type has one (T.Overlay.overlay), as an unqualified Overlay
         resolve.qualifiedMember = (namespace, name) => {
             if(!file.namespaces.has(namespace) || !/^[A-Z]/.test(name) || (el.scope && el.scope.ids.has(namespace))) return null
-            if(!this.typeOf(name, file, namespace)) return null
+            let type = this.typeOf(name, file, namespace)
+            if(!type) return null
             let m = this.member(memberEl || el, name)
-            return m && m.kind === 'prop' && m.group && !m.group.$handlersOnly ? selfExpr + '.' + name : null
+            if(m && m.kind === 'prop' && m.group && !m.group.$handlersOnly) return selfExpr + '.' + name
+            return (type.kind === 'qml' ? type.file.singleton : type.Class.$singleton)
+                ? 'JQ.singleton(' + this.use(type) + ')' : this.use(type)
+        }
+        // root.name, this.name, root[key] of the code of the file (compiler/expr.js): the root of the component as the
+        // file sees it
+        if(shadowRoot){
+            resolve.shadow = {
+                names: file.shadowed,
+                root: shadowRoot,
+                selfIsRoot: !memberEl && el === file.root,
+                cls: file.typeRef.ref,
+            }
         }
         // x.createQmlObject(...) creates in the context of the call: the file, the scope and the names of its ids
         if(file.createsQmlObjects || file.createsComponents){
@@ -623,7 +745,7 @@ class Codegen {
         }
         let props = []
         for(let p of el.propdefs){
-            let kind = QML_KIND[p.type] || 'var'
+            let kind = QML_KIND[p.type] || (/^list\s*</.test(p.type) ? 'list' : 'var')
             props.push(JSON.stringify(p.name) + ':' + (p.readonly ? '{kind:' + JSON.stringify(kind) + ',readonly:true}' : JSON.stringify(kind)))
         }
         let signals = el.signals.map(s => s.name + '(' + s.args.join(',') + ')')
@@ -642,29 +764,46 @@ class Codegen {
             // reported by compiler/checks.js
             if(slot === undefined) continue
             let target = 'this.$s_' + className + '[' + slot + ']'
+            // an alias of a property of the root that a derived type declares again: the property this file knows
+            let scoped = this.aliasShadowed(file, el, a)
             if(a.path.length === 1){
                 this.out.push('Object.defineProperty(' + className + '.prototype,' + JSON.stringify(a.name) + ',{get(){return ' + target + '},configurable:true});')
             } else {
                 let path = a.path.slice(1)
-                let owner = [target].concat(path.slice(0, -1)).join('.')
+                let owner = scoped ? this.scopedRoot(file, target) : [target].concat(path.slice(0, -1)).join('.')
                 let last = path[path.length - 1]
-                this.out.push('Object.defineProperty(' + className + '.prototype,' + JSON.stringify(a.name) + ',{get(){return ' + owner + '.' + last + '},set(v){' + owner + '.' + last + '=v},configurable:true});')
+                a.valueKind = this.aliasValueKind(file, el, a)
+                let fieldCode = target + ',' + [path[0], last, a.valueKind].map(value => JSON.stringify(value)).join(',')
+                let getter = a.valueKind ? 'JQ.readAliasField(' + fieldCode + ')' : owner + '.' + last
+                if(!a.valueKind && path.length === 2){
+                    getter = 'JQ.engine.readNestedAlias(this,' + className + '.SIGNAL_' + a.name + 'Changed,' + target + ','
+                        + JSON.stringify(path[0]) + ',' + JSON.stringify(last) + ')'
+                }
+                let setter = a.valueKind
+                    ? 'JQ.writeAliasField(' + fieldCode + ',v)'
+                    : owner + '.' + last + '=v'
+                this.out.push('Object.defineProperty(' + className + '.prototype,' + JSON.stringify(a.name) + ',{get(){return ' + getter + '},set(v){' + setter + '},configurable:true});')
                 if(LIST_ALIAS.has(last)){
                     // an alias of the data / children / resources of an item: an object declared in it is appended
                     listAliases.push(JSON.stringify(a.name) + ':(o)=>[o.$s_' + className + '[' + slot + ']' + path.slice(0, -1).map(p => '.' + p).join('') + ',' + JSON.stringify(last) + ']')
                     continue
                 }
-                aliasTargets.push(JSON.stringify(a.name) + ':(o)=>{let t=o.$s_' + className + '[' + slot + ']' + path.slice(0, -1).map(p => '.' + p).join('') + ';return[t,t.constructor.$type.propByName.get(' + JSON.stringify(last) + ').id]}')
+                let scopeTarget = 'o.$s_' + className + '[' + slot + ']'
+                let resolver = a.valueKind
+                    ? 'list?null:JQ.aliasFieldTarget(' + scopeTarget + ',' + JSON.stringify(path[0]) + ',' + JSON.stringify(last) + ',' + JSON.stringify(a.valueKind) + ')'
+                    : 'JQ.aliasTarget(' + scopeTarget + path.slice(0, -1).map(p => '.' + p).join('') + ',' + JSON.stringify(last) + ',list' + (scoped ? ',' + file.typeRef.ref : '') + ')'
+                aliasTargets.push(JSON.stringify(a.name) + ':(o,list)=>' + resolver)
             }
         }
         let defaultAlias = el.defaultAlias
-        if(isFileType && defaultAlias && defaultAlias.path.length === 2 && (defaultAlias.path[1] === 'data' || defaultAlias.path[1] === 'children')){
+        if(isFileType && isDefaultParentAlias(defaultAlias)){
             let slot = el.scope.ids.get(defaultAlias.path[0])
-            if(slot !== undefined) this.out.push(className + '.$defaultParent=(o)=>o.$s_' + className + '[' + slot + '];')
-        } else if(isFileType && defaultAlias && defaultAlias.path.length === 2){
+            let path = defaultAlias.path.slice(1, -1).map(p => '.' + p).join('')
+            if(slot !== undefined) this.out.push(className + '.$defaultParent=(o)=>o.$s_' + className + '[' + slot + ']' + path + ';')
+        } else if(isFileType && defaultAlias && defaultAlias.path.length >= 2){
             // `default property alias content: pane.contentItem`: a child is assigned to that property
             let slot = el.scope.ids.get(defaultAlias.path[0])
-            if(slot !== undefined) this.out.push(className + '.$defaultAssign=(o,c)=>{o.$s_' + className + '[' + slot + '].' + defaultAlias.path[1] + '=c};')
+            if(slot !== undefined) this.out.push(className + '.$defaultAssign=(o,c)=>JQ.aliasAssign(o,' + JSON.stringify(defaultAlias.name) + ',c);')
         }
         if(listAliases.length){
             this.out.push(className + '.$listAliases=Object.assign({},' + base + '.$listAliases,{' + listAliases.join(',') + '});')
@@ -738,7 +877,10 @@ class Codegen {
             let at = atOf(def.declAt || def.nameAt)
             if(def.element){
                 unit(named, at, 'named', null, () => {
-                    this.current.push(v + '.$write(' + constName + ',' + this.elementExpr(file, def.element, def.asComponent, post) + ');')
+                    let expr = this.elementExpr(file, def.element, def.asComponent, post)
+                    // the object is the property's (its QObject parent): destroyed with it
+                    if(def.asComponent) this.current.push(v + '.$write(' + constName + ',' + expr + ');')
+                    else this.current.push(v + '.$write(' + constName + ',JQ.ownValue(' + v + ',' + expr + '));')
                 })
                 continue
             }
@@ -760,16 +902,28 @@ class Codegen {
                 let viaAlias = (this.member(el, assign.name.split('.')[0]) || {}).kind === 'alias'
                 let line = viaAlias && assign.name.indexOf('.') < 0
                     ? 'JQ.aliasAssign(' + v + ',' + JSON.stringify(assign.name) + ',' + this.elementExpr(file, assign.element, assign.asComponent, post) + ');'
-                    : this.assignTarget(file, el, v, assign.name) + '=' + this.elementExpr(file, assign.element, assign.asComponent, post) + ';'
+                    : assign.asComponent
+                        ? this.assignTarget(file, el, v, assign.name) + '=' + this.elementExpr(file, assign.element, true, post) + ';'
+                        : this.assignTarget(file, el, v, assign.name) + '=JQ.ownValue(' + v + ',' + this.elementExpr(file, assign.element, false, post) + ');'
                 if(viaAlias) post.push(line)
                 else unit(named, at, 'named', null, () => this.current.push(line))
                 continue
             }
             if(assign.elements){
+                let m = this.member(el, assign.name)
+                if(m?.kind === 'alias'){
+                    let vars = assign.elements.map(child => this.emitElement(file, child, 'null', post))
+                    post.push('JQ.aliasAssign(' + v + ',' + JSON.stringify(assign.name) + ',[' + vars.join(',') + '],true);')
+                    continue
+                }
                 unit(named, at, 'named', null, () => {
-                    let vars = assign.elements.map(child => this.emitElement(file, child, v, post))
-                    let m = this.member(el, assign.name)
-                    if(m && m.kind === 'prop' && LIST_VALUE.has(assign.name)) this.current.push(v + '.' + assign.name + '=[' + vars.join(',') + '];')
+                    // a list property of a type (states, transitions ...) or one declared list<T>: the objects of a
+                    // declared one are the object's (QObject parent), not its visual children
+                    let declaredList = m && m.qmlType && /^list\s*</.test(m.qmlType)
+                    let vars = assign.elements.map(child => declaredList
+                        ? 'JQ.ownValue(' + v + ',' + this.emitElement(file, child, 'null', post) + ')'
+                        : this.emitElement(file, child, v, post))
+                    if(m && m.kind === 'prop' && (LIST_VALUE.has(assign.name) || declaredList)) this.current.push(this.ownTarget(file, el, v, assign.name) + '.' + assign.name + '=[' + vars.join(',') + '];')
                 })
                 continue
             }
@@ -797,12 +951,12 @@ class Codegen {
         for(let handler of el.handlers) this.emitHandler(file, el, v, handler, post)
 
         for(let a of el.aliases){
-            if(a.path.length < 2) continue
+            if(a.path.length < 2 || this.aliasHasBoundIntermediate(file, el, a)) continue
             let slot = el.scope.ids.get(a.path[0])
             if(slot === undefined) continue
-            let owner = '$s[' + slot + ']' + a.path.slice(1, -1).map(p => '.' + p).join('')
-            let last = a.path[a.path.length - 1]
-            post.push('JQ.forward(' + owner + ',' + owner + '.constructor.$type.signalByName.get(' + JSON.stringify(last + 'Changed') + '),' + v + ',' + cls + '.SIGNAL_' + a.name + 'Changed);')
+            let owner = '$s[' + slot + ']' + (a.valueKind ? '' : a.path.slice(1, -1).map(p => '.' + p).join(''))
+            let last = a.valueKind ? a.path[1] : a.path[a.path.length - 1]
+            post.push('JQ.forwardAliasProperty(' + owner + ',' + JSON.stringify(last) + ',' + v + ',' + cls + '.SIGNAL_' + a.name + 'Changed' + (this.aliasShadowed(file, el, a) ? ',' + file.typeRef.ref : '') + ');')
         }
     }
 
@@ -831,7 +985,7 @@ class Codegen {
 
     assignTarget(file, el, v, name){
         let parts = name.split('.')
-        return v + parts.map(p => IDENT.test(p) ? '.' + p : '[' + JSON.stringify(p) + ']').join('')
+        return this.ownTarget(file, el, v, parts[0]) + parts.map(p => IDENT.test(p) ? '.' + p : '[' + JSON.stringify(p) + ']').join('')
     }
 
     assignProperty(file, el, v, assign){
@@ -971,7 +1125,7 @@ class Codegen {
 
     assignAlias(file, el, v, assign){
         if(isConstant(assign.value)){
-            this.current.push(v + '.' + assign.name + '=(' + expressionText(assign.raw) + '\n);')
+            this.current.push(this.ownTarget(file, el, v, assign.name) + '.' + assign.name + '=(' + expressionText(assign.raw) + '\n);')
             return
         }
         let fn = this.fn(file, el, assign.raw, assign.value, '$self,$s', '$self')
@@ -988,7 +1142,7 @@ class Codegen {
         }
         if(isConstant(value)){
             if(initialOnly) this.current.push(target + '.$write(' + constName + ',(' + expressionText(raw) + '\n));')
-            else this.current.push(target + '.' + name + '=(' + expressionText(raw) + '\n);')
+            else this.current.push((ownerVar ? target : this.ownTarget(file, el, target, name)) + '.' + name + '=(' + expressionText(raw) + '\n);')
             return
         }
         let fn = this.fn(file, el, raw, value, '$self,$s', '$self')
@@ -1111,19 +1265,25 @@ class Codegen {
     // Statements creating el under parentVar, appended to this.current; returns the variable
     // Like QQmlObjectCreator: the object is built with its handlers and children first and then
     // added to its parent, so its onParentChanged sees the parent being set
-    emitElement(file, el, parentVar, post){
+    emitElement(file, el, parentVar, post, initial = true){
         let v = 'e' + el.index
         // a QML type is built in this context: its document sees it from the start (its scripts are made then)
         if(this.isQmlType(el.typeRef)) this.current.push('const ' + v + '=JQ.make(' + this.classRef(el) + ',$s);')
         else this.current.push('const ' + v + '=new ' + this.classRef(el) + '(null);')
         if(el.slot >= 0) this.current.push('$s[' + el.slot + ']=' + v + ';' + (el.slot > 0 ? v + '.$idScope=$s;' : ''))
+        // a Binding of the file writes the property of the root of its component that the file knows (QQmlProperty in
+        // the context of the Binding; computeShadowed, Runtime/Core/type.js contextType)
+        let shadowRoot = this.shadowRoot(file, el.scope)
+        if(shadowRoot && this.inherits(el, JQ.types.Binding)){
+            this.current.push(v + '.$ctxType=' + file.typeRef.ref + ';' + v + '.$ctxRoot=' + shadowRoot + ';')
+        }
         if(el.type === 'Component' && el.componentBody){
             this.current.push(v + '.$build=($parent,$ctx)=>' + this.bodyFunction(file, el.componentBody) + '($parent,$s,$ctx);')
         }
         this.applyMembers(file, el, v, post)
         this.emitChildren(file, el, v, post, this.classRef(el))
         this.lateMembers(el)
-        if(parentVar !== 'null') this.current.push(v + '.$setParent(' + parentVar + ');')
+        if(parentVar !== 'null') this.current.push(v + '.$setParent(' + parentVar + ',' + initial + ');')
         return v
     }
 
@@ -1176,7 +1336,10 @@ class Codegen {
                 this.current.push(cv + '.$setTarget(' + v + ',' + JSON.stringify(child.onProp) + ');')
                 continue
             }
-            this.emitElement(file, child, parent, post)
+            // Flickable and item views use their contentItem as the visual parent. Non-Item
+            // objects in their default data list keep the view itself as their QObject parent.
+            let childParent = parent !== v && this.inherits(el, JQ.types.Item) && !this.inherits(child, JQ.types.Item) ? v : parent
+            this.emitElement(file, child, childParent, post)
         }
     }
 
@@ -1185,7 +1348,7 @@ class Codegen {
         for(let type = typeRef; type; type = type.kind === 'qml' ? type.file.root.typeRef : null){
             if(type.kind === 'builtin') return false
             let alias = type.file.root.defaultAlias
-            if(alias && alias.path.length === 2) return alias.path[1] !== 'data' && alias.path[1] !== 'children'
+            if(alias && alias.path.length >= 2) return !isDefaultParentAlias(alias)
             if(type.file.root.propdefs.some(p => p.defaultProp)) return false
         }
         return false
@@ -1196,7 +1359,7 @@ class Codegen {
         for(let type = typeRef; type; type = type.kind === 'qml' ? type.file.root.typeRef : null){
             if(type.kind === 'builtin') return !!type.Class.$defaultParent
             let alias = type.file.root.defaultAlias
-            if(alias && alias.path.length === 2 && (alias.path[1] === 'data' || alias.path[1] === 'children')) return true
+            if(alias && alias.path.length >= 2) return isDefaultParentAlias(alias)
         }
         return false
     }
@@ -1237,7 +1400,7 @@ class Codegen {
         let post = []
         let size = el.scope.slots
         this.current.push('const $s=new Array(' + size + ');$s.$p=$ps;$s.$ctx=$ctx||null;$s.$n=JQ.engine.nextScope();' + this.scopeNames(file, el.scope))
-        this.emitElement(file, el, '$parent', post)
+        this.emitElement(file, el, '$parent', post, false)
         this.current.push('e' + el.index + '.$own=$s;')
         let body = this.current.concat(post)
         this.current = saved
@@ -1273,6 +1436,7 @@ class Codegen {
             // most types of a bundle are never used: the registries hold the accessor, the class is made on the first use
             this.out.push('let ' + className + '=null;function ' + className + '$(){return ' + className + '||' + className + '$init()}' + className + '$.$lazy=true;')
             if(!file.inlineOf) this.out.push('JQ.files[' + url + ']=' + className + '$;')
+            if(file.module && !file.inlineOf) this.out.push(className + '$.$qmlModule=' + JSON.stringify(file.module) + ';' + className + '$.$qmlName=' + JSON.stringify(file.name) + ';' + className + '$.$qmlVersion=' + JSON.stringify(file.qmlVersion) + ';')
             if(file.module && !file.inlineOf) this.out.push('JQ.qmlModule(' + JSON.stringify(file.module) + ')[' + JSON.stringify(file.name) + ']=' + className + '$;')
         }
         let start = this.out.length
@@ -1299,6 +1463,7 @@ class Codegen {
         for(let file of this.files.values()) this.resolveTypes(file)
         for(let file of this.files.values()) this.expandElementValues(file)
         for(let file of this.files.values()) this.prepareConnections(file)
+        this.computeShadowed()
         for(let file of this.files.values()) checkFile(this, file, false)
         // a script may import scripts: the map grows while it is emitted
         let scriptEnv = {

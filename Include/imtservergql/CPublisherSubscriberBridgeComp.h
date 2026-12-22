@@ -62,10 +62,9 @@ protected:
 private:
 	I_REF(imtclientgql::IGqlSubscriptionManager, m_subscriptionManagerCompPtr);
 
-	// Mapping: client subscriptionId -> upstream subscriptionId
-	QMap<QByteArray, QByteArray> m_clientToUpstreamMap;
-	// Mapping: upstream subscriptionId -> list of client subscriptionIds
-	QMap<QByteArray, QByteArrayList> m_upstreamToClientsMap;
+	using ClientSubscription = QPair<QByteArray, QByteArray>; // Connection ID, subscription ID.
+	QMap<ClientSubscription, QByteArray> m_clientToUpstreamMap;
+	QMap<QByteArray, QList<ClientSubscription>> m_upstreamToClientsMap;
 
 	mutable QMutex m_bridgeMutex;
 };

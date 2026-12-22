@@ -87,7 +87,7 @@ public:
 		I_ASSIGN(m_connectOnCreateAttrPtr, "ConnectOnCreate", "If enabled, the client will be connect to server on after component creation", true, true);
 		I_ASSIGN(m_serverLoginAttrPtr, "ServerLoginParam", "Parameter providing the server login to be connected", false, "");
 		I_ASSIGN(m_serverPasswordAttrPtr, "ServerPasswordParam", "Parameter providing the server password to be connected", false, "");
-		I_ASSIGN(m_clientIdAttrPtr, "ClientId", "ID of the client that needs to be identified on the server", false, "");
+		I_ASSIGN(m_clientIdAttrPtr, "ClientId", "ID of the client that needs to be identified on the server. With the client-ID parameter it is its prefix, e.g. the product ID: the server identifies the client as <ClientId>-<ClientIdParam>", false, "");
 		I_ASSIGN(m_clientIdCompPtr, "ClientIdParam", "Parameter providing the client-ID that needs to be identified on the server", false, "ClientIdParam");
 		I_ASSIGN(m_productId, "ProductId", "Product-ID used with corresponded GraphQl requests", false, "");
 		I_ASSIGN(m_silenceTimeoutAttrPtr, "SilenceTimeout", "Seconds without any message from the server after which the connection is taken as lost and opened again (the server sends a keep-alive every 5 s; not shorter than a request may wait), 0 turns the check off", true, 30);
@@ -145,6 +145,8 @@ private:
 	void OnSslErrors(const QList<QSslError>& sslErrors);
 	void OnWebSocketTextMessageReceived(const QString& message);
 	void OnWebSocketBinaryMessageReceived(const QByteArray& message);
+	// The client-ID sent to the server: the attribute or the parameter; with both <attribute>-<client ID of the installation> (see GetInstallationClientId)
+	QString GetClientId() const;
 
 protected:
 	virtual void EnsureWebSocketConnection();

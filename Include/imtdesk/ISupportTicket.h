@@ -82,6 +82,42 @@ public:
 				TP_CRITICAL);
 
 	/**
+		Detailed processing state. GetStatus() remains the coarse Open/Closed view.
+	*/
+	enum WorkflowStatus
+	{
+		WS_NEW,
+		WS_TRIAGED,
+		WS_ASSIGNED,
+		WS_IN_PROGRESS,
+		WS_ON_HOLD,
+		WS_RESOLVED,
+		WS_CLOSED,
+		WS_REJECTED
+	};
+	I_DECLARE_ENUM(WorkflowStatus,
+				WS_NEW,
+				WS_TRIAGED,
+				WS_ASSIGNED,
+				WS_IN_PROGRESS,
+				WS_ON_HOLD,
+				WS_RESOLVED,
+				WS_CLOSED,
+				WS_REJECTED);
+
+	/**
+		Origin of the ticket.
+	*/
+	enum SourceKind
+	{
+		SK_INTERNAL,
+		SK_EXTERNAL
+	};
+	I_DECLARE_ENUM(SourceKind,
+				SK_INTERNAL,
+				SK_EXTERNAL);
+
+	/**
 		Get the unique ticket identifier.
 	*/
 	virtual QByteArray GetId() const = 0;
@@ -291,6 +327,43 @@ public:
 	*/
 	virtual void SetEntityReferences(const QByteArrayList& entityReferences) = 0;
 
+	virtual WorkflowStatus GetWorkflowStatus() const = 0;
+	virtual void SetWorkflowStatus(WorkflowStatus workflowStatus) = 0;
+
+	/**
+		ISO 8601 planned start / due timestamps (empty if not scheduled).
+	*/
+	virtual QString GetStartDate() const = 0;
+	virtual void SetStartDate(const QString& startDate) = 0;
+	virtual QString GetDueDate() const = 0;
+	virtual void SetDueDate(const QString& dueDate) = 0;
+
+	/**
+		Planned effort in minutes.
+	*/
+	virtual int GetPlannedEffort() const = 0;
+	virtual void SetPlannedEffort(int minutes) = 0;
+
+	virtual SourceKind GetSourceKind() const = 0;
+	virtual void SetSourceKind(SourceKind sourceKind) = 0;
+
+	/**
+		Product whose server created the ticket here (empty for internal tickets).
+	*/
+	virtual QByteArray GetConnectorId() const = 0;
+	virtual void SetConnectorId(const QByteArray& connectorId) = 0;
+
+	/**
+		Project the ticket is about (empty if none).
+	*/
+	virtual QByteArray GetProjectId() const = 0;
+	virtual void SetProjectId(const QByteArray& projectId) = 0;
+
+	/**
+		Installed product the ticket is about (empty if none).
+	*/
+	virtual QByteArray GetInstalledProductId() const = 0;
+	virtual void SetInstalledProductId(const QByteArray& installedProductId) = 0;
 };
 
 typedef istd::TUniqueInterfacePtr<ISupportTicket> ISupportTicketUniquePtr;

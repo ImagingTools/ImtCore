@@ -1,0 +1,15 @@
+schema {
+	namespace: imtbase
+	version: 1.0
+}
+
+enum ObjectIdConditionType {
+	In
+	NotIn
+}
+
+type ObjectIdFilter {
+	objectIds: [ID]!
+	conditionType: ObjectIdConditionType!
+}
+

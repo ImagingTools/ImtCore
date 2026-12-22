@@ -84,6 +84,43 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: responseSender
+		GqlSdlRequestSender {
+			id: sender
+			property int releasedResponses: 0
+			sdlObjectComp: Component {
+				QtObject {
+					property int value: 0
+					function fromObject(data){
+						value = data.value
+					}
+					Component.onDestruction: sender.releasedResponses++
+				}
+			}
+		}
+	}
+
+	function test_releasePreviousResponse(){
+		let sender = createTemporaryObject(responseSender, testCase, {releasePreviousResponse: true})
+		verify(sender !== null)
+		sender.onResult({value: 1})
+		compare(sender.sdlObject.value, 1)
+		sender.onResult({value: 2})
+		tryCompare(sender, "releasedResponses", 1)
+		compare(sender.sdlObject.value, 2)
+
+		let retainingSender = createTemporaryObject(responseSender, testCase)
+		verify(retainingSender !== null)
+		retainingSender.onResult({value: 1})
+		let first = retainingSender.sdlObject
+		retainingSender.onResult({value: 2})
+		wait(1)
+		compare(first.value, 1)
+		compare(retainingSender.releasedResponses, 0)
+		compare(retainingSender.sdlObject.value, 2)
+	}
+
 	ComplexCollectionFilter {
 		id: complexFilter
 	}
@@ -219,6 +256,72 @@ TestCase {
 		GqlTestTransport.reset()
 	}
 
+	Component {
+		id: searchSenderComp
+
+		GqlSdlRequestSender {
+			id: searchSender
+
+			gqlCommandId: "Search"
+
+			// The answers in the order they came: "<request ID>:<text>"
+			property var answers: []
+
+			function onResult(data){
+				let answers = searchSender.answers.slice()
+				answers.push(searchSender.responseRequestId + ":" + data.text + (searchSender.isLatestResponse() ? ":latest" : ""))
+				searchSender.answers = answers
+			}
+		}
+	}
+
+	function searchAnswer(text){
+		return JSON.stringify({"data": {"Search": {"text": text}}})
+	}
+
+	// The first search answers after the second: each answer names its own request, the late one is not the latest
+	function test_answersNameTheirRequests(){
+		let sender = createTemporaryObject(searchSenderComp, testCase)
+		GqlTestTransport.queueResponse("Search", searchAnswer("first"))
+		GqlTestTransport.queueDelay("Search", 300)
+		GqlTestTransport.queueResponse("Search", searchAnswer("second"))
+		let firstId = sender.send()
+		let secondId = sender.send()
+		verify(firstId !== "" && firstId !== secondId)
+
+		tryVerify(function(){ return sender.answers.length === 2 }, 3000)
+		compare(sender.answers[0], secondId + ":second:latest")
+		compare(sender.answers[1], firstId + ":first")
+	}
+
+	// A search drops the answers of the texts typed before the last one
+	function test_outdatedAnswersAreDropped(){
+		let sender = createTemporaryObject(searchSenderComp, testCase, {"dropOutdatedResponses": true})
+		GqlTestTransport.queueResponse("Search", searchAnswer("first"))
+		GqlTestTransport.queueDelay("Search", 300)
+		GqlTestTransport.queueResponse("Search", searchAnswer("second"))
+		sender.send()
+		let secondId = sender.send()
+
+		tryVerify(function(){ return sender.answers.length === 1 }, 3000)
+		wait(500)
+		compare(sender.answers, [secondId + ":second:latest"])
+	}
+
+	function test_concurrentFailures_data(){
+		return [{tag: "server error", status: 500}, {tag: "forbidden", status: 403}]
+	}
+
+	function test_concurrentFailures(data){
+		testCase.startSending(fileSystemSender)
+		GqlTestTransport.responseStatus = data.status
+		fileSystemSender.send(fileSystemInput)
+		fileSystemSender.send(fileSystemInput)
+		tryCompare(finishedSpy, "count", 2)
+		compare(finishedSpy.signalArguments[0][0], -1)
+		compare(finishedSpy.signalArguments[1][0], -1)
+	}
+
 	function startSending(sender){
 		finishedSpy.target = sender
 		finishedSpy.clear()
@@ -281,12 +384,13 @@ TestCase {
 
 		fileSystemSender.send(fileSystemInput)
 
-		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false}) {path entries {name entryType} totalCount}}')
+		compareSentQuery('query GetFileSystemEntries {GetFileSystemEntries(input: {__typename: "GetFileSystemEntriesInput", path: "C:\\\\Data \\"x\\"\\nnext", offset: 10, limit: 20, nameFilter: "", extensionFilter: "", sortBy: "", sortAscending: false, folderSizes: false}) {path entries {name entryType} totalCount}}')
 
 		let request = parseSentQuery()
 		compare(request.params.input.path, 'C:\\Data "x"\nnext')
 		compare(request.params.input.offset, 10)
 		compare(request.params.input.sortAscending, false)
+		compare(request.params.input.folderSizes, false)
 		compare(request.fields, {path: true, entries: {name: true, entryType: true}, totalCount: true})
 
 		waitFinished(1)

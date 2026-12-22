@@ -6,6 +6,9 @@
 #include <QtCore/QDateTime>
 #include <istd/IPolymorphic.h>
 
+// ImtCore includes
+#include <imtauth/IPersonalAccessTokenManager.h>
+
 
 namespace imtauth
 {
@@ -20,6 +23,10 @@ public:
 	virtual bool RevokeToken(const QByteArray& tokenId) = 0;
 	virtual bool SetTokenScopes(const QByteArray& tokenId, const QByteArrayList& scopes) = 0;
 	virtual bool UpdateLastUsedAt(const QByteArray& tokenId, const QDateTime& usedAt) = 0;
+	/**
+		Delete the token in one step unless it is revoked.
+	*/
+	virtual IPersonalAccessTokenManager::DeletionResult DeleteActiveToken(const QByteArray& tokenId) = 0;
 };
 
 

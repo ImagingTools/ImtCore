@@ -37,6 +37,10 @@ protected:
 				const sdl::V1_0::imtauth::CRegisterUserGqlRequest& registerUserRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CConfirmRegistrationPayload OnConfirmRegistration(
+				const sdl::V1_0::imtauth::CConfirmRegistrationGqlRequest& confirmRegistrationRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CCheckEmailPayload OnCheckEmail(
 				const sdl::V1_0::imtauth::CCheckEmailGqlRequest& checkEmailRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,

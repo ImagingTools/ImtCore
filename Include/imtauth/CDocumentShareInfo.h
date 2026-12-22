@@ -6,6 +6,11 @@
 #include <imtbase/TIdentifiableWrap.h>
 #include <imtauth/IDocumentShareInfo.h>
 
+// <windows.h> maps these names to their A/W variants, which breaks overriding of the interface methods
+#ifdef GetMessage
+#undef GetMessage
+#endif
+
 
 namespace imtauth
 {
@@ -35,6 +40,10 @@ public:
 	virtual void SetTargetTenantName(const QString& tenantName) override;
 	virtual QByteArrayList GetTargetGroupIds() const override;
 	virtual void SetTargetGroupIds(const QByteArrayList& groupIds) override;
+	virtual DistributionMode GetDistributionMode() const override;
+	virtual void SetDistributionMode(DistributionMode mode) override;
+	virtual QByteArray GetContractId() const override;
+	virtual void SetContractId(const QByteArray& contractId) override;
 	virtual AccessLevel GetAccessLevel() const override;
 	virtual void SetAccessLevel(AccessLevel accessLevel) override;
 	virtual ShareStatus GetStatus() const override;
@@ -69,6 +78,8 @@ protected:
 	QByteArray m_targetTenantId;
 	QString m_targetTenantName;
 	QByteArrayList m_targetGroupIds;
+	DistributionMode m_distributionMode;
+	QByteArray m_contractId;
 	AccessLevel m_accessLevel;
 	ShareStatus m_status;
 	QDateTime m_validUntil;

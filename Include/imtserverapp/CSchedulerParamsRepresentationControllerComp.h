@@ -22,6 +22,7 @@ public:
 	I_BEGIN_COMPONENT(CSchedulerParamsRepresentationControllerComp)
 		I_REGISTER_INTERFACE(IJsonRepresentationController);
 		I_ASSIGN(m_dateFormatAttrPtr, "DateFormat", "Date format", false, "dd-MM-yyyy HH:mm");
+		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translation manager of the texts of a refusal", false, "TranslationManager");
 	I_END_COMPONENT;
 
 
@@ -36,8 +37,15 @@ protected:
 	virtual bool GetDataModelFromSdlRepresentation(
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CSchedulerParam& sdlRepresentation) const override;
+	virtual bool CheckSdlRepresentation(
+				const sdl::V1_0::imtbase::CSchedulerParam& sdlRepresentation,
+				const istd::IChangeable& dataModel,
+				QString& errorMessage,
+				const iprm::IParamsSet* paramsPtr) const override;
+	virtual const iqt::ITranslationManager* GetTranslationManager() const override;
 
 private:
+	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
 	I_ATTR(QString, m_dateFormatAttrPtr);
 };
 

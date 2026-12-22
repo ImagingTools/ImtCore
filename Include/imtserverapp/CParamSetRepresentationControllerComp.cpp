@@ -36,6 +36,16 @@ bool CParamSetRepresentationControllerComp::GetDataModelFromSdlRepresentation(
 }
 
 
+bool CParamSetRepresentationControllerComp::CheckRepresentation(
+			const QJsonObject& representation,
+			const istd::IChangeable& dataModel,
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
+{
+	return m_representationController.CheckRepresentation(representation, dataModel, errorMessage, paramsPtr);
+}
+
+
 void CParamSetRepresentationControllerComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
@@ -49,6 +59,8 @@ void CParamSetRepresentationControllerComp::OnComponentCreated()
 	if (m_translationManagerCompPtr.IsValid()){
 		m_representationController.SetTranslationManager(m_translationManagerCompPtr.GetPtr());
 	}
+
+	m_representationController.SetUnknownParamsRefused(*m_refuseUnknownParamsAttrPtr);
 }
 
 

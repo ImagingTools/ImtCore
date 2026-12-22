@@ -19,6 +19,7 @@
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/IRevisionController.h>
+#include <imtbase/imtbase.h>
 #include <imtdoc/imtdoc.h>
 #include <imtdoc/CDocumentServiceBase.h>
 #include <imtdoc/CDocumentClosedEvent.h>
@@ -38,12 +39,9 @@ namespace imtdoc
 
 	\c TCollectionDocumentServiceWrap layers the open/save/close semantics of
 	an \c imtbase::IObjectCollection on top of any class that is derived (directly
-	or indirectly) from \c CDocumentServiceBase.  It overrides the four Do*Document
+	or indirectly) from \c CDocumentServiceBase.  It overrides three Do*Document
 	virtual methods and the \c SetDocumentName method:
 
-	- **DoCreateNewDocument** — delegates to the base-class implementation (which
-	  creates a blank object via \c CreateObject) and records an optional proposed
-	  source element ID for later use during save.
 	The document source reference (\c WorkingDocument::documentSourceRef) of a
 	collection document is \c <objectId> or \c <objectId>/<revision>, it is passed
 	in \c TaskParams::documentSourceRef for \c TT_OPEN. Validators and name providers get
@@ -51,7 +49,7 @@ namespace imtdoc
 
 	- **DoOpenDocument** — resolves the source reference to a collection object ID, fetches
 	  the object data in a background thread, and supports single-copy sharing of
-	  data across user sessions.  A \c <objectId>/<revision> source reference
+	  data across workspaces.  A \c <objectId>/<revision> source reference
 	  opens the object revision through the collection's \c IRevisionController.
 	  A revision document is read-only (it can only be closed) and its name has
 	  the suffix " (Rev #<revision>)".
@@ -85,8 +83,8 @@ class TCollectionDocumentServiceWrap : public Base
 public:
 	typedef typename Base::WorkingDocument WorkingDocument;
 	typedef typename Base::WorkingDocumentMap WorkingDocumentMap;
-	typedef QPair<QByteArray, QByteArray> UserDocumentPair;
-	typedef QList<UserDocumentPair> UserDocumentPairList;
+	typedef QPair<QByteArray, QByteArray> WorkspaceDocumentPair;
+	typedef QList<WorkspaceDocumentPair> WorkspaceDocumentPairList;
 
 	using TaskResult = typename Base::TaskResult;
 	using TaskParams = typename Base::TaskParams;
@@ -95,7 +93,6 @@ public:
 	using DocumentListItem = typename Base::DocumentListItem;
 
 	// reimplemented (imtdoc::CDocumentServiceBase)
-	virtual void DoCreateNewDocument(const QByteArray& taskId, const TaskParams& params) override;
 	virtual void DoOpenDocument(const QByteArray& taskId, const TaskParams& params) override;
 	virtual void DoSaveDocument(const QByteArray& taskId, const TaskParams& params) override;
 	virtual void DoCloseDocument(const QByteArray& taskId, const TaskParams& params) override;
@@ -104,7 +101,7 @@ public:
 	virtual istd::IChangeableSharedPtr CreateObjectFromSourceRef(const QByteArray& typeId, const QByteArray& documentSourceRef) const override;
 
 	// reimplemented (imtdoc::IDocumentService)
-	virtual OperationStatus SetDocumentName(const QByteArray& userId, const QByteArray& documentId, const QString& documentName) override;
+	virtual OperationStatus SetDocumentName(const QByteArray& workspaceId, const QByteArray& documentId, const QString& documentName) override;
 
 protected:
 	/**
@@ -119,17 +116,17 @@ protected:
 	virtual imtbase::IObjectCollection* GetCollection() const = 0;
 
 	/**
-		Returns the (userId, documentId) pairs of all opened documents backed by the collection object \a objectId.
+		Returns the (workspaceId, documentId) pairs of all opened documents backed by the collection object \a objectId.
 		\note \c m_mutex must be locked by the caller.
 	*/
-	UserDocumentPairList FindDocumentsByObjectId(const QByteArray& objectId) const;
+	WorkspaceDocumentPairList FindDocumentsByObjectId(const QByteArray& objectId) const;
 
 	/**
-		Returns the (userId, documentId) pairs of all opened documents with the source reference
+		Returns the (workspaceId, documentId) pairs of all opened documents with the source reference
 		\a documentSourceRef (the same collection object and the same revision).
 		\note \c m_mutex must be locked by the caller.
 	*/
-	UserDocumentPairList FindDocumentsBySourceRef(const QByteArray& documentSourceRef) const;
+	WorkspaceDocumentPairList FindDocumentsBySourceRef(const QByteArray& documentSourceRef) const;
 
 	/**
 		Returns the name of the document with the source reference \a documentSourceRef:
@@ -140,23 +137,22 @@ protected:
 private:
 	void OnDeferredDocumentDataLoaded(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId);
-	void ClearReservedOpen(const QByteArray& userId, const QByteArray& documentId);
+	void ClearReservedOpen(const QByteArray& workspaceId, const QByteArray& documentId);
 	void OnOpenDocumentThreadStarted(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 				const QByteArray& objectId,
 				int revision,
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				QObject* worker);
 	void OnOpenDocumentThreadFinished(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 				const QByteArray& objectId,
-				const QByteArray& userId,
+				const QByteArray& workspaceId,
 				const QByteArray& documentId);
 
-	QMap<QByteArray, QByteArray> m_proposedSourceDocumentIds; ///< Maps new documentId → proposed source element ID for copy-on-create.
 };
 
 
@@ -164,16 +160,16 @@ private:
 
 
 template<class Base>
-inline typename TCollectionDocumentServiceWrap<Base>::UserDocumentPairList TCollectionDocumentServiceWrap<Base>::FindDocumentsByObjectId(
+inline typename TCollectionDocumentServiceWrap<Base>::WorkspaceDocumentPairList TCollectionDocumentServiceWrap<Base>::FindDocumentsByObjectId(
 			const QByteArray& objectId) const
 {
-	UserDocumentPairList result;
+	WorkspaceDocumentPairList result;
 
-	for (auto userIt = this->m_userDocumentIds.constBegin(); userIt != this->m_userDocumentIds.constEnd(); ++userIt){
-		for (const QByteArray& documentId : userIt.value()){
+	for (auto workspaceIt = this->m_workspaceDocumentIds.constBegin(); workspaceIt != this->m_workspaceDocumentIds.constEnd(); ++workspaceIt){
+		for (const QByteArray& documentId : workspaceIt.value()){
 			auto documentIt = this->m_documents.constFind(documentId);
 			if (documentIt != this->m_documents.constEnd() && imtdoc::SourceRefToObjectId(documentIt.value().documentSourceRef) == objectId){
-				result.append(qMakePair(userIt.key(), documentId));
+				result.append(qMakePair(workspaceIt.key(), documentId));
 			}
 		}
 	}
@@ -183,16 +179,16 @@ inline typename TCollectionDocumentServiceWrap<Base>::UserDocumentPairList TColl
 
 
 template<class Base>
-inline typename TCollectionDocumentServiceWrap<Base>::UserDocumentPairList TCollectionDocumentServiceWrap<Base>::FindDocumentsBySourceRef(
+inline typename TCollectionDocumentServiceWrap<Base>::WorkspaceDocumentPairList TCollectionDocumentServiceWrap<Base>::FindDocumentsBySourceRef(
 			const QByteArray& documentSourceRef) const
 {
-	UserDocumentPairList result;
+	WorkspaceDocumentPairList result;
 
-	for (auto userIt = this->m_userDocumentIds.constBegin(); userIt != this->m_userDocumentIds.constEnd(); ++userIt){
-		for (const QByteArray& documentId : userIt.value()){
+	for (auto workspaceIt = this->m_workspaceDocumentIds.constBegin(); workspaceIt != this->m_workspaceDocumentIds.constEnd(); ++workspaceIt){
+		for (const QByteArray& documentId : workspaceIt.value()){
 			auto documentIt = this->m_documents.constFind(documentId);
 			if (documentIt != this->m_documents.constEnd() && documentIt.value().documentSourceRef == documentSourceRef){
-				result.append(qMakePair(userIt.key(), documentId));
+				result.append(qMakePair(workspaceIt.key(), documentId));
 			}
 		}
 	}
@@ -204,7 +200,7 @@ inline typename TCollectionDocumentServiceWrap<Base>::UserDocumentPairList TColl
 template<class Base>
 inline void TCollectionDocumentServiceWrap<Base>::OnDeferredDocumentDataLoaded(
 			const std::weak_ptr<std::atomic<bool>>& aliveGuard,
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
 	auto isAlive = aliveGuard.lock();
@@ -212,17 +208,17 @@ inline void TCollectionDocumentServiceWrap<Base>::OnDeferredDocumentDataLoaded(
 		return;
 	}
 
-	this->OnDocumentDataLoaded(userId, documentId);
+	this->OnDocumentDataLoaded(workspaceId, documentId);
 }
 
 
 template<class Base>
 inline void TCollectionDocumentServiceWrap<Base>::ClearReservedOpen(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
 	QMutexLocker locker(&this->m_mutex);
-	this->RemoveDocument(userId, documentId);
+	this->RemoveDocument(workspaceId, documentId);
 }
 
 
@@ -231,7 +227,7 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadStarted(
 			const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 			const QByteArray& objectId,
 			int revision,
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			QObject* worker)
 {
@@ -273,9 +269,9 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadStarted(
 			else{
 				documentIt.value().isLoading = false;
 
-				// Loading failed: close the document for every user holding it
-				for (const QByteArray& documentUserId : this->GetDocumentUserIds(documentId)){
-					this->CloseDocumentInternal(documentUserId, documentId);
+				// Loading failed: close the document for every workspace holding it
+				for (const QByteArray& documentWorkspaceId : this->GetDocumentWorkspaceIds(documentId)){
+					this->CloseDocumentInternal(documentWorkspaceId, documentId);
 				}
 			}
 		}
@@ -289,7 +285,7 @@ template<class Base>
 inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 			const std::weak_ptr<std::atomic<bool>>& aliveGuard,
 			const QByteArray& /*objectId*/,
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId)
 {
 	auto isAlive = aliveGuard.lock();
@@ -297,7 +293,7 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 		return;
 	}
 
-	QByteArrayList userIdsToNotify;
+	QByteArrayList workspaceIdsToNotify;
 
 	{
 		istd::CChangeNotifier notifier(this);
@@ -305,17 +301,17 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 
 		auto documentIt = this->m_documents.find(documentId);
 		if (documentIt != this->m_documents.end() && documentIt.value().objectPtr.IsValid() && documentIt.value().isLoading){
-			this->InitializeDocumentObservers(documentIt.value(), userId, documentId);
-			userIdsToNotify = this->GetDocumentUserIds(documentId);
+			this->InitializeDocumentObservers(documentIt.value(), workspaceId, documentId);
+			workspaceIdsToNotify = this->GetDocumentWorkspaceIds(documentId);
 		}
 	}
 
 	// OnDocumentDataLoaded sets isLoading=false
-	for (const QByteArray& notifyUserId : userIdsToNotify){
-		this->OnDocumentDataLoaded(notifyUserId, documentId);
+	for (const QByteArray& notifyWorkspaceId : workspaceIdsToNotify){
+		this->OnDocumentDataLoaded(notifyWorkspaceId, documentId);
 	}
 
-	if (userIdsToNotify.isEmpty()){
+	if (workspaceIdsToNotify.isEmpty()){
 		return;
 	}
 
@@ -346,43 +342,14 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadFinished(
 		typeId = document.typeId;
 		documentSourceRef = document.documentSourceRef;
 		isDirty = document.isDirty;
-		userIdsToNotify = this->GetDocumentUserIds(documentId);
+		workspaceIdsToNotify = this->GetDocumentWorkspaceIds(documentId);
 	}
 
-	for (const QByteArray& notifyUserId : userIdsToNotify){
+	for (const QByteArray& notifyWorkspaceId : workspaceIdsToNotify){
 		for (IDocumentServiceEventHandler* handlerPtr : this->GetDocumentServiceEventHandlers()){
 			if (handlerPtr != nullptr){
-				CDocumentRenamedEvent event(notifyUserId, documentId, typeId, documentName, documentSourceRef, isDirty);
+				CDocumentRenamedEvent event(notifyWorkspaceId, documentId, typeId, documentName, documentSourceRef, isDirty);
 				handlerPtr->ProcessEvent(&event);
-			}
-		}
-	}
-}
-
-
-template<class Base>
-inline void TCollectionDocumentServiceWrap<Base>::DoCreateNewDocument(
-			const QByteArray& taskId,
-			const TaskParams& params)
-{
-	QMutexLocker locker(&this->m_mutex);
-	istd::CChangeNotifier notifier(this);
-
-	// Delegate to base class which handles UUID generation, events, and
-	// spawning the async object-creation thread.  On completion the base
-	// class calls CompleteTask.
-	Base::DoCreateNewDocument(taskId, params);
-
-	// If the base class already produced a document entry, record the
-	// proposed source document ID for later use by SaveDocument.
-	if (!params.proposedSourceDocumentId.isEmpty()){
-		// Find the document that was just created — it will be the most
-		// recently added entry for this user.
-		for (const QByteArray& userDocumentId : this->GetUserDocumentIds(params.userId)){
-			const WorkingDocument* docPtr = this->FindDocument(params.userId, userDocumentId);
-			if (docPtr != nullptr && docPtr->typeId == params.documentTypeId && docPtr->isLoading){
-				m_proposedSourceDocumentIds[userDocumentId] = params.proposedSourceDocumentId;
-				break;
 			}
 		}
 	}
@@ -394,7 +361,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 			const QByteArray& taskId,
 			const TaskParams& params)
 {
-	const QByteArray& userId = params.userId;
+	const QByteArray& workspaceId = params.workspaceId;
 	const QByteArray& documentSourceRef = params.documentSourceRef;
 
 	const QByteArray objectId = imtdoc::SourceRefToObjectId(documentSourceRef);
@@ -412,15 +379,15 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 	bool sharedIsDirty = false;
 	bool sharedIsLoading = false;
 
-	// Single-instance constraints (per user/object revision):
+	// Single-instance constraints (per workspace/object revision):
 	// - opening in single-instance mode is forbidden when the object is already open;
 	// - opening without single-instance mode is forbidden when the object is already
 	//   open in single-instance mode.
 	{
 		QMutexLocker locker(&this->m_mutex);
-		for (const QByteArray& userDocumentId : this->GetUserDocumentIds(userId)){
-			const WorkingDocument* userDocPtr = this->FindDocument(userId, userDocumentId);
-			if (userDocPtr == nullptr || userDocPtr->documentSourceRef != documentSourceRef){
+		for (const QByteArray& workspaceDocumentId : this->GetWorkspaceDocumentIds(workspaceId)){
+			const WorkingDocument* workspaceDocPtr = this->FindDocument(workspaceId, workspaceDocumentId);
+			if (workspaceDocPtr == nullptr || workspaceDocPtr->documentSourceRef != documentSourceRef){
 				continue;
 			}
 
@@ -430,20 +397,20 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 				return;
 			}
 
-			if (userDocPtr->singleDocumentInstance){
+			if (workspaceDocPtr->singleDocumentInstance){
 				locker.unlock();
 				this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, QByteArray(), QStringLiteral("Document is already open in single-instance mode")});
 				return;
 			}
 		}
 
-		// Single-copy mode: an object revision already opened by any user is represented by one document
+		// Single-copy mode: an object revision already opened by any workspace is represented by one document
 		if (this->IsSingleCopyMode()){
-			const UserDocumentPairList openedDocuments = this->FindDocumentsBySourceRef(documentSourceRef);
+			const WorkspaceDocumentPairList openedDocuments = this->FindDocumentsBySourceRef(documentSourceRef);
 			if (!openedDocuments.isEmpty()){
 				sharedDocumentId = openedDocuments.first().second;
 
-				const WorkingDocument& sharedDoc = this->InsertDocument(userId, sharedDocumentId);
+				const WorkingDocument& sharedDoc = this->InsertDocument(workspaceId, sharedDocumentId);
 				sharedTypeId = sharedDoc.typeId;
 				sharedName = sharedDoc.name;
 				sharedIsDirty = sharedDoc.isDirty;
@@ -452,7 +419,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 		}
 
 		if (sharedDocumentId.isEmpty()){
-			WorkingDocument& reservedDoc = this->InsertDocument(userId, documentId);
+			WorkingDocument& reservedDoc = this->InsertDocument(workspaceId, documentId);
 			reservedDoc.documentSourceRef = documentSourceRef;
 			reservedDoc.isLoading = true;
 			reservedDoc.singleDocumentInstance = params.singleDocumentInstance;
@@ -466,7 +433,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 		for (IDocumentServiceEventHandler* handlerPtr : this->GetDocumentServiceEventHandlers()){
 			if (handlerPtr != nullptr){
 				CDocumentOpenedEvent event(
-							userId,
+							workspaceId,
 							sharedDocumentId,
 							sharedTypeId,
 							sharedName,
@@ -489,7 +456,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 									&TCollectionDocumentServiceWrap<Base>::OnDeferredDocumentDataLoaded,
 									this,
 									deferredAliveGuard,
-									userId,
+									workspaceId,
 									sharedDocumentId),
 						Qt::QueuedConnection);
 		}
@@ -500,13 +467,13 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 
 	imtbase::IObjectCollection* collectionPtr = GetCollection();
 	if (collectionPtr == nullptr){
-		this->ClearReservedOpen(userId, documentId);
+		this->ClearReservedOpen(workspaceId, documentId);
 		this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, QByteArray(), QStringLiteral("No collection available")});
 		return;
 	}
 
 	if (revision >= 0 && collectionPtr->GetRevisionController() == nullptr){
-		this->ClearReservedOpen(userId, documentId);
+		this->ClearReservedOpen(workspaceId, documentId);
 		this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, QByteArray(), QStringLiteral("Object revisions are not supported by the collection")});
 		return;
 	}
@@ -514,7 +481,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 	QByteArray objectTypeId = collectionPtr->GetObjectTypeId(objectId);
 
 	if (objectTypeId.isEmpty()){
-		this->ClearReservedOpen(userId, documentId);
+		this->ClearReservedOpen(workspaceId, documentId);
 		this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, QByteArray(), QStringLiteral("Unknown object type")});
 		return;
 	}
@@ -522,7 +489,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 	idoc::IUndoManagerSharedPtr undoManagerPtr;
 	undoManagerPtr.FromUnique(std::move(this->CreateUndoManager()));
 	if (!undoManagerPtr.IsValid()){
-		this->ClearReservedOpen(userId, documentId);
+		this->ClearReservedOpen(workspaceId, documentId);
 		this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, QByteArray(), QStringLiteral("Failed to create undo manager")});
 		return;
 	}
@@ -538,7 +505,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 
 	{
 		QMutexLocker locker(&this->m_mutex);
-		WorkingDocument& doc = this->InsertDocument(userId, documentId);
+		WorkingDocument& doc = this->InsertDocument(workspaceId, documentId);
 		doc.typeId = objectTypeId;
 		doc.documentSourceRef = documentSourceRef;
 		doc.name = documentName;
@@ -554,7 +521,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 	for (IDocumentServiceEventHandler* handlerPtr : this->GetDocumentServiceEventHandlers()){
 		if (handlerPtr != nullptr){
 			CDocumentOpenedEvent event(
-						userId,
+						workspaceId,
 						documentId,
 						objectTypeId,
 						documentName,
@@ -582,7 +549,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 		thread,
 		&QThread::started,
 		worker,
-		[this, aliveGuard, objectId, revision, userId, documentId, worker](){
+		[this, aliveGuard, objectId, revision, workspaceId, documentId, worker](){
 			auto isAlive = aliveGuard.lock();
 			if (!isAlive || !isAlive->load()){
 				worker->deleteLater();
@@ -593,7 +560,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 						aliveGuard,
 						objectId,
 						revision,
-						userId,
+						workspaceId,
 						documentId,
 						worker);
 		});
@@ -603,7 +570,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 		thread,
 		&QThread::finished,
 		QCoreApplication::instance(),
-		[this, aliveGuard, objectId, userId, documentId](){
+		[this, aliveGuard, objectId, workspaceId, documentId](){
 			auto isAlive = aliveGuard.lock();
 			if (!isAlive || !isAlive->load()){
 				return;
@@ -612,7 +579,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoOpenDocument(
 			this->OnOpenDocumentThreadFinished(
 						aliveGuard,
 						objectId,
-						userId,
+						workspaceId,
 						documentId);
 		});
 
@@ -679,7 +646,7 @@ inline QString TCollectionDocumentServiceWrap<Base>::GetSourceRefDocumentName(co
 template<class Base>
 inline typename TCollectionDocumentServiceWrap<Base>::OperationStatus
 TCollectionDocumentServiceWrap<Base>::SetDocumentName(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const QString& documentName)
 {
@@ -689,7 +656,7 @@ TCollectionDocumentServiceWrap<Base>::SetDocumentName(
 		QMutexLocker locker(&this->m_mutex);
 
 		OperationStatus validationStatus;
-		if (!this->ValidateInputParams(userId, documentId, validationStatus)){
+		if (!this->ValidateInputParams(workspaceId, documentId, validationStatus)){
 			return validationStatus;
 		}
 
@@ -716,7 +683,7 @@ TCollectionDocumentServiceWrap<Base>::SetDocumentName(
 		}
 	}
 
-	return Base::SetDocumentName(userId, documentId, documentName);
+	return Base::SetDocumentName(workspaceId, documentId, documentName);
 }
 
 
@@ -725,7 +692,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			const QByteArray& taskId,
 			const TaskParams& params)
 {
-	const QByteArray& userId = params.userId;
+	const QByteArray& workspaceId = params.workspaceId;
 	const QByteArray& documentId = params.documentId;
 	const QString& documentName = params.documentName;
 
@@ -738,7 +705,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 	QMutexLocker locker(&this->m_mutex);
 
 	OperationStatus validationStatus = IDocumentService::OS_OK;
-	if (!this->ValidateInputParams(userId, documentId, validationStatus)){
+	if (!this->ValidateInputParams(workspaceId, documentId, validationStatus)){
 		this->CompleteTask(taskId, TaskResult{validationStatus, documentId, QString()});
 		return;
 	}
@@ -794,7 +761,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 						params.operationContextPtr);
 
 			if (newObjectId.isEmpty()){
-				this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, QStringLiteral("Failed to insert copy")});
+				this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to insert copy"))});
 				return;
 			}
 
@@ -805,29 +772,29 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 
 			// Prepare notification with expected new state
 			QByteArray savedTypeId = workingDocumentPtr->typeId;
-			QByteArrayList userIds;
+			QByteArrayList workspaceIds;
 
-			workingDocumentPtr = this->FindDocument(userId, documentId);
+			workingDocumentPtr = this->FindDocument(workspaceId, documentId);
 			if (workingDocumentPtr != nullptr){
 				istd::CChangeNotifier notifier(this);
 
-				// The document is now backed by the new object for every user holding it,
+				// The document is now backed by the new object for every workspace holding it,
 				// so GetOpenedDocumentList() must report its source reference
 				workingDocumentPtr->documentSourceRef = imtdoc::ObjectIdToSourceRef(newObjectId);
 				workingDocumentPtr->name = resultDocumentName;
 				workingDocumentPtr->isDirty = false;
 				workingDocumentPtr->undoManagerPtr->StoreDocumentState();
 
-				userIds = this->GetDocumentUserIds(documentId);
+				workspaceIds = this->GetDocumentWorkspaceIds(documentId);
 			}
 
 			locker.unlock();
 
-			for (const QByteArray& documentUserId : userIds){
+			for (const QByteArray& documentWorkspaceId : workspaceIds){
 				for (IDocumentServiceEventHandler* handlerPtr : this->GetDocumentServiceEventHandlers()){
 					if (handlerPtr != nullptr){
 						CDocumentSavedAsEvent event(
-									documentUserId,
+									documentWorkspaceId,
 									documentId,
 									savedTypeId,
 									resultDocumentName,
@@ -864,21 +831,22 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			QByteArray savedTypeId = workingDocumentPtr->typeId;
 			QByteArray savedSourceRef = workingDocumentPtr->documentSourceRef;
 			QString newName = workingDocumentPtr->name;
-			QByteArrayList userIds = this->GetDocumentUserIds(documentId);
+			QByteArrayList workspaceIds = this->GetDocumentWorkspaceIds(documentId);
 
 			locker.unlock();
 
-			// Notify every user holding the document
-			for (const QByteArray& documentUserId : userIds){
+			// Notify every workspace holding the document
+			for (const QByteArray& documentWorkspaceId : workspaceIds){
 				for (IDocumentServiceEventHandler* handlerPtr : this->GetDocumentServiceEventHandlers()){
 					if (handlerPtr != nullptr){
 						CDocumentSavedEvent event(
-									documentUserId,
+									documentWorkspaceId,
 									documentId,
 									savedTypeId,
 									newName,
 									savedSourceRef,
 									false);
+						event.SetSavedDocumentData(documentSnapshotPtr);
 						handlerPtr->ProcessEvent(&event);
 					}
 				}
@@ -887,19 +855,14 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			locker.relock();
 		}
 
-		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, res ? QString() : QStringLiteral("Failed to update object data")});
+		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, res ? QString() : imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to update object data"))});
 		return;
 	}
 
 	// Create new object
-	QByteArray proposedElementId;
-	{
-		auto it = m_proposedSourceDocumentIds.find(documentId);
-		if (it != m_proposedSourceDocumentIds.end()){
-			proposedElementId = it.value();
-			m_proposedSourceDocumentIds.erase(it);
-		}
-	}
+	// The ID the creation of the document asked for, kept with the document itself
+	const QByteArray proposedElementId = workingDocumentPtr->proposedSourceDocumentId;
+	workingDocumentPtr->proposedSourceDocumentId.clear();
 
 	const QByteArray savedObjectId = collectionPtr->InsertNewObject(
 				workingDocumentPtr->typeId,
@@ -924,7 +887,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 	if (!savedObjectId.isEmpty()){
 		QByteArray savedTypeId = workingDocumentPtr->typeId;
 
-		workingDocumentPtr = this->FindDocument(userId, documentId);
+		workingDocumentPtr = this->FindDocument(workspaceId, documentId);
 		if (workingDocumentPtr != nullptr){
 			istd::CChangeNotifier notifier(this);
 
@@ -938,12 +901,13 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 		for (IDocumentServiceEventHandler* handlerPtr : this->GetDocumentServiceEventHandlers()){
 			if (handlerPtr != nullptr){
 				CDocumentSavedEvent event(
-							userId,
+							workspaceId,
 							documentId,
 							savedTypeId,
 							resultDocumentName,
 							imtdoc::ObjectIdToSourceRef(savedObjectId),
 							false);
+				event.SetSavedDocumentData(documentSnapshotPtr);
 				handlerPtr->ProcessEvent(&event);
 			}
 		}
@@ -952,7 +916,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 	}
 
 	OperationStatus saveStatus = savedObjectId.isEmpty() ? IDocumentService::OS_FAILED : IDocumentService::OS_OK;
-	this->CompleteTask(taskId, TaskResult{saveStatus, documentId, saveStatus == IDocumentService::OS_OK ? QString() : QStringLiteral("Failed to insert new object")});
+	this->CompleteTask(taskId, TaskResult{saveStatus, documentId, saveStatus == IDocumentService::OS_OK ? QString() : imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to insert new object"))});
 }
 
 
@@ -963,14 +927,12 @@ inline void TCollectionDocumentServiceWrap<Base>::DoCloseDocument(
 {
 	QMutexLocker locker(&this->m_mutex);
 
-	m_proposedSourceDocumentIds.remove(params.documentId);
-
-	OperationStatus status = this->CloseDocumentInternal(params.userId, params.documentId);
+	OperationStatus status = this->CloseDocumentInternal(params.workspaceId, params.documentId);
 	QString message;
 	if (status != IDocumentService::OS_OK){
 		switch (status){
-			case IDocumentService::OS_INVALID_USER_ID:
-				message = QStringLiteral("Invalid user ID");
+			case IDocumentService::OS_INVALID_WORKSPACE_ID:
+				message = QStringLiteral("Invalid workspace ID");
 				break;
 			case IDocumentService::OS_INVALID_DOCUMENT_ID:
 				message = QStringLiteral("Invalid document ID");

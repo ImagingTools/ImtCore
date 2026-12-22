@@ -9,10 +9,12 @@
 
 // ImtCore includes
 #include <imtbase/COperationContext.h>
+#include <imtbase/UpdateRevisionBase.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtdoc/imtdoc.h>
 #include <imtservergql/DocumentSharing.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtservergql
@@ -32,9 +34,9 @@ CDM::CDocumentList CCollectionDocumentServiceControllerComp::OnGetOpenedDocument
 	retVal.documentList.emplace();
 
 	if (m_documentManagerCompPtr.IsValid()){
-		QByteArray userId = GetUserId(gqlRequest);
+		QByteArray workspaceId = GetWorkspaceId(gqlRequest);
 
-		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : list){
 			CDM::CDocumentInfo sdlInfo;
 
@@ -71,8 +73,8 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnCreateNewDocument
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
@@ -81,7 +83,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnCreateNewDocument
 					? *documentTypeId->proposedSourceDocumentId
 					: QByteArray();
 		imtdoc::IDocumentService::TaskParams taskParams;
-		taskParams.userId = userId;
+		taskParams.workspaceId = workspaceId;
 		taskParams.documentTypeId = *documentTypeId->typeId;
 		taskParams.proposedSourceDocumentId = proposedSourceDocumentId;
 		taskParams.singleDocumentInstance = documentTypeId->singleDocumentInstance.value_or(false);
@@ -95,7 +97,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnCreateNewDocument
 		}
 
 		QString documentName;
-		m_documentManagerCompPtr->GetDocumentName(userId, documentId, documentName);
+		m_documentManagerCompPtr->GetDocumentName(workspaceId, documentId, documentName);
 
 		retVal.documentId = documentId;
 		retVal.documentName = documentName;
@@ -106,7 +108,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnCreateNewDocument
 		retVal.isLoading = false;
 		retVal.isReadOnly = false;
 
-		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : list){
 			if (info.documentId == documentId){
 				retVal.hasNameProvider = info.hasNameProvider;
@@ -139,8 +141,8 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
@@ -150,7 +152,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 
 	if (m_documentManagerCompPtr.IsValid()) {
 		imtdoc::IDocumentService::TaskParams taskParams;
-		taskParams.userId = userId;
+		taskParams.workspaceId = workspaceId;
 		taskParams.documentSourceRef = imtdoc::ObjectIdToSourceRef(*objectId->id);
 		taskParams.singleDocumentInstance = objectId->singleInstanceMode.value_or(false);
 		QByteArray taskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_OPEN, taskParams);
@@ -171,7 +173,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnOpenDocument(
 		retVal.isLoading = true;
 		retVal.isReadOnly = false;
 
-		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+		imtdoc::IDocumentService::DocumentList list = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : list){
 			if (info.documentId == documentId){
 				retVal.documentName = info.name;
@@ -208,14 +210,14 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnGetDocumentName(
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
 		QString name;
-		imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->GetDocumentName(userId, *documentId->id, name);
+		imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->GetDocumentName(workspaceId, *documentId->id, name);
 
 		switch (status){
 		case imtdoc::IDocumentService::OS_OK:{
@@ -224,7 +226,7 @@ CDM::CDocumentInfo CCollectionDocumentServiceControllerComp::OnGetDocumentName(
 			break;
 		}
 
-		case imtdoc::IDocumentService::OS_INVALID_USER_ID:
+		case imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID:
 			errorMessage = "Invalid user-ID";
 			break;
 
@@ -260,25 +262,25 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSetDoc
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
-		if (IsDocumentReadOnly(userId, *documentId->documentId)){
+		if (IsDocumentReadOnly(workspaceId, *documentId->documentId)){
 			errorMessage = QStringLiteral("Document is read-only");
 			retVal.status = CDM::EDocumentOperationStatus::Failed;
 
 			return retVal;
 		}
 
-		imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->SetDocumentName(userId, *documentId->documentId, *documentId->documentName);
+		imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->SetDocumentName(workspaceId, *documentId->documentId, *documentId->documentName);
 		switch (status){
 		case imtdoc::IDocumentService::OS_OK:
 			retVal.status = CDM::EDocumentOperationStatus::Success;
 			break;
-		case imtdoc::IDocumentService::OS_INVALID_USER_ID:
+		case imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID:
 			errorMessage = "Invalid user-ID";
 			retVal.status = CDM::EDocumentOperationStatus::InvalidUserId;
 			break;
@@ -319,13 +321,13 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
-		if (IsDocumentReadOnly(userId, *saveDocumentInput->documentId)){
+		if (IsDocumentReadOnly(workspaceId, *saveDocumentInput->documentId)){
 			errorMessage = QStringLiteral("Document is read-only");
 			retVal.status = CDM::EDocumentOperationStatus::Failed;
 			retVal.message = errorMessage;
@@ -333,7 +335,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 			return retVal;
 		}
 
-		const QByteArray collectionObjectId = GetCollectionObjectId(userId, *saveDocumentInput->documentId);
+		const QByteArray collectionObjectId = GetCollectionObjectId(workspaceId, *saveDocumentInput->documentId);
 		const bool isNewObject = collectionObjectId.isEmpty();
 
 		if (!isNewObject && !CheckObjectAccess(gqlRequest, collectionObjectId, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
@@ -344,14 +346,14 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 		}
 
 		istd::TDelPtr<imtbase::IOperationContext> operationContextPtr;
-		operationContextPtr.SetPtr(CreateOperationContextFromGqlRequest(gqlRequest));
+		operationContextPtr.SetPtr(CreateRequestOperationContext(gqlRequest));
 
 		if (operationContextPtr.IsValid()){
-			GenerateDocumentChanges(userId, *saveDocumentInput->documentId, *operationContextPtr);
+			GenerateDocumentChanges(workspaceId, *saveDocumentInput->documentId, *operationContextPtr);
 		}
 
 		imtdoc::IDocumentService::TaskParams taskParams;
-		taskParams.userId = userId;
+		taskParams.workspaceId = workspaceId;
 		taskParams.documentId = *saveDocumentInput->documentId;
 		taskParams.documentName = *saveDocumentInput->documentName;
 		taskParams.operationContextPtr = operationContextPtr.GetPtr();
@@ -368,14 +370,14 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 			retVal.status = CDM::EDocumentOperationStatus::Success;
 			{
 				QString resolvedName;
-				if (m_documentManagerCompPtr->GetDocumentName(userId, *saveDocumentInput->documentId, resolvedName) == imtdoc::IDocumentService::OS_OK){
+				if (m_documentManagerCompPtr->GetDocumentName(workspaceId, *saveDocumentInput->documentId, resolvedName) == imtdoc::IDocumentService::OS_OK){
 					retVal.documentName = resolvedName;
 				}
 
-				CreateUserActionLog(userId, *saveDocumentInput->documentId, isNewObject ? imtauth::IUserRecentAction::s_createActionTypeId : imtauth::IUserRecentAction::s_updateActionTypeId, resolvedName, gqlRequest);
+				CreateUserActionLog(workspaceId, *saveDocumentInput->documentId, isNewObject ? imtauth::IUserRecentAction::s_createActionTypeId : imtauth::IUserRecentAction::s_updateActionTypeId, resolvedName, gqlRequest);
 			}
 			break;
-		case imtdoc::IDocumentService::OS_INVALID_USER_ID:
+		case imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID:
 			retVal.status = CDM::EDocumentOperationStatus::InvalidUserId;
 			responseMessage = "Invalid user-ID";
 			break;
@@ -389,7 +391,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnSaveDo
 			break;
 		case imtdoc::IDocumentService::OS_FAILED:
 			retVal.status = CDM::EDocumentOperationStatus::Failed;
-			responseMessage = "Failed to save document";
+			responseMessage = saveErrorMessage.isEmpty() ? "Failed to save document" : saveErrorMessage;
 			break;
 		default:
 			break;
@@ -423,13 +425,13 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnCloseD
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
-		imtdoc::IDocumentService::DocumentList openedList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+		imtdoc::IDocumentService::DocumentList openedList = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : openedList){
 			if (info.documentId == *documentId->id && info.singleDocumentInstance){
 				const QString responseMessage = "Close document is forbidden for single-instance document";
@@ -442,7 +444,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnCloseD
 		}
 
 		imtdoc::IDocumentService::TaskParams taskParams;
-		taskParams.userId = userId;
+		taskParams.workspaceId = workspaceId;
 		taskParams.documentId = *documentId->id;
 		QByteArray taskId = m_documentManagerCompPtr->BeginDocumentTask(imtdoc::IDocumentService::TT_CLOSE, taskParams);
 		imtdoc::IDocumentService::TaskResult taskResult = m_documentManagerCompPtr->WaitForTaskFinished(taskId);
@@ -451,7 +453,7 @@ CDM::CDocumentOperationStatus CCollectionDocumentServiceControllerComp::OnCloseD
 		case imtdoc::IDocumentService::OS_OK:
 			retVal.status = CDM::EDocumentOperationStatus::Success;
 			break;
-		case imtdoc::IDocumentService::OS_INVALID_USER_ID:
+		case imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID:
 			retVal.status = CDM::EDocumentOperationStatus::InvalidUserId;
 			break;
 		case imtdoc::IDocumentService::OS_INVALID_DOCUMENT_ID:
@@ -493,18 +495,18 @@ sdl::V1_0::imtbase::CUndoInfo CCollectionDocumentServiceControllerComp::OnGetUnd
 
 	retVal.documentId = documentId->id;
 
-	QByteArray userId = GetUserId(gqlRequest);
-	if (userId.isEmpty()){
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		const imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->GetDocumentUndoManager(userId, *documentId->id, undoManagerPtr);
+		const imtdoc::IDocumentService::OperationStatus status = m_documentManagerCompPtr->GetDocumentUndoManager(workspaceId, *documentId->id, undoManagerPtr);
 
 		// Data, not an error: a resyncing client closes the document. After a restart the user has no entry at all.
-		const bool isDocumentUnknown = !userId.isEmpty()
-					&& (status == imtdoc::IDocumentService::OS_INVALID_DOCUMENT_ID || status == imtdoc::IDocumentService::OS_INVALID_USER_ID);
+		const bool isDocumentUnknown = !workspaceId.isEmpty()
+					&& (status == imtdoc::IDocumentService::OS_INVALID_DOCUMENT_ID || status == imtdoc::IDocumentService::OS_INVALID_WORKSPACE_ID);
 		if (isDocumentUnknown){
 			retVal.status->status = sdl::V1_0::imtbase::EUndoStatus::InvalidDocumentId;
 
@@ -523,7 +525,7 @@ sdl::V1_0::imtbase::CUndoInfo CCollectionDocumentServiceControllerComp::OnGetUnd
 
 		// The undo state alone says nothing about a document that was never saved; the service's own
 		// flag covers that case too.
-		const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+		const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 		for (const imtdoc::IDocumentService::DocumentListItem& info : documentList){
 			if (info.documentId == *documentId->id){
 				retVal.isDirty = info.isDirty;
@@ -585,14 +587,14 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnDoUn
 	}
 
 	QByteArray documentId = *undoRedoInput->documentId;
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
 
-	if (userId.isEmpty()){
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
-		if (IsDocumentReadOnly(userId, documentId)){
+		if (IsDocumentReadOnly(workspaceId, documentId)){
 			errorMessage = QStringLiteral("Document is read-only");
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -601,7 +603,7 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnDoUn
 		}
 
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
+		if (m_documentManagerCompPtr->GetDocumentUndoManager(workspaceId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
 			errorMessage = "Undo manager not available";
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -661,14 +663,14 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnDoRe
 	}
 
 	QByteArray documentId = *undoRedoInput->documentId;
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
 
-	if (userId.isEmpty()){
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
-		if (IsDocumentReadOnly(userId, documentId)){
+		if (IsDocumentReadOnly(workspaceId, documentId)){
 			errorMessage = QStringLiteral("Document is read-only");
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -677,7 +679,7 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnDoRe
 		}
 
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
+		if (m_documentManagerCompPtr->GetDocumentUndoManager(workspaceId, documentId, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
 			errorMessage = "Undo manager not available";
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -730,14 +732,14 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnRese
 		return retVal;
 	}
 
-	QByteArray userId = GetUserId(gqlRequest);
+	QByteArray workspaceId = GetWorkspaceId(gqlRequest);
 
-	if (userId.isEmpty()){
+	if (workspaceId.isEmpty()){
 		SendWarningMessage(0, "Unable to get user-ID from context");
 	}
 
 	if (m_documentManagerCompPtr.IsValid()) {
-		if (IsDocumentReadOnly(userId, *documentId->id)){
+		if (IsDocumentReadOnly(workspaceId, *documentId->id)){
 			errorMessage = QStringLiteral("Document is read-only");
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -746,7 +748,7 @@ sdl::V1_0::imtbase::CUndoStatus CCollectionDocumentServiceControllerComp::OnRese
 		}
 
 		idoc::IUndoManager* undoManagerPtr = nullptr;
-		if (m_documentManagerCompPtr->GetDocumentUndoManager(userId, *documentId->id, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
+		if (m_documentManagerCompPtr->GetDocumentUndoManager(workspaceId, *documentId->id, undoManagerPtr) != imtdoc::IDocumentService::OS_OK || undoManagerPtr == nullptr) {
 			errorMessage = "Undo manager not available";
 
 			retVal.status = sdl::V1_0::imtbase::EUndoStatus::Failed;
@@ -788,33 +790,6 @@ bool CCollectionDocumentServiceControllerComp::IsRequestSupported(const imtgql::
 
 // private methods
 
-imtbase::IOperationContext* CCollectionDocumentServiceControllerComp::CreateOperationContextFromGqlRequest(const ::imtgql::CGqlRequest& gqlRequest) const
-{
-	const imtgql::IGqlContext* requestContextPtr = gqlRequest.GetRequestContext();
-	if (requestContextPtr == nullptr){
-		return nullptr;
-	}
-
-	const imtauth::CIdentifiableUserInfo* userInfoPtr = dynamic_cast<const imtauth::CIdentifiableUserInfo*>(requestContextPtr->GetUserInfo());
-
-	istd::TDelPtr<imtbase::COperationContext> operationContextPtr;
-	operationContextPtr.SetPtr(new imtbase::COperationContext);
-
-	if (userInfoPtr != nullptr){
-		imtbase::IOperationContext::IdentifableObjectInfo objectInfo;
-		objectInfo.id = userInfoPtr->GetObjectUuid();
-		objectInfo.name = userInfoPtr->GetName();
-		operationContextPtr->SetOperationOwnerId(objectInfo);
-	}
-
-	imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
-	const QByteArray tenantId = imtgql::GetDataTenantId(*requestContextPtr, tenantType);
-	operationContextPtr->SetTenantId(tenantId, tenantType);
-
-	return operationContextPtr.PopPtr();
-}
-
-
 bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 			const ::imtgql::CGqlRequest& gqlRequest,
 			const QByteArray& objectId,
@@ -837,13 +812,13 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 }
 
 
-bool CCollectionDocumentServiceControllerComp::IsDocumentReadOnly(const QByteArray& userId, const QByteArray& documentId) const
+bool CCollectionDocumentServiceControllerComp::IsDocumentReadOnly(const QByteArray& workspaceId, const QByteArray& documentId) const
 {
 	if (!m_documentManagerCompPtr.IsValid()){
 		return false;
 	}
 
-	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
 		if (documentItem.documentId == documentId){
 			return documentItem.isReadOnly;
@@ -854,18 +829,35 @@ bool CCollectionDocumentServiceControllerComp::IsDocumentReadOnly(const QByteArr
 }
 
 
-QByteArray CCollectionDocumentServiceControllerComp::GetCollectionObjectId(const QByteArray& userId, const QByteArray& documentId) const
+bool CCollectionDocumentServiceControllerComp::IsDocumentOpened(const QByteArray& workspaceId, const QByteArray& documentId) const
+{
+	if (!m_documentManagerCompPtr.IsValid()){
+		return false;
+	}
+
+	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
+	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
+		if (documentItem.documentId == documentId){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+QByteArray CCollectionDocumentServiceControllerComp::GetCollectionObjectId(const QByteArray& workspaceId, const QByteArray& documentId) const
 {
 	if (!m_documentManagerCompPtr.IsValid()){
 		return QByteArray();
 	}
 
-	return imtdoc::GetDocumentObjectId(*m_documentManagerCompPtr, userId, documentId);
+	return imtdoc::GetDocumentObjectId(*m_documentManagerCompPtr, workspaceId, documentId);
 }
 
 
 void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			imtbase::IOperationContext& operationContext) const
 {
@@ -878,14 +870,20 @@ void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
 		return;
 	}
 
-	const istd::IChangeable* documentDataPtr = m_documentManagerCompPtr->GetDocumentPtr(userId, documentId);
+	const istd::IChangeable* documentDataPtr = m_documentManagerCompPtr->GetDocumentPtr(workspaceId, documentId);
 	if (documentDataPtr == nullptr){
 		return;
 	}
 
 	// An empty object-ID means the document was never stored, so saving it creates a new element.
-	const QByteArray objectId = GetCollectionObjectId(userId, documentId);
+	const QByteArray objectId = GetCollectionObjectId(workspaceId, documentId);
 	const QByteArray operationTypeId = objectId.isEmpty() ? QByteArrayLiteral("Create") : QByteArrayLiteral("Update");
+
+	// Read before the changes are generated: the collection refuses the update as a conflict if the object is changed
+	// before it is stored, so the changes always describe the revision that the update replaces.
+	if (!objectId.isEmpty()){
+		imtbase::SetUpdateRevisionBase(m_documentChangeGeneratorCompPtr.GetPtr(), objectId, operationContext);
+	}
 
 	QString errorMessage;
 	if (!m_documentChangeGeneratorCompPtr->GenerateDocumentChanges(
@@ -897,7 +895,7 @@ void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
 
 
 void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
-			const QByteArray& userId,
+			const QByteArray& workspaceId,
 			const QByteArray& documentId,
 			const QByteArray& actionTypeId,
 			const QString& documentName,
@@ -908,11 +906,11 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 	}
 
 	imtauth::IUserRecentAction::TargetInfo targetInfo;
-	targetInfo.id = GetCollectionObjectId(userId, documentId);
+	targetInfo.id = GetCollectionObjectId(workspaceId, documentId);
 	targetInfo.name = documentName.isEmpty() ? QString::fromUtf8(targetInfo.id) : documentName;
 	targetInfo.source = *m_collectionIdAttrPtr;
 
-	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(userId);
+	const imtdoc::IDocumentService::DocumentList documentList = m_documentManagerCompPtr->GetOpenedDocumentList(workspaceId);
 	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
 		if (documentItem.documentId == documentId){
 			targetInfo.typeId = documentItem.typeId;
@@ -939,6 +937,11 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 		if (userInfoPtr != nullptr){
 			userInfo.id = userInfoPtr->GetObjectUuid();
 			userInfo.name = userInfoPtr->GetName();
+			if (gqlContextPtr->GetPrincipalKind() == imtgql::IGqlContext::PK_USER){
+				imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION;
+				const QByteArray tenantId = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+				userInfo.scope = imtauth::IUserRecentAction::MakeScope(gqlContextPtr->GetProductId(), tenantType, tenantId);
+			}
 		}
 	}
 
@@ -948,17 +951,9 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 }
 
 
-QByteArray CCollectionDocumentServiceControllerComp::GetUserId(const ::imtgql::CGqlRequest& gqlRequest) const
+QByteArray CCollectionDocumentServiceControllerComp::GetWorkspaceId(const ::imtgql::CGqlRequest& gqlRequest) const
 {
-	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-	if (contextPtr != nullptr){
-		const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
-		if (userInfoPtr != nullptr){
-			return userInfoPtr->GetId();
-		}
-	}
-
-	return QByteArray();
+	return GetDocumentWorkspaceId(gqlRequest);
 }
 
 

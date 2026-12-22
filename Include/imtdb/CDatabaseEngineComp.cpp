@@ -6,20 +6,16 @@
 #include <QtCore/QDataStream>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
+
+// ImtCore includes
+#include <imtdb/imtdb.h>
 
 
 namespace imtdb
 {
-
-
-QString GetSqlResourcePath(const QByteArray& databaseDriverId, const QString& fileName)
-{
-	const bool isSqlite = databaseDriverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
-	const QString prefix = isSqlite ? QStringLiteral(":/SQL/SQLite/") : QStringLiteral(":/SQL/Postgres/");
-	return prefix + fileName;
-}
 
 
 // public methods
@@ -86,7 +82,7 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, QSqlE
 			*sqlErrorPtr = queryError;
 		}
 
-		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), queryString), __FILE__);
+		SendErrorMessage(0, QStringLiteral("Database query failed: '%1', SQL-statement: '%2'").arg(queryError.text(), RedactSqlForLog(QString::fromUtf8(queryString))), __FILE__);
 
 		return QSqlQuery();
 	}
@@ -101,7 +97,7 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(const QByteArray& queryString, QSqlE
 					<< "\n\t| what() sqlError Occured"
 					<< "\n\t| Database error" << dbError.text()
 					<< "\n\t| Query error" << queryError.text()
-					<< "\n\t| Executed query" << queryString;
+					<< "\n\t| Executed query" << RedactSqlForLog(QString::fromUtf8(queryString));
 	}
 
 	return retVal;
@@ -138,14 +134,15 @@ QSqlQuery CDatabaseEngineComp::ExecSqlQuery(
 	}
 
 	if ((dbError.type() != QSqlError::NoError) || (retVal.lastError().type() != QSqlError::NoError)){
+		// Only the names of the bound values are logged: the values can be credentials (password hashes, token hashes)
+		// or personal data. The executed query is not logged either, a driver without prepared statements puts the
+		// values into it. Literals of the query are redacted as in the statements without bound values.
 		qCritical() << __FILE__ << __LINE__
 					<< "\n\t| what(): sqlError Occured"
 					<< "\n\t| Database error" << dbError.text()
 					<< "\n\t| Query error" << queryError.text()
-					<< "\n\t| Executed query" << queryString
-					<< "\n\t| Bind Values" << bindValues
-					<< "\n\t| Bound Values" << retVal.boundValues()
-					<< "\n\t| Executed query" << retVal.executedQuery();
+					<< "\n\t| Query" << RedactSqlForLog(QString::fromUtf8(queryString))
+					<< "\n\t| Bound names" << bindValues.keys();
 	}
 
 	return retVal;
@@ -421,7 +418,7 @@ bool CDatabaseEngineComp::ExecuteDatabasePatches() const
 		// Set max revision to database
 		QSqlError sqlError;
 		QVariantMap valuesRevision({ {QStringLiteral(":Revision"), newRevision} });
-		ExecSqlQueryFromFile(GetSqlResourcePath(GetDatabaseDriverId(), QStringLiteral("SetRevision.sql")), valuesRevision, &sqlError);
+		ExecSqlQueryFromFile(GetSqlResourcePath(*this, QStringLiteral("SetRevision.sql")), valuesRevision, &sqlError);
 
 		if (sqlError.type() != QSqlError::NoError){
 			SendErrorMessage(0, QStringLiteral("Execution of SetRevision.sql failed: '%1'").arg(sqlError.text()), __FILE__);
@@ -639,8 +636,6 @@ bool CDatabaseEngineComp::CreateDatabaseInstance() const
 		return false;
 	}
 
-	qDebug() << GetHostName() << GetUserName() << GetDatabaseName();
-
 	bool retVal = false;
 	QSqlDatabase maintainanceDb = QSqlDatabase::addDatabase(*m_dbTypeAttrPtr, *m_maintenanceDatabaseNameAttrPtr);
 
@@ -659,7 +654,7 @@ bool CDatabaseEngineComp::CreateDatabaseInstance() const
 		return false;
 	}
 
-	QFile scriptFile(GetSqlResourcePath(GetDatabaseDriverId(), QStringLiteral("CreateDatabase.sql")));
+	QFile scriptFile(GetSqlResourcePath(*this, QStringLiteral("CreateDatabase.sql")));
 	if (!scriptFile.open(QFile::ReadOnly)){
 		SendErrorMessage(0, QStringLiteral("Database creation script '%1'could not be loaded").arg(scriptFile.fileName()));
 
@@ -702,7 +697,7 @@ bool CDatabaseEngineComp::CreateDatabaseMetaInfo() const
 	QSqlError sqlError;
 
 	// Create revision table in the database:
-	ExecSqlQueryFromFile(GetSqlResourcePath(GetDatabaseDriverId(), QStringLiteral("CreateRevision.sql")), &sqlError);
+	ExecSqlQueryFromFile(GetSqlResourcePath(*this, QStringLiteral("CreateRevision.sql")), &sqlError);
 	if (sqlError.type() != QSqlError::NoError){
 		SendErrorMessage(0, QStringLiteral("\n\t| Revision table could not be created""\n\t| Error: %1").arg(sqlError.text()));
 
@@ -809,7 +804,7 @@ QString CDatabaseEngineComp::GetPassword() const
 		return m_databaseAccessSettingsCompPtr->GetPassword();
 	}
 
-	return *m_paswordAttrPtr;
+	return *m_passwordAttrPtr;
 }
 
 
@@ -829,7 +824,7 @@ int CDatabaseEngineComp::GetDatabaseVersion() const
 	}
 
 	QSqlError sqlError;
-	QSqlQuery queryGetRevision = ExecSqlQueryFromFile(GetSqlResourcePath(GetDatabaseDriverId(), QStringLiteral("GetRevision.sql")), &sqlError);
+	QSqlQuery queryGetRevision = ExecSqlQueryFromFile(GetSqlResourcePath(*this, QStringLiteral("GetRevision.sql")), &sqlError);
 	if (sqlError.type() != QSqlError::NoError){
 		return -1;
 	}
@@ -844,19 +839,18 @@ int CDatabaseEngineComp::GetDatabaseVersion() const
 
 QString CDatabaseEngineComp::GetConnectionOptionsString(const QByteArray& databaseDriverId) const
 {
-	if (!m_databaseAccessSettingsCompPtr.IsValid()){
-		return QString();
+	QStringList options;
+
+	// libpq applies the last occurrence of a parameter, so the explicit options must follow the flag-based ones.
+	if ((databaseDriverId == QByteArrayLiteral("QPSQL")) && IsSslConnectionRequired()){
+		options << QStringLiteral("sslmode=require");
 	}
 
-	QString retVal;
-	int flags = m_databaseAccessSettingsCompPtr->GetConnectionFlags();
-	if (flags > 0){
-		if (databaseDriverId == QStringLiteral("PSQL") && (flags & imtdb::IDatabaseLoginSettings::COF_SSL)){
-			retVal += QStringLiteral("requiressl=1");
-		}
+	if (m_connectOptionsAttrPtr.IsValid() && !(*m_connectOptionsAttrPtr).isEmpty()){
+		options << *m_connectOptionsAttrPtr;
 	}
 
-	return retVal;
+	return options.join(QLatin1Char(';'));
 }
 
 

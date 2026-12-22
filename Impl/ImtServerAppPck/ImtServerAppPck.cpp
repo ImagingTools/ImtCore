@@ -76,6 +76,21 @@ I_EXPORT_COMPONENT(
 			"Password Param Representation Controller");
 
 I_EXPORT_COMPONENT(
+			SecretTextParamRepresentationController,
+			"Representation of a secret text parameter that never discloses the stored value",
+			"Secret Text Param Representation Controller Password API Key");
+
+I_EXPORT_COMPONENT(
+			SecretParamRepresentationController,
+			"Secret (e.g. password) representation controller that never gives the value, only whether it is set",
+			"Secret Param Representation Controller Password Write-only");
+
+I_EXPORT_COMPONENT(
+			ConstrainedIntegerParamRepresentationController,
+			"Whole number in the limits of its constraints, representation controller",
+			"Constrained Integer Param Representation Controller");
+
+I_EXPORT_COMPONENT(
 			ParamSetRepresentationController,
 			"ParamSet representation controller",
 			"ParamsSet Controller Parameter");
@@ -131,6 +146,11 @@ I_EXPORT_COMPONENT(
 			"Server Log Provider");
 
 I_EXPORT_COMPONENT(
+			RemoteBinaryDataProvider,
+			"File of another server taken from its files endpoint",
+			"Remote Binary Data Provider File Log");
+
+I_EXPORT_COMPONENT(
 			EnableableParamRepresentationController,
 			"Enableable param representation controller",
 			"Enableable Param Representation Controller");
@@ -166,6 +186,11 @@ I_EXPORT_COMPONENT(
 			"Observer qml quickobject");
 
 I_EXPORT_COMPONENT(
+			SecretStoreQmlController,
+			"Secret store maintenance for the QML of a configurator",
+			"Secret Store QML Controller");
+
+I_EXPORT_COMPONENT(
 			FeaturePackageRepresentationController,
 			"Controller for feature package representation",
 			"FeaturePackage Package Features Controller Representation");
@@ -194,6 +219,11 @@ I_EXPORT_COMPONENT(
 			DocumentIdFilterRepresentationController,
 			"Document ID filter representation controller",
 			"Document ID Filter Representation Controller");
+
+I_EXPORT_COMPONENT(
+			ObjectIdFilterRepresentationController,
+			"Object ID filter representation controller",
+			"Object ID Filter Representation Controller");
 
 I_EXPORT_COMPONENT(
 			TimeFilterParamRepresentationController,

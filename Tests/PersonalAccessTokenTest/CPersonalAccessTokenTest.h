@@ -26,6 +26,8 @@ private slots:
 	void cleanupTestCase();
 	void testTokenCreation();
 	void testTokenValidation();
+	void testTokenTenant();
+	void testTokenTenantSerializationVersion();
 	void testTokenRevocation();
 	void testTokenExpiration();
 	void testGetTokenIds();
@@ -34,6 +36,7 @@ private slots:
 	void testSqlSchemaMigration();
 	void testSqlMigrationRollback();
 	void testSqlAtomicMutations();
+	void testSqlDeleteActiveToken();
 	void testPostgresAtomicMigration();
 	void testDelegateMigratesOnInitialization();
 

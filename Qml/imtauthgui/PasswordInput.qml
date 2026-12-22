@@ -28,13 +28,10 @@ Column {
 		let matching = newPasswordInput1.text !== "" && newPasswordInput1.text == newPasswordInput2.text;
 		let violatedRules = root.policy ? root.policy.validate(root.login, newPasswordInput1.text) : [];
 
-		root.accepted = matching && (violatedRules.length === 0);
+		root.accepted = matching && (!root.policy || root.policy.loaded) && (violatedRules.length === 0) &&
+					(!root.currentPasswordInputVisible || currentPasswordInput.text !== "");
 
-		// Nothing is reported for an empty form, so the requirements stay visible until the user types
-		if (violatedRules.length > 0){
-			root.errorText = root.policy.describeFailure(violatedRules, "");
-		}
-		else if (!matching && newPasswordInput2.text !== ""){
+		if (!matching && newPasswordInput2.text !== ""){
 			root.errorText = qsTr("Passwords don't match");
 		}
 		else{
@@ -95,15 +92,11 @@ Column {
 		echoMode: TextInput.Password;
 		placeHolderText: qsTr("Enter the current password");
 		visible: root.currentPasswordInputVisible;
-		onVisibleChanged: {
-			if (!visible){
-				text = " ";
-			}
-		}
 		
-		onEditingFinished: {
+		onTextChanged: {
+			root.checkPassword();
 		}
-		
+
 		KeyNavigation.tab: newPasswordInput1;
 		KeyNavigation.backtab: newPasswordInput2;
 	}
@@ -139,14 +132,11 @@ Column {
 		}
 	}
 
-	Text {
+	PasswordRequirementsView {
 		width: parent.width;
-		wrapMode: Text.WordWrap;
-		text: root.policy ? root.policy.requirementsText(true) : "";
-		visible: (text !== "") && (root.errorText === "");
-		color: Style.inactiveTextColor;
-		font.family: Style.fontFamily;
-		font.pixelSize: Style.fontSizeM;
+		policy: root.policy;
+		login: root.login;
+		password: newPasswordInput1.text;
 	}
 }
 

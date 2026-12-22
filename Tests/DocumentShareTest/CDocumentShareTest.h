@@ -23,9 +23,9 @@ private slots:
 	void testTenantFilter_SerializationDiffersBySharing();
 	void testTenantFilter_CopyFrom();
 
-	// Relationship validity
-	void testRelationshipValidity_OpenBounds();
-	void testRelationshipValidity_Bounds();
+	// The decision of a party of a contract about the documents shared with it
+	void testPartyPrivateInfo_ReadsARecordWithoutTheDocumentDistribution();
+	void testPartyPrivateInfo_KeepsTheDocumentDistribution();
 };
 
 

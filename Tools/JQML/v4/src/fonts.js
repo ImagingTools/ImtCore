@@ -8,7 +8,15 @@
 const PAGE_SIZE = 1024;
 const MAX_PAGES = 4;
 const GLYPH_PAD = 1;
-const MAX_RASTER_PX = 256;
+export const MAX_RASTER_PX = 256;
+// Horizontal subpixel positions of a glyph: the pen lands on a device pixel plus 0, 1/4, 2/4 or 3/4 of one, and each of these has its own
+// raster, so the glyphs of a text keep the spacing of their fractional advances instead of each being rounded to a whole pixel.
+export const GLYPH_PHASES = 4;
+
+// The raster size of a font size in device pixels: a quarter of a pixel, so that a zoom that goes in small steps shares the rasters.
+export function rasterPixels(devicePx) {
+	return Math.min(MAX_RASTER_PX, Math.max(1, Math.round(devicePx * 4) / 4));
+}
 const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-monospace']);
 // The family of text whose families are not installed (Segoe UI on macOS or Linux)
 const FALLBACK_FAMILY = 'sans-serif';
@@ -249,6 +257,8 @@ export class FontInfo {
 		this.style = style; // null: the built-in look
 		this.size = size;
 		this.glyphs = new Map();
+		// rasters of other device sizes and subpixel phases: `${ch}|${px}|${phase}` -> entry (see FontManager.rasterize)
+		this.variants = new Map();
 		this.generation = manager.atlas ? manager.atlas.generation : 0;
 
 		if (style === null) {
@@ -275,16 +285,34 @@ export class FontInfo {
 		return this.style === null ? this.size : (this.style.advance100(ch) * this.size) / 100;
 	}
 
-	// The atlas entry of a character, or null if there is nothing to draw.
-	glyph(ch) {
+	syncAtlas() {
 		if (this.generation !== (this.manager.atlas ? this.manager.atlas.generation : 0)) {
 			this.glyphs.clear();
+			this.variants.clear();
 			this.generation = this.manager.atlas.generation;
 		}
+	}
+
+	// The atlas entry of a character, or null if there is nothing to draw.
+	glyph(ch) {
+		this.syncAtlas();
 		let glyph = this.glyphs.get(ch);
 		if (glyph === undefined) {
 			glyph = this.manager.rasterize(this, ch);
 			this.glyphs.set(ch, glyph);
+		}
+		return glyph;
+	}
+
+	// The entry of a character rasterized at `px` device pixels (see rasterPixels) with the pen `phase` / GLYPH_PHASES of a device
+	// pixel right of a whole pixel; null if there is nothing to draw. The renderer maps it 1:1 onto the device pixels.
+	variant(ch, px, phase) {
+		this.syncAtlas();
+		const key = `${ch}|${px}|${phase}`;
+		let glyph = this.variants.get(key);
+		if (glyph === undefined) {
+			glyph = this.manager.rasterize(this, ch, px, phase);
+			this.variants.set(key, glyph);
 		}
 		return glyph;
 	}
@@ -331,6 +359,7 @@ export class FontManager {
 				const generation = this.atlas.generation;
 				for (const info of this.infos.values()) {
 					info.glyphs.clear();
+					info.variants.clear();
 					info.generation = generation;
 				}
 			});
@@ -420,15 +449,20 @@ export class FontManager {
 	}
 
 	// Draws a character into the atlas. Entry fields (in CSS pixels relative to the pen position on
-	// the baseline): x0, y0, w, h; texture coordinates u0, v0, u1, v1; page.
-	rasterize(info, ch) {
+	// the baseline): x0, y0, w, h; texture coordinates u0, v0, u1, v1; page. A font with a family also gives the raster in device
+	// pixels: its size `px`, `phase`, the pen in the box (ox, oy: whole pixels) and the box (bw, bh).
+	// `px`: the raster size in device pixels (default: the size of the font at the pixel ratio); `phase`: the subpixel position
+	// of the pen, in GLYPH_PHASES of a pixel.
+	rasterize(info, ch, px = undefined, phase = 0) {
 		if (ch === ' ' || ch === '\t' || ch === '\u00a0') return null;
 		const atlas = this.ensureAtlas();
 		if (atlas === null) return null;
 
-		let px = Math.max(1, Math.round(info.size * this.dpr));
-		if (px > MAX_RASTER_PX) px = MAX_RASTER_PX;
+		if (px === undefined) {
+			px = info.style === null ? Math.min(MAX_RASTER_PX, Math.max(1, Math.round(info.size * this.dpr))) : rasterPixels(info.size * this.dpr);
+		}
 		const scale = px / info.size;
+		const shift = phase / GLYPH_PHASES;
 		let boxW;
 		let boxH;
 		let originX;
@@ -463,20 +497,23 @@ export class FontManager {
 			const right = Math.ceil(m.actualBoundingBoxRight || m.width);
 			const up = Math.ceil(m.actualBoundingBoxAscent || 0);
 			const down = Math.ceil(m.actualBoundingBoxDescent || 0);
-			boxW = left + right + 2 * GLYPH_PAD;
+			// a shifted pen moves the ink up to a pixel to the right
+			boxW = left + right + 2 * GLYPH_PAD + (shift > 0 ? 1 : 0);
 			boxH = up + down + 2 * GLYPH_PAD;
 			if (right + left <= 0 || up + down <= 0) return null; // blank
 			originX = GLYPH_PAD + left;
 			originY = GLYPH_PAD + up;
 			draw = (c, x, y) => {
 				c.font = css;
-				c.fillText(ch, x + originX, y + originY);
+				c.fillText(ch, x + originX + shift, y + originY);
 			};
 		}
 
 		const slot = atlas.alloc(boxW, boxH);
 		if (slot === null) return null;
-		slot.page.context.fillStyle = '#fff';
+		// Black, not white: the renderer only takes the coverage (alpha), and the browser rasterizes light text heavier than dark text
+		// (Chrome on macOS: the glyphs of white text are emboldened as light-on-dark text), so white glyphs made every label look bold.
+		slot.page.context.fillStyle = '#000';
 		draw(slot.page.context, slot.x, slot.y);
 
 		const size = slot.page.size;
@@ -486,9 +523,9 @@ export class FontManager {
 		} else {
 			y0 = -originY / scale;
 		}
-		return {
+		const entry = {
 			page: slot.page,
-			x0: -originX / scale,
+			x0: -(originX + shift) / scale,
 			y0,
 			w: boxW / scale,
 			h: boxH / scale,
@@ -497,6 +534,17 @@ export class FontManager {
 			u1: (slot.x + boxW) / size,
 			v1: (slot.y + boxH) / size,
 		};
+		if (info.style !== null) {
+			entry.px = px;
+			entry.phase = phase;
+			entry.ox = originX;
+			entry.oy = originY;
+			entry.bw = boxW;
+			entry.bh = boxH;
+			entry.ch = ch;
+			entry.info = info;
+		}
+		return entry;
 	}
 }
 

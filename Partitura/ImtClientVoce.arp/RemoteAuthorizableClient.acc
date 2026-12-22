@@ -44,6 +44,15 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="RemotePasswordPolicy" PackageId="ImtAuthGqlPck" ComponentId="RemotePasswordPolicy">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ApiClient" Type="Reference" ExportId="ApiClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="RemoteSuperuserController" PackageId="ImtAuthGqlPck" ComponentId="RemoteSuperuserController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -51,6 +60,9 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SetupToken" Type="Reference" ExportId="SetupToken">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="SuperuserMail" Type="String" ExportId="">
@@ -85,6 +97,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="Login" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="Rights"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PasswordPolicy" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="RemotePasswordPolicy"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PumaConnectionStatusProvider" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PumaLoginStatusSubscriber"/>

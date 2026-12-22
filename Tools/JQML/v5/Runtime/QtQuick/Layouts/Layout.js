@@ -78,6 +78,10 @@ function hints(item, horizontal, parentLayout){
     let after = horizontal ? margin('rightMargin') : margin('bottomMargin')
     let implicit = item.$v[horizontal ? Item.IMPLICITWIDTH : Item.IMPLICITHEIGHT]
     let size = item.$v[horizontal ? Item.WIDTH : Item.HEIGHT]
+    const assigned = item.$layoutGeometry
+    if(assigned && size === (horizontal ? assigned.width : assigned.height)){
+        size = horizontal ? assigned.preferredWidth : assigned.preferredHeight
+    }
     let preferred = v ? v[horizontal ? P.PREFERREDWIDTH : P.PREFERREDHEIGHT] : -1
     if(preferred < 0) preferred = item instanceof Layout ? implicit : (implicit > 0 ? implicit : size)
     let min = v ? v[horizontal ? P.MINIMUMWIDTH : P.MINIMUMHEIGHT] : 0
@@ -225,6 +229,12 @@ class Layout extends Item {
         item.$place(Item.X, x)
         item.$place(Item.Y, y)
         // QQuickItem::setWidth / setHeight of the layout: the size is valid (a Text wraps at it)
+        let assigned = item.$layoutGeometry
+        if(!assigned) item.$layoutGeometry = assigned = {}
+        if(assigned.width !== item.$v[Item.WIDTH]) assigned.preferredWidth = item.$v[Item.WIDTH]
+        if(assigned.height !== item.$v[Item.HEIGHT]) assigned.preferredHeight = item.$v[Item.HEIGHT]
+        assigned.width = width
+        assigned.height = height
         item.$explicit |= 3
         item.$write(Item.WIDTH, width)
         item.$write(Item.HEIGHT, height)
@@ -251,12 +261,12 @@ defineType(Layout)
 function align(start, cell, size, flags, horizontal){
     if(horizontal){
         if(flags & AlignRight) return start + cell - size
-        if(flags & AlignHCenter) return start + (cell - size) / 2
+        if(flags & AlignHCenter) return qround(start + (cell - size) / 2)
         return start
     }
     if(flags & AlignTop) return start
     if(flags & AlignBottom) return start + cell - size
-    return start + (cell - size) / 2
+    return qround(start + (cell - size) / 2)
 }
 
 // layouts re-arrange when their own size changes

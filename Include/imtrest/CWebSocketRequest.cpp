@@ -98,6 +98,12 @@ QHostAddress CWebSocketRequest::GetRemoteAddress() const
 }
 
 
+void CWebSocketRequest::SetRemoteAddress(const QHostAddress& remoteAddress)
+{
+	m_remoteAddress = remoteAddress;
+}
+
+
 void CWebSocketRequest::SetBody(const QByteArray &body)
 {
 	this->m_body = body;
@@ -209,6 +215,18 @@ QByteArray CWebSocketRequest::GetConnectionId() const
 void CWebSocketRequest::SetConnectionId(const QByteArray& connectionId)
 {
 	m_connectionId = connectionId;
+}
+
+
+QString CWebSocketRequest::GetSubprotocol() const
+{
+	return m_subprotocol;
+}
+
+
+void CWebSocketRequest::SetSubprotocol(const QString& subprotocol)
+{
+	m_subprotocol = subprotocol;
 }
 
 

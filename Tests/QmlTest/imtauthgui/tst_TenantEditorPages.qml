@@ -25,6 +25,72 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: contractsClientComp
+
+		ContractsApiClient {}
+	}
+
+	// Keeps the contracts to open, answered later
+	Component {
+		id: openingContractsClientComp
+
+		ContractsApiClient {
+			property var opened: []
+
+			function fetchContract(tenantId, contractId, callback) {
+				opened.push({tenant: tenantId, contract: contractId, respond: callback})
+			}
+		}
+	}
+
+	Component {
+		id: proposalsClientComp
+
+		ContractProposalsApiClient {}
+	}
+
+	// Keep the counts of the badges, answered later
+	Component {
+		id: countingProposalsClientComp
+
+		ContractProposalsApiClient {
+			property var reads: []
+
+			function fetchOrganizationProposals(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+		}
+	}
+
+	Component {
+		id: countingConnectionsClientComp
+
+		UserConnectionsApiClient {
+			property var reads: []
+
+			function fetchUserConnectionRequests(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+		}
+	}
+
+	// Keeps every read of the address book to be answered later
+	Component {
+		id: tenantClientComp
+
+		TenantManagementApiClient {
+			property var reads: []
+
+			signal subscriptionConnectionCodesChanged(var notification)
+			signal subscriptionsResumed()
+
+			function fetchAddressBookPage(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+		}
+	}
+
 	// What GetTenantRepresentation brings for the organization the user created
 	Component {
 		id: representationComp
@@ -122,6 +188,77 @@ TestCase {
 		verify(context.pageView.getIndexById("Members") >= 0, "The pages of an existing organization are listed")
 	}
 
+	function test_contractLinkWaitsForTheOrganization(){
+		let context = openEditor()
+		context.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		context.editor.contractToOpenId = "contract-id"
+		compare(context.pageView.getIndexById("Contracts"), -1)
+
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getPageById("Contracts") !== null })
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("Contracts"))
+		compare(context.pageView.getPageById("Contracts").contractToOpenId, "contract-id")
+	}
+
+	// The proposals of the users are shown with the contracts when there is a client for them; an accepted one opens its draft
+	function test_theProposalsOfTheUsersOpenTheAcceptedDraft(){
+		let without = openEditor()
+		without.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		without.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return without.pageView.getIndexById("Contracts") >= 0 })
+		compare(without.pageView.getIndexById("ContractProposals"), -1, "No proposals without their client")
+
+		let context = openEditor()
+		let contractsClient = createTemporaryObject(openingContractsClientComp, testCase)
+		context.editor.contractsApiClient = contractsClient
+		context.editor.proposalsApiClient = createTemporaryObject(proposalsClientComp, testCase)
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getIndexById("ContractProposals") >= 0 })
+		verify(context.pageView.getIndexById("ContractProposals") > context.pageView.getIndexById("Contracts"), "After all the contracts")
+
+		context.pageView.activatePage(context.pageView.getIndexById("ContractProposals"))
+		tryVerify(function(){ return context.pageView.getPageById("ContractProposals") !== null })
+		let proposalsPage = context.pageView.getPageById("ContractProposals")
+		compare(proposalsPage.tenantId, "tenant-id")
+		verify(proposalsPage.canAnswer, "The creator answers")
+		let handled = 0
+		context.editor.contractOpenHandled.connect(function(){ handled++ })
+		proposalsPage.contractCreated("draft-id")
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("Contracts"))
+		tryVerify(function(){ return contractsClient.opened.length === 1 }, 3000, "The draft is opened")
+		compare(contractsClient.opened[0].tenant, "tenant-id")
+		compare(contractsClient.opened[0].contract, "draft-id")
+
+		// The draft is not a link of the host: the host is not told it was opened
+		contractsClient.opened[0].respond(null, "")
+		compare(context.editor.__acceptedContractId, "")
+		compare(context.pageView.getPageById("Contracts").contractToOpenId, "")
+		compare(handled, 0)
+	}
+
+	// The partners start with the counterparties; one of them opens the contracts with it, "Show all" all of them again
+	function test_theCounterpartiesOpenTheirContracts(){
+		let context = openEditor()
+		context.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getIndexById("Counterparties") >= 0 })
+		verify(context.pageView.getIndexById("Counterparties") > context.pageView.getIndexById("PartnersGroup"))
+		verify(context.pageView.getIndexById("Counterparties") < context.pageView.getIndexById("AddressBook"), "The first page of the partners")
+
+		context.pageView.activatePage(context.pageView.getIndexById("Counterparties"))
+		tryVerify(function(){ return context.pageView.getPageById("Counterparties") !== null })
+		context.pageView.getPageById("Counterparties").contractsRequested("beta-id", "Beta")
+		compare(context.pageView.currentIndex, context.pageView.getIndexById("Contracts"))
+		tryVerify(function(){ return context.pageView.getPageById("Contracts") !== null })
+		let contractsPage = context.pageView.getPageById("Contracts")
+		compare(contractsPage.counterpartyId, "beta-id")
+		compare(contractsPage.counterpartyName, "Beta")
+
+		contractsPage.counterpartyFilterCleared()
+		compare(contractsPage.counterpartyId, "")
+		compare(context.editor.contractsCounterpartyName, "")
+	}
+
 	// A re-read after a notification brings the same organization: the page the user works in stays
 	function test_sameRepresentationKeepsTheShownPage(){
 		let context = openEditor()
@@ -216,11 +353,11 @@ TestCase {
 	function test_leaveClosesTheEditorsOfAllSections(){
 		let context = openHostedEditor()
 		let members = openPageEditor(context, "Members")
-		let grants = openPageEditor(context, "CrossOrgGrants")
+		let roles = openPageEditor(context, "Roles")
 		context.pageView.activatePage(0)
 		let shown = []
 		members.editorOpenChanged.connect(function(){ shown.push("Members:" + context.pageView.currentIndex) })
-		grants.editorOpenChanged.connect(function(){ shown.push("CrossOrgGrants:" + context.pageView.currentIndex) })
+		roles.editorOpenChanged.connect(function(){ shown.push("Roles:" + context.pageView.currentIndex) })
 		let answers = []
 
 		context.editor.requestLeave(function(left){
@@ -229,8 +366,8 @@ TestCase {
 
 		compare(answers, [true])
 		verify(!members.editorOpen)
-		verify(!grants.editorOpen)
-		compare(shown, ["Members:" + context.pageView.getIndexById("Members"), "CrossOrgGrants:" + context.pageView.getIndexById("CrossOrgGrants")])
+		verify(!roles.editorOpen)
+		compare(shown, ["Members:" + context.pageView.getIndexById("Members"), "Roles:" + context.pageView.getIndexById("Roles")])
 	}
 
 	// The pages are not rebuilt under an open editor: that would drop its changes
@@ -245,5 +382,78 @@ TestCase {
 
 		page.requestCloseEditor(function(closed){})
 		tryVerify(function(){ return context.pageView.getIndexById("Members") < 0 }, 3000, "Rebuilt once the editor is closed")
+	}
+
+	function countReads(client){
+		return client.reads.filter(function(read){ return read.request.count === 0 })
+	}
+
+	function badgeOf(pageView, pageId){
+		return pageView.pagesModel.get(pageView.getIndexById(pageId)).badge || ""
+	}
+
+	// The requests and the proposals of the users that wait for the organization are counted on their pages
+	function test_theRequestsOfTheUsersAreCountedOnTheirPages(){
+		let context = openEditor()
+		let connections = createTemporaryObject(countingConnectionsClientComp, testCase)
+		let proposals = createTemporaryObject(countingProposalsClientComp, testCase)
+		context.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		context.editor.connectionsApiClient = connections
+		context.editor.proposalsApiClient = proposals
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getIndexById("UserConnections") >= 0 && context.pageView.getIndexById("ContractProposals") >= 0 })
+		tryVerify(function(){ return connections.reads.length > 0 && proposals.reads.length > 0 })
+
+		let request = connections.reads[connections.reads.length - 1]
+		compare(request.tenant, "tenant-id")
+		compare(request.request, {"toAnswerOnly": true, "offset": 0, "count": 0})
+		request.respond({"requests": [], "totalCount": 3}, "")
+		compare(badgeOf(context.pageView, "UserConnections"), "3")
+
+		let proposal = proposals.reads[proposals.reads.length - 1]
+		compare(proposal.request, {"pendingOnly": true, "offset": 0, "count": 0})
+		proposal.respond({"proposals": [], "totalCount": 2}, "")
+		compare(badgeOf(context.pageView, "ContractProposals"), "2")
+
+		// The page read its list again, after an answer: the count is read again, an older one is dropped
+		let readsBefore = connections.reads.length
+		context.editor.updateRequestBadges()
+		context.editor.updateRequestBadges()
+		compare(connections.reads.length, readsBefore + 2)
+		connections.reads[readsBefore + 1].respond({"requests": [], "totalCount": 0}, "")
+		connections.reads[readsBefore].respond({"requests": [], "totalCount": 9}, "")
+		compare(badgeOf(context.pageView, "UserConnections"), "")
+	}
+
+	// The address book shows how many requests wait for an answer; the server counts them, a burst of notifications counts once
+	function test_theAddressBookBadgeCountsTheWaitingRequests(){
+		let context = openEditor()
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		context.editor.apiClient = client
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getIndexById("AddressBook") >= 0 })
+		tryVerify(function(){ return countReads(client).length > 0 })
+
+		let first = countReads(client)
+		compare(first[first.length - 1].tenant, "tenant-id")
+		compare(first[first.length - 1].request.offset, 0)
+		first[first.length - 1].respond({entries: [], totalCount: 5, incomingRequestCount: 2}, "")
+		compare(badgeOf(context.pageView, "AddressBook"), "2")
+
+		let readsBefore = countReads(client).length
+		client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestReceived"})
+		client.subscriptionConnectionCodesChanged({"notificationType": "ConnectionRequestApproved"})
+		client.connectionRequestRejected()
+		tryVerify(function(){ return countReads(client).length > readsBefore }, 3000)
+		wait(300)
+		compare(countReads(client).length, readsBefore + 1)
+
+		// The answer of an older count is dropped
+		client.subscriptionsResumed()
+		tryVerify(function(){ return countReads(client).length === readsBefore + 2 }, 3000)
+		let reads = countReads(client)
+		reads[reads.length - 1].respond({entries: [], totalCount: 0, incomingRequestCount: 0}, "")
+		reads[reads.length - 2].respond({entries: [], totalCount: 9, incomingRequestCount: 7}, "")
+		compare(badgeOf(context.pageView, "AddressBook"), "")
 	}
 }

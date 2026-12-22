@@ -4,6 +4,7 @@
 // Qt includes
 #include <QtCore/QFile>
 #include <QtCore/QDebug>
+#include <QtQml/QQmlEngine>
 
 
 namespace imtqml
@@ -42,6 +43,31 @@ QByteArray FileIO::read()
 }
 
 
+qint64 FileIO::size()
+{
+	if(m_source.isEmpty()){
+		return 0;
+	}
+
+	return QFile(m_source).size();
+}
+
+
+QByteArray FileIO::readChunk(qint64 offset, qint64 length)
+{
+	if(m_source.isEmpty() || offset < 0 || length <= 0){
+		return QByteArray();
+	}
+
+	QFile file(m_source);
+	if(!file.open(QIODevice::ReadOnly) || !file.seek(offset)){
+		return QByteArray();
+	}
+
+	return file.read(length);
+}
+
+
 bool FileIO::write(QByteArray data)
 {
 	if(m_source.isEmpty()){
@@ -55,6 +81,17 @@ bool FileIO::write(QByteArray data)
 	}
 
 	return false;
+}
+
+
+QString FileIO::engineBaseUrl() const
+{
+	QQmlEngine* enginePtr = qmlEngine(this);
+	if (enginePtr == nullptr){
+		return QString();
+	}
+
+	return enginePtr->baseUrl().toString();
 }
 
 

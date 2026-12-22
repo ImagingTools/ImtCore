@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
+#include <QtCore/QVariantMap>
 
 // ImtCore includes
 #include <imtauth/ITenantManager.h>
@@ -34,6 +35,16 @@ static const inline QByteArray s_viewOrganizationConnectionsPermission = QByteAr
 static const inline QByteArray s_viewOrganizationConnectionCodePermission = QByteArrayLiteral("/OrganizationManagement/Connections/ViewCode");
 static const inline QByteArray s_connectOrganizationPermission = QByteArrayLiteral("/OrganizationManagement/Connections/Edit/Connect");
 static const inline QByteArray s_removeOrganizationConnectionPermission = QByteArrayLiteral("/OrganizationManagement/Connections/Edit/Remove");
+static const inline QByteArray s_viewContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/View");
+static const inline QByteArray s_editContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Edit");
+static const inline QByteArray s_approveContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Approve");
+static const inline QByteArray s_signContractsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Sign");
+static const inline QByteArray s_giveContractPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Give");
+static const inline QByteArray s_distributeContractPermissionsPermission = QByteArrayLiteral("/OrganizationManagement/Contracts/Distribute");
+static const inline QByteArray s_editPartyRolesPermission = QByteArrayLiteral("/OrganizationManagement/PartyRoles/Edit");
+static const inline QByteArray s_editContractTypesPermission = QByteArrayLiteral("/OrganizationManagement/ContractTypes/Edit");
+static const inline QByteArray s_editDirectoryProfilePermission = QByteArrayLiteral("/OrganizationManagement/Directory/Edit");
+static const inline QByteArray s_transferDocumentsPermission = QByteArrayLiteral("/OrganizationManagement/Documents/Transfer");
 /**
 	Every leaf that edits the organization itself, or its members.
 */
@@ -83,17 +94,20 @@ bool HasTenantManageAccess(
 bool CanCreateOrganization(const imtgql::IGqlContext& context);
 
 /**
-	Check a change of the permission scope of an organization: only its creator changes it,
-	and a sub-organization gets nothing its parent lacks. An unchanged scope always passes.
+	Check a change of the permission scope of an organization: its creator, the superuser and the owner of a sub-organization
+	change it (imtauth::IsTenantPermissionScopeEditor), and a sub-organization gets nothing its parent lacks.
+	An unchanged scope always passes.
 	\param creatorId	The creator of the organization; empty for one not stored yet.
 */
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
 			const QByteArray& creatorId,
+			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
+			bool isSuperuser,
 			QString& errorMessage);
 
 /**
@@ -111,6 +125,17 @@ bool CheckTenantRemoval(const imtauth::ITenantManager& tenantManager, const QByt
 	\overload The sub-organizations are read from the collection of the organizations.
 */
 bool CheckTenantRemoval(const imtbase::IObjectCollection& tenantCollection, const QByteArrayList& tenantIds, QString& errorMessage);
+
+/**
+	The membership events of an organization about to be removed.
+	The database removes the memberships with the organization and tells nobody: read them before the removal.
+*/
+QList<QVariantMap> CollectMembershipRemovals(const imtauth::ITenantMembershipManager& membershipManager, const QByteArray& tenantId, const QString& tenantName);
+
+/**
+	Tell the members of removed organizations that their membership ended, as the membership manager does for a single member.
+*/
+void PublishMembershipRemovals(imtauth::ITenantMembershipManager& membershipManager, const QList<QVariantMap>& removals);
 
 
 } // namespace imtauthgql

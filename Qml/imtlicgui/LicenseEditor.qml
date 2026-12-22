@@ -531,6 +531,14 @@ ViewBase {
 		}
 	}
 
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("License ID")
+		isMissing: !licenseEditor.licenseData || licenseEditor.licenseData.m_licenseId === ""
+	}
+
 	Component {
 		id: generalPageComp
 
@@ -610,6 +618,7 @@ ViewBase {
 							id: licenseIdInput
 							objectName: "LicenseIdInput"
 							name: qsTr("License ID")
+							isRequired: true
 							placeHolderText: qsTr("Enter the license ID")
 							readOnly: !licenseEditor.canEdit
 							onEditingFinished: licenseEditor.doUpdateModel()

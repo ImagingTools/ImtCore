@@ -16,18 +16,6 @@ namespace imtchatdb
 {
 
 
-namespace
-{
-
-// Helper: return current UTC timestamp in ISO 8601 with milliseconds
-QString utcNow()
-{
-	return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-}
-
-} // anonymous namespace
-
-
 istd::IChangeableUniquePtr CAttachmentDbDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -88,95 +76,20 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CAttachmentDbDelegateComp::Create
 		attachId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 	}
 
-	const QString nowUtc = utcNow();
-
-	// Encode binary data as hex for PostgreSQL BYTEA / SQLite BLOB
-	const QByteArray hexData = attachPtr->GetData().toHex();
-
-	// Escape single quotes in user-supplied strings to prevent SQL injection
-	QString escapedFileName = attachPtr->GetFileName();
-	escapedFileName.replace('\'', "''");
-	QString escapedMimeType = attachPtr->GetMimeType();
-	escapedMimeType.replace('\'', "''");
-
 	NewObjectQuery retVal;
-	retVal.query = QString(
-		"INSERT INTO \"Attachments\" "
+	retVal.query = QStringLiteral(
+		"INSERT INTO \"%1\" "
 		"(\"Id\", \"FileName\", \"MimeType\", \"Data\", \"FileSize\", \"CreatedAt\") "
-		"VALUES('%1', '%2', '%3', E'\\\\x%4', %5, '%6');")
-		.arg(attachId)
-		.arg(escapedFileName)
-		.arg(escapedMimeType)
-		.arg(hexData)
-		.arg(attachPtr->GetFileSize())
-		.arg(nowUtc)
-		.toUtf8();
+		"VALUES(:Id, :FileName, :MimeType, :Data, :FileSize, :CreatedAt);").arg(QString::fromUtf8(GetTableName())).toUtf8();
+	retVal.bindValues = {
+		{QStringLiteral(":Id"), QString::fromUtf8(attachId)},
+		{QStringLiteral(":FileName"), attachPtr->GetFileName()},
+		{QStringLiteral(":MimeType"), attachPtr->GetMimeType()},
+		{QStringLiteral(":Data"), attachPtr->GetData()},
+		{QStringLiteral(":FileSize"), attachPtr->GetFileSize()},
+		{QStringLiteral(":CreatedAt"), imtdb::UtcNow()}};
 
 	return retVal;
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateUpdateObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const istd::IChangeable& /*object*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/,
-		bool /*useExternDelegate*/) const
-{
-	// Attachments are immutable — no update support
-	return QByteArray();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateDeleteObjectsQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArrayList& objectIds,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	if (objectIds.isEmpty()){
-		return QByteArray();
-	}
-
-	QString idsStr;
-	for (int i = 0; i < objectIds.size(); ++i){
-		if (i > 0) idsStr += ", ";
-		QString escaped = QString::fromUtf8(objectIds[i]);
-		escaped.replace('\'', "''");
-		idsStr += QStringLiteral("'%1'").arg(escaped);
-	}
-
-	return QStringLiteral(R"(DELETE FROM "Attachments" WHERE "Id" IN (%1);)")
-		.arg(idsStr)
-		.toUtf8();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateDeleteObjectSetQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const iprm::IParamsSet* /*paramsPtr*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateRenameObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*newObjectName*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
-}
-
-
-QByteArray CAttachmentDbDelegateComp::CreateDescriptionObjectQuery(
-		const imtbase::IObjectCollection& /*collection*/,
-		const QByteArray& /*objectId*/,
-		const QString& /*description*/,
-		const imtbase::IOperationContext* /*operationContextPtr*/) const
-{
-	return QByteArray();
 }
 
 
@@ -189,28 +102,9 @@ void CAttachmentDbDelegateComp::OnComponentCreated()
 	}
 
 	const QString tableName = GetTableName();
-	if (TableExists(tableName)){
+	if (!(*m_referencingTableNameAttrPtr).isEmpty() && TableExists(tableName)){
 		CleanupOrphanedAttachments();
 	}
-}
-
-
-idoc::MetaInfoPtr CAttachmentDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CAttachmentDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
-	return true;
 }
 
 
@@ -225,10 +119,10 @@ void CAttachmentDbDelegateComp::CleanupOrphanedAttachments()
 	QString cutoffTime = QDateTime::currentDateTimeUtc().addSecs(-24 * 3600).toString(Qt::ISODateWithMs);
 
 	QByteArray query = QString(
-		"DELETE FROM \"Attachments\" "
-		"WHERE \"Id\" NOT IN (SELECT \"AttachmentId\" FROM \"MessageAttachments\") "
-		"AND \"CreatedAt\" < '%1';")
-		.arg(cutoffTime)
+		"DELETE FROM \"%1\" "
+		"WHERE \"Id\" NOT IN (SELECT \"AttachmentId\" FROM \"%2\") "
+		"AND \"CreatedAt\" < '%3';")
+		.arg(QString::fromUtf8(GetTableName()), QString::fromUtf8(*m_referencingTableNameAttrPtr), cutoffTime)
 		.toUtf8();
 
 	QSqlError sqlError;

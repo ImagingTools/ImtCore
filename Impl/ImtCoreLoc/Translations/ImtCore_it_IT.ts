@@ -2,36 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="it_IT">
 <context>
-    <name>AccountCollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">Modificare</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Eliminare</translation>
-    </message>
-</context>
-<context>
-    <name>AccountEditor</name>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">Nazione</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="obsolete">Città</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="obsolete">Codice postale</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="obsolete">Via</translation>
-    </message>
-</context>
-<context>
     <name>AdministrationUi</name>
     <message>
         <location filename="../../../Qml/imtauthgui/AdministrationUi.qml" line="+12" />
@@ -126,10 +96,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-2" />
         <source>Report Files</source>
         <translation>Rapporti</translation>
-    </message>
-    <message>
-        <source>3D-Viewer</source>
-        <translation type="vanished">3D Viewer</translation>
     </message>
     <message>
         <location line="-354" />
@@ -662,10 +628,6 @@
         <translation>Nuovo</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation type="obsolete">Aggiungere</translation>
-    </message>
-    <message>
         <location line="-636" />
         <location line="+378" />
         <location line="+126" />
@@ -696,10 +658,6 @@
         <location line="+78" />
         <source>Remove</source>
         <translation>Elimina</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation type="obsolete">Cancellare</translation>
     </message>
     <message>
         <location line="+40" />
@@ -3553,10 +3511,6 @@
         <translation>Icons/Dashboard</translation>
     </message>
     <message>
-        <source>ImagingTools GmbH</source>
-        <translation type="vanished">ImagingTools GmbH</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtauth/CUserChangeGeneratorComp.cpp" line="-14" />
         <source>User-ID</source>
         <translation>ID utente</translation>
@@ -4268,10 +4222,6 @@
 <context>
     <name>CFeatureInfoEditorGuiComp</name>
     <message>
-        <source>Main Window</source>
-        <translation type="vanished">Finestra principale</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtlicgui/CFeatureInfoEditorGuiComp.ui" line="+14" />
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+73" />
         <source>Feature Information</source>
@@ -4288,47 +4238,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CFeatureInfoEditorGuiComp.h" line="+1" />
         <source>Feature-ID</source>
         <translation>ID funzione</translation>
-    </message>
-</context>
-<context>
-    <name>CFeaturePackageGuiComp</name>
-    <message>
-        <source>Feature Package</source>
-        <translation type="vanished">Pacchetto di funzionalità</translation>
-    </message>
-</context>
-<context>
-    <name>CFeatureTreeGuiComp</name>
-    <message>
-        <source>Main Window</source>
-        <translation type="vanished">Finestra principale</translation>
-    </message>
-    <message>
-        <source>Feature Tree</source>
-        <translation type="vanished">Albero delle funzionalità</translation>
-    </message>
-</context>
-<context>
-    <name>CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Select revision</source>
-        <translation type="vanished">Selezionare revisione</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">Revisione</translation>
-    </message>
-    <message>
-        <source>Backup time</source>
-        <translation type="vanished">Ora e data di archiviazione</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Utente</translation>
-    </message>
-    <message>
-        <source>Comment</source>
-        <translation type="vanished">Commento</translation>
     </message>
 </context>
 <context>
@@ -4373,10 +4282,6 @@
 </context>
 <context>
     <name>CLicenseInfoEditorGuiComp</name>
-    <message>
-        <source>Main Window</source>
-        <translation type="vanished">Finestra principale</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtlicgui/CLicenseInfoEditorGuiComp.ui" line="+14" />
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtlicgui/ui_CLicenseInfoEditorGuiComp.h" line="+73" />
@@ -4943,13 +4848,6 @@
     </message>
 </context>
 <context>
-    <name>CProductLicensingInfoGuiComp</name>
-    <message>
-        <source>Product Licensing</source>
-        <translation type="vanished">Concessione di licenza prodotto</translation>
-    </message>
-</context>
-<context>
     <name>CProgressDialog</name>
     <message>
         <location filename="../../../Include/imtgui/CProgressDialog.ui" line="+20" />
@@ -5415,26 +5313,10 @@
         <translation>Chiudi</translation>
     </message>
     <message>
-        <source>Remember me</source>
-        <translation type="vanished">Ricordami</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation type="vanished">Registro</translation>
-    </message>
-    <message>
         <location line="-312" />
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="-10" />
         <source>Log out</source>
         <translation>Logout</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation type="vanished">Impostazioni</translation>
-    </message>
-    <message>
-        <source>Keyboard</source>
-        <translation type="vanished">Tastiera</translation>
     </message>
     <message>
         <location line="+19" />
@@ -5447,18 +5329,6 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CThumbnailDecoratorGuiComp.h" line="+2" />
         <source>Quit</source>
         <translation>Terminare</translation>
-    </message>
-    <message>
-        <source>User</source>
-        <translation type="vanished">Utente</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="vanished">Password</translation>
-    </message>
-    <message>
-        <source>Login</source>
-        <translation type="vanished">Login</translation>
     </message>
 </context>
 <context>
@@ -5854,10 +5724,6 @@
 <context>
     <name>ChangePasswordDialog</name>
     <message>
-        <source>OK</source>
-        <translation type="obsolete">OK</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+15" />
         <source>Save</source>
         <translation>Salva</translation>
@@ -5970,14 +5836,6 @@
 </context>
 <context>
     <name>CollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">Modificare</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Eliminare</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+529" />
         <source>Please select an item for showing additional informations</source>
@@ -6118,13 +5976,6 @@
     </message>
 </context>
 <context>
-    <name>CollectionViewCommandsObserver</name>
-    <message>
-        <source>Open</source>
-        <translation type="obsolete">Aprire</translation>
-    </message>
-</context>
-<context>
     <name>ComboBoxAddressElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/ComboBoxAddressElementView.qml" line="+13" />
@@ -6185,50 +6036,10 @@
     </message>
 </context>
 <context>
-    <name>ContactInfoEditor</name>
+    <name>ConstrainedIntegerParamEditor</name>
     <message>
-        <source>first name</source>
-        <translation type="vanished">Nome</translation>
-    </message>
-    <message>
-        <source>last name</source>
-        <translation type="vanished">Cognome</translation>
-    </message>
-    <message>
-        <source>nic name</source>
-        <translation type="vanished">Soprannome</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="obsolete">Nazione</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="obsolete">Città</translation>
-    </message>
-    <message>
-        <source>Postal code</source>
-        <translation type="obsolete">Codice postale</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="obsolete">Via</translation>
-    </message>
-    <message>
-        <source>Account Owner</source>
-        <translation type="obsolete">Titolare dell'account</translation>
-    </message>
-    <message>
-        <source>Gender</source>
-        <translation type="obsolete">Sesso</translation>
-    </message>
-    <message>
-        <source>Nickname</source>
-        <translation type="obsolete">Soprannome</translation>
-    </message>
-    <message>
-        <source>Addresses</source>
-        <translation type="obsolete">Indirizzi</translation>
+        <source>Enter a whole number from %1 to %2</source>
+        <translation>Inserire un numero intero da %1 a %2</translation>
     </message>
 </context>
 <context>
@@ -6660,14 +6471,6 @@
 <context>
     <name>DocumentWorkspaceCommandsDelegate</name>
     <message>
-        <source>Edit</source>
-        <translation type="obsolete">Modificare</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Eliminare</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/DocumentWorkspaceCommandsDelegate.qml" line="+12" />
         <source>Document history</source>
         <translation>Cronologia documento</translation>
@@ -6694,28 +6497,6 @@
         <location line="+1" />
         <source>Please enter a value greater than or equal to</source>
         <translation>Inserire un valore maggiore o uguale a</translation>
-    </message>
-</context>
-<context>
-    <name>EditFeatureDialog</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="obsolete">Nome di funzione</translation>
-    </message>
-</context>
-<context>
-    <name>EditLicenseDialog</name>
-    <message>
-        <source>License-ID</source>
-        <translation type="obsolete">ID lizenza</translation>
-    </message>
-    <message>
-        <source>License Name</source>
-        <translation type="obsolete">Nome della licenza</translation>
-    </message>
-    <message>
-        <source>Edit License</source>
-        <translation type="obsolete">Elaborare la licenza</translation>
     </message>
 </context>
 <context>
@@ -6852,10 +6633,6 @@
 </context>
 <context>
     <name>FilterPanelDecorator</name>
-    <message>
-        <source>Enter some text to filter the item list</source>
-        <translation type="obsolete">Inserire termine di ricerca</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+217" />
         <source>Document State</source>
@@ -7057,13 +6834,6 @@
     </message>
 </context>
 <context>
-    <name>GroupEditor</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Descrizione</translation>
-    </message>
-</context>
-<context>
     <name>InputActions</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/InputActions.qml" line="+37" />
@@ -7104,21 +6874,6 @@
         <location line="+17" />
         <source>Cancel</source>
         <translation>Annulla</translation>
-    </message>
-</context>
-<context>
-    <name>InstallationInfoEditor</name>
-    <message>
-        <source>Instance-ID</source>
-        <translation type="obsolete">Indirizzo MAC</translation>
-    </message>
-    <message>
-        <source>Customer</source>
-        <translation type="obsolete">Cliente</translation>
-    </message>
-    <message>
-        <source>Licenses</source>
-        <translation type="obsolete">Licenze</translation>
     </message>
 </context>
 <context>
@@ -7177,25 +6932,11 @@
     </message>
 </context>
 <context>
-    <name>LicenseInstanceItemDelegate</name>
-    <message>
-        <source>Unlimited</source>
-        <translation type="obsolete">illimitato</translation>
-    </message>
-</context>
-<context>
     <name>LogView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/LogView.qml" line="+31" />
         <source>Log</source>
         <translation>Registro</translation>
-    </message>
-</context>
-<context>
-    <name>LoginDialog</name>
-    <message>
-        <source>Remember me</source>
-        <translation type="obsolete">Ricordami</translation>
     </message>
 </context>
 <context>
@@ -7311,10 +7052,6 @@
 <context>
     <name>MultiDocWorkspaceView</name>
     <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="obsolete">Inserire il nome del documento:</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+172" />
         <source>Save document</source>
         <translation>Salva documento</translation>
@@ -7397,21 +7134,6 @@
     </message>
 </context>
 <context>
-    <name>PackageView</name>
-    <message>
-        <source>Feature Name</source>
-        <translation type="obsolete">Nome di funzione</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="obsolete">ID funzione</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Descrizione</translation>
-    </message>
-</context>
-<context>
     <name>PackageViewItemDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageViewItemDelegate.qml" line="+152" />
@@ -7471,10 +7193,6 @@
         <location line="+2" />
         <source>Enter the new password</source>
         <translation>Inserire la nuova password</translation>
-    </message>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Password</translation>
     </message>
     <message>
         <location line="+11" />
@@ -7825,13 +7543,6 @@
     </message>
 </context>
 <context>
-    <name>PreferencePage</name>
-    <message>
-        <source>Close</source>
-        <translation type="obsolete">Chiudere</translation>
-    </message>
-</context>
-<context>
     <name>ProductCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/ProductCollectionViewCommandsDelegate.qml" line="+15" />
@@ -7866,14 +7577,6 @@
 </context>
 <context>
     <name>ProductView</name>
-    <message>
-        <source>License Name</source>
-        <translation type="obsolete">Nome della licenza</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="obsolete">ID lizenza</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+50" />
         <source>Feature Name</source>
@@ -8261,82 +7964,6 @@
         <translation>Logout</translation>
     </message>
     <message>
-        <source>Target folder '%1' could not be created</source>
-        <translation type="vanished">Non è stato possibile creare la directory di destinazione '%1'</translation>
-    </message>
-    <message>
-        <source>Meta-info file '%1' could not be removed</source>
-        <translation type="vanished">Non è stato possibile rimuovere il metafile '%1'</translation>
-    </message>
-    <message>
-        <source>Revision '%1' does not contain object data file</source>
-        <translation type="vanished">Revisione '%1' non contiene alcun file con dati dell'oggetto</translation>
-    </message>
-    <message>
-        <source>File could not be copied from '%1' to '%2'</source>
-        <translation type="vanished">Non è stato possibile copiare il file '%1' verso '%2'</translation>
-    </message>
-    <message>
-        <source>File doesn't exist '%1'</source>
-        <translation type="vanished">Il file '%1' non esiste</translation>
-    </message>
-    <message>
-        <source>Meta-informations could not be created for'%1'. File could not be updated</source>
-        <translation type="vanished">Non è stato possibile creare le metainformazioni per'%1'.Non è stato possibile aggiornare il file</translation>
-    </message>
-    <message>
-        <source>Permissions for the file '%1' could not be set</source>
-        <translation type="vanished">Non è stato possibile impostare i diritti per il file '%1'</translation>
-    </message>
-    <message>
-        <source>Meta information of the file '%1' could not be updated</source>
-        <translation type="vanished">Non è stato possibile attualizzare le metainformazioni del file'%1'</translation>
-    </message>
-    <message>
-        <source>File '%1' could not be copied to %2</source>
-        <translation type="vanished">Non è stato possibile copiare il file '%1' verso %2</translation>
-    </message>
-    <message>
-        <source>File could not be saved into '%1'</source>
-        <translation type="vanished">Non ê stato possibile salvare il file nella directory '%1'</translation>
-    </message>
-    <message>
-        <source>Collection item could not be saved into '%1'</source>
-        <translation type="vanished">Non è stato possibile salvare l'oggetto in '%1'</translation>
-    </message>
-    <message>
-        <source>Meta-information for the file '%1' could not be created. Meta-information could not be provided</source>
-        <translation type="vanished">Non è stato possibile creare le metainformazioni per il filei '%1'. Non è stato possibile mettere a disposizione le metainformazioni</translation>
-    </message>
-    <message>
-        <source>Collection item could not be loaded from '%1'</source>
-        <translation type="vanished">Non è stato possibile caricare l'oggetto da'%1'</translation>
-    </message>
-    <message>
-        <source>File '%1' doesn't exist. Collection item was automatically removed</source>
-        <translation type="vanished">Il file'%1' non esiste. L'oggetto è stato rimosso automaticamente</translation>
-    </message>
-    <message>
-        <source>Revision contents file '%1' not exists</source>
-        <translation type="vanished">Il file con i contenuti dell'archvio '%1' non è disponibile</translation>
-    </message>
-    <message>
-        <source>Revision '%1' could not be decompressed</source>
-        <translation type="vanished">Non è stato possibile decomprimere i contenuti dell'archivio '%1'</translation>
-    </message>
-    <message>
-        <source>No compressor component. Load history container failed</source>
-        <translation type="vanished">La funzione compressore manca. Caricamento della cronologia fallito</translation>
-    </message>
-    <message>
-        <source>Cannot create temporary folder. Load history container failed</source>
-        <translation type="vanished">Non è possibile creare la cartella temporanea. Caricamento della cronologia fallita</translation>
-    </message>
-    <message>
-        <source>Unable to deserialize history container "%1". History container skipped</source>
-        <translation type="vanished">Non è stato possibile elaborare la cronologia "%1". Interrotto</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtloggui/CProductionQualityItem.cpp" line="+106" />
         <source>Oks: %1
 Warnings: %2
@@ -8422,10 +8049,6 @@ Errori: 0</translation>
         <location line="+2" />
         <source>Gender</source>
         <translation>Sesso</translation>
-    </message>
-    <message>
-        <source>Person</source>
-        <translation type="vanished">Persona</translation>
     </message>
     <message>
         <location filename="../../../Include/imtauth/CAccountInfoMetaInfoCreatorComp.cpp" line="+43" />
@@ -8611,10 +8234,6 @@ Errori: 0</translation>
         <translation>Salvare l'impostazione come...</translation>
     </message>
     <message>
-        <source>Features</source>
-        <translation type="vanished">Funzioni</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtlic/CProductInstanceMetaInfo.cpp" line="+18" />
         <location filename="../../../Include/imtlic/CProductLicensingInfoMetaInfoCreatorComp.cpp" line="+67" />
         <source>Licenses</source>
@@ -8710,30 +8329,6 @@ Errori: 0</translation>
         <translation>La funzione con ID '%1' dipende dalla funzione con ID '%2'</translation>
     </message>
     <message>
-        <source>Feature</source>
-        <translation type="vanished">Funzione</translation>
-    </message>
-    <message>
-        <source>License file '%1' doesn't exist</source>
-        <translation type="vanished">Il file della licenza '%1' non esiste</translation>
-    </message>
-    <message>
-        <source>You have no valid license to run this software anymore. You have %1 day(s) to update your system with a valid license</source>
-        <translation type="vanished">Non dispone di una licenza valida per utilizzare il software. Ha %1 giorno(i) per aggiornare la licenza</translation>
-    </message>
-    <message>
-        <source>You have no license to run this software. License file: '%1'</source>
-        <translation type="vanished">Non dispone di alcuna licenza valida per utilizzare il software. File della licenza '%1'</translation>
-    </message>
-    <message>
-        <source>License fingerprint could not be updated</source>
-        <translation type="vanished">Non è stato possibile aggiornare l'impronta digitale della licenza</translation>
-    </message>
-    <message>
-        <source>License was successfully loaded</source>
-        <translation type="vanished">La licenza è stata caricata con successo</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtrest/CHttpHtmlFolderBasedServletComp.cpp" line="+92" />
         <source>Directory</source>
         <translation>Indice</translation>
@@ -8767,14 +8362,6 @@ Errori: 0</translation>
         <location line="+13" />
         <source>Parent direcotry</source>
         <translation>Indice principale</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation type="vanished">Chiaro</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="vanished">Scuro</translation>
     </message>
     <message>
         <location filename="../../../Include/imtgeo/CAddressCollectionControllerComp.cpp" line="+58" />
@@ -9033,13 +8620,6 @@ Errori: 0</translation>
     </message>
 </context>
 <context>
-    <name>RoleEditor</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Descrizione</translation>
-    </message>
-</context>
-<context>
     <name>RoleView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+99" />
@@ -9257,10 +8837,6 @@ Errori: 0</translation>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Password</source>
-        <translation type="obsolete">Password</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67" />
         <source>Please fill in the information for the system administrator</source>
         <translation>Compilare le informazioni per l'amministratore di sistema</translation>
@@ -9293,15 +8869,6 @@ Errori: 0</translation>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>Close document</source>
-        <translation type="vanished">Chiudere l'impostazione</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Si desidera salvare le modifiche nel documento %1</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125" />
         <source>Document could not be opened</source>
@@ -9381,13 +8948,6 @@ ID input: </translation>
         <location line="+1" />
         <source>Reset header settings to default ?</source>
         <translation>Reimpostare le impostazioni dell'intestazione ai valori predefiniti?</translation>
-    </message>
-</context>
-<context>
-    <name>TableInstanceLicensesDelegate</name>
-    <message>
-        <source>Unlimited</source>
-        <translation type="obsolete">illimitato</translation>
     </message>
 </context>
 <context>
@@ -9564,14 +9124,6 @@ ID input: </translation>
 <context>
     <name>UserCollectionView</name>
     <message>
-        <source>Edit</source>
-        <translation type="obsolete">Modificare</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Eliminare</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+60" />
         <source>System Info</source>
         <translation>Informazioni di sistema</translation>
@@ -9625,17 +9177,6 @@ ID input: </translation>
         <location line="+7" />
         <source>No groups</source>
         <translation>Nessun gruppo</translation>
-    </message>
-</context>
-<context>
-    <name>UserEditor</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Password</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="obsolete">Nome</translation>
     </message>
 </context>
 <context>
@@ -9730,17 +9271,6 @@ ID input: </translation>
     <message>
         <source>Unable to change the password.</source>
         <translation>Impossibile cambiare la password.</translation>
-    </message>
-</context>
-<context>
-    <name>UserGroupCollectionView</name>
-    <message>
-        <source>Edit</source>
-        <translation type="obsolete">Modificare</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Eliminare</translation>
     </message>
 </context>
 <context>
@@ -10374,10 +9904,6 @@ ID input: </translation>
         <source>Account Description</source>
         <translation>Descrizione dell'account</translation>
     </message>
-    <message>
-        <source>Account Desciption</source>
-        <translation type="vanished">Descrizione di account</translation>
-    </message>
 </context>
 <context>
     <name>imtauthgui::CContactInfoEditorComp</name>
@@ -10492,13 +10018,6 @@ ID input: </translation>
     </message>
 </context>
 <context>
-    <name>imtbase::CDatabaseAccessSettingsRepresentationControllerComp</name>
-    <message>
-        <source>Password</source>
-        <translation type="obsolete">Password</translation>
-    </message>
-</context>
-<context>
     <name>imtbase::CDocumentChangeGeneratorCompBase</name>
     <message>
         <location filename="../../../Include/imtbase/CDocumentChangeGeneratorCompBase.cpp" line="+121" />
@@ -10604,10 +10123,6 @@ ID input: </translation>
 <context>
     <name>imtgui::CDocumentCollectionViewDelegateComp</name>
     <message>
-        <source>Edit</source>
-        <translation type="vanished">Modificare</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/CDocumentCollectionViewDelegateComp.cpp" line="+80" />
         <source>Collection Manager</source>
         <translation>Gestione dati</translation>
@@ -10633,29 +10148,9 @@ ID input: </translation>
         <translation>Non è stato possibile importare il file '%1'. Il caricamento dei contenuti del file è fallito</translation>
     </message>
     <message>
-        <source>File "%1"could not be exported</source>
-        <translation type="vanished">Non è stato possibile esportare il file '%1'</translation>
-    </message>
-    <message>
         <location line="+44" />
         <source>Remove</source>
         <translation>Eliminare</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Cancellare l'impostazione selezionata</translation>
-    </message>
-    <message>
-        <source>Document "%1" is currently being edited and cannot be deleted</source>
-        <translation type="vanished">Il documento '%1' è in fase di elaborazione e non può essere cancellato</translation>
-    </message>
-    <message>
-        <source>Document "%1" could not be opened</source>
-        <translation type="vanished">Non è stato possibile aprire il documento"%1"</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">Modificare un oggetto esistente</translation>
     </message>
     <message>
         <location line="+538" />
@@ -10697,109 +10192,6 @@ ID input: </translation>
         <location line="+17" />
         <source>Item "%1" could not be opened</source>
         <translation>L'elemento "%1" non può essere aperto</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiComp</name>
-    <message>
-        <source>Document Name</source>
-        <translation type="vanished">Nome del documento</translation>
-    </message>
-    <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="vanished">Inserire il nome del documento:</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">Errore</translation>
-    </message>
-    <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">Il nome del documento contiene caratteri non consentiti</translation>
-    </message>
-    <message>
-        <source>The document name cannot be empty!</source>
-        <translation type="vanished">Il nome del documento non può essere vuoto!</translation>
-    </message>
-    <message>
-        <source>File could not be saved!</source>
-        <translation type="vanished">Non è stato possibile salvare il file!</translation>
-    </message>
-    <message>
-        <source>&amp;Undo</source>
-        <translation type="vanished">&amp;Annullare</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation type="vanished">Annullare</translation>
-    </message>
-    <message>
-        <source>Undo last document changes</source>
-        <translation type="vanished">Annullare le ultime modifiche</translation>
-    </message>
-    <message>
-        <source>&amp;Redo</source>
-        <translation type="vanished">&amp;Ripetere</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation type="vanished">Ripetere</translation>
-    </message>
-    <message>
-        <source>Redo last document changes</source>
-        <translation type="vanished">Ripetere le ultime modifiche</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation type="vanished">Chiudere</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Chiudere</translation>
-    </message>
-    <message>
-        <source>Close the document</source>
-        <translation type="vanished">Chiudere il documento</translation>
-    </message>
-    <message>
-        <source>&amp;Save</source>
-        <translation type="vanished">&amp;Salvare</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Salvare</translation>
-    </message>
-    <message>
-        <source>Save the document changes</source>
-        <translation type="vanished">Salvare le modifiche</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>&lt;no name&gt;</source>
-        <translation type="vanished">&lt;senza nome&gt;</translation>
-    </message>
-    <message>
-        <source>%1 &lt;%2&gt;</source>
-        <translation type="vanished">%1&lt;%2&gt;</translation>
-    </message>
-    <message>
-        <source>Close document</source>
-        <translation type="vanished">Chiudere il documento</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Si desidera salvare le modifiche nel documento %1</translation>
-    </message>
-    <message>
-        <source>Tab %1</source>
-        <translation type="vanished">Pagina %1</translation>
-    </message>
-    <message>
-        <source>Document could not be opened</source>
-        <translation type="vanished">Non è stato possibile aprire il documento</translation>
     </message>
 </context>
 <context>
@@ -10928,15 +10320,6 @@ ID input: </translation>
         <translation>%1 &lt;%2&gt;</translation>
     </message>
     <message>
-        <source>Close document</source>
-        <translation type="vanished">Chiudere il documento</translation>
-    </message>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Si desidera salvare le modifiche nel documento %1</translation>
-    </message>
-    <message>
         <location line="+230" />
         <source>Tab %1</source>
         <translation>Pagina %1</translation>
@@ -10982,49 +10365,6 @@ ID input: </translation>
         <location line="+0" />
         <source>Document could not be exported</source>
         <translation>Non è stato possibile esportare il file</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CObjectCollectionViewComp</name>
-    <message>
-        <source>Reading collection...</source>
-        <translation type="vanished">Leggere la banca dati...</translation>
-    </message>
-    <message>
-        <source>Update...</source>
-        <translation type="vanished">Aggiornamento...</translation>
-    </message>
-    <message>
-        <source>Edit...</source>
-        <translation type="vanished">Modificare...</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Eliminare</translation>
-    </message>
-    <message>
-        <source>Set Description...</source>
-        <translation type="vanished">Impostare la descrizione...</translation>
-    </message>
-    <message>
-        <source>Rename...</source>
-        <translation type="vanished">Rinominare...</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Nome</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="vanished">Inserire nuovo nome</translation>
-    </message>
-    <message>
-        <source>Enter object description</source>
-        <translation type="vanished">Inserire descrizione</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Descrizione</translation>
     </message>
 </context>
 <context>
@@ -11077,11 +10417,6 @@ ID input: </translation>
         <translation>Errore</translation>
     </message>
     <message>
-        <source>The document name contains some not allowed characters</source>
-        <translatorcomment>Achtung: nicht Dokument, sondern Einstellung übersetzen</translatorcomment>
-        <translation type="vanished">Il nome dell'impostazione comprende caratteri non consentiti</translation>
-    </message>
-    <message>
         <location line="+192" />
         <source>Name</source>
         <translation>Nome</translation>
@@ -11090,14 +10425,6 @@ ID input: </translation>
         <location line="-450" />
         <source>Edit</source>
         <translation>Modifica</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="obsolete">Inserire nuovo nome</translation>
-    </message>
-    <message>
-        <source>Set Description...</source>
-        <translation type="obsolete">Impostare la descrizione...</translation>
     </message>
     <message>
         <location line="+383" />
@@ -11174,10 +10501,6 @@ ID input: </translation>
         <translation>Esportare il file...</translation>
     </message>
     <message>
-        <source>Export data from the collection to a file</source>
-        <translation type="vanished">Esportare il file</translation>
-    </message>
-    <message>
         <location line="+1" />
         <source>Restore revision...</source>
         <translation>Ripristinare dall'archivio...</translation>
@@ -11226,10 +10549,6 @@ ID input: </translation>
         <location line="+128" />
         <source>Enter object description</source>
         <translation>Inserire descrizione</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Cancellare l'impostazione selezionata</translation>
     </message>
     <message>
         <location line="-976" />
@@ -11288,10 +10607,6 @@ ID input: </translation>
 <context>
     <name>imtgui::CPluginStatusMonitorViewDelegateComp</name>
     <message>
-        <source>Status</source>
-        <translation type="vanished">Stato</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/CPluginStatusMonitorViewDelegateComp.cpp" line="+253" />
         <source>Name</source>
         <translation>Nome</translation>
@@ -11337,17 +10652,6 @@ ID input: </translation>
     </message>
 </context>
 <context>
-    <name>imtgui::CStandardCollectionDelegateComp</name>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Modificare</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">Modificare un oggetto esistente</translation>
-    </message>
-</context>
-<context>
     <name>imtgui::CStandardCollectionViewDelegateComp</name>
     <message>
         <location filename="../../../Include/imtgui/CStandardCollectionViewDelegateComp.cpp" line="+26" />
@@ -11380,18 +10684,6 @@ ID input: </translation>
         <location line="+0" />
         <source>Do you really want to quit?</source>
         <translation>Desidera terminare l'applicazione?</translation>
-    </message>
-    <message>
-        <source>Login failed</source>
-        <translation type="vanished">Accesso fallito</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation type="vanished">Errore</translation>
-    </message>
-    <message>
-        <source>Wrong password</source>
-        <translation type="vanished">Password errata</translation>
     </message>
     <message>
         <location line="+416" />
@@ -11652,13 +10944,6 @@ ID input: </translation>
     </message>
 </context>
 <context>
-    <name>imtlicgql::CAccountCollectionControllerComp</name>
-    <message>
-        <source>Description</source>
-        <translation type="obsolete">Descrizione</translation>
-    </message>
-</context>
-<context>
     <name>imtlicgql::CAccountControllerComp</name>
     <message>
         <location filename="../../../Include/imtlicgql/CAccountControllerComp.cpp" line="+114" />
@@ -11697,24 +10982,6 @@ ID input: </translation>
         <location line="+52" />
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>Impossibile ottenere l'oggetto. I parametri di input GQL non sono validi.</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CFeaturePackageCollectionControllerComp</name>
-    <message>
-        <source>Features</source>
-        <translation type="obsolete">Funzioni</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CInstallationCollectionControllerComp</name>
-    <message>
-        <source>Instance-ID</source>
-        <translation type="obsolete">Indirizzo MAC</translation>
-    </message>
-    <message>
-        <source>Licenses</source>
-        <translation type="obsolete">Licenze</translation>
     </message>
 </context>
 <context>
@@ -11779,21 +11046,6 @@ ID input: </translation>
         <location line="+3" />
         <source>Description</source>
         <translation>Descrizione</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgui::CFeaturePackageGuiComp</name>
-    <message>
-        <source>Unsaved Features</source>
-        <translation type="vanished">Funzioni non salvate</translation>
-    </message>
-    <message>
-        <source>Missing Features</source>
-        <translation type="vanished">Funzioni mancanti</translation>
-    </message>
-    <message>
-        <source>ID: %1</source>
-        <translation type="vanished">ID: %1</translation>
     </message>
 </context>
 <context>
@@ -11911,17 +11163,6 @@ ID input: </translation>
         <location line="+27" />
         <source>Export existing product installation license to file</source>
         <translation>Esportare la licenza del prodotto esistente in un file</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgui::CProductLicensingInfoGuiComp</name>
-    <message>
-        <source>Missing Features</source>
-        <translation type="vanished">Funzioni mancanti</translation>
-    </message>
-    <message>
-        <source>ID: %1</source>
-        <translation type="vanished">ID: %1</translation>
     </message>
 </context>
 <context>
@@ -12070,46 +11311,11 @@ ID input: </translation>
     </message>
 </context>
 <context>
-    <name>imtqml::CQuickApplicationComp</name>
-    <message>
-        <source>Quit</source>
-        <translation type="vanished">Terminare</translation>
-    </message>
-</context>
-<context>
     <name>imtrepo::CFileCollectionComp</name>
     <message>
         <location filename="../../../Include/imtrepo/CFileCollectionComp.cpp" line="+704" />
         <source>File could not be inserted into the repository</source>
         <translation>Non è stato possibile inserire il file nel luogo di salvataggio</translation>
-    </message>
-    <message>
-        <source>Item file '%1' could not be saved</source>
-        <translation type="vanished">Il file item '%1' non può essere salvato</translation>
-    </message>
-    <message>
-        <source>Data file '%1' not found</source>
-        <translation type="vanished">File di dati '%1' non trovato</translation>
-    </message>
-    <message>
-        <source>Unable read item file '%1'</source>
-        <translation type="vanished">Impossibile leggere il file item '%1'</translation>
-    </message>
-    <message>
-        <source>Item file not found in '%1'</source>
-        <translation type="vanished">File item non trovato in '%1</translation>
-    </message>
-    <message>
-        <source>Unable to uncompress '%1'</source>
-        <translation type="vanished">Impossibile decomprimere "%1"</translation>
-    </message>
-    <message>
-        <source>Target folder '%1' could not be created</source>
-        <translation type="vanished">Non è stato possibile creare la directory di destinazione '%1'</translation>
-    </message>
-    <message>
-        <source>Input file name %1 renamed to %2</source>
-        <translation type="vanished">File %1 rinominato in %2</translation>
     </message>
     <message>
         <location line="+326" />
@@ -12125,248 +11331,10 @@ ID input: </translation>
         <translation>Non è stato possibile inserire il file nel luogo di salvataggio</translation>
     </message>
     <message>
-        <source>Permissions for the file '%1' could not be set</source>
-        <translation type="obsolete">Non è stato possibile impostare i diritti per il file '%1'</translation>
-    </message>
-    <message>
         <location line="+191" />
         <location line="+145" />
         <source>Temp folder could not be created</source>
         <translation>Impossibile creare la cartella temporanea</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionDelegateComp</name>
-    <message>
-        <source>Collection Manager</source>
-        <translation type="vanished">Gestione dati</translation>
-    </message>
-    <message>
-        <source>The file could not be created</source>
-        <translation type="vanished">Non è stato possibile creare il file</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Eliminare</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Eliminare il documento selezionato</translation>
-    </message>
-    <message>
-        <source>Document "%1" is currently being edited and cannot be deleted</source>
-        <translation type="vanished">Il documento '%1' è in fase di elaborazione e non può essere cancellato</translation>
-    </message>
-    <message>
-        <source>Document "%1"could not be opened</source>
-        <translation type="vanished">Non è stato possibile aprire il documento"%1"</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Modificare</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">Modificar un oggetto esistente</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">Revisione iniziale</translation>
-    </message>
-    <message>
-        <source>Comment your changes</source>
-        <translation type="vanished">Commento</translation>
-    </message>
-    <message>
-        <source>Please enter comment for your changes</source>
-        <translation type="vanished">Si prega di commentare le sue modifiche apportate</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionViewDelegateComp</name>
-    <message>
-        <source>Edit</source>
-        <translation type="vanished">Modificare</translation>
-    </message>
-    <message>
-        <source>Collection Manager</source>
-        <translation type="vanished">Gestione dati</translation>
-    </message>
-    <message>
-        <source>The file could not be created</source>
-        <translation type="vanished">Non è stato possibile creare il file</translation>
-    </message>
-    <message>
-        <source>Imported from %1</source>
-        <translation type="vanished">Importato da %1</translation>
-    </message>
-    <message>
-        <source>File '%1' could not be imported</source>
-        <translation type="vanished">Non è stato possibile importare il file '%1'</translation>
-    </message>
-    <message>
-        <source>File '%1' could not be imported. Failed to load the file contents</source>
-        <translation type="vanished">Non è stato possibile importare il file '%1'. Il caricamento dei contenuti del file è fallito</translation>
-    </message>
-    <message>
-        <source>File "%1"could not be exported</source>
-        <translation type="vanished">Non è stato possibile esportare il file '%1'</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Eliminare</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translatorcomment>Achtung: nicht Dokument, sondern Einstellung übersetzen</translatorcomment>
-        <translation type="vanished">Rimuovere l'impostazione selezionata</translation>
-    </message>
-    <message>
-        <source>Document "%1" is currently being edited and cannot be deleted</source>
-        <translatorcomment>Achtung: nicht Dokument, sondern Einstellung übersetzen</translatorcomment>
-        <translation type="vanished">L'impostazione'%1' si trova in fase di elaborazione e non può essere cancellata</translation>
-    </message>
-    <message>
-        <source>Document "%1"could not be opened</source>
-        <translation type="vanished">Non è stato possibile aprire l'impostazione "%1</translation>
-    </message>
-    <message>
-        <source>Edit existing object</source>
-        <translation type="vanished">Elaborare un oggetto esistente</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">Revisione iniziale</translation>
-    </message>
-    <message>
-        <source>Comment your changes</source>
-        <translation type="vanished">Commento</translation>
-    </message>
-    <message>
-        <source>Please enter comment for your changes</source>
-        <translation type="vanished">Si prega di commentare le sue modifiche apportate</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">Ripristinare</translation>
-    </message>
-    <message>
-        <source>Revision package not found</source>
-        <translation type="vanished">Set dati archivio non trovato</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation type="vanished">Esportare</translation>
-    </message>
-    <message>
-        <source>Export File</source>
-        <translation type="vanished">Esportare il file</translation>
-    </message>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">Banca dati</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">Non è stato possibile esportare il file</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionViewDelegate</name>
-    <message>
-        <source>Type</source>
-        <translation type="vanished">Tipo</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Descrizione</translation>
-    </message>
-    <message>
-        <source>Added</source>
-        <translation type="vanished">Aggiunto</translation>
-    </message>
-    <message>
-        <source>Last Modified</source>
-        <translation type="vanished">Modificato</translation>
-    </message>
-    <message>
-        <source>Initial Revision</source>
-        <translation type="vanished">Revisione iniziale</translation>
-    </message>
-    <message>
-        <source>Import from File...</source>
-        <translation type="vanished">Importazione file...</translation>
-    </message>
-    <message>
-        <source>Import</source>
-        <translation type="vanished">Importare</translation>
-    </message>
-    <message>
-        <source>Import existing file into the collection</source>
-        <translation type="vanished">Importare un file esistente</translation>
-    </message>
-    <message>
-        <source>Export to File...</source>
-        <translation type="vanished">Esportare il file...</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation type="vanished">Esportare</translation>
-    </message>
-    <message>
-        <source>Export data from the collection to a file</source>
-        <translation type="vanished">Esportare il file</translation>
-    </message>
-    <message>
-        <source>Restore revision...</source>
-        <translation type="vanished">Ripristinare dall'archivio...</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">Ripristinare</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Nome</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">Ripristinare dati dall'archivio</translation>
-    </message>
-    <message>
-        <source>Import File</source>
-        <translation type="vanished">Importazione file</translation>
-    </message>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">Banca dati</translation>
-    </message>
-    <message>
-        <source>Document could not be imported</source>
-        <translation type="vanished">Non è stato possibile importare il file</translation>
-    </message>
-    <message>
-        <source>All known documents (%1)</source>
-        <translation type="vanished">Tutti i tipi di file conosciuti(%1)</translation>
-    </message>
-    <message>
-        <source>Export File</source>
-        <translation type="vanished">Esportazione file</translation>
-    </message>
-    <message>
-        <source>Document '%1' could not be imported</source>
-        <translation type="vanished">Non è stato possibile importare il documento"%1"</translation>
-    </message>
-    <message>
-        <source>Importing into collection</source>
-        <translation type="vanished">Importazione file</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">Non è stato possibile esportare il file</translation>
     </message>
 </context>
 <context>
@@ -12491,17 +11459,6 @@ ID input: </translation>
         <location filename="../../../Include/imtservergql/CStructureControllerCompBase.cpp" line="+294" />
         <source>Internal error</source>
         <translation>Errore interno</translation>
-    </message>
-</context>
-<context>
-    <name>imtstyle::CImtStyle</name>
-    <message>
-        <source>Light</source>
-        <translation type="vanished">Chiaro</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation type="vanished">Scuro</translation>
     </message>
 </context>
 </TS>

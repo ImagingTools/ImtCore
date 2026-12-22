@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6615" Description="ACF"/>
+            <Version Id="1" Number="2459" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <Description>Letters of the self-registration: the code that confirms the e-mail, and the notice to the owner of an e-mail in use</Description>
+    <Keywords>Registration Mail</Keywords>
+    <ElementsList>
+        <Element Id="RegistrationCodeSender" PackageId="ImtAuthPck" ComponentId="UserVerificationCodeSender">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="BodyTemplate" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Your code to confirm the e-mail of your new account: %1&#10;&#10;The code is valid for a few minutes. If you did not create an account, ignore this letter."/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpClient" Type="Reference" ExportId="SmtpClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpMessageCreator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="SmtpMessageCreator"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Subject" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Imaging Tools: Confirm your e-mail"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="RegistrationNoticeSender" PackageId="ImtAuthPck" ComponentId="UserVerificationCodeSender">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="BodyTemplate" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Somebody tried to create an account with this e-mail address. It already belongs to an account, so no account was created.&#10;&#10;If it was you, sign in, or restore your password if you forgot it. Otherwise ignore this letter."/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpClient" Type="Reference" ExportId="SmtpClient">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="SmtpMessageCreator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="SmtpMessageCreator"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Subject" Type="Text" ExportId="">
+                        <Data IsEnabled="true" Value="Imaging Tools: Sign-up with your e-mail"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SmtpMessageCreator" PackageId="ImtMailPck" ComponentId="SmtpMessageCreator">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="FromParam" Type="Reference" ExportId="SmtpFromParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+    </ElementsList>
+    <EmbeddedRegistriesList/>
+    <ExportedInterfaces>
+        <Interface InterfaceId="imtauth::IUserVerificationCodeSender" ComponentId="RegistrationCodeSender"/>
+    </ExportedInterfaces>
+    <ExportedComponents>
+        <Component ExportedId="RegistrationCodeSender" ComponentId="RegistrationCodeSender"/>
+        <Component ExportedId="RegistrationNoticeSender" ComponentId="RegistrationNoticeSender"/>
+    </ExportedComponents>
+</Acf>

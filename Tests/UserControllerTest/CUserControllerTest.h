@@ -18,12 +18,21 @@ class CUserControllerTest: public QObject
 	Q_OBJECT
 
 private slots:
+	// Salted password hashes
+	void testCredential_LegacyHashIsRenewedAtSignIn();
+	void testCredential_LegacyHashIsKeptWithoutStore();
+	void testCredential_UnknownOrEmptyIsRefused();
+	void testChangePassword_StoresSaltedHash();
+
 	// Change with the old password
 	void testChangeWithOldPassword_Succeeds();
 	void testChangeWithWrongOldPassword_IsRefused();
+	void testChangeToEmptyPassword_IsRefused();
 	void testChangeWithoutOldPasswordAndCode_IsRefused();
 	void testSignedInUserWithoutOldPassword_CannotChangeAnotherPassword();
 	void testAdmin_ChangesAnotherPasswordWithoutOldPassword();
+	void testForwardedResetRequiresDelegation();
+	void testSignedInUserChangesOnlyOwnPassword();
 
 	// Recovery by the e-mailed code
 	void testRecoveryWithoutSentCode_IsRefused();
@@ -37,6 +46,7 @@ private slots:
 
 	// Answers to anonymous requests
 	void testUnknownAccount_AnswersLikeAWrongPassword();
+	void testUnknownAccount_CostsAVerificationLikeAWrongPassword();
 	void testEmailOfAnAccount_AnswersLikeAnUnknownEmail();
 	void testExternalAccount_AnswersLikeAWrongPasswordUntilProven();
 	void testSendEmailCode_UnknownAccountAnswersLikeAKnownOne();
@@ -49,11 +59,45 @@ private slots:
 	void testGetUserObjectId_OtherUserGetsNothing();
 	void testGetUserObjectId_AnonymousGetsNothing();
 
+	// Limits of the codes of an account
+	void testVerification_CodesPerWindowAreLimited();
+	void testVerification_ForwardingControllersShareTheLimits();
+	void testVerification_ForwardingControllersShareTheWrongCodes();
+	void testRecovery_WrongCodesAreNotResetByANewCode();
+
+	// Sessions after a password change
+	void testPasswordReset_RemovesTheSessionsOfTheUser();
+	void testRecovery_RemovesTheSessionsOfTheUser();
+	void testFailedPasswordChange_KeepsTheSessions();
+
+	// Self-registration with a confirmed e-mail
+	void testRegistration_CreatesTheUserOnlyWithTheCode();
+	void testRegistration_EmailInUseAnswersLikeAFreeOne();
+	void testRegistration_AnotherWorkerConfirmsWithASharedStore();
+	void testRegistration_WorkersWithoutASharedStoreKeepTheirOwn();
+	void testRegistration_UnknownRegistrationIsRefused();
+
 	// Removal of users
 	void testRemoveUsers_RemovesTheInvitationsTheySent();
+	void testRemoveUsers_ReadsRelatedInvitationsInOneFilteredPass();
+	void testRemoveUsers_UsesPointReadsWhenIteratorsAreUnsupported();
+	void testRemoveUsers_FailedIteratorDoesNotRemoveInvitations();
 	void testRemoveUsers_FailedReadRemovesNoInvitation();
 	void testRemoveUsers_FailedInvitationRemovalIsRefused();
 	void testRemoveUsers_RefusedWhenTheirOrganizationsCannotBeRead();
+
+	// Setup of the first superuser
+	void testSetup_MissingSuperuserIsReportedOnce();
+	void testSetup_RefusedSuperuserCreationIsReported();
+	void testSetup_SetupTokenIsRequired();
+	void testSetup_WithoutSetupTokenStaysOpen();
+	void testSetup_CancelStatusDuringCreation();
+	void testSetup_ReconnectDuringCreation();
+	void testSetup_IssueFailureAndRetry();
+	void testSetup_TransportFailureAndRetry();
+	void testSetup_RemoteClientAsksForSetupToken();
+	void testSetup_RemoteClientOnServerMachineReadsSetupToken();
+	void testSetup_RemoteClientWithoutSetupToken();
 };
 
 

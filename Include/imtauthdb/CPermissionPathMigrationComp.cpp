@@ -9,6 +9,7 @@
 #include <QtCore/QSet>
 
 // ImtCore includes
+#include <imtbase/COperationChanges.h>
 #include <imtauth/IRole.h>
 #include <imtauth/IPrincipal.h>
 #include <imtbase/COperationDescription.h>
@@ -180,14 +181,14 @@ bool CPermissionPathMigrationComp::ConvertIds(
 		removeDescription.SetKey(key);
 		removeDescription.SetKeyName(keyName);
 		removeDescription.SetOldValue(id);
-		operationContext.GetChangesCollection()->InsertNewObject(QByteArrayLiteral("OperationInfo"), QString(), QString(), &removeDescription);
+		operationContext.GetChangesCollection()->InsertNewObject(imtbase::COperationChanges::s_operationInfoTypeId, QString(), QString(), &removeDescription);
 
 		imtbase::COperationDescription addDescription;
 		addDescription.SetOperationTypeId(addOperationTypeId);
 		addDescription.SetKey(key);
 		addDescription.SetKeyName(keyName);
 		addDescription.SetNewValue(path);
-		operationContext.GetChangesCollection()->InsertNewObject(QByteArrayLiteral("OperationInfo"), QString(), QString(), &addDescription);
+		operationContext.GetChangesCollection()->InsertNewObject(imtbase::COperationChanges::s_operationInfoTypeId, QString(), QString(), &addDescription);
 
 		id = path;
 		retVal = true;

@@ -1,0 +1,16 @@
+# GitHub accounts for which a signed contributor agreement with
+# ImagingTools GmbH is on file.
+#
+# Pull requests from accounts that are not members of the organization
+# may only be merged once the account is listed here (status check "CLA").
+#
+# Agreements: individual-cla.md and corporate-cla.md in this folder.
+# Process for contributors: CONTRIBUTING.md, section "Contributor License Agreement".
+#
+# Format: one account per line, optionally followed by a comment.
+#   github-login   # date received, ICLA/CCLA, version, company (for CCLA)
+#
+# Only ImagingTools GmbH adds accounts, after the signed agreement
+# has been received.
+kucherenkord-cyber
+kirill-lepski   # ImagingTools GmbH, member of the organization (private membership, not seen by the CLA check), added 2026-12-21

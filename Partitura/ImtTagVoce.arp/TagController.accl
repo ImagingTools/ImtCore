@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6637" Description="ACF"/>
+            <Version Id="1" Number="2463" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="396033" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="Demultiplexer" X="575" Y="50" Note=""/>
+        <Element ComponentName="PermissionChecker" X="1075" Y="750" Note=""/>
+        <Element ComponentName="SystemTagSeeder" X="400" Y="650" Note=""/>
+        <Element ComponentName="Tag" X="400" Y="750" Note=""/>
+        <Element ComponentName="TagAssignment" X="125" Y="275" Note=""/>
+        <Element ComponentName="TagAssignmentController" X="225" Y="175" Note=""/>
+        <Element ComponentName="TagAssignmentManager" X="400" Y="275" Note=""/>
+        <Element ComponentName="TagAssignmentStorage" X="225" Y="375" Note=""/>
+        <Element ComponentName="TagCollectionController" X="800" Y="750" Note=""/>
+        <Element ComponentName="TagPermissions" X="925" Y="550" Note=""/>
+        <Element ComponentName="TagPermissionsProvider" X="100" Y="900" Note=""/>
+        <Element ComponentName="TagSelectController" X="750" Y="375" Note=""/>
+        <Element ComponentName="TagStorage" X="575" Y="550" Note=""/>
+    </PositionMap>
+    <EmbeddedRegistries>
+        <EmbededRegistry Id="TagPermissions">
+            <PositionMap>
+                <Element ComponentName="EntityTagRemovePermissions" X="825" Y="200" Note=""/>
+                <Element ComponentName="EntityTagsAddPermissions" X="425" Y="200" Note=""/>
+                <Element ComponentName="EntityTagsGetPermissions" X="975" Y="325" Note=""/>
+                <Element ComponentName="GetSelectableItemsPermissions" X="200" Y="300" Note=""/>
+                <Element ComponentName="RemoveElementsPermissions" X="200" Y="500" Note=""/>
+                <Element ComponentName="RestoreObjectsPermissions" X="975" Y="500" Note=""/>
+                <Element ComponentName="TagAddPermissions" X="425" Y="600" Note=""/>
+                <Element ComponentName="TagCommandPermissions" X="625" Y="400" Note=""/>
+                <Element ComponentName="TagUpdatePermissions" X="825" Y="600" Note=""/>
+            </PositionMap>
+            <EmbeddedRegistries/>
+        </EmbededRegistry>
+        <EmbededRegistry Id="TagAssignmentStorage">
+            <PositionMap>
+                <Element ComponentName="AssignmentTypes" X="900" Y="350" Note=""/>
+                <Element ComponentName="TagAssignment" X="600" Y="450" Note=""/>
+                <Element ComponentName="TagAssignmentDatabaseDelegate" X="600" Y="350" Note=""/>
+                <Element ComponentName="TagAssignmentRepository" X="600" Y="250" Note=""/>
+            </PositionMap>
+            <EmbeddedRegistries/>
+        </EmbededRegistry>
+        <EmbededRegistry Id="TagStorage">
+            <PositionMap>
+                <Element ComponentName="Tag" X="600" Y="450" Note=""/>
+                <Element ComponentName="TagDatabaseDelegate" X="600" Y="350" Note=""/>
+                <Element ComponentName="TagRepository" X="600" Y="250" Note=""/>
+                <Element ComponentName="TagTypes" X="875" Y="350" Note=""/>
+                <Element ComponentName="XPathExtractor" X="300" Y="350" Note=""/>
+            </PositionMap>
+            <EmbeddedRegistries/>
+        </EmbededRegistry>
+    </EmbeddedRegistries>
+</Acf>

@@ -19,6 +19,8 @@ DocumentViewBase {
 
 	property UserData userData: model;
 	property string productId;
+	// Path a link to a role opens, the role ID appended; empty shows no link
+	property string roleNavigationPath: ""
 
 	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}], for display names.
 	property var permissionGroups: []
@@ -30,6 +32,12 @@ DocumentViewBase {
 	property var passwordInputConfirm: multiPageView.getPageByIndex(0) ? multiPageView.getPageByIndex(0).passwordInputConfirm : null;
 	
 	property bool isNew: true
+	// A user the organization created outside of it: it has no roles and groups there, contracts with people give it permissions
+	property bool isExternal: false
+
+	onIsExternalChanged: {
+		multiPageView.updatePages()
+	}
 	readonly property bool hasValidUserId: container.userData && container.userData.m_id && container.userData.m_id !== ""
 	readonly property string contextEntityDisplayName: container.userData
 		? (container.userData.m_name || container.userData.m_username || container.userData.m_id)
@@ -73,6 +81,18 @@ DocumentViewBase {
 	
 	// Emitted after a change of the direct assignments that other ones are inherited through.
 	signal assignmentsChanged()
+
+	// The superuser asked to lift the lock after invalid sign-in attempts.
+	signal unlockAccountRequested()
+
+	// An administrator asked to remove the second factor of the user.
+	signal resetMfaRequested()
+
+	function setAccountUnlocking(unlocking){
+		var generalPageInstance = multiPageView.getPageByIndex(0)
+		if (generalPageInstance)
+			generalPageInstance.setAccountUnlocking(unlocking)
+	}
 
 	// The inherited assignments are being recalculated.
 	property bool assignmentsUpdating: false
@@ -158,8 +178,10 @@ DocumentViewBase {
 			// Labelled by what they are *for this user*, so they don't read as the
 			// identically-named top-level Roles/Groups collections in
 			// AdministrationView. Page ids stay untouched, they are the API.
-			multiPageView.addPage("Roles", qsTr("User Roles"), rolesPageComp, "Icons/Role")
-			multiPageView.addPage("Groups", qsTr("Group Membership"), groupsPageComp, "Icons/Organization")
+			if (!container.isExternal) {
+				multiPageView.addPage("Roles", qsTr("User Roles"), rolesPageComp, "Icons/Role")
+				multiPageView.addPage("Groups", qsTr("Group Membership"), groupsPageComp, "Icons/Organization")
+			}
 			multiPageView.addPage("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			if (PermissionsController.checkPermission("/Administration/Users/Revisions/View")){
 				multiPageView.addPage("History", qsTr("History"), historyPageComp, "Icons/History")
@@ -171,6 +193,35 @@ DocumentViewBase {
 		Component.onCompleted: {
 			multiPageView.updatePages()
 		}
+	}
+
+	// The required fields are marked on their pages, also on a page not opened yet
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Username")
+		isMissing: !container.userData || container.userData.m_username.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Name")
+		isMissing: !container.userData || container.userData.m_name.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Email Address")
+		isMissing: !container.userData || container.userData.m_email.trim() === ""
+	}
+
+	PageRequirement {
+		pageView: multiPageView
+		pageId: "General"
+		name: qsTr("Password")
+		isMissing: container.isNew && (!container.userData || container.userData.m_password === "")
 	}
 
 	Component {
@@ -195,6 +246,10 @@ DocumentViewBase {
 
 			function inputsAcceptable(){
 				return userGeneralEditor.inputsAcceptable();
+			}
+
+			function setAccountUnlocking(unlocking){
+				userGeneralEditor.accountUnlocking = unlocking;
 			}
 
 			function revealValidationErrors(){
@@ -229,7 +284,10 @@ DocumentViewBase {
 				}
 
 				userGeneralEditor.passwordInput.visible = container.isNew;
-				userGeneralEditor.changePasswordButton.visible = !container.isNew;
+				userGeneralEditor.changePasswordButton.visible = !container.isNew &&
+							(AuthorizationController.loggedUserIsSuperuser() ||
+							 container.userData.m_username === AuthorizationController.getLoggedUserId());
+				userGeneralEditor.canResetMfa = !container.isNew && container.hasValidUserId;
 			}
 
 			function checkSystemId(){
@@ -312,6 +370,15 @@ DocumentViewBase {
 						title: qsTr("General");
 					}
 
+					BaseText {
+						objectName: "ExternalUserHint"
+						width: parent.width
+						visible: container.isExternal
+						wrapMode: Text.WordWrap
+						color: Style.inactiveTextColor
+						text: qsTr("An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.")
+					}
+
 					UserGeneralEditor {
 						id: userGeneralEditor;
 						width: parent.width;
@@ -325,6 +392,14 @@ DocumentViewBase {
 						
 						onEmitUpdateGui: {
 							container.doUpdateGui();
+						}
+
+						onUnlockAccountRequested: {
+							container.unlockAccountRequested();
+						}
+
+						onResetMfaRequested: {
+							container.resetMfaRequested();
 						}
 					}
 					
@@ -569,7 +644,7 @@ DocumentViewBase {
 				x: rolesHeader.x
 				width: rolesHeader.width
 				editable: true
-				navigationPath: "Administration/Roles/Role/"
+				navigationPath: container.roleNavigationPath
 				nameTitle: qsTr("Role")
 				emptyText: qsTr("No roles are assigned.")
 				filterPlaceholder: qsTr("Filter roles...")
