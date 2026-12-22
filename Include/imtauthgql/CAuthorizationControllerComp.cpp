@@ -1050,7 +1050,9 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 				auditUserId,
 				auditUserId,
 				QString(),
-				gqlContextPtr->GetProductId());
+				gqlContextPtr->GetProductId(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				gqlContextPtr->GetTenantId());
 
 	response.ok = true;
 
@@ -1917,13 +1919,25 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	}
 
 	SendInfoMessage(0, QStringLiteral("The second factor of the user '%1' was reset by '%2'").arg(QString::fromUtf8(userObjectId), QString::fromUtf8(sessionUserInfoPtr->GetId())), "CAuthorizationControllerComp");
+
+	// The event belongs to the organization of the request only if the user is a member of it.
+	// Otherwise it would show up in the audit log of an organization the user has nothing to do with.
+	QByteArray eventTenantId;
+	const QByteArray contextTenantId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
+	if (!contextTenantId.isEmpty() && m_tenantMembershipManagerCompPtr.IsValid() && m_tenantMembershipManagerCompPtr->IsMember(userObjectId, contextTenantId)){
+		eventTenantId = contextTenantId;
+	}
+
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
 				imtauth::SecurityAuditEvents::s_secondFactorRemoved,
 				imtauth::ISecurityAuditLog::O_SUCCESS,
 				sessionUserInfoPtr->GetId(),
 				userObjectId,
-				QStringLiteral("Reset by an administrator"));
+				QStringLiteral("Reset by an administrator"),
+				QByteArray(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				eventTenantId);
 	response.ok = true;
 
 	return response;

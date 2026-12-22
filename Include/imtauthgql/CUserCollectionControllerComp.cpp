@@ -16,7 +16,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtcol/CObjectIdFilter.h>
+#include <imtauthgql/ReadObjectsById.h>
 #include <imtcol/imtcol.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
@@ -29,6 +29,8 @@
 #include <imtauth/IPersonalAccessTokenManager.h>
 #include <imtauth/ITenantInvitation.h>
 #include <imtauth/UserSessions.h>
+#include <imtauth/AuditLog.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/CAssignmentCollector.h>
 
 
@@ -37,57 +39,6 @@ namespace imtauthgql
 
 
 static const QByteArray s_removeUserPermission = QByteArrayLiteral("/Administration/Users/Edit/Remove");
-
-// The repository may ignore an ID filter. Never deserialize a row outside the requested IDs.
-static QHash<QByteArray, imtbase::IObjectCollection::DataPtr> ReadObjectsForRemoval(
-			const imtbase::IObjectCollection& collection,
-			const QByteArrayList& ids)
-{
-	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> result;
-	constexpr qsizetype batchSize = 128;
-	for (qsizetype offset = 0; offset < ids.size(); offset += batchSize){
-		const QByteArrayList batch = ids.mid(offset, batchSize);
-		QSet<QByteArray> pendingIds(batch.cbegin(), batch.cend());
-
-		imtcol::CObjectIdFilter idFilter;
-		idFilter.SetObjectIds(batch);
-
-		iprm::CParamsSet filterParams;
-		filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &idFilter);
-
-		istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr =
-					collection.CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams);
-		if (!iteratorPtr.IsValid()){
-			// A collection can support point reads without supporting iteration.
-			for (const QByteArray& id : batch){
-				imtbase::IObjectCollection::DataPtr dataPtr;
-				if (collection.GetObjectData(id, dataPtr) && dataPtr.IsValid()){
-					result.insert(id, dataPtr);
-				}
-			}
-			continue;
-		}
-		if (iteratorPtr->GetElementsCount() < 0){
-			continue;
-		}
-
-		while (!pendingIds.isEmpty() && iteratorPtr->Next()){
-			const QByteArray id = iteratorPtr->GetObjectId();
-			if (!pendingIds.remove(id)){
-				continue;
-			}
-
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (iteratorPtr->GetObjectData(dataPtr) && dataPtr.IsValid()){
-				result.insert(id, dataPtr);
-			}
-		}
-	}
-
-	return result;
-}
-
-
 
 // protected methods
 
@@ -932,6 +883,9 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 	if (membershipId.isEmpty()){
 		SendWarningMessage(0, QStringLiteral("Auto-membership creation failed for user '%1' in tenant '%2'").arg(QString::fromUtf8(newUserId), QString::fromUtf8(tenantId)), "CUserCollectionControllerComp");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, newUserId);
+	}
 
 	return result;
 }
@@ -941,7 +895,7 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
 	const QSet<QByteArray> uniqueIds(elementIds.cbegin(), elementIds.cend());
-	const auto usersById = ReadObjectsForRemoval(*m_objectCollectionCompPtr, uniqueIds.values());
+	const auto usersById = ReadObjectsById(*m_objectCollectionCompPtr, uniqueIds.values());
 	for (const QByteArray& userId : elementIds){
 		const imtbase::IObjectCollection::DataPtr dataPtr = usersById.value(userId);
 		const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
@@ -1006,7 +960,7 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 			}
 		}
 
-		const auto invitationsById = ReadObjectsForRemoval(*m_invitationCollectionCompPtr, candidateIds.values());
+		const auto invitationsById = ReadObjectsById(*m_invitationCollectionCompPtr, candidateIds.values());
 
 		QByteArrayList sentIds;
 		QSet<QByteArray> includedIds;

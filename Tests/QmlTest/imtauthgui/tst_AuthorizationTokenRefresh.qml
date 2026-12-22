@@ -23,9 +23,16 @@ TestCase {
 	property bool isSignOutOnRefreshRequest: false
 	// Another tab rotates the shared refresh token the moment this one asks for a refresh
 	property bool isRotatedElsewhereOnRefreshRequest: false
+	// A document of this tab is not saved
+	property bool hasUnsavedWork: false
 
 	Connections {
 		target: AuthorizationController
+
+		function onCheckImplicitTenantSwitch(request){
+			if (testCase.hasUnsavedWork)
+				request.blocked = true
+		}
 
 		function onLoggedOut(){
 			testCase.loggedOutCount++
@@ -126,7 +133,9 @@ TestCase {
 		Events.unSubscribeEvent("AccessTokenRefreshed", testCase.onTokenRefreshed)
 		testCase.isSignOutOnRefreshRequest = false
 		testCase.isRotatedElsewhereOnRefreshRequest = false
+		testCase.hasUnsavedWork = false
 		AuthorizationController.logoutForce()
+		AuthorizationController.followsBrowserSession = false
 		AuthorizationController.clearRefreshToken()
 		// What another tab of a browser stores; the desktop has no remove()
 		AuthorizationController.storage.setValue("refreshToken", "")
@@ -493,6 +502,124 @@ TestCase {
 		AuthorizationController.setAccessToken(token)
 	}
 
+	function tabToken(sessionId, tenantId, expiresAt){
+		return "header." + Qt.btoa(JSON.stringify({"userId": "user-id", "sessionId": sessionId, "tenantId": tenantId, "exp": expiresAt})) + ".test"
+	}
+
+	// What another tab of the browser writes
+	function storeInAnotherTab(sessionId, tenantId, expiresAt, refreshToken){
+		AuthorizationController.storage.setValue("accessToken", tabToken(sessionId, tenantId, expiresAt))
+		AuthorizationController.storage.setValue("refreshToken", refreshToken)
+		AuthorizationController.storage.setValue("userId", "user-id")
+		AuthorizationController.storage.setValue("tenantId", tenantId)
+	}
+
+	// The tabs of a browser work in one stored session, inside the organization "org"
+	function shareBrowserSession(){
+		let token = tabToken("session", "org", 100)
+		AuthorizationController.userTokenProvider.accessToken = token
+		AuthorizationController.setAccessToken(token)
+		AuthorizationController.currentTenantId = "org"
+		AuthorizationController.currentTenantName = "Org"
+		AuthorizationController.rememberMe = true
+		AuthorizationController.lastUser = "user"
+		AuthorizationController.storedRefreshToken = "refresh-1"
+		storeInAnotherTab("session", "org", 100, "refresh-1")
+		AuthorizationController.__browserSessionStored = true
+		AuthorizationController.followsBrowserSession = true
+	}
+
+	function test_followsTheOrganizationOfAnotherTab(){
+		shareBrowserSession()
+		storeInAnotherTab("next", "other-org", 200, "refresh-other")
+
+		AuthorizationController.__checkBrowserSession()
+
+		compare(AuthorizationController.currentTenantId, "other-org")
+		compare(AuthorizationController.getAccessToken(), tabToken("next", "other-org", 200))
+		compare(AuthorizationController.storage.value("refreshToken"), "refresh-other", "Not written back")
+		compare(requestsOf("RefreshToken").length, 0)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// Unsaved work is not moved into another organization, whatever makes the tab look at the stored session
+	function test_unsavedWorkIsNotMovedToAnotherOrganization_data(){
+		return [
+			{tag: "timer"}, {tag: "refresh ahead"}, {tag: "unauthorized request"}, {tag: "forbidden request"},
+			{tag: "forbidden subscription"}, {tag: "refused refresh"}
+		]
+	}
+
+	function test_unsavedWorkIsNotMovedToAnotherOrganization(data){
+		shareBrowserSession()
+		testCase.hasUnsavedWork = true
+		if (data.tag === "refused refresh") {
+			GqlTestTransport.queueDelay("RefreshToken", 250)
+			answerRefresh(false)
+			AuthorizationController.__startRefresh()
+			tryVerify(function(){ return requestsOf("RefreshToken").length === 1 })
+		}
+		storeInAnotherTab("next", "other-org", 200, "refresh-other")
+
+		if (data.tag === "timer") {
+			AuthorizationController.__checkBrowserSession()
+		}
+		else if (data.tag === "refresh ahead") {
+			AuthorizationController.__refreshAhead()
+		}
+		else if (data.tag === "forbidden subscription") {
+			AuthorizationController.onAccessTokenForbiddenEvent({})
+		}
+		else if (data.tag !== "refused refresh") {
+			GqlTestTransport.queueStatus("DevicesList", data.tag === "forbidden request" ? 403 : 401)
+			let sender = createTemporaryObject(endingSenderComp, testCase)
+			sender.send()
+			tryCompare(sender, "statuses", [-1])
+		}
+
+		tryCompare(AuthorizationController, "__followDeferred", true)
+		compare(AuthorizationController.currentTenantId, "org")
+		compare(AuthorizationController.getAccessToken(), tabToken("session", "org", 100))
+		compare(AuthorizationController.storage.value("refreshToken"), "refresh-other")
+		verify(!AuthorizationController.__refreshInProgress)
+		verify(!AuthorizationController.__tenantSwitchInProgress)
+		compare(testCase.loggedOutCount, 0)
+
+		testCase.hasUnsavedWork = false
+		tryCompare(AuthorizationController, "currentTenantId", "other-org", 5000, "Followed once the work is closed")
+		verify(!AuthorizationController.__followDeferred)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// Another tab refreshed the tokens of the closed organization first: this one still leaves it
+	function test_leavingWithTheTokensOfAnotherTab_data(){
+		return [{tag: "closed during a refresh", isClosedFirst: false}, {tag: "closed before the refresh", isClosedFirst: true}]
+	}
+
+	function test_leavingWithTheTokensOfAnotherTab(data){
+		shareBrowserSession()
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(false)
+		answerRefresh(true, tabToken("personal", "", 300), "")
+		if (!data.isClosedFirst)
+			AuthorizationController.__startRefresh()
+		AuthorizationController.leaveClosedOrganization("org", "")
+		tryVerify(function(){ return requestsOf("RefreshToken").length === 1 })
+		storeInAnotherTab("session", "org", 200, "refresh-other")
+
+		tryVerify(function(){ return requestsOf("RefreshToken").length === 2 }, 5000, "Asked again to leave the organization")
+		verify(requestsOf("RefreshToken")[1].body.indexOf("refresh-other") >= 0)
+		// Refused again meanwhile: the session is being continued, not ended
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		compare(AuthorizationController.getAccessToken(), tabToken("personal", "", 300))
+		verify(!AuthorizationController.__tenantRemovalSwitchInProgress)
+		compare(requestsOf("RefreshToken").length, 2)
+		compare(testCase.loggedOutCount, 0)
+	}
+
 	function test_refreshTokenRotatedByAnotherTab(){
 		useSessionToken()
 		AuthorizationController.storage.setValue("accessToken", sessionToken("session", 2))
@@ -626,6 +753,193 @@ TestCase {
 		tryCompare(AuthorizationController, "currentTenantId", "next")
 		tryCompare(sender, "statuses", [-1])
 		compare(requestsOf("DevicesList").length, 1)
+	}
+
+	// Working in an organization that is closed meanwhile (removed, deactivated, left)
+	function enterOrganization(){
+		AuthorizationController.currentTenantId = "org"
+		AuthorizationController.currentTenantName = "Org"
+		GqlTestTransport.queueResponse("GetPermissions", JSON.stringify({"data": {"GetPermissions": {"permissions": "/Personal"}}}))
+	}
+
+	// The server continues the session without the closed organization: the user works on, outside of it
+	function test_refreshWithoutTheClosedOrganization(){
+		enterOrganization()
+		GqlTestTransport.queueStatus("DevicesList", 401)
+		answerRefresh(true, "personal-access", "")
+		let sender = createTemporaryObject(endingSenderComp, testCase)
+
+		sender.send()
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		tryCompare(AuthorizationController, "__tenantSwitchInProgress", false)
+		compare(AuthorizationController.getAccessToken(), "personal-access")
+		compare(AuthorizationController.getPermissions(), ["/Personal"])
+		compare(testCase.loggedOutCount, 0)
+		tryCompare(sender, "statuses", [-1])
+		compare(requestsOf("DevicesList").length, 1, "The work of the closed organization is not repeated outside of it")
+	}
+
+	// Removed or left by the user: the session goes on without it through a refresh, not a selection its token cannot make
+	function test_leavingTheClosedOrganization(){
+		enterOrganization()
+		answerRefresh(true, "personal-access", "")
+
+		AuthorizationController.leaveClosedOrganization("org", "")
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		tryCompare(AuthorizationController, "__tenantSwitchInProgress", false)
+		compare(requestsOf("RefreshToken").length, 1)
+		compare(requestsOf("SelectTenant").length, 0)
+		compare(testCase.loggedOutCount, 0)
+		verify(!AuthorizationController.__tenantRemovalSwitchInProgress)
+	}
+
+	function test_leavingAnotherOrganizationChangesNothing(){
+		enterOrganization()
+
+		AuthorizationController.leaveClosedOrganization("other", "")
+
+		compare(requestsOf("RefreshToken").length, 0)
+		compare(AuthorizationController.currentTenantId, "org")
+	}
+
+	// Refused with the token of the closed organization meanwhile: the request ends, the user is not signed out
+	function test_refusalWhileLeavingDoesNotSignOut(){
+		enterOrganization()
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(true, "personal-access", "")
+		GqlTestTransport.queueStatus("DevicesList", 403)
+		let sender = createTemporaryObject(endingSenderComp, testCase)
+
+		AuthorizationController.leaveClosedOrganization("org", "")
+		sender.send()
+		tryCompare(sender, "statuses", [-1])
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+		compare(testCase.loggedOutCount, 0)
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// Somebody else closed the organization and no notification told it: the first refusal leaves it, no sign-out
+	function test_refusalInsideTheClosedOrganization_data(){
+		return [
+			{tag: "request", isSubscription: false},
+			{tag: "subscription", isSubscription: true}
+		]
+	}
+
+	function test_refusalInsideTheClosedOrganization(data){
+		enterOrganization()
+		answerRefresh(true, "personal-access", "")
+		if (data.isSubscription) {
+			AuthorizationController.onAccessTokenForbiddenEvent({})
+		}
+		else {
+			GqlTestTransport.queueStatus("DevicesList", 403)
+			let sender = createTemporaryObject(endingSenderComp, testCase)
+			sender.send()
+			tryCompare(sender, "statuses", [-1])
+		}
+
+		tryCompare(AuthorizationController, "currentTenantId", "")
+		compare(AuthorizationController.getAccessToken(), "personal-access")
+		compare(requestsOf("RefreshToken").length, 1)
+		compare(testCase.loggedOutCount, 0)
+		verify(!AuthorizationController.__organizationRefused)
+	}
+
+	// The organization is open: the refusal has another cause and ends the session
+	function test_refusalInsideAnOpenOrganizationSignsOut(){
+		enterOrganization()
+		answerRefresh(true, "org-access", "org")
+
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+
+		tryCompare(testCase, "loggedOutCount", 1)
+		compare(requestsOf("RefreshToken").length, 1)
+	}
+
+	// The refresh itself is refused: nothing is left to ask, the session ends
+	function test_forbiddenRefreshSignsOut(){
+		enterOrganization()
+		GqlTestTransport.queueStatus("RefreshToken", 403)
+
+		AuthorizationController.onAccessTokenForbiddenEvent({})
+
+		tryCompare(testCase, "loggedOutCount", 1)
+	}
+
+	// A page opened with the kept session of an organization closed meanwhile opens the application without it
+	function test_restoringTheSessionOfTheClosedOrganization(){
+		AuthorizationController.currentTenantId = "org"
+		GqlTestTransport.queueResponse("GetPermissions", JSON.stringify({"errors": [{"message": "The organization of the token is not open to its user."}]}))
+		GqlTestTransport.queueResponse("GetPermissions", JSON.stringify({"data": {"GetPermissions": {"permissions": "/Personal"}}}))
+		answerRefresh(true, "personal-access", "")
+		let openedSpy = createTemporaryObject(spyComp, testCase, {"target": AuthorizationController, "signalName": "loggedIn"})
+
+		AuthorizationController.__restorePending = true
+		AuthorizationController.refreshPermissions(function(){ AuthorizationController.loggedIn() })
+
+		tryCompare(openedSpy, "count", 1)
+		compare(AuthorizationController.currentTenantId, "")
+		compare(AuthorizationController.getAccessToken(), "personal-access")
+		compare(testCase.loggedOutCount, 0)
+		verify(!AuthorizationController.__restorePending)
+	}
+
+	// A refresh asked before the organization was closed is answered in it: asked again to leave it
+	function test_refreshUnderWayIsAskedAgain(){
+		enterOrganization()
+		GqlTestTransport.queueStatus("DevicesList", 401)
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(true, "org-access", "org")
+		answerRefresh(true, "personal-access", "")
+		let sender = createTemporaryObject(devicesSenderComp, testCase)
+
+		sender.send()
+		tryVerify(function(){ return requestsOf("RefreshToken").length === 1 })
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(AuthorizationController, "currentTenantId", "", 3000)
+		compare(requestsOf("RefreshToken").length, 2)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// A selection asked with the token of the closed organization is refused: not reported, the refresh still leaves it
+	function test_refusedSelectionWhileLeaving(){
+		enterOrganization()
+		let failures = createTemporaryObject(spyComp, testCase, {"target": AuthorizationController, "signalName": "tenantSelectionFailed"})
+		GqlTestTransport.queueResponse("SelectTenant", JSON.stringify({"errors": [{"message": "The organization of the token is not open to its user.", "extensions": {"type": "Warning"}}]}))
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		answerRefresh(true, "personal-access", "")
+
+		AuthorizationController.selectTenant("")
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(AuthorizationController, "currentTenantId", "", 3000)
+		compare(failures.count, 0)
+		compare(testCase.loggedOutCount, 0)
+		tryCompare(AuthorizationController, "__tenantSwitchInProgress", false)
+	}
+
+	Component {
+		id: spyComp
+
+		SignalSpy {}
+	}
+
+	// A server that cannot continue the session without the organization: signed out, as before
+	function test_serverKeepingTheClosedOrganizationSignsOut(){
+		enterOrganization()
+		answerRefresh(true, "org-access", "org")
+
+		AuthorizationController.leaveClosedOrganization("org", "")
+
+		tryCompare(testCase, "loggedOutCount", 1)
+		compare(requestsOf("RefreshToken").length, 1)
 	}
 
 	// A token holding its lifetime: issued now, expiring in lifetimeSecs

@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtservergql/CObjectCollectionControllerCompBase.h>
 #include <imtauthgql/CUserCollectionPasswordHashingCompBase.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -42,6 +43,7 @@ public:
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy checked for the password of a new user", false, "PasswordPolicy");
 		I_ASSIGN(m_roleCollectionCompPtr, "RoleCollection", "Roles, read at their source for the user handed out with its permissions", false, "RoleCollection");
 		I_ASSIGN(m_userGroupCollectionCompPtr, "UserGroupCollection", "User groups, read at their source for the user handed out with its permissions", false, "UserGroupCollection");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: a user created in an organization is written as a new member", false, "AuditLog");
 	I_END_COMPONENT;
 
 protected:
@@ -153,6 +155,7 @@ protected:
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(imtbase::IObjectCollection, m_roleCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userGroupCollectionCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 
 

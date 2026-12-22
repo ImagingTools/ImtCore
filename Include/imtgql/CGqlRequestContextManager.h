@@ -23,6 +23,10 @@ public:
 		ForwardedErrorScope& operator=(const ForwardedErrorScope&) = delete;
 
 		bool IsUnauthorized() const;
+		/**
+			Whether the upstream refused the token of the request as forbidden (403).
+		*/
+		bool IsForbidden() const;
 
 	private:
 		friend class CGqlRequestContextManager;
@@ -30,6 +34,7 @@ public:
 		QByteArray m_token;
 		QString& m_errorMessage;
 		bool m_isUnauthorized = false;
+		bool m_isForbidden = false;
 	};
 
 	// Pass the servlet's original error output by reference. The last call for that output replaces
