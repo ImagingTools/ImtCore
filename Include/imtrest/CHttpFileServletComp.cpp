@@ -9,12 +9,12 @@
 #include <QtCore/QFileInfo>
 
 // ImtCore includes
-#include <imtrest/CFileRangeBodySource.h>
-#include <imtrest/CHttpDateTools.h>
-#include <imtrest/CHttpRangeTools.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/CHttpStreamingResponse.h>
+#include <imthttp/CFileRangeBodySource.h>
+#include <imthttp/CHttpDateTools.h>
+#include <imthttp/CHttpRangeTools.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/CHttpStreamingResponse.h>
 
 
 namespace
@@ -23,16 +23,16 @@ namespace
 
 typedef imtrest::CHttpFileServletComp::FileRepresentation FileRepresentation;
 typedef imtrest::CHttpFileServletComp::RequestConditions RequestConditions;
-typedef imtrest::IResponse::Headers Headers;
+typedef imthttp::IResponse::Headers Headers;
 
 
 // Response without a body: the refusals and 304
-imtrest::ConstResponsePtr CreateStatusResponse(const imtrest::IProtocolEngine& engine, int statusCode, const Headers& headers)
+imthttp::ConstResponsePtr CreateStatusResponse(const imthttp::IProtocolEngine& engine, int statusCode, const Headers& headers)
 {
-	std::unique_ptr<imtrest::CHttpResponse> responsePtr(new imtrest::CHttpResponse(statusCode, QByteArray(), QByteArray(), engine));
+	std::unique_ptr<imthttp::CHttpResponse> responsePtr(new imthttp::CHttpResponse(statusCode, QByteArray(), QByteArray(), engine));
 	responsePtr->SetHeaders(headers);
 
-	return imtrest::ConstResponsePtr(responsePtr.release());
+	return imthttp::ConstResponsePtr(responsePtr.release());
 }
 
 
@@ -46,7 +46,7 @@ Headers CreateRepresentationHeaders(const FileRepresentation& file)
 	}
 
 	if (file.lastModified.isValid()){
-		headers.insert("Last-Modified", imtrest::CHttpDateTools::ToImfFixdate(file.lastModified));
+		headers.insert("Last-Modified", imthttp::CHttpDateTools::ToImfFixdate(file.lastModified));
 	}
 
 	return headers;
@@ -69,25 +69,25 @@ struct SRangeSelection
 
 
 // Which part of the file is sent for the headers Range and If-Range (RFC 9110, section 13.1.5 and 14.2)
-SRangeSelection SelectRange(const RequestConditions& conditions, const imtrest::CHttpConditionalTools::Validators& validators, qint64 size)
+SRangeSelection SelectRange(const RequestConditions& conditions, const imthttp::CHttpConditionalTools::Validators& validators, qint64 size)
 {
 	SRangeSelection retVal;
 	retVal.length = size;
 
 	// If the file is changed since the client got its first part, the client needs the whole file
-	if (!conditions.ifRange.isEmpty() && !imtrest::CHttpConditionalTools::EvaluateIfRange(conditions.ifRange, validators)){
+	if (!conditions.ifRange.isEmpty() && !imthttp::CHttpConditionalTools::EvaluateIfRange(conditions.ifRange, validators)){
 		return retVal;
 	}
 
-	QList<imtrest::CHttpRangeTools::ByteRange> ranges;
+	QList<imthttp::CHttpRangeTools::ByteRange> ranges;
 
-	switch (imtrest::CHttpRangeTools::ParseRange(conditions.range, size, ranges)){
-	case imtrest::CHttpRangeTools::RS_NOT_SATISFIABLE:
+	switch (imthttp::CHttpRangeTools::ParseRange(conditions.range, size, ranges)){
+	case imthttp::CHttpRangeTools::RS_NOT_SATISFIABLE:
 		retVal.kind = SRangeSelection::K_NOT_SATISFIABLE;
 		break;
 
-	case imtrest::CHttpRangeTools::RS_SATISFIABLE:
-		ranges = imtrest::CHttpRangeTools::CoalesceRanges(ranges);
+	case imthttp::CHttpRangeTools::RS_SATISFIABLE:
+		ranges = imthttp::CHttpRangeTools::CoalesceRanges(ranges);
 
 		// Several ranges need multipart/byteranges, it is not supported: the whole file is allowed by RFC 9110, section 14.2
 		if (ranges.size() == 1){
@@ -97,7 +97,7 @@ SRangeSelection SelectRange(const RequestConditions& conditions, const imtrest::
 		}
 		break;
 
-	case imtrest::CHttpRangeTools::RS_IGNORE:
+	case imthttp::CHttpRangeTools::RS_IGNORE:
 		break;
 	}
 
@@ -106,8 +106,8 @@ SRangeSelection SelectRange(const RequestConditions& conditions, const imtrest::
 
 
 // The body is read when it is sent, in the thread of the connection: the response keeps the path, not an open file
-imtrest::ConstResponsePtr CreateBodyResponse(
-			const imtrest::IProtocolEngine& engine,
+imthttp::ConstResponsePtr CreateBodyResponse(
+			const imthttp::IProtocolEngine& engine,
 			int statusCode,
 			const FileRepresentation& file,
 			qint64 first,
@@ -116,18 +116,18 @@ imtrest::ConstResponsePtr CreateBodyResponse(
 {
 	const QString filePath = file.filePath;
 
-	std::unique_ptr<imtrest::CHttpStreamingResponse> responsePtr(new imtrest::CHttpStreamingResponse(
+	std::unique_ptr<imthttp::CHttpStreamingResponse> responsePtr(new imthttp::CHttpStreamingResponse(
 				statusCode,
 				file.dataTypeId.isEmpty() ? QByteArrayLiteral("application/octet-stream") : file.dataTypeId,
 				engine,
 				length,
 				[filePath, first, length](){
-		return imtrest::CFileRangeBodySource::CreateForFile(filePath, first, length);
+		return imthttp::CFileRangeBodySource::CreateForFile(filePath, first, length);
 	}));
 
 	responsePtr->SetHeaders(headers);
 
-	return imtrest::ConstResponsePtr(responsePtr.release());
+	return imthttp::ConstResponsePtr(responsePtr.release());
 }
 
 
@@ -144,31 +144,31 @@ QByteArray CHttpFileServletComp::CreateDefaultETag(qint64 size, const QDateTime&
 {
 	const qint64 modifiedMs = lastModified.isValid() ? lastModified.toMSecsSinceEpoch() : 0;
 
-	return CHttpConditionalTools::CreateEntityTag(QByteArray::number(modifiedMs, 16) + "-" + QByteArray::number(size, 16));
+	return imthttp::CHttpConditionalTools::CreateEntityTag(QByteArray::number(modifiedMs, 16) + "-" + QByteArray::number(size, 16));
 }
 
 
-ConstResponsePtr CHttpFileServletComp::CreateFileResponse(
-			const IProtocolEngine& engine,
+imthttp::ConstResponsePtr CHttpFileServletComp::CreateFileResponse(
+			const imthttp::IProtocolEngine& engine,
 			bool isHeadRequest,
 			const RequestConditions& conditions,
 			const FileRepresentation& file)
 {
-	CHttpConditionalTools::Validators validators;
+	imthttp::CHttpConditionalTools::Validators validators;
 	validators.eTag = file.eTag;
 	validators.lastModified = file.lastModified;
 
-	switch (CHttpConditionalTools::EvaluatePreconditions(isHeadRequest ? QByteArrayLiteral("HEAD") : QByteArrayLiteral("GET"), conditions.preconditions, validators)){
-	case CHttpConditionalTools::PR_NOT_MODIFIED:
-		return CreateStatusResponse(engine, IProtocolEngine::SC_NOT_MODIFIED, CreateRepresentationHeaders(file));
+	switch (imthttp::CHttpConditionalTools::EvaluatePreconditions(isHeadRequest ? QByteArrayLiteral("HEAD") : QByteArrayLiteral("GET"), conditions.preconditions, validators)){
+	case imthttp::CHttpConditionalTools::PR_NOT_MODIFIED:
+		return CreateStatusResponse(engine, imthttp::IProtocolEngine::SC_NOT_MODIFIED, CreateRepresentationHeaders(file));
 
-	case CHttpConditionalTools::PR_PRECONDITION_FAILED:
-		return CreateStatusResponse(engine, IProtocolEngine::SC_PRECONDITION_FAILED, Headers());
+	case imthttp::CHttpConditionalTools::PR_PRECONDITION_FAILED:
+		return CreateStatusResponse(engine, imthttp::IProtocolEngine::SC_PRECONDITION_FAILED, Headers());
 
-	case CHttpConditionalTools::PR_BAD_REQUEST:
-		return CreateStatusResponse(engine, IProtocolEngine::SC_BAD_REQUEST, Headers());
+	case imthttp::CHttpConditionalTools::PR_BAD_REQUEST:
+		return CreateStatusResponse(engine, imthttp::IProtocolEngine::SC_BAD_REQUEST, Headers());
 
-	case CHttpConditionalTools::PR_PROCEED:
+	case imthttp::CHttpConditionalTools::PR_PROCEED:
 		break;
 	}
 
@@ -186,36 +186,36 @@ ConstResponsePtr CHttpFileServletComp::CreateFileResponse(
 		// The unsatisfied range tells the size of the file (RFC 9110, section 15.5.17)
 		headers.insert("Content-Range", "bytes */" + QByteArray::number(file.size));
 
-		return CreateStatusResponse(engine, IProtocolEngine::SC_RANGE_NOT_SATISFIABLE, headers);
+		return CreateStatusResponse(engine, imthttp::IProtocolEngine::SC_RANGE_NOT_SATISFIABLE, headers);
 	}
 
 	if (selection.kind == SRangeSelection::K_PART){
-		headers.insert("Content-Range", CHttpRangeTools::CreateContentRange(selection.first, selection.length, file.size));
+		headers.insert("Content-Range", imthttp::CHttpRangeTools::CreateContentRange(selection.first, selection.length, file.size));
 
-		return CreateBodyResponse(engine, IProtocolEngine::SC_PARTIAL_CONTENT, file, selection.first, selection.length, headers);
+		return CreateBodyResponse(engine, imthttp::IProtocolEngine::SC_PARTIAL_CONTENT, file, selection.first, selection.length, headers);
 	}
 
-	return CreateBodyResponse(engine, IProtocolEngine::SC_OK, file, 0, file.size, headers);
+	return CreateBodyResponse(engine, imthttp::IProtocolEngine::SC_OK, file, 0, file.size, headers);
 }
 
 
-ConstResponsePtr CHttpFileServletComp::ProcessFileRequest(const IHttpFileResolver& resolver, const imtrest::CHttpRequest& request, bool isHeadRequest)
+imthttp::ConstResponsePtr CHttpFileServletComp::ProcessFileRequest(const IHttpFileResolver& resolver, const imthttp::CHttpRequest& request, bool isHeadRequest)
 {
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 
 	IHttpFileResolver::FileDescription description;
-	const IProtocolEngine::StatusCode resolveStatus = resolver.ResolveFile(request, description);
-	if (resolveStatus != IProtocolEngine::SC_OK){
+	const imthttp::IProtocolEngine::StatusCode resolveStatus = resolver.ResolveFile(request, description);
+	if (resolveStatus != imthttp::IProtocolEngine::SC_OK){
 		return CreateStatusResponse(engine, resolveStatus, description.headers);
 	}
 
 	const QFileInfo fileInfo(description.filePath);
 	if (!fileInfo.isFile()){
-		return CreateStatusResponse(engine, IProtocolEngine::SC_NOT_FOUND, description.headers);
+		return CreateStatusResponse(engine, imthttp::IProtocolEngine::SC_NOT_FOUND, description.headers);
 	}
 
 	if (!fileInfo.isReadable()){
-		return CreateStatusResponse(engine, IProtocolEngine::SC_FORBIDDEN, description.headers);
+		return CreateStatusResponse(engine, imthttp::IProtocolEngine::SC_FORBIDDEN, description.headers);
 	}
 
 	FileRepresentation file;
@@ -242,21 +242,21 @@ ConstResponsePtr CHttpFileServletComp::ProcessFileRequest(const IHttpFileResolve
 
 // reimplemented (CHttpServletCompBase)
 
-ConstResponsePtr CHttpFileServletComp::OnGet(
+imthttp::ConstResponsePtr CHttpFileServletComp::OnGet(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	return ProcessRequestWithResolver(request, false);
 }
 
 
-ConstResponsePtr CHttpFileServletComp::OnHead(
+imthttp::ConstResponsePtr CHttpFileServletComp::OnHead(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	return ProcessRequestWithResolver(request, true);
 }
@@ -264,13 +264,13 @@ ConstResponsePtr CHttpFileServletComp::OnHead(
 
 // private methods
 
-ConstResponsePtr CHttpFileServletComp::ProcessRequestWithResolver(const imtrest::CHttpRequest& request, bool isHeadRequest) const
+imthttp::ConstResponsePtr CHttpFileServletComp::ProcessRequestWithResolver(const imthttp::CHttpRequest& request, bool isHeadRequest) const
 {
 	if (!m_fileResolverCompPtr.IsValid()){
 		// A mistake of the assembly: the client gets the answer, and the server goes on
 		SendErrorMessage(0, QStringLiteral("The file resolver is not set"));
 
-		return CreateStatusResponse(request.GetProtocolEngine(), IProtocolEngine::SC_INTERNAL_SERVER_ERROR, Headers());
+		return CreateStatusResponse(request.GetProtocolEngine(), imthttp::IProtocolEngine::SC_INTERNAL_SERVER_ERROR, Headers());
 	}
 
 	return ProcessFileRequest(*m_fileResolverCompPtr, request, isHeadRequest);

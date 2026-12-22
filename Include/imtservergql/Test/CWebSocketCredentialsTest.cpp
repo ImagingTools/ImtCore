@@ -27,8 +27,8 @@
 #include <itest/CStandardTestExecutor.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlContext.h>
-#include <imtrest/CWebSocketProtocolEngineComp.h>
-#include <imtrest/CHttpProtocolEngineComp.h>
+#include <imthttp/CWebSocketProtocolEngineComp.h>
+#include <imthttp/CHttpProtocolEngineComp.h>
 #include <imtservergql/CHttpGraphQLServletComp.h>
 #include <imtservergql/CWebSocketServletComp.h>
 #include <imtservergql/imtservergql.h>
@@ -167,14 +167,14 @@ private:
 
 
 class CUpstreamTransportComp: public icomp::CComponentBase,
-			virtual public imtrest::ITransport,
+			virtual public imthttp::ITransport,
 			virtual public imtcom::IConnectionStatusProvider
 {
 public:
 	using BaseClass = icomp::CComponentBase;
 
 	I_BEGIN_COMPONENT(CUpstreamTransportComp)
-		I_REGISTER_INTERFACE(imtrest::ITransport);
+		I_REGISTER_INTERFACE(imthttp::ITransport);
 		I_REGISTER_INTERFACE(imtcom::IConnectionStatusProvider);
 	I_END_COMPONENT
 
@@ -241,7 +241,7 @@ public:
 	{
 		return isDeclared && (subscriberKind != SK_RECIPIENT || gqlRequest.GetCommandId() == recipientCommandId);
 	}
-	bool RegisterSubscription(const QByteArray& subscriptionId, const imtgql::CGqlRequest& gqlRequest, const imtrest::IRequest&, QString&) override
+	bool RegisterSubscription(const QByteArray& subscriptionId, const imtgql::CGqlRequest& gqlRequest, const imthttp::IRequest&, QString&) override
 	{
 		++registrations;
 		{
@@ -337,19 +337,19 @@ public:
 
 
 // Where a dropped subscription is told so
-class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imtrest::IResponseDispatcher
+class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imthttp::IResponseDispatcher
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CResponseDispatcherComp)
-		I_REGISTER_INTERFACE(imtrest::IResponseDispatcher);
+		I_REGISTER_INTERFACE(imthttp::IResponseDispatcher);
 	I_END_COMPONENT
 
 	mutable std::atomic<int> responses{0};
 	std::atomic<bool> acceptResponses{true};
 	std::function<void(const QByteArray&)> onResponse;
 
-	bool SendResponse(const QByteArray&, imtrest::ConstResponsePtr& responsePtr) const override
+	bool SendResponse(const QByteArray&, imthttp::ConstResponsePtr& responsePtr) const override
 	{
 		const bool accepted = acceptResponses.load();
 		++responses;
@@ -358,7 +358,7 @@ public:
 		}
 		return accepted;
 	}
-	bool SendRequest(const QByteArray&, imtrest::ConstRequestPtr&) const override { return false; }
+	bool SendRequest(const QByteArray&, imthttp::ConstRequestPtr&) const override { return false; }
 };
 
 
@@ -373,18 +373,18 @@ public:
 	mutable QMutex errorMutex;
 
 protected:
-	imtrest::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imtrest::IRequest&) const override
+	imthttp::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imthttp::IRequest&) const override
 	{
 		response = data;
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
-	imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray& message, const imtrest::IRequest&, bool, const QByteArray& reasonCode) const override
+	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray& message, const imthttp::IRequest&, bool, const QByteArray& reasonCode) const override
 	{
 		QMutexLocker locker(&errorMutex);
 		error = message;
 		errorCode = reasonCode;
 		droppedCodes << reasonCode;
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 };
 
@@ -457,7 +457,7 @@ public:
 		return m_registeredSubscribers.isEmpty() ? nullptr : m_registeredSubscribers.first().gqlRequest.GetRequestContext();
 	}
 
-	bool RegisterSubscription(const QByteArray& id, const imtgql::CGqlRequest& request, const imtrest::IRequest& networkRequest, QString& error) override
+	bool RegisterSubscription(const QByteArray& id, const imtgql::CGqlRequest& request, const imthttp::IRequest& networkRequest, QString& error) override
 	{
 		++registrations;
 		return CObjectCollectionChangeNotifierComp::RegisterSubscription(id, request, networkRequest, error);
@@ -519,9 +519,9 @@ struct CSubscriptionFixture
 	icomp::TSimSharedComponentPtr<CObservableTokenManagerComp> serverTokens;
 	icomp::TSimSharedComponentPtr<CTokenReceiverComp> receiver;
 	icomp::TSimSharedComponentPtr<CTestableWebSocketServlet> servlet;
-	imtrest::CWebSocketProtocolEngineComp engine;
-	imtrest::CWebSocketRequest request{engine};
-	imtrest::CWebSocketRequest otherRequest{engine};
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest request{engine};
+	imthttp::CWebSocketRequest otherRequest{engine};
 
 	explicit CSubscriptionFixture(int maxCheckInterval = 1, int gracePeriod = 60,
 				const icomp::TSimSharedComponentPtr<CCachePublisherComp>* publisherPtr = nullptr,
@@ -565,9 +565,9 @@ struct CSubscriptionFixture
 		Prepare(otherRequest, "other", "user-credential-2");
 	}
 
-	static void Prepare(imtrest::CWebSocketRequest& webSocketRequest, const QString& subscriptionId, const QString& token, const QString& commandId = QStringLiteral("changed"))
+	static void Prepare(imthttp::CWebSocketRequest& webSocketRequest, const QString& subscriptionId, const QString& token, const QString& commandId = QStringLiteral("changed"))
 	{
-		webSocketRequest.SetMethodType(imtrest::CWebSocketRequest::MT_START);
+		webSocketRequest.SetMethodType(imthttp::CWebSocketRequest::MT_START);
 		QJsonObject headers;
 		headers.insert(QString::fromUtf8(imtbase::s_authenticationTokenHeaderId), token);
 		headers.insert(QString::fromUtf8(imtbase::s_serverTokenHeaderId), "server-credential");
@@ -1116,9 +1116,9 @@ void CWebSocketCredentialsTest::ExhaustedPoolHoldsBackNothing()
 	};
 	fixture.creator->isUnavailable = isHung;
 
-	std::vector<std::unique_ptr<imtrest::CWebSocketRequest>> requests;
+	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> requests;
 	const auto subscribe = [&fixture, &requests](int index){
-		requests.push_back(std::make_unique<imtrest::CWebSocketRequest>(fixture.engine));
+		requests.push_back(std::make_unique<imthttp::CWebSocketRequest>(fixture.engine));
 		// Every subscription on its own socket: the server gives each request the ID of its connection
 		requests.back()->SetConnectionId("connection-" + QByteArray::number(index));
 		CSubscriptionFixture::Prepare(*requests.back(), QStringLiteral("subscription-%1").arg(index), QStringLiteral("user-credential-%1").arg(index));
@@ -1196,9 +1196,9 @@ void CWebSocketCredentialsTest::ExpiredQueuedCheckDoesNotReadTheSource()
 	CSubscriptionFixture fixture(300, 1);
 	CCheckGate gate;
 	fixture.creator->duringCheck = [&gate](const imtgql::IGqlContext::Headers&){ gate.Wait(); };
-	std::vector<std::unique_ptr<imtrest::CWebSocketRequest>> requests;
+	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> requests;
 	for (int index = 0; index < 5; ++index){
-		requests.push_back(std::make_unique<imtrest::CWebSocketRequest>(fixture.engine));
+		requests.push_back(std::make_unique<imthttp::CWebSocketRequest>(fixture.engine));
 		// Every subscription on its own socket: the server gives each request the ID of its connection
 		requests.back()->SetConnectionId("connection-" + QByteArray::number(index));
 		CSubscriptionFixture::Prepare(*requests.back(), QStringLiteral("queued-%1").arg(index), QStringLiteral("user-credential-%1").arg(index));
@@ -1273,8 +1273,8 @@ void CWebSocketCredentialsTest::SharedRemovalRefreshesOnlyAffectedTenants()
 	publisher->SetBoolAttr("TenantScoped", true);
 	publisher->InitComponent();
 
-	imtrest::CWebSocketProtocolEngineComp engine;
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 	for (const QByteArray& tenant : QByteArrayList{"owner", "recipient", "other"}){
 		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
@@ -1568,8 +1568,8 @@ void CWebSocketCredentialsTest::RecipientChannelsAreDeclaredByCommand()
 	QVERIFY(!IsOpen(*restrictedStatus, Controller::SK_ANONYMOUS, request("OnConnectionStatusChanged")));
 	QVERIFY(IsOpen(*restrictedStatus, Controller::SK_USER, request("OnConnectionStatusChanged")));
 	QVERIFY(!IsOpen(*restrictedStatus, Controller::SK_RECIPIENT, request("OnConnectionStatusChanged")));
-	imtrest::CWebSocketProtocolEngineComp engine;
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 	imtgql::CGqlRequest restrictedRequest = request("OnConnectionStatusChanged");
 	restrictedRequest.AddField("status", imtgql::CGqlFieldObject());
@@ -1655,8 +1655,8 @@ void CWebSocketCredentialsTest::DataSpaceCollectionNotifications()
 	const bool refreshOnly = command == "OnUserActionsCollectionChanged";
 	publisher->SetBoolAttr("ScopedRefreshOnly", refreshOnly);
 	publisher->InitComponent();
-	imtrest::CWebSocketProtocolEngineComp engine;
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 	for (const QByteArray& id : (refreshOnly ? QByteArrayList{"org-a", "org-b", "other-product", "personal", "service", "anonymous"} : QByteArrayList{"org-a", "org-b", "personal", "service", "anonymous"})){
 		imtgql::IGqlContextSharedPtr context(new imtgql::CGqlContext);
@@ -1818,14 +1818,14 @@ void CWebSocketCredentialsTest::PublisherReadPermissions()
 	if (hasUser){
 		context->SetUserInfo(&user);
 	}
-	imtrest::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketProtocolEngineComp engine;
 	icomp::TSimSharedComponentPtr<CPlainPublisherComp> publisher;
 	publisher->InsertMultiAttr("CommandIds", QByteArray("OnPlainChanged"));
 	for (const QByteArray& permission: required){
 		publisher->InsertMultiAttr("ReadPermissions", permission);
 	}
 	publisher->InitComponent();
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 	imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnPlainChanged");
 	request.AddField("id", imtgql::CGqlFieldObject());
@@ -1862,13 +1862,13 @@ void CWebSocketCredentialsTest::CollectionNotificationContainsOnlyIdentifiers()
 	QCOMPARE(source->InsertNewObject("User", "Private name", "", &user, "object"), QByteArray("object"));
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> delivery;
 	delivery->InitComponent();
-	imtrest::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketProtocolEngineComp engine;
 	icomp::TSimSharedComponentPtr<CCachePublisherComp> publisher;
 	publisher->SetRef("ObjectCollection", source);
 	publisher->SetRef("RequestManager", delivery);
 	publisher->SetIdAttr("CollectionId", "Users");
 	publisher->InitComponent();
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 	imtgql::CGqlRequest request(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnUsersCollectionChanged");
 	QString error;
@@ -1985,8 +1985,8 @@ void CWebSocketCredentialsTest::ForwardedRefusalKeepsItsCode()
 	bridge->SetRef("RequestManager", dispatcher);
 	bridge->InitComponent();
 
-	imtrest::CWebSocketProtocolEngineComp engine;
-	imtrest::CWebSocketRequest request(engine);
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest request(engine);
 	request.SetConnectionId("connection");
 	request.SetBody(R"({"id":"client","type":"start"})");
 	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnChanged");
@@ -2019,7 +2019,7 @@ void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLas
 {
 	icomp::TSimSharedComponentPtr<CUpstreamTransportComp> transport;
 	transport->InitComponent();
-	icomp::TSimSharedComponentPtr<imtrest::CWebSocketProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> engine;
 	engine->InitComponent();
 	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
 	manager->SetRef("SubscriptionSender", transport);
@@ -2037,19 +2037,19 @@ void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLas
 	bridge->SetRef("RequestManager", dispatcher);
 	bridge->InitComponent();
 
-	imtrest::CWebSocketRequest first(*engine);
+	imthttp::CWebSocketRequest first(*engine);
 	first.SetConnectionId("connection");
 	first.SetBody(R"({"id":"first","type":"start"})");
-	imtrest::CWebSocketRequest second(*engine);
+	imthttp::CWebSocketRequest second(*engine);
 	second.SetConnectionId("connection");
 	second.SetBody(R"({"id":"second","type":"start"})");
-	imtrest::CWebSocketRequest third(*engine);
+	imthttp::CWebSocketRequest third(*engine);
 	third.SetConnectionId("connection");
 	third.SetBody(R"({"id":"third","type":"start"})");
-	imtrest::CWebSocketRequest restartedFirst(*engine);
+	imthttp::CWebSocketRequest restartedFirst(*engine);
 	restartedFirst.SetConnectionId("connection");
 	restartedFirst.SetBody(R"({"id":"first","type":"start"})");
-	imtrest::CWebSocketRequest restartedThird(*engine);
+	imthttp::CWebSocketRequest restartedThird(*engine);
 	restartedThird.SetConnectionId("connection");
 	restartedThird.SetBody(R"({"id":"third","type":"start"})");
 
@@ -2073,7 +2073,7 @@ void CWebSocketCredentialsTest::SharedBridgeSubscriptionsDeliverOnceAndStopAtLas
 	const QString upstreamId = transport->frames.first().value("id").toString();
 	QVERIFY(!upstreamId.isEmpty());
 
-	imtrest::CWebSocketRequest update(*engine);
+	imthttp::CWebSocketRequest update(*engine);
 	QJsonObject frame{{"id", upstreamId}, {"type", "data"},
 		{"payload", QJsonObject{{"data", QJsonObject{{"OnChanged", QJsonObject{{"id", "object"}}}}}}}};
 	update.SetBody(QJsonDocument(frame).toJson(QJsonDocument::Compact));
@@ -2146,7 +2146,7 @@ void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce()
 
 	icomp::TSimSharedComponentPtr<CUpstreamTransportComp> transport;
 	transport->InitComponent();
-	icomp::TSimSharedComponentPtr<imtrest::CWebSocketProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> engine;
 	engine->InitComponent();
 	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
 	manager->SetRef("SubscriptionSender", transport);
@@ -2162,7 +2162,7 @@ void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce()
 	bridge->SetRef("RequestManager", dispatcher);
 	bridge->InitComponent();
 
-	imtrest::CWebSocketRequest start(*engine);
+	imthttp::CWebSocketRequest start(*engine);
 	start.SetConnectionId("connection");
 	start.SetBody(R"({"id":"client","type":"start"})");
 	imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, "OnChanged");
@@ -2175,7 +2175,7 @@ void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce()
 	const QString upstreamId = transport->frames.first().value("id").toString();
 
 	// The server ends the subscription with the code of its reason
-	imtrest::CWebSocketRequest ended(*engine);
+	imthttp::CWebSocketRequest ended(*engine);
 	const QJsonObject frame{{"id", upstreamId}, {"type", "error"},
 		{"payload", QJsonArray{QJsonObject{{"message", "Ended"}, {"extensions", QJsonObject{{"type", "Warning"}, {"code", QString::fromUtf8(code)}}}}}}};
 	ended.SetBody(QJsonDocument(frame).toJson(QJsonDocument::Compact));
@@ -2200,13 +2200,13 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal_data()
 	const int allowed = imtgql::IGqlContextCreator::CCS_OK;
 	const int forbidden = imtgql::IGqlContextCreator::CCS_FORBIDDEN;
 	const int unreadable = imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR;
-	QTest::newRow("unauthorized") << 401 << QByteArray() << allowed << int(imtrest::IProtocolEngine::SC_UNAUTHORIZED);
-	QTest::newRow("forbidden") << 403 << QByteArray() << allowed << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("unauthorized") << 401 << QByteArray() << allowed << int(imthttp::IProtocolEngine::SC_UNAUTHORIZED);
+	QTest::newRow("forbidden") << 403 << QByteArray() << allowed << int(imthttp::IProtocolEngine::SC_OK);
 	// The access cached here was older than the refusal, for example of an organization closed meanwhile
-	QTest::newRow("forbidden here too") << 403 << QByteArray() << forbidden << int(imtrest::IProtocolEngine::SC_FORBIDDEN);
-	QTest::newRow("forbidden, not checked again") << 403 << QByteArray() << unreadable << int(imtrest::IProtocolEngine::SC_OK);
-	QTest::newRow("forbidden for another token") << 403 << QByteArray("upstream-credential-test") << forbidden << int(imtrest::IProtocolEngine::SC_OK);
-	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << allowed << int(imtrest::IProtocolEngine::SC_OK);
+	QTest::newRow("forbidden here too") << 403 << QByteArray() << forbidden << int(imthttp::IProtocolEngine::SC_FORBIDDEN);
+	QTest::newRow("forbidden, not checked again") << 403 << QByteArray() << unreadable << int(imthttp::IProtocolEngine::SC_OK);
+	QTest::newRow("forbidden for another token") << 403 << QByteArray("upstream-credential-test") << forbidden << int(imthttp::IProtocolEngine::SC_OK);
+	QTest::newRow("unauthorized for another token") << 401 << QByteArray("upstream-credential-test") << allowed << int(imthttp::IProtocolEngine::SC_OK);
 }
 
 
@@ -2233,8 +2233,8 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal()
 	servlet->InsertMultiRef("GqlRequestHandler", proxy);
 	servlet->InitComponent();
 
-	imtrest::CHttpProtocolEngineComp engine;
-	imtrest::CHttpRequest request(*servlet, engine);
+	imthttp::CHttpProtocolEngineComp engine;
+	imthttp::CHttpRequest request(*servlet, engine);
 	request.SetBody(R"({"query":"query GetTenantList { GetTenantList { id } }"})");
 	const QByteArray token = "user-credential-test";
 	const auto response = servlet->OnPost({}, {}, {{imtbase::s_authenticationTokenHeaderId, token}}, request);
@@ -2243,7 +2243,7 @@ void CWebSocketCredentialsTest::ForwardedHttpRefusal()
 	QCOMPARE(response->GetStatusCode(), expectedStatus);
 	const QByteArrayList expectedInvalidations = requestContextToken.isEmpty() ? QByteArrayList{token} : QByteArrayList();
 	QCOMPARE(creator->invalidatedTokens, expectedInvalidations);
-	if (expectedStatus == imtrest::IProtocolEngine::SC_OK){
+	if (expectedStatus == imthttp::IProtocolEngine::SC_OK){
 		const auto errors = QJsonDocument::fromJson(response->GetData()).object().value("errors").toArray();
 		QCOMPARE(errors.first().toObject().value("message").toString(), QString("Upstream rejected the request"));
 		QCOMPARE(errors.first().toObject().value("extensions").toObject().value("type").toString(), QString("Warning"));

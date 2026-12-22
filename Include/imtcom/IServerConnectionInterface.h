@@ -76,7 +76,7 @@ namespace imtcom
 	
 	\section iserverconnection_integration Integration Points
 	
-	<b>Server Components (imtrest):</b>
+	<b>Server Components (imthttp):</b>
 	- CTcpServerComp (HTTP server)
 	- CWebSocketServerComp (WebSocket server)
 	- CUdpServerComp (UDP server)
@@ -91,7 +91,7 @@ namespace imtcom
 	- CServerDispatcherComp: Manages multi-protocol server instances
 	
 	\sa CServerConnectionInterfaceParam, CServerConnectionInterfaceParamComp, IServerDispatcher
-	\sa imtrest::IServer, imtrest::CTcpServerComp, imtrest::CWebSocketServerComp
+	\sa imtcom::IServer, imthttp::CTcpServerComp, imthttp::CWebSocketServerComp
 */
 class IServerConnectionInterface : virtual public iser::ISerializable
 {

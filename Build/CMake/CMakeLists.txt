@@ -491,6 +491,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 			add_subdirectory("${IMPL_DIR}/ImtHttpPck/CMake" "${AUX_INCLUDE_DIR}/ImtHttpPck")
 			add_dependencies(ImtHttpPck imthttp)
+			imt_chain_windeploy_target(ImtHttpPck)
 
 			add_subdirectory("${IMPL_DIR}/ImtGqlPck/CMake" "${AUX_INCLUDE_DIR}/ImtGqlPck")
 			add_dependencies(ImtGqlPck imtbase imtrest imtgql)
@@ -626,6 +627,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			add_subdirectory("${TESTS_DIR}/ObjectCollectionTest/CMake" "${AUX_INCLUDE_DIR}/ObjectCollectionTest")
 			# The packages its registries load at run time are built with it
 			add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest ImtCorePck ImtAccountPck ImtDatabasePck ImtRepoPck ImtTestPck ImtZipPck)
+
+			add_subdirectory("${INCLUDE_DIR}/imthttp/Test/CMake" "${AUX_INCLUDE_DIR}/imthttp/Test")
+			add_dependencies(imthttpTest imthttp)
+			imt_chain_windeploy_target(imthttpTest)
 
 			add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
 			add_dependencies(imtrestTest imtrest)

@@ -18,7 +18,7 @@
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequestContextManager.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtservergql
@@ -66,13 +66,13 @@ bool CHttpGraphQLServletComp::IsCommandSupported(const QByteArray& commandId) co
 }
 
 
-// reimplemented (imtrest::IRequestServlet)
+// reimplemented (imthttp::IRequestServlet)
 
-imtrest::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
+imthttp::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 	const QByteArray& /*commandId*/,
-	const imtrest::IRequest::CommandParams& /*commandParams*/,
+	const imthttp::IRequest::CommandParams& /*commandParams*/,
 	const HeadersMap& headers,
-	const imtrest::CHttpRequest& request) const
+	const imthttp::CHttpRequest& request) const
 {
 	// Ensure Clear() is called on every return path
 	auto cleanup = qScopeGuard([]() {
@@ -294,25 +294,25 @@ const imtgql::IGqlRequest* CHttpGraphQLServletComp::GetGqlRequest() const
 
 // private methods
 
-imtrest::ConstResponsePtr CHttpGraphQLServletComp::CreateResponse(
+imthttp::ConstResponsePtr CHttpGraphQLServletComp::CreateResponse(
 	const StatusCode& statusCode,
 	const QByteArray& payload,
-	const imtrest::IRequest& request,
+	const imthttp::IRequest& request,
 	const QByteArray& contentTypeId) const
 {
-	return imtrest::ConstResponsePtr(request.GetProtocolEngine().CreateResponse(request, statusCode, payload, contentTypeId).PopInterfacePtr());
+	return imthttp::ConstResponsePtr(request.GetProtocolEngine().CreateResponse(request, statusCode, payload, contentTypeId).PopInterfacePtr());
 }
 
 
-imtrest::ConstResponsePtr CHttpGraphQLServletComp::GenerateError(
+imthttp::ConstResponsePtr CHttpGraphQLServletComp::GenerateError(
 	const StatusCode& errorCode,
 	const QString& errorString,
-	const imtrest::CHttpRequest& request) const
+	const imthttp::CHttpRequest& request) const
 {
 	// Default type to "Error" for 400/500 codes.
 	QByteArray responseJson = BuildGqlErrorJson(QByteArray(), errorString, QStringLiteral("Error"));
 
-	return imtrest::ConstResponsePtr(
+	return imthttp::ConstResponsePtr(
 		request.GetProtocolEngine().CreateResponse(
 									   request,
 									   errorCode,

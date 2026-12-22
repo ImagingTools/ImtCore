@@ -6,9 +6,9 @@
 #include <QtCore/QJsonObject>
 
 // ImtCore includes
-#include<imtrest/IProtocolEngine.h>
-#include<imtrest/ITransport.h>
-#include<imtrest/CWebSocketRequest.h>
+#include<imthttp/IProtocolEngine.h>
+#include<imthttp/ITransport.h>
+#include<imthttp/CWebSocketRequest.h>
 
 
 namespace imtservergql
@@ -54,7 +54,7 @@ bool CGqlQueryBasedPublisherCompBase::Publish(bool useAwsStyle)
 		QByteArray data = doc.toJson(QJsonDocument::Compact);
 
 		for (const QByteArray& id: requestNetworks.networkRequests.keys()){
-			for (const imtrest::IRequest* networkRequestPtr : requestNetworks.networkRequests[id]){
+			for (const imthttp::IRequest* networkRequestPtr : requestNetworks.networkRequests[id]){
 				Q_ASSERT(networkRequestPtr != nullptr);
 				if (networkRequestPtr != nullptr){
 					PushDataToSubscriber(id, "", data, *networkRequestPtr, useAwsStyle);

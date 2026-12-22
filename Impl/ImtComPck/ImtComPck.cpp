@@ -21,16 +21,6 @@ I_EXPORT_COMPONENT(
 			"Connection Internet");
 
 I_EXPORT_COMPONENT(
-			SimpleConnectionChecker,
-			"Simple internet connection checker",
-			"Simple Internet Connection Checker");
-
-I_EXPORT_COMPONENT(
-			AsyncConnectionChecker,
-			"Async connection checker",
-			"Async Connection Checker");
-
-I_EXPORT_COMPONENT(
 			SslConfigurationManager,
 			"The SSL Configuration manager used to create an SSL configuration",
 			"SSL Secure Connection Server Client Network Networking" IM_AUTHOR("Sergey Zastrovnyh"));

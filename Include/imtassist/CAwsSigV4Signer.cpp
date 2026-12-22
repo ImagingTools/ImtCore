@@ -16,7 +16,7 @@
 #include <algorithm>
 
 // ImtCore includes
-#include <imtrest/HttpHeaderIds.h>
+#include <imthttp/HttpHeaderIds.h>
 
 
 namespace imtassist
@@ -67,7 +67,7 @@ void CAwsSigV4Signer::Sign(
 		host += ":" + QByteArray::number(url.port());
 	}
 
-	headers.append(qMakePair(imtrest::HttpHeaderIds::s_host, host));
+	headers.append(qMakePair(imthttp::HttpHeaderIds::s_host, host));
 	headers.append(qMakePair(QByteArray("X-Amz-Date"), amzDate));
 	if (!credentials.sessionToken.isEmpty()){
 		headers.append(qMakePair(QByteArray("X-Amz-Security-Token"), credentials.sessionToken));
@@ -91,7 +91,7 @@ void CAwsSigV4Signer::Sign(
 				", SignedHeaders=" + signedHeaders +
 				", Signature=" + signature;
 
-	headers.append(qMakePair(imtrest::HttpHeaderIds::s_authorization, authorization));
+	headers.append(qMakePair(imthttp::HttpHeaderIds::s_authorization, authorization));
 }
 
 

@@ -289,8 +289,8 @@
     <ExportedInterfaces>
         <Interface InterfaceId="imtgql::IGqlRequestHandler" ComponentId="ExternGraphQlController"/>
         <Interface InterfaceId="imtgql::IGqlSubscriberController" ComponentId="ExternGraphQlPublisher"/>
-        <Interface InterfaceId="imtrest::IResponseDispatcher" ComponentId="HttpServerFramework"/>
-        <Interface InterfaceId="imtrest::IServer" ComponentId="HttpServerFramework"/>
+        <Interface InterfaceId="imthttp::IResponseDispatcher" ComponentId="HttpServerFramework"/>
+        <Interface InterfaceId="imtcom::IServer" ComponentId="HttpServerFramework"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="HttpServerFramework"/>
     </ExportedInterfaces>
     <ExportedComponents>

@@ -384,7 +384,7 @@
     </ElementsList>
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="ApplicationHandlers"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="ApplicationHandlers"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="ApplicationHandlers"/>
     </ExportedInterfaces>
     <ExportedComponents/>

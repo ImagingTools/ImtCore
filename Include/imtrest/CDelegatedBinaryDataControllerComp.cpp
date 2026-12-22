@@ -6,7 +6,7 @@ namespace imtrest
 {
 
 
-// reimplemented (imtrest::IBinaryDataController)
+// reimplemented (imtbase::IBinaryDataController)
 
 bool CDelegatedBinaryDataControllerComp::SetData(const QByteArray& data, QByteArray& dataId) const
 {

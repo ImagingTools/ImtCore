@@ -35,12 +35,15 @@
 #	imtbase → Acf::{ibase,icomp,idoc,ifile,ilog,imod,iprm,iqt,iser,istd}
 #			  AcfSln::{iauth,icomm,iinsp,imeas} imtfile
 #	imtfile → Acf::{ifile,ilog,istd} AcfSln::ifileproc
-#	imtauth → imtdoc imtlic imtmail → imtbase imtcrypt
-#	imtdb	→ imtapp imtauth imtcol → imtrest
+#	imtauth → imtcol imtdoc imtlic imtmail → imtbase imtcrypt
+#	imtdb	→ imtapp imtauth imtcol
 #
-# NOTE: imtrest → imtservergql → imtserverapp → imtdb → imtauth → imtlic → imtrest
-#		imtqml → imtclientgql → imtservergql → imtserverapp → imtqml
-#		imtcom ↔ imtrest
+# Communication stack (see Docs/Architecture/CommunicationStack.md). It has no cycles, keep it so:
+#	imtrest	→ imthttp → imtcom → imtbase imtcrypt
+#	imtgql	→ imthttp imtauth
+# imtrest and imtgql do not know each other; imtcom, imthttp and imtrest never depend on a *gql library.
+#
+# NOTE: imtqml → imtclientgql → imtservergql → imtserverapp → imtqml
 # ---------------------------------------------------------------------------
 
 #------ Required libs ------
@@ -80,10 +83,10 @@ declare_target_dependencies(imt3dgui				Acf::iqtgui imt3dview Qt${QT_VERSION_MAJ
 declare_target_dependencies(imt3dview				imt3d imt3dgui)
 declare_target_dependencies(imtaccount				imtbase Acf::iimg)
 declare_target_dependencies(imtapp					Acf::ifile)
-declare_target_dependencies(imtassist				imtrest imtbase Acf::istd Acf::iser Acf::icomp Acf::ilog Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Network)
+declare_target_dependencies(imtassist				imthttp imtauth imtbase Acf::istd Acf::iser Acf::icomp Acf::ilog Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Network)
 declare_target_dependencies(imtassistdb			imtassist imtauthdb imtdb Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtassistgql			imtassist imtauth imtservergql)
-declare_target_dependencies(imtauth					imtdoc imtlic imtmail Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
+declare_target_dependencies(imtauth					imtcol imtdoc imtlic imtmail Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imtauthdb				imtdb imtgql Qt${QT_VERSION_MAJOR}::Sql)
 # imtnotifygql: the server registries of imtauthgql (AuthorizableServerFramework.acc, TenantController.acc) contain the notification center
 declare_target_dependencies(imtauthgql				imtservergql imtnotifygql imtlicsdl Qt${QT_VERSION_MAJOR}::Sql)
@@ -94,7 +97,7 @@ declare_target_dependencies(imt2dgql				imt2d imt2dsdl imtservergql)
 declare_target_dependencies(imtchatgql				imtchatsdl imtservergql)
 declare_target_dependencies(imtclientgql			imtbasesdl imtservergql Qt${QT_VERSION_MAJOR}::WebSockets)
 declare_target_dependencies(imtcol					imtbasesdl)
-declare_target_dependencies(imtcom					imtrest)
+declare_target_dependencies(imtcom					imtbase imtcrypt Qt${QT_VERSION_MAJOR}::Network)
 declare_target_dependencies(imtcrypt				Acf::ifile Acf::iprm Acf::ilog)
 declare_target_dependencies(imtdb					imtapp imtauth imtcol Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imtduckdb				imtdb Qt${QT_VERSION_MAJOR}::Sql)
@@ -116,16 +119,16 @@ declare_target_dependencies(imtgeo					imtdb imtservergql Qt${QT_VERSION_MAJOR}:
 if(QT_VERSION_MAJOR EQUAL 5)
 	declare_target_dependencies(imtgeo				Qt${QT_VERSION_MAJOR}::Location)
 endif()
-declare_target_dependencies(imtgql					imtauth Qt${QT_VERSION_MAJOR}::WebSockets)
+declare_target_dependencies(imtgql					imtauth imthttp)
 declare_target_dependencies(imtgqltest				Acf::ipackage imtcom imtdb imtgql)
 declare_target_dependencies(imtgui					Acf::iqtdoc imtcol imtwidgets)
 declare_target_dependencies(imtguigql				imtservergql)
-declare_target_dependencies(imthttp					imtcom)
+declare_target_dependencies(imthttp					imtcom Qt${QT_VERSION_MAJOR}::WebSockets)
 declare_target_dependencies(imthype					imtbase)
 declare_target_dependencies(imthypedb				imtdb imthype Qt${QT_VERSION_MAJOR}::Sql)
 declare_target_dependencies(imthypegui				imtgui imthype Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imtimg					imtbase)
-declare_target_dependencies(imtlic					imtbase imtcrypt imtrest)
+declare_target_dependencies(imtlic					imtbase imtcrypt)
 declare_target_dependencies(imtlicgql				imtaccount imtguigql imtlicsdl imtwidgets)
 declare_target_dependencies(imtlicgui				imtaccount imtauth imtgui imtlic)
 declare_target_dependencies(imtlog					imtbase)
@@ -142,9 +145,9 @@ declare_target_dependencies(imtqml					Acf::iqtgui imt2d imtclientgql imtcom imt
 declare_target_dependencies(imtrepo					imtbase)
 declare_target_dependencies(imtreport				Acf::iimg)
 declare_target_dependencies(imtreportgui			Acf::iqtgui imtreport Qt${QT_VERSION_MAJOR}::PrintSupport)
-declare_target_dependencies(imtrest					imtcom imtservergql Qt${QT_VERSION_MAJOR}::WebSockets)
-declare_target_dependencies(imtserverapp			imtdb imtqml imtsdl imtservice imtcolorsdl)
-declare_target_dependencies(imtservergql			imtauthsdl imtappsdl imtgql imthype imtserverapp Qt${QT_VERSION_MAJOR}::WebSockets)
+declare_target_dependencies(imtrest					imthttp)
+declare_target_dependencies(imtserverapp			imtdb imtqml imtrest imtsdl imtservice imtcolorsdl)
+declare_target_dependencies(imtservergql			imtauthsdl imtappsdl imtgql imthype imtrest imtserverapp)
 declare_target_dependencies(imtservice				imtbase imtcom)
 declare_target_dependencies(imtstyle				imtdesign Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Svg)
 declare_target_dependencies(imttest					imtdb Qt${QT_VERSION_MAJOR}::Sql)

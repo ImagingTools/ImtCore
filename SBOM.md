@@ -283,8 +283,8 @@ The ImtCore framework consists of multiple libraries. Include relevant ones in y
 - `imtauthgql` - Authentication GraphQL
 
 **Network and Communication:**
-- `imthttp` - HTTP utilities
-- `imtrest` - REST API support
+- `imthttp` - Protocol and server layer (HTTP, WebSocket, TCP, UDP), HTTP clients
+- `imtrest` - REST API on top of `imthttp`
 - `imtgql` - GraphQL support
 - `imtgqltest` - GraphQL testing
 - `imtmail` - Email utilities

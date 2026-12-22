@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include <imtrest/IBinaryDataController.h>
+#include <imtbase/IBinaryDataController.h>
 #include <imtrest/CHttpFileProviderBasedServletComp.h>
 
 
@@ -17,25 +17,25 @@ public:
 	typedef CHttpFileProviderBasedServletComp BaseClass;
 
 	I_BEGIN_COMPONENT(CHttpFileControllerServletComp)
-		I_REGISTER_INTERFACE(IRequestServlet)
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet)
 		I_ASSIGN_MULTI_0(m_binaryDataControllersCompPtr, "BinaryDataControllers", "Binary data controllers", false);
 	I_END_COMPONENT
 
 protected:
 	// reimplemented (CHttpServletCompBase)
-	ConstResponsePtr OnPost(
+	imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
-				const IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const CHttpRequest& request) const override;
-	ConstResponsePtr OnDelete(
+				const imthttp::CHttpRequest& request) const override;
+	imthttp::ConstResponsePtr OnDelete(
 				const QByteArray& commandId,
-				const IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 private:
-	I_MULTIREF(imtrest::IBinaryDataController, m_binaryDataControllersCompPtr);
+	I_MULTIREF(imtbase::IBinaryDataController, m_binaryDataControllersCompPtr);
 };
 
 
