@@ -72,7 +72,7 @@ CollectionView {
 			let transferIndexes = root.table.getSelectedIndexes()
 			let transferName = transferIndexes.length === 1 ? root.getElementDisplayName(transferIndexes[0]) : ""
 			let transferIds = root.getSelectedIds()
-			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "permissionPaths": root.permissionPaths})
+			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "hasSystemDocuments": root.hasSystemDocuments(transferIndexes), "permissionPaths": root.permissionPaths})
 		}
 	}
 
@@ -138,6 +138,17 @@ CollectionView {
 
 		let headerId = root.table.headers.getItemsCount() > 0 ? String(root.table.getHeaderId(0)) : ""
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
+	}
+
+	function hasSystemDocuments(indexes){
+		let elements = root.table.elements
+		for (let i = 0; i < indexes.length; i++){
+			if (elements.containsKey("isSystem", indexes[i]) && elements.getData("isSystem", indexes[i]) === true){
+				return true
+			}
+		}
+
+		return false
 	}
 
 	// The names the list shows for the documents, in their order; empty for a document not on the page

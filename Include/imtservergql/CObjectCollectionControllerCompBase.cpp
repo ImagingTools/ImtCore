@@ -733,9 +733,30 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 	filterParams.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &setOperationFilter);
 
 	ilog::CMessageContainer selectionLog;
-	const imtbase::ICollectionInfo::Ids elementIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams, &selectionLog);
+	const imtbase::ICollectionInfo::Ids selectedIds = m_objectCollectionCompPtr->GetElementIds(0, -1, &filterParams, &selectionLog);
 	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
 		errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The objects of the set could not be selected").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+	}
+
+	// A set does not take the system documents, which all organizations read: the superuser removes them by their IDs only
+	QSet<QByteArray> systemObjectIds;
+	if (!GetSystemObjectIds(selectedIds.toList(), systemObjectIds)){
+		errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The spaces of the objects could not be read").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+	}
+
+	imtbase::ICollectionInfo::Ids elementIds;
+	for (const QByteArray& selectedId : selectedIds){
+		if (!systemObjectIds.contains(selectedId)){
+			elementIds.push_back(selectedId);
+		}
+	}
+
+	if (elementIds.isEmpty() && !systemObjectIds.isEmpty()){
+		errorMessage = QStringLiteral("Unable to remove element set for collection '%1'. Error: The set holds system documents only, they are not removed as a set").arg(*m_collectionIdAttrPtr);
 
 		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 	}
@@ -789,7 +810,22 @@ sdl::V1_0::imtbase::CRestoreObjectsPayload CObjectCollectionControllerCompBase::
 		objectIds = arguments.input->objectIds->ToList();
 	}
 
-	if (!CheckObjectAccess(gqlRequest, objectIds, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
+	QSet<QByteArray> systemObjectIds;
+	if (!GetSystemObjectIds(objectIds, systemObjectIds)){
+		errorMessage = QStringLiteral("Unable to restore objects for collection '%1'. Error: The spaces of the objects could not be read").arg(*m_collectionIdAttrPtr);
+
+		return response;
+	}
+
+	// The check selects active documents only, so it does not find a removed system document that the superuser may restore
+	QByteArrayList checkedIds = objectIds;
+	if (GetSystemDocumentsAccessLevel(gqlRequest) >= imtauth::IDocumentShareInfo::DAL_EDIT){
+		checkedIds.removeIf([&systemObjectIds](const QByteArray& objectId){
+			return systemObjectIds.contains(objectId);
+		});
+	}
+
+	if (!CheckObjectAccess(gqlRequest, checkedIds, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
 		return response;
 	}
 
@@ -813,7 +849,7 @@ sdl::V1_0::imtbase::CRestoreObjectSetPayload CObjectCollectionControllerCompBase
 
 	/**
 		The storage restores a set without regard to the organization, and a disabled object keeps no binding to its
-		organization, so the objects of an organization cannot be told from the others.
+		organization, so the objects of an organization cannot be told from the others. Only a system document keeps its binding.
 	*/
 	const std::unique_ptr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
 	if (tenantFilterPtr != nullptr && !IsAccessCheckBypassed(gqlRequest)){
@@ -1888,7 +1924,7 @@ sdl::V1_0::imtbase::CCreateSubCollectionPayload CObjectCollectionControllerCompB
 sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBase::OnGetDocumentAccess(
 			const sdl::V1_0::imtbase::CGetDocumentAccessGqlRequest& getDocumentAccessRequest,
 			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& /*errorMessage*/) const
+			QString& errorMessage) const
 {
 	sdl::V1_0::imtbase::CGetDocumentAccessPayload response;
 	response.items.Emplace();
@@ -1904,7 +1940,12 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 	const QByteArrayList ownObjectIds = GetOwnObjectIds(gqlRequest, objectIds);
 	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
 	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
-	const QSet<QByteArray> systemObjectIds = GetSystemObjectIds(objectIds);
+	QSet<QByteArray> systemObjectIds;
+	if (!GetSystemObjectIds(objectIds, systemObjectIds)){
+		errorMessage = QStringLiteral("Unable to get the document access for collection '%1'. Error: The spaces of the documents could not be read").arg(*m_collectionIdAttrPtr);
+
+		return response;
+	}
 
 	for (const QByteArray& objectId : objectIds){
 		sdl::V1_0::imtbase::CDocumentAccess accessInfo;
@@ -4555,7 +4596,20 @@ void CObjectCollectionControllerCompBase::SetupSystemDocumentInfo(const imtgql::
 		return;
 	}
 
-	const QSet<QByteArray> systemObjectIds = GetSystemObjectIds(objectIds);
+	QSet<QByteArray> systemObjectIds;
+	if (!GetSystemObjectIds(objectIds, systemObjectIds)){
+		SendErrorMessage(0, QStringLiteral("The spaces of the documents of collection '%1' could not be read, the list gives them for reading only").arg(*m_collectionIdAttrPtr), "CObjectCollectionControllerCompBase");
+
+		// Each of the documents may be a system document
+		for (int i = 0; i < items.size(); ++i){
+			QJsonObject itemObj = items[i].toObject();
+			itemObj.insert(QString::fromUtf8(s_sharingAccessFieldId), DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_VIEW));
+			items[i] = itemObj;
+		}
+
+		return;
+	}
+
 	const QString accessLevel = systemObjectIds.isEmpty() ? QString() : DocumentAccessLevelToString(GetSystemDocumentsAccessLevel(gqlRequest));
 	const QString ownerName = systemObjectIds.isEmpty() ? QString() : GetSystemSpaceName(gqlRequest);
 
@@ -4575,22 +4629,26 @@ void CObjectCollectionControllerCompBase::SetupSystemDocumentInfo(const imtgql::
 }
 
 
-QSet<QByteArray> CObjectCollectionControllerCompBase::GetSystemObjectIds(const QByteArrayList& objectIds) const
+bool CObjectCollectionControllerCompBase::GetSystemObjectIds(const QByteArrayList& objectIds, QSet<QByteArray>& systemObjectIds) const
 {
-	QSet<QByteArray> retVal;
+	systemObjectIds.clear();
+
+	if (!m_documentTenantTransferCompPtr.IsValid() || objectIds.isEmpty()){
+		return true;
+	}
 
 	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
-	if (!m_documentTenantTransferCompPtr.IsValid() || objectIds.isEmpty() || !m_documentTenantTransferCompPtr->GetDocumentOwners(objectIds, owners)){
-		return retVal;
+	if (!m_documentTenantTransferCompPtr->GetDocumentOwners(objectIds, owners)){
+		return false;
 	}
 
 	for (auto iter = owners.cbegin(); iter != owners.cend(); ++iter){
 		if (iter.value().tenantType == imtbase::TT_SYSTEM){
-			retVal.insert(iter.key());
+			systemObjectIds.insert(iter.key());
 		}
 	}
 
-	return retVal;
+	return true;
 }
 
 

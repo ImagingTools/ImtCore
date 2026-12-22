@@ -27,7 +27,7 @@ public:
 		I_ASSIGN_MULTI_0(m_objectCollectionsCompPtr, "ObjectCollections", "Object collections", false);
 		I_ASSIGN_MULTI_0(m_documentChangeGeneratorsCompPtr, "DocumentChangeGenerators", "Document change generators", false);
 		I_ASSIGN_MULTI_0(m_objectChangeCheckersCompPtr, "ObjectChangeCheckers", "Rules of changing the objects of each collection, in the order of CollectionIds", false);
-		I_ASSIGN(m_tenantFilterEnabledAttrPtr, "TenantFilterEnabled", "Check that the document is in a space of the request, as the collection controllers with the tenant filter do", false, false);
+		I_ASSIGN(m_tenantFilterEnabledAttrPtr, "TenantFilterEnabled", "Check that the document is in a space of the request, as the collection controllers with the tenant filter do; the system documents are always checked", false, false);
 		I_ASSIGN_MULTI_0(m_documentShareManagersCompPtr, "DocumentShareManagers", "Managers of the document shares of each collection, in the order of CollectionIds; the shared documents are in a space of their recipients", false);
 	I_END_COMPONENT;
 
@@ -47,6 +47,7 @@ protected:
 		Check that the request may access the document at the given level: the document is in a space of the request, it is
 		shared with it, or it is a system document, which everyone reads and only the superuser changes.
 		A document the request may not even read is reported as missing.
+		Without TenantFilterEnabled only the system documents are checked: no configuration opens their revisions for changes.
 	*/
 	bool CheckDocumentAccess(
 				const ::imtgql::CGqlRequest& gqlRequest,

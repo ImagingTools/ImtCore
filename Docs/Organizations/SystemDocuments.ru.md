@@ -183,22 +183,31 @@ EXISTS (SELECT 1 FROM "TenantEntityBindings" tenantBindings
 
 Отличия от плана:
 
-- **Ревизии** (этап 4): проверка пространства включается атрибутом `TenantFilterEnabled` контроллера ревизий (экспорт в `DocumentRevisionController.acc`), по умолчанию выключена, чтобы не менять поведение существующих серверов. Расшарки учитываются через `DocumentShareManagers` (по порядку `CollectionIds`). Серверам продуктов включить атрибут там, где коллекции работают с фильтром пространства. `BackupRevision` и `ExportRevision` — заглушки и не проверяются.
+- **Ревизии** (этап 4): проверка пространства включается атрибутом `TenantFilterEnabled` контроллера ревизий (экспорт в `DocumentRevisionController.acc`), по умолчанию выключена, чтобы не менять поведение существующих серверов. Системные документы проверяются и без него: коллекция спрашивается, входит ли документ в системное пространство (`SelectSystemDocuments` в `DocumentSharing.h`), и если это не удалось прочитать, запрос отклоняется. Расшарки учитываются через `DocumentShareManagers` (по порядку `CollectionIds`). Серверам продуктов включить атрибут там, где коллекции работают с фильтром пространства. `BackupRevision` и `ExportRevision` — заглушки и не проверяются.
 - **Список** (этап 3): коллекция с переносом (`DocumentTenantTransfer`) берёт область видимости из заголовка `sharingScope`, как коллекция с расшариванием; без заголовка — `All`. Раньше такая коллекция без менеджера расшарок выбирала `Own`.
 - **Перенос** (этап 5): проверки пространств перенесены в `CheckTransferSpaces`; цель `System` обходит её целиком.
 - **Клиент** (этап 6): системный документ у не-su имеет `sharingAccess = View`: команды «Удалить», «Поделиться», «Перенести» выключены, документ открывается только для чтения, в диалоге ревизий нет кнопок восстановления и удаления.
 - **Пометка**: ячейка тегов (`TableCellTagsDelegate`, её `CollectionView` ставит в колонку тегов или в первую текстовую колонку) рисует перед текстом значок `Icons/System`, если у строки `isSystem`; подсказка по наведению — «Системный документ» для su и «Системный документ: изменять его может только суперпользователь» для остальных. Экран со своей ячейкой в этой колонке или с `showItemTags: false` значка не показывает. Редактор системного документа, открытого только для чтения, показывает свой баннер: «Это системный документ. Изменять его может только суперпользователь» (`setObjectReadOnly(objectId, readOnly, isSystem)` в `DocumentServiceBase` и `DocumentService`).
+- **Удаление и восстановление**: удаление снимает привязки документа к пространствам, кроме системной, поэтому восстановленный системный документ остаётся системным. su восстанавливает его по id и внутри организации (`RestoreObjects`). Если пространства документов не прочитаны, восстановление отклоняется.
+- **Удаление набором** (`RemoveElementSet`): системные документы пропускаются, также для su; их удаляют только по id. Набор из одних системных документов отклоняется с сообщением.
+- **Уведомления**: перенос в системные документы и из них (`IDocumentTenantTransfer::CN_SYSTEM_DOCUMENTS`), а также удаление системного документа обновляют списки всех пространств, а не только пространства сессии. Обновление не называет документов.
+- **Поля выбора** (`CFilterableSelectControllerComp`): предлагают документы своего пространства и системные; полученные по расшаркам не предлагаются.
+- **Диалог переноса**: если среди выбранных есть системный документ, целью может быть и текущее пространство (`hasSystemDocuments`).
+- **Ошибка чтения владельцев**: список отдаёт все документы страницы с `sharingAccess = View` и пишет ошибку в журнал; `GetDocumentAccess` отвечает ошибкой.
+- **Переход по пути**: признак `isSystem`, который поставил список, сохраняется, если параметры перехода его не содержат, — баннер остаётся баннером системного документа.
 
 Известные ограничения:
 
 - Уведомления об изменениях в режиме «по пространству данных» (`CObjectCollectionChangeNotifierComp`) берут пространство сессии: изменение системного документа su вне организации доходит до подписчиков с фильтром пространства, но не до подписчиков, ограниченных одним пространством данных.
+- Переход без параметра `readOnly` (история, внешняя ссылка) открывает системный документ как изменяемый; сохранение отклоняет сервер.
 - Документ без привязки по-прежнему изменяем через правило «нет чужой привязки» в `SS_ACCESSIBLE` на любом уровне доступа; системных документов это не касается.
 - Тесты на PostgreSQL пропускаются без `TEST_PG_HOST`; SQL фильтра проверен на SQLite.
 - Аудит `TenantType` в продуктах (ProLife, Puma и др.) — отдельная задача в каждом репозитории.
 
 Тесты:
 
-- `Tests/DocumentShareSqlTest` — `testSystemDocuments_*`, `testTransfer_ReadsTheSpaceOfTheSystemDocuments`.
-- `Include/imtservergql/Test` — `CSystemDocumentListTest`, `CDocumentRevisionAccessTest`, `CSystemDocumentTransferTest`.
-- `Tests/QmlTest/imtguigql/tst_TransferDocumentsDialog.qml` — `test_superuserGetsTheSystemTarget`.
+- `Tests/DocumentShareSqlTest` — `testSystemDocuments_*`, `testTransfer_ReadsTheSpaceOfTheSystemDocuments`, `testTransfer_TellsTheChangeOfTheSystemDocuments`.
+- `Include/imtservergql/Test` — `CSystemDocumentListTest`, `CDocumentRevisionAccessTest`, `CSystemDocumentTransferTest`, `CSystemDocumentRemovalTest`, `CWebSocketCredentialsTest::SystemDocumentChangeRefreshesEveryTenant`.
+- `Tests/QmlTest/imtguigql/tst_TransferDocumentsDialog.qml` — `test_superuserGetsTheSystemTarget`, `test_systemDocumentsGetTheCurrentSpaceAsTarget`.
+- `Tests/QmlTest/imtdocgui/tst_DocumentRevisionDialog.qml` — кнопки диалога ревизий; `tst_MultiDocumentCollectionView.qml`, `tst_SingleDocumentCollectionView.qml` — `test_navigationKeepsTheMarkOfASystemDocument`.
 - `Tests/QmlTest/imtcolgui/tst_TableCellTagsDelegate.qml`, `Tests/QmlTest/imtdocgui/tst_DocumentServiceBase.qml` — значок и баннер системного документа.

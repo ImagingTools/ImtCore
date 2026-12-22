@@ -129,9 +129,22 @@ bool CDocumentRevisionControllerComp::CheckDocumentAccess(
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
 			QString& errorMessage) const
 {
-	const bool filterEnabled = m_tenantFilterEnabledAttrPtr.IsValid() ? *m_tenantFilterEnabledAttrPtr : false;
-	if (!filterEnabled || IsAccessCheckBypassed(gqlRequest)){
+	if (IsAccessCheckBypassed(gqlRequest)){
 		return true;
+	}
+
+	const bool filterEnabled = m_tenantFilterEnabledAttrPtr.IsValid() ? *m_tenantFilterEnabledAttrPtr : false;
+	if (!filterEnabled){
+		QByteArrayList systemObjectIds;
+		if (!SelectSystemDocuments(collection, {objectId}, systemObjectIds)){
+			errorMessage = QStringLiteral("The space of the document '%1' could not be read").arg(QString::fromUtf8(objectId));
+
+			return false;
+		}
+
+		if (systemObjectIds.isEmpty()){
+			return true;
+		}
 	}
 
 	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(gqlRequest));

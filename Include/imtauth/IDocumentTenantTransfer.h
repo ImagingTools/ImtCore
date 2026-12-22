@@ -38,6 +38,12 @@ public:
 	typedef QMap<QByteArray, DocumentOwner> DocumentOwners;
 
 	/**
+		Change info of the collection whose documents were moved or bound: true if documents became system documents
+		(imtbase::TT_SYSTEM) or stopped being ones, so that the lists of every space hold other documents now.
+	*/
+	static inline const QByteArray CN_SYSTEM_DOCUMENTS = QByteArrayLiteral("imtauth:IDocumentTenantTransfer::SystemDocuments");
+
+	/**
 		Get the space of each document. A document bound to no space, to more than one, or to a kind of space
 		that is not known, is not in the result.
 		\return False if the spaces could not be read.

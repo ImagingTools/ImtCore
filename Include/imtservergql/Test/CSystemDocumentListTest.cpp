@@ -65,8 +65,14 @@ public:
 		I_REGISTER_INTERFACE(imtauth::IDocumentTenantTransfer);
 	I_END_COMPONENT
 
+	bool isReadable = true;
+
 	bool GetDocumentOwners(const QByteArrayList& documentIds, DocumentOwners& owners) const override
 	{
+		if (!isReadable){
+			return false;
+		}
+
 		for (const QByteArray& documentId : documentIds){
 			DocumentOwner owner;
 			if (documentId == QByteArrayLiteral("system-doc")){
@@ -278,6 +284,27 @@ void CSystemDocumentListTest::CollectionWithoutTransfersMarksNothingTest()
 
 	QVERIFY(items[0].toObject().isEmpty());
 	QVERIFY(items[1].toObject().isEmpty());
+}
+
+
+// Each document of the page may be a system document then
+void CSystemDocumentListTest::UnreadableSpacesGiveTheDocumentsForReadingTest()
+{
+	CFixture fixture;
+	fixture.transfer->isReadable = false;
+
+	imtgql::CGqlRequest request;
+	QVERIFY(CreateRequest(QByteArrayLiteral("A"), false, request));
+
+	const QJsonArray items = SetupItems(fixture, request);
+
+	QCOMPARE(items.size(), 2);
+	for (const QJsonValue& item : items){
+		QVERIFY(!item.toObject().contains(QString::fromUtf8(imtservergql::s_systemDocumentFieldId)));
+		QCOMPARE(
+					item.toObject().value(QString::fromUtf8(imtservergql::s_sharingAccessFieldId)).toString(),
+					imtservergql::DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_VIEW));
+	}
 }
 
 

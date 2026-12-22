@@ -30,18 +30,6 @@ Dialog {
 	// The user only reads the document, e.g. a system document: the revisions are shown, not changed
 	property bool isReadOnly: false
 
-	Component.onCompleted: {
-		if (!documentRevisionDialog.isReadOnly && PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Restore")){
-			addButton(Enums.save, qsTr("Set this revision"), false)
-		}
-
-		if (!documentRevisionDialog.isReadOnly && PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Delete")){
-			addButton(Enums.no, qsTr("Delete revision"), false)
-		}
-
-		addButton(Enums.cancel, qsTr("Close"), true)
-	}
-
 	onFinished: {
 		if (buttonId == Enums.save){
 			ModalDialogManager.openDialog(setRevisionConfirmDialog, {});
@@ -54,7 +42,19 @@ Dialog {
 	// The content Loader (and this dialog's own documentId/collectionId) are not
 	// guaranteed to be settled yet at Component.onCompleted for modal content;
 	// started() fires once the dialog is actually up, so fetch there instead.
+	// The buttons depend on isReadOnly and revisionsPermissionPath, which the dialog
+	// manager assigns after Component.onCompleted as well.
 	onStarted: {
+		if (!documentRevisionDialog.isReadOnly && PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Restore")){
+			addButton(Enums.save, qsTr("Set this revision"), false)
+		}
+
+		if (!documentRevisionDialog.isReadOnly && PermissionsController.checkPermission(documentRevisionDialog.revisionsPermissionPath + "/Delete")){
+			addButton(Enums.no, qsTr("Delete revision"), false)
+		}
+
+		addButton(Enums.cancel, qsTr("Close"), true)
+
 		if (documentRevisionDialog.contentItem)
 			documentRevisionDialog.contentItem.refresh();
 	}

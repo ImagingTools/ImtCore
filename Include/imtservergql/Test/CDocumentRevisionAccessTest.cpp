@@ -3,6 +3,7 @@
 
 
 // ACF includes
+#include <ilog/CMessage.h>
 #include <icomp/CComponentBase.h>
 #include <icomp/TSimComponentWrap.h>
 #include <iprm/TParamsPtr.h>
@@ -13,6 +14,7 @@
 #include <imtauth/ITenantFilterParam.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/IDocumentIdFilter.h>
+#include <imtcol/IObjectIdFilter.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtservergql/CDocumentRevisionControllerComp.h>
@@ -34,6 +36,37 @@ public:
 	I_BEGIN_COMPONENT(CSpaceCollectionComp)
 		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
 	I_END_COMPONENT
+
+	bool isReadable = true;
+	// A collection that ignores the tenant filter selects every document asked for
+	bool knowsSpaces = true;
+
+	Ids GetElementIds(int /*offset*/, int /*count*/, const iprm::IParamsSet* selectionParamsPtr, ilog::IMessageConsumer* logPtr) const override
+	{
+		if (!isReadable){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, "The collection could not be read", "Test")));
+			}
+
+			return Ids();
+		}
+
+		iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(selectionParamsPtr, QByteArrayLiteral("TenantFilter"), false);
+		iprm::TParamsPtr<imtcol::IObjectIdFilter> objectIdFilterPtr(selectionParamsPtr, imtcol::IObjectIdFilter::PARAM_ID, false);
+		if (!tenantFilterPtr.IsValid() || !objectIdFilterPtr.IsValid()){
+			return Ids();
+		}
+
+		Ids retVal;
+		for (const QByteArray& documentId : objectIdFilterPtr->GetObjectIds()){
+			const bool isInSpace = documentId == QByteArrayLiteral("system-doc") && tenantFilterPtr->GetTenantId() == imtbase::s_systemTenantId.toByteArray();
+			if (!knowsSpaces || isInSpace == (tenantFilterPtr->GetFilterMode() == imtauth::TFM_INCLUDE)){
+				retVal.push_back(documentId);
+			}
+		}
+
+		return retVal;
+	}
 
 	int GetElementsCount(const iprm::IParamsSet* selectionParamsPtr, ilog::IMessageConsumer* /*logPtr*/) const override
 	{
@@ -209,6 +242,59 @@ void CDocumentRevisionAccessTest::DocumentOfAnotherSpaceIsMissingTest()
 void CDocumentRevisionAccessTest::CheckIsOffWithoutTheTenantFilterTest()
 {
 	CFixture fixture(false);
+	imtgql::CGqlRequest request;
+	CreateRequest(false, request);
+
+	QString errorMessage;
+	QVERIFY(fixture.Check(request, QByteArrayLiteral("foreign-doc"), imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage));
+}
+
+
+void CDocumentRevisionAccessTest::SystemDocumentsAreCheckedWithoutTheTenantFilterTest()
+{
+	CFixture fixture(false);
+
+	imtgql::CGqlRequest memberRequest;
+	CreateRequest(false, memberRequest);
+
+	QString errorMessage;
+	QVERIFY(fixture.Check(memberRequest, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_VIEW, errorMessage));
+	QVERIFY(errorMessage.isEmpty());
+
+	for (const imtauth::IDocumentShareInfo::AccessLevel accessLevel : {imtauth::IDocumentShareInfo::DAL_EDIT, imtauth::IDocumentShareInfo::DAL_OWNER}){
+		errorMessage.clear();
+		QVERIFY(!fixture.Check(memberRequest, QByteArrayLiteral("system-doc"), accessLevel, errorMessage));
+		QVERIFY(errorMessage.contains(QStringLiteral("cannot be changed")));
+	}
+
+	imtgql::CGqlRequest superuserRequest;
+	CreateRequest(true, superuserRequest, QByteArrayLiteral("A"));
+
+	errorMessage.clear();
+	QVERIFY(fixture.Check(superuserRequest, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage));
+}
+
+
+// Whether the document is a system document is not known, so nothing is allowed
+void CDocumentRevisionAccessTest::UnreadableSpaceIsRefusedWithoutTheTenantFilterTest()
+{
+	CFixture fixture(false);
+	fixture.collection->isReadable = false;
+
+	imtgql::CGqlRequest request;
+	CreateRequest(false, request);
+
+	QString errorMessage;
+	QVERIFY(!fixture.Check(request, QByteArrayLiteral("system-doc"), imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage));
+	QVERIFY(errorMessage.contains(QStringLiteral("could not be read")));
+}
+
+
+void CDocumentRevisionAccessTest::CollectionWithoutSpacesHasNoSystemDocumentsTest()
+{
+	CFixture fixture(false);
+	fixture.collection->knowsSpaces = false;
+
 	imtgql::CGqlRequest request;
 	CreateRequest(false, request);
 

@@ -508,14 +508,16 @@ protected:
 	/**
 		Mark the system documents of a list page: every item gets the field \c isSystem, and a system document also gets the
 		access level the request has to it and the space of the system documents as its owner.
+		If the spaces of the documents cannot be read, no item is marked and all of them are given for reading only.
 		\param objectIds The objects of the items, in the same order.
 	*/
 	void SetupSystemDocumentInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, QJsonArray& items) const;
 
 	/**
 		The system documents (bound to imtbase::TT_SYSTEM) among the objects; none if the collection cannot transfer documents.
+		\return False if the spaces of the objects could not be read: which of them are system documents is not known then.
 	*/
-	QSet<QByteArray> GetSystemObjectIds(const QByteArrayList& objectIds) const;
+	bool GetSystemObjectIds(const QByteArrayList& objectIds, QSet<QByteArray>& systemObjectIds) const;
 
 	/**
 		Name of the space of the system documents in the language of the request.

@@ -21,6 +21,7 @@
 #include <imtcol/CDocumentIdFilter.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtservergql/DocumentSharing.h>
 
 
 namespace imtservergql
@@ -72,6 +73,10 @@ sdl::V1_0::imtbase::CGetSelectableItemsPayload CFilterableSelectControllerComp::
 	if (!m_tenantFilterEnabledAttrPtr.IsValid() || *m_tenantFilterEnabledAttrPtr){
 		imtauth::CTenantFilterParam* tenantFilterPtr = imtauthgql::CreateTenantFilterParam(gqlRequest);
 		if (tenantFilterPtr != nullptr){
+			// The own documents and the system documents, which everyone reads; the shared ones are not offered
+			tenantFilterPtr->SetSharingScope(imtauth::SS_ALL);
+			SetEffectiveShares(*tenantFilterPtr, nullptr);
+
 			filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
 		}
 	}

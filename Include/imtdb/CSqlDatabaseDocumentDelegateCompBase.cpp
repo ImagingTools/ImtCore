@@ -351,11 +351,12 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectSetQuery(
 
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
 	if (useTenantBindings){
-		retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+		retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "TenantId" <> '%3' AND "EntityId" IN (%4);)")
 					.arg(
 								/*1*/ CreateTenantBindingTableName(),
 								/*2*/ SqlEncode(GetTableName()),
-								/*3*/ setIdTextSelection).toUtf8();
+								/*3*/ QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+								/*4*/ setIdTextSelection).toUtf8();
 	}
 
 	retVal += QStringLiteral("DROP TABLE %1;").arg(setTableName).toUtf8();
@@ -1576,10 +1577,12 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQueryO
 		return QByteArray();
 	}
 
-	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+	// A removed system document stays one: without its binding it would come back as a document of no space, which everyone changes
+	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "TenantId" <> '%3' AND "EntityId" IN (%4);)")
 			.arg(
 					CreateTenantBindingTableName(),
 					SqlEncode(QString::fromUtf8(entityType)),
+					QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
 					SqlValueList(entityIds));
 
 	return query.toUtf8();
@@ -1672,6 +1675,11 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateSpaceFilterQuery(const imtau
 	}
 
 	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
+
+	// No share gives access: the shares are not looked up, a collection without sharing needs no table for them
+	if (sharingScope == imtauth::SS_ALL && tenantFilter.IsShareKeyRestrictionEnabled() && tenantFilter.GetEffectiveShareKeys().isEmpty()){
+		return ownFilterQuery;
+	}
 
 	QString accessibleFilterQuery;
 	if (sharingScope == imtauth::SS_ACCESSIBLE){

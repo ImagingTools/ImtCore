@@ -56,5 +56,9 @@ private slots:
 	void testSystemDocuments_EverySpaceListsThem();
 	void testSystemDocuments_OnlyTheSuperuserChangesThem();
 	void testSystemDocuments_TheRemovedOnesAreSeenByTheSuperuserOnly();
+	void testSystemDocuments_TheRestoredOnesStaySystemDocuments();
+	void testSystemDocuments_SetRemovalKeepsTheBinding();
+	void testSystemDocuments_ListWithoutSharesLooksUpNoShares();
+	void testTransfer_TellsTheChangeOfTheSystemDocuments();
 	void testSystemDocuments_TheSuperuserOutsideOfOrganizationsListsThem();
 };

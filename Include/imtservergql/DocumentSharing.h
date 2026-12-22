@@ -126,6 +126,16 @@ bool AreObjectsInSharingScope(
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel);
 
 /**
+	Select the system documents (imtbase::TT_SYSTEM) among the objects, also the removed ones, which stay system documents.
+	A collection that knows no spaces has none.
+	\return False if the collection could not be read: which of the objects are system documents is not known then.
+*/
+bool SelectSystemDocuments(
+			const imtbase::IObjectCollection& collection,
+			const QByteArrayList& objectIds,
+			QByteArrayList& systemObjectIds);
+
+/**
 	Create the context of an operation of the request: the initiating user and the tenant that owns the documents it creates.
 	Returns nullptr when the request has no context. The returned pointer is owned by the caller.
 */

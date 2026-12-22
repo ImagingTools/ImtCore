@@ -105,6 +105,41 @@ TestCase {
 		wait(100)
 	}
 
+	function findNavigableItem(item){
+		if (item.processSegment !== undefined && item.segmentIsSupported(typeId)){
+			return item
+		}
+
+		for (let i = 0; i < item.children.length; ++i){
+			let found = findNavigableItem(item.children[i])
+			if (found){
+				return found
+			}
+		}
+
+		return null
+	}
+
+	// The sender of the path knows the access only, not that the document is a system one: the mark of the list stays
+	function test_navigationKeepsTheMarkOfASystemDocument(){
+		let context = createWorkspace()
+		let navigableItem = null
+		tryVerify(function(){
+			navigableItem = findNavigableItem(context.workspace)
+			return navigableItem !== null
+		}, 3000, "The view takes the paths of the document type")
+		context.service.setObjectReadOnly("systemObj", true, true)
+
+		navigableItem.activated({"readOnly": true}, ["systemObj"], typeId)
+		navigableItem.activated({"readOnly": true}, ["sharedObj"], typeId)
+		navigableItem.activated({"readOnly": true, "isSystem": true}, ["otherSystemObj"], typeId)
+
+		verify(context.service.isObjectSystem("systemObj"))
+		verify(context.service.isObjectReadOnly("sharedObj"))
+		verify(!context.service.isObjectSystem("sharedObj"))
+		verify(context.service.isObjectSystem("otherSystemObj"))
+	}
+
 	function test_listDoesNotRefocusOpenDocuments(){
 		let context = createWorkspace()
 		context.service.handleDocumentOpened("doc1", "obj-doc1", typeId, "doc1", false, false)

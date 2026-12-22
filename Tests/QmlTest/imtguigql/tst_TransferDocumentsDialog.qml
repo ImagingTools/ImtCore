@@ -100,6 +100,42 @@ TestCase {
 		compare(reads().length, 1)
 	}
 
+	function targetIds(targets) {
+		return targets.map(function(target) { return target.id })
+	}
+
+	// A system document is in no space of the user, so it may come to the current one as well
+	function test_systemDocumentsGetTheCurrentSpaceAsTarget() {
+		const previousTenantId = AuthorizationController.currentTenantId
+		const previousUserId = AuthorizationController.userTokenProvider.userId
+		GqlTestTransport.queueResponse("GetUserOrganizations", answer(organizations("Acme", 2)))
+		const dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		const dialog = openDialog(dialogView)
+		tryVerify(function() { return !dialog.isLoading }, 3000)
+		const data = {"organizations": organizations("Acme", 2)}
+		AuthorizationController.userTokenProvider.userId = "user-1"
+
+		AuthorizationController.currentTenantId = "Acme0"
+		const ordinaryIds = targetIds(dialog.readTargets(data))
+		dialog.hasSystemDocuments = true
+		const systemIds = targetIds(dialog.readTargets(data))
+
+		AuthorizationController.currentTenantId = ""
+		const personalSystemIds = targetIds(dialog.readTargets(data))
+		dialog.hasSystemDocuments = false
+		const personalOrdinaryIds = targetIds(dialog.readTargets(data))
+
+		AuthorizationController.currentTenantId = previousTenantId
+		AuthorizationController.userTokenProvider.userId = previousUserId
+
+		verify(ordinaryIds.indexOf("Acme0") < 0)
+		verify(ordinaryIds.indexOf("Acme1") >= 0)
+		verify(systemIds.indexOf("Acme0") >= 0)
+		verify(systemIds.indexOf("user-1") >= 0)
+		verify(personalSystemIds.indexOf("user-1") >= 0)
+		verify(personalOrdinaryIds.indexOf("user-1") < 0)
+	}
+
 	// Only the superuser makes documents system ones; the server refuses everyone else as well
 	function test_superuserGetsTheSystemTarget() {
 		const previousIsSuperuser = AuthorizationController.userTokenProvider.isSuperuser

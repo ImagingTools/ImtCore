@@ -9,7 +9,7 @@
 /**
 	The space check of the document revisions: a member of an organization reads the revisions of a system document but
 	neither restores nor deletes them; the superuser outside of organizations does everything; a document the request may
-	not read is reported as missing.
+	not read is reported as missing. The system documents are checked without the tenant filter as well.
 */
 class CDocumentRevisionAccessTest: public QObject
 {
@@ -21,6 +21,9 @@ private slots:
 	void SuperuserChangesTheRevisionsOfSystemDocumentsTest();
 	void DocumentOfAnotherSpaceIsMissingTest();
 	void CheckIsOffWithoutTheTenantFilterTest();
+	void SystemDocumentsAreCheckedWithoutTheTenantFilterTest();
+	void UnreadableSpaceIsRefusedWithoutTheTenantFilterTest();
+	void CollectionWithoutSpacesHasNoSystemDocumentsTest();
 	void SuperuserTokenDoesNotChangeTheRevisionsOfSystemDocumentsTest();
 };
 

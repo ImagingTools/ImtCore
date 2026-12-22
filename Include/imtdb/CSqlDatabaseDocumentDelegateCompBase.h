@@ -206,7 +206,8 @@ protected:
 				const QByteArray& entityId,
 				const imtbase::IOperationContext* operationContextPtr) const;
 	/**
-		Deletes every binding of the entities under \a entityType.
+		Deletes the bindings of the entities under \a entityType. The binding of a system document (imtbase::TT_SYSTEM) stays:
+		a removed one may be restored and is a system document then as well.
 	*/
 	QByteArray CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const;
 	virtual QString CreateDocumentShareTableName() const;
