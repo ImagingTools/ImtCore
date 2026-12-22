@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <utility>
 
 // Qt includes
 #include <QtCore/QElapsedTimer>
@@ -168,6 +169,11 @@ public:
 
 	virtual QSqlQuery ExecSqlQuery(const QByteArray& queryString, const QVariantMap& bindValues, QSqlError* sqlError = nullptr, bool isForwardOnly = false) const override
 	{
+		if (beforeInsert && queryString.startsWith("INSERT")){
+			const std::function<void()> change = std::exchange(beforeInsert, nullptr);
+			change();
+		}
+
 		++m_queryCount;
 
 		QSqlQuery query(QSqlDatabase::database(m_connectionName));
@@ -218,6 +224,8 @@ public:
 
 	/// What another server does just before a transaction begins here
 	std::function<void()> beforeTransaction;
+	/// The same just before the next row is inserted here, once
+	mutable std::function<void()> beforeInsert;
 
 private:
 	QByteArray m_driverId;
@@ -2507,6 +2515,62 @@ void CContractSqlTest::testConnectionManager_ARequestIsMadeOrRefused()
 
 	// Only the two requests were made: 7 are of the seed
 	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT COUNT(*) FROM "TenantConnectionRequests")")), QStringList({QStringLiteral("9")}));
+}
+
+
+void CContractSqlTest::testConnectionManager_AnotherServerAsksAtTheSameTime()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	const QString code = fixture.manager->GetConnectionCode(TenantId(1));
+	fixture.manager->TakeEvents();
+
+	// Alpha asks India on another server after India was found to have no request here
+	bool isOtherStored = false;
+	s_enginePtr->beforeInsert = [&isOtherStored](){
+		isOtherStored = InsertConnectionRequest(20, 1, 9, imtauth::TenantConnectionRequest::S_PENDING, QString(), 20);
+	};
+	QString error;
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(9), code, QString(), &error).isEmpty());
+	s_enginePtr->beforeInsert = nullptr;
+
+	QVERIFY(isOtherStored);
+	QVERIFY2(error.contains(QStringLiteral("already pending")), qPrintable(error));
+	QCOMPARE(fixture.manager->TakeEvents(), QStringList());
+	QCOMPARE(fixture.manager->GetConnectionRequestIds(TenantId(9)), QByteArrayList({SeededRequestId(20)}));
+
+	// An answered request does not stand in the way of the next one
+	QVERIFY(fixture.manager->RejectConnectionRequest(SeededRequestId(20), TenantId(9)));
+	QVERIFY2(!fixture.manager->CreateConnectionRequest(TenantId(9), code, QString(), &error).isEmpty(), qPrintable(error));
+}
+
+
+void CContractSqlTest::testConnectionManager_PendingDuplicatesOfAnOlderDatabase()
+{
+	typedef imtauth::TenantConnectionRequest Request;
+
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	// Before the index two servers could store requests of the same organizations, in either direction
+	QVERIFY(Exec(QStringLiteral(R"(DROP INDEX "UqTenantConnectionRequestsPending")")));
+	QVERIFY(InsertConnectionRequest(20, 1, 8, Request::S_PENDING, QString(), 20));
+	QVERIFY(InsertConnectionRequest(21, 8, 1, Request::S_PENDING, QString(), 21));
+	QVERIFY(InsertConnectionRequest(22, 8, 1, Request::S_REJECTED, QString(), 0));
+
+	// The first use of the manager brings the tables up to date: the oldest pending request stays
+	QCOMPARE(fixture.Status(SeededRequestId(1)), int(Request::S_PENDING));
+	QCOMPARE(fixture.Status(SeededRequestId(20)), int(Request::S_CANCELED));
+	QCOMPARE(fixture.Status(SeededRequestId(21)), int(Request::S_CANCELED));
+	QCOMPARE(fixture.Status(SeededRequestId(22)), int(Request::S_REJECTED));
+	QCOMPARE(fixture.Status(SeededRequestId(2)), int(Request::S_PENDING));
+
+	imtauth::TenantConnectionRequest request;
+	QVERIFY(fixture.manager->GetConnectionRequest(SeededRequestId(20), request));
+	QVERIFY2(QDateTime::fromString(request.respondedAt, Qt::ISODateWithMs).isValid(), qPrintable(request.respondedAt));
+
+	QVERIFY(!InsertConnectionRequest(23, 1, 8, Request::S_PENDING, QString(), 23));
 }
 
 

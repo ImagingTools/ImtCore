@@ -127,5 +127,3 @@ private:
 
 
 } // namespace imtauthdb
-
-

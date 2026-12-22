@@ -23,5 +23,3 @@ private slots:
 	void testRemove_TheOwnerStays();
 	void testPermissions_OnlyTheOnesHeldAreGiven();
 };
-
-

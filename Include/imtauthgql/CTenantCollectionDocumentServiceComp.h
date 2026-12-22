@@ -71,6 +71,12 @@ private:
 		bool isMember = false;
 		// The product permissions scoped to the organization, plus the organization permissions of the membership
 		QByteArrayList permissions;
+
+		// The owner, the creator and the system administrators change the properties and the active state without a permission
+		bool HasFullAccess() const
+		{
+			return isSystemAdmin || isCreator || isOwner;
+		}
 	};
 
 	// The open organization document the request reads: a copy synchronized with the storage, invalid with the reason when refused

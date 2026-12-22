@@ -59,7 +59,7 @@ DocumentRepresentationController {
 	// The fields of TenantData the editor reads
 	readonly property var tenantFieldIds: ["id", "name", "description", "ownerId", "creatorId", "isActive", "createdAt", "updatedAt",
 		"currentUserId", "currentUserOrganizationPermissions", "tenantPermissions", "parentTenantId", "parentTenantName",
-		"isSystemTenant", "canEditTenantPermissions", "parentTenantPermissions", "ownerName", "creatorName"]
+		"isSystemTenant", "canEditTenantPermissions", "canSwitchOrganizationActive", "parentTenantPermissions", "ownerName", "creatorName"]
 
 	property DocumentId documentIdInput: DocumentId {}
 	property GqlSdlRequestSender getTenantRequest: GqlSdlRequestSender {

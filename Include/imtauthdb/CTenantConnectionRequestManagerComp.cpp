@@ -453,10 +453,17 @@ QByteArray CTenantConnectionRequestManagerComp::CreateRequest(
 			imtdb::SqlLiteralOrNull(message),
 			QString::number(int(imtauth::TenantConnectionRequest::S_PENDING)),
 			imtdb::SqlTimeLiteral(QDateTime::currentDateTimeUtc())};
+		int insertedCount = 0;
 		if (!Exec(QStringLiteral(
 					R"(INSERT INTO "TenantConnectionRequests" ("Id", "SourceTenantId", "TargetTenantId", "ConnectionCode", "Message", "Status", "CreatedAt") VALUES ()")
-					+ values.join(QStringLiteral(", ")) + QStringLiteral(")"))){
+					+ values.join(QStringLiteral(", ")) + QStringLiteral(") ON CONFLICT DO NOTHING"),
+					&insertedCount)){
 			return Refuse(QStringLiteral("The connection request could not be stored"), errorMessagePtr);
+		}
+
+		// Another server stored a request of the two organizations since they were read: that one stays
+		if (insertedCount == 0){
+			return Refuse(QStringLiteral("A connection request between these organizations is already pending"), errorMessagePtr);
 		}
 	}
 
@@ -691,5 +698,3 @@ QByteArrayList CTenantConnectionRequestManagerComp::SelectIds(const QString& sta
 
 
 } // namespace imtauthdb
-
-

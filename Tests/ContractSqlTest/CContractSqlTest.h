@@ -54,6 +54,8 @@ private slots:
 	void testAddressBook_PortionsSearchAndChosenPartners();
 	void testConnectionManager_TheCodeOfAnOrganization();
 	void testConnectionManager_ARequestIsMadeOrRefused();
+	void testConnectionManager_AnotherServerAsksAtTheSameTime();
+	void testConnectionManager_PendingDuplicatesOfAnOlderDatabase();
 	void testConnectionManager_ARequestIsAnsweredOnceByTheRightSide();
 	void testConnectionManager_AnotherAnswerComesDuringTheApproval();
 	void testConnectionManager_TheConnectionsOfAnOrganization();

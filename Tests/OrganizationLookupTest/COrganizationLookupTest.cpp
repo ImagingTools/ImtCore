@@ -4443,7 +4443,7 @@ void COrganizationLookupTest::testContracts_UsersRemovedBeforeAFailureAreJournal
 {
 	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
 	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
-	CContractFixture fixture(0, true);
+	CContractFixture fixture;
 	constexpr int s_portionSize = imtauth::IContractAudience::s_maxListedUsers;
 	QByteArrayList userIds;
 	for (int i = 0; i < s_portionSize + 2; ++i){

@@ -128,6 +128,7 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 		response.creatorName = imtauth::GetUserName(*m_userCollectionCompPtr, tenantPtr->GetCreatorId());
 	}
 	response.isActive = tenantPtr->IsActive();
+	response.canSwitchOrganizationActive = tenantId.isEmpty() || isSystemAdmin || isCreator || isOwner;
 	response.createdAt = tenantPtr->GetCreatedAt();
 	response.updatedAt = tenantPtr->GetUpdatedAt();
 
@@ -546,8 +547,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	const EditorAccess access = GetEditorAccess(*tenantPtr, gqlRequest);
 
-	// As in UpdateTenantFromRepresentation: invited users and other non-members change nothing
-	if (!access.isOwner && !access.isCreator && !access.isMember){
+	// Invited users and other non-members change nothing
+	const bool hasFullAccess = access.HasFullAccess();
+	if (!hasFullAccess && !access.isMember){
 		errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
@@ -555,8 +557,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool hasNameChange = properties.name && (*properties.name != tenantPtr->GetTenantName());
 	const bool hasDescriptionChange = properties.description && (*properties.description != tenantPtr->GetTenantDescription());
 	const bool hasActiveChange = properties.isActive && (*properties.isActive != tenantPtr->IsActive());
-
-	const bool hasFullAccess = access.isSystemAdmin || access.isCreator || access.isOwner;
 
 	if (hasNameChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, {s_changeOrganizationNamePermission})){
 		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeName");
@@ -570,7 +570,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	// The same rule as in SetTenantActive: a permission to edit the organization does not switch it on or off
 	if (hasActiveChange && !hasFullAccess){
-		errorMessage = QStringLiteral("Permission denied: only the owner and the creator activate and deactivate the organization");
+		errorMessage = QStringLiteral("Permission denied: only the owner, the creator and a system administrator activate and deactivate the organization");
 		return response;
 	}
 
