@@ -85,6 +85,10 @@ ViewBase {
 	readonly property bool canDistribute: contractView.__can("canDistributeContractPermissions")
 	readonly property string responsibleUserId: contractView.privateInfo ? (contractView.privateInfo.responsibleUserId || "") : ""
 
+	// The name of the responsible person, read by its ID; its ID when it is no member any more
+	property string responsibleUserName: ""
+	property int __responsibleGeneration: 0
+
 	// A contract of the organization with its own groups or a list of users: the server links them, the users accept its terms
 	readonly property bool isInternal: contractView.__hasPeopleParty(contractView.parties)
 	// The contract has a list of users: the organization chooses them on the page of the list, not in the terms
@@ -115,11 +119,36 @@ ViewBase {
 			&& !!contractView.stateManager && contractView.stateManager[flag] === true
 	}
 
+	function openResponsiblePage() {
+		var index = multiPageView.getIndexById("Responsible")
+		if (index >= 0)
+			multiPageView.activatePage(index)
+	}
+
 	function setResponsibleUser(userId) {
 		if (!contractView.privateInfo || !contractView.canEdit || contractView.__busy || userId === contractView.responsibleUserId)
 			return
 		contractView.__busy = true
 		contractView.contractsApiClient.setPrivateInfo(contractView.tenantId, contractView.__currentId, {"responsibleUserId": userId})
+	}
+
+	onResponsibleUserIdChanged: contractView.__readResponsibleName()
+	onTenantApiClientChanged: contractView.__readResponsibleName()
+	onTenantIdChanged: contractView.__readResponsibleName()
+
+	// One member is read, whatever the size of the organization; the answer to a former question is dropped
+	function __readResponsibleName() {
+		var generation = ++contractView.__responsibleGeneration
+		var userId = contractView.responsibleUserId
+		contractView.responsibleUserName = ""
+		if (userId === "" || contractView.tenantId === "" || !contractView.tenantApiClient)
+			return
+		var request = {"text": "", "membersOnly": true, "userIds": [userId], "offset": 0, "count": 1}
+		contractView.tenantApiClient.fetchOrganizationMemberPage(contractView.tenantId, request, function(data, errorText) {
+			if (!contractView || generation !== contractView.__responsibleGeneration)
+				return
+			contractView.responsibleUserName = data && data.rows.length > 0 ? (data.rows[0].userName || userId) : userId
+		})
 	}
 
 	// The party of the stored contract
@@ -414,6 +443,31 @@ ViewBase {
 			return
 		}
 		contractView.run("SubmitContract", "")
+	}
+
+	// The step the contract waits for from this user; empty when it waits for others or the user has no right to take it
+	function ownStepText() {
+		var view = contractView
+		if (view.isNew || !view.contract)
+			return ""
+		if ((view.memberState === "Pending" || view.memberState === "Transition") && view.isConcluded && view.contract.personalAcceptanceRequired === true)
+			return qsTr("Your step: read and accept the terms")
+		if (view.contractState === "Draft")
+			return view.isEditable && !view.isSubmitted ? qsTr("Your step: send the contract to the parties") : ""
+		if (view.isOfferStuck)
+			return view.isEditable ? qsTr("Your step: change the parties or withdraw the offer") : ""
+		if (!view.isNegotiated)
+			return ""
+		if (view.isInitiator && view.contract.isChangesRequested)
+			return view.isEditable ? qsTr("Your step: change the terms or withdraw the offer") : ""
+		var revision = view.contract.revision || 0
+		if (view.myPartyState === "Reviewing" && view.canSign)
+			return qsTr("Your step: read and sign revision %1").arg(revision)
+		if (view.myPartyState === "Reviewing" && view.canApprove)
+			return qsTr("Your step: read and approve revision %1").arg(revision)
+		if (view.myPartyState === "Approved" && view.canSign)
+			return qsTr("Your step: sign revision %1").arg(revision)
+		return ""
 	}
 
 	// What the organization does next, by the state of the contract and of its party
@@ -1388,6 +1442,65 @@ ViewBase {
 			color: Style.inactiveTextColor
 		}
 
+		// The step of the user and who answers for the contract in the organization
+		Item {
+			id: ownStepItem
+
+			readonly property string stepText: contractView.ownStepText()
+			// Internal data of the organization: neither a partner nor a member sees it
+			readonly property bool showsResponsible: !contractView.isNew && !contractView.isMemberView && contractView.privateInfo !== null
+
+			width: parent.width
+			height: Math.max(ownStepItem.stepText !== "" ? ownStepLabel.height : 0, ownStepItem.showsResponsible ? responsibleRow.height : 0)
+			visible: ownStepItem.stepText !== "" || ownStepItem.showsResponsible
+
+			BaseText {
+				id: ownStepLabel
+				objectName: "ContractOwnStep"
+				anchors.left: parent.left
+				anchors.right: ownStepItem.showsResponsible ? responsibleRow.left : parent.right
+				anchors.rightMargin: Style.marginL
+				visible: ownStepItem.stepText !== ""
+				wrapMode: Text.WordWrap
+				text: ownStepItem.stepText
+				font.pixelSize: Style.fontSizeM
+				font.bold: true
+				color: Style.textColor
+			}
+
+			Row {
+				id: responsibleRow
+				objectName: "ContractResponsibleRow"
+				anchors.right: parent.right
+				spacing: Style.marginXS
+				visible: ownStepItem.showsResponsible
+
+				BaseText {
+					text: qsTr("Responsible:")
+					font.pixelSize: Style.fontSizeM
+					color: Style.inactiveTextColor
+				}
+
+				BaseText {
+					objectName: "ContractResponsibleName"
+					width: Math.min(implicitWidth, Style.sizeHintXXS)
+					text: contractView.responsibleUserId === "" ? qsTr("organization owner") : contractView.responsibleUserName
+					textFormat: Text.PlainText
+					font.pixelSize: Style.fontSizeM
+					color: Style.linkColor
+
+					MouseArea {
+						objectName: "MouseArea"
+						anchors.fill: parent
+						cursorShape: Qt.PointingHandCursor
+						onClicked: {
+							contractView.openResponsiblePage()
+						}
+					}
+				}
+			}
+		}
+
 		BaseText {
 			width: parent.width
 			visible: text !== ""
@@ -1767,31 +1880,21 @@ ViewBase {
 			readonly property bool canAssign: contractView.canEdit && contractView.privateInfo !== null && !contractView.isBusy
 			// The chosen member; empty for the organization owner
 			property string chosenUserId: contractView.responsibleUserId
-			property string chosenUserName: ""
-
-			Component.onCompleted: responsiblePage.readAssignedName()
+			property string chosenUserName: contractView.responsibleUserName
 
 			Connections {
 				target: contractView
 
 				function onResponsibleUserIdChanged() {
 					responsiblePage.chosenUserId = contractView.responsibleUserId
-					responsiblePage.readAssignedName()
+					responsiblePage.chosenUserName = contractView.responsibleUserName
 				}
-			}
 
-			// The name of the assigned member is read by its ID, the members are offered a portion at a time
-			function readAssignedName() {
-				var userId = contractView.responsibleUserId
-				responsiblePage.chosenUserName = ""
-				if (userId === "" || !contractView.tenantApiClient)
-					return
-				var request = {"text": "", "membersOnly": true, "userIds": [userId], "offset": 0, "count": 1}
-				contractView.tenantApiClient.fetchOrganizationMemberPage(contractView.tenantId, request, function(data, errorText) {
-					if (responsiblePage.chosenUserId !== userId)
-						return
-					responsiblePage.chosenUserName = data && data.rows.length > 0 ? (data.rows[0].userName || userId) : userId
-				})
+				// The name is read by the card; the members are offered here a portion at a time
+				function onResponsibleUserNameChanged() {
+					if (responsiblePage.chosenUserId === contractView.responsibleUserId)
+						responsiblePage.chosenUserName = contractView.responsibleUserName
+				}
 			}
 
 			OrganizationMemberDataProvider {

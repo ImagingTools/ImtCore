@@ -878,6 +878,81 @@ TestCase {
 		compare(client.privateWrites, [{"responsibleUserId": "u8"}])
 	}
 
+	// The header names the step only to the user who may take it
+	function test_theHeaderNamesTheOwnStep(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = testCase.loadEditable(client, 4)
+		let step = findChild(view, "ContractOwnStep")
+		compare(step.text, "Your step: read and sign revision 4")
+		view.stateManager.canSignContracts = false
+		compare(step.text, "Your step: read and approve revision 4")
+		view.stateManager.canApproveContracts = false
+		compare(step.text, "", "Who may neither approve nor sign has no step")
+		view.stateManager.canSignContracts = true
+
+		let contract = testCase.editableContract(4)
+		contract.parties[0].state = "Approved"
+		view.contract = contract
+		compare(step.text, "Your step: sign revision 4")
+
+		contract = testCase.editableContract(4)
+		contract.parties[0].state = "Signed"
+		view.contract = contract
+		compare(step.text, "", "Signed, the others are waited for")
+
+		contract = testCase.editableContract(4)
+		contract.isChangesRequested = true
+		view.contract = contract
+		compare(step.text, "Your step: change the terms or withdraw the offer")
+
+		contract = testCase.editableContract(4)
+		contract.state = "Active"
+		view.contract = contract
+		compare(step.text, "")
+	}
+
+	// The responsible person is internal data of the organization: named in the header, read once, gone with the right
+	function test_theHeaderNamesTheResponsible(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let members = createTemporaryObject(memberClientComp, testCase)
+		client.privateInfo = {"responsibleUserId": "u7", "internalNumber": "", "notes": "", "reminderDays": 0}
+		let view = testCase.loadEditable(client, 3)
+		view.tenantApiClient = members
+		let name = findChild(view, "ContractResponsibleName")
+		let row = findChild(view, "ContractResponsibleRow")
+		verify(row.visible)
+		tryCompare(name, "text", "Gina")
+		compare(members.requests.length, 1)
+		view.privateInfo = {"responsibleUserId": "u7"}
+		compare(members.requests.length, 1, "The same person is not read again")
+
+		view.openResponsiblePage()
+		let pages = findChild(view, "contractPages")
+		compare(pages.currentIndex, pages.getIndexById("Responsible"))
+
+		view.privateInfo = {"responsibleUserId": ""}
+		compare(name.text, "organization owner")
+
+		view.stateManager.canViewContracts = false
+		verify(!row.visible)
+		compare(view.responsibleUserName, "")
+	}
+
+	// The answer about the former person does not name the present one
+	function test_aLateNameOfTheResponsibleIsDropped(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let answers = []
+		let members = {"fetchOrganizationMemberPage": function(tenantId, request, callback){ answers.push(callback) }}
+		let view = testCase.loadEditable(client, 3)
+		view.tenantApiClient = members
+		view.privateInfo = {"responsibleUserId": "u7"}
+		view.privateInfo = {"responsibleUserId": "u8"}
+		compare(answers.length, 2)
+		answers[1]({"rows": [{"userId": "u8", "userName": "Hugo"}], "totalCount": 1}, "")
+		answers[0]({"rows": [{"userId": "u7", "userName": "Gina"}], "totalCount": 1}, "")
+		compare(view.responsibleUserName, "Hugo")
+	}
+
 	// Cleared, the owner of the organization is responsible
 	function test_aClearedResponsibleIsTheOwner(){
 		let context = openResponsiblePage()
