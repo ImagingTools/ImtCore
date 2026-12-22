@@ -12459,6 +12459,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Refused</source>
         <translation>Отказ</translation>
     </message>
+    <message>
+        <source>Users added to the list: %1</source>
+        <translation>Добавлено пользователей в список: %1</translation>
+    </message>
+    <message>
+        <source>already in the list: %1</source>
+        <translation>уже в списке: %1</translation>
+    </message>
+    <message>
+        <source>Users removed from the list: %1</source>
+        <translation>Удалено пользователей из списка: %1</translation>
+    </message>
+    <message>
+        <source>not found: %1</source>
+        <translation>не найдено: %1</translation>
+    </message>
+    <message>
+        <source>The names not found are left in the field: correct or remove them.</source>
+        <translation>Ненайденные имена остались в поле: исправьте их или уберите.</translation>
+    </message>
 </context>
 <context>
     <name>ContractTypeDialog</name>
@@ -13839,6 +13859,42 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Link to a contract</source>
         <translation>Связать с контрактом</translation>
     </message>
+    <message>
+        <source>Your step: read and accept the terms</source>
+        <translation>Ваш шаг: прочитать и принять условия</translation>
+    </message>
+    <message>
+        <source>Your step: send the contract to the parties</source>
+        <translation>Ваш шаг: отправить контракт сторонам</translation>
+    </message>
+    <message>
+        <source>Your step: change the parties or withdraw the offer</source>
+        <translation>Ваш шаг: изменить состав сторон или отозвать предложение</translation>
+    </message>
+    <message>
+        <source>Your step: change the terms or withdraw the offer</source>
+        <translation>Ваш шаг: изменить условия или отозвать предложение</translation>
+    </message>
+    <message>
+        <source>Your step: read and sign revision %1</source>
+        <translation>Ваш шаг: прочитать и подписать ревизию %1</translation>
+    </message>
+    <message>
+        <source>Your step: read and approve revision %1</source>
+        <translation>Ваш шаг: прочитать и согласовать ревизию %1</translation>
+    </message>
+    <message>
+        <source>Your step: sign revision %1</source>
+        <translation>Ваш шаг: подписать ревизию %1</translation>
+    </message>
+    <message>
+        <source>Responsible:</source>
+        <translation>Ответственный:</translation>
+    </message>
+    <message>
+        <source>organization owner</source>
+        <translation>владелец организации</translation>
+    </message>
 </context>
 <context>
     <name>ConversationCollectionView</name>
@@ -14510,6 +14566,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Enter the address of the site, e.g. example.com</source>
         <translation>Введите адрес сайта, например example.com</translation>
+    </message>
+    <message>
+        <source>Too long: %1 of %2</source>
+        <translation>Слишком длинный текст: %1 из %2</translation>
     </message>
 </context>
 <context>
@@ -16529,6 +16589,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The changes could not be saved</source>
         <translation type="vanished">Не удалось сохранить изменения</translation>
     </message>
+    <message>
+        <source>The permissions were not saved: the membership was not found</source>
+        <translation>Разрешения не сохранены: участник организации не найден</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -16691,6 +16755,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+6"/>
         <source>No items</source>
         <translation>Нет элементов</translation>
+    </message>
+    <message>
+        <source>Already assigned</source>
+        <translation>Уже назначено</translation>
     </message>
 </context>
 <context>
@@ -24967,6 +25035,30 @@ ID входных данных: </translation>
         <source>Created by the organization</source>
         <translation>Создан организацией</translation>
     </message>
+    <message>
+        <source>The permissions of another member are being saved. Try again in a moment.</source>
+        <translation>Сохраняются разрешения другого участника. Повторите чуть позже.</translation>
+    </message>
+    <message>
+        <source>The permissions of the member could not be loaded. Close the window and open it again.</source>
+        <translation>Не удалось загрузить разрешения участника. Закройте окно и откройте его снова.</translation>
+    </message>
+    <message>
+        <source>changes: %1</source>
+        <translation>изменений: %1</translation>
+    </message>
+    <message>
+        <source>The changes are not saved. Close the window and lose them?</source>
+        <translation>Изменения не сохранены. Закрыть окно и потерять их?</translation>
+    </message>
+    <message>
+        <source>Keep editing</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Discard changes</source>
+        <translation>Не сохранять</translation>
+    </message>
 </context>
 <context>
     <name>TenantMessagesPage</name>
@@ -27928,6 +28020,10 @@ ID входных данных: </translation>
         <source>Enter the name of the group</source>
         <translation>Введите название группы</translation>
     </message>
+    <message>
+        <source>Already a member</source>
+        <translation>Уже в группе</translation>
+    </message>
 </context>
 <context>
     <name>UserPanel</name>
@@ -30593,6 +30689,10 @@ ID входных данных: </translation>
     <message>
         <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
         <translation>%1 отказался от контракта. При удалении из списка ответ забывается: добавленный снова, пользователь отвечает заново.</translation>
+    </message>
+    <message>
+        <source>The list of the users was not changed</source>
+        <translation>Список пользователей не изменён</translation>
     </message>
 </context>
 <context>
