@@ -358,4 +358,46 @@ void CSmtpClientTest::testSender()
 }
 
 
+void CSmtpClientTest::testSenderHeader_data()
+{
+	QTest::addColumn<QString>("name");
+	QTest::addColumn<QByteArrayList>("lines");
+
+	const QByteArray address = "<sender@example.com>";
+	const QString umlauts = QString(21, QChar(0xFC));
+
+	QTest::newRow("ASCII name") << "Rosa" << QByteArrayList({"From: Rosa " + address});
+	QTest::newRow("quoted ASCII name") << R"("Example, Rosa")" << QByteArrayList({R"(From: "Example, Rosa" )" + address});
+	QTest::newRow("umlaut") << QStringLiteral("M\u00FCller") << QByteArrayList({"From: =?UTF-8?B?TcO8bGxlcg==?=", address});
+	QTest::newRow("quoted umlaut")
+				<< QStringLiteral("\"M\u00FCller, \\\"Rosa\\\"\"")
+				<< QByteArrayList({"From: =?UTF-8?B?" + QStringLiteral("M\u00FCller, \"Rosa\"").toUtf8().toBase64() + "?=", address});
+	QTest::newRow("long name")
+				<< QString("a" + umlauts)
+				<< QByteArrayList({
+							"From: =?UTF-8?B?" + QString("a" + umlauts.left(20)).toUtf8().toBase64() + "?=",
+							"=?UTF-8?B?" + umlauts.left(1).toUtf8().toBase64() + "?=",
+							address});
+}
+
+
+void CSmtpClientTest::testSenderHeader()
+{
+	QFETCH(QString, name);
+	QFETCH(QByteArrayList, lines);
+
+	const Identity identity = CreateIdentity();
+	TrustCertificate(identity.certificate);
+	CTestServer server(CTestServer::M_IMPLICIT_TLS, identity);
+
+	QVERIFY(SendAndWait(server, QString(), name + " <sender@example.com>"));
+
+	QVERIFY(server.encryptedLines.contains("MAIL FROM:<sender@example.com>"));
+
+	const qsizetype headerIndex = server.encryptedLines.indexOf("DATA") + 1;
+	QCOMPARE(server.encryptedLines.mid(headerIndex, lines.size()), lines);
+	QVERIFY(server.encryptedLines.value(headerIndex + lines.size()).startsWith("To: "));
+}
+
+
 I_ADD_TEST(CSmtpClientTest);

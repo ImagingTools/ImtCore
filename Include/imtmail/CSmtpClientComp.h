@@ -63,6 +63,10 @@ protected:
 	QString GetSender(const ISmtpMessage& message) const;
 	QByteArray BuildMimeMessage(const ISmtpMessage& message, const QString& sender) const;
 	QByteArray ToBase64Lines(const QByteArray& data) const;
+	/**
+		Encode the name of a mailbox such as 'Name <address>' for a header (RFC 2047) if it is not ASCII
+	*/
+	QByteArray EncodeMailbox(const QString& mailbox) const;
 	QString ExtractAddress(const QString& address) const;
 	void DeliverMessage(const QString& from, const QString& to, const QByteArray& data) const;
 	bool RunSession(

@@ -25,4 +25,6 @@ private slots:
 	void testUntrustedCertificateRefused();
 	void testSender_data();
 	void testSender();
+	void testSenderHeader_data();
+	void testSenderHeader();
 };
