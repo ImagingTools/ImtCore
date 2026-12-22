@@ -60,6 +60,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `ToolButton` | Kompakter Button für Toolbars, primär Icon-basiert |
 | `MenuButton` | Button mit Dropdown-Menü |
 | `RadioButton` | Radio-Button für Einzelauswahl |
+| `RadioBox` | Gruppierung von Radio-Buttons |
 | `SegmentedButton` | Segmentierte Auswahl (Toggle-Gruppe) |
 | `ButtonDecorator` | Dekorator für Button-Anpassung |
 | `IconButtonDecorator` | Dekorator für Icon-Buttons |
@@ -67,6 +68,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `ToolButtonDecorator` | Dekorator für Tool-Buttons |
 | `RadioButtonDecorator` | Dekorator für Radio-Buttons |
 | `TopButtonDecorator` | Dekorator für Top-Panel-Buttons |
+| `TopButtonDecoratorNew` | Neuer Dekorator für Top-Panel-Buttons |
 | `ExternalSegmentDecorator` | Dekorator für externe Segmente |
 
 ### 1.3 Inputs — Eingabefelder
@@ -78,6 +80,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `TextInputWithLabel` | Text-Eingabe mit Label |
 | `TextArea` | Mehrzeiliges Text-Eingabefeld |
 | `TextEditCustom` | Erweiterter Text-Editor |
+| `CustomTextEdit` | Benutzerdefinierter Text-Editor |
 | `SearchTextInput` | Suchfeld mit Such-Icon und Filter-Logik |
 | `ComboBox` | Dropdown-Auswahl |
 | `FilterableComboBox` | Dropdown mit Textfilter |
@@ -125,6 +128,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `TablePainterRowDelegateBase` | Basis für Canvas-Zeilen-Delegates |
 | `TableCellDelegate` | Zellen-Delegate |
 | `TableCellDelegateBase` | Basis für Zellen-Delegates |
+| `TableCellDelegateSimple` | Einfacher Zellen-Delegate |
 | `TableCellDelegateCheckable` | Zellen-Delegate mit CheckBox |
 | `TableCellTextDelegate` | Text-Zellen-Delegate |
 | `TableCellText` | Text in Tabellenzelle |
@@ -240,6 +244,7 @@ Singletons und Basistypen, die von allen anderen Komponenten genutzt werden.
 | `OptionManager` | Verwaltung von Optionen |
 | `OptionsListAdapter` | Adapter für Options-Listen |
 | `OptionsListManager` | Manager für Options-Listen |
+| `TableProperties` | Tabellen-Eigenschaften-Modell |
 | `ModelIndex` | Index in einem Modell |
 | `StateMachine` | Zustandsmaschine |
 | `Process` | Prozess-Abstraktion |
@@ -429,6 +434,7 @@ Baut auf `imtcontrols` auf und bietet das komplette Applikations-Framework.
 |-----------|-------------|
 | `ParamEditorBase` | Basis für Parameter-Editoren |
 | `ParamController` | Controller für einzelnen Parameter |
+| `ParamsController` | Controller für Parameter-Gruppen |
 | `ParamsSetController` | Controller für Parameter-Sets |
 | `ComposedParamsGui` | Zusammengesetzte Parameter-GUI |
 | `TextParamEditor` | Text-Parameter-Editor |
@@ -441,6 +447,7 @@ Baut auf `imtcontrols` auf und bietet das komplette Applikations-Framework.
 | `EnableableParamEditor` | Aktivierbarer Parameter-Editor |
 | `UrlParamEditor` | URL-Parameter-Editor |
 | `FileNameParamEditor` | Dateiname-Parameter-Editor |
+| `TimeParamEditor` | Zeit-Parameter-Editor |
 | `SchedulerParamEditor` | Scheduler-Parameter-Editor |
 | `ServerConnectionParamEditor` | Server-Verbindungs-Editor |
 | `DatabaseAccessSettingsEditor` | Datenbank-Zugangs-Editor |
@@ -508,6 +515,7 @@ GraphQL-basierte Datenanbindung und Server-Kommunikation.
 | `ComboBoxGqlSimpleElementView` | View für einfache GraphQL-ComboBox |
 | **Sonstiges** | |
 | `FilterableSelectGqlDataProvider` | Filterbarer Select-Provider |
+| `SdlObjectProvider` | SDL-Object-Provider |
 | `MetaInfoProvider` | Metadaten-Provider |
 | `ClientStyle` | Client-Stil-Definitionen |
 | `TableViewParamController` | TableView-Parameter-Controller |

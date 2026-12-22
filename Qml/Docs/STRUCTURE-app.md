@@ -2329,6 +2329,28 @@
 - `onSave()`
 - `onHistory()`
 
+<a id="type-imtdocgui-DocumentWorkspaceCommandsDelegateBase"></a>
+#### `DocumentWorkspaceCommandsDelegateBase` · _не экспортируется как тип (загружается по пути/внутренний)_
+
+Визуальный компонент документа.
+
+- **Файл:** [Delegates/DocumentWorkspaceCommandsDelegateBase.qml](imtdocgui/Delegates/DocumentWorkspaceCommandsDelegateBase.qml)
+- **Базовый тип:** [`Item`](https://doc.qt.io/qt-6/qml-qtquick-item.html)
+
+**Свойства**
+
+- `view: Item`
+
+**Сигналы**
+
+- `commandActivated(string commandId)`
+
+**Функции**
+
+- `commandHandle(commandId)`
+
+### Controllers/ — Контроллеры
+
 <a id="type-imtdocgui-DocumentDataController"></a>
 #### `DocumentDataController`
 
@@ -4923,6 +4945,14 @@
 
 - `getMetaInfo(objectId)`
 - `getHeaders()`
+
+<a id="type-imtguigql-SdlObjectProvider"></a>
+#### `SdlObjectProvider` · _не экспортируется как тип (загружается по пути/внутренний)_
+
+Провайдер данных SDL: загружает данные с сервера и поставляет их представлениям.
+
+- **Файл:** [Providers/SdlObjectProvider.qml](imtguigql/Providers/SdlObjectProvider.qml)
+- **Базовый тип:** [`QtObject`](https://doc.qt.io/qt-6/qml-qtqml-qtobject.html)
 
 ### Services/ — Сервисы
 

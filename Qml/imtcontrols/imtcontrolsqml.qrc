@@ -108,6 +108,7 @@
                 <file alias="imtcontrols/Models/UuidGenerator.qml">Models/UuidGenerator.qml</file>
                 <file alias="imtcontrols/Models/SortController.qml">Models/SortController.qml</file>
                 <file alias="imtcontrols/Models/StateMachine.qml">Models/StateMachine.qml</file>
+                <file alias="imtcontrols/Models/TableProperties.qml">Models/TableProperties.qml</file>
                 <file alias="imtcontrols/Models/TreeItemModelConverter.qml">Models/TreeItemModelConverter.qml</file>
                 <file alias="imtcontrols/Models/TreeItemModelObserver.qml">Models/TreeItemModelObserver.qml</file>
                 <file alias="imtcontrols/Models/CommandsController.qml">Models/CommandsController.qml</file>
@@ -139,6 +140,7 @@
                 <file alias="imtcontrols/Views/TableBase.qml">Views/TableBase.qml</file>
                 <file alias="imtcontrols/Views/TableCellDelegate.qml">Views/TableCellDelegate.qml</file>
                 <file alias="imtcontrols/Views/TableCellDelegateBase.qml">Views/TableCellDelegateBase.qml</file>
+                <file alias="imtcontrols/Views/TableCellDelegateSimple.qml">Views/TableCellDelegateSimple.qml</file>
                 <file alias="imtcontrols/Views/TableCellTextDelegate.qml">Views/TableCellTextDelegate.qml</file>
                 <file alias="imtcontrols/Views/TableCellTextWithTooltipDelegate.qml">Views/TableCellTextWithTooltipDelegate.qml</file>
                 <file alias="imtcontrols/Views/TableCellRowNumberDelegate.qml">Views/TableCellRowNumberDelegate.qml</file>
