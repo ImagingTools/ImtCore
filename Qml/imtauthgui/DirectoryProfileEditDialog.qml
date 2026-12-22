@@ -11,7 +11,8 @@ import imtauthgui 1.0
  *
  * Changes what the organization tells the others in the directory: about it, its industry, country, website
  * and the roles it offers. The visibility switches stay on the page. The dialog stays open until the server
- * has stored the profile, a refused one is shown and can be corrected.
+ * has stored the profile, a refused one is shown and can be corrected. A website that is no address is not saved,
+ * and changes are not dropped without a question.
  */
 Dialog {
 	id: editDialog
@@ -19,7 +20,7 @@ Dialog {
 	// Up to 1000 px, narrower windows get the dialog at their width less the margins
 	width: Math.min(ModalDialogManager.activeView.width - 2 * Style.marginXL, Style.sizeHintXXXL)
 	title: qsTr("Profile in the directory")
-	notClosingButtons: Enums.save
+	notClosingButtons: Enums.save | Enums.cancel
 
 	property string tenantId: ""
 	// ContractsApiClient
@@ -31,7 +32,7 @@ Dialog {
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
-		addButton(Enums.save, qsTr("Save"), true, false, "primary")
+		addButton(Enums.save, qsTr("Save profile"), true, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 		if (editDialog.contentItem)
 			editDialog.contentItem.init()
@@ -39,12 +40,40 @@ Dialog {
 
 	onFinished: {
 		var content = editDialog.contentItem
+		if (buttonId == Enums.cancel) {
+			editDialog.requestClose(function(closed) {
+				if (closed)
+					editDialog.closeNow()
+			})
+			return
+		}
 		if (buttonId != Enums.save || !content || editDialog.__isSaving || !editDialog.contractsApiClient)
 			return
+		if (!content.isValid()) {
+			content.revealErrors()
+			return
+		}
 		var profile = content.result()
 		editDialog.__isSaving = true
 		editDialog.buttons.setButtonState(Enums.save, false)
 		editDialog.contractsApiClient.setDirectoryProfile(editDialog.tenantId, profile)
+	}
+
+	// Changes are dropped only on the answer Yes
+	function requestClose(callback) {
+		var content = editDialog.contentItem
+		if (!content || !content.isChanged()) {
+			callback(true)
+			return
+		}
+		ModalDialogManager.showConfirmationDialog(qsTr("Unsaved changes"), qsTr("The changes of the profile are not saved. Close it and lose them?"), function(result) {
+			callback(result === Enums.yes)
+		}, false, true)
+	}
+
+	function closeNow() {
+		editDialog.notClosingButtons = 0
+		editDialog.finished(Enums.close)
 	}
 
 	Connections {
@@ -54,7 +83,7 @@ Dialog {
 			if (!editDialog.__isSaving)
 				return
 			editDialog.__isSaving = false
-			editDialog.finished(Enums.close)
+			editDialog.closeNow()
 		}
 
 		function onCommandFailed(command, errorMessage) {
@@ -90,6 +119,27 @@ Dialog {
 				if (website === "" || website.indexOf("http://") === 0 || website.indexOf("https://") === 0)
 					return website
 				return "https://" + website
+			}
+
+			function isValid() {
+				return websiteInput.acceptableInput
+			}
+
+			function revealErrors() {
+				websiteInput.revealError()
+			}
+
+			// Something differs from the saved profile
+			function isChanged() {
+				var current = editContent.result()
+				var saved = editDialog.profile
+				var savedRoles = (saved.offeredRoleIds || []).slice().sort()
+				var currentRoles = current.offeredRoleIds.slice().sort()
+				return current.description !== (saved.description || "")
+					|| current.industry !== (saved.industry || "")
+					|| current.country !== (saved.country || "")
+					|| current.website !== (saved.website || "")
+					|| JSON.stringify(currentRoles) !== JSON.stringify(savedRoles)
 			}
 
 			// The whole profile with the visibility of the saved one
@@ -162,12 +212,20 @@ Dialog {
 						color: Style.inactiveTextColor
 					}
 
+					// A host with a dot, with or without the scheme and a path; empty is no website
+					RegularExpressionValidator {
+						id: websiteValidator
+						regularExpression: /^$|^(https?:\/\/)?[^\s\/.:]+(\.[^\s\/.:]+)+(:\d+)?(\/\S*)?$/
+					}
+
 					GroupElementView {
 						width: parent.width
 
 						TextInputElementView {
 							id: descriptionInput
+							objectName: "ProfileAbout"
 							name: qsTr("About the organization")
+							description: qsTr("%1 of %2").arg(descriptionInput.text.length).arg(descriptionInput.maximumLength)
 							placeHolderText: qsTr("What the organization does, in a sentence or two")
 							maximumLength: 2000
 						}
@@ -188,6 +246,11 @@ Dialog {
 
 						TextInputElementView {
 							id: websiteInput
+							objectName: "ProfileWebsite"
+							textInputValidator: websiteValidator
+							showErrorWhenInvalid: true
+							deferErrorUntilEdited: true
+							errorText: qsTr("Enter the address of the site, e.g. example.com")
 							name: qsTr("Website")
 							placeHolderText: qsTr("e.g. example.com")
 							description: qsTr("https:// is added when the address has no scheme")
