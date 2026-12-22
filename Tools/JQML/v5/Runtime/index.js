@@ -9,7 +9,7 @@ const { Component } = require('./QtQml/Component')
 const { Timer } = require('./QtQml/Timer')
 const { Connections } = require('./QtQml/Connections')
 const { Binding } = require('./QtQml/Binding')
-const { aliasValue, withAliasField, bindAliasField } = require('./QtQml/AliasValue')
+const { aliasValue, withAliasField, bindAliasField, resolveAliasTarget } = require('./QtQml/AliasValue')
 const { ListModel } = require('./QtQml/Models/ListModel')
 const { Instantiator } = require('./QtQml/Models/Instantiator')
 const { ItemSelectionModel } = require('./QtQml/Models/ItemSelectionModel')
@@ -173,11 +173,12 @@ function writeAliasField(target, name, field, kind, next){
     owner.$write(id, withAliasField(aliasValue(owner.$v[id], kind), field, next))
 }
 
-// Binding written on an alias goes to the aliased property, evaluated with the alias owner as self
-function bindAlias(owner, name, fn, scope){
+// Binding written on an alias goes to the aliased property, evaluated with the alias owner as self, or with the object
+// whose document writes it (subAssign)
+function bindAlias(owner, name, fn, scope, self = owner){
     let [target, id, field, kind] = owner.constructor.$aliases[name](owner)
-    if(field === undefined) return target.$bind(id, fn, scope, owner)
-    return bindAliasField(target, id, field, kind, fn, scope, owner)
+    if(field === undefined) return target.$bind(id, fn, scope, self)
+    return bindAliasField(target, id, field, kind, fn, scope, self)
 }
 
 // QML methods are bound to their object, also when read as a value: obj.ping.connect(handler).
@@ -408,6 +409,12 @@ function subAssign(owner, name, entries, scope){
     if(target && target.constructor && target.constructor.$type && target.$v){
         for(let [key, isExpression, value] of entries){
             let prop = target.constructor.$type.propByName.get(key)
+            // an alias of the type of the object: table.cacheBuffer, an alias of the property of a view inside the table
+            if(!prop && resolveAliasTarget(target, key)){
+                if(isExpression) bindAlias(target, key, value, scope, owner)
+                else target[key] = value
+                continue
+            }
             if(!prop){
                 engine.reportError('Cannot assign to non-existent property "' + key + '"', owner.constructor.name + '.' + name)
                 continue
