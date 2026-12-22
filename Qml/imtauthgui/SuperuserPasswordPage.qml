@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
+import imtgui 1.0
 import imtguigql 1.0
 import imtauthgui 1.0
 import imtcontrols 1.0
@@ -16,6 +17,8 @@ Rectangle {
 
 	property bool isSubmitting: false;
 	property string errorMessage: "";
+	// The server accepts the account only with the token it wrote to a file on its machine
+	property bool setupTokenRequired: ApplicationInfoProvider.setupTokenRequired;
 
 	signal passwordSetted();
 
@@ -35,6 +38,68 @@ Rectangle {
 		userGeneralEditor.mailInput.forceActiveFocus();
 	}
 
+	// Tab can move the focus to a field outside the visible part of a small window: the form scrolls it into view
+	function ensureFieldVisible(field){
+		let fieldTop = field.mapToItem(setupContainer, 0, 0).y;
+		let fieldBottom = fieldTop + field.height;
+		if (fieldTop < setupViewport.contentY){
+			setupViewport.contentY = Math.max(0, fieldTop - Style.marginM);
+		}
+		else if (fieldBottom > setupViewport.contentY + setupViewport.height){
+			setupViewport.contentY = Math.max(0, Math.min(setupViewport.contentHeight - setupViewport.height, fieldBottom - setupViewport.height + Style.marginM));
+		}
+	}
+
+	Connections {
+		target: setupTokenInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (setupTokenInput.controlItem.activeFocus){
+				root.ensureFieldVisible(setupTokenInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.nameInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.nameInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.nameInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.mailInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.mailInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.mailInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.passwordInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.passwordInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.passwordInput);
+			}
+		}
+	}
+
+	Connections {
+		target: userGeneralEditor.confirmPasswordInput.controlItem;
+
+		function onActiveFocusChanged(){
+			if (userGeneralEditor.confirmPasswordInput.controlItem.activeFocus){
+				root.ensureFieldVisible(userGeneralEditor.confirmPasswordInput);
+			}
+		}
+	}
+
 	function setSuperuserPassword(){
 		root.errorMessage = "";
 		root.isSubmitting = true;
@@ -52,6 +117,7 @@ Rectangle {
 				m_password: userGeneralEditor.passwordInput.text;
 				m_mail: userGeneralEditor.mailInput.text;
 				m_name: userGeneralEditor.nameInput.text;
+				m_setupToken: setupTokenInput.text.trim();
 			}
 		}
 
@@ -94,251 +160,296 @@ Rectangle {
 		onClicked: {}
 	}
 
-	Rectangle {
-		id: setupContainer;
+	// Shows that the form goes on below the window, e.g. to the setup token or the button
+	CustomScrollbar {
+		id: setupScrollbar;
 
-		anchors.horizontalCenter: parent.horizontalCenter;
-		anchors.verticalCenter: parent.verticalCenter;
+		z: setupViewport.z + 1;
+		anchors.right: setupViewport.right;
+		anchors.top: setupViewport.top;
+		anchors.bottom: setupViewport.bottom;
+		secondSize: Style.marginM;
+		targetItem: setupViewport;
+	}
 
-		width: Style.sizeHintXXL;
-		height: heroItem.height + bodyColumn.height;
+	Flickable {
+		id: setupViewport;
 
-		radius: Style.radiusXL;
-		color: Style.baseColor;
-		border.width: 1;
-		border.color: Style.borderColor;
-
+		anchors.centerIn: root;
+		width: Math.min(Style.sizeHintXXL, root.width);
+		height: Math.min(setupContainer.height, root.height);
+		contentWidth: setupViewport.width;
+		contentHeight: setupContainer.height;
+		flickableDirection: Flickable.VerticalFlick;
+		boundsBehavior: Flickable.StopAtBounds;
 		clip: true;
 
-		// Hero: an icon badge + purpose-built heading instead of the login page's
-		// generic "Welcome to X" - this only ever appears once, on a fresh server
-		// with no administrator yet, so it should read as a distinct, deliberate
-		// setup step rather than a reskinned login form. AdminPanel is one of the
-		// icon set's existing template icons (see Include/imtgui/Resources/Icons/
-		// Template), same family as the Error/Alert/Ok icons already used by
-		// PopupManager - not a one-off addition.
-		Item {
-			id: heroItem;
+		Rectangle {
+			id: setupContainer;
 
-			width: parent.width;
-			height: heroColumn.height + Style.marginXL + Style.marginL;
+			width: setupViewport.width;
+			height: heroItem.height + Style.marginL + bodyColumn.height;
 
-			Column {
-				id: heroColumn;
+			radius: Style.radiusXL;
+			color: Style.baseColor;
+			border.width: 1;
+			border.color: Style.borderColor;
 
-				anchors.top: parent.top;
-				anchors.topMargin: Style.marginXL;
-				anchors.horizontalCenter: parent.horizontalCenter;
+			clip: true;
 
-				width: parent.width - 2 * Style.marginXL;
-				spacing: Style.marginM;
+			// Hero: an icon badge + purpose-built heading instead of the login page's
+			// generic "Welcome to X" - this only ever appears once, on a fresh server
+			// with no administrator yet, so it should read as a distinct, deliberate
+			// setup step rather than a reskinned login form. AdminPanel is one of the
+			// icon set's existing template icons (see Include/imtgui/Resources/Icons/
+			// Template), same family as the Error/Alert/Ok icons already used by
+			// PopupManager - not a one-off addition.
+			Item {
+				id: heroItem;
 
-				Item {
-					id: iconBadgeItem;
-					width: parent.width;
-					height: Style.iconSizeXXL;
-
-					Rectangle {
-						id: iconBadge;
-						anchors.horizontalCenter: parent.horizontalCenter;
-						width: Style.iconSizeXXL;
-						height: Style.iconSizeXXL;
-						radius: width / 2;
-						color: Style.imagingToolsAccentColor;
-						opacity: Style.popupIconChipOpacity;
-					}
-
-					Image {
-						anchors.centerIn: iconBadge;
-						width: Style.iconSizeMedium;
-						height: width;
-						sourceSize.width: width;
-						sourceSize.height: height;
-						source: "../../../" + Style.getIconPath("Icons/AdminPanel", Icon.State.On, Icon.Mode.Normal);
-					}
-				}
-
-				Text {
-					width: parent.width;
-
-					color: Style.titleColor;
-					font.family: Style.fontFamilyBold;
-					font.pixelSize: Style.fontSizeXXL;
-
-					horizontalAlignment: Text.AlignHCenter;
-					wrapMode: Text.Wrap;
-
-					text: qsTr("Create the administrator account");
-				}
-
-				Text {
-					width: parent.width;
-
-					color: Style.subtitleColor;
-					font.family: Style.fontFamily;
-					font.pixelSize: Style.fontSizeM;
-
-					horizontalAlignment: Text.AlignHCenter;
-					wrapMode: Text.Wrap;
-
-					text: qsTr("This server doesn't have one yet. Set a name and password below - you'll sign in with them right after.");
-				}
-			}
-
-			Rectangle {
-				anchors.left: parent.left;
-				anchors.right: parent.right;
-				anchors.bottom: parent.bottom;
-				height: 1;
-				color: Style.borderColor;
-			}
-		}
-
-		Column {
-			id: bodyColumn;
-
-			anchors.top: heroItem.bottom;
-			anchors.topMargin: Style.marginL;
-			anchors.horizontalCenter: parent.horizontalCenter;
-
-			spacing: Style.marginL;
-			width: setupContainer.width - 2 * Style.marginXL;
-
-			UserGeneralEditor {
-				id: userGeneralEditor;
 				width: parent.width;
-				userData: userDataModel;
-				passwordPolicy: passwordPolicyProvider;
-				canHideGroup: false;
-				readOnly: root.isSubmitting;
-				usernameInput.readOnly: true;
+				height: heroColumn.height + Style.marginXL + Style.marginL;
 
-				// Per-field inline validation text (TextInputElementView.showErrorWhenInvalid)
-				// fires on every keystroke - live email regex, in particular - and resizes
-				// its field immediately, which made the whole card (and the button below it)
-				// visibly jump while typing. The Create button is already disabled until the
-				// form is valid, so per-keystroke error text isn't pulling its weight here.
-				usernameInput.showErrorWhenInvalid: false;
-				nameInput.showErrorWhenInvalid: false;
-				mailInput.showErrorWhenInvalid: false;
-				confirmPasswordInput.showErrorWhenInvalid: false;
+				Column {
+					id: heroColumn;
 
-				// Without the inline errors the required fields are marked up front instead.
-				mailInput.isRequired: true;
-				passwordInput.isRequired: true;
-				confirmPasswordInput.isRequired: true;
-
-				onEmitUpdateModel: {
-					updateModel();
-				}
-
-				onUserDataChanged: {
-					updateGui();
-				}
-			}
-
-			// Same accent-rail + icon-chip banner language as the app's popup error
-			// messages (see PopupContainer.qml / Style.popupError*) - so a failed
-			// attempt reads as "the same kind of error you always see here", not a
-			// one-off. Sits right below the (still filled-in) form so nothing needs
-			// retyping.
-			Rectangle {
-				id: errorBanner;
-
-				visible: root.errorMessage !== "";
-				width: parent.width;
-				height: errorRow.height + 2 * Style.marginM;
-
-				radius: Style.radiusM + 2;
-				color: Style.popupErrorBackgroundColor;
-				border.width: 1;
-				border.color: Style.borderColor;
-				clip: true;
-
-				Rectangle {
-					id: errorAccentRail;
-					anchors.left: parent.left;
 					anchors.top: parent.top;
-					anchors.bottom: parent.bottom;
-					width: 4;
-					color: Style.popupErrorAccentColor;
-				}
+					anchors.topMargin: Style.marginXL;
+					anchors.horizontalCenter: parent.horizontalCenter;
 
-				Row {
-					id: errorRow;
+					width: parent.width - 2 * Style.marginXL;
+					spacing: Style.marginM;
 
-					anchors.left: parent.left;
-					anchors.right: parent.right;
-					anchors.verticalCenter: parent.verticalCenter;
-					anchors.leftMargin: Style.marginM + errorAccentRail.width;
-					anchors.rightMargin: Style.marginM;
-					spacing: Style.marginS;
+					Item {
+						id: iconBadgeItem;
+						width: parent.width;
+						height: Style.iconSizeXXL;
 
-					Image {
-						width: Style.iconSizeM;
-						height: width;
-						anchors.verticalCenter: parent.verticalCenter;
-						sourceSize.width: width;
-						sourceSize.height: height;
-						source: "../../../" + Style.getIconPath("Icons/Error", Icon.State.On, Icon.Mode.Normal);
+						Rectangle {
+							id: iconBadge;
+							anchors.horizontalCenter: parent.horizontalCenter;
+							width: Style.iconSizeXXL;
+							height: Style.iconSizeXXL;
+							radius: width / 2;
+							color: Style.imagingToolsAccentColor;
+							opacity: Style.popupIconChipOpacity;
+						}
+
+						Image {
+							anchors.centerIn: iconBadge;
+							width: Style.iconSizeMedium;
+							height: width;
+							sourceSize.width: width;
+							sourceSize.height: height;
+							source: "../../../" + Style.getIconPath("Icons/AdminPanel", Icon.State.On, Icon.Mode.Normal);
+						}
 					}
 
 					Text {
-						width: errorRow.width - Style.iconSizeM - errorRow.spacing;
+						width: parent.width;
 
-						text: root.errorMessage;
-						color: Style.errorTextColor;
+						color: Style.titleColor;
+						font.family: Style.fontFamilyBold;
+						font.pixelSize: Style.fontSizeXXL;
+
+						horizontalAlignment: Text.AlignHCenter;
+						wrapMode: Text.Wrap;
+
+						text: qsTr("Create the administrator account");
+					}
+
+					Text {
+						width: parent.width;
+
+						color: Style.subtitleColor;
 						font.family: Style.fontFamily;
 						font.pixelSize: Style.fontSizeM;
+
+						horizontalAlignment: Text.AlignHCenter;
 						wrapMode: Text.Wrap;
+
+						text: qsTr("This server doesn't have one yet. Set a name and password below - you'll sign in with them right after.");
 					}
+				}
+
+				Rectangle {
+					anchors.left: parent.left;
+					anchors.right: parent.right;
+					anchors.bottom: parent.bottom;
+					height: 1;
+					color: Style.borderColor;
 				}
 			}
 
-			Item {
-				width: parent.width;
-				height: buttonContent.height + Style.marginL;
+			Column {
+				id: bodyColumn;
 
-				Column {
-					id: buttonContent;
-					anchors.centerIn: parent;
-					spacing: Style.marginM;
+				anchors.top: heroItem.bottom;
+				anchors.topMargin: Style.marginL;
+				anchors.horizontalCenter: parent.horizontalCenter;
+
+				spacing: Style.marginL;
+				width: setupContainer.width - 2 * Style.marginXL;
+
+				TextInputElementView {
+					id: setupTokenInput;
+
+					objectName: "SetupTokenInput";
+
+					visible: root.setupTokenRequired;
 					width: parent.width;
 
-					Button {
-						id: okButton;
-						anchors.horizontalCenter: parent.horizontalCenter;
+					name: qsTr("Setup token");
+					description: qsTr("The server wrote the setup token to a file on its machine. The log of the server names the file.");
+					isRequired: true;
+					placeHolderText: qsTr("Enter the setup token");
+					readOnly: root.isSubmitting;
+					showErrorWhenInvalid: false;
+				}
 
-						enabled: !root.isSubmitting &&
-								 userGeneralEditor.mailInput.acceptableInput &&
-								 userGeneralEditor.passwordAccepted();
+				UserGeneralEditor {
+					id: userGeneralEditor;
+					width: parent.width;
+					userData: userDataModel;
+					passwordPolicy: passwordPolicyProvider;
+					canHideGroup: false;
+					readOnly: root.isSubmitting;
+					usernameInput.readOnly: true;
 
-						text: qsTr("Create account");
+					// Per-field inline validation text (TextInputElementView.showErrorWhenInvalid)
+					// fires on every keystroke - live email regex, in particular - and resizes
+					// its field immediately, which made the whole card (and the button below it)
+					// visibly jump while typing. The Create button is already disabled until the
+					// form is valid, so per-keystroke error text isn't pulling its weight here.
+					usernameInput.showErrorWhenInvalid: false;
+					nameInput.showErrorWhenInvalid: false;
+					mailInput.showErrorWhenInvalid: false;
+					confirmPasswordInput.showErrorWhenInvalid: false;
 
-						onClicked: {
-							root.setSuperuserPassword();
+					// Without the inline errors the required fields are marked up front instead.
+					mailInput.isRequired: true;
+					passwordInput.isRequired: true;
+					confirmPasswordInput.isRequired: true;
+
+					onEmitUpdateModel: {
+						updateModel();
+					}
+
+					onUserDataChanged: {
+						updateGui();
+					}
+				}
+
+				// Same accent-rail + icon-chip banner language as the app's popup error
+				// messages (see PopupContainer.qml / Style.popupError*) - so a failed
+				// attempt reads as "the same kind of error you always see here", not a
+				// one-off. Sits right below the (still filled-in) form so nothing needs
+				// retyping.
+				Rectangle {
+					id: errorBanner;
+
+					visible: root.errorMessage !== "";
+					width: parent.width;
+					height: errorRow.height + 2 * Style.marginM;
+
+					radius: Style.radiusM + 2;
+					color: Style.popupErrorBackgroundColor;
+					border.width: 1;
+					border.color: Style.borderColor;
+					clip: true;
+
+					Rectangle {
+						id: errorAccentRail;
+						anchors.left: parent.left;
+						anchors.top: parent.top;
+						anchors.bottom: parent.bottom;
+						width: 4;
+						color: Style.popupErrorAccentColor;
+					}
+
+					Row {
+						id: errorRow;
+
+						anchors.left: parent.left;
+						anchors.right: parent.right;
+						anchors.verticalCenter: parent.verticalCenter;
+						anchors.leftMargin: Style.marginM + errorAccentRail.width;
+						anchors.rightMargin: Style.marginM;
+						spacing: Style.marginS;
+
+						Image {
+							width: Style.iconSizeM;
+							height: width;
+							anchors.verticalCenter: parent.verticalCenter;
+							sourceSize.width: width;
+							sourceSize.height: height;
+							source: "../../../" + Style.getIconPath("Icons/Error", Icon.State.On, Icon.Mode.Normal);
 						}
 
-						Loading {
-							visible: root.isSubmitting;
-							anchors.right: parent.right;
-							anchors.rightMargin: Style.marginS;
-							anchors.verticalCenter: parent.verticalCenter;
-							width: Style.iconSizeS;
-							height: Style.iconSizeS;
-							color: "transparent";
-							background.color: "transparent";
-							indicatorSize: Style.iconSizeXS;
-							z: 20;
+						Text {
+							width: errorRow.width - Style.iconSizeM - errorRow.spacing;
+
+							text: root.errorMessage;
+							color: Style.errorTextColor;
+							font.family: Style.fontFamily;
+							font.pixelSize: Style.fontSizeM;
+							wrapMode: Text.Wrap;
 						}
 					}
 				}
-			}
 
-			// Bottom breathing room, matching AuthorizationPage's card.
-			Item {
-				width: 1;
-				height: Style.marginM;
+				Item {
+					width: parent.width;
+					height: buttonContent.height + Style.marginL;
+
+					Column {
+						id: buttonContent;
+						anchors.centerIn: parent;
+						spacing: Style.marginM;
+						width: parent.width;
+
+						Button {
+							id: okButton;
+							anchors.horizontalCenter: parent.horizontalCenter;
+
+							enabled: !root.isSubmitting &&
+									 (!root.setupTokenRequired || setupTokenInput.text.trim() !== "") &&
+									 userGeneralEditor.mailInput.acceptableInput &&
+									 userGeneralEditor.passwordAccepted();
+
+							text: qsTr("Create account");
+
+							onActiveFocusChanged: {
+								if (okButton.activeFocus){
+									root.ensureFieldVisible(okButton);
+								}
+							}
+
+							onClicked: {
+								root.setSuperuserPassword();
+							}
+
+							Loading {
+								visible: root.isSubmitting;
+								anchors.right: parent.right;
+								anchors.rightMargin: Style.marginS;
+								anchors.verticalCenter: parent.verticalCenter;
+								width: Style.iconSizeS;
+								height: Style.iconSizeS;
+								color: "transparent";
+								background.color: "transparent";
+								indicatorSize: Style.iconSizeXS;
+								z: 20;
+							}
+						}
+					}
+				}
+
+				// Bottom breathing room, matching AuthorizationPage's card.
+				Item {
+					width: 1;
+					height: Style.marginM;
+				}
 			}
 		}
 	}
