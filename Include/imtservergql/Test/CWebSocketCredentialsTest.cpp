@@ -36,7 +36,6 @@
 #include <imtservergql/CAccessChangePublisherComp.h>
 #include <imtauth/CPersonalAccessTokenManagerComp.h>
 #include <imtauthgql/CConnectionCodesNotificationPublisherComp.h>
-#include <imtauthgql/CCrossTenantMessageNotificationPublisherComp.h>
 #include <imtauthgql/CTenantNotificationPublisherComp.h>
 #include <imtservergql/CConnectionStatusSubscriberControllerComp.h>
 #include <imtservergql/CObjectCollectionChangeNotifierComp.h>
@@ -1514,11 +1513,6 @@ void CWebSocketCredentialsTest::RecipientChannelsAreDeclaredByCommand()
 	QVERIFY(IsOpen(*connectionCodes, Controller::SK_RECIPIENT, request("OnOrganizationConnectionsChanged")));
 	QVERIFY(!IsOpen(*connectionCodes, Controller::SK_RECIPIENT, request("OnMembershipNotification")));
 
-	icomp::TSimSharedComponentPtr<imtauthgql::CCrossTenantMessageNotificationPublisherComp> messages;
-	messages->InsertMultiAttr("CommandIds", QString("OnCrossTenantMessageNotification"));
-	messages->InitComponent();
-	QVERIFY(IsOpen(*messages, Controller::SK_RECIPIENT, request("OnCrossTenantMessageNotification")));
-
 	icomp::TSimSharedComponentPtr<imtauthgql::CTenantNotificationPublisherComp> restrictedMembership;
 	restrictedMembership->InsertMultiAttr("CommandIds", QString("OnMembershipNotification"));
 	restrictedMembership->InsertMultiAttr("ReadPermissions", QByteArray("/Read"));
@@ -1531,12 +1525,6 @@ void CWebSocketCredentialsTest::RecipientChannelsAreDeclaredByCommand()
 	restrictedCodes->InitComponent();
 	QVERIFY(!IsOpen(*restrictedCodes, Controller::SK_RECIPIENT, request("OnConnectionCodesNotification")));
 	QVERIFY(!IsOpen(*restrictedCodes, Controller::SK_RECIPIENT, request("OnOrganizationConnectionsChanged")));
-
-	icomp::TSimSharedComponentPtr<imtauthgql::CCrossTenantMessageNotificationPublisherComp> restrictedMessages;
-	restrictedMessages->InsertMultiAttr("CommandIds", QString("OnCrossTenantMessageNotification"));
-	restrictedMessages->InsertMultiAttr("ReadPermissions", QByteArray("/Read"));
-	restrictedMessages->InitComponent();
-	QVERIFY(!IsOpen(*restrictedMessages, Controller::SK_RECIPIENT, request("OnCrossTenantMessageNotification")));
 
 	// Not by default
 	icomp::TSimSharedComponentPtr<CPlainPublisherComp> plain;

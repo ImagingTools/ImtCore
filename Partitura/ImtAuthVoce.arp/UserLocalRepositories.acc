@@ -46,42 +46,6 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="SQLiteCrossTenantMessageRepository" PackageId="ImtUserAdministrationVoce" ComponentId="SQLiteCrossTenantMessageRepository">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
-        <Element Id="SQLiteOrderRequestRepository" PackageId="ImtUserAdministrationVoce" ComponentId="SQLiteOrderRequestRepository">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="DatabaseEngine" Type="Reference" ExportId="DatabaseEngine">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="VersionInfo" Type="Reference" ExportId="VersionInfo">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
         <Element Id="SQLiteRoleRepository" PackageId="ImtUserAdministrationVoce" ComponentId="SQLiteRoleRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -466,8 +430,6 @@
     <ExportedComponents>
         <Component ExportedId="RoleRepository" ComponentId="SQLiteRoleRepository"/>
         <Component ExportedId="SQLiteContractRepository" ComponentId="SQLiteContractRepository"/>
-        <Component ExportedId="SQLiteCrossTenantMessageRepository" ComponentId="SQLiteCrossTenantMessageRepository"/>
-        <Component ExportedId="SQLiteOrderRequestRepository" ComponentId="SQLiteOrderRequestRepository"/>
         <Component ExportedId="SQLiteTenantConnectionCodeRepository" ComponentId="SQLiteTenantConnectionCodeRepository"/>
         <Component ExportedId="SQLiteTenantConnectionRepository" ComponentId="SQLiteTenantConnectionRepository"/>
         <Component ExportedId="SQLiteTenantConnectionRequestRepository" ComponentId="SQLiteTenantConnectionRequestRepository"/>

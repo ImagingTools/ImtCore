@@ -34,7 +34,6 @@ static const inline QByteArray s_ownershipTransferred = QByteArrayLiteral("imtau
 static const inline QByteArray s_membershipPermissionsChanged = QByteArrayLiteral("imtauth.MembershipPermissionsChanged");
 static const inline QByteArray s_membershipEnded = QByteArrayLiteral("imtauth.MembershipEnded");
 static const inline QByteArray s_memberLeft = QByteArrayLiteral("imtauth.MemberLeft");
-static const inline QByteArray s_crossTenantMessageReceived = QByteArrayLiteral("imtauth.CrossTenantMessageReceived");
 static const inline QByteArray s_connectionRequestReceived = QByteArrayLiteral("imtauth.ConnectionRequestReceived");
 static const inline QByteArray s_connectionRequestApproved = QByteArrayLiteral("imtauth.ConnectionRequestApproved");
 static const inline QByteArray s_connectionRequestRejected = QByteArrayLiteral("imtauth.ConnectionRequestRejected");
