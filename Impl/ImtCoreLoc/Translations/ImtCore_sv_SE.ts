@@ -7051,6 +7051,30 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>No</source>
         <translation>Nej</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Kryptering</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS från början (port 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (port 587 eller 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Lämna tomt om servern inte kräver inloggning</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Avsändare</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Om tomt används användarnamnet</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -13180,6 +13204,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <translation>Detta dokument delades med din organisation endast för visning. Ändringar kan inte sparas.</translation>
     </message>
     <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
+    </message>
+    <message>
         <location line="+265"/>
         <source>Unable to get a model for document. Error: Document data controller is invalid</source>
         <translation>Det gick inte att hämta en modell för dokumentet. Fel: Dokumentets datastyrenhet är ogiltig</translation>
@@ -13198,6 +13226,10 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+174"/>
         <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
         <translation>Detta dokument delades med din organisation endast för visning. Ändringar kan inte sparas.</translation>
+    </message>
+    <message>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Detta är ett systemdokument. Endast superanvändaren kan ändra det.</translation>
     </message>
     <message>
         <location line="+104"/>
@@ -19807,6 +19839,19 @@ Indata-ID: </translation>
     </message>
 </context>
 <context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document</source>
+        <translation>Systemdokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Systemdokument: endast superanvändaren kan ändra det</translation>
+    </message>
+</context>
+<context>
     <name>TableHeaderParamComp</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
@@ -23265,6 +23310,16 @@ Indata-ID: </translation>
     </message>
     <message>
         <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>Only the superuser can make system documents</source>
+        <translation>Endast superanvändaren kan göra dokument till systemdokument</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtservergql/CObjectCollectionControllerCompBase.cpp"/>
         <source>The document is already in the target space</source>
         <translation>Dokumentet finns redan i målutrymmet</translation>
     </message>
@@ -23350,6 +23405,11 @@ Indata-ID: </translation>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
         <source>Personal space</source>
         <translation>Personligt utrymme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>
+        <source>System documents</source>
+        <translation>Systemdokument</translation>
     </message>
     <message>
         <location filename="../../../Qml/imtguigql/TransferDocumentsDialog.qml"/>

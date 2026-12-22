@@ -468,15 +468,17 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 			.arg(assigneesSql)
 		+ reporterSql
 		+ QString(", %1, %2, %3, ")
-			.arg(convSql)
-			.arg(msgSql)
-			.arg(ticketPtr->IsLocked() ? "TRUE" : "FALSE")
+			.arg(
+						convSql,
+						msgSql,
+						ticketPtr->IsLocked() ? "TRUE" : "FALSE")
 		+ lockReasonSql
 		+ QString(", %1, %2, '%3', '%4');")
-			.arg(resolvedSql)
-			.arg(closedSql)
-			.arg(nowUtc)
-			.arg(nowUtc);
+			.arg(
+						resolvedSql,
+						closedSql,
+						nowUtc,
+						nowUtc);
 
 	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(ticketId));
 
@@ -489,9 +491,10 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CSupportTicketDbDelegateComp::Cre
 			"\nINSERT INTO \"TicketEntityReferences\" "
 			"(\"TicketId\", \"EntityReferenceId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(imtdb::EscapeSql(QString::fromUtf8(ticketId)))
-			.arg(escapedRefId)
-			.arg(nowUtc);
+			.arg(
+						imtdb::EscapeSql(QString::fromUtf8(ticketId)),
+						escapedRefId,
+						nowUtc);
 	}
 
 	NewObjectQuery retVal;
@@ -548,24 +551,26 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 			"\"MessageId\"=%7, "
 			"\"Locked\"=%8, "
 			"\"LockReason\"=")
-			.arg(ticketPtr->GetTicketType())
-			.arg(ticketPtr->GetStatus())
-			.arg(ticketPtr->GetStateReason())
-			.arg(ticketPtr->GetPriority())
-			.arg(assigneesSql)
-			.arg(convSql)
-			.arg(msgSql)
-			.arg(ticketPtr->IsLocked() ? "TRUE" : "FALSE")
+			.arg(
+						QString::number(int(ticketPtr->GetTicketType())),
+						QString::number(int(ticketPtr->GetStatus())),
+						QString::number(int(ticketPtr->GetStateReason())),
+						QString::number(int(ticketPtr->GetPriority())),
+						assigneesSql,
+						convSql,
+						msgSql,
+						ticketPtr->IsLocked() ? "TRUE" : "FALSE")
 		+ lockReasonSql
 		+ QString(
 			", \"ResolvedAt\"=%1, "
 			"\"ClosedAt\"=%2, "
 			"\"UpdatedAt\"='%3' "
 			"WHERE \"Id\"='%4';")
-			.arg(resolvedSql)
-			.arg(closedSql)
-			.arg(nowUtc)
-			.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)));
+			.arg(
+						resolvedSql,
+						closedSql,
+						nowUtc,
+						imtdb::EscapeSql(QString::fromUtf8(objectId)));
 
 	combinedQuery += QStringLiteral("\n") + CreateExtendedFieldsUpdateQuery(*ticketPtr, QString::fromUtf8(objectId));
 
@@ -582,9 +587,10 @@ QByteArray CSupportTicketDbDelegateComp::CreateUpdateObjectQuery(
 			"\nINSERT INTO \"TicketEntityReferences\" "
 			"(\"TicketId\", \"EntityReferenceId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(imtdb::EscapeSql(QString::fromUtf8(objectId)))
-			.arg(escapedRefId)
-			.arg(nowUtc);
+			.arg(
+						imtdb::EscapeSql(QString::fromUtf8(objectId)),
+						escapedRefId,
+						nowUtc);
 	}
 
 	return combinedQuery.toUtf8();

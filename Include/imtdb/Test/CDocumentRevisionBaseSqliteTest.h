@@ -53,6 +53,7 @@ private slots:
 	void LegacyWriteAfterAnotherRevisionWasWrittenIsRefusedTest();
 	void LegacyWriteAfterTheDocumentWasDeletedIsRefusedTest();
 	void LegacyGeneratedChangesDescribeTheReplacedRevisionTest();
+	void LegacyTextsWithPlaceMarkersAreStoredAsTypedTest();
 
 private:
 	/**

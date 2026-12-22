@@ -1,8 +1,8 @@
+const viewTransitions = require('./ViewTransitions')
 const engine = require('../Core/engine')
 const { GroupObject } = require('../Core/QtObject')
 const { defineType } = require('../Core/type')
-const { ListModel } = require('../QtQml/Models/ListModel')
-const { ModelContext, modelRows, modelChanged, movedIndex } = require('../QtQml/Models/ModelContext')
+const { createDelegate, releaseDelegate, ModelContext, modelRows, modelChanged, movedIndex } = require('../QtQml/Models/ModelContext')
 const { Item, bits } = require('./Item')
 const { installFlick, flickDirection, wheelScroll, externalMove, FLICK_PROPS, FLICK_SIGNALS, FLICK_ENUMS } = require('./Flickable')
 const QtEnums = require('../Qt/enums')
@@ -50,7 +50,9 @@ class GridView extends Item {
         const { vertical, across, along, perLine } = this.$cellGeometry()
         const cross = vertical ? x : y, main = vertical ? y : x
         if(cross < 0 || main < 0 || !(across > 0) || !(along > 0)) return -1
-        const slot = Math.floor(cross / across)
+        let slot = Math.floor(cross / across)
+        if(vertical ? this.effectiveLayoutDirection : this.verticalLayoutDirection) slot = perLine - 1 - slot
+        if(slot < 0) return -1
         if(slot >= perLine) return -1
         const index = Math.floor(main / along) * perLine + slot
         return this.itemAtIndex(index) ? index : -1
@@ -73,10 +75,10 @@ class GridView extends Item {
         const rows = this.$rows
         const ctx = new ModelContext(rows.row(index), index, rows.data(index))
         ctx.$view = this
-        const item = this.$v[GridView.DELEGATE].createObject(this.$content, null, ctx)
+        const item = createDelegate(this.$viewDelegate(), this.$content, ctx)
         if(!item) return null
         if(!item.$v[Item.Z]) item.z = 1
-        this.$entries.set(index, { item, ctx })
+        this.$entries.set(index, { item, ctx: item.$delegateContext || ctx })
         item.GridView.$write(GridViewAttached.VIEW, this)
         return item
     }
@@ -84,20 +86,29 @@ class GridView extends Item {
     $release(entry){
         entry.item.$culled = true
         engine.markDirty(entry.item, bits.VISIBILITY)
-        entry.item.$releaseLater()
+        releaseDelegate(entry.item)
+    }
+
+    $mirrorChanged(){
+        engine.emit(this, GridView.SIGNAL_effectiveLayoutDirectionChanged)
+        relayout(this)
+    }
+
+    $viewDelegate(){
+        return this.$v[GridView.DELEGATE] || (this.$model && this.$model.$isDelegateModel && this.$model.delegate)
     }
 
     $sync(){
         const model = this.$v[GridView.MODEL]
         if(model !== this.$model){
-            if(this.$model instanceof ListModel) this.$model.$removeView(this)
+            if(this.$model && this.$model.$removeView) this.$model.$removeView(this)
             this.$model = model
-            if(model instanceof ListModel) model.$addView(this)
+            if(model && model.$addView) model.$addView(this)
         }
         for(const entry of this.$entries.values()) this.$release(entry)
         this.$entries.clear()
         this.$rows = modelRows(model)
-        const count = this.$v[GridView.DELEGATE] ? this.$rows.count : 0
+        const count = this.$viewDelegate() ? this.$rows.count : 0
         this.$write(GridView.COUNT, count)
         this.$modelUpdating = true
         this.$moveReason = MOVE_SET_INDEX
@@ -105,6 +116,7 @@ class GridView extends Item {
             const current = this.$v[GridView.CURRENTINDEX]
             this.$write(GridView.CURRENTINDEX, count ? Math.max(0, Math.min(current, count - 1)) : -1)
             this.$layout()
+            viewTransitions.populate(this)
             this.$resetHighlightPosition()
             this.$trackedPositionChanged()
         } finally {
@@ -114,7 +126,7 @@ class GridView extends Item {
     }
 
     $modelChanged(kind, index, count, roles = null, to = -1){
-        if(!(this.$f & engine.COMPLETED) || !this.$v[GridView.DELEGATE]) return
+        if(!(this.$f & engine.COMPLETED) || !this.$viewDelegate()) return
         this.$rows = modelRows(this.$model)
         if(kind === 'change'){
             for(const [row, { ctx }] of this.$entries){
@@ -136,10 +148,13 @@ class GridView extends Item {
             if(row >= index + count) return row - count
             return row >= index ? -1 : row
         }
+        viewTransitions.beforeChange(this, kind, index, count)
         const entries = new Map()
         for(const [row, entry] of this.$entries){
             const next = remap(row)
-            if(next < 0) this.$release(entry)
+            if(next < 0){
+                if(!viewTransitions.remove(this, entry.item)) this.$release(entry)
+            }
             else entries.set(next, entry)
         }
         this.$entries = entries
@@ -152,6 +167,7 @@ class GridView extends Item {
         try {
             this.$write(GridView.CURRENTINDEX, next < 0 && length ? Math.min(current < 0 ? 0 : index, length - 1) : next)
             this.$layout()
+            viewTransitions.afterChange(this)
         } finally {
             this.$modelUpdating = false
         }
@@ -162,7 +178,8 @@ class GridView extends Item {
     $flickBounds(axis){
         let content = axis === 'x' ? this.$v[GridView.CONTENTWIDTH] : this.$v[GridView.CONTENTHEIGHT]
         let size = axis === 'x' ? this.$v[Item.WIDTH] : this.$v[Item.HEIGHT]
-        return { min: 0, max: Math.max(0, content - size) }
+        const min = this.$alongFlow(axis) ? -(this.$headerExtent || 0) : 0
+        return { min, max: Math.max(min, min + content - size) }
     }
 
     $flickAxis(axis){
@@ -391,6 +408,15 @@ class GridView extends Item {
             }
         }
         if(trackedPos < pos && toItemPos < pos) pos = Math.max(trackedPos, toItemPos)
+        if(this.highlightRangeMode){
+            const low = this.preferredHighlightBegin, high = this.preferredHighlightEnd
+            pos = toItemPos < viewPos + low ? toItemPos - low :
+                toItemEndPos > viewPos + high ? toItemEndPos - high : viewPos
+            if(this.highlightRangeMode === GridView.ApplyRange){
+                let bounds = this.$flickBounds(axis)
+                pos = Math.min(bounds.max, Math.max(bounds.min, pos))
+            }
+        }
         if(pos === viewPos) return
         this.$internalMove++
         try {
@@ -429,8 +455,9 @@ class GridView extends Item {
             if(entry){ this.$entries.delete(current); this.$release(entry) }
         }
         this.$zeroArea = zeroArea
-        const start = this.$contentPos(vertical ? 'y' : 'x')
-        const end = start + this.$v[vertical ? Item.HEIGHT : Item.WIDTH]
+        const position = this.$contentPos(vertical ? 'y' : 'x')
+        const start = position - this.displayMarginBeginning
+        const end = position + this.$v[vertical ? Item.HEIGHT : Item.WIDTH] + this.displayMarginEnd
         const buffer = Math.max(0, this.$v[GridView.CACHEBUFFER])
         this.$first = 0
         this.$end = Math.min(count, perLine)
@@ -458,7 +485,9 @@ class GridView extends Item {
         for(let index = this.$first; index < this.$end; index++) this.$ensureDelegate(index)
         this.$ensureDelegate(current)
         for(const [index, { item }] of this.$entries){
-            const line = Math.floor(index / perLine), slot = index % perLine
+            const line = Math.floor(index / perLine)
+            const reversed = vertical ? this.effectiveLayoutDirection : this.verticalLayoutDirection
+            const slot = reversed ? perLine - 1 - index % perLine : index % perLine
             item.$place(Item.X, (vertical ? slot : line) * cw)
             item.$place(Item.Y, (vertical ? line : slot) * ch)
             const culled = line * along > end || (line + 1) * along < start
@@ -468,6 +497,24 @@ class GridView extends Item {
             }
         }
         this.$updateCurrent()
+    }
+
+    $edge(component, id, vertical, offset){
+        let item = this.$v[id]
+        if(item && item.$gridComponent !== component){
+            item.$releaseLater(true, true)
+            item = null
+        }
+        if(component && !item){
+            item = component.createObject(this.$content)
+            if(item) item.$gridComponent = component
+        }
+        this.$write(id, item)
+        if(!item) return 0
+        const extent = vertical ? item.height : item.width
+        item.$place(vertical ? Item.X : Item.Y, 0)
+        item.$place(vertical ? Item.Y : Item.X, offset === null ? -extent : offset)
+        return extent
     }
 
     // the size along the flow; across it the content item has the contentWidth (contentHeight) set, or follows the view
@@ -484,7 +531,12 @@ class GridView extends Item {
         const geometry = this.$cellGeometry()
         const { vertical, cw, ch, perLine } = geometry
         const lines = Math.ceil(this.$v[GridView.COUNT] / perLine)
-        this.$write(vertical ? GridView.CONTENTHEIGHT : GridView.CONTENTWIDTH, lines * (vertical ? ch : cw))
+        const body = lines * (vertical ? ch : cw)
+        const previous = this.$headerExtent || 0
+        this.$headerExtent = this.$edge(this.header, GridView.HEADERITEM, vertical, null)
+        const extent = body + this.$headerExtent + this.$edge(this.footer, GridView.FOOTERITEM, vertical, body)
+        this.$write(vertical ? GridView.CONTENTHEIGHT : GridView.CONTENTWIDTH, extent)
+        if(previous !== this.$headerExtent && this.$contentPos(vertical ? 'y' : 'x') === -previous) this.positionViewAtBeginning()
         this.$syncContentItem()
         this.$refill(geometry)
         this.$updateBeginningEnd()
@@ -495,7 +547,35 @@ class GridView extends Item {
         this.$layout()
     }
 
-    positionViewAtBeginning(){ this.contentY = 0; this.contentX = 0 }
+    positionViewAtIndex(index, mode = GridView.Beginning){
+        if(!Number.isInteger(index) || index < 0 || index >= this.count) return
+        const { vertical, along, perLine } = this.$cellGeometry()
+        const axis = vertical ? 'y' : 'x'
+        const size = vertical ? this.height : this.width
+        const start = Math.floor(index / perLine) * along
+        const pos = this.$contentPos(axis)
+        let target = start
+        switch(mode){
+            case GridView.Center: target -= (size - along) / 2; break
+            case GridView.End: target -= size - along; break
+            case GridView.SnapPosition: target -= this.preferredHighlightBegin; break
+            case GridView.Visible:
+                if(start < pos + size && start + along > pos) return
+                if(start >= pos + size) target -= size - along
+                break
+            case GridView.Contain:
+                if(start >= pos && start + along <= pos + size) return
+                if(start > pos && along < size) target -= size - along
+                break
+        }
+        let bounds = this.$flickBounds(axis)
+        this.$setContentPos(axis, Math.max(bounds.min, Math.min(bounds.max, target)))
+    }
+
+    positionViewAtBeginning(){
+        let axis = this.$alongFlow('y') ? 'y' : 'x'
+        this.$setContentPos(axis, this.$flickBounds(axis).min)
+    }
     positionViewAtEnd(){
         let axis = this.$v[GridView.FLOW] === LEFT_TO_RIGHT ? 'y' : 'x'
         this.$setContentPos(axis, this.$flickBounds(axis).max)
@@ -518,7 +598,7 @@ class GridView extends Item {
     }
 
     $disposeNative(){
-        if(this.$model instanceof ListModel) this.$model.$removeView(this)
+        if(this.$model && this.$model.$removeView) this.$model.$removeView(this)
         this.$stopHighlightAnimations()
         super.$disposeNative()
     }
@@ -548,7 +628,7 @@ const flowChanged = (view) => {
 GridView.prototype.$isFocusScope = true
 
 defineType(GridView, {
-    props: Object.assign({}, FLICK_PROPS, {
+    props: Object.assign({}, FLICK_PROPS, viewTransitions.properties, {
         model: { kind: 'var', effect: modelSet },
         delegate: { kind: 'component', effect: regrid },
         count: { kind: 'int', readonly: true },
@@ -571,6 +651,21 @@ defineType(GridView, {
         originX: { kind: 'real', readonly: true },
         originY: { kind: 'real', readonly: true },
         snapMode: 'int',
+        layoutDirection: { kind: 'int', effect: view => view.$mirrorChanged() },
+        effectiveLayoutDirection: { kind: 'int', readonly: true, get(){
+            engine.track(this, GridView.SIGNAL_effectiveLayoutDirectionChanged)
+            return this.$v[GridView.LAYOUTDIRECTION] ^ Number(require('./LayoutMirroring').mirrored(this))
+        } },
+        verticalLayoutDirection: { kind: 'int', effect: relayout },
+        highlightRangeMode: 'int',
+        preferredHighlightBegin: 'real',
+        preferredHighlightEnd: 'real',
+        header: { kind: 'component', effect: relayout },
+        footer: { kind: 'component', effect: relayout },
+        headerItem: { kind: 'var', readonly: true, initial: null },
+        footerItem: { kind: 'var', readonly: true, initial: null },
+        displayMarginBeginning: { kind: 'int', effect: relayout },
+        displayMarginEnd: { kind: 'int', effect: relayout },
         cacheBuffer: { kind: 'int', initial: 320, effect: relayout },
         keyNavigationEnabled: { kind: 'bool', initial: true },
         highlight: { kind: 'component', effect: (view) => { if(view.$entries) view.$updateHighlight() } },
@@ -580,7 +675,7 @@ defineType(GridView, {
     }),
     signals: FLICK_SIGNALS,
 })
-const ENUMS = { ...FLICK_ENUMS, FlowLeftToRight: LEFT_TO_RIGHT, FlowTopToBottom: TOP_TO_BOTTOM, NoSnap: 0, SnapToRow: 1, SnapOneRow: 2 }
+const ENUMS = { ...FLICK_ENUMS, NoHighlightRange: 0, ApplyRange: 1, StrictlyEnforceRange: 2, TopToBottom: 0, BottomToTop: 1, Beginning: 0, Center: 1, End: 2, Visible: 3, Contain: 4, SnapPosition: 5, FlowLeftToRight: LEFT_TO_RIGHT, FlowTopToBottom: TOP_TO_BOTTOM, NoSnap: 0, SnapToRow: 1, SnapOneRow: 2 }
 Object.assign(GridView, ENUMS)
 Object.assign(GridViewAttached.prototype, ENUMS)
 const attached = Item.$type.propByName.get('GridView')

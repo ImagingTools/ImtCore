@@ -40,7 +40,7 @@ function readFileModel(fileName, cache){
     let ast = cache ? cache.parse(fileName, source, () => parser.parse(source)) : parser.parse(source)
     let name = path.basename(fileName, '.qml')
     let model = new FileModel(name, fileName).build(ast)
-    model.createsComponents = source.includes('createComponent')
+    model.createsComponents = source.includes('createComponent') || source.includes('resolvedUrl')
     model.createsQmlObjects = source.includes('createQmlObject')
     // `import "dir"` and `import "x.js"` in the strings of a file that builds documents with Qt.createQmlObject: the bundle
     // takes them, as Qt would read them from the disk
@@ -345,6 +345,28 @@ function compile(options){
     let entryFile = [...files.values()].find(file => path.normalize(file.fileName).toLowerCase() === path.normalize(entry).toLowerCase())
     let codegen = new Codegen(files, entryFile)
     let code = codegen.generate()
+    code += require('./shaders').shaders(files)
+    // Ship literal sibling worker scripts with the QML bundle. Dynamic URLs
+    // and modules importing other files are resolved by the browser.
+    const workers = new Map()
+    for(let file of files.values()){
+        for(let element of file.elements){
+            if(element.type !== 'WorkerScript') continue
+            const source = element.assigns.find(a => a.name === 'source')
+            if(!source || !source.raw) continue
+            const match = /^\s*['"]([\w./-]+\.m?js)['"]\s*;?\s*$/.exec(source.raw)
+            if(!match || match[1].startsWith('/') || match[1].split('/').includes('..')) continue
+            const script = path.resolve(path.dirname(file.fileName), match[1])
+            if(!fs.existsSync(script)) continue
+            const body = fs.readFileSync(script, 'utf8')
+            if(/\bimport\s*(?:\(|['"{*]|[\w$])|\bimportScripts\s*\(/.test(body)) continue
+            const key = path.posix.join(path.posix.dirname(file.url || ''), match[1])
+            workers.set(key, body)
+        }
+    }
+    for(let [key, body] of workers){
+        code += '\nJQ.types.WorkerScript.$scripts.set(' + JSON.stringify(key) + ',' + JSON.stringify(body) + ');'
+    }
     // the translations of the translation_dir of the config and its includes, in the bundle (compiler/translations.js)
     let translations = options.config && fs.existsSync(options.config)
         ? loadTranslations(loadTranslationDirs(options.config), (message) => codegen.warnings.push(options.config + ': warning: ' + message))

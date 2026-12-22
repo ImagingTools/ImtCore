@@ -187,7 +187,8 @@ ViewCommandsDelegateBase {
 		}
 	}
 
-	// Number of selected rows shared with the organization by another one (collections with document sharing only)
+	// Number of selected rows the user may not change: shared with the organization by another one, or system documents
+	// of a user who is not the superuser (collections with document sharing or transfer only)
 	function receivedSelectionCount(selection, elementsModel){
 		let count = 0
 		for (let i = 0; i < selection.length; i++){

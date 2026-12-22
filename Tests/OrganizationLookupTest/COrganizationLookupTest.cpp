@@ -2411,6 +2411,18 @@ public:
 	virtual bool RemoveUsers(const QByteArray& contractId, const QByteArrayList& userIds, imtauth::ContractAudienceChange& change) override
 	{
 		change = imtauth::ContractAudienceChange();
+		if (removableCount == 0){
+			// The rolled back portion may be named, as by the database
+			change.removedCount = int(userIds.size());
+			change.userIds = userIds;
+
+			return false;
+		}
+
+		if (removableCount > 0){
+			--removableCount;
+		}
+
 		for (const QByteArray& userId : userIds){
 			if (audiences[contractId].remove(userId) > 0){
 				++change.removedCount;
@@ -2569,6 +2581,8 @@ public:
 	// The revisions of the lists: the answers make them grow
 	QHash<QByteArray, qint64> audienceRevisions;
 	QList<imtauth::ContractAudienceAddRequest> addRequests;
+	// The number of the portions of users that are taken out before the next one fails; below 0 none fails
+	int removableCount = -1;
 	bool isReadable = true;
 };
 
@@ -4722,6 +4736,76 @@ void COrganizationLookupTest::testContracts_RemovingFromTheListKeepsTheAnswersOf
 	QVERIFY2(fixture.manager->RemoveContractAudience(actor, contractId, {"stranger"}, change, error), qPrintable(error));
 	QCOMPARE(change.removedCount, 0);
 	QVERIFY(fixture.manager->GetMemberAcceptance(contractId, "stranger").IsValid());
+}
+
+
+void COrganizationLookupTest::testContracts_UsersRemovedBeforeAFailureAreJournaled()
+{
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	CContractFixture fixture(0, true);
+	constexpr int s_portionSize = imtauth::IContractAudience::s_maxListedUsers;
+	QByteArrayList userIds;
+	for (int i = 0; i < s_portionSize + 2; ++i){
+		userIds.append(QByteArray("u") + QByteArray::number(i).rightJustified(4, '0'));
+	}
+
+	fixture.audience->eligibleUserIds = QSet<QByteArray>(userIds.constBegin(), userIds.constEnd());
+	QString error;
+	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
+	QVERIFY2(!contractId.isEmpty(), qPrintable(error));
+	imtauth::ContractAudienceAddRequest request;
+	request.contractId = contractId;
+	request.userIds = userIds;
+	imtauth::ContractAudienceChange change;
+	QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
+	fixture.manager->TakeEvents();
+
+	// Nobody is taken out: nothing is told
+	fixture.audience->removableCount = 0;
+	QVERIFY(!fixture.manager->RemoveContractAudience(actor, contractId, userIds, change, error));
+	QCOMPARE(error, QStringLiteral("The users could not be taken out of the contract"));
+	QCOMPARE(change.removedCount, 0);
+	QVERIFY(fixture.manager->TakeEvents().isEmpty());
+	QCOMPARE(AudienceJournalTypes(*fixture.events, contractId), QList<int>({int(imtauth::IContractEventInfo::ET_AUDIENCE_ADDED)}));
+
+	// The first portion is taken out, the second fails: the command fails, the users taken out are journaled and told
+	fixture.audience->removableCount = 1;
+	error.clear();
+	QVERIFY(!fixture.manager->RemoveContractAudience(actor, contractId, userIds, change, error));
+	QCOMPARE(error, QStringLiteral("The users could not be taken out of the contract"));
+	QCOMPARE(change.removedCount, s_portionSize);
+	QCOMPARE(fixture.audience->audiences.value(contractId).keys(), userIds.mid(s_portionSize));
+
+	QStringList removedIds;
+	int changedCount = 0;
+	for (const QVariantMap& event : fixture.manager->TakeEvents()){
+		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
+		if (type == imtauth::TenantEvent::s_contractAudienceRemoved){
+			removedIds += event.value(imtauth::TenantEvent::s_userIds).toStringList();
+		}
+		else if (type == imtauth::TenantEvent::s_contractAudienceChanged){
+			++changedCount;
+		}
+	}
+
+	QCOMPARE(removedIds.size(), s_portionSize);
+	QVERIFY(removedIds.contains(QString::fromUtf8(userIds.first())));
+	QVERIFY(!removedIds.contains(QString::fromUtf8(userIds.last())));
+	QCOMPARE(changedCount, 1);
+
+	QStringList journaledCounts;
+	for (const QByteArray& eventId : fixture.events->GetElementIds()){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const imtauth::IContractEventInfo* eventPtr = fixture.events->GetObjectData(eventId, dataPtr)
+					? dynamic_cast<const imtauth::IContractEventInfo*>(dataPtr.GetPtr())
+					: nullptr;
+		if (eventPtr != nullptr && eventPtr->GetContractId() == contractId && eventPtr->GetEventType() == imtauth::IContractEventInfo::ET_AUDIENCE_REMOVED){
+			journaledCounts.append(eventPtr->GetComment());
+		}
+	}
+
+	QCOMPARE(journaledCounts, QStringList({QString::number(s_portionSize)}));
 }
 
 

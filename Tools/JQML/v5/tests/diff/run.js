@@ -15,11 +15,15 @@ const vm = require('vm')
 const { spawnSync } = require('child_process')
 const { compileQml, load } = require('../bench/lib')
 
+// Opt in for CI suites that require a nonempty trace and a clean exit from
+// both engines. Some legacy tests intentionally exercise failed components.
+const strict = process.env.DIFF_STRICT === '1'
 const QT_ENV = Object.assign({}, process.env, { QT_QUICK_CONTROLS_STYLE: 'Basic', QT_FORCE_STDERR_LOGGING: '1' })
 
 function qtOutput(tool, args, env, timeout){
     const result = spawnSync(tool, args, { encoding: 'utf8', timeout, env, windowsHide: true })
     if(result.error) throw result.error
+    if(strict && result.status !== 0) throw new Error('Qt failed for ' + args.at(-1) + '\n' + result.stdout + result.stderr)
     return (result.stdout || '') + (result.stderr || '')
 }
 
@@ -147,8 +151,10 @@ async function v5Lines(file){
     let done = () => context.__jqmlQuit || (testCase && tests.every(t => t.completed))
     let start = Date.now()
     while(!done() && Date.now() - start < 30000) await new Promise((resolve) => setTimeout(resolve, 5))
+    const completed = done()
     JQ.mouse.scene.roots = []
     dispose()
+    if(strict && !completed) throw new Error('JQML did not finish ' + file)
     return lines
 }
 
@@ -161,6 +167,7 @@ function importArguments(file){
 
 async function main(){
     if(!qmlTool()){
+        if(strict) throw new Error('Set QML to a Qt 6 qml executable')
         console.log('no qml tool of Qt 6: set QML=<path to qml>')
         process.exit(0)
     }
@@ -175,6 +182,7 @@ async function main(){
         let browserCase = config.browser
         let qtEnv = config.qtFontDpi ? { ...QT_ENV, QT_FONT_DPI: String(config.qtFontDpi) } : QT_ENV
         if(browserCase && !require('../web/lib').playwright()){
+            if(strict) throw new Error('Playwright required for ' + file)
             console.log('SKIP    ' + path.basename(path.dirname(file)) + ' (Playwright required)')
             continue
         }
@@ -207,6 +215,7 @@ async function main(){
             let left = normalize(a, true), right = normalize(b, false)
             return left === right && numbers.length === 0
         }
+        if(strict && (!qtOut.length || !v5.length)) throw new Error('Empty trace for ' + file)
         let same = qtOut.length === v5.length && qtOut.every((l, i) => equalLine(l, v5[i]))
         let name = path.basename(file) === 'Main.qml' && path.basename(path.dirname(file)) !== 'cases' ? path.basename(path.dirname(file)) + '/' : path.basename(file)
         console.log((same ? 'same    ' : 'DIFFERS ') + name + ' (' + qtOut.length + ' lines)' + (config.metricsTolerance ? ' [font metrics tolerance: ' + JSON.stringify(config.metricsTolerance) + 'px]' : ''))

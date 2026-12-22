@@ -17,6 +17,7 @@ CTenantFilterParam::CTenantFilterParam()
 	m_filterMode(TFM_INCLUDE),
 	m_sharingScope(SS_OWN),
 	m_minimumAccessLevel(IDocumentShareInfo::DAL_VIEW),
+	m_systemDocumentsAccessLevel(IDocumentShareInfo::DAL_VIEW),
 	m_isGroupRestrictionEnabled(false),
 	m_isShareOwnerRestrictionEnabled(false),
 	m_isShareKeyRestrictionEnabled(false),
@@ -104,6 +105,22 @@ void CTenantFilterParam::SetMinimumAccessLevel(IDocumentShareInfo::AccessLevel a
 		istd::CChangeNotifier notifier(this);
 
 		m_minimumAccessLevel = accessLevel;
+	}
+}
+
+
+IDocumentShareInfo::AccessLevel CTenantFilterParam::GetSystemDocumentsAccessLevel() const
+{
+	return m_systemDocumentsAccessLevel;
+}
+
+
+void CTenantFilterParam::SetSystemDocumentsAccessLevel(IDocumentShareInfo::AccessLevel accessLevel)
+{
+	if (m_systemDocumentsAccessLevel != accessLevel){
+		istd::CChangeNotifier notifier(this);
+
+		m_systemDocumentsAccessLevel = accessLevel;
 	}
 }
 
@@ -331,6 +348,13 @@ bool CTenantFilterParam::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_sharesRevision);
 	retVal = retVal && archive.EndTag(sharesRevisionTag);
 
+	iser::CArchiveTag systemDocumentsAccessLevelTag("SystemDocumentsAccessLevel", "Highest access level to the system documents", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(systemDocumentsAccessLevelTag);
+	int systemDocumentsAccessLevelInt = static_cast<int>(m_systemDocumentsAccessLevel);
+	retVal = retVal && archive.Process(systemDocumentsAccessLevelInt);
+	m_systemDocumentsAccessLevel = static_cast<IDocumentShareInfo::AccessLevel>(systemDocumentsAccessLevelInt);
+	retVal = retVal && archive.EndTag(systemDocumentsAccessLevelTag);
+
 	return retVal;
 }
 
@@ -354,6 +378,7 @@ bool CTenantFilterParam::CopyFrom(const IChangeable& object, CompatibilityMode /
 		m_filterMode = sourcePtr->GetFilterMode();
 		m_sharingScope = sourcePtr->GetSharingScope();
 		m_minimumAccessLevel = sourcePtr->GetMinimumAccessLevel();
+		m_systemDocumentsAccessLevel = sourcePtr->GetSystemDocumentsAccessLevel();
 		m_userGroupIds = sourcePtr->GetUserGroupIds();
 		m_isGroupRestrictionEnabled = sourcePtr->IsGroupRestrictionEnabled();
 		m_shareOwnerTenantIds = sourcePtr->GetShareOwnerTenantIds();
@@ -391,6 +416,7 @@ bool CTenantFilterParam::ResetData(CompatibilityMode /*mode*/)
 	m_filterMode = TFM_INCLUDE;
 	m_sharingScope = SS_OWN;
 	m_minimumAccessLevel = IDocumentShareInfo::DAL_VIEW;
+	m_systemDocumentsAccessLevel = IDocumentShareInfo::DAL_VIEW;
 	m_userGroupIds.clear();
 	m_isGroupRestrictionEnabled = false;
 	m_shareOwnerTenantIds.clear();

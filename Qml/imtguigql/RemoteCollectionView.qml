@@ -30,6 +30,8 @@ CollectionView {
 
 	// Set when the server offers the Share command: the documents can be shared with related organizations
 	property bool sharingEnabled: false
+	// The documents can be transferred, also to the system documents, which the list marks
+	property bool transferEnabled: false
 
 	// Shows the "Tags" filter (a list of tags with checkboxes) in the filter panel; the collection's SQL delegate must set TaggableEntityType.
 	// With no tag ticked the filter is inactive.
@@ -70,7 +72,7 @@ CollectionView {
 			let transferIndexes = root.table.getSelectedIndexes()
 			let transferName = transferIndexes.length === 1 ? root.getElementDisplayName(transferIndexes[0]) : ""
 			let transferIds = root.getSelectedIds()
-			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "permissionPaths": root.permissionPaths})
+			ModalDialogManager.openDialog(transferDocumentsDialogComp, {"collectionId": root.collectionId, "objectIds": transferIds, "objectNames": root.getObjectNames(transferIds), "documentName": transferName, "hasSystemDocuments": root.hasSystemDocuments(transferIndexes), "permissionPaths": root.permissionPaths})
 		}
 	}
 
@@ -83,6 +85,10 @@ CollectionView {
 	}
 
 	function updateSharing(){
+		if (!root.transferEnabled && root.commandsController && root.commandsController.commandExists("Transfer")){
+			root.transferEnabled = true
+		}
+
 		if (root.sharingEnabled || !root.commandsController || !root.commandsController.commandExists("Share")){
 			return
 		}
@@ -132,6 +138,17 @@ CollectionView {
 
 		let headerId = root.table.headers.getItemsCount() > 0 ? String(root.table.getHeaderId(0)) : ""
 		return headerId !== "" && elements.containsKey(headerId, index) ? String(elements.getData(headerId, index)) : ""
+	}
+
+	function hasSystemDocuments(indexes){
+		let elements = root.table.elements
+		for (let i = 0; i < indexes.length; i++){
+			if (elements.containsKey("isSystem", indexes[i]) && elements.getData("isSystem", indexes[i]) === true){
+				return true
+			}
+		}
+
+		return false
 	}
 
 	// The names the list shows for the documents, in their order; empty for a document not on the page
@@ -281,7 +298,7 @@ CollectionView {
 			requestedFields: root.requestedFields
 			permissionPaths: root.permissionPaths
 
-			additionalFieldIds: root.sharingEnabled ? root.additionalFieldIds.concat(["sharingAccess"]) : root.additionalFieldIds;
+			additionalFieldIds: root.sharingEnabled || root.transferEnabled ? root.additionalFieldIds.concat(["sharingAccess", "isSystem"]) : root.additionalFieldIds;
 
 			onRemoved: {
 				root.removed()

@@ -95,8 +95,9 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CUsersSettingsDatabaseDelegateCom
 	NewObjectQuery retVal;
 
 	retVal.query += QStringLiteral("\nINSERT INTO \"UserSettings\" (\"UserId\", \"Settings\") VALUES ('%1', '%2');")
-				.arg(SqlEncode(QString::fromUtf8(userId)))
-				.arg(SqlEncode(QString::fromUtf8(data))).toUtf8();
+				.arg(
+							SqlEncode(QString::fromUtf8(userId)),
+							SqlEncode(QString::fromUtf8(data))).toUtf8();
 
 	return retVal;
 }
@@ -134,9 +135,10 @@ QByteArray CUsersSettingsDatabaseDelegateComp::CreateUpdateObjectQuery(
 	}
 
 	QByteArray retVal = QStringLiteral(R"(UPDATE "UserSettings" SET "UserId" ='%1', "Settings" = '%2' WHERE "UserId" ='%3';)")
-			.arg(SqlEncode(QString::fromUtf8(userId)))
-			.arg(SqlEncode(QString::fromUtf8(data)))
-			.arg(SqlEncode(QString::fromUtf8(objectId)))
+			.arg(
+						SqlEncode(QString::fromUtf8(userId)),
+						SqlEncode(QString::fromUtf8(data)),
+						SqlEncode(QString::fromUtf8(objectId)))
 			.toUtf8();
 
 	return retVal;
