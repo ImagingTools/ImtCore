@@ -129,4 +129,37 @@ TestCase {
 		compare(nameInput.errorText, "Enter the name of the organization")
 		tryVerify(function(){ return nameInput.controlItem.activeFocus }, 2000, "The focus goes to the name")
 	}
+
+	// Leaving and removing are under the profile, as the dialog allows them; the buttons only ask the dialog
+	function test_theDangerousActionsFollowTheDialog(){
+		let page = createPage()
+		verify(!findChild(page, "DangerActionsHeader").visible, "Nothing to show without a right")
+
+		page.canLeave = true
+		verify(findChild(page, "DangerActionsHeader").visible)
+		let leave = findChild(page, "LeaveOrganizationButton")
+		let remove = findChild(page, "RemoveOrganizationButton")
+		verify(leave !== null && remove !== null)
+		verify(leave.visible)
+
+		page.canRemove = true
+		compare(remove.variant, "danger", "The removal cannot be undone")
+
+		let leaveSpy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "leaveRequested"})
+		let removeSpy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "removeRequested"})
+		leave.clicked()
+		remove.clicked()
+		compare(leaveSpy.count, 1)
+		compare(removeSpy.count, 1)
+
+		page.dangerActionsBusy = true
+		verify(!leave.enabled, "One action at a time")
+		verify(!remove.enabled)
+	}
+
+	Component {
+		id: spyComp
+
+		SignalSpy {}
+	}
 }

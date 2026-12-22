@@ -31,6 +31,15 @@ ViewBase {
 	property var tenantData: null
 	property var stateManager: null
 
+	// The dangerous actions under the profile: the dialog of the organization decides who may leave or remove it
+	property bool canLeave: false
+	property bool canRemove: false
+	property bool dangerActionsBusy: false
+	readonly property bool hasDangerActions: generalPage.canLeave || generalPage.canRemove
+
+	signal leaveRequested()
+	signal removeRequested()
+
 	readonly property bool __canEditName: generalPage.stateManager
 		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canChangeOrganizationName)
 		: false
@@ -315,6 +324,41 @@ ViewBase {
 					onClicked: {
 						generalPage.save()
 					}
+				}
+			}
+
+			GroupHeaderView {
+				objectName: "DangerActionsHeader"
+				width: parent.width
+				title: qsTr("Dangerous actions")
+				visible: generalPage.hasDangerActions
+			}
+
+			GroupElementView {
+				width: parent.width
+				visible: generalPage.hasDangerActions
+
+				ButtonElementView {
+					name: qsTr("Leave organization")
+					nameColor: Style.errorColor
+					description: qsTr("You lose access to its data and contracts. You come back only with a new invitation.")
+					text: qsTr("Leave…")
+					buttonObjectName: "LeaveOrganizationButton"
+					visible: generalPage.canLeave
+					buttonEnabled: !generalPage.dangerActionsBusy
+					onClicked: generalPage.leaveRequested()
+				}
+
+				ButtonElementView {
+					name: qsTr("Remove organization")
+					nameColor: Style.errorColor
+					description: qsTr("Its members, roles, groups and contracts are removed. This cannot be undone.")
+					text: qsTr("Remove…")
+					variant: "danger"
+					buttonObjectName: "RemoveOrganizationButton"
+					visible: generalPage.canRemove
+					buttonEnabled: !generalPage.dangerActionsBusy
+					onClicked: generalPage.removeRequested()
 				}
 			}
 		}

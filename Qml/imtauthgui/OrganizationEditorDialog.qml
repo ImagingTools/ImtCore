@@ -43,8 +43,6 @@ Dialog {
 	property string proposalToOpenId: ""
 	property string roleToOpenId: ""
 	property string pageToOpenId: ""
-	// Leaving and removing the organization are offered on its page General only; the row keeps its place
-	property bool __generalPageShown: true
 
 	// Transports; the dialog makes the GQL ones when none is given
 	property var apiClient: null
@@ -181,32 +179,35 @@ Dialog {
 		}
 	}
 
-	Component {
-		id: leaveConfirmDialogComp
-
-		MessageDialog {
-			width: Style.sizeHintM
-			title: qsTr("Leave organization")
-			message: qsTr("Are you sure you want to leave \"%1\"?").arg(dialog.tenantName)
-			onFinished: {
-				if (buttonId == Enums.yes)
-					dialog.leave()
-			}
-		}
+	// Asked from the dangerous actions under the profile of the organization
+	function confirmLeave() {
+		if (!dialog.canLeave() || dialog.__busy)
+			return
+		ModalDialogManager.showConfirmationDialog(
+					qsTr("Leave organization"),
+					qsTr("Leave \"%1\"? You lose access to its data and contracts and come back only with a new invitation.").arg(dialog.tenantName),
+					function(result) {
+						if (result === Enums.yes)
+							dialog.leave()
+					},
+					false,
+					true
+					)
 	}
 
-	Component {
-		id: removeConfirmDialogComp
-
-		MessageDialog {
-			width: Style.sizeHintM
-			title: qsTr("Remove organization")
-			message: qsTr("Remove the organization \"%1\" with its members, roles, groups and contracts?").arg(dialog.tenantName)
-			onFinished: {
-				if (buttonId == Enums.yes)
-					dialog.remove()
-			}
-		}
+	function confirmRemove() {
+		if (!dialog.canRemove() || dialog.__busy)
+			return
+		ModalDialogManager.showConfirmationDialog(
+					qsTr("Remove organization"),
+					qsTr("Remove the organization \"%1\" with its members, roles, groups and contracts? This cannot be undone.").arg(dialog.tenantName),
+					function(result) {
+						if (result === Enums.yes)
+							dialog.remove()
+					},
+					false,
+					true
+					)
 	}
 
 	contentComp: Component {
@@ -222,7 +223,7 @@ Dialog {
 				anchors.top: parent.top
 				anchors.left: parent.left
 				anchors.right: parent.right
-				anchors.bottom: footer.visible ? footer.top : parent.bottom
+				anchors.bottom: parent.bottom
 
 				active: dialog.__started
 
@@ -245,45 +246,6 @@ Dialog {
 							if (dialog && dialog.__shell === shell)
 								dialog.__shell = null
 						}
-					}
-				}
-			}
-
-			Row {
-				id: footer
-
-				anchors.right: parent.right
-				anchors.rightMargin: Style.marginL
-				anchors.bottom: parent.bottom
-				anchors.bottomMargin: Style.marginM
-
-				height: visible ? Style.controlHeightM : 0
-				spacing: Style.spacingM
-				visible: dialog.canLeave() || dialog.canRemove()
-
-				Button {
-					id: leaveButton
-					objectName: "LeaveOrganizationButton"
-
-					text: qsTr("Leave organization")
-					visible: dialog.canLeave() && dialog.__generalPageShown
-					enabled: !dialog.__busy
-
-					onClicked: {
-						ModalDialogManager.openDialog(leaveConfirmDialogComp, {})
-					}
-				}
-
-				Button {
-					id: removeButton
-					objectName: "RemoveOrganizationButton"
-
-					text: qsTr("Remove organization")
-					visible: dialog.canRemove() && dialog.__generalPageShown
-					enabled: !dialog.__busy
-
-					onClicked: {
-						ModalDialogManager.openDialog(removeConfirmDialogComp, {})
 					}
 				}
 			}
@@ -352,7 +314,12 @@ Dialog {
 			onProposalOpenHandled: dialog.proposalToOpenId = ""
 			onRoleOpenHandled: dialog.roleToOpenId = ""
 			onPageOpenHandled: dialog.pageToOpenId = ""
-			onIsGeneralPageShownChanged: dialog.__generalPageShown = tenantEditor.isGeneralPageShown
+			canLeave: dialog.canLeave()
+			canRemove: dialog.canRemove()
+			dangerActionsBusy: dialog.__busy
+
+			onLeaveRequested: dialog.confirmLeave()
+			onRemoveRequested: dialog.confirmRemove()
 
 			onDocumentSaved: {
 				var tenantId = dialog.documentService.getDocumentObjectId(tenantEditor.documentId)

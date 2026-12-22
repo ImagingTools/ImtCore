@@ -95,6 +95,13 @@ DocumentViewBase {
 	}
 
 	// The commands of the whole organization belong to its page General
+	// The dangerous actions shown under the profile; the dialog of the organization decides and does them
+	property bool canLeave: false
+	property bool canRemove: false
+	property bool dangerActionsBusy: false
+	signal leaveRequested()
+	signal removeRequested()
+
 	readonly property bool isGeneralPageShown: multiPageView.currentIndex >= 0 && multiPageView.currentIndex === multiPageView.getIndexById("General")
 
 	// A page asked for by a notification, such as the connected users
@@ -800,6 +807,12 @@ DocumentViewBase {
 			model: stateManager_.isNewTenant ? container.tenantData : null
 			tenantData: container.tenantData
 			stateManager: stateManager_
+			canLeave: container.canLeave
+			canRemove: container.canRemove
+			dangerActionsBusy: container.dangerActionsBusy
+
+			onLeaveRequested: container.leaveRequested()
+			onRemoveRequested: container.removeRequested()
 
 			onHasUnsavedChangesChanged: {
 				multiPageView.setPageUnsaved("General", tenantGeneralPage.hasUnsavedChanges)
