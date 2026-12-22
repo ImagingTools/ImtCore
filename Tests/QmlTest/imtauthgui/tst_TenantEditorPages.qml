@@ -349,6 +349,47 @@ TestCase {
 		compare(context.pageView.getIndexById("Overview"), 0)
 	}
 
+	// The menu has the eight sections of the design, in their order, each page under its section
+	function test_theMenuHasTheSectionsOfTheDesign(){
+		let context = openEditor()
+		context.editor.apiClient = createTemporaryObject(tenantClientComp, testCase)
+		context.editor.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		context.editor.connectionsApiClient = createTemporaryObject(countingConnectionsClientComp, testCase)
+		context.editor.proposalsApiClient = createTemporaryObject(countingProposalsClientComp, testCase)
+		context.model.copyFrom(createTemporaryObject(representationComp, testCase))
+		tryVerify(function(){ return context.pageView.getIndexById("Members") >= 0 })
+
+		let sections = ["Overview", "OrganizationGroup", "PeopleGroup", "AccessGroup", "PartnersGroup", "DocumentShares",
+						"Contracts", "ContractsGroup", "CatalogsGroup"]
+		let topLevel = []
+		let parents = {}
+		for (let i = 0; i < context.pageView.pagesModel.count; i++){
+			let item = context.pageView.pagesModel.get(i)
+			if (item.parentId === "")
+				topLevel.push(item.id)
+			else
+				parents[item.id] = item.parentId
+		}
+
+		verify(topLevel.length <= 8, "No more than eight sections: " + topLevel.join(", "))
+		let lastOrder = -1
+		for (let j = 0; j < topLevel.length; j++){
+			let order = sections.indexOf(topLevel[j])
+			verify(order > lastOrder, "A section of the design, in its order: " + topLevel.join(", "))
+			lastOrder = order
+		}
+		compare(topLevel[0], "Overview")
+		compare(parents["General"], "OrganizationGroup")
+		compare(parents["Members"], "PeopleGroup")
+		let expectedParents = {"Discovery": "OrganizationGroup", "Permissions": "AccessGroup", "ReceivedPermissions": "AccessGroup",
+							   "AddressBook": "PartnersGroup", "Counterparties": "PartnersGroup", "ContractProposals": "ContractsGroup",
+							   "ContractTypes": "CatalogsGroup", "PartyRoles": "CatalogsGroup"}
+		for (let pageId in expectedParents){
+			if (parents[pageId] !== undefined)
+				compare(parents[pageId], expectedParents[pageId], pageId + " is under its section")
+		}
+	}
+
 	// The overview shows the counts of the badges: it reads nothing of its own
 	function test_theOverviewShowsTheCountsOfTheBadges(){
 		let context = openEditor()

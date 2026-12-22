@@ -382,12 +382,20 @@ DocumentViewBase {
 				return
 			}
 
+			// Eight sections, in the order of the design: Overview, Profile, People, Access, Partners, Documents,
+			// Contracts, Catalogs. The ids of the pages stay those of the earlier menu, for the links and the tests.
+			var hasContracts = !!container.contractsApiClient
+			var canSeeContracts = stateManager_.canViewContracts && hasContracts
+
 			// What waits for the answer of the organization comes first
 			multiPageView.addPage("Overview", qsTr("Overview"), overviewPageComp, "Icons/Overview")
-			multiPageView.addPage("OrganizationGroup", qsTr("Organization"), null, "Icons/Settings")
+
+			// Profile: what the organization is, and how the others find it
+			var canSeeDiscovery = stateManager_.canViewOrganizationConnectionCode || (stateManager_.canEditDirectoryProfile && hasContracts)
+			multiPageView.addPage("OrganizationGroup", qsTr("Profile"), null, "Icons/Settings")
 			multiPageView.addSubPage("OrganizationGroup", "General", qsTr("General"), generalPageComp)
-			if (stateManager_.canViewOrganizationPermissions)
-				multiPageView.addSubPage("OrganizationGroup", "Permissions", qsTr("Available permissions"), permissionsPageComp)
+			if (canSeeDiscovery)
+				multiPageView.addSubPage("OrganizationGroup", "Discovery", qsTr("How others find you"), discoveryPageComp)
 			multiPageView.toggleExpanded("OrganizationGroup")
 
 			if (stateManager_.canViewOrganizationMembers || stateManager_.canViewOrganizationRoles || stateManager_.canViewOrganizationGroups) {
@@ -401,15 +409,23 @@ DocumentViewBase {
 				multiPageView.toggleExpanded("PeopleGroup")
 			}
 
-			// Partners: the counterparties, the address book, finding a partner, how the others find this organization, the shared documents
-			var hasContracts = !!container.contractsApiClient
-			var canSeeCounterparties = stateManager_.canViewContracts && hasContracts
+			// Access: the permissions the organization may give, and those its partners give it
+			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
+			if (stateManager_.canViewOrganizationPermissions || canSeeReceived) {
+				multiPageView.addPage("AccessGroup", qsTr("Access"), null, "Icons/Key")
+				if (stateManager_.canViewOrganizationPermissions)
+					multiPageView.addSubPage("AccessGroup", "Permissions", qsTr("Available permissions"), permissionsPageComp)
+				if (canSeeReceived)
+					multiPageView.addSubPage("AccessGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
+				multiPageView.toggleExpanded("AccessGroup")
+			}
+
+			// Partners: the counterparties, the address book, the connected users, finding a partner
+			var canSeeCounterparties = canSeeContracts
 			var canSeeAddressBook = stateManager_.canConnectOrganization || stateManager_.canViewOrganizationConnections
 			var canSearch = stateManager_.canConnectOrganization && hasContracts && !!container.contractsApiClient.directoryDataProvider
-			var canSeeDiscovery = stateManager_.canViewOrganizationConnectionCode || (stateManager_.canEditDirectoryProfile && hasContracts)
-			var canSeeShares = container.__canSeeShares()
 			var canSeeUsers = stateManager_.canViewOrganizationConnections && !!container.connectionsApiClient
-			if (canSeeCounterparties || canSeeAddressBook || canSeeUsers || canSearch || canSeeDiscovery || canSeeShares) {
+			if (canSeeCounterparties || canSeeAddressBook || canSeeUsers || canSearch) {
 				multiPageView.addPage("PartnersGroup", qsTr("Partners"), null, "Icons/Participant")
 				if (canSeeCounterparties)
 					multiPageView.addSubPage("PartnersGroup", "Counterparties", qsTr("Counterparties"), counterpartiesPageComp)
@@ -419,35 +435,34 @@ DocumentViewBase {
 					multiPageView.addSubPage("PartnersGroup", "UserConnections", qsTr("Connected users"), userConnectionsPageComp)
 				if (canSearch)
 					multiPageView.addSubPage("PartnersGroup", "DirectorySearch", qsTr("Find an organization"), directorySearchPageComp)
-				if (canSeeDiscovery)
-					multiPageView.addSubPage("PartnersGroup", "Discovery", qsTr("How others find you"), discoveryPageComp)
-				if (canSeeShares)
-					multiPageView.addSubPage("PartnersGroup", "DocumentShares", qsTr("Shared documents"), documentSharesPageComp)
 				multiPageView.toggleExpanded("PartnersGroup")
 				container.updateAddressBookBadge()
 			}
 
-			// Contracts: the contracts and what a new one is made of
-			var canSeeContracts = stateManager_.canViewContracts && hasContracts
-			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
-			// A member with no management sections gets one navigation entry instead of an empty submenu.
-			var canSeeReceived = canSeeContracts && stateManager_.canDistributeContractPermissions
+			// Documents: the documents shared with the partners
+			if (container.__canSeeShares())
+				multiPageView.addPage("DocumentShares", qsTr("Documents"), documentSharesPageComp, "Icons/Share")
+
+			// Contracts: the contracts, and the proposals of the users when there are any to see.
+			// A member with nothing beside the contracts gets one navigation entry instead of a submenu.
 			var canSeeProposals = canSeeContracts && !!container.proposalsApiClient
-			if (hasContracts && !canSeeCatalogs && !canSeeReceived && !canSeeProposals) {
+			if (hasContracts && !canSeeProposals) {
 				multiPageView.addPage("Contracts", qsTr("Contracts"), contractsPageComp, "Icons/Assignment")
 			}
 			else if (hasContracts) {
 				multiPageView.addPage("ContractsGroup", qsTr("Contracts"), null, "Icons/Assignment")
 				multiPageView.addSubPage("ContractsGroup", "Contracts", qsTr("All contracts"), contractsPageComp)
-				if (canSeeProposals)
-					multiPageView.addSubPage("ContractsGroup", "ContractProposals", qsTr("Proposals of users"), contractProposalsPageComp)
-				if (canSeeReceived)
-					multiPageView.addSubPage("ContractsGroup", "ReceivedPermissions", qsTr("Received permissions"), receivedPermissionsPageComp)
-				if (canSeeCatalogs) {
-					multiPageView.addSubPage("ContractsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
-					multiPageView.addSubPage("ContractsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
-				}
+				multiPageView.addSubPage("ContractsGroup", "ContractProposals", qsTr("Proposals of users"), contractProposalsPageComp)
 				multiPageView.toggleExpanded("ContractsGroup")
+			}
+
+			// Catalogs: what a new contract is made of
+			var canSeeCatalogs = (stateManager_.canViewContracts || stateManager_.canEditPartyRoles || stateManager_.canEditContractTypes) && hasContracts
+			if (canSeeCatalogs) {
+				multiPageView.addPage("CatalogsGroup", qsTr("Catalogs"), null, "Icons/FolderClosed")
+				multiPageView.addSubPage("CatalogsGroup", "ContractTypes", qsTr("Types of contracts"), contractTypesPageComp)
+				multiPageView.addSubPage("CatalogsGroup", "PartyRoles", qsTr("Roles of the parties"), partyRolesPageComp)
+				multiPageView.toggleExpanded("CatalogsGroup")
 			}
 
 			container.__updateShownPageIds()
