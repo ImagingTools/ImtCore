@@ -126,11 +126,20 @@ TestCase {
 
 	// A section the editor does not show, for the lack of a permission, is neither counted as loading nor offered
 	function test_aHiddenSectionIsNotOffered(){
-		let page = createPage({"shownPageIds": ["Contracts"]})
+		let page = createPage({"shownPageIds": ["Contracts"], "canAddPartner": true, "canCreateContract": true})
 		verify(!page.isLoading)
 		verify(!findChild(page, "OverviewMembersButton").visible)
-		verify(!findChild(page, "OverviewAddressBookButton").visible)
-		verify(findChild(page, "OverviewContractsButton").visible)
+		verify(!findChild(page, "OverviewAddPartnerButton").visible)
+		verify(findChild(page, "OverviewNewContractButton").visible)
+
+		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "pageActionRequested"})
+		mouseClick(findChild(page, "OverviewNewContractButton"))
+		compare(spy.count, 1)
+		compare(spy.signalArguments[0][0], "Contracts")
+		compare(spy.signalArguments[0][1], "openCreate")
+
+		page.canCreateContract = false
+		verify(!findChild(page, "OverviewNewContractButton").visible, "Without the right no new contract is offered")
 	}
 
 	// The requests to join the address book are answered in their rows; the rest of them is one row to the address book

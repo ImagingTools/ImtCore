@@ -60,6 +60,11 @@ ViewBase {
 		|| (overviewPage.__shows("ContractProposals") && overviewPage.proposalCount === -2)
 
 	signal openPageRequested(string pageId)
+	// A quick action: the editor opens the page and calls its function, such as invitePartner or openCreate
+	signal pageActionRequested(string pageId, string functionName)
+	// The quick actions the user may take
+	property bool canAddPartner: false
+	property bool canCreateContract: false
 	signal openProposalRequested(string proposalId)
 	// An answer was given: the editor counts again
 	signal answered()
@@ -392,19 +397,19 @@ ViewBase {
 				Button {
 					id: addressBookButton
 
-					objectName: "OverviewAddressBookButton"
-					visible: overviewPage.__shows("AddressBook")
-					text: qsTr("Address book")
-					onClicked: overviewPage.openPageRequested("AddressBook")
+					objectName: "OverviewAddPartnerButton"
+					visible: overviewPage.__shows("AddressBook") && overviewPage.canAddPartner
+					text: qsTr("Add partner…")
+					onClicked: overviewPage.pageActionRequested("AddressBook", "invitePartner")
 				}
 
 				Button {
 					id: contractsButton
 
-					objectName: "OverviewContractsButton"
-					visible: overviewPage.__shows("Contracts")
-					text: qsTr("Contracts")
-					onClicked: overviewPage.openPageRequested("Contracts")
+					objectName: "OverviewNewContractButton"
+					visible: overviewPage.__shows("Contracts") && overviewPage.canCreateContract
+					text: qsTr("New contract…")
+					onClicked: overviewPage.pageActionRequested("Contracts", "openCreate")
 				}
 			}
 		}

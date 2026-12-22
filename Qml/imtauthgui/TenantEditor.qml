@@ -488,6 +488,16 @@ DocumentViewBase {
 		}
 	}
 
+	// Opens a page and calls its function once the page is made, as a quick action of the overview
+	function runPageAction(pageId, functionName) {
+		container.__openPage(pageId)
+		Qt.callLater(function() {
+			var page = multiPageView.getPageById(pageId)
+			if (page && typeof page[functionName] === "function")
+				page[functionName]()
+		})
+	}
+
 	function __openPage(pageId) {
 		multiPageView.activatePage(multiPageView.getIndexById(pageId))
 	}
@@ -764,12 +774,15 @@ DocumentViewBase {
 			proposalsApiClient: container.proposalsApiClient
 			canAnswerPartners: stateManager_.canManageOrganizationConnections
 			canAnswerUsers: stateManager_.canConnectOrganization
+			canAddPartner: stateManager_.canConnectOrganization
+			canCreateContract: stateManager_.canEditContracts
 			shownPageIds: container.__shownPageIds
 			partnerRequestCount: container.partnerRequestCount
 			userRequestCount: container.userRequestCount
 			proposalCount: container.proposalCount
 			onOpenPageRequested: container.__openPage(pageId)
 			onOpenProposalRequested: container.openProposal(proposalId)
+			onPageActionRequested: container.runPageAction(pageId, functionName)
 			onAnswered: {
 				container.updateAddressBookBadge()
 				container.updateRequestBadges()
@@ -895,6 +908,7 @@ DocumentViewBase {
 			stateManager: stateManager_
 			apiClient: container.apiClient
 			contractsApiClient: container.contractsApiClient
+			connectionsApiClient: container.connectionsApiClient
 			headerHost: container.__headerHost ? container : null
 			editorHost: container.__headerHost ? container : null
 			canFindInDirectory: multiPageView.getIndexById("DirectorySearch") >= 0

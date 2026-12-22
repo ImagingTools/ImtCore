@@ -37,6 +37,9 @@ TestCase {
 			function rejectConnectionRequest(requestId, tenantId) { commands.push("reject " + requestId + " " + tenantId) }
 			function cancelConnectionRequest(requestId, tenantId) { commands.push("cancel " + requestId + " " + tenantId) }
 			function removeConnection(connectionId, tenantId) { commands.push("remove " + connectionId + " " + tenantId) }
+			function createConnectionRequest(sourceTenantId, connectionCode, message, targetTenantId) {
+				commands.push("request " + sourceTenantId + " " + connectionCode + " " + targetTenantId + " " + message)
+			}
 		}
 	}
 
@@ -49,6 +52,18 @@ TestCase {
 			property bool canViewContracts: false
 			function hasAnyPermission(ids) { return true }
 			function hasPermission(id) { return true }
+		}
+	}
+
+	Component {
+		id: connectionsClientComp
+
+		UserConnectionsApiClient {
+			property var invitations: []
+
+			function inviteUserConnection(tenantId, identifier, message, callback) {
+				invitations.push({tenant: tenantId, identifier: identifier, message: message, respond: callback})
+			}
 		}
 	}
 
@@ -347,5 +362,25 @@ TestCase {
 		verify(contractsPage.counterpartyFixed, "The card keeps its partner")
 		tryVerify(function() { return contracts.reads.length > 0 }, 2000)
 		compare(contracts.reads[contracts.reads.length - 1].request.counterpartyId, "p1")
+	}
+
+	// The answer of the dialog Add partner goes by its way: the code, the organization of the directory or the user
+	function test_anAdditionGoesByItsWay() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		ctx.page.sendAddition("Code", "abc", "", "", "Hello")
+		compare(ctx.client.commands[ctx.client.commands.length - 1], "request org abc  Hello")
+		ctx.page.busyRowId = ""
+		ctx.page.sendAddition("Directory", "", "t9", "", "")
+		compare(ctx.client.commands[ctx.client.commands.length - 1], "request org  t9 ")
+		ctx.page.busyRowId = ""
+
+		const invitations = []
+		ctx.page.connectionsApiClient = createTemporaryObject(connectionsClientComp, testCase, {"invitations": invitations})
+		ctx.page.sendAddition("User", "", "", "anna@example.com", "Hi")
+		compare(ctx.page.connectionsApiClient.invitations.length, 1)
+		compare(ctx.page.connectionsApiClient.invitations[0].identifier, "anna@example.com")
+		ctx.page.connectionsApiClient.invitations[0].respond({"requestId": "r1"}, "")
+		compare(ctx.page.busyRowId, "")
 	}
 }

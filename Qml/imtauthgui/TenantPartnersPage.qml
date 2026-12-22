@@ -32,8 +32,11 @@ SimpleCollectionPage {
 	canOpenItems: false
 	customEditorComponent: partnerCardComp
 
-	// The contracts with a partner are shown in its card (ContractsApiClient); none, no tab Contracts
+	// The contracts with a partner are shown in its card (ContractsApiClient); none, no tab Contracts.
+	// Its directoryDataProvider gives the tab Directory of AddPartnerDialog
 	property var contractsApiClient: null
+	// UserConnectionsApiClient: a user is invited from AddPartnerDialog; none, no tab User
+	property var connectionsApiClient: null
 	// The row whose card is open
 	property var openRow: null
 
@@ -196,7 +199,34 @@ SimpleCollectionPage {
 	}
 
 	function invitePartner() {
-		ModalDialogManager.openDialog(inviteDialogComp, {})
+		ModalDialogManager.openDialog(addPartnerDialogComp, {
+			"directoryDataProvider": partnersPage.canFindInDirectory && partnersPage.contractsApiClient ? partnersPage.contractsApiClient.directoryDataProvider : null,
+			"canInviteUsers": !!partnersPage.connectionsApiClient && partnersPage.__canConnect})
+	}
+
+	// The answer of AddPartnerDialog: a request to an organization by its code or from the directory, or an invitation of a user
+	function sendAddition(kind, code, targetTenantId, identifier, message) {
+		if (kind === "User") {
+			if (!partnersPage.connectionsApiClient || identifier === "")
+				return
+			partnersPage.busyRowId = "invite"
+			partnersPage.connectionsApiClient.inviteUserConnection(partnersPage.listTenantId, identifier, message, function(result, errorText) {
+				partnersPage.busyRowId = ""
+				if (!result) {
+					PopupManager.addErrorMessage(errorText && errorText !== "" ? errorText : qsTr("The invitation was not sent"), true)
+					return
+				}
+				PopupManager.addSuccessMessage(result.requestId === "" ? qsTr("An invitation of this user is waiting already") : qsTr("The invitation was sent"), true)
+			})
+			return
+		}
+		if (!partnersPage.apiClient)
+			return
+		partnersPage.busyRowId = "invite"
+		if (kind === "Directory")
+			partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, "", message, targetTenantId)
+		else
+			partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, code, message, "")
 	}
 
 	function answer(rowId, accept) {
@@ -234,41 +264,23 @@ SimpleCollectionPage {
 			width: Math.min(partnersPage.commandsLineWidth(partnerButtons), partnersPage.contentWidth)
 			spacing: Style.marginL
 
-			Text {
+			Button {
 				objectName: "PartnersInviteButton"
-				text: qsTr("Invite partner")
+				variant: "primary"
+				text: qsTr("Add partner…")
 				visible: partnersPage.__canConnect
-				width: Math.min(implicitWidth, partnersPage.contentWidth)
-				elide: Text.ElideRight
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						partnersPage.invitePartner()
-					}
+				enabled: partnersPage.busyRowId === ""
+				onClicked: {
+					partnersPage.invitePartner()
 				}
 			}
 
-			Text {
+			Button {
 				objectName: "PartnersFindInDirectoryButton"
 				text: qsTr("Find in the directory")
 				visible: partnersPage.__canConnect && partnersPage.canFindInDirectory
-				width: Math.min(implicitWidth, partnersPage.contentWidth)
-				elide: Text.ElideRight
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						partnersPage.findInDirectoryRequested()
-					}
+				onClicked: {
+					partnersPage.findInDirectoryRequested()
 				}
 			}
 		}
@@ -347,16 +359,14 @@ SimpleCollectionPage {
 	}
 
 	Component {
-		id: inviteDialogComp
+		id: addPartnerDialogComp
 
-		PartnerInviteDialog {
-			id: inviteDialog
-			title: qsTr("Invite partner")
+		AddPartnerDialog {
+			id: addDialog
 			onFinished: {
-				if (buttonId == Enums.ok && partnersPage.apiClient && inviteDialog.contentItem) {
-					partnersPage.busyRowId = "invite"
-					partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
-				}
+				var content = addDialog.contentItem
+				if (buttonId == Enums.ok && content)
+					partnersPage.sendAddition(content.kind, content.code, content.targetTenantId, content.identifier, content.message)
 			}
 		}
 	}

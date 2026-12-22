@@ -88,6 +88,7 @@
 	<file alias="imtauthgui/TenantConnectionCodePage.qml">TenantConnectionCodePage.qml</file>
 	<file alias="imtauthgui/TenantPartnersPage.qml">TenantPartnersPage.qml</file>
 	<file alias="imtauthgui/PartnerInviteDialog.qml">PartnerInviteDialog.qml</file>
+	<file alias="imtauthgui/AddPartnerDialog.qml">AddPartnerDialog.qml</file>
 	<file alias="imtauthgui/TenantOverviewPage.qml">TenantOverviewPage.qml</file>
 	<file alias="imtauthgui/TenantOverviewRow.qml">TenantOverviewRow.qml</file>
 	<file alias="imtauthgui/TenantPartnerCard.qml">TenantPartnerCard.qml</file>
