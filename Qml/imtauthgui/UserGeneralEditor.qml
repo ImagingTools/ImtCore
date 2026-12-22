@@ -204,7 +204,8 @@ Column {
 			readOnly: container.readOnly;
 			showErrorWhenInvalid: true;
 			deferErrorUntilEdited: container.deferValidationErrors;
-			errorText: qsTr("Please enter the email");
+			// An empty field and a malformed address fail the same check: the text names both
+			errorText: mailInput_.text.trim() === "" ? qsTr("Enter the email") : qsTr("Enter the email in the form name@example.com");
 			onEditingFinished: {
 				container.emitUpdateModel();
 			}
