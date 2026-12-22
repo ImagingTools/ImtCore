@@ -2638,9 +2638,33 @@ function defineFontField(name, field, coerce) {
 				if (this.$owner.$fontChanged !== undefined) this.$owner.$fontChanged();
 				else this.$owner.$lay = null;
 				this.$owner.$update();
+				// a new object for `font`: a binding to it (`font: other.font`) sees another value and copies again
+				const group = new FontGroup(this.$owner);
+				group.$pixelSet = this.$owner.font.$pixelSet || this.$pixelSet;
+				this.$owner.$font = group;
+				noteWrite(this.$owner, 'font');
 			}
 		},
 	);
+}
+
+function readFont(item) {
+	noteRead(item, 'font', true);
+	return item.$font !== null ? item.$font : (item.$font = new FontGroup(item));
+}
+
+// `font: other.font` (or an object of font fields) copies the values: the item keeps a font of its own.
+function writeFont(item, value) {
+	if (value instanceof BindingValue) {
+		hooks.installBinding(item, ['font'], value.fn);
+		return;
+	}
+	if (value === null || typeof value !== 'object') return;
+	const font = item.font;
+	for (const name of ['family', 'pixelSize', 'bold', 'italic', 'underline', 'strikeout']) {
+		if (value[name] !== undefined) font[name] = value[name];
+	}
+	if (value.pixelSize === undefined && value.pointSize !== undefined) font.pointSize = value.pointSize;
 }
 
 defineFontField('pixelSize', '$pixelSize', toFloat);
@@ -2788,7 +2812,11 @@ export class Text extends Item {
 	}
 
 	get font() {
-		return this.$font !== null ? this.$font : (this.$font = new FontGroup(this));
+		return readFont(this);
+	}
+
+	set font(value) {
+		writeFont(this, value);
 	}
 
 	$padding(field) {
@@ -6886,7 +6914,11 @@ class TextEditor extends Item {
 	}
 
 	get font() {
-		return this.$font !== null ? this.$font : (this.$font = new FontGroup(this));
+		return readFont(this);
+	}
+
+	set font(value) {
+		writeFont(this, value);
 	}
 
 	$fontChanged() {
