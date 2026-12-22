@@ -358,7 +358,7 @@ ViewBase {
 		else if (commandId === "Approve")
 			contractView.approve()
 		else if (commandId === "Sign")
-			ModalDialogManager.openDialog(signDialogComp, {"revision": contractView.contract.revision || 0})
+			ModalDialogManager.openDialog(signDialogComp, {"revision": contractView.contract.revision || 0, "tenantName": contractView.tenantName})
 		else if (commandId === "RequestChanges")
 			contractView.askReason("RequestContractChanges", qsTr("The initiator sees what you ask to change."), qsTr("Ask"), true)
 		else if (commandId === "Decline")
@@ -1160,6 +1160,12 @@ ViewBase {
 	}
 
 	// When the organization leaves after a notice, and whether the contract ends with it
+	// The choice of the regular notice names its period
+	function __noticeChoiceText() {
+		var days = contractView.contract ? (contractView.contract.terminationNoticeDays || 0) : 0
+		return days > 0 ? qsTr("In %1 days").arg(days) : qsTr("After the notice period")
+	}
+
 	function __noticeText(isImmediate) {
 		var days = contractView.contract ? (contractView.contract.terminationNoticeDays || 0) : 0
 		var parties = contractView.contract ? (contractView.contract.parties || []) : []
@@ -1911,6 +1917,9 @@ ViewBase {
 				: reasonDialog.command === "RequestContractChanges" ? qsTr("Ask for changes")
 				: reasonDialog.command === "DeclineContract" ? qsTr("Decline the contract")
 				: reasonDialog.command === "DeclineTerms" ? qsTr("Decline the terms") : qsTr("Contract")
+			// A refusal or a withdrawal is not taken back
+			okVariant: reasonDialog.command === "DeclineContract" || reasonDialog.command === "CancelContract" ? "danger" : "primary"
+			reasonDescription: qsTr("All parties see it")
 			onFinished: {
 				if (buttonId != Enums.ok || !reasonDialog.contentItem)
 					return
@@ -1927,9 +1936,12 @@ ViewBase {
 
 		ContractReasonDialog {
 			id: noticeDialog
-			title: qsTr("Give notice")
+			title: contractView.contract && contractView.contract.number ? qsTr("Leave contract %1").arg(contractView.contract.number) : qsTr("Give notice")
 			message: qsTr("The organization leaves the contract when the notice period ends. The other parties are told now.")
-			okText: qsTr("Give notice")
+			okText: qsTr("Send notice")
+			okVariant: "danger"
+			reasonDescription: qsTr("All parties see it")
+			regularChoiceText: contractView.__noticeChoiceText()
 			isReasonRequired: false
 			showImmediate: true
 			onFinished: {
@@ -1947,7 +1959,7 @@ ViewBase {
 
 		ContractSignDialog {
 			id: signDialog
-			title: qsTr("Sign the contract")
+			title: contractView.contract && contractView.contract.number ? qsTr("Sign contract %1").arg(contractView.contract.number) : qsTr("Sign the contract")
 			onFinished: {
 				var content = signDialog.contentItem
 				if (buttonId != Enums.ok || !content)

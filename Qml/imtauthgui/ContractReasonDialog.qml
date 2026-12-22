@@ -10,7 +10,8 @@ import imtauthgui 1.0
  * ContractReasonDialog
  *
  * A step of a contract that takes a reason: a refusal, a request of changes or a notice.
- * The notice can be given at once (showImmediate).
+ * The notice says when the organization leaves: after the notice period or at once for a breach (showImmediate).
+ * What the step does is said under the fields before it is done.
  *
  * The result is read in onFinished from contentItem: reason, isImmediate.
  */
@@ -23,13 +24,17 @@ Dialog {
 	// The message while the organization leaves at once
 	property string immediateMessage: ""
 	property string okText: qsTr("OK")
+	// "primary", or "danger" for a step that cannot be taken back
+	property string okVariant: "primary"
 	property string reasonName: qsTr("Reason")
+	property string reasonDescription: ""
 	property bool isReasonRequired: true
 	property bool showImmediate: false
+	property string regularChoiceText: qsTr("After the notice period")
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
-		addButton(Enums.ok, reasonDialog.okText, !reasonDialog.isReasonRequired, false, "primary")
+		addButton(Enums.ok, reasonDialog.okText, !reasonDialog.isReasonRequired, false, reasonDialog.okVariant)
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 	}
 
@@ -40,6 +45,14 @@ Dialog {
 		reasonDialog.buttons.setButtonState(Enums.ok, reasonGiven)
 	}
 
+	function __reasonDescription(isImmediate) {
+		return isImmediate ? qsTr("Required when you leave at once") : reasonDialog.reasonDescription
+	}
+
+	function __message(isImmediate) {
+		return isImmediate && reasonDialog.immediateMessage !== "" ? reasonDialog.immediateMessage : reasonDialog.message
+	}
+
 	contentComp: Component {
 		Item {
 			id: reasonContent
@@ -48,7 +61,7 @@ Dialog {
 			height: reasonColumn.height + 2 * Style.marginXL
 
 			readonly property string reason: reasonInput.text.trim()
-			readonly property bool isImmediate: immediateSwitch.checked
+			property bool isImmediate: false
 
 			onReasonChanged: {
 				reasonDialog.__updateOk(reasonContent)
@@ -70,32 +83,60 @@ Dialog {
 
 				spacing: Style.marginL
 
-				BaseText {
-					width: parent.width
-					visible: text !== ""
-					wrapMode: Text.WordWrap
-					text: immediateSwitch.checked && reasonDialog.immediateMessage !== "" ? reasonDialog.immediateMessage : reasonDialog.message
-					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
-				}
-
 				GroupElementView {
 					width: parent.width
 
-					TextInputElementView {
-						id: reasonInput
-						// Leaving at once gives the breach as the reason
-						isRequired: reasonDialog.isReasonRequired || immediateSwitch.checked
-						name: reasonDialog.reasonName
-						placeHolderText: reasonInput.isRequired ? qsTr("Required") : qsTr("Optional")
+					ElementView {
+						id: whenRow
+						objectName: "NoticeWhen"
+						name: qsTr("When to leave")
+						visible: reasonDialog.showImmediate
+
+						controlComp: Component {
+							SegmentedButton {
+								height: Style.controlHeightM
+								isExclusive: true
+
+								Button {
+									objectName: "NoticeRegularChoice"
+									checkable: true
+									checked: !reasonContent.isImmediate
+									text: reasonDialog.regularChoiceText
+									widthFromDecorator: true
+									heightFromDecorator: true
+								}
+
+								Button {
+									objectName: "NoticeImmediateChoice"
+									checkable: true
+									checked: reasonContent.isImmediate
+									text: qsTr("At once for a breach")
+									widthFromDecorator: true
+									heightFromDecorator: true
+								}
+
+								onClicked: {
+									reasonContent.isImmediate = index === 1
+								}
+							}
+						}
 					}
 
-					SwitchElementView {
-						id: immediateSwitch
-						visible: reasonDialog.showImmediate
-						name: qsTr("Leave at once because of a breach")
-						description: qsTr("Without the notice period. The breach is the reason.")
+					TextInputElementView {
+						id: reasonInput
+						objectName: "ReasonInput"
+						// Leaving at once gives the breach as the reason
+						isRequired: reasonDialog.isReasonRequired || reasonContent.isImmediate
+						name: reasonDialog.reasonName
+						description: reasonDialog.__reasonDescription(reasonContent.isImmediate)
+						placeHolderText: reasonInput.isRequired ? qsTr("Required") : qsTr("Optional")
 					}
+				}
+
+				InfoNoteView {
+					objectName: "ReasonConsequence"
+					width: parent.width
+					text: reasonDialog.__message(reasonContent.isImmediate)
 				}
 			}
 		}
