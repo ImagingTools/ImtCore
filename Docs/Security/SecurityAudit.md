@@ -27,7 +27,8 @@ password, a token or a hash.
 | `RecoveryCodesRenewed` | success | `AuthorizationController` | new recovery codes replaced the old ones |
 | `SessionEnded` | success / failure | `JwtSessionController`, `GqlJwtSessionController` | a session ended otherwise than by the sign-out of its user; the reason is the `details`, see below. Failure: the session of another user was to be removed, or the removal failed |
 | `SetupRequired` | success | `UserController` | the server has no superuser yet, so whoever reaches it first can create one; reported once, at the first check, until a superuser is found |
-| `SuperuserSetup` | failure | `UserController` | a refused creation of the superuser at setup: it exists already, the input is empty or does not fulfill the password policy, the e-mail is taken; the success is `UserCreated` |
+| `SuperuserSetup` | failure | `UserController` | a refused creation of the superuser at setup: the setup token is missing or wrong, the superuser exists already, the input is empty or does not fulfill the password policy, the e-mail is taken; the success is `UserCreated` |
+| `SetupTokenIssued` | success | `SetupToken` | a setup token was written; the `details` name the file, never the token, see [SetupToken.md](SetupToken.md) |
 
 Reasons of `SessionEnded`:
 
@@ -74,7 +75,7 @@ The severity also sets the level of the event in the application log (informatio
 (`LOG_NOTICE`, `LOG_WARNING`, `LOG_CRIT`).
 
 Before a text is written, these are masked:
-- `imt_pat_…`, `imt_ort_…` and `imt_srv_…` tokens;
+- `imt_pat_…`, `imt_ort_…`, `imt_srv_…` and `imt_stp_…` (setup) tokens;
 - JWTs;
 - `Bearer …` values;
 - PBKDF2 strings;
@@ -124,8 +125,10 @@ e.g. by the configurator (with `AutoReload` of the file persistence). A change t
   without a report. `Expired` is reported when a client still tries to refresh it.
 - Sessions closed as a consequence of another event (a new password, a disabled or removed account) give no
   `SessionEnded` of their own; the event that caused it (`PasswordChanged`, `PasswordReset`, `UserRightsChanged`) is in the trail.
-- The setup of the superuser is not protected by a setup token: `SetupRequired` and `SuperuserSetup` make an attempt
-  visible, they do not prevent it.
+- Without a `SetupToken` component the setup of the superuser stays open to anybody who reaches the server:
+  `SetupRequired` and `SuperuserSetup` make an attempt visible, they do not prevent it. See [SetupToken.md](SetupToken.md).
+- `SetupRequired` is reported by `CheckSuperuserExists`. Clients that read the state through `GetApplicationInfo` do not
+  report it; with a setup token, `SetupTokenIssued` is in the trail instead.
 - Rights changes made through other paths than the user editor (collection controller `UserAdd`/`UserUpdate`, role
   editor) are not yet reported. Those paths are recorded in the document history.
 

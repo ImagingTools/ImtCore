@@ -30,6 +30,7 @@
 #include <imtauth/CAccountLockoutControllerComp.h>
 #include <imtauth/CPendingConfirmationStoreComp.h>
 #include <imtauth/CSecurityAuditLogComp.h>
+#include <imtauth/CSetupTokenComp.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CPasswordPolicyControllerComp.h>
 #include <imtauth/CLdapUserGroupSynchronizerComp.h>
@@ -152,6 +153,7 @@ typedef imtauth::CLdapCredentialControllerComp LdapCredentialController;
 typedef imtauth::CAccountLockoutControllerComp AccountLockoutController;
 typedef imtauth::CPendingConfirmationStoreComp PendingConfirmationStore;
 typedef imtauth::CSecurityAuditLogComp SecurityAuditLog;
+typedef imtauth::CSetupTokenComp SetupToken;
 typedef imtauth::CSettingsAuditComp SettingsAudit;
 typedef imtauth::CLdapUserGroupSynchronizerComp LdapUserGroupSynchronizer;
 typedef imtauth::CUserChangeGeneratorComp UserChangeGenerator;
