@@ -63,6 +63,7 @@ DialogNew 1.0 ./Dialogs/DialogNew.qml
 ErrorDialog 1.0 ./Dialogs/ErrorDialog.qml
 InputDialog 1.0 ./Dialogs/InputDialog.qml
 InputDialogBody 1.0 ./Dialogs/InputDialogBody.qml
+ConfirmationDialog 1.0 ./Dialogs/ConfirmationDialog.qml
 MessageDialog 1.0 ./Dialogs/MessageDialog.qml
 MessageDialogBody 1.0 ./Dialogs/MessageDialogBody.qml
 MessagePopup 1.0 ./Dialogs/MessagePopup.qml

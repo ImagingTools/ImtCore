@@ -1,4 +1,5 @@
-import QtQuick 2.12
+// RegularExpressionValidator needs QtQuick 2.14 or later
+import QtQuick 2.15
 
 /**
  * NotBlankValidator

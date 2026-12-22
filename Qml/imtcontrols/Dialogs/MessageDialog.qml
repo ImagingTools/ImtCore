@@ -22,6 +22,12 @@ Dialog {
 		addButton(Enums.no, qsTr("No"), true, messageDialog.destructive)
 	}
 
+	// openDialog sets the parameters after the buttons are made: a later destructive marks them too
+	onDestructiveChanged: {
+		setButtonVariant(Enums.yes, messageDialog.destructive ? "danger" : "")
+		setButtonActive(messageDialog.destructive ? Enums.no : -1)
+	}
+
 	Keys.onPressed: {
 		if (event.key === Qt.Key_Return){
 			messageDialog.finished(messageDialog.destructive ? Enums.no : Enums.yes);

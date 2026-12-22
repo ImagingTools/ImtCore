@@ -60,6 +60,7 @@
                 <file alias="imtcontrols/Dialogs/ErrorDialog.qml">Dialogs/ErrorDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/InputDialog.qml">Dialogs/InputDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/InputDialogBody.qml">Dialogs/InputDialogBody.qml</file>
+                <file alias="imtcontrols/Dialogs/ConfirmationDialog.qml">Dialogs/ConfirmationDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/MessageDialog.qml">Dialogs/MessageDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/MessageDialogBody.qml">Dialogs/MessageDialogBody.qml</file>
                 <file alias="imtcontrols/Dialogs/MessagePopup.qml">Dialogs/MessagePopup.qml</file>

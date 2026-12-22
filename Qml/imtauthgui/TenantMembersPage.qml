@@ -173,7 +173,9 @@ SimpleCollectionPage {
 			function(result) {
 				if (result === Enums.yes)
 					membersPage.applyMemberPermissions(userId, [], userName)
-			}
+			},
+			false,
+			true
 		)
 	}
 

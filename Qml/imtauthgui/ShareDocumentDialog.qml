@@ -205,7 +205,7 @@ Dialog {
 				if (result === Enums.yes){
 					shareDialog.revokeShare(shareId)
 				}
-			})
+			}, false, true)
 	}
 
 	function revokeShare(shareId){

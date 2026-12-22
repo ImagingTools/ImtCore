@@ -399,7 +399,7 @@ ViewBase {
 		ModalDialogManager.showConfirmationDialog(qsTr("Stop the renewal"), text, function(result) {
 			if (result === Enums.yes)
 				contractView.run("GiveContractNonRenewalNotice", "")
-		})
+		}, false, true)
 	}
 
 	// A contract is sent once it has a party besides the organization

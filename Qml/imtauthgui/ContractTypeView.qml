@@ -184,7 +184,7 @@ Item {
 			function(result) {
 				if (result === Enums.yes)
 					typeView.resetRoles()
-			})
+			}, false, true)
 	}
 
 	// The system type gets back its own roles of the parties for the organization; the enum is sent, an empty value is not one of them
