@@ -55,6 +55,7 @@ private slots:
 	void testContractAudience_PagesCountsAndAnswers();
 	void testContractAudience_RemovedAndAddedAgain();
 	void testContractAudience_BoundUsersAndRevisions();
+	void testContractAudience_RemovedWithItsContract();
 	void testContractAudience_CandidatesAndTheUsersOfAContract();
 	void testListFilter_ContractsAddressingTheUser();
 	void testAudienceFilter_TheConcludedContractsWithAList();

@@ -336,6 +336,31 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 }
 
 
+bool CContractAudienceComp::RemoveAudience(const QByteArray& contractId)
+{
+	if (contractId.isEmpty() || !EnsureTable()){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		return false;
+	}
+
+	const QString contract = imtdb::SqlLiteral(QString::fromUtf8(contractId));
+	for (const QByteArray& tableName : {*m_audienceTableNameAttrPtr, *m_revisionsTableNameAttrPtr}){
+		if (!Exec(QStringLiteral(R"(DELETE FROM %1 WHERE "ContractId" = %2)").arg(imtdb::QuoteIdentifier(tableName), contract))){
+			m_databaseEngineCompPtr->CancelTransaction();
+
+			return false;
+		}
+	}
+
+	return m_databaseEngineCompPtr->FinishTransaction();
+}
+
+
 bool CContractAudienceComp::ListAudience(const imtauth::ContractAudienceListRequest& request, imtauth::ContractAudiencePage& page) const
 {
 	page = imtauth::ContractAudiencePage();
@@ -787,7 +812,42 @@ bool CContractAudienceComp::EnsureTable() const
 		}
 	}
 
+	if (!IsPostgres() && !RemoveOrphanedAudiences()){
+		return false;
+	}
+
 	m_isTableReady = true;
+
+	return true;
+}
+
+
+bool CContractAudienceComp::RemoveOrphanedAudiences() const
+{
+	// The contracts make their table by themselves: without it nothing tells which contracts are gone
+	QSqlError sqlError;
+	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
+				QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = %1").arg(imtdb::SqlLiteral(QString::fromUtf8(*m_contractsTableNameAttrPtr))).toUtf8(),
+				&sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, sqlError.text(), "Contract audience");
+
+		return false;
+	}
+
+	if (!query.next()){
+		return true;
+	}
+
+	query.finish();
+
+	const QString contracts = imtdb::QuoteIdentifier(*m_contractsTableNameAttrPtr);
+	for (const QByteArray& tableName : {*m_audienceTableNameAttrPtr, *m_revisionsTableNameAttrPtr}){
+		const QString table = imtdb::QuoteIdentifier(tableName);
+		if (!Exec(QStringLiteral(R"(DELETE FROM %1 WHERE NOT EXISTS (SELECT 1 FROM %2 WHERE %2."Id" = %1."ContractId"))").arg(table, contracts))){
+			return false;
+		}
+	}
 
 	return true;
 }

@@ -33,7 +33,8 @@ public:
 		I_ASSIGN(m_documentChangeGeneratorCompPtr, "DocumentChangeGenerator", "Change generator producing the document history entries on save", false, "DocumentChangeGenerator");
 		I_ASSIGN(m_collectionIdAttrPtr, "CollectionId", "ID of the underlaying document collection", true, "");
 		I_ASSIGN(m_userActionManagerCompPtr, "UserActionManager", "Records the save of a document as a user action", false, "UserActionManager");
-		I_ASSIGN(m_objectCollectionCompPtr, "ObjectCollection", "Document collection; if set, opening and saving a document require the organization to have access to it", false, "ObjectCollection");
+		I_ASSIGN(m_objectCollectionCompPtr, "ObjectCollection", "Document collection: opening and saving a document require the organization to have access to it; if not set, both are refused", true, "ObjectCollection");
+		I_ASSIGN(m_isOrganizationCheckedAttrPtr, "IsOrganizationChecked", "The organization of the request must have access to the document; switched off only if the documents belong to persons and their handler checks who may see and change them", true, true);
 		I_ASSIGN(m_documentShareManagerCompPtr, "DocumentShareManager", "Document shares; if set, a share grants access only while the organizations are related", false, "DocumentShareManager");
 	I_END_COMPONENT
 
@@ -105,8 +106,9 @@ protected:
 
 	/**
 		Check that the organization of the request may access the collection object with at least the given level.
+		Without the collection every access is refused. Nothing is checked if IsOrganizationChecked is off.
 	*/
-	bool CheckObjectAccess(
+	virtual bool CheckObjectAccess(
 				const ::imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& objectId,
 				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
@@ -136,6 +138,7 @@ private:
 	I_REF(imtauth::IUserActionManager, m_userActionManagerCompPtr);
 	I_REF(imtbase::IObjectCollection, m_objectCollectionCompPtr);
 	I_REF(imtauth::IDocumentShareManager, m_documentShareManagerCompPtr);
+	I_ATTR(bool, m_isOrganizationCheckedAttrPtr);
 };
 
 

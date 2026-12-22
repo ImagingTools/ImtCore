@@ -110,7 +110,7 @@ Lisa FeatureEditor ──generate──► <Product>Features.h ──FillProduct
 
 | Команды | Лист участника |
 |---|---|
-| изменение организации (`UpdateTenant`) | `Edit/ChangeName` или `Edit/ChangeDescription` |
+| изменение организации (`UpdateTenant`) | каждое изменённое поле — своё право, проверяется до первого изменения: имя `Edit/ChangeName`, описание `Edit/ChangeDescription`, новые участники `Members/Edit/Invite`, удалённые `Members/Edit/Exclude` (выйти самому можно без права), владелец — только владелец или суперпользователь, и только на участника |
 | `SetTenantActive`, `RemoveTenant` | только владелец, создатель, суперпользователь |
 | участники и приглашения: чтение | `Members/View` (своё членство — без права) |
 | участники и приглашения: приглашение, исключение, смена роли | любой лист `Members/Edit/*` (13.23) |

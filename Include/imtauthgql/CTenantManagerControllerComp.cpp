@@ -460,26 +460,51 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
+	// Who may change any field gets in; each changed field is checked by its own right below
 	QString accessError;
 	if (!HasTenantManageAccess(
 				*m_tenantManagerCompPtr.GetPtr(),
 				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
 				gqlRequest,
 				tenantId,
-				GetEditOrganizationPermissions(),
+				GetEditOrganizationPermissions() + QByteArrayList{s_inviteOrganizationMemberPermission, s_excludeOrganizationMemberPermission},
 				accessError)){
 		response.errorMessage = accessError;
 		response.success = false;
 		return response;
 	}
 
+	QString permissionError;
+	auto checkPermission = [this, &gqlRequest, &tenantId, &permissionError](const QByteArray& permission){
+		QString leafError;
+		if (HasTenantManageAccess(
+					*m_tenantManagerCompPtr.GetPtr(),
+					m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
+					gqlRequest,
+					tenantId,
+					{permission},
+					leafError)){
+			return true;
+		}
+
+		permissionError = QStringLiteral("Permission denied: %1").arg(QString::fromUtf8(permission));
+
+		return false;
+	};
+
+	// The stored name sent back is no change, even if it was stored before the names were trimmed
 	QString name = currentTenantPtr->GetTenantName();
-	if (arguments.input->name){
-		name = *arguments.input->name;
+	if (arguments.input->name && *arguments.input->name != name){
+		name = NormalizeTenantName(*arguments.input->name);
 	}
-	name = NormalizeTenantName(name);
-	if (name.isEmpty()){
+	if (NormalizeTenantName(name).isEmpty()){
 		response.errorMessage = QStringLiteral("Organization name is required");
+		response.success = false;
+		return response;
+	}
+
+	if (name != currentTenantPtr->GetTenantName() && !checkPermission(s_changeOrganizationNamePermission)){
+		response.errorMessage = permissionError;
 		response.success = false;
 		return response;
 	}
@@ -490,18 +515,35 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
-
 	QString description = currentTenantPtr->GetTenantDescription();
 	if (arguments.input->description){
 		description = *arguments.input->description;
 	}
 
-	QByteArray ownerId = currentTenantPtr->GetOwnerId();
-	bool updateOwner = false;
+	if (description != currentTenantPtr->GetTenantDescription() && !checkPermission(s_changeOrganizationDescriptionPermission)){
+		response.errorMessage = permissionError;
+		response.success = false;
+		return response;
+	}
 
-	if (arguments.input->ownerId){
+	QByteArray ownerId = currentTenantPtr->GetOwnerId();
+	const bool updateOwner = arguments.input->ownerId && *arguments.input->ownerId != ownerId;
+	if (updateOwner){
 		ownerId = *arguments.input->ownerId;
-		updateOwner = true;
+
+		const imtgql::IGqlContext* ownerContextPtr = gqlRequest.GetRequestContext();
+		QString ownerError = QStringLiteral("Membership manager is not configured");
+		if (!m_membershipManagerCompPtr.IsValid() || !CheckTenantOwnerChange(
+					*m_membershipManagerCompPtr,
+					*currentTenantPtr,
+					ownerId,
+					ownerContextPtr != nullptr ? ownerContextPtr->GetUserId() : QByteArray(),
+					IsSuperuserRequest(gqlRequest),
+					ownerError)){
+			response.errorMessage = ownerError;
+			response.success = false;
+			return response;
+		}
 
 		if (!m_userCollectionCompPtr.IsValid()){
 			response.errorMessage = QStringLiteral("User collection is not configured");
@@ -546,12 +588,23 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 	QSet<QByteArray> newUserIds;
 	QSet<QByteArray> keptUserIds;
 	if (syncsMembers){
-		for (const QByteArray& msId : m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId)){
+		// A member that was not read would look like a new one, and its removal would be left out
+		bool areMembersRead = false;
+		for (const QByteArray& msId : m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId, &areMembersRead)){
 			imtauth::ITenantMembershipUniquePtr msPtr = m_membershipManagerCompPtr->GetMembership(msId);
-			if (msPtr.IsValid()){
-				currentUserIds.insert(msPtr->GetUserId());
-				userIdToMembershipId[msPtr->GetUserId()] = msId;
+			if (!msPtr.IsValid()){
+				areMembersRead = false;
+				break;
 			}
+
+			currentUserIds.insert(msPtr->GetUserId());
+			userIdToMembershipId[msPtr->GetUserId()] = msId;
+		}
+
+		if (!areMembersRead){
+			response.errorMessage = QStringLiteral("The members of the organization could not be read. Try again.");
+			response.success = false;
+			return response;
 		}
 
 		for (const auto& member : *arguments.input->members){
@@ -564,10 +617,21 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		keptUserIds = newUserIds;
 		keptUserIds << ownerId << currentTenantPtr->GetCreatorId();
 
-		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
-		// and its members change; the invitations already revoked stay revoked, which takes away no member's access.
 		const imtgql::IGqlContext* removalContextPtr = gqlRequest.GetRequestContext();
 		const QByteArray revokedByUserId = removalContextPtr != nullptr ? removalContextPtr->GetUserId() : QByteArray();
+
+		// As in the organization editor, a member who leaves needs no right
+		QSet<QByteArray> excludedUserIds = currentUserIds - keptUserIds;
+		excludedUserIds.remove(revokedByUserId);
+		if ((!excludedUserIds.isEmpty() && !checkPermission(s_excludeOrganizationMemberPermission))
+					|| (!(newUserIds - currentUserIds).isEmpty() && !checkPermission(s_inviteOrganizationMemberPermission))){
+			response.errorMessage = permissionError;
+			response.success = false;
+			return response;
+		}
+
+		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
+		// and its members change; the invitations already revoked stay revoked, which takes away no member's access.
 		for (const QByteArray& uid : currentUserIds){
 			if (keptUserIds.contains(uid) || !m_invitationManagerCompPtr.IsValid()){
 				continue;

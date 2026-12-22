@@ -113,6 +113,19 @@ bool CheckTenantPermissionsChange(
 			QString& errorMessage);
 
 /**
+	Check a change of the owner of an organization: only its current owner gives it away, and only to a member of it.
+	The creator and the holders of organization permissions do not change the owner.
+	\param isSuperuser	The caller changes the owner of any organization; the new owner is still a member of it.
+*/
+bool CheckTenantOwnerChange(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtauth::ITenantInfo& tenant,
+			const QByteArray& newOwnerId,
+			const QByteArray& contextUserId,
+			bool isSuperuser,
+			QString& errorMessage);
+
+/**
 	Narrow the scopes of all sub-organizations to the stored scope of the organization.
 	Call it after every save of a stored organization: it writes only the scopes that change, so a retry completes a cascade that failed earlier.
 */

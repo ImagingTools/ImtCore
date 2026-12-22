@@ -250,6 +250,28 @@ bool CheckTenantPermissionsChange(
 }
 
 
+bool CheckTenantOwnerChange(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtauth::ITenantInfo& tenant,
+			const QByteArray& newOwnerId,
+			const QByteArray& contextUserId,
+			bool isSuperuser,
+			QString& errorMessage)
+{
+	if (!isSuperuser && (contextUserId.isEmpty() || tenant.GetOwnerId() != contextUserId)){
+		errorMessage = QStringLiteral("Only the current owner can transfer ownership");
+		return false;
+	}
+
+	if (!membershipManager.IsMember(newOwnerId, tenant.GetTenantId())){
+		errorMessage = QStringLiteral("New owner must be a member of the tenant");
+		return false;
+	}
+
+	return true;
+}
+
+
 bool NarrowSubOrganizationPermissions(imtauth::ITenantManager& tenantManager, const QByteArray& tenantId, QString& errorMessage)
 {
 	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);

@@ -1383,8 +1383,10 @@ bool CContractManagerComp::RemoveContract(const ContractActor& actor, const QByt
 
 	istd::CChangeNotifier changeNotifier(this);
 
-	// The records go first: a failure leaves the draft to remove again
-	if ((!eventIds.isEmpty() && !m_eventCollectionCompPtr->RemoveElements(eventIds))
+	// The records go first: a failure leaves the draft to remove again. A list left behind would address its users with a
+	// contract nobody can read, and their permissions would not be read completely.
+	if ((m_contractAudienceCompPtr.IsValid() && FindAudienceParty(*contractPtr) >= 0 && !m_contractAudienceCompPtr->RemoveAudience(contractId))
+				|| (!eventIds.isEmpty() && !m_eventCollectionCompPtr->RemoveElements(eventIds))
 				|| (!privateIds.isEmpty() && !m_privateCollectionCompPtr->RemoveElements(privateIds))
 				|| !m_contractCollectionCompPtr->RemoveElements({contractId})){
 		errorMessage = QStringLiteral("The draft could not be removed");
