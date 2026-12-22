@@ -21,8 +21,12 @@
 //		integer:	"default", "min", "max"
 //		boolean:	"default"
 //		text:		"default"
+//		enum:		"options": [{"id", "name", "description", "value"}, ...], "default": "<option id>"; the settings
+//					file keeps the option ID, "value" is for the adapters of the application (e.g. a tracing level)
 //		password:	"secret": name of the secret in the secret store; never in the settings file
-//		Any value node: "legacyPath": "<Id>/<Id>/..." of the parameter in the ACF settings file
+//		Any value node: "legacyPath": "<Id>/<Id>/..." of the parameter in the ACF settings file, "legacyAttribute":
+//		its attribute there when it is not the usual one (Text or Value, IsEnabled); for an enum the attribute holds
+//		the option ID or the "value" of an option
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
@@ -81,6 +85,18 @@ var SettingsModel = (function(){
 		return node.type !== "password";
 	}
 
+	// Index of the option of an enum node; -1 if there is none of this ID
+	function findOption(node, id){
+		var options = node.options || [];
+		for (var index = 0; index < options.length; ++index){
+			if (options[index].id === id){
+				return index;
+			}
+		}
+
+		return -1;
+	}
+
 	function defaultValue(node){
 		switch (node.type){
 		case "integer":
@@ -89,6 +105,12 @@ var SettingsModel = (function(){
 			return node.default === true;
 		case "text":
 			return node.default !== undefined ? String(node.default) : "";
+		case "enum":
+			if (findOption(node, node.default) >= 0){
+				return node.default;
+			}
+
+			return (node.options && node.options.length > 0) ? node.options[0].id : undefined;
 		default:
 			return undefined;
 		}
@@ -156,6 +178,20 @@ var SettingsModel = (function(){
 			}
 
 			return {"value": value};
+
+		case "enum": {
+			if (typeof value === "string" && findOption(node, value) >= 0){
+				return {"value": value};
+			}
+
+			var ids = [];
+			var options = node.options || [];
+			for (var index = 0; index < options.length; ++index){
+				ids.push(options[index].id);
+			}
+
+			return {"error": "'" + value + "' is none of the options " + ids.join(", ")};
+		}
 
 		default:
 			return {"error": "the type '" + node.type + "' is not supported"};
@@ -227,6 +263,27 @@ var SettingsModel = (function(){
 	}
 
 	function legacyValue(node, attributes){
+		if (node.legacyAttribute !== undefined){
+			var legacy = attributes[node.legacyAttribute];
+			if (legacy === undefined || node.type !== "enum"){
+				return legacy;
+			}
+
+			// The option of this ID, else of this value (e.g. a tracing level); else the text, refused as no option
+			if (findOption(node, legacy) >= 0){
+				return legacy;
+			}
+
+			var options = node.options || [];
+			for (var index = 0; index < options.length; ++index){
+				if (options[index].value !== undefined && String(options[index].value) === legacy){
+					return options[index].id;
+				}
+			}
+
+			return legacy;
+		}
+
 		switch (node.type){
 		case "integer":
 		case "text":
@@ -417,6 +474,26 @@ var SettingsModel = (function(){
 		case "text":
 			return parameterRepresentation(node, {"__typename": "TextParam", "text": value}, "TextParam");
 
+		case "enum": {
+			var options = [];
+			var nodeOptions = node.options || [];
+			for (var index = 0; index < nodeOptions.length; ++index){
+				options.push({
+					"__typename": "Option",
+					"description": nodeOptions[index].description || "",
+					"enabled": true,
+					"id": nodeOptions[index].id,
+					"name": nodeOptions[index].name || nodeOptions[index].id
+				});
+			}
+
+			return parameterRepresentation(node, {
+				"__typename": "SelectionParam",
+				"constraints": {"__typename": "OptionsList", "options": options},
+				"selectedIndex": findOption(node, value)
+			}, "SelectionParam");
+		}
+
 		case "password":
 			// The secret is never shown: an empty text keeps it
 			return parameterRepresentation(node, {"__typename": "TextParam", "text": ""}, "PasswordParam");
@@ -484,6 +561,22 @@ var SettingsModel = (function(){
 			}
 
 			var value = (node.type === "text" || node.type === "password") ? data.text : data.value;
+			if (node.type === "enum"){
+				// The index of the option in the representation
+				var selectedIndex = data.selectedIndex;
+				if (selectedIndex === undefined){
+					continue;
+				}
+
+				var nodeOptions = node.options || [];
+				if (typeof selectedIndex !== "number" || Math.round(selectedIndex) !== selectedIndex || selectedIndex < 0 || selectedIndex >= nodeOptions.length){
+					errors.push((node.name || path) + ": no option is selected");
+					continue;
+				}
+
+				value = nodeOptions[selectedIndex].id;
+			}
+
 			if (value === undefined){
 				continue;
 			}
@@ -595,8 +688,28 @@ var SettingsModel = (function(){
 	// Checks the schema when a host loads it
 	function describe(schema){
 		var count = 0;
-		forEachValueNode(schema.parameters || [], "", function(){
+		forEachValueNode(schema.parameters || [], "", function(node, path){
 			++count;
+
+			if (node.type === "enum"){
+				var options = node.options || [];
+				if (options.length === 0){
+					throw new Error("the enum '" + path + "' has no options");
+				}
+
+				var ids = {};
+				for (var index = 0; index < options.length; ++index){
+					if (typeof options[index].id !== "string" || options[index].id === "" || ids.hasOwnProperty(options[index].id)){
+						throw new Error("the enum '" + path + "' has an option without an ID or with the ID of another one");
+					}
+
+					ids[options[index].id] = true;
+				}
+
+				if (node.default !== undefined && !ids.hasOwnProperty(node.default)){
+					throw new Error("the default '" + node.default + "' of the enum '" + path + "' is none of its options");
+				}
+			}
 		});
 
 		return {"formatVersion": formatVersion, "parametersCount": count};

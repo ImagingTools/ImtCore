@@ -50,8 +50,10 @@ SecurityAudit) и пароль БД.
    settings/SettingsModel.js   — чтение, запись, проверка (из ImtCore)
           │
           ├── приложение и конфигуратор: ScriptedSettings ──► адаптеры в ACC (ScriptedNumericParam,
-          │                                                     ScriptedEnableableParam, ScriptedTextParam)
-          │                                                     └─► код приложения (INumericValue, IEnableableParam, ITextParam)
+          │                                                     ScriptedEnableableParam, ScriptedTextParam,
+          │                                                     ScriptedTracingConfiguration)
+          │                                                     └─► код приложения (INumericValue, IEnableableParam,
+          │                                                         ITextParam, ITracingConfiguration)
           └── агент Агентино: CServiceControllerComp (GetServiceConfigurator / Save)
 
  <папка данных>/<file из схемы>          — значения, JSON (мастер)
@@ -76,7 +78,7 @@ SecurityAudit) и пароль БД.
 1. Написать схему: `Partitura/<Пакет>.arp/<Приложение>Settings.schema.json` (раздел 4).
 2. В ACC настроек добавить элемент `ImtSettingsPck/ScriptedSettings` и экспортировать его (раздел 6).
 3. Параметры, которые нужны коду через ACC, заменить адаптерами `ImtSettingsPck/ScriptedNumericParam`,
-   `ScriptedEnableableParam` или `ScriptedTextParam` с `Path` из схемы. Пределы в ACC больше не нужны — они в
+   `ScriptedEnableableParam`, `ScriptedTextParam` или `ScriptedTracingConfiguration` с `Path` из схемы. Пределы в ACC больше не нужны — они в
    схеме; умолчание в ACC остаётся только на случай недоступной схемы.
 4. В CMake сервера добавить `SETTINGS_SCHEMA` в `imt_add_settings_resources(...)` и `ImtCore::imtsettings` во
    все цели, ACC которых включает ACC настроек: сервер, его тестовые варианты, конфигуратор, плагины (раздел 7).
@@ -125,15 +127,43 @@ SecurityAudit) и пароль БД.
 | `integer` | `default`, `min`, `max` | JSON | ConstrainedIntegerParam, если заданы `min` и `max`, иначе IntegerParam |
 | `boolean` | `default` | JSON | EnableableParam |
 | `text` | `default` | JSON | TextParam |
+| `enum` | `options` — варианты, `default` — `id` варианта | JSON, `id` варианта | SelectionParam |
 | `password` | `secret` — имя секрета в хранилище | хранилище секретов, в JSON никогда | PasswordParam |
 
-У любого узла со значением может быть `legacyPath` — путь параметра в старом XML (раздел 9).
+У любого узла со значением может быть `legacyPath` — путь параметра в старом XML, и `legacyAttribute` — атрибут
+в XML, если он не обычный для типа (раздел 9).
+
+**Варианты `enum`.** Каждый вариант: `id` (обязательно, уникален в узле), `name` и `description` для GUI,
+`value` — число для адаптера приложения (у уровня трассировки — сам уровень). В JSON хранится `id`, а не
+`value`: так файл читается человеком, а числа можно поменять в новой версии. В GUI вариант выбирается по
+индексу (`selectedIndex` у SelectionParam), агент переводит индекс в `id`.
+
+```json
+{
+	"id": "TracingLevel",
+	"name": "Tracing level",
+	"type": "enum",
+	"default": "off",
+	"legacyPath": "Log/TracingLevel",
+	"legacyAttribute": "TracingLevel",
+	"options": [
+		{"id": "off", "name": "Off", "value": -1},
+		{"id": "operations", "name": "Main operations", "value": 0},
+		{"id": "steps", "name": "Detailed steps", "value": 1},
+		{"id": "details", "name": "All details", "value": 2}
+	]
+}
+```
 
 **Путь параметра** складывается из `id` по дереву через `/`: `Sessions/SessionLifetime`. По нему к параметру
 обращаются адаптеры (`Path`) и код (`IScriptedSettings`). `id` должны быть уникальны в пределах группы.
 
 **Умолчания.** Если у `integer` нет `default`, умолчание — `min`, а без `min` — `0`. У `boolean` — `false`, у
-`text` — пустая строка.
+`text` — пустая строка, у `enum` — первый вариант.
+
+**Проверка при загрузке.** `ScriptedSettings` и агент при загрузке схемы вызывают `describe` из
+`SettingsModel.js`. У `enum` он проверяет, что варианты есть, их `id` непусты и уникальны, а `default` — один из
+вариантов. Ошибка в схеме делает настройки недоступными (раздел 13).
 
 Для параметров, которые показываются в конфигураторе через адаптер `ScriptedNumericParam`, задавайте у `integer`
 и `min`, и `max`: контроллер представления ConstrainedIntegerParam без пределов параметр не покажет.
@@ -319,9 +349,40 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 экспорт атрибута (у Puma тестовые серверы ставят `ServerTokensEnabled` = `true`), такой параметр пока
 оставляют в ACC: схема этого различия не выражает.
 
-### 6.4. Параметры без адаптера
+### 6.4. ScriptedTracingConfiguration
 
-Адаптеры есть для `integer`, `boolean` и `text`. Параметр без адаптера (например, нужен только Агентино) код
+Параметр `enum` как `ilog::ITracingConfiguration`: замена `BasePck/TracingConfiguration` (у Puma — композита
+`ImtCoreVoce/LoggingParams`). Уровень — `value` выбранного варианта.
+
+| Атрибут | Значение |
+|---|---|
+| `Settings` | Ссылка на `ScriptedSettings` |
+| `Path` | Путь параметра в схеме, например `Log/TracingLevel` |
+| `DefaultTracingLevel` | Уровень, если настройки недоступны или в JSON неизвестный вариант; `-1` — трассировка выключена |
+
+- `GetTracingLevel` кеширует уровень до следующего изменения настроек: его спрашивает каждый компонент перед
+  каждым подробным сообщением.
+- `SetTracingLevel` выбирает вариант с точно таким `value`; уровень без варианта не меняет ничего.
+- В XML старой сериализации пишет копию уровня в атрибут `TracingLevel` (для архивов ACF старше 6447 —
+  `TacingLevel`), как `ilog::CTracingConfigurationComp`; при чтении атрибут игнорирует.
+- Компонент живёт в ACC настроек, а не в композите группы. Поэтому ссылки на него (`TracingConfiguration` у
+  `ConnectionCollection`, экспорт `TracingConfiguration`) указывают на сам элемент. Генератор
+  SettingsConfigurator.qml сам находит путь до него через вложенные наборы параметров (`Log/TracingLevel`).
+
+У Puma (`PumaSettings.acc`):
+
+```xml
+<Element Id="LoggingParams" PackageId="BasePck" ComponentId="ComposedParamsSet">
+	<!-- Parameters: TracingConfiguration, ParametersId: TracingLevel -->
+</Element>
+<Element Id="TracingConfiguration" PackageId="ImtSettingsPck" ComponentId="ScriptedTracingConfiguration">
+	<!-- Settings: ScriptedSettings, Path: Log/TracingLevel, DefaultTracingLevel: -1 -->
+</Element>
+```
+
+### 6.5. Параметры без адаптера
+
+Адаптеры есть для `integer`, `boolean`, `text` и уровня трассировки (`enum`). Параметр без адаптера (например, нужен только Агентино) код
 приложения читает напрямую:
 
 ```cpp
@@ -398,12 +459,16 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 ```
 
 соответствует `"legacyPath": "Sessions/SessionLifetime"`. Значение берётся из атрибута `Text` (или `Value`) для
-`integer` и `text` и из `IsEnabled` для `boolean`. Недопустимое значение заменяется умолчанием с предупреждением.
+`integer` и `text` и из `IsEnabled` для `boolean`. Другой атрибут задаёт `legacyAttribute`: у уровня
+трассировки это `TracingLevel` (`<Parameter Id="TracingLevel" TracingLevel="1"/>`). Для `enum` в атрибуте ищется
+`id` варианта, а затем `value` (так `1` становится `steps`). Недопустимое значение заменяется умолчанием с
+предупреждением.
 Пароли не переносятся: они и раньше были в хранилище секретов.
 
 **Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптеры пишут туда копию текущего
 значения в формате прежних компонентов: `ScriptedNumericParam` — в тег `Text`, как `TextStoredNumericParam`;
-`ScriptedEnableableParam` — в `IsEnabled`; `ScriptedTextParam` — в `Text`. Поэтому старая версия приложения,
+`ScriptedEnableableParam` — в `IsEnabled`; `ScriptedTextParam` — в `Text`; `ScriptedTracingConfiguration` — в
+`TracingLevel`. Поэтому старая версия приложения,
 запущенная на тех же файлах, видит актуальные значения.
 
 Копия обновляется, когда XML сохраняют приложение или конфигуратор. Если значения меняет только агент при
@@ -460,22 +525,24 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 На копии данных или на тестовой машине. Перед проверкой сохраните старый XML и файл секретов.
 
-1. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
-2. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
+1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
+   (перенос, проверка, представление и применение `enum`, проверка схемы).
+2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
+3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
    - JSON создан;
    - значения в нём взяты из XML;
    - в экспорте группы схемы с пределами из схемы.
-3. **Импорт.** `--settings-import=<файл>` с допустимым значением меняет JSON. Недопустимое значение даёт
+4. **Импорт.** `--settings-import=<файл>` с допустимым значением меняет JSON. Недопустимое значение даёт
    `successful: false`, файлы не меняются.
-4. **Сервер.** Запустите сервер, измените JSON вручную. Ожидается в логе «The settings file '...' was changed and
+5. **Сервер.** Запустите сервер, измените JSON вручную. Ожидается в логе «The settings file '...' was changed and
    read again», и новое значение действует. У Puma: срок жизни токена (`exp - iat` в JWT) равен
    `AccessTokenLifetime`.
-5. **Агентино.** Страница «Service Settings» сервиса:
+6. **Агентино.** Страница «Service Settings» сервиса:
    - показывает группы схемы;
    - Save меняет JSON, работающий сервис подхватывает изменение;
    - значение вне пределов отклоняется с сообщением;
    - без конфигуратора видны и сохраняются только группы схемы.
-6. **Откат.** Старая версия приложения на тех же файлах видит значения из XML-копии.
+7. **Откат.** Старая версия приложения на тех же файлах видит значения из XML-копии.
 
 ## 13. Сообщения и их причины
 
@@ -486,6 +553,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 | The settings were taken from '...xml' into '...json' | Первый запуск: значения перенесены из XML |
 | The settings file '...' was created with the defaults | JSON и XML не найдены |
 | ...: <путь>: X is out of the allowed limits A...B, the default is used | Недопустимое значение в JSON (или `... in the legacy settings` — в XML) |
+| ...: <путь>: 'x' is none of the options a, b, c, the default is used | У `enum` в JSON (или в XML) нет такого варианта |
+| <имя>: no option is selected | Агент: в присланном SelectionParam индекс не указывает на вариант; ничего не сохранено |
+| ... the enum '<путь>' has no options / ... an option without an ID ... / the default '...' ... is none of its options | Ошибка в `enum` схемы, найдена при загрузке (`describe`) |
 | Unable to read the settings file '...', the settings are not changed: ... | JSON повреждён или более новой версии формата (после повторов в течение 2 с) |
 | Unable to read '...': ..., the settings are not changed | JSON занят другим процессом дольше 2 с; значения прочитаются при следующем изменении файла |
 | Unable to read '...xml': ..., the settings are not taken from it | Старый XML занят при переносе дольше 2 с; JSON не создан, перенос повторится при следующем изменении папки или запуске |
@@ -501,20 +571,29 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 ## 14. Ограничения прототипа
 
-- **Типы.** Только `integer`, `boolean`, `text`, `password` и `group`. Нет дробных чисел, списков вариантов,
-  путей к файлам и соединений: соединения остаются в SettingsConfigurator.qml.
-- **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam` и `ScriptedTextParam`. Пароли код читает
+- **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password` и `group`. Нет дробных чисел, путей к файлам
+  и соединений: соединения остаются в SettingsConfigurator.qml.
+- **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam` и
+  `ScriptedTracingConfiguration`. Общего адаптера `enum` как `iprm::ISelectionParam` пока нет. Пароли код читает
   через хранилище секретов, остальное — через `IScriptedSettings`.
+- **Уровень трассировки в Агентино.** Уровень на странице сервиса агент меняет через SettingsConfigurator.qml в
+  старом XML. Для сервиса, у которого уровень в схеме, такая запись не действует: сервис берёт уровень из JSON, а
+  XML перезапишет копией. Менять уровень нужно на странице «Service Settings» (группа Log).
+- **Группа Log в GraphQL сервера.** Для `ITracingConfiguration` нет контроллера представления, поэтому раздела Log
+  нет в `GetServerSettings` / `SetServerSettings` самого сервера (не было и раньше).
 - **Умолчание на приложение.** Одно умолчание схемы на все приложения; параметры с разными умолчаниями у
   разных приложений остаются в ACC (раздел 6.3).
-- **Проверка схемы.** При загрузке проверяются только корректность JSON и `schemaVersion`. Неизвестный тип или
-  ошибка в узле обнаружится при первом построении GUI, а не при сборке.
+- **Проверка схемы.** При загрузке проверяются корректность JSON, `schemaVersion` и узлы `enum`. Неизвестный тип
+  или другая ошибка в узле обнаружится при первом построении GUI, а не при сборке.
 - **Дублирование.** Путь и умолчание записаны и в схеме, и в адаптере (`DefaultValue`). Имена и описания — и в
   схеме, и в композите ACC.
 - **Без архива.** Параметры схемы недоступны: адаптеры отдают `DefaultValue`, а конфигуратор не показывает их
   группу. Архив обязателен при развёртывании.
 - **Выбор архива конфигуратором.** Если в папке несколько архивов со схемой (у Puma — PumaServerPg,
   PumaServerPgTest, PumaServerSl и PumaServerSlTest), конфигуратор берёт первый по имени. Задайте `ArchivePath`, если схемы различаются.
+  У тестовых серверов Puma свой XML (`LegacyFilePath` в ACC), а схема общая. Поэтому конфигуратор, запущенный
+  агентом для PumaServerSlTest, работает с файлами основного сервера: при первом экспорте он создаст
+  `PumaServerSettings.json` из `PumaServerSettings.xml`.
 - **Плагины в агенте.** Плагин настроек, загруженный внутри агента (PumaSettingsPlugin), архив сервиса не находит.
 - **Создание JSON.** Файл появляется при первом обращении к настройкам, а не при запуске приложения.
 - **Аудит.** Изменение JSON при работающем сервере (запись агентом, правка файла) попадает в аудит изменений
