@@ -615,13 +615,23 @@ TestCase {
 		compare(client.savedRoles[1].roleId, "r1", "The created role is changed, no second one is created")
 		client.catalogRequestFinished(client.requestIds[1], "r1", "")
 
+		// An answer of the catalog asked before the role was created comes late
+		nameInput.text = "Carrier by rail"
+		client.partyRoles = client.partyRoles.slice()
+		client.partyRolesReceived()
+		compare(nameInput.text, "Carrier by rail", "The form is not filled as for a new role")
+		dialog.finished(Enums.save)
+		compare(client.savedRoles.length, 3)
+		compare(client.savedRoles[2].roleId, "r1")
+		client.catalogRequestFinished(client.requestIds[2], "r1", "")
+
 		nameInput.text = "Carrier by air"
 		client.partyRoles = client.partyRoles.concat([{"roleId": "r1", "name": "Carrier by sea", "ownerTenantId": "me", "isPartyRole": true, "isLinkRole": true}])
 		client.partyRolesReceived()
 		compare(nameInput.text, "Carrier by air", "The read role keeps the changes of the form")
 		dialog.finished(Enums.save)
-		compare(client.savedRoles[2].roleId, "r1")
-		compare(client.savedRoles[2].name, "Carrier by air")
+		compare(client.savedRoles[3].roleId, "r1")
+		compare(client.savedRoles[3].name, "Carrier by air")
 	}
 
 	// The role A is sent and its editor closed; the editor of B takes only the answer to its own saving
@@ -686,6 +696,30 @@ TestCase {
 		compare(client.savedTypes.length, 2)
 		client.catalogRequestFinished(client.requestIds[1], "t2", "")
 		verify(!host.isOpen)
+	}
+
+	// The list of the types asked before the editor was opened comes while the form is filled in
+	function test_theTypesReadAgainKeepTheForm_data(){
+		return [{"tag": "new", "itemId": ""}, {"tag": "stored", "itemId": "t2"}]
+	}
+
+	function test_theTypesReadAgainKeepTheForm(data){
+		createTemporaryObject(dialogViewComp, testCase.parent)
+		let client = createTemporaryObject(catalogsClientComp, testCase)
+		let types = function(){
+			return [{"typeId": "t2", "name": "Supply", "isSystem": false, "ownerTenantId": "me", "linkScheme": "Mesh", "roleSlots": []}]
+		}
+		client.contractTypes = types()
+		let host = createTemporaryObject(dialogHostComp, testCase.parent)
+		let dialog = host.open(contractTypeDialogComp, {"itemId": data.itemId, "tenantId": "me", "contractsApiClient": client, "canEdit": true})
+		tryVerify(function(){ return dialog.contentItem !== null && dialog.contentItem.form !== undefined })
+		let form = dialog.contentItem.form
+		form.setSlot("Buyer", 1, 0)
+
+		client.contractTypes = types()
+		client.contractTypesReceived()
+		compare(form.roleSlots.length, 1, "The changes of the form stay")
+		compare(form.typeData.typeId, data.itemId)
 	}
 
 	// Leaving the organization closes the editors of all sections, each shown while it is closed

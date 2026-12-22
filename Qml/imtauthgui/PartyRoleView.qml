@@ -84,6 +84,9 @@ Item {
 
 	// A dialog gives the role after the form is created
 	onRoleChanged: {
+		// The catalog does not know the saved role yet, or an older answer came late: the form stays the one of the role
+		if (!partyRoleView.role && partyRoleView.__filledRoleId !== "")
+			return
 		var roleId = partyRoleView.role ? partyRoleView.role.roleId : ""
 		if (partyRoleView.__isFilled && roleId === partyRoleView.__filledRoleId)
 			return

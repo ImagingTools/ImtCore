@@ -44,8 +44,15 @@ Item {
 		typeView.fill()
 	}
 
+	// The type the form was filled from; the types read again keep the changes of the form, those of a new type too
+	property string __filledTypeId: ""
+	property bool __isFilled: false
+
 	// A dialog gives the type after the form is created
 	onContractTypeChanged: {
+		var typeId = typeView.contractType ? typeView.contractType.typeId : ""
+		if (typeView.__isFilled && (typeId === "" || typeId === typeView.__filledTypeId))
+			return
 		typeView.fill()
 		typeView.__updatePagesGui()
 	}
@@ -60,6 +67,8 @@ Item {
 
 	function fill() {
 		var type = typeView.contractType
+		typeView.__filledTypeId = type ? type.typeId : ""
+		typeView.__isFilled = true
 		typeView.typeData = {"typeId": type ? type.typeId : "", "name": type ? (type.name || "") : "", "description": type ? (type.description || "") : "",
 							 "numberPrefix": type ? (type.numberPrefix || "") : "", "linkScheme": type ? (type.linkScheme || "Mesh") : "Mesh",
 							 "starRoleId": type ? (type.starRoleId || "") : "", "termDays": type ? (type.termDays || 0) : 0,
@@ -202,7 +211,6 @@ Item {
 		typeView.contractsApiClient.saveContractType(typeView.tenantId, {"typeId": typeView.contractType.typeId, "name": typeView.contractType.name,
 			"linkScheme": typeView.contractType.linkScheme, "resetRoles": true}, requestId)
 	}
-
 
 	BaseText {
 		id: hintLabel
