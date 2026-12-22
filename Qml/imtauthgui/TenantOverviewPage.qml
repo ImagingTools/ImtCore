@@ -9,15 +9,26 @@ import imtauthgui 1.0
 /**
  * TenantOverviewPage
  *
- * The first section of an organization: what waits for its answer, with a button to the section that answers it,
- * and the quick actions. The counts are those of the badges of the menu, which the editor keeps current.
- * A row shows only for a section the editor shows (shownPageIds) and only while something waits there.
+ * The first section of an organization: what waits for its answer, answered in its row. The requests to join the
+ * address book and of the users are accepted or declined in place, a proposal of a user opens for the review; the
+ * first few of each kind are listed and the rest is one row that opens their section. The counts are those of the
+ * badges of the menu, which the editor keeps current; the page reads the rows of a kind while its count is above 0.
+ * A kind shows only for a section the editor shows (shownPageIds).
  */
 ViewBase {
 	id: overviewPage
 
 	commandsPanelVisible: false
 	contentColor: Style.baseColor
+
+	property string tenantId: ""
+	// TenantManagementApiClient, UserConnectionsApiClient, ContractProposalsApiClient; none, no rows of its kind
+	property var apiClient: null
+	property var connectionsApiClient: null
+	property var proposalsApiClient: null
+	// The answers the user may give; without the right a row only leads to its section
+	property bool canAnswerPartners: false
+	property bool canAnswerUsers: false
 
 	// The ids of the pages the editor shows: a row or a quick action leads only to one of them
 	property var shownPageIds: []
@@ -26,6 +37,18 @@ ViewBase {
 	property int partnerRequestCount: -1
 	property int userRequestCount: -1
 	property int proposalCount: -1
+
+	// The rows read of each kind, at most maxRows
+	property int maxRows: 5
+	property var partnerRequests: []
+	property var userRequests: []
+	property var proposals: []
+	// The row whose answer is being sent
+	property string busyId: ""
+
+	property int __partnerReading: 0
+	property int __userReading: 0
+	property int __proposalReading: 0
 
 	readonly property int waitingCount: Math.max(0, overviewPage.partnerRequestCount) + Math.max(0, overviewPage.userRequestCount)
 		+ Math.max(0, overviewPage.proposalCount)
@@ -37,6 +60,9 @@ ViewBase {
 		|| (overviewPage.__shows("ContractProposals") && overviewPage.proposalCount === -2)
 
 	signal openPageRequested(string pageId)
+	signal openProposalRequested(string proposalId)
+	// An answer was given: the editor counts again
+	signal answered()
 
 	function __shows(pageId) {
 		return overviewPage.shownPageIds.indexOf(pageId) >= 0
@@ -49,6 +75,119 @@ ViewBase {
 		if (hasReadError)
 			return qsTr("The requests could not be read. Open the sections to see them.")
 		return qsTr("Nothing waits for the answer of the organization.")
+	}
+
+	// The rows of a kind that are not listed, as one row leading to their section
+	function moreCount(count, rows) {
+		return Math.max(0, count - rows.length)
+	}
+
+	function readPartnerRequests() {
+		var number = ++overviewPage.__partnerReading
+		if (!overviewPage.apiClient || overviewPage.tenantId === "" || overviewPage.partnerRequestCount <= 0 || !overviewPage.__shows("AddressBook")) {
+			overviewPage.partnerRequests = []
+			return
+		}
+		overviewPage.apiClient.fetchAddressBookPage(overviewPage.tenantId, {"text": "", "partnerIds": [], "offset": 0, "count": overviewPage.maxRows},
+			function(data, errorText) {
+				if (number !== overviewPage.__partnerReading)
+					return
+				var rows = []
+				var entries = data && data.entries ? data.entries : []
+				for (var i = 0; i < entries.length; i++) {
+					if (entries[i].kind === "IncomingRequest")
+						rows.push(entries[i])
+				}
+				overviewPage.partnerRequests = rows
+			})
+	}
+
+	function readUserRequests() {
+		var number = ++overviewPage.__userReading
+		if (!overviewPage.connectionsApiClient || overviewPage.tenantId === "" || overviewPage.userRequestCount <= 0 || !overviewPage.__shows("UserConnections")) {
+			overviewPage.userRequests = []
+			return
+		}
+		overviewPage.connectionsApiClient.fetchUserConnectionRequests(overviewPage.tenantId, {"toAnswerOnly": true, "offset": 0, "count": overviewPage.maxRows},
+			function(data, errorText) {
+				if (number === overviewPage.__userReading)
+					overviewPage.userRequests = data && data.requests ? data.requests : []
+			})
+	}
+
+	function readProposals() {
+		var number = ++overviewPage.__proposalReading
+		if (!overviewPage.proposalsApiClient || overviewPage.tenantId === "" || overviewPage.proposalCount <= 0 || !overviewPage.__shows("ContractProposals")) {
+			overviewPage.proposals = []
+			return
+		}
+		overviewPage.proposalsApiClient.fetchOrganizationProposals(overviewPage.tenantId, {"pendingOnly": true, "offset": 0, "count": overviewPage.maxRows},
+			function(data, errorText) {
+				if (number === overviewPage.__proposalReading)
+					overviewPage.proposals = data && data.proposals ? data.proposals : []
+			})
+	}
+
+	onPartnerRequestCountChanged: overviewPage.readPartnerRequests()
+	onUserRequestCountChanged: overviewPage.readUserRequests()
+	onProposalCountChanged: overviewPage.readProposals()
+	onTenantIdChanged: overviewPage.readAll()
+	onShownPageIdsChanged: overviewPage.readAll()
+	Component.onCompleted: overviewPage.readAll()
+
+	function readAll() {
+		overviewPage.readPartnerRequests()
+		overviewPage.readUserRequests()
+		overviewPage.readProposals()
+	}
+
+	function answerPartner(requestId, accept) {
+		if (!overviewPage.apiClient || overviewPage.busyId !== "" || !overviewPage.canAnswerPartners)
+			return
+		overviewPage.busyId = requestId
+		if (accept)
+			overviewPage.apiClient.approveConnectionRequest(requestId, overviewPage.tenantId)
+		else
+			overviewPage.apiClient.rejectConnectionRequest(requestId, overviewPage.tenantId)
+	}
+
+	function answerUser(requestId, accept) {
+		if (!overviewPage.connectionsApiClient || overviewPage.busyId !== "" || !overviewPage.canAnswerUsers)
+			return
+		overviewPage.busyId = requestId
+		overviewPage.connectionsApiClient.answerUserConnectionRequest(overviewPage.tenantId, requestId, accept, function(result, errorText) {
+			overviewPage.busyId = ""
+			if (!result) {
+				PopupManager.addErrorMessage(errorText && errorText !== "" ? errorText : qsTr("The answer was not sent"), true)
+				return
+			}
+			overviewPage.answered()
+		})
+	}
+
+	// The answers to the address book come as signals of its client
+	Connections {
+		target: overviewPage.apiClient
+
+		function onConnectionRequestApproved(connectionId) { overviewPage.__partnerAnswered() }
+		function onConnectionRequestRejected() { overviewPage.__partnerAnswered() }
+		function onConnectionRequestError(errorMessage) { overviewPage.__partnerFailed(errorMessage) }
+		function onRequestFailed(message) { overviewPage.__partnerFailed(message) }
+	}
+
+	function __partnerAnswered() {
+		if (overviewPage.busyId === "")
+			return
+		overviewPage.busyId = ""
+		overviewPage.answered()
+	}
+
+	function __partnerFailed(message) {
+		if (overviewPage.busyId === "")
+			return
+		overviewPage.busyId = ""
+		if (overviewPage.visible && message && message !== "")
+			PopupManager.addErrorMessage(message, true)
 	}
 
 	CustomScrollbar {
@@ -80,7 +219,7 @@ ViewBase {
 			BaseText {
 				width: parent.width
 				wrapMode: Text.WordWrap
-				text: qsTr("What waits for the answer of the organization. A button opens the section where it is answered.")
+				text: qsTr("What waits for the answer of the organization. An answer given here takes the row away.")
 				font.pixelSize: Style.fontSizeS
 				color: Style.inactiveTextColor
 			}
@@ -109,18 +248,59 @@ ViewBase {
 
 					width: parent.width
 
+					Repeater {
+						model: overviewPage.partnerRequests
+
+						delegate: TenantOverviewRow {
+							objectName: "OverviewPartnerRequest_" + modelData.requestId
+							width: waitingColumn.width
+							kind: qsTr("Partner")
+							badgeColor: Style.attentionSubtleColor
+							badgeTextColor: Style.attentionColor
+							title: qsTr("\"%1\" asks to join the address book").arg(modelData.partnerName || qsTr("Unknown organization"))
+							description: modelData.message || ""
+							primaryText: overviewPage.canAnswerPartners ? qsTr("Accept") : ""
+							secondaryText: overviewPage.canAnswerPartners ? qsTr("Decline") : ""
+							openText: ""
+							busy: overviewPage.busyId !== ""
+							onPrimaryClicked: overviewPage.answerPartner(modelData.requestId, true)
+							onSecondaryClicked: overviewPage.answerPartner(modelData.requestId, false)
+						}
+					}
+
 					TenantOverviewRow {
 						id: partnerRow
 
 						objectName: "OverviewPartnerRequests"
 						width: parent.width
-						visible: overviewPage.partnerRequestCount > 0
+						visible: overviewPage.moreCount(overviewPage.partnerRequestCount, overviewPage.partnerRequests) > 0
 						kind: qsTr("Partner")
 						badgeColor: Style.attentionSubtleColor
 						badgeTextColor: Style.attentionColor
-						title: qsTr("%n organization(s) ask to join the address book", "", overviewPage.partnerRequestCount)
-						description: qsTr("Accept or decline each request in the address book.")
+						title: overviewPage.partnerRequests.length > 0
+							   ? qsTr("%n more organization(s) ask to join the address book", "", overviewPage.moreCount(overviewPage.partnerRequestCount, overviewPage.partnerRequests))
+							   : qsTr("%n organization(s) ask to join the address book", "", overviewPage.partnerRequestCount)
 						onOpenClicked: overviewPage.openPageRequested("AddressBook")
+					}
+
+					Repeater {
+						model: overviewPage.userRequests
+
+						delegate: TenantOverviewRow {
+							objectName: "OverviewUserRequest_" + modelData.id
+							width: waitingColumn.width
+							kind: qsTr("User")
+							badgeColor: Style.attentionSubtleColor
+							badgeTextColor: Style.attentionColor
+							title: qsTr("%1 asks to connect").arg(modelData.userName || qsTr("A user"))
+							description: modelData.message || ""
+							primaryText: overviewPage.canAnswerUsers ? qsTr("Accept") : ""
+							secondaryText: overviewPage.canAnswerUsers ? qsTr("Decline") : ""
+							openText: ""
+							busy: overviewPage.busyId !== ""
+							onPrimaryClicked: overviewPage.answerUser(modelData.id, true)
+							onSecondaryClicked: overviewPage.answerUser(modelData.id, false)
+						}
 					}
 
 					TenantOverviewRow {
@@ -128,13 +308,30 @@ ViewBase {
 
 						objectName: "OverviewUserRequests"
 						width: parent.width
-						visible: overviewPage.userRequestCount > 0
+						visible: overviewPage.moreCount(overviewPage.userRequestCount, overviewPage.userRequests) > 0
 						kind: qsTr("User")
 						badgeColor: Style.attentionSubtleColor
 						badgeTextColor: Style.attentionColor
-						title: qsTr("%n user(s) ask to connect", "", overviewPage.userRequestCount)
-						description: qsTr("Accept or decline each request in the connected users.")
+						title: overviewPage.userRequests.length > 0
+							   ? qsTr("%n more user(s) ask to connect", "", overviewPage.moreCount(overviewPage.userRequestCount, overviewPage.userRequests))
+							   : qsTr("%n user(s) ask to connect", "", overviewPage.userRequestCount)
 						onOpenClicked: overviewPage.openPageRequested("UserConnections")
+					}
+
+					Repeater {
+						model: overviewPage.proposals
+
+						delegate: TenantOverviewRow {
+							objectName: "OverviewProposal_" + modelData.id
+							width: waitingColumn.width
+							kind: qsTr("Proposal")
+							badgeColor: Style.doneSubtleColor
+							badgeTextColor: Style.doneColor
+							title: qsTr("\"%1\" from %2").arg(modelData.name || qsTr("Contract")).arg(modelData.userName || qsTr("a user"))
+							description: modelData.message || qsTr("A user proposes a contract to the organization.")
+							openText: qsTr("Review…")
+							onOpenClicked: overviewPage.openProposalRequested(modelData.id)
+						}
 					}
 
 					TenantOverviewRow {
@@ -142,12 +339,13 @@ ViewBase {
 
 						objectName: "OverviewProposals"
 						width: parent.width
-						visible: overviewPage.proposalCount > 0
+						visible: overviewPage.moreCount(overviewPage.proposalCount, overviewPage.proposals) > 0
 						kind: qsTr("Proposal")
 						badgeColor: Style.doneSubtleColor
 						badgeTextColor: Style.doneColor
-						title: qsTr("%n proposal(s) of users wait for the review", "", overviewPage.proposalCount)
-						description: qsTr("A user proposes a contract to the organization.")
+						title: overviewPage.proposals.length > 0
+							   ? qsTr("%n more proposal(s) of users wait for the review", "", overviewPage.moreCount(overviewPage.proposalCount, overviewPage.proposals))
+							   : qsTr("%n proposal(s) of users wait for the review", "", overviewPage.proposalCount)
 						onOpenClicked: overviewPage.openPageRequested("ContractProposals")
 					}
 

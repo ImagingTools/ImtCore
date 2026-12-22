@@ -28,6 +28,50 @@ TestCase {
 		}
 	}
 
+	// Keeps the reads of the address book and the answers
+	Component {
+		id: tenantClientComp
+
+		TenantManagementApiClient {
+			property var reads: []
+			property var commands: []
+
+			function fetchAddressBookPage(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+			function approveConnectionRequest(requestId, tenantId) { commands.push("approve " + requestId + " " + tenantId) }
+			function rejectConnectionRequest(requestId, tenantId) { commands.push("reject " + requestId + " " + tenantId) }
+		}
+	}
+
+	Component {
+		id: connectionsClientComp
+
+		UserConnectionsApiClient {
+			property var reads: []
+			property var answers: []
+
+			function fetchUserConnectionRequests(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+			function answerUserConnectionRequest(tenantId, requestId, isApproved, callback) {
+				answers.push({tenant: tenantId, requestId: requestId, isApproved: isApproved, respond: callback})
+			}
+		}
+	}
+
+	Component {
+		id: proposalsClientComp
+
+		ContractProposalsApiClient {
+			property var reads: []
+
+			function fetchOrganizationProposals(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request, respond: callback})
+			}
+		}
+	}
+
 	function init(){
 		failOnWarning(/ReferenceError|TypeError/)
 	}
@@ -87,5 +131,99 @@ TestCase {
 		verify(!findChild(page, "OverviewMembersButton").visible)
 		verify(!findChild(page, "OverviewAddressBookButton").visible)
 		verify(findChild(page, "OverviewContractsButton").visible)
+	}
+
+	// The requests to join the address book are answered in their rows; the rest of them is one row to the address book
+	function test_aPartnerRequestIsAnsweredInItsRow(){
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		let page = createPage({"tenantId": "org", "apiClient": client, "canAnswerPartners": true,
+							   "shownPageIds": ["AddressBook"], "partnerRequestCount": 7})
+		tryVerify(function(){ return client.reads.length > 0 })
+		let read = client.reads[client.reads.length - 1]
+		compare(read.tenant, "org")
+		compare(read.request.count, 5, "The first rows only")
+		read.respond({entries: [
+			{id: "request:a", kind: "IncomingRequest", requestId: "a", partnerId: "pa", partnerName: "Alpha", message: "Let us work"},
+			{id: "request:b", kind: "IncomingRequest", requestId: "b", partnerId: "pb", partnerName: "Beta"},
+			{id: "request:out", kind: "OutgoingRequest", requestId: "out", partnerId: "pc", partnerName: "Gamma"}
+		], totalCount: 9, incomingRequestCount: 7}, "")
+
+		let alpha = null
+		tryVerify(function(){
+			alpha = findChild(page, "OverviewPartnerRequest_a")
+			return alpha !== null
+		})
+		compare(findChild(alpha, "OverviewRowTitle").text, "\"Alpha\" asks to join the address book")
+		verify(findChild(page, "OverviewPartnerRequest_out") === null, "A request sent by the organization waits for nobody here")
+		compare(findChild(findChild(page, "OverviewPartnerRequests"), "OverviewRowTitle").text, "5 more organization(s) ask to join the address book")
+
+		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "answered"})
+		mouseClick(findChild(alpha, "OverviewPrimaryButton"))
+		compare(client.commands, ["approve a org"])
+		verify(!findChild(alpha, "OverviewPrimaryButton").enabled, "One answer at a time")
+		client.connectionRequestApproved("c-a")
+		compare(spy.count, 1, "The editor counts again")
+		compare(page.busyId, "")
+	}
+
+	// Without the right to answer a request only shows it
+	function test_noAnswerWithoutTheRight(){
+		let client = createTemporaryObject(tenantClientComp, testCase)
+		let page = createPage({"tenantId": "org", "apiClient": client, "canAnswerPartners": false,
+							   "shownPageIds": ["AddressBook"], "partnerRequestCount": 1})
+		tryVerify(function(){ return client.reads.length > 0 })
+		client.reads[client.reads.length - 1].respond({entries: [{id: "request:a", kind: "IncomingRequest", requestId: "a", partnerName: "Alpha"}],
+			totalCount: 1, incomingRequestCount: 1}, "")
+		let alpha = null
+		tryVerify(function(){
+			alpha = findChild(page, "OverviewPartnerRequest_a")
+			return alpha !== null
+		})
+		verify(!findChild(alpha, "OverviewPrimaryButton").visible)
+		page.answerPartner("a", true)
+		compare(client.commands.length, 0)
+	}
+
+	function test_aUserRequestIsAnsweredInItsRow(){
+		let client = createTemporaryObject(connectionsClientComp, testCase)
+		let page = createPage({"tenantId": "org", "connectionsApiClient": client, "canAnswerUsers": true,
+							   "shownPageIds": ["UserConnections"], "userRequestCount": 1})
+		tryVerify(function(){ return client.reads.length > 0 })
+		compare(client.reads[0].request, {"toAnswerOnly": true, "offset": 0, "count": 5})
+		client.reads[0].respond({"requests": [{"id": "r1", "userName": "anna@example.com", "message": "Hello"}], "totalCount": 1}, "")
+		let row = null
+		tryVerify(function(){
+			row = findChild(page, "OverviewUserRequest_r1")
+			return row !== null
+		})
+		compare(findChild(row, "OverviewRowTitle").text, "anna@example.com asks to connect")
+
+		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "answered"})
+		mouseClick(findChild(row, "OverviewSecondaryButton"))
+		compare(client.answers.length, 1)
+		compare(client.answers[0].requestId, "r1")
+		verify(!client.answers[0].isApproved)
+		client.answers[0].respond({}, "")
+		compare(spy.count, 1)
+	}
+
+	function test_aProposalOpensForTheReview(){
+		let client = createTemporaryObject(proposalsClientComp, testCase)
+		let page = createPage({"tenantId": "org", "proposalsApiClient": client,
+							   "shownPageIds": ["ContractProposals"], "proposalCount": 1})
+		tryVerify(function(){ return client.reads.length > 0 })
+		compare(client.reads[0].request, {"pendingOnly": true, "offset": 0, "count": 5})
+		client.reads[0].respond({"proposals": [{"id": "p1", "name": "Home service", "userName": "Anna"}], "totalCount": 1}, "")
+		let row = null
+		tryVerify(function(){
+			row = findChild(page, "OverviewProposal_p1")
+			return row !== null
+		})
+		compare(findChild(row, "OverviewRowTitle").text, "\"Home service\" from Anna")
+		verify(!findChild(page, "OverviewProposals").visible, "All proposals are listed: no row for the rest")
+		let spy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "openProposalRequested"})
+		mouseClick(findChild(row, "OverviewOpenButton"))
+		compare(spy.count, 1)
+		compare(spy.signalArguments[0][0], "p1")
 	}
 }

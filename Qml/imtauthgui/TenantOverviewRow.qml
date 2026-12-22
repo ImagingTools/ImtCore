@@ -8,7 +8,9 @@ import imtauthgui 1.0
 /**
  * TenantOverviewRow
  *
- * A row of the overview of an organization: the kind of what waits, what it is, and the button to the section that answers it.
+ * A row of the overview of an organization: the kind of what waits, what it is, and its answers. The main answer is the
+ * primary button, a second answer the default one, and Open leads to the section where the rest is. A button with no
+ * text is not shown. busy disables the answers while one is sent.
  */
 Item {
 	id: overviewRow
@@ -18,10 +20,16 @@ Item {
 	property string description: ""
 	property color badgeColor: Style.baseColor
 	property color badgeTextColor: Style.textColor
+	property string primaryText: ""
+	property string secondaryText: ""
+	property string openText: qsTr("Open")
+	property bool busy: false
 
+	signal primaryClicked()
+	signal secondaryClicked()
 	signal openClicked()
 
-	height: visible ? Math.max(textColumn.height, openButton.height) + 2 * Style.marginL : 0
+	height: visible ? Math.max(textColumn.height, buttonsRow.height) + 2 * Style.marginL : 0
 
 	StatusBadge {
 		id: kindBadge
@@ -41,7 +49,7 @@ Item {
 
 		anchors.left: kindBadge.right
 		anchors.leftMargin: Style.marginL
-		anchors.right: openButton.left
+		anchors.right: buttonsRow.left
 		anchors.rightMargin: Style.marginL
 		anchors.verticalCenter: parent.verticalCenter
 		spacing: Style.marginXXS
@@ -58,6 +66,7 @@ Item {
 
 		BaseText {
 			width: parent.width
+			visible: overviewRow.description !== ""
 			wrapMode: Text.WordWrap
 			text: overviewRow.description
 			font.pixelSize: Style.fontSizeS
@@ -65,15 +74,37 @@ Item {
 		}
 	}
 
-	Button {
-		id: openButton
+	Row {
+		id: buttonsRow
 
-		objectName: "OverviewOpenButton"
 		anchors.right: parent.right
 		anchors.rightMargin: Style.marginL
 		anchors.verticalCenter: parent.verticalCenter
-		text: qsTr("Open")
-		onClicked: overviewRow.openClicked()
+		spacing: Style.marginS
+
+		Button {
+			objectName: "OverviewPrimaryButton"
+			visible: overviewRow.primaryText !== ""
+			enabled: !overviewRow.busy
+			variant: "primary"
+			text: overviewRow.primaryText
+			onClicked: overviewRow.primaryClicked()
+		}
+
+		Button {
+			objectName: "OverviewSecondaryButton"
+			visible: overviewRow.secondaryText !== ""
+			enabled: !overviewRow.busy
+			text: overviewRow.secondaryText
+			onClicked: overviewRow.secondaryClicked()
+		}
+
+		Button {
+			objectName: "OverviewOpenButton"
+			visible: overviewRow.openText !== ""
+			text: overviewRow.openText
+			onClicked: overviewRow.openClicked()
+		}
 	}
 
 	Rectangle {

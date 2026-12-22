@@ -80,6 +80,14 @@ DocumentViewBase {
 
 	onProposalToOpenIdChanged: container.showRequestedProposal()
 
+	// A proposal the overview opens: its own id, so the link given by the host stays bound
+	property string __overviewProposalId: ""
+
+	function openProposal(proposalId) {
+		container.__overviewProposalId = proposalId
+		container.__openPage("ContractProposals")
+	}
+
 	function showRequestedProposal() {
 		if (container.proposalToOpenId === "" || !multiPageView || multiPageView.getIndexById("ContractProposals") < 0)
 			return
@@ -750,11 +758,22 @@ DocumentViewBase {
 		id: overviewPageComp
 
 		TenantOverviewPage {
+			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
+			apiClient: container.apiClient
+			connectionsApiClient: container.connectionsApiClient
+			proposalsApiClient: container.proposalsApiClient
+			canAnswerPartners: stateManager_.canManageOrganizationConnections
+			canAnswerUsers: stateManager_.canConnectOrganization
 			shownPageIds: container.__shownPageIds
 			partnerRequestCount: container.partnerRequestCount
 			userRequestCount: container.userRequestCount
 			proposalCount: container.proposalCount
 			onOpenPageRequested: container.__openPage(pageId)
+			onOpenProposalRequested: container.openProposal(proposalId)
+			onAnswered: {
+				container.updateAddressBookBadge()
+				container.updateRequestBadges()
+			}
 		}
 	}
 
@@ -982,9 +1001,12 @@ DocumentViewBase {
 			apiClient: container.proposalsApiClient
 			tenantId: container.tenantData && container.tenantData.m_id ? String(container.tenantData.m_id) : ""
 			stateManager: stateManager_
-			proposalToOpenId: container.proposalToOpenId
+			proposalToOpenId: container.proposalToOpenId !== "" ? container.proposalToOpenId : container.__overviewProposalId
 
-			onProposalOpenHandled: container.proposalOpenHandled()
+			onProposalOpenHandled: {
+				container.__overviewProposalId = ""
+				container.proposalOpenHandled()
+			}
 			onContractCreated: {
 				container.openAcceptedContract(contractId)
 			}
