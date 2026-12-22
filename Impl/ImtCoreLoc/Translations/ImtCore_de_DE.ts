@@ -7043,6 +7043,30 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Reject</source>
         <translation>Ablehnen</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Verschlüsselung</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS von Anfang an (Port 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (Port 587 oder 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Leer lassen, wenn der Server keine Anmeldung benötigt</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Absender</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Wenn leer, wird der Benutzername verwendet</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>

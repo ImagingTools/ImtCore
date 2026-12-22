@@ -7,9 +7,23 @@
 #include <QtCore/QMimeDatabase>
 #include <QtCore/QUuid>
 
+// ACF includes
+#include <iprm/IOptionsList.h>
+
 
 namespace imtmail
 {
+
+
+namespace
+{
+
+
+constexpr const char* s_helloCommand = "EHLO localhost";
+constexpr const char* s_startTlsOptionId = "StartTls";
+
+
+} // namespace
 
 
 // public methods
@@ -33,6 +47,21 @@ QString CSmtpClientComp::GetUser() const
 	}
 
 	return QString();
+}
+
+
+QString CSmtpClientComp::GetSender(const ISmtpMessage& message) const
+{
+	QString retVal = message.GetFrom();
+	if (retVal.isEmpty() && m_senderParamCompPtr.IsValid()){
+		retVal = m_senderParamCompPtr->GetText();
+	}
+
+	if (retVal.isEmpty()){
+		retVal = GetUser();
+	}
+
+	return retVal;
 }
 
 
@@ -146,18 +175,8 @@ bool CSmtpClientComp::RunSession(
 
 	QSslSocket socket;
 
-	// Without the check anybody on the way reads the codes and the password of the mailbox
-	const bool isServerVerified = m_verifyServerCertificateAttrPtr.IsValid() ? *m_verifyServerCertificateAttrPtr : true;
-	socket.setPeerVerifyMode(isServerVerified ? QSslSocket::VerifyPeer : QSslSocket::VerifyNone);
-	socket.connectToHostEncrypted(GetHost(), static_cast<quint16>(GetPort()));
-	if (!socket.waitForEncrypted(*m_timeoutAttrPtr)){
-		error = socket.errorString();
-
-		return false;
-	}
-
-	bool retVal = Exchange(socket, QByteArray(), '2', error);
-	retVal = retVal && Exchange(socket, QByteArrayLiteral("EHLO localhost"), '2', error);
+	bool retVal = OpenConnection(socket, error);
+	retVal = retVal && Exchange(socket, s_helloCommand, '2', error);
 	if (!user.isEmpty()){
 		retVal = retVal && Exchange(socket, QByteArrayLiteral("AUTH LOGIN"), '3', error);
 		retVal = retVal && Exchange(socket, user.toBase64(), '3', error);
@@ -173,6 +192,70 @@ bool CSmtpClientComp::RunSession(
 	}
 
 	return retVal;
+}
+
+
+bool CSmtpClientComp::IsStartTlsSelected() const
+{
+	if (!m_encryptionParamCompPtr.IsValid()){
+		return false;
+	}
+
+	const iprm::IOptionsList* optionsPtr = m_encryptionParamCompPtr->GetSelectionConstraints();
+	const int index = m_encryptionParamCompPtr->GetSelectedOptionIndex();
+
+	return optionsPtr != nullptr && index >= 0 && optionsPtr->GetOptionId(index) == s_startTlsOptionId;
+}
+
+
+bool CSmtpClientComp::OpenConnection(QSslSocket& socket, QString& error) const
+{
+	// Without the check anybody on the way reads the codes and the password of the mailbox
+	const bool isServerVerified = m_verifyServerCertificateAttrPtr.IsValid() ? *m_verifyServerCertificateAttrPtr : true;
+	socket.setPeerVerifyMode(isServerVerified ? QSslSocket::VerifyPeer : QSslSocket::VerifyNone);
+
+	const QString host = GetHost();
+	const quint16 port = static_cast<quint16>(GetPort());
+	if (!IsStartTlsSelected()){
+		socket.connectToHostEncrypted(host, port);
+		if (!socket.waitForEncrypted(*m_timeoutAttrPtr)){
+			error = socket.errorString();
+
+			return false;
+		}
+
+		return Exchange(socket, QByteArray(), '2', error);
+	}
+
+	socket.connectToHost(host, port);
+	if (!socket.waitForConnected(*m_timeoutAttrPtr)){
+		error = socket.errorString();
+
+		return false;
+	}
+
+	bool retVal = Exchange(socket, QByteArray(), '2', error);
+	retVal = retVal && Exchange(socket, s_helloCommand, '2', error);
+	retVal = retVal && Exchange(socket, QByteArrayLiteral("STARTTLS"), '2', error);
+	if (!retVal){
+		return false;
+	}
+
+	// Data sent before the encryption may be injected and must not be taken for encrypted replies
+	if (socket.bytesAvailable() > 0){
+		error = QStringLiteral("The server sent unexpected data before the encryption");
+
+		return false;
+	}
+
+	socket.startClientEncryption();
+	if (!socket.waitForEncrypted(*m_timeoutAttrPtr)){
+		error = socket.errorString();
+
+		return false;
+	}
+
+	return true;
 }
 
 
@@ -261,8 +344,7 @@ int CSmtpClientComp::GetPort() const
 
 bool CSmtpClientComp::SendEmail(const ISmtpMessage& message) const
 {
-	// The user of the server is the sender of a message that has none.
-	const QString sender = message.GetFrom().isEmpty() ? GetUser() : message.GetFrom();
+	const QString sender = GetSender(message);
 	const QString from = ExtractAddress(sender);
 	const QString to = ExtractAddress(message.GetTo());
 	const QString headers = sender + message.GetTo() + message.GetSubject();

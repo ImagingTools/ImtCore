@@ -7187,6 +7187,30 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Own contract proposal</source>
         <translation>Собственное предложение контракта</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Шифрование</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS с самого начала (порт 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (порт 587 или 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Оставьте пустым, если сервер не требует входа</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Отправитель</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Если не указан, используется логин</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>

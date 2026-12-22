@@ -7051,6 +7051,30 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>No</source>
         <translation>Nej</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Kryptering</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS från början (port 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (port 587 eller 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Lämna tomt om servern inte kräver inloggning</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Avsändare</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>Om tomt används användarnamnet</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
