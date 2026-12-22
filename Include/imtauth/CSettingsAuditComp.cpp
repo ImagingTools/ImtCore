@@ -5,6 +5,9 @@
 // std includes
 #include <algorithm>
 
+// Qt includes
+#include <QtCore/QCoreApplication>
+
 // ACF includes
 #include <iser/CMemoryWriteArchive.h>
 
@@ -95,14 +98,25 @@ void CSettingsAuditComp::OnComponentCreated()
 		return;
 	}
 
-	m_snapshot = CreateSnapshot(*m_settingsCompPtr);
-
 	m_settingsModelCompPtr->AttachObserver(this);
+
+	if (QCoreApplication::instance() != nullptr){
+		TakeSnapshot();
+	}
+	else{
+		// The settings may not be read yet and give their defaults: the state is taken when the event loop starts
+		m_snapshotContextPtr = std::make_unique<QObject>();
+		QMetaObject::invokeMethod(m_snapshotContextPtr.get(), [this](){
+			TakeSnapshot();
+		}, Qt::QueuedConnection);
+	}
 }
 
 
 void CSettingsAuditComp::OnComponentDestroyed()
 {
+	m_snapshotContextPtr.reset();
+
 	EnsureModelDetached();
 
 	BaseClass::OnComponentDestroyed();
@@ -114,6 +128,12 @@ void CSettingsAuditComp::OnComponentDestroyed()
 void CSettingsAuditComp::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/)
 {
 	if (!m_settingsCompPtr.IsValid()){
+		return;
+	}
+
+	// A change before the application runs (e.g. the settings file loaded at the start) is part of the state the
+	// changes are compared with; that state is taken when the event loop starts
+	if (!m_hasSnapshot){
 		return;
 	}
 
@@ -133,6 +153,19 @@ void CSettingsAuditComp::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSe
 				QByteArray(),
 				(*m_settingsNameAttrPtr).toUtf8(),
 				QStringLiteral("Changed: %1").arg(QString::fromUtf8(changedGroups.join(", "))));
+}
+
+
+// private methods
+
+void CSettingsAuditComp::TakeSnapshot()
+{
+	if (m_hasSnapshot || !m_settingsCompPtr.IsValid()){
+		return;
+	}
+
+	m_snapshot = CreateSnapshot(*m_settingsCompPtr);
+	m_hasSnapshot = true;
 }
 
 

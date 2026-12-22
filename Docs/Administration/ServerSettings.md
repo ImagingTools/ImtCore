@@ -88,6 +88,12 @@ changed parameters, never their values (see [SecurityAudit.md](../Security/Secur
 changes of the settings file, e.g. by the configurator while the server runs, and leaves out the changes the controller
 reports, so one change is one event.
 
+`SettingsAudit` observes the settings only while it exists, and it is created with `ServerSettingsAdministration`. A
+product creates the composite at the start of the server (flag "auto instance", `Flags="1"` in the ACC): otherwise the
+composite and its audit are created at the first request of the settings, and the changes before it are not reported.
+The audit compares the settings with their state when the event loop starts, since the settings described by a schema
+are read only then; a change while the server does not run is not reported.
+
 The settings file is reloaded when it is changed while the server runs (`AutoReload` of the file persistence).
 
 ## Client
