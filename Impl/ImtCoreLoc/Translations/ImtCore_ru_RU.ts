@@ -25,6 +25,93 @@
     </message>
 </context>
 <context>
+    <name>AddPartnerDialog</name>
+    <message>
+        <source>Add partner</source>
+        <translation>Добавить партнёра</translation>
+    </message>
+    <message>
+        <source>Send request</source>
+        <translation>Отправить запрос</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Send invitation</source>
+        <translation>Отправить приглашение</translation>
+    </message>
+    <message>
+        <source>By code</source>
+        <translation>По коду</translation>
+    </message>
+    <message>
+        <source>In the directory</source>
+        <translation>В каталоге</translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>Message to the user</source>
+        <translation>Сообщение пользователю</translation>
+    </message>
+    <message>
+        <source>Message to the partner</source>
+        <translation>Сообщение партнёру</translation>
+    </message>
+    <message>
+        <source>Optional</source>
+        <translation>Необязательно</translation>
+    </message>
+    <message>
+        <source>The user gets the invitation among its organizations. You will not learn whether a user has this login or e-mail until it accepts.</source>
+        <translation>Пользователь получит приглашение в списке своих организаций. Есть ли пользователь с таким логином или адресом, вы узнаете, только когда он примет приглашение.</translation>
+    </message>
+    <message>
+        <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
+        <translation>Когда партнёр примет запрос, организации окажутся в адресных книгах друг друга. Роли, условия и доступ к данным согласуются в контракте.</translation>
+    </message>
+    <message>
+        <source>Partner&apos;s code</source>
+        <translation>Код партнёра</translation>
+    </message>
+    <message>
+        <source>Organizations do not see each other: the partner gives you its code</source>
+        <translation>Организации не видят друг друга: партнёр сообщает вам свой код</translation>
+    </message>
+    <message>
+        <source>Enter code...</source>
+        <translation>Введите код...</translation>
+    </message>
+    <message>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <source>Only the organizations listed in the directory are found</source>
+        <translation>Находятся только организации, которые есть в каталоге</translation>
+    </message>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Выберите организацию</translation>
+    </message>
+    <message>
+        <source>Name or industry</source>
+        <translation>Название или отрасль</translation>
+    </message>
+    <message>
+        <source>Login or e-mail</source>
+        <translation>Логин или адрес почты</translation>
+    </message>
+    <message>
+        <source>Enter the login or e-mail...</source>
+        <translation>Введите логин или адрес почты...</translation>
+    </message>
+</context>
+<context>
     <name>AddressEditor</name>
     <message>
         <location filename="../../../Qml/imtgeogui/AddressEditor.qml" line="+15"/>
@@ -9950,6 +10037,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>Change Password</source>
+        <translation>Сменить пароль</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -10475,6 +10566,13 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>ConfirmationDialog</name>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+</context>
+<context>
     <name>ConnectedProductCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/ConnectedProductCollectionView.qml" line="+26"/>
@@ -10714,6 +10812,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
         <translation>Пользователи списка получают выбранные права, пока контракт действует. Личное согласие не требуется.</translation>
     </message>
+    <message numerus="yes">
+        <source>Give %n permission(s)</source>
+        <translation>
+            <numerusform>Выдать %n разрешение</numerusform>
+            <numerusform>Выдать %n разрешения</numerusform>
+            <numerusform>Выдать %n разрешений</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Members of %1 get the selected permissions while the contract is in force, after accepting its terms.</source>
+        <translation>Участники %1 получат выбранные разрешения, пока контракт действует, после принятия его условий.</translation>
+    </message>
+    <message>
+        <source>Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Участники %1 получат выбранные разрешения, пока контракт действует. Личного принятия условий не требуется.</translation>
+    </message>
+    <message>
+        <source>The date has passed: choose a later one, or leave it empty while the contract is in force.</source>
+        <translation>Дата уже прошла: выберите более позднюю или оставьте поле пустым, чтобы разрешения действовали весь срок контракта.</translation>
+    </message>
 </context>
 <context>
     <name>ContractDialog</name>
@@ -10864,6 +10982,18 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+24"/>
         <source>Download</source>
         <translation>Скачать</translation>
+    </message>
+    <message>
+        <source>Upload a new version</source>
+        <translation>Загрузить новую версию</translation>
+    </message>
+    <message>
+        <source>Attach a file of the terms</source>
+        <translation>Приложить файл условий</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; becomes a part of the terms. The parties get a new revision, and the signatures and approvals given so far are reset.</source>
+        <translation>«%1» становится частью условий. Стороны получат новую ревизию, а поставленные подписи и одобрения будут сброшены.</translation>
     </message>
 </context>
 <context>
@@ -11210,6 +11340,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Signatures needed</source>
         <translation type="vanished">Нужно подписей</translation>
+    </message>
+    <message>
+        <source>Change role</source>
+        <translation>Изменить роль</translation>
+    </message>
+    <message>
+        <source>Add party</source>
+        <translation>Добавить сторону</translation>
+    </message>
+    <message>
+        <source>The organizations of the address book and the parties of your concluded contracts.</source>
+        <translation>Организации из адресной книги и стороны ваших заключённых контрактов.</translation>
+    </message>
+    <message>
+        <source>Choose an organization</source>
+        <translation>Выберите организацию</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
     </message>
 </context>
 <context>
@@ -11619,6 +11769,22 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Without the notice period. The breach is the reason.</source>
         <translation>Без срока уведомления. Причина — нарушение.</translation>
     </message>
+    <message>
+        <source>After the notice period</source>
+        <translation>По истечении срока уведомления</translation>
+    </message>
+    <message>
+        <source>Required when you leave at once</source>
+        <translation>Обязательно при выходе сразу</translation>
+    </message>
+    <message>
+        <source>When to leave</source>
+        <translation>Когда выйти</translation>
+    </message>
+    <message>
+        <source>At once for a breach</source>
+        <translation>Сразу из-за нарушения</translation>
+    </message>
 </context>
 <context>
     <name>ContractReferenceDialog</name>
@@ -11656,6 +11822,18 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Reference</source>
         <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Привязать</translation>
+    </message>
+    <message>
+        <source>Choose a sent contract</source>
+        <translation>Выберите отправленный контракт</translation>
+    </message>
+    <message>
+        <source>Number or name</source>
+        <translation>Номер или название</translation>
     </message>
 </context>
 <context>
@@ -11728,6 +11906,18 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>0: any number</source>
         <translation>0 — любое число</translation>
     </message>
+    <message>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>Add role</source>
+        <translation>Добавить роль</translation>
+    </message>
+    <message>
+        <source>Not fewer than %1, or 0 for any number</source>
+        <translation>Не меньше %1, или 0 — любое число</translation>
+    </message>
 </context>
 <context>
     <name>ContractSignDialog</name>
@@ -11775,6 +11965,30 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>Attach the scan of the signed copy to the contract first.</source>
         <translation type="vanished">Сначала приложите к контракту скан подписанного экземпляра.</translation>
+    </message>
+    <message>
+        <source>Sign revision %1</source>
+        <translation>Подписать ревизию %1</translation>
+    </message>
+    <message>
+        <source>You sign revision %1 on behalf of &quot;%2&quot;.</source>
+        <translation>Вы подписываете ревизию %1 от имени «%2».</translation>
+    </message>
+    <message>
+        <source>You sign revision %1 for your organization.</source>
+        <translation>Вы подписываете ревизию %1 от имени своей организации.</translation>
+    </message>
+    <message>
+        <source>Once every party signs, the contract takes effect. If the terms change, the signature is asked again.</source>
+        <translation>Когда подпишут все стороны, контракт вступит в силу. Если условия изменятся, подпись придётся поставить снова.</translation>
+    </message>
+    <message>
+        <source>Signer</source>
+        <translation>Подписант</translation>
+    </message>
+    <message>
+        <source>Enter your position</source>
+        <translation>Введите вашу должность</translation>
     </message>
 </context>
 <context>
@@ -12578,6 +12792,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The roles of the system type again, for new contracts of your organization</source>
         <translation>Снова роли системного типа — для новых контрактов вашей организации</translation>
     </message>
+    <message>
+        <source>The type gets back the roles of the system, and the own roles of your organization are dropped from it. This is saved at once and applies to the new contracts of your organization.</source>
+        <translation>Типу вернутся системные роли, а собственные роли вашей организации будут из него убраны. Изменение сохраняется сразу и действует для новых контрактов вашей организации.</translation>
+    </message>
 </context>
 <context>
     <name>ContractView</name>
@@ -13158,7 +13376,7 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <source>Name</source>
-        <translation type="vanished">Название</translation>
+        <translation>Название</translation>
     </message>
     <message>
         <source>e.g. Supply agreement</source>
@@ -13504,6 +13722,122 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     <message>
         <source>The contract ends then for all its users.</source>
         <translation>Тогда контракт заканчивается для всех его пользователей.</translation>
+    </message>
+    <message>
+        <source>Approve the terms</source>
+        <translation>Одобрить условия</translation>
+    </message>
+    <message>
+        <source>The parties see that your organization agrees with revision %1 of the terms. The approval is no signature, and a change of the terms takes it back.</source>
+        <translation>Стороны увидят, что ваша организация согласна с ревизией %1 условий. Одобрение — не подпись, и любое изменение условий его отменяет.</translation>
+    </message>
+    <message>
+        <source>Revoke the notice</source>
+        <translation>Отозвать уведомление</translation>
+    </message>
+    <message>
+        <source>Your organization stays a party of the contract, and the other parties are told the notice is revoked.</source>
+        <translation>Ваша организация остаётся стороной контракта, а остальным сторонам сообщат, что уведомление отозвано.</translation>
+    </message>
+    <message>
+        <source>The contract is not renewed and ends on %1 for all the parties: one refusal stops the renewal for everyone.</source>
+        <translation>Контракт не будет продлён и закончится %1 для всех сторон: один отказ останавливает продление для всех.</translation>
+    </message>
+    <message>
+        <source>The contract is not renewed and ends at the end of its period for all the parties: one refusal stops the renewal for everyone.</source>
+        <translation>Контракт не будет продлён и закончится в конце срока для всех сторон: один отказ останавливает продление для всех.</translation>
+    </message>
+    <message>
+        <source>Stop the renewal</source>
+        <translation>Остановить продление</translation>
+    </message>
+    <message>
+        <source>Add the users on the page Users of the list and choose what they receive on Permissions, then send and sign the contract.</source>
+        <translation>Добавьте пользователей на странице «Пользователи списка», выберите, что они получают, на странице «Разрешения», затем отправьте и подпишите контракт.</translation>
+    </message>
+    <message>
+        <source>Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.</source>
+        <translation>Выберите, что получают группы, на странице «Разрешения», затем отправьте и подпишите контракт. Добавление группы само разрешений не выдаёт.</translation>
+    </message>
+    <message>
+        <source>The contract is signed. Its permissions take effect no earlier than the start date.</source>
+        <translation>Контракт подписан. Его разрешения начнут действовать не раньше даты начала.</translation>
+    </message>
+    <message>
+        <source>The contract is in force. Each user of the list gets its permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Контракт действует. Каждый пользователь списка получает свои разрешения так, как требует контракт: после принятия условий или сразу.</translation>
+    </message>
+    <message>
+        <source>The contract is in force. The group members and the users of the list get their permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Контракт действует. Участники групп и пользователи списка получают разрешения так, как требует контракт: после принятия условий или сразу.</translation>
+    </message>
+    <message>
+        <source>The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.</source>
+        <translation>Контракт действует. Каждый участник группы получает выданные группе разрешения после принятия условий.</translation>
+    </message>
+    <message>
+        <source>The contract is in force. Group members get the permissions granted to their group without accepting the terms.</source>
+        <translation>Контракт действует. Участники групп получают выданные группе разрешения без принятия условий.</translation>
+    </message>
+    <message>
+        <source>Read and accept the terms to use any permissions granted to your groups under this contract.</source>
+        <translation>Прочитайте и примите условия, чтобы пользоваться разрешениями, выданными вашим группам по этому контракту.</translation>
+    </message>
+    <message>
+        <source>You accepted the terms. Any permissions granted to your groups apply while the contract is in force.</source>
+        <translation>Вы приняли условия. Разрешения, выданные вашим группам, действуют, пока действует контракт.</translation>
+    </message>
+    <message>
+        <source>Could not load contract</source>
+        <translation>Не удалось загрузить контракт</translation>
+    </message>
+    <message>
+        <source>Users</source>
+        <translation>Пользователи</translation>
+    </message>
+    <message>
+        <source>Could not load attachment</source>
+        <translation>Не удалось загрузить вложение</translation>
+    </message>
+    <message>
+        <source>In %1 days</source>
+        <translation>Через %1 дн.</translation>
+    </message>
+    <message>
+        <source>After the notice period</source>
+        <translation>По истечении срока уведомления</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Файлы</translation>
+    </message>
+    <message>
+        <source>Users of the list</source>
+        <translation>Пользователи списка</translation>
+    </message>
+    <message>
+        <source>No group can receive permissions. Check the saved groups and your right to change organization groups.</source>
+        <translation>Ни одна группа не может получить разрешения. Проверьте сохранённые группы и ваше право изменять группы организации.</translation>
+    </message>
+    <message>
+        <source>All parties see it</source>
+        <translation>Видят все стороны</translation>
+    </message>
+    <message>
+        <source>Leave contract %1</source>
+        <translation>Выйти из контракта %1</translation>
+    </message>
+    <message>
+        <source>Send notice</source>
+        <translation>Отправить уведомление</translation>
+    </message>
+    <message>
+        <source>Sign contract %1</source>
+        <translation>Подписать контракт %1</translation>
+    </message>
+    <message>
+        <source>Link to a contract</source>
+        <translation>Связать с контрактом</translation>
     </message>
 </context>
 <context>
@@ -14156,6 +14490,26 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Description</source>
         <translation>Описание</translation>
+    </message>
+    <message>
+        <source>Save profile</source>
+        <translation>Сохранить профиль</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>Несохранённые изменения</translation>
+    </message>
+    <message>
+        <source>The changes of the profile are not saved. Close it and lose them?</source>
+        <translation>Изменения профиля не сохранены. Закрыть его и потерять их?</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 из %2</translation>
+    </message>
+    <message>
+        <source>Enter the address of the site, e.g. example.com</source>
+        <translation>Введите адрес сайта, например example.com</translation>
     </message>
 </context>
 <context>
@@ -17117,6 +17471,41 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
+    <name>OrganizationEditorDialog</name>
+    <message>
+        <source>New organization</source>
+        <translation>Новая организация</translation>
+    </message>
+    <message>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <source>You left the organization &quot;%1&quot;.</source>
+        <translation>Вы покинули организацию «%1».</translation>
+    </message>
+    <message>
+        <source>The organization &quot;%1&quot; was removed.</source>
+        <translation>Организация «%1» удалена.</translation>
+    </message>
+    <message>
+        <source>Leave organization</source>
+        <translation>Покинуть организацию</translation>
+    </message>
+    <message>
+        <source>Leave &quot;%1&quot;? You lose access to its data and contracts and come back only with a new invitation.</source>
+        <translation>Покинуть «%1»? Вы потеряете доступ к её данным и контрактам и сможете вернуться только по новому приглашению.</translation>
+    </message>
+    <message>
+        <source>Remove organization</source>
+        <translation>Удаление организации</translation>
+    </message>
+    <message>
+        <source>Remove the organization &quot;%1&quot; with its members, roles, groups and contracts? This cannot be undone.</source>
+        <translation>Удалить организацию «%1» вместе с участниками, ролями, группами и контрактами? Отменить это нельзя.</translation>
+    </message>
+</context>
+<context>
     <name>PackageCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageCollectionViewCommandsDelegate.qml" line="+9"/>
@@ -17653,6 +18042,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The roles of your organization could not be read</source>
         <translation>Не удалось прочитать роли вашей организации</translation>
     </message>
+    <message>
+        <source>Add roles</source>
+        <translation>Добавить роли</translation>
+    </message>
 </context>
 <context>
     <name>PartyRoleView</name>
@@ -17780,6 +18173,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-368"/>
         <source>System role: only the roles to give are of your organization</source>
         <translation>Системная роль: выдаваемые роли — роли вашей организации</translation>
+    </message>
+    <message>
+        <source>Role of a party or in a link</source>
+        <translation>Роль стороны или в связи</translation>
     </message>
 </context>
 <context>
@@ -20501,6 +20898,18 @@ Errors: 0</source>
         <source>Correct the highlighted fields before saving</source>
         <translation>Исправьте выделенные поля перед сохранением</translation>
     </message>
+    <message>
+        <source>Enter the name of the role</source>
+        <translation>Введите название роли</translation>
+    </message>
+    <message>
+        <source>It stays the same when the role is renamed</source>
+        <translation>Не меняется при переименовании роли</translation>
+    </message>
+    <message>
+        <source>Made from the name; it does not change after the role is saved</source>
+        <translation>Создаётся из названия и не меняется после сохранения роли</translation>
+    </message>
 </context>
 <context>
     <name>SchedulerParamEditor</name>
@@ -21181,6 +21590,10 @@ Errors: 0</source>
         <location line="+4"/>
         <source>In 90 days</source>
         <translation>Через 90 дней</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; loses the access to the documents at once. To give it back, the documents have to be shared again.</source>
+        <translation>«%1» сразу теряет доступ к документам. Чтобы вернуть его, документами придётся поделиться снова.</translation>
     </message>
 </context>
 <context>
@@ -22661,6 +23074,10 @@ ID входных данных: </translation>
         <source>System, own roles</source>
         <translation>Системный, свои роли</translation>
     </message>
+    <message>
+        <source>New type</source>
+        <translation>Новый тип</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractsPage</name>
@@ -22816,6 +23233,185 @@ ID входных данных: </translation>
     <message>
         <source>No contract binds your groups</source>
         <translation>Ваши группы не связаны ни одним контрактом</translation>
+    </message>
+    <message>
+        <source>New contract</source>
+        <translation>Новый контракт</translation>
+    </message>
+    <message>
+        <source>Contracts waiting for your answer: %1</source>
+        <translation>Контракты ждут вашего ответа: %1</translation>
+    </message>
+    <message>
+        <source>The contracts of the organizations with you, and of your groups in them.</source>
+        <translation>Контракты организаций с вами и ваших групп в них.</translation>
+    </message>
+    <message>
+        <source>Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.</source>
+        <translation>Контракты с организациями-партнёрами, с вашими группами и с пользователями. «Мои группы» показывает контракты, которые касаются лично вас.</translation>
+    </message>
+    <message>
+        <source>Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept.</source>
+        <translation>Контракты, которые касаются ваших групп. Если действующий контракт требует вашего принятия, его разрешения вы получите только после принятия.</translation>
+    </message>
+    <message>
+        <source>You have no contracts</source>
+        <translation>У вас нет контрактов</translation>
+    </message>
+    <message>
+        <source>No contract applies to your groups</source>
+        <translation>Ни один контракт не касается ваших групп</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>My groups</source>
+        <translation>Мои группы</translation>
+    </message>
+    <message>
+        <source>With %1</source>
+        <translation>С %1</translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Показать все</translation>
+    </message>
+    <message>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message>
+        <source>Contract state</source>
+        <translation>Состояние контракта</translation>
+    </message>
+    <message>
+        <source>My response</source>
+        <translation>Мой ответ</translation>
+    </message>
+    <message>
+        <source>Answered</source>
+        <translation>Дата ответа</translation>
+    </message>
+    <message>
+        <source>This contract is no longer available to you.</source>
+        <translation>Этот контракт вам больше недоступен.</translation>
+    </message>
+    <message>
+        <source>Only unsent drafts from this product can be removed.</source>
+        <translation>Удалить можно только неотправленные черновики из этого продукта.</translation>
+    </message>
+    <message>
+        <source>Reply needed</source>
+        <translation>Нужен ответ</translation>
+    </message>
+    <message>
+        <source>Not required</source>
+        <translation>Не требуется</translation>
+    </message>
+</context>
+<context>
+    <name>TenantCounterpartiesPage</name>
+    <message>
+        <source>Counterparty</source>
+        <translation>Контрагент</translation>
+    </message>
+    <message>
+        <source>Counterparties</source>
+        <translation>Контрагенты</translation>
+    </message>
+    <message>
+        <source>The organizations you have contracts with. Open one to see the contracts with it.</source>
+        <translation>Организации, с которыми у вас есть контракты. Откройте одну, чтобы увидеть контракты с ней.</translation>
+    </message>
+    <message>
+        <source>Name of the organization</source>
+        <translation>Название организации</translation>
+    </message>
+    <message>
+        <source>No contract in force binds you to another organization</source>
+        <translation>Ни один действующий контракт не связывает вас с другой организацией</translation>
+    </message>
+    <message>
+        <source>No contract binds you to another organization yet</source>
+        <translation>Ни один контракт пока не связывает вас с другой организацией</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <source>Contracts</source>
+        <translation>Контракты</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Since</source>
+        <translation>С какого времени</translation>
+    </message>
+    <message>
+        <source>Address book</source>
+        <translation>Адресная книга</translation>
+    </message>
+    <message>
+        <source>Contracts in force only</source>
+        <translation>Только действующие контракты</translation>
+    </message>
+    <message>
+        <source>Organization</source>
+        <translation>Организация</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n in force</source>
+        <translation>
+            <numerusform>%n действует</numerusform>
+            <numerusform>%n действуют</numerusform>
+            <numerusform>%n действуют</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n being agreed</source>
+        <translation>
+            <numerusform>%n согласуется</numerusform>
+            <numerusform>%n согласуются</numerusform>
+            <numerusform>%n согласуются</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n ended</source>
+        <translation>
+            <numerusform>%n завершён</numerusform>
+            <numerusform>%n завершены</numerusform>
+            <numerusform>%n завершены</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Partner</source>
+        <translation>Партнёр</translation>
+    </message>
+    <message>
+        <source>Being agreed</source>
+        <translation>Согласуется</translation>
+    </message>
+    <message>
+        <source>Former partner</source>
+        <translation>Бывший партнёр</translation>
+    </message>
+    <message>
+        <source>organization inactive</source>
+        <translation>организация неактивна</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Да</translation>
     </message>
 </context>
 <context>
@@ -23502,6 +24098,34 @@ ID входных данных: </translation>
         <source>You share no documents</source>
         <translation>Вы не делитесь ни одним документом</translation>
     </message>
+    <message>
+        <source>Ended or not available</source>
+        <translation>Завершён или недоступен</translation>
+    </message>
+    <message>
+        <source>Suspended</source>
+        <translation>Приостановлен</translation>
+    </message>
+    <message>
+        <source>Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.</source>
+        <translation>Документы, которыми другие организации и пользователи делятся с вашей по контрактам. Ваши участники видят их в пределах своих разрешений, насколько их выдаёт ваша организация.</translation>
+    </message>
+    <message>
+        <source>Could not load the documents</source>
+        <translation>Не удалось загрузить документы</translation>
+    </message>
+    <message>
+        <source>Search by document or organization...</source>
+        <translation>Поиск по документу или организации...</translation>
+    </message>
+    <message>
+        <source>Choose at least one group</source>
+        <translation>Выберите хотя бы одну группу</translation>
+    </message>
+    <message>
+        <source>Validity as it is</source>
+        <translation>Срок действия не менять</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
@@ -23685,6 +24309,46 @@ ID входных данных: </translation>
         <source>My contracts</source>
         <translation>Мои контракты</translation>
     </message>
+    <message>
+        <source>Overview</source>
+        <translation>Обзор</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Профиль</translation>
+    </message>
+    <message>
+        <source>Access</source>
+        <translation>Доступ</translation>
+    </message>
+    <message>
+        <source>Counterparties</source>
+        <translation>Контрагенты</translation>
+    </message>
+    <message>
+        <source>Connected users</source>
+        <translation>Подключённые пользователи</translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation>Документы</translation>
+    </message>
+    <message>
+        <source>All contracts</source>
+        <translation>Все контракты</translation>
+    </message>
+    <message>
+        <source>Proposals of users</source>
+        <translation>Предложения пользователей</translation>
+    </message>
+    <message>
+        <source>Catalogs</source>
+        <translation>Справочники</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditorStateManager</name>
@@ -23810,6 +24474,38 @@ ID входных данных: </translation>
         <location line="+13"/>
         <source>Active</source>
         <translation>Активный</translation>
+    </message>
+    <message>
+        <source>Enter the name of the organization</source>
+        <translation>Введите название организации</translation>
+    </message>
+    <message>
+        <source>Dangerous actions</source>
+        <translation>Опасные действия</translation>
+    </message>
+    <message>
+        <source>Leave organization</source>
+        <translation>Покинуть организацию</translation>
+    </message>
+    <message>
+        <source>You lose access to its data and contracts. You come back only with a new invitation.</source>
+        <translation>Вы потеряете доступ к её данным и контрактам. Вернуться можно только по новому приглашению.</translation>
+    </message>
+    <message>
+        <source>Leave…</source>
+        <translation>Покинуть…</translation>
+    </message>
+    <message>
+        <source>Remove organization</source>
+        <translation>Удаление организации</translation>
+    </message>
+    <message>
+        <source>Its members, roles, groups and contracts are removed. This cannot be undone.</source>
+        <translation>Удаляются участники, роли, группы и контракты. Отменить это нельзя.</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Удалить…</translation>
     </message>
 </context>
 <context>
@@ -24207,6 +24903,70 @@ ID входных данных: </translation>
         <source>Make Member</source>
         <translation>Сделать участником</translation>
     </message>
+    <message>
+        <source>Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both.</source>
+        <translation>Управление участниками организации. Созданные здесь пользователи становятся участниками; внешний пользователь остаётся вне организации, а организация остаётся создателем обоих.</translation>
+    </message>
+    <message>
+        <source>Access level</source>
+        <translation>Уровень доступа</translation>
+    </message>
+    <message>
+        <source>Create External User</source>
+        <translation>Создать внешнего пользователя</translation>
+    </message>
+    <message>
+        <source>Transfer the ownership of the organization to &quot;%1&quot;? You stay a member with your permissions, but the rights of the owner go: only the new owner can give the ownership back or remove the organization.</source>
+        <translation>Передать владение организацией «%1»? Вы останетесь участником со своими разрешениями, но права владельца перейдут: вернуть владение или удалить организацию сможет только новый владелец.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; gets the %2 permission(s) of an administrator of the organization. The change applies at once.</source>
+        <translation>«%1» получит разрешения администратора организации (%2). Изменение применяется сразу.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; loses the %2 permission(s) of the organization given to it. The permissions of its roles and groups stay. The change applies at once.</source>
+        <translation>«%1» теряет выданные ему разрешения организации (%2). Разрешения его ролей и групп остаются. Изменение применяется сразу.</translation>
+    </message>
+    <message>
+        <source>The permissions of &quot;%1&quot; were saved</source>
+        <translation>Разрешения «%1» сохранены</translation>
+    </message>
+    <message>
+        <source>The permissions were saved</source>
+        <translation>Разрешения сохранены</translation>
+    </message>
+    <message>
+        <source>Could not load the members</source>
+        <translation>Не удалось загрузить участников</translation>
+    </message>
+    <message>
+        <source>%1 of the chosen users are already members or invited.</source>
+        <translation>Выбранные пользователи (%1) уже участники или приглашены.</translation>
+    </message>
+    <message>
+        <source>The invitation was sent again</source>
+        <translation>Приглашение отправлено повторно</translation>
+    </message>
+    <message>
+        <source>The owner, the creator of the organization, external users and you cannot be excluded here.</source>
+        <translation>Владельца, создателя организации, внешних пользователей и вас здесь исключить нельзя.</translation>
+    </message>
+    <message>
+        <source>Exclude…</source>
+        <translation>Исключить…</translation>
+    </message>
+    <message>
+        <source>External user</source>
+        <translation>Внешний пользователь</translation>
+    </message>
+    <message>
+        <source>Not a member</source>
+        <translation>Не участник</translation>
+    </message>
+    <message>
+        <source>Created by the organization</source>
+        <translation>Создан организацией</translation>
+    </message>
 </context>
 <context>
     <name>TenantMessagesPage</name>
@@ -24261,6 +25021,211 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>—</source>
         <translation>—</translation>
+    </message>
+</context>
+<context>
+    <name>TenantOverviewPage</name>
+    <message>
+        <source>Loading…</source>
+        <translation>Загрузка…</translation>
+    </message>
+    <message>
+        <source>The requests could not be read. Open the sections to see them.</source>
+        <translation>Не удалось прочитать запросы. Откройте разделы, чтобы их увидеть.</translation>
+    </message>
+    <message>
+        <source>Nothing waits for the answer of the organization.</source>
+        <translation>Ответа организации ничего не ждёт.</translation>
+    </message>
+    <message>
+        <source>The answer was not sent</source>
+        <translation>Ответ не отправлен</translation>
+    </message>
+    <message>
+        <source>What waits for the answer of the organization. An answer given here takes the row away.</source>
+        <translation>Что ждёт ответа организации. Ответ, данный здесь, убирает строку.</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer (%1)</source>
+        <translation>Ждёт вашего ответа (%1)</translation>
+    </message>
+    <message>
+        <source>Waiting for your answer</source>
+        <translation>Ждёт вашего ответа</translation>
+    </message>
+    <message>
+        <source>Partner</source>
+        <translation>Партнёр</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; asks to join the address book</source>
+        <translation>«%1» просит добавить её в адресную книгу</translation>
+    </message>
+    <message>
+        <source>Unknown organization</source>
+        <translation>Неизвестная организация</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more organization(s) ask to join the address book</source>
+        <translation>
+            <numerusform>Ещё %n организация просит добавить её в адресную книгу</numerusform>
+            <numerusform>Ещё %n организации просят добавить их в адресную книгу</numerusform>
+            <numerusform>Ещё %n организаций просят добавить их в адресную книгу</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n organization(s) ask to join the address book</source>
+        <translation>
+            <numerusform>%n организация просит добавить её в адресную книгу</numerusform>
+            <numerusform>%n организации просят добавить их в адресную книгу</numerusform>
+            <numerusform>%n организаций просят добавить их в адресную книгу</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>User</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message>
+        <source>%1 asks to connect</source>
+        <translation>%1 просит о подключении</translation>
+    </message>
+    <message>
+        <source>A user</source>
+        <translation>Пользователь</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more user(s) ask to connect</source>
+        <translation>
+            <numerusform>Ещё %n пользователь просит о подключении</numerusform>
+            <numerusform>Ещё %n пользователя просят о подключении</numerusform>
+            <numerusform>Ещё %n пользователей просят о подключении</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n user(s) ask to connect</source>
+        <translation>
+            <numerusform>%n пользователь просит о подключении</numerusform>
+            <numerusform>%n пользователя просят о подключении</numerusform>
+            <numerusform>%n пользователей просят о подключении</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Proposal</source>
+        <translation>Предложение</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; from %2</source>
+        <translation>«%1» от %2</translation>
+    </message>
+    <message>
+        <source>Contract</source>
+        <translation>Контракт</translation>
+    </message>
+    <message>
+        <source>a user</source>
+        <translation>пользователь</translation>
+    </message>
+    <message>
+        <source>A user proposes a contract to the organization.</source>
+        <translation>Пользователь предлагает организации контракт.</translation>
+    </message>
+    <message>
+        <source>Review…</source>
+        <translation>Рассмотреть…</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more proposal(s) of users wait for the review</source>
+        <translation>
+            <numerusform>Ещё %n предложение пользователей ждёт рассмотрения</numerusform>
+            <numerusform>Ещё %n предложения пользователей ждут рассмотрения</numerusform>
+            <numerusform>Ещё %n предложений пользователей ждут рассмотрения</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n proposal(s) of users wait for the review</source>
+        <translation>
+            <numerusform>%n предложение пользователей ждёт рассмотрения</numerusform>
+            <numerusform>%n предложения пользователей ждут рассмотрения</numerusform>
+            <numerusform>%n предложений пользователей ждут рассмотрения</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Quick actions:</source>
+        <translation>Быстрые действия:</translation>
+    </message>
+    <message>
+        <source>Members and invitations</source>
+        <translation>Участники и приглашения</translation>
+    </message>
+    <message>
+        <source>Add partner…</source>
+        <translation>Добавить партнёра…</translation>
+    </message>
+    <message>
+        <source>New contract…</source>
+        <translation>Новый контракт…</translation>
+    </message>
+</context>
+<context>
+    <name>TenantOverviewRow</name>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+</context>
+<context>
+    <name>TenantPartnerCard</name>
+    <message>
+        <source>Summary</source>
+        <translation>Сводка</translation>
+    </message>
+    <message>
+        <source>Contracts</source>
+        <translation>Контракты</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Подключение</translation>
+    </message>
+    <message>
+        <source>In the address book since</source>
+        <translation>В адресной книге с</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>Отправлено</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Сообщение</translation>
+    </message>
+    <message>
+        <source>The terms of the cooperation with the partner are agreed in contracts.</source>
+        <translation>Условия сотрудничества с партнёром согласуются в контрактах.</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Показать</translation>
+    </message>
+    <message>
+        <source>Remove from the address book</source>
+        <translation>Убрать из адресной книги</translation>
+    </message>
+    <message>
+        <source>The contracts with the organization stay in force.</source>
+        <translation>Контракты с организацией остаются в силе.</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Убрать…</translation>
     </message>
 </context>
 <context>
@@ -24374,7 +25339,7 @@ ID входных данных: </translation>
     </message>
     <message>
         <source>Partners</source>
-        <translation type="vanished">Партнёры</translation>
+        <translation>Партнёры</translation>
     </message>
     <message>
         <source>Organizations you work with. A partnership is in force when both sides agree.</source>
@@ -24489,6 +25454,34 @@ ID входных данных: </translation>
     <message>
         <source>End the partnership with &quot;%1&quot;? The relationship with this organization ends with it.</source>
         <translation type="vanished">Прекратить партнёрство с «%1»? Отношения с этой организацией прекратятся вместе с ним.</translation>
+    </message>
+    <message>
+        <source>Name of the organization</source>
+        <translation>Название организации</translation>
+    </message>
+    <message>
+        <source>No organization of the address book has this name.</source>
+        <translation>В адресной книге нет организации с таким названием.</translation>
+    </message>
+    <message>
+        <source>Since</source>
+        <translation>С какого времени</translation>
+    </message>
+    <message>
+        <source>The invitation was not sent</source>
+        <translation>Приглашение не отправлено</translation>
+    </message>
+    <message>
+        <source>An invitation of this user is waiting already</source>
+        <translation>Приглашение этому пользователю уже ждёт ответа</translation>
+    </message>
+    <message>
+        <source>The invitation was sent</source>
+        <translation>Приглашение отправлено</translation>
+    </message>
+    <message>
+        <source>Add partner…</source>
+        <translation>Добавить партнёра…</translation>
     </message>
 </context>
 <context>
@@ -24642,6 +25635,10 @@ ID входных данных: </translation>
         <location line="+49"/>
         <source>%1, on signing</source>
         <translation>%1, при подписании</translation>
+    </message>
+    <message>
+        <source>New role</source>
+        <translation>Новая роль</translation>
     </message>
 </context>
 <context>
@@ -26725,6 +27722,34 @@ ID входных данных: </translation>
         <source>The user signs in with the password only and sets up a new authenticator app. Continue?</source>
         <translation>Пользователь входит только по паролю и настраивает новое приложение-аутентификатор. Продолжить?</translation>
     </message>
+    <message>
+        <source>Reset password: %1</source>
+        <translation>Сбросить пароль: %1</translation>
+    </message>
+    <message>
+        <source>Reset Password</source>
+        <translation>Сбросить пароль</translation>
+    </message>
+    <message>
+        <source>Enter the email in the form name@example.com</source>
+        <translation>Введите адрес в виде name@example.com</translation>
+    </message>
+    <message>
+        <source>Reset password</source>
+        <translation>Сбросить пароль</translation>
+    </message>
+    <message>
+        <source>The password changes at once. Other changes on this page are not saved with it.</source>
+        <translation>Пароль меняется сразу. Другие изменения на этой странице вместе с ним не сохраняются.</translation>
+    </message>
+    <message>
+        <source>The password reset could not be authorized.</source>
+        <translation>Не удалось подтвердить право на сброс пароля.</translation>
+    </message>
+    <message>
+        <source>The password was changed.</source>
+        <translation>Пароль изменён.</translation>
+    </message>
 </context>
 <context>
     <name>UserGroupCollectionView</name>
@@ -26894,6 +27919,14 @@ ID входных данных: </translation>
         <location line="+58"/>
         <source>Roles</source>
         <translation>Роли</translation>
+    </message>
+    <message>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Исправьте выделенные поля перед сохранением</translation>
+    </message>
+    <message>
+        <source>Enter the name of the group</source>
+        <translation>Введите название группы</translation>
     </message>
 </context>
 <context>
@@ -27160,6 +28193,26 @@ ID входных данных: </translation>
         <location line="+58"/>
         <source>Groups</source>
         <translation>Группы</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>Логин</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Email Address</source>
+        <translation>Адрес электронной почты</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.</source>
+        <translation>Внешний пользователь не участник организации: у него нет в ней ролей и групп. Ваша организация остаётся его создателем и добавляет его в свои контракты с людьми, которые и выдают ему разрешения.</translation>
     </message>
 </context>
 <context>
