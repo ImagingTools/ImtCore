@@ -40,6 +40,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/PersonalAccessTokens.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtservergql/imtservergql.h>
+#include <imtservergql/DocumentSharing.h>
 #include <imtauthgql/CRemoteJwtSessionControllerComp.h>
 #include <imtauthgql/CRemoteTenantControllerComp.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
@@ -3734,6 +3735,48 @@ void CAuthorizationRenewalTest::PersonalTokenOutsideOfOrganizations()
 	QCOMPARE(fixture.Create(headers, &authorization), Creator::CCS_OK);
 	QVERIFY(Part(authorization, 2).isEmpty());
 	QVERIFY(Part(authorization, FP_ORGANIZATION_PERMISSIONS).isEmpty());
+}
+
+
+void CAuthorizationRenewalTest::PersonalTokenOfSuperuser()
+{
+	// A personal token never gives the rights of the superuser: the user of its request is an ordinary one with the scopes
+	// of the token. The session of the same user keeps them.
+	for (const bool isPersonalToken : {false, true}){
+		CRenewalFixture fixture;
+		fixture.User().isAdmin = true;
+		fixture.personalTokens->permissions = {"/Read"};
+		const auto headers = CRenewalFixture::Headers(isPersonalToken ? QByteArray("imt_pat_personal") : CRenewalFixture::Jwt());
+
+		// A request, a new subscription and an established one are built alike
+		for (const int built : {0, 1, 2}){
+			Creator::ContextCreationError error;
+			Creator::AuthorizationState state = Creator::AS_UNAVAILABLE;
+			imtgql::IGqlContextUniquePtr contextPtr = built != 0
+						? fixture.authentication->RenewGqlContext(headers, built == 2, state, error)
+						: fixture.authentication->CreateGqlContext(headers, error);
+			imtgql::CGqlRequestContextManager::Clear();
+			QVERIFY2(contextPtr.IsValid(), qPrintable(error.message));
+			QVERIFY(contextPtr->GetTenantId().isEmpty());
+			QCOMPARE(contextPtr->GetUserId(), s_userId);
+			QCOMPARE(contextPtr->HasPermissionBoundary(), isPersonalToken);
+			QVERIFY(contextPtr->GetUserInfo() != nullptr);
+			QCOMPARE(contextPtr->GetUserInfo()->IsAdmin(), !isPersonalToken);
+
+			imtgql::CGqlRequest request;
+			request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+			QCOMPARE(imtservergql::IsAccessCheckBypassed(request), !isPersonalToken);
+
+			// The own personal space only, instead of every one; the system documents are read, not changed
+			const std::unique_ptr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(request));
+			QVERIFY(tenantFilterPtr != nullptr);
+			QCOMPARE(tenantFilterPtr->GetTenantType(), imtbase::TT_USER);
+			QCOMPARE(tenantFilterPtr->GetTenantId(), isPersonalToken ? s_userId : QByteArray());
+			QCOMPARE(
+						tenantFilterPtr->GetSystemDocumentsAccessLevel(),
+						isPersonalToken ? imtauth::IDocumentShareInfo::DAL_VIEW : imtauth::IDocumentShareInfo::DAL_OWNER);
+		}
+	}
 }
 
 
