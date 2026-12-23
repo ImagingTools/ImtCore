@@ -883,9 +883,6 @@
                     <AttributeInfo Id="AttachmentStorage" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="AttachmentStorage"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="ConnectionManager" Type="Reference" ExportId="TenantConnectionRequestManager">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="ContractFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="ContractInfo"/>
                     </AttributeInfo>

@@ -94,10 +94,6 @@
 #include <imtauth/CContractTypeCatalogComp.h>
 #include <imtauth/CTenantDirectoryProfileComp.h>
 #include <imtauth/CTenantDirectoryComp.h>
-#include <imtauth/CTenantConnectionRequestComp.h>
-#include <imtauth/CTenantConnectionRequestManagerComp.h>
-#include <imtauth/CTenantConnectionCodeComp.h>
-#include <imtauth/CTenantConnectionComp.h>
 #include <imtauth/CTenantDocumentNameProviderComp.h>
 #include <imtauth/CRoleDocumentNameProviderComp.h>
 #include <imtauth/CUserDocumentNameProviderComp.h>
@@ -241,10 +237,6 @@ typedef icomp::TModelCompWrap<imtauth::CSystemContractTypeComp> SystemContractTy
 typedef icomp::TModelCompWrap<imtauth::CContractTypeCatalogComp> ContractTypeCatalog;
 typedef icomp::TModelCompWrap<imtauth::CTenantDirectoryProfileComp> TenantDirectoryProfile;
 typedef icomp::TModelCompWrap<imtauth::CTenantDirectoryComp> TenantDirectory;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionRequestComp> TenantConnectionRequestInfo;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionRequestManagerComp> TenantConnectionRequestManager;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionCodeComp> TenantConnectionCodeInfo;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionComp> TenantConnectionInfo;
 typedef imtauth::CTenantDocumentNameProviderComp TenantDocumentNameProvider;
 typedef imtauth::CRoleDocumentNameProviderComp RoleDocumentNameProvider;
 typedef imtauth::CUserDocumentNameProviderComp UserDocumentNameProvider;

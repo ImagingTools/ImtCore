@@ -15,15 +15,9 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtauth/CTenantConnection.h>
-#include <imtauth/CTenantConnectionCode.h>
-#include <imtauth/CTenantConnectionRequest.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CUserSettings.h>
-#include <imtauthdb/CTenantConnectionCodeDbDelegateComp.h>
-#include <imtauthdb/CTenantConnectionDbDelegateComp.h>
-#include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CTenantInvitationDbDelegateComp.h>
 #include <imtauthdb/CUsersSettingsDatabaseDelegateComp.h>
@@ -303,41 +297,6 @@ void CSqlTextPlaceholderTest::testTenant_PermissionsTableHasADefaultName()
 }
 
 
-void CSqlTextPlaceholderTest::testTenantConnection_Ids()
-{
-	TDelegate<imtauthdb::CTenantConnectionDbDelegateComp> delegate("TenantConnections");
-
-	imtauth::CTenantConnection connection;
-	connection.SetTenantAId(MarkerText("a").toUtf8());
-	connection.SetTenantBId(MarkerText("b").toUtf8());
-	connection.SetCreatedAt(MarkerText("created"));
-	connection.SetUpdatedAt(MarkerText("updated"));
-
-	const QByteArray insertQuery = delegate.Insert("TenantConnection", connection);
-	for (const char* name : {"a", "b", "created", "updated"}){
-		QVERIFY2(HasLiteral(insertQuery, MarkerText(name)), name);
-	}
-
-	QVERIFY(HasLiteral(delegate.Update(connection), MarkerText("updated")));
-}
-
-
-void CSqlTextPlaceholderTest::testTenantConnectionCode_Code()
-{
-	TDelegate<imtauthdb::CTenantConnectionCodeDbDelegateComp> delegate("TenantConnectionCodes");
-
-	imtauth::CTenantConnectionCode code;
-	code.SetTenantId("tenant");
-	code.SetConnectionCode(MarkerText("code"));
-	code.SetCreatedAt(MarkerText("created"));
-
-	const QByteArray insertQuery = delegate.Insert("TenantConnectionCode", code);
-	QVERIFY(HasLiteral(insertQuery, MarkerText("code")));
-	QVERIFY(HasLiteral(insertQuery, MarkerText("created")));
-	QVERIFY(HasLiteral(delegate.Update(code), MarkerText("code")));
-}
-
-
 void CSqlTextPlaceholderTest::testTenantInvitation_IdsAndTimes()
 {
 	TDelegate<imtauthdb::CTenantInvitationDbDelegateComp> delegate("TenantInvitations");
@@ -365,17 +324,6 @@ void CSqlTextPlaceholderTest::testTenantInvitation_IdsAndTimes()
 			QVERIFY2(HasLiteral(query, MarkerText(name)), name);
 		}
 	}
-}
-
-
-void CSqlTextPlaceholderTest::testTenantConnectionRequest_Message()
-{
-	TDelegate<imtauthdb::CTenantConnectionRequestDbDelegateComp> delegate("TenantConnectionRequests");
-
-	imtauth::CTenantConnectionRequest request;
-	request.SetMessage(MarkerText("message"));
-	QVERIFY(HasLiteral(delegate.Insert("TenantConnectionRequest", request), MarkerText("message")));
-	QVERIFY(HasLiteral(delegate.Update(request), MarkerText("message")));
 }
 
 

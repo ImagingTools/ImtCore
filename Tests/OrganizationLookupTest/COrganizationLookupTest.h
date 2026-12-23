@@ -110,11 +110,6 @@ private slots:
 	void testRemoveUnrelatedShares_ReadsTheRelationshipsEachTime();
 	void testRemoveUnrelatedShares_ReadsTheRelationshipsAgainAfterThePeriod();
 
-	// Connections
-	void testGetConnectionIds_LoadsOnlyTheTenants();
-	void testConnectionLookups_NonUuidIds_MatchNothing();
-	void testRemoveConnection_PublishesTheConnectionRemoval();
-
 	// Personal access tokens
 	void testValidateToken_LoadsOnlyTheToken();
 	void testGetTokenIds_LoadsOnlyTheUsers();

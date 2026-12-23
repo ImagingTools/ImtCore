@@ -681,10 +681,7 @@ sdlauth::CGetContractPartyCandidatesPayload CContractControllerComp::OnGetContra
 	listRequest.productId = actor.productId;
 
 	imtauth::ContractPartyCandidatePage page;
-	const bool isRead = m_partyCandidateProviderCompPtr.IsValid()
-				? m_partyCandidateProviderCompPtr->ListPartyCandidates(listRequest, page)
-				: CollectPartyCandidates(listRequest, page);
-	if (!isRead){
+	if (!m_partyCandidateProviderCompPtr->ListPartyCandidates(listRequest, page)){
 		response.errorMessage = QStringLiteral("The candidates could not be read");
 
 		return response;
@@ -701,77 +698,6 @@ sdlauth::CGetContractPartyCandidatesPayload CContractControllerComp::OnGetContra
 	}
 
 	return response;
-}
-
-
-bool CContractControllerComp::CollectPartyCandidates(
-			const imtauth::ContractPartyCandidateListRequest& request,
-			imtauth::ContractPartyCandidatePage& page) const
-{
-	page = imtauth::ContractPartyCandidatePage();
-
-	QList<QByteArray> candidateIds;
-	QSet<QByteArray> addressBookIds;
-	QSet<QByteArray> skippedIds(request.excludedTenantIds.cbegin(), request.excludedTenantIds.cend());
-	skippedIds.insert(request.tenantId);
-	auto addCandidate = [&candidateIds, &skippedIds](const QByteArray& candidateId){
-		if (!candidateId.isEmpty() && !skippedIds.contains(candidateId)){
-			skippedIds.insert(candidateId);
-			candidateIds.append(candidateId);
-		}
-	};
-
-	for (const QByteArray& connectionId : m_connectionManagerCompPtr->GetConnectionIds(request.tenantId)){
-		imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionManagerCompPtr->GetConnection(connectionId);
-		if (connectionPtr.IsValid()){
-			const QByteArray partnerId = (connectionPtr->GetTenantAId() == request.tenantId) ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId();
-			addCandidate(partnerId);
-			addressBookIds.insert(partnerId);
-		}
-	}
-
-	bool isRead = false;
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	for (const imtauth::IContractInfoSharedPtr& contractPtr : m_contractManagerCompPtr->GetContractsOfParty(request.tenantId, request.productId, &isRead)){
-		const imtauth::ContractState state = imtauth::ComputeContractState(*contractPtr, now).state;
-		if (state == imtauth::CS_SIGNED || state == imtauth::CS_ACTIVE){
-			for (const QByteArray& partyId : imtauth::GetContractPartyTenantIds(*contractPtr)){
-				addCandidate(partyId);
-			}
-		}
-	}
-
-	if (!isRead){
-		return false;
-	}
-
-	const QString text = request.text.trimmed();
-	QList<imtauth::ContractPartyCandidate> candidates;
-	for (const QByteArray& candidateId : std::as_const(candidateIds)){
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(candidateId);
-		if (!tenantPtr.IsValid() || !tenantPtr->IsActive()){
-			continue;
-		}
-
-		imtauth::ContractPartyCandidate candidate;
-		candidate.tenantId = candidateId;
-		candidate.tenantName = tenantPtr->GetTenantName();
-		candidate.isInAddressBook = addressBookIds.contains(candidateId);
-		if (text.isEmpty() || candidate.tenantName.contains(text, Qt::CaseInsensitive)){
-			candidates.append(candidate);
-		}
-	}
-
-	// The order of the database: by the name, then by the ID
-	std::sort(candidates.begin(), candidates.end(), [](const imtauth::ContractPartyCandidate& first, const imtauth::ContractPartyCandidate& second){
-		return (first.tenantName != second.tenantName) ? first.tenantName < second.tenantName : first.tenantId < second.tenantId;
-	});
-
-	page.totalCount = int(candidates.size());
-	const int offset = qMin(qMax(0, request.offset), page.totalCount);
-	page.candidates = candidates.mid(offset, request.count < 0 ? -1 : request.count);
-
-	return true;
 }
 
 
@@ -804,10 +730,7 @@ sdlauth::CGetCounterpartiesPayload CContractControllerComp::OnGetCounterparties(
 	listRequest.productId = ReadProductScope(gqlRequest, actor.productId);
 
 	imtauth::CounterpartyPage page;
-	const bool isRead = m_counterpartyProviderCompPtr.IsValid()
-				? m_counterpartyProviderCompPtr->ListCounterparties(listRequest, page)
-				: CollectCounterparties(listRequest, page);
-	if (!isRead){
+	if (!m_counterpartyProviderCompPtr->ListCounterparties(listRequest, page)){
 		response.errorMessage = QStringLiteral("The counterparties could not be read");
 
 		return response;
@@ -831,116 +754,6 @@ sdlauth::CGetCounterpartiesPayload CContractControllerComp::OnGetCounterparties(
 	}
 
 	return response;
-}
-
-
-bool CContractControllerComp::CollectCounterparties(
-			const imtauth::CounterpartyListRequest& request,
-			imtauth::CounterpartyPage& page) const
-{
-	page = imtauth::CounterpartyPage();
-
-	bool isRead = false;
-	const imtauth::ContractInfoList contracts = m_contractManagerCompPtr->GetContractsOfParty(request.tenantId, request.productId, &isRead);
-	if (!isRead){
-		return false;
-	}
-
-	QHash<QByteArray, imtauth::Counterparty> counterparties;
-	QHash<QByteArray, bool> organizationIds;
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
-		const imtauth::ContractState state = imtauth::ComputeContractState(*contractPtr, now).state;
-		int imtauth::Counterparty::* counter = nullptr;
-		if (state == imtauth::CS_SIGNED || state == imtauth::CS_ACTIVE){
-			counter = &imtauth::Counterparty::activeContractCount;
-		}
-		else if (state == imtauth::CS_NEGOTIATION || state == imtauth::CS_SIGNING){
-			counter = &imtauth::Counterparty::pendingContractCount;
-		}
-		else if (state == imtauth::CS_EXPIRED || state == imtauth::CS_TERMINATED || state == imtauth::CS_SUPERSEDED){
-			counter = &imtauth::Counterparty::endedContractCount;
-		}
-		else{
-			continue;
-		}
-
-		for (const QByteArray& partyId : imtauth::GetContractPartyTenantIds(*contractPtr)){
-			if (partyId.isEmpty() || partyId == request.tenantId){
-				continue;
-			}
-
-			// A group of an internal contract is no organization
-			if (!organizationIds.contains(partyId)){
-				imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(partyId);
-				organizationIds.insert(partyId, tenantPtr.IsValid());
-				if (tenantPtr.IsValid()){
-					imtauth::Counterparty counterparty;
-					counterparty.tenantId = partyId;
-					counterparty.name = tenantPtr->GetTenantName();
-					counterparty.isActive = tenantPtr->IsActive();
-					counterparties.insert(partyId, counterparty);
-				}
-			}
-
-			if (!organizationIds.value(partyId)){
-				continue;
-			}
-
-			imtauth::Counterparty& counterparty = counterparties[partyId];
-			++(counterparty.*counter);
-			const QDateTime submittedAt = contractPtr->GetSubmittedAt();
-			if (submittedAt.isValid() && (!counterparty.since.isValid() || submittedAt < counterparty.since)){
-				counterparty.since = submittedAt;
-			}
-			if (contractPtr->GetUpdatedAt() > counterparty.lastChangedAt){
-				counterparty.lastChangedAt = contractPtr->GetUpdatedAt();
-			}
-		}
-	}
-
-	const QString text = request.text.trimmed();
-	QList<imtauth::Counterparty> selected;
-	for (const imtauth::Counterparty& counterparty : std::as_const(counterparties)){
-		if (!text.isEmpty() && !counterparty.name.contains(text, Qt::CaseInsensitive)){
-			continue;
-		}
-		if (request.activeOnly && counterparty.activeContractCount == 0){
-			continue;
-		}
-
-		selected.append(counterparty);
-	}
-
-	// The order of the database: by the name, then by the ID
-	std::sort(selected.begin(), selected.end(), [](const imtauth::Counterparty& first, const imtauth::Counterparty& second){
-		return (first.name != second.name) ? first.name < second.name : first.tenantId < second.tenantId;
-	});
-
-	page.totalCount = int(selected.size());
-	if (request.count == 0){
-		return true;
-	}
-
-	const int offset = qMin(qMax(0, request.offset), page.totalCount);
-	page.counterparties = selected.mid(offset, request.count < 0 ? -1 : request.count);
-
-	// The address book of the organizations of the page only
-	if (!page.counterparties.isEmpty()){
-		QSet<QByteArray> partnerIds;
-		for (const QByteArray& connectionId : m_connectionManagerCompPtr->GetConnectionIds(request.tenantId)){
-			imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionManagerCompPtr->GetConnection(connectionId);
-			if (connectionPtr.IsValid() && connectionPtr->GetStatus() == imtauth::ITenantConnectionInfo::CS_ACTIVE){
-				partnerIds.insert((connectionPtr->GetTenantAId() == request.tenantId) ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId());
-			}
-		}
-
-		for (imtauth::Counterparty& counterparty : page.counterparties){
-			counterparty.isInAddressBook = partnerIds.contains(counterparty.tenantId);
-		}
-	}
-
-	return true;
 }
 
 
@@ -2155,7 +1968,7 @@ sdlauth::CContractCommandPayload CContractControllerComp::OnAnswerMyContract(
 bool CContractControllerComp::IsAnswerAsked(const imtauth::IContractInfo& contract, const QByteArray& userId, bool& isAsked) const
 {
 	isAsked = contract.IsPersonalAcceptanceRequired();
-	if (imtauth::FindAudienceParty(contract) < 0 || !m_contractAudienceCompPtr.IsValid()){
+	if (imtauth::FindAudienceParty(contract) < 0){
 		return true;
 	}
 
@@ -2275,12 +2088,6 @@ imtauth::IContractInfoUniquePtr CContractControllerComp::ReadAudienceContract(
 			const QByteArray& productId,
 			QString& errorMessage) const
 {
-	if (!m_contractAudienceCompPtr.IsValid()){
-		errorMessage = QStringLiteral("Contracts with users are not available");
-
-		return nullptr;
-	}
-
 	imtauth::IContractInfoUniquePtr contractPtr = ReadPartyContract(contractId, tenantId, productId);
 	if (!contractPtr.IsValid() || contractPtr->GetInitiatorTenantId() != tenantId || imtauth::FindAudienceParty(*contractPtr) < 0){
 		errorMessage = QStringLiteral("The contract of the organization has no list of users");

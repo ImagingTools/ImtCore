@@ -22,7 +22,6 @@
 
 // ImtCore includes
 #include <imtauth/CollectionSelection.h>
-#include <imtauth/CUserGroupFilter.h>
 #include <imtauth/IDocumentShareInfo.h>
 #include <imtauth/IRole.h>
 #include <imtauth/CProductPermissionSnapshot.h>
@@ -462,7 +461,7 @@ bool CContractManagerComp::ListContracts(const ContractListRequest& request, Con
 	// The contracts addressing the user: it need not be a member, e.g. a user the organization created
 	QSet<QByteArray> audienceContractIds;
 	iprm::CTextParam audienceUserParam;
-	if (!request.memberUserId.isEmpty() && m_contractAudienceCompPtr.IsValid()){
+	if (!request.memberUserId.isEmpty()){
 		UserAudienceEntries audienceEntries;
 		if (!m_contractAudienceCompPtr->GetUserAudiences(request.memberUserId, audienceEntries)){
 			return false;
@@ -581,7 +580,7 @@ bool CContractManagerComp::ReadMemberGroupIds(const QByteArray& userId, const QB
 bool CContractManagerComp::ListUserContracts(const UserContractListRequest& request, UserContractPage& page) const
 {
 	page = UserContractPage();
-	if (!m_userContractProviderCompPtr.IsValid() || request.userId.isEmpty()){
+	if (request.userId.isEmpty()){
 		return false;
 	}
 
@@ -766,50 +765,7 @@ IContractPartyPrivateInfoUniquePtr CContractManagerComp::GetPrivateInfo(const QB
 
 bool CContractManagerComp::ListEvents(const ContractEventListRequest& request, ContractEventPage& page) const
 {
-	page = ContractEventPage();
-
-	if (m_journalCompPtr.IsValid()){
-		return m_journalCompPtr->ListEvents(request, page);
-	}
-
-	// Without the journal in the database the whole journal of the contract is read and cut here
-	ContractEventInfoList events;
-	const bool isRead = CollectionSelection::ReadObjects(
-				*m_eventCollectionCompPtr,
-				CollectionSelection::ColumnEquals("ContractId", request.contractId),
-				[this, &request, &events](const QByteArray&, const imtbase::IObjectCollection::DataPtr& dataPtr){
-		const auto* storedEventPtr = dynamic_cast<const IContractEventInfo*>(dataPtr.GetPtr());
-		IContractEventInfoUniquePtr eventPtr = m_eventFactoryCompPtr.CreateInstance();
-		if (storedEventPtr == nullptr || !eventPtr.IsValid() || !eventPtr->CopyFrom(*storedEventPtr)){
-			return false;
-		}
-
-		const bool isSeen = !eventPtr->IsPrivate()
-					|| (!request.tenantId.isEmpty() && (eventPtr->GetTenantId() == request.tenantId || eventPtr->GetPeerTenantId() == request.tenantId));
-		if (eventPtr->GetContractId() == request.contractId && isSeen
-					&& (request.eventTypes.isEmpty() || request.eventTypes.contains(int(eventPtr->GetEventType())))){
-			events.append(IContractEventInfoSharedPtr::CreateFromUnique(std::move(eventPtr)));
-		}
-
-		return true;
-	});
-	if (!isRead){
-		return false;
-	}
-
-	std::sort(events.begin(), events.end(), [](const IContractEventInfoSharedPtr& first, const IContractEventInfoSharedPtr& second){
-		if (first->GetTime() != second->GetTime()){
-			return first->GetTime() > second->GetTime();
-		}
-
-		return first->GetEventId() > second->GetEventId();
-	});
-
-	page.totalCount = int(events.size());
-	const int offset = qBound(0, request.offset, page.totalCount);
-	page.events = events.mid(offset, request.count < 0 ? -1 : request.count);
-
-	return true;
+	return m_journalCompPtr->ListEvents(request, page);
 }
 
 
@@ -967,91 +923,40 @@ bool CContractManagerComp::ListContractMembers(const ContractMemberListRequest& 
 	const int offset = qMax(0, request.offset);
 
 	// Selected, counted and cut in the database: a group can have tens of thousands of users
-	if (m_groupMembersCompPtr.IsValid()){
-		QByteArrayList boundGroupIds;
-		QHash<QByteArray, QByteArrayList> parentGroups;
-		ContractGroupMemberScope scope;
-		if (!ReadMemberScope(*contractPtr, now, boundGroupIds, parentGroups, scope)){
-			return false;
-		}
+	QByteArrayList boundGroupIds;
+	QHash<QByteArray, QByteArrayList> parentGroups;
+	ContractGroupMemberScope scope;
+	if (!ReadMemberScope(*contractPtr, now, boundGroupIds, parentGroups, scope)){
+		return false;
+	}
 
-		if (boundGroupIds.isEmpty()){
-			return true;
-		}
-
-		ContractGroupMemberListRequest listRequest;
-		listRequest.scope = scope;
-		listRequest.text = request.text;
-		listRequest.answer = request.answer;
-		listRequest.offset = offset;
-		listRequest.count = request.count;
-		ContractGroupMemberPage groupPage;
-		if (!m_groupMembersCompPtr->ListMembers(listRequest, groupPage)){
-			return false;
-		}
-
-		page.totalCount = groupPage.totalCount;
-		page.memberCount = groupPage.memberCount;
-		page.acceptedCount = groupPage.acceptedCount;
-		page.declinedCount = groupPage.declinedCount;
-		for (const ContractGroupMemberEntry& entry : std::as_const(groupPage.entries)){
-			ContractMemberRow row;
-			row.member.userId = entry.userId;
-			row.member.userName = entry.userName;
-			row.member.groupIds = GetBoundGroupsOf(entry.groupIds, boundGroupIds, parentGroups);
-			row.answer = int(entry.answer);
-			row.answeredAt = entry.answeredAt;
-			row.comment = entry.comment;
-			page.rows.append(row);
-		}
-
+	if (boundGroupIds.isEmpty()){
 		return true;
 	}
 
-	ContractMembers members;
-	if (!ReadContractMembers(*contractPtr, now, members)){
+	ContractGroupMemberListRequest listRequest;
+	listRequest.scope = scope;
+	listRequest.text = request.text;
+	listRequest.answer = request.answer;
+	listRequest.offset = offset;
+	listRequest.count = request.count;
+	ContractGroupMemberPage groupPage;
+	if (!m_groupMembersCompPtr->ListMembers(listRequest, groupPage)){
 		return false;
 	}
 
-	QByteArrayList userIds;
-	for (const ContractMember& member : std::as_const(members)){
-		userIds.append(member.userId);
-	}
-
-	bool isRead = false;
-	QHash<QByteArray, IContractMemberAcceptanceSharedPtr> answers;
-	for (const IContractMemberAcceptanceSharedPtr& acceptancePtr : GetMemberAcceptances(request.contractId, userIds, &isRead)){
-		answers.insert(acceptancePtr->GetUserId(), acceptancePtr);
-	}
-
-	if (!isRead){
-		return false;
-	}
-
-	const QString text = request.text.trimmed();
-	page.memberCount = int(members.size());
-	for (const ContractMember& member : std::as_const(members)){
-		const IContractMemberAcceptanceSharedPtr acceptancePtr = answers.value(member.userId);
-		const ContractMemberAnswer answer = !acceptancePtr.IsValid() ? CMA_PENDING : (acceptancePtr->IsAccepted() ? CMA_ACCEPTED : CMA_DECLINED);
-		page.acceptedCount += (answer == CMA_ACCEPTED) ? 1 : 0;
-		page.declinedCount += (answer == CMA_DECLINED) ? 1 : 0;
-		if ((!text.isEmpty() && !member.userName.contains(text, Qt::CaseInsensitive)) || (request.answer >= 0 && int(answer) != request.answer)){
-			continue;
-		}
-
-		const int index = page.totalCount++;
-		if (index < offset || (request.count >= 0 && index - offset >= request.count)){
-			continue;
-		}
-
+	page.totalCount = groupPage.totalCount;
+	page.memberCount = groupPage.memberCount;
+	page.acceptedCount = groupPage.acceptedCount;
+	page.declinedCount = groupPage.declinedCount;
+	for (const ContractGroupMemberEntry& entry : std::as_const(groupPage.entries)){
 		ContractMemberRow row;
-		row.member = member;
-		row.answer = int(answer);
-		if (acceptancePtr.IsValid()){
-			row.answeredAt = acceptancePtr->GetAnsweredAt();
-			row.comment = acceptancePtr->GetComment();
-		}
-
+		row.member.userId = entry.userId;
+		row.member.userName = entry.userName;
+		row.member.groupIds = GetBoundGroupsOf(entry.groupIds, boundGroupIds, parentGroups);
+		row.answer = int(entry.answer);
+		row.answeredAt = entry.answeredAt;
+		row.comment = entry.comment;
 		page.rows.append(row);
 	}
 
@@ -1075,34 +980,14 @@ bool CContractManagerComp::FilterContractMembers(const QByteArray& contractId, c
 	}
 
 	// Only the users asked about are looked up, not every user of the groups
-	if (m_groupMembersCompPtr.IsValid()){
-		QByteArrayList boundGroupIds;
-		QHash<QByteArray, QByteArrayList> parentGroups;
-		ContractGroupMemberScope scope;
-		if (!ReadMemberScope(*contractPtr, QDateTime::currentDateTimeUtc(), boundGroupIds, parentGroups, scope)){
-			return false;
-		}
-
-		return boundGroupIds.isEmpty() || m_groupMembersCompPtr->FilterMembers(scope, askedIds, memberIds);
-	}
-
-	ContractMembers members;
-	if (!ReadContractMembers(*contractPtr, QDateTime::currentDateTimeUtc(), members)){
+	QByteArrayList boundGroupIds;
+	QHash<QByteArray, QByteArrayList> parentGroups;
+	ContractGroupMemberScope scope;
+	if (!ReadMemberScope(*contractPtr, QDateTime::currentDateTimeUtc(), boundGroupIds, parentGroups, scope)){
 		return false;
 	}
 
-	QSet<QByteArray> memberSet;
-	for (const ContractMember& member : std::as_const(members)){
-		memberSet.insert(member.userId);
-	}
-
-	for (const QByteArray& userId : askedIds){
-		if (memberSet.contains(userId) && !memberIds.contains(userId)){
-			memberIds.append(userId);
-		}
-	}
-
-	return true;
+	return boundGroupIds.isEmpty() || m_groupMembersCompPtr->FilterMembers(scope, askedIds, memberIds);
 }
 
 
@@ -1661,7 +1546,7 @@ bool CContractManagerComp::AnswerContract(
 	// A user of the list answers from wherever it works: it need not be a member of the organization
 	bool isInAudience = false;
 	const int audienceIndex = FindAudienceParty(*contractPtr);
-	if (audienceIndex >= 0 && m_contractAudienceCompPtr.IsValid() && !actor.userId.isEmpty()){
+	if (audienceIndex >= 0 && !actor.userId.isEmpty()){
 		int acceptanceRequired = -1;
 		if (!m_contractAudienceCompPtr->FindEntry(contractId, actor.userId, isInAudience, acceptanceRequired)){
 			errorMessage = QStringLiteral("The list of the users of the contract could not be read");
@@ -2730,9 +2615,7 @@ bool CContractManagerComp::RecordDocumentEvents(const QByteArray& productId, con
 		const bool isTenantParty = FindContractParty(parties, event.tenantId) >= 0;
 		const bool isPeerParty = FindContractParty(parties, event.peerTenantId) >= 0;
 		bool isUserListed = false;
-		if (		(isTenantParty != isPeerParty) &&
-					FindAudienceParty(contract) >= 0 &&
-					m_contractAudienceCompPtr.IsValid()){
+		if (isTenantParty != isPeerParty && FindAudienceParty(contract) >= 0){
 			int acceptanceRequired = -1;
 			if (!m_contractAudienceCompPtr->FindEntry(event.contractId, isTenantParty ? event.peerTenantId : event.tenantId, isUserListed, acceptanceRequired)){
 				errorMessage = QStringLiteral("The list of the users of the contract '%1' could not be read").arg(QString::fromUtf8(event.contractId));
@@ -3130,6 +3013,12 @@ void CContractManagerComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	// The tables are made with the collections: the queries of the grants, the members and the journals need them before the first contract
+	m_contractCollectionCompPtr.EnsureInitialized();
+	m_privateCollectionCompPtr.EnsureInitialized();
+	m_acceptanceCollectionCompPtr.EnsureInitialized();
+	m_eventCollectionCompPtr.EnsureInitialized();
+
 	const qsizetype cacheSize = qMax(1, *m_cacheSizeAttrPtr);
 
 	QMutexLocker locker(&m_cacheMutex);
@@ -3149,26 +3038,7 @@ bool CContractManagerComp::FindJournalEvent(
 			const QByteArray& subjectId,
 			bool& isFound) const
 {
-	isFound = false;
-
-	if (m_journalCompPtr.IsValid()){
-		return m_journalCompPtr->FindEvent(contractId, tenantId, eventType, subjectId, isFound);
-	}
-
-	return CollectionSelection::ReadObjects(
-				*m_eventCollectionCompPtr,
-				CollectionSelection::ColumnEquals("ContractId", contractId),
-				[&](const QByteArray&, const imtbase::IObjectCollection::DataPtr& dataPtr){
-		const auto* eventPtr = dynamic_cast<const IContractEventInfo*>(dataPtr.GetPtr());
-		if (eventPtr == nullptr){
-			return false;
-		}
-
-		isFound = isFound || (eventPtr->GetContractId() == contractId && eventPtr->GetEventType() == eventType
-					&& eventPtr->GetTenantId() == tenantId && eventPtr->GetSubjectId() == subjectId);
-
-		return true;
-	});
+	return m_journalCompPtr->FindEvent(contractId, tenantId, eventType, subjectId, isFound);
 }
 
 
@@ -3635,12 +3505,6 @@ bool CContractManagerComp::ApplyDraft(const IContractInfo& draft, IContractInfo&
 	for (IContractInfo::Party draftParty : draft.GetParties()){
 		if (draftParty.kind == IContractInfo::PK_AUDIENCE){
 			// The list of the users is the contract's own: its ID comes from the contract, not from the draft
-			if (!m_contractAudienceCompPtr.IsValid()){
-				errorMessage = QStringLiteral("Contracts with users are not available");
-
-				return false;
-			}
-
 			draftParty.tenantId = GetAudiencePartyId(contract.GetContractId());
 		}
 
@@ -4106,12 +3970,6 @@ bool CContractManagerComp::CheckReferences(const IContractInfo& contract, QStrin
 
 IContractInfoUniquePtr CContractManagerComp::ReadAudienceContract(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) const
 {
-	if (!m_contractAudienceCompPtr.IsValid()){
-		errorMessage = QStringLiteral("Contracts with users are not available");
-
-		return nullptr;
-	}
-
 	IContractInfoUniquePtr contractPtr = ReadContract(contractId);
 	if (!contractPtr.IsValid() || actor.productId.isEmpty() || contractPtr->GetProductId() != actor.productId){
 		errorMessage = QStringLiteral("The contract could not be read");
@@ -4261,70 +4119,26 @@ bool CContractManagerComp::ReadContractMembers(const IContractInfo& contract, co
 	QByteArrayList boundGroupIds;
 	QHash<QByteArray, QByteArrayList> parentGroupsCache;
 	ContractGroupMemberScope scope;
-	bool isRead = ReadMemberScope(contract, time, boundGroupIds, parentGroupsCache, scope);
+	const bool isRead = ReadMemberScope(contract, time, boundGroupIds, parentGroupsCache, scope);
 	if (boundGroupIds.isEmpty()){
 		return isRead;
 	}
 
 	// The users of the groups, their names and groups in one query, however many there are
-	if (m_groupMembersCompPtr.IsValid()){
-		ContractGroupMemberEntries entries;
-		if (!m_groupMembersCompPtr->GetMembers(scope, entries)){
-			return false;
-		}
-
-		for (const ContractGroupMemberEntry& entry : std::as_const(entries)){
-			ContractMember member;
-			member.groupIds = GetBoundGroupsOf(entry.groupIds, boundGroupIds, parentGroupsCache);
-			if (!member.groupIds.isEmpty()){
-				member.userId = entry.userId;
-				member.userName = entry.userName;
-				members.append(member);
-			}
-		}
-
-		return isRead;
+	ContractGroupMemberEntries entries;
+	if (!m_groupMembersCompPtr->GetMembers(scope, entries)){
+		return false;
 	}
 
-	// Only the users of these groups are read, not every member of the organization
-	CUserGroupFilter groupFilter;
-	groupFilter.SetGroupIds(scope.groupIds);
-	iprm::CParamsSet filterParams;
-	filterParams.SetEditableParameter(QByteArrayLiteral("GroupFilter"), &groupFilter);
-	ilog::CMessageContainer readErrors;
-	const QByteArrayList userIds = m_userCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
-	isRead = isRead && readErrors.GetWorstCategory() < istd::IInformationProvider::IC_ERROR;
-
-	for (const QByteArray& userId : userIds){
-		// A user of the groups who left the organization is no member of its contracts
-		bool isMembershipRead = false;
-		ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(userId, contract.GetInitiatorTenantId(), &isMembershipRead);
-		isRead = isRead && isMembershipRead;
-		if (!membershipPtr.IsValid() || !membershipPtr->IsActive()){
-			continue;
-		}
-
-		QSet<QByteArray> userGroupIds;
-		isRead = ReadUserGroupIds(*m_userCollectionCompPtr, *m_groupCollectionCompPtr, userId, userGroupIds, &parentGroupsCache) && isRead;
-
+	for (const ContractGroupMemberEntry& entry : std::as_const(entries)){
 		ContractMember member;
-		for (const QByteArray& groupId : std::as_const(boundGroupIds)){
-			if (userGroupIds.contains(groupId)){
-				member.groupIds.append(groupId);
-			}
-		}
-
+		member.groupIds = GetBoundGroupsOf(entry.groupIds, boundGroupIds, parentGroupsCache);
 		if (!member.groupIds.isEmpty()){
-			member.userId = userId;
-			member.userName = GetUserName(*m_userCollectionCompPtr, member.userId);
+			member.userId = entry.userId;
+			member.userName = entry.userName;
 			members.append(member);
 		}
 	}
-
-	std::sort(members.begin(), members.end(), [](const ContractMember& first, const ContractMember& second){
-		const int byName = first.userName.compare(second.userName, Qt::CaseInsensitive);
-		return byName != 0 ? byName < 0 : first.userId < second.userId;
-	});
 
 	return isRead;
 }
@@ -4364,7 +4178,7 @@ bool CContractManagerComp::ReadOfferedMemberIds(const IContractInfo& contract, b
 	userIds.clear();
 
 	// The ones who did not answer, a portion at a time from the database, however many users the groups have
-	if (pendingOnly && m_groupMembersCompPtr.IsValid()){
+	if (pendingOnly){
 		QByteArrayList boundGroupIds;
 		QHash<QByteArray, QByteArrayList> parentGroups;
 		ContractGroupMemberScope scope;
@@ -4399,17 +4213,6 @@ bool CContractManagerComp::ReadOfferedMemberIds(const IContractInfo& contract, b
 	}
 
 	for (const ContractMember& member : std::as_const(members)){
-		if (pendingOnly){
-			bool isRead = false;
-			const bool alreadyAnswered = GetMemberAcceptance(contract.GetContractId(), member.userId, &isRead).IsValid();
-			if (!isRead){
-				return false;
-			}
-			if (alreadyAnswered){
-				continue;
-			}
-		}
-
 		userIds.append(QString::fromUtf8(member.userId));
 	}
 
@@ -4467,8 +4270,7 @@ void CContractManagerComp::ForgetAudienceAnswers(const IContractInfo& contract, 
 bool CContractManagerComp::OfferAudienceTerms(const IContractInfo& contract, bool isOffered, bool isIncluded, ChangeRecord& record) const
 {
 	const int audienceIndex = FindAudienceParty(contract);
-	if (audienceIndex < 0 || !m_contractAudienceCompPtr.IsValid()
-				|| !IsPartyBoundAt(contract, contract.GetParties()[audienceIndex], QDateTime::currentDateTimeUtc())){
+	if (audienceIndex < 0 || !IsPartyBoundAt(contract, contract.GetParties()[audienceIndex], QDateTime::currentDateTimeUtc())){
 		return true;
 	}
 

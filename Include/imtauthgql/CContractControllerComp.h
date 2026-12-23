@@ -14,7 +14,6 @@
 #include <imtauth/IContractPartyCandidateProvider.h>
 #include <imtauth/ICounterpartyProvider.h>
 #include <imtauth/IPartyRoleCatalog.h>
-#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/ITenantRelationshipProvider.h>
@@ -41,10 +40,9 @@ public:
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations", true, "TenantManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members and their permissions in the organizations", true, "TenantMembershipManager");
 		I_ASSIGN(m_relationshipProviderCompPtr, "RelationshipProvider", "Organizations linked by the contracts", true, "RelationshipProvider");
-		I_ASSIGN(m_connectionManagerCompPtr, "ConnectionManager", "Address books of the organizations", true, "TenantConnectionRequestManager");
-		I_ASSIGN(m_partyCandidateProviderCompPtr, "PartyCandidateProvider", "Candidates for the parties searched in the database; without it they are collected from the address book and every contract of the organization", false, "PartyCandidateProvider");
-		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address; without it the lists cannot be read", false, "ContractAudience");
-		I_ASSIGN(m_counterpartyProviderCompPtr, "CounterpartyProvider", "Counterparties counted in the database; without it they are collected from every contract of the organization", false, "CounterpartyProvider");
+		I_ASSIGN(m_partyCandidateProviderCompPtr, "PartyCandidateProvider", "Candidates for the parties searched in the database", true, "PartyCandidateProvider");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address", true, "ContractAudience");
+		I_ASSIGN(m_counterpartyProviderCompPtr, "CounterpartyProvider", "Counterparties counted in the database", true, "CounterpartyProvider");
 		I_ASSIGN(m_roleCatalogCompPtr, "PartyRoleCatalog", "Roles of the parties, the system ones translated", true, "PartyRoleCatalog");
 		I_ASSIGN(m_attachmentStorageCompPtr, "AttachmentStorage", "Files of the attachments", true, "AttachmentStorage");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translations of the names of the system roles", false, "TranslationManager");
@@ -361,18 +359,6 @@ private:
 	static AllocationTargetFilter ReadTargetFilter(const istd::TNullableValue<sdl::V1_0::imtauth::CContractAllocationTargetFilter>& input);
 
 	/**
-		The candidates for the parties without the provider of the database: the address book and every contract of the
-		organization are read, then searched and cut here.
-	*/
-	bool CollectPartyCandidates(const imtauth::ContractPartyCandidateListRequest& request, imtauth::ContractPartyCandidatePage& page) const;
-
-	/**
-		The counterparties without the provider of the database: every contract of the organization is read, then the other
-		organizations are counted, searched and cut here, by the state computed now.
-	*/
-	bool CollectCounterparties(const imtauth::CounterpartyListRequest& request, imtauth::CounterpartyPage& page) const;
-
-	/**
 		The parties the organization of the actor may give permissions to now in the contracts of its product,
 		sorted by the number of the contract and the name of the party.
 	*/
@@ -390,7 +376,6 @@ private:
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtauth::ITenantRelationshipProvider, m_relationshipProviderCompPtr);
-	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionManagerCompPtr);
 	I_REF(imtauth::IContractPartyCandidateProvider, m_partyCandidateProviderCompPtr);
 	I_REF(imtauth::ICounterpartyProvider, m_counterpartyProviderCompPtr);
 	I_REF(imtauth::IContractAudience, m_contractAudienceCompPtr);

@@ -45,8 +45,8 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the groups they are in", true, "UserCollection");
 		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "Groups: their parent groups", true, "UserGroupCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations: the permissions a grantor holds now", true, "TenantManager");
-		I_ASSIGN(m_grantProviderCompPtr, "GrantProvider", "The grants of the contracts selected in their database; without it every contract giving to the organizations is read", false, "GrantProvider");
-		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address; without it they give nothing to their lists", false, "ContractAudience");
+		I_ASSIGN(m_grantProviderCompPtr, "GrantProvider", "The grants of the contracts selected in their database", true, "GrantProvider");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address", true, "ContractAudience");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::IDelegatedAccess)
@@ -57,6 +57,10 @@ public:
 				bool* isReadPtr = nullptr) const override;
 	virtual QByteArrayList GetDelegatingTenantIds(const QByteArray& userId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
 	virtual bool HasDelegatedAccess(const QByteArray& userId, const QByteArray& targetTenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+
+protected:
+	// reimplemented (icomp::CComponentBase)
+	virtual void OnComponentCreated() override;
 
 private:
 	typedef std::function<void(const QByteArray& tenantId, const QByteArrayList& permissionIds)> AudienceVisitor;
@@ -79,7 +83,7 @@ private:
 	/**
 		Visit the allocations in force given to one of the organizations of the user and to groups the user is in,
 		each with the permissions its grantor holds now only; an allocation of none of them is not visited.
-		With the grant provider an allocation is visited once for each grantor, grantee and set of permissions.
+		An allocation is visited once for each grantor, grantee and set of permissions.
 		\param grantorTenantId An empty one visits the allocations of every grantor.
 	*/
 	bool VisitUserAllocations(

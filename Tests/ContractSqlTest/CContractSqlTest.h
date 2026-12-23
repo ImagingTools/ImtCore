@@ -11,7 +11,8 @@
 	The contracts in a real database, as the delegate of their collection writes and selects them: the index of the
 	permissions they give, the page of a list of an organization or of a member, the index of an older database, and the
 	candidates for the parties of a new contract read from the indexes of the connections and of the parties; the
-	members and the pending invitations of an organization in pages.
+	members and the pending invitations of an organization in pages; the connection codes, requests and connections of
+	the organizations.
 	SQLite in memory, and PostgreSQL when TEST_PG_HOST is set (TEST_PG_PORT, TEST_PG_USER, TEST_PG_PASSWORD,
 	TEST_PG_DATABASE, which must end with "_test").
 */
@@ -51,6 +52,13 @@ private slots:
 	void testExternalUsers_CreatedByTheOrganization();
 	void testAddressBook_RequestsThenPartners();
 	void testAddressBook_PortionsSearchAndChosenPartners();
+	void testConnectionManager_TheCodeOfAnOrganization();
+	void testConnectionManager_ARequestIsMadeOrRefused();
+	void testConnectionManager_AnotherServerAsksAtTheSameTime();
+	void testConnectionManager_PendingDuplicatesOfAnOlderDatabase();
+	void testConnectionManager_ARequestIsAnsweredOnceByTheRightSide();
+	void testConnectionManager_AnotherAnswerComesDuringTheApproval();
+	void testConnectionManager_TheConnectionsOfAnOrganization();
 	void testContractAudience_OnlyTheUsersOfTheOrganization();
 	void testContractAudience_PagesCountsAndAnswers();
 	void testContractAudience_RemovedAndAddedAgain();

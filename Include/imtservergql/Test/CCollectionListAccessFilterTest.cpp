@@ -91,6 +91,7 @@ public:
 
 	using BaseClass::GetObjectListFromRequest;
 	using BaseClass::GetElementsCount;
+	using BaseClass::GetAccessSettingErrors;
 };
 
 
@@ -198,6 +199,58 @@ void CCollectionListAccessFilterTest::CountGetsTheTenantFilterTest()
 	QCOMPARE(fixture.collection->countSelection.count, 1);
 	QVERIFY(fixture.collection->countSelection.hasTenantFilter);
 	QCOMPARE(fixture.collection->countSelection.tenantId, QByteArrayLiteral("A"));
+}
+
+
+void CCollectionListAccessFilterTest::AccessSettingsThatContradictAreReportedTest_data()
+{
+	QTest::addColumn<bool>("isTenantFilterEnabled");
+	QTest::addColumn<QByteArrayList>("references");
+	QTest::addColumn<QStringList>("problems");
+
+	const QByteArray shares = QByteArrayLiteral("DocumentShareManager");
+	const QByteArray journal = QByteArrayLiteral("ContractDocumentJournal");
+	const QByteArray transfer = QByteArrayLiteral("DocumentTenantTransfer");
+	const QByteArray access = QByteArrayLiteral("SpaceAccessProvider");
+	const QString openLists = QStringLiteral("TenantFilterEnabled is off");
+
+	QTest::newRow("common collection") << false << QByteArrayList() << QStringList();
+	QTest::newRow("documents of organizations") << true << QByteArrayList() << QStringList();
+	QTest::newRow("everything") << true << QByteArrayList({shares, journal, transfer, access}) << QStringList();
+	QTest::newRow("transfer without shares") << true << QByteArrayList({transfer, access}) << QStringList();
+	QTest::newRow("shares, open lists") << false << QByteArrayList({shares}) << QStringList({openLists});
+	QTest::newRow("transfer, open lists") << false << QByteArrayList({transfer, access}) << QStringList({openLists});
+	QTest::newRow("journal alone") << true << QByteArrayList({journal}) << QStringList({QStringLiteral("without DocumentShareManager")});
+	QTest::newRow("transfer alone") << true << QByteArrayList({transfer}) << QStringList({QStringLiteral("without SpaceAccessProvider")});
+	QTest::newRow("access alone") << true << QByteArrayList({access}) << QStringList({QStringLiteral("without DocumentTenantTransfer")});
+}
+
+
+void CCollectionListAccessFilterTest::AccessSettingsThatContradictAreReportedTest()
+{
+	QFETCH(bool, isTenantFilterEnabled);
+	QFETCH(QByteArrayList, references);
+	QFETCH(QStringList, problems);
+
+	icomp::TSimSharedComponentPtr<CRecordingCollectionComp> collection;
+	collection->InitComponent();
+
+	icomp::TSimSharedComponentPtr<CListControllerComp> controller;
+	controller->SetIdAttr("CollectionId", QByteArrayLiteral("Accounts"));
+	controller->SetBoolAttr("TenantFilterEnabled", isTenantFilterEnabled);
+	controller->SetRef("ObjectCollection", collection);
+	for (const QByteArray& reference : std::as_const(references)){
+		// Only that it is set counts, not what it refers to
+		controller->SetRef(reference, collection);
+	}
+	controller->InitComponent();
+
+	const QStringList errors = controller->GetAccessSettingErrors();
+	QCOMPARE(errors.size(), problems.size());
+	for (int i = 0; i < problems.size(); ++i){
+		QVERIFY2(errors[i].contains(problems[i]), qPrintable(errors[i]));
+		QVERIFY2(errors[i].contains(QStringLiteral("'Accounts'")), qPrintable(errors[i]));
+	}
 }
 
 

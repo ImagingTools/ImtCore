@@ -20,7 +20,6 @@
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CRole.h>
-#include <imtauth/CTenantConnection.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CTenantMembership.h>
@@ -281,9 +280,6 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	if (typeId == "DocumentShare"){
 		return new imtauth::CIdentifiableDocumentShareInfo;
 	}
-	if (typeId == "TenantConnection"){
-		return new imtauth::CIdentifiableTenantConnection;
-	}
 	if (typeId == "PersonalAccessToken"){
 		return new imtauth::CPersonalAccessToken;
 	}
@@ -460,12 +456,6 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 		rawValue = fieldId == "EntityId" ? sharePtr->GetEntityId()
 					: fieldId == "OwnerTenantId" ? sharePtr->GetOwnerTenantId()
 					: sharePtr->GetTargetTenantId();
-	}
-	else if (const imtauth::ITenantConnectionInfo* connectionPtr = dynamic_cast<const imtauth::ITenantConnectionInfo*>(&object)){
-		isKnown = fieldId == "TenantAId" || fieldId == "TenantBId" || fieldId == "Id";
-		rawValue = fieldId == "TenantAId" ? connectionPtr->GetTenantAId()
-					: fieldId == "TenantBId" ? connectionPtr->GetTenantBId()
-					: connectionPtr->GetConnectionId();
 	}
 	else if (const imtauth::IPartyRoleInfo* partyRolePtr = dynamic_cast<const imtauth::IPartyRoleInfo*>(&object)){
 		isKnown = fieldId == "OwnerTenantId";

@@ -417,7 +417,7 @@ bool CContractNotificationPublisherComp::NotifyMembers(PendingMemberEvent& pendi
 
 	// The users of the list can need the acceptance by their entries, the users of the groups only by the contract
 	const bool isAcceptanceRequired = contract.IsPersonalAcceptanceRequired();
-	const bool hasAudience = imtauth::FindAudienceParty(contract) >= 0 && m_contractAudienceCompPtr.IsValid();
+	const bool hasAudience = imtauth::FindAudienceParty(contract) >= 0;
 	const QString type = event.value(imtauth::TenantEvent::s_type).toString();
 	if (hasAudience && type != imtauth::TenantEvent::s_contractTermsOffered && type != imtauth::TenantEvent::s_contractTermsAnswered){
 		return NotifyAudience(pending, contract);
@@ -856,7 +856,7 @@ bool CContractNotificationPublisherComp::ReconcileContractOffers(const imtauth::
 
 bool CContractNotificationPublisherComp::AppendUnansweredAudience(const imtauth::IContractInfo& contract, QByteArrayList& userIds) const
 {
-	if (imtauth::FindAudienceParty(contract) < 0 || !m_contractAudienceCompPtr.IsValid()){
+	if (imtauth::FindAudienceParty(contract) < 0){
 		return true;
 	}
 

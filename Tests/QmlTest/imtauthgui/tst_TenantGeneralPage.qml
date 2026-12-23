@@ -19,7 +19,7 @@ TestCase {
 			property bool isNewTenant: true
 			property bool canChangeOrganizationName: true
 			property bool canChangeOrganizationDescription: true
-			property bool canEditOrganization: true
+			property bool canSwitchOrganizationActive: true
 		}
 	}
 

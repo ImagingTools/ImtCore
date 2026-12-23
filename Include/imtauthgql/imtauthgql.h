@@ -5,8 +5,7 @@
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauth/ITenantConnectionInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>

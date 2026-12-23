@@ -36,7 +36,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
 		I_ASSIGN(m_tenantCollectionCompPtr, "TenantCollection", "Stored organizations, the source of the owner of an open organization document", false, "TenantCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager, checks the permission scope against the parent and narrows the sub-organizations", false, "TenantManager");
-		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log the changes of a stored organization and its members are written to", false, "AuditLog");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log the changes of a stored organization are written to", false, "AuditLog");
 	I_END_COMPONENT
 
 protected:
@@ -68,10 +68,15 @@ private:
 		bool isSystemAdmin = false;
 		bool isCreator = false;
 		bool isOwner = false;
-		bool isAdmin = false;
 		bool isMember = false;
 		// The product permissions scoped to the organization, plus the organization permissions of the membership
 		QByteArrayList permissions;
+
+		// The owner, the creator and the system administrators change the properties and the active state without a permission
+		bool HasFullAccess() const
+		{
+			return isSystemAdmin || isCreator || isOwner;
+		}
 	};
 
 	// The open organization document the request reads: a copy synchronized with the storage, invalid with the reason when refused
@@ -96,15 +101,6 @@ private:
 				const QByteArray& eventId,
 				const QByteArray& subjectId,
 				const QString& text = QString()) const;
-	/**
-		Revokes the pending invitations the member sent to the organization and writes each revoked one,
-		also if another one fails; true without the invitation manager.
-	*/
-	bool RevokeInvitationsSentBy(
-				const ::imtgql::CGqlRequest& gqlRequest,
-				const QByteArray& tenantId,
-				const QByteArray& invitedByUserId,
-				const QByteArray& revokedByUserId) const;
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);

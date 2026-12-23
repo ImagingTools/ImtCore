@@ -66,6 +66,7 @@
 - `TransferDocuments` — один `UPDATE` привязок (атомарен сам по себе) с условием «документ всё ещё в исходном пространстве». Что перенесено, сервер узнаёт, перечитав владельцев.
 - GQL `TransferDocuments(collectionId, objectIds, targetTenantId, targetTenantType, dryRun)` в `ImtCollection.sdl`. Результат по каждому документу: `Ready` (только при `dryRun`), `Done`, `Skipped` или `Failed` + причина + число снимаемых расшарок.
 - Контроллер коллекции (`CObjectCollectionControllerCompBase`) включает перенос ссылками `DocumentTenantTransfer` (SQL-коллекция) и `SpaceAccessProvider` (на Puma — контроллер авторизации, на сервере продукта — `CRemoteAuthorizationControllerComp`, экспорт `SpaceAccessProvider` из `AuthorizableServerFramework`). Без них команда отвечает ошибкой.
+- При старте контроллер проверяет, что настройки доступа не противоречат друг другу, и пишет в журнал критическое сообщение с id коллекции: `DocumentShareManager` или `DocumentTenantTransfer` при выключенном `TenantFilterEnabled` (списки не ограничены организацией), `ContractDocumentJournal` без `DocumentShareManager`, `DocumentTenantTransfer` без `SpaceAccessProvider` и наоборот. Сервер при этом стартует.
 - Команда объявлена в `ObjectCollectionPermissions.acc` (`TransferDocumentsPermissions`); продукт может задать ей права продукта, право организации проверяет сам обработчик.
 - Цель `System` делает документы системными (только суперпользователь без границы прав), перенос из неё обратно снимает отметку — см. [SystemDocuments.ru.md](SystemDocuments.ru.md).
 

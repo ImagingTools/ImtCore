@@ -2,6 +2,9 @@
 #pragma once
 
 
+// ACF includes
+#include <icomp/TModelCompWrap.h>
+
 // ImtCore includes
 #include <imtauthdb/CRoleDatabaseDelegateComp.h>
 #include <imtauthdb/CUserDatabaseDelegateComp.h>
@@ -43,9 +46,7 @@
 #include <imtauthdb/CTenantDirectoryProfileDbDelegateComp.h>
 #include <imtauthdb/CMfaCredentialDbDelegateComp.h>
 #include <imtauthdb/CServerInstanceDbDelegateComp.h>
-#include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
-#include <imtauthdb/CTenantConnectionCodeDbDelegateComp.h>
-#include <imtauthdb/CTenantConnectionDbDelegateComp.h>
+#include <imtauthdb/CTenantConnectionRequestManagerComp.h>
 #include <imtauthdb/CPermissionPathMigrationComp.h>
 #include <imtauthdb/COAuthRecordDbDelegateComp.h>
 
@@ -100,9 +101,7 @@ typedef imtauthdb::CContractTypeDbDelegateComp ContractTypeDatabaseDelegate;
 typedef imtauthdb::CTenantDirectoryProfileDbDelegateComp TenantDirectoryProfileDatabaseDelegate;
 typedef imtauthdb::CMfaCredentialDbDelegateComp MfaCredentialDatabaseDelegate;
 typedef imtauthdb::CServerInstanceDbDelegateComp ServerInstanceDatabaseDelegate;
-typedef imtauthdb::CTenantConnectionRequestDbDelegateComp TenantConnectionRequestDatabaseDelegate;
-typedef imtauthdb::CTenantConnectionCodeDbDelegateComp TenantConnectionCodeDatabaseDelegate;
-typedef imtauthdb::CTenantConnectionDbDelegateComp TenantConnectionDatabaseDelegate;
+typedef icomp::TModelCompWrap<imtauthdb::CTenantConnectionRequestManagerComp> TenantConnectionRequestManager;
 typedef imtauthdb::CPermissionPathMigrationComp PermissionPathMigration;
 typedef imtauthdb::COAuthRecordDbDelegateComp OAuthRecordDatabaseDelegate;
 

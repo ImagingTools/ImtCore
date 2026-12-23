@@ -24,6 +24,15 @@ CREATE TABLE IF NOT EXISTS "TenantConnectionRequests" (
 CREATE INDEX IF NOT EXISTS "IdxTenantConnectionRequestsSourceTenantId" ON "TenantConnectionRequests" ("SourceTenantId");
 CREATE INDEX IF NOT EXISTS "IdxTenantConnectionRequestsTargetTenantId" ON "TenantConnectionRequests" ("TargetTenantId");
 
+-- Two organizations have one pending request, whichever asks. Older databases may hold more: the oldest stays, the others are cancelled
+UPDATE "TenantConnectionRequests" SET "Status" = 3, "RespondedAt" = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE "Id" IN (
+SELECT "Id" FROM (
+SELECT "Id", ROW_NUMBER() OVER (PARTITION BY MIN("SourceTenantId", "TargetTenantId"), MAX("SourceTenantId", "TargetTenantId") ORDER BY "CreatedAt", "Id") AS "Number"
+FROM "TenantConnectionRequests" WHERE "Status" = 0) AS "PendingRequests"
+WHERE "Number" > 1);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "UqTenantConnectionRequestsPending" ON "TenantConnectionRequests" ((MIN("SourceTenantId", "TargetTenantId")), (MAX("SourceTenantId", "TargetTenantId"))) WHERE "Status" = 0;
+
 CREATE TABLE IF NOT EXISTS "TenantConnections" (
 	"Id" TEXT PRIMARY KEY,
 	"TenantAId" TEXT NOT NULL,

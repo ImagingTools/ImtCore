@@ -22,10 +22,7 @@ private slots:
 	void testTicket_IdsAreStoredAsGiven();
 	void testTenant_NameAndDescription();
 	void testTenant_PermissionsTableHasADefaultName();
-	void testTenantConnection_Ids();
-	void testTenantConnectionCode_Code();
 	void testTenantInvitation_IdsAndTimes();
-	void testTenantConnectionRequest_Message();
 	void testUserSettings_SettingsText();
 	void testConversation_Name();
 	void testMessage_ContentAndIds();
