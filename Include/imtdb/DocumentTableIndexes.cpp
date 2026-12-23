@@ -20,8 +20,8 @@ namespace DocumentTableIndexes
 
 
 // PostgreSQL keeps identifiers up to NAMEDATALEN - 1 bytes and cuts longer ones
-static const int s_maxPostgresIdentifierLength = 63;
-static const int s_indexNameHashLength = 12;
+constexpr int s_maxPostgresIdentifierLength	= 63;
+constexpr int s_indexNameHashLength			= 12;
 
 
 /**
@@ -38,7 +38,7 @@ static QString GetIndexName(const QString& tableName, const QString& suffix)
 
 	const QString hash = QString::fromLatin1(
 				QCryptographicHash::hash(indexNameUtf8, QCryptographicHash::Sha1).toHex().left(s_indexNameHashLength));
-	const int maxPrefixLength = s_maxPostgresIdentifierLength - s_indexNameHashLength - 1;
+	constexpr int maxPrefixLength = s_maxPostgresIdentifierLength - s_indexNameHashLength - 1;
 
 	QString prefix = tableName;
 	while (prefix.toUtf8().size() > maxPrefixLength || (!prefix.isEmpty() && prefix.back().isHighSurrogate())){
@@ -114,12 +114,17 @@ static bool IsPlainTable(
 			bool& isPlainTable,
 			QString& errorMessage)
 {
-	const QString query = isSqlite
+	QString query = isSqlite
 				? QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '%1'")
 							.arg(SqlEncode(tableName))
 				: QStringLiteral(R"(SELECT 1 FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
 							WHERE n.nspname = '%1' AND c.relname = '%2' AND c.relkind IN ('r', 'p'))")
 							.arg(SqlEncode(schemaName), SqlEncode(tableName));
+
+	// A converter may request its delegate while the old PostgreSQL table still has IsActive instead of State.
+	if (!isSqlite && databaseEngine.IsTransactionActive()){
+		query += QStringLiteral(" AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = c.oid AND attname = 'State' AND NOT attisdropped)");
+	}
 
 	QSqlError error;
 	QSqlQuery sqlQuery = databaseEngine.ExecSqlQuery(query.toUtf8(), &error);
@@ -148,7 +153,15 @@ static bool CreateIndex(
 			int& repairedRows,
 			QString& errorMessage)
 {
-	if (!databaseEngine.BeginTransaction()){
+	// A migration can instantiate the delegate before it has converted the old table.
+	// PostgreSQL accepts a second BEGIN but COMMIT or ROLLBACK would end the migration.
+	const bool isNested = databaseEngine.IsTransactionActive();
+	if (isNested){
+		if (!Execute(databaseEngine, QStringLiteral("SAVEPOINT imtdb_document_index"), errorMessage)){
+			return false;
+		}
+	}
+	else if (!databaseEngine.BeginTransaction()){
 		errorMessage = QStringLiteral("The transaction could not be started");
 
 		return false;
@@ -158,22 +171,30 @@ static bool CreateIndex(
 				(isSqlite || Execute(databaseEngine, QStringLiteral("LOCK TABLE %1 IN SHARE ROW EXCLUSIVE MODE").arg(qualifiedTable), errorMessage))
 				&& Execute(databaseEngine, repairQuery, errorMessage, &repairedRows)
 				&& Execute(databaseEngine, createQuery, errorMessage);
-	if (!isDone){
-		databaseEngine.CancelTransaction();
-		repairedRows = 0;
+	if (isNested){
+		if (isDone && Execute(databaseEngine, QStringLiteral("RELEASE SAVEPOINT imtdb_document_index"), errorMessage)){
+			return true;
+		}
 
-		return false;
+		if (Execute(databaseEngine, QStringLiteral("ROLLBACK TO SAVEPOINT imtdb_document_index"), errorMessage)){
+			Execute(databaseEngine, QStringLiteral("RELEASE SAVEPOINT imtdb_document_index"), errorMessage);
+		}
+	}
+	else{
+		if (isDone){
+			if (databaseEngine.FinishTransaction()){
+				return true;
+			}
+
+			errorMessage = QStringLiteral("The transaction could not be committed");
+		}
+
+		databaseEngine.CancelTransaction();
 	}
 
-	if (!databaseEngine.FinishTransaction()){
-		databaseEngine.CancelTransaction();
-		repairedRows = 0;
-		errorMessage = QStringLiteral("The transaction could not be committed");
+	repairedRows = 0;
 
-		return false;
-	}
-
-	return true;
+	return false;
 }
 
 

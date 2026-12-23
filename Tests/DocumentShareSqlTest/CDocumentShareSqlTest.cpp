@@ -117,17 +117,28 @@ public:
 	// reimplemented (imtdb::IDatabaseEngine)
 	virtual bool BeginTransaction() const override
 	{
-		return QSqlDatabase::database(m_connectionName).transaction();
+		m_transactionActive = QSqlDatabase::database(m_connectionName).transaction();
+
+		return m_transactionActive;
 	}
 
 	virtual bool FinishTransaction() const override
 	{
+		m_transactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).commit();
 	}
 
 	virtual bool CancelTransaction() const override
 	{
+		m_transactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).rollback();
+	}
+
+	virtual bool IsTransactionActive() const override
+	{
+		return m_transactionActive;
 	}
 
 	virtual QByteArray GetDatabaseDriverId() const override
@@ -178,6 +189,7 @@ public:
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
+	mutable bool m_transactionActive = false;
 };
 
 
@@ -252,13 +264,13 @@ const QByteArray s_contractId = QByteArrayLiteral("contract-1");
 const QByteArray s_otherContractId = QByteArrayLiteral("contract-2");
 
 // The table of the shares after the migration of a product (ImagingTools/ImtCore#1224)
-const char* s_migratedTableScript =
+constexpr auto s_migratedTableScript =
 			R"(CREATE TABLE "DocumentShares" ("Id" TEXT PRIMARY KEY, "CollectionId" TEXT NOT NULL, "EntityId" TEXT NOT NULL, "EntityName" TEXT, )"
 			R"("OwnerTenantId" TEXT NOT NULL, "OwnerTenantName" TEXT, "TargetTenantId" TEXT NOT NULL, "TargetTenantName" TEXT, )"
 			R"("TargetGroupIds" TEXT NOT NULL DEFAULT '', "DistributionMode" INTEGER NOT NULL DEFAULT 1, "ContractId" TEXT, )"
 			R"("AccessLevel" INTEGER NOT NULL, "Status" INTEGER NOT NULL, "ValidUntil" %1, "Message" TEXT, "CreatedByUserId" TEXT, )"
 			R"("CreatedAt" %1 NOT NULL, "UpdatedAt" %1))";
-const char* s_migratedIndexScript =
+constexpr auto s_migratedIndexScript =
 			R"(CREATE UNIQUE INDEX "UX_DocumentShares_Entity_Target_Contract" ON "DocumentShares" ("EntityId", "TargetTenantId", COALESCE("ContractId", '')))";
 
 
@@ -994,6 +1006,31 @@ void CDocumentShareSqlTest::testDocumentIndexes_RepairAndProtectTheTable()
 	QVERIFY(repeatResult.createdIndexes.isEmpty());
 	QCOMPARE(repeatResult.deactivatedRows, 0);
 	QCOMPARE(repeatResult.removedRows, 0);
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_KeepMigrationTransaction()
+{
+	const QString tableName = QStringLiteral("MigrationDocuments");
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "MigrationDocuments")")));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	// A legacy revision cannot be interpreted as a number by either database.
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	const QString revision = IsSqlite() ? QStringLiteral("invalid") : QStringLiteral(R"({"RevisionNumber":"invalid"})");
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "MigrationDocuments" SET "RevisionInfo" = '%1')").arg(revision)));
+
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY(!imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage));
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "MigrationDocuments" ("Id", "DocumentId") VALUES ('2', 'saved'))")));
+	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	errorMessage.clear();
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(result.createdIndexes.size(), 2);
+	QVERIFY(s_enginePtr->CancelTransaction());
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
 }
 
 

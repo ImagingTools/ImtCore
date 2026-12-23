@@ -216,6 +216,9 @@ public:
 	 * @see ExecSqlQueryFromFile(const QString&, QSqlError*, bool)
 	 */
 	virtual QSqlQuery ExecSqlQueryFromFile(const QString& filePath, const QVariantMap& bindValues, QSqlError* sqlError = nullptr, bool isForwardOnly = false) const = 0;
+
+	/** Whether the current connection is inside a transaction opened through BeginTransaction(). */
+	virtual bool IsTransactionActive() const { return false; }
 };
 
 
