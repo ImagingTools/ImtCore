@@ -5,6 +5,9 @@ include(${ACFDIR}/Config/CMake/ApplicationConfig.cmake)
 include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
 
+# The settings resources of the test
+include(${IMTCOREDIR}/Config/CMake/Quazip.cmake)
+
 target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtsettings
 	imtbase

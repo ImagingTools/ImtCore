@@ -25,6 +25,8 @@ private slots:
 	void testSelection_NoOptionsWithoutSettings();
 	void testSelection_ChangeIsNotified();
 	void testSelection_OnlyItsChangeIsNotified();
+	void testSelection_ReadBeforeItsNotification();
+	void testSelection_FirstValueReadLate();
 	void testSelection_SerializedAsSelectionParam();
 	void testSelection_OptionsForAnOlderVersion();
 	void testSelection_CopyFromById();
@@ -43,6 +45,9 @@ private slots:
 	void testSchedule_SerializedAsSchedulerParams();
 	void testSchedule_CopyFrom();
 	void testSchedule_ChangeIsNotified();
+	void testSettings_ExternalChangeKeptBySetValue();
+	void testSettings_UnreadableFileNotWrittenOver();
+	void testSettings_FolderCreatedAtTheStartIsWatched();
 };
 
 

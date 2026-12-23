@@ -23,9 +23,11 @@ namespace imtsettings
 	Base of the adapters giving a parameter of the settings described by a schema (IScriptedSettings) with an
 	interface of ACF, e.g. iprm::IEnableableParam: the settings and the path of the parameter in the schema.
 	The value lives in the settings file of the schema. A change of the settings is notified as a change of the
-	adapter only if the value of its parameter differs from the one it gave last: a change of another parameter
-	(e.g. of the session lifetime) does not reach the observers of this one (e.g. the database connection). The value
-	is first read when the adapter is attached to the settings (ACF calls OnUpdate of a new observer).
+	adapter only if the value of its parameter differs from the one notified last: a change of another parameter
+	(e.g. of the session lifetime) does not reach the observers of this one (e.g. the database connection). Reading
+	the value does not count as a notification: an adapter read between the change and its own notification (e.g. by
+	an observer of another adapter) still notifies. The value is first read when the adapter is attached to the
+	settings (ACF calls OnUpdate of a new observer).
 	\ingroup Settings
 */
 class CScriptedParamCompBase:
@@ -89,6 +91,9 @@ protected:
 	*/
 	void TakeUnreadSettingsValue() const;
 
+	// reimplemented (imod::IObserver)
+	virtual void BeforeUpdate(imod::IModel* modelPtr) override;
+
 	// reimplemented (imod::CSingleModelObserverBase)
 	virtual void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override;
 
@@ -97,18 +102,16 @@ protected:
 	virtual void OnComponentDestroyed() override;
 
 private:
-	/**
-		Value of the parameter in the settings, remembered as the last one given.
-	*/
-	QJsonValue ReadSettingsValue() const;
-
 	I_REF(IScriptedSettings, m_settingsCompPtr);
 	I_ATTR(QByteArray, m_pathAttrPtr);
 
-	// The value given last; compared when the settings change
-	mutable QMutex m_lastValueMutex;
-	mutable QJsonValue m_lastValue;
-	mutable bool m_isLastValueKnown = false;
+	// The value the observers know: notified last, or the first one read (TakeUnreadSettingsValue); compared when the
+	// settings change
+	mutable QMutex m_notifiedValueMutex;
+	mutable QJsonValue m_notifiedValue;
+	mutable bool m_isNotifiedValueKnown = false;
+	// The settings were not available yet, the adapter gives the defaults
+	mutable bool m_isFirstValuePending = true;
 };
 
 

@@ -91,7 +91,11 @@ private:
 		The value of an option of the command line if FromCommandLine is on and the option is given, else empty.
 	*/
 	QString GetCommandLineValue(const QString& option) const;
-	void ReadSettingsFile(bool isInitial);
+	/**
+		Reads the settings file if it is not the one known (m_fileContent).
+		\return	true if the values are those of the settings file now, false if it could not be read.
+	*/
+	bool ReadSettingsFile(bool isInitial);
 	/**
 		The settings file could not be read: it is read again a moment later, it may be being written by another
 		program (e.g. Agentino or an editor that writes it in place). The error is reported when no attempt is left.
@@ -99,6 +103,12 @@ private:
 	void RetryReadSettingsFile(const QString& errorMessage);
 	bool WriteSettingsFile(const QByteArray& content, QString& errorMessage);
 	void WatchSettingsFile();
+	/**
+		Watches the settings file and its folder if they exist and are not watched yet: the folder may be created with
+		the first settings file, a replaced file is not watched any more. In the thread of the application.
+		\return	true if the folder was not watched until now.
+	*/
+	bool WatchPaths();
 
 	static QJsonValue GetValueAt(const QJsonObject& values, const QByteArray& path);
 

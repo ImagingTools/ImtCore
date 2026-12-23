@@ -95,23 +95,30 @@ bool CScriptedSettingsComp::SetValue(const QByteArray& path, const QJsonValue& v
 {
 	QString errorMessage;
 
+	bool isLoaded = false;
 	{
 		QMutexLocker locker(&m_mutex);
 
-		const bool isLoaded = EnsureLoaded();
-		// The values in memory would be written over those of the file, which another program may have changed
-		const bool isReadPending = isLoaded && (m_isFirstReadPending || m_isReadRetrying);
-		if (!isLoaded || isReadPending){
-			errorMessage = isReadPending
-						? QStringLiteral("the settings file '%1' could not be read yet").arg(QDir::toNativeSeparators(m_filePath))
-						: QStringLiteral("the settings described by a schema are not available");
-			SendErrorMessage(0, QStringLiteral("Unable to set '%1': %2").arg(QString::fromUtf8(path), errorMessage), s_messageSource);
-			if (errorMessagePtr != nullptr){
-				*errorMessagePtr = errorMessage;
-			}
+		isLoaded = EnsureLoaded();
+	}
 
-			return false;
+	// The whole file is written: a change another program made a moment ago (e.g. Agentino), which the watcher has not
+	// read yet, would be lost. So the file is read first, without the lock: its changes are notified as those of the
+	// watcher. A file that cannot be read is not written over.
+	if (!isLoaded || !ReadSettingsFile(false)){
+		errorMessage = isLoaded
+					? QStringLiteral("the settings file '%1' could not be read").arg(QDir::toNativeSeparators(m_filePath))
+					: QStringLiteral("the settings described by a schema are not available");
+		SendErrorMessage(0, QStringLiteral("Unable to set '%1': %2").arg(QString::fromUtf8(path), errorMessage), s_messageSource);
+		if (errorMessagePtr != nullptr){
+			*errorMessagePtr = errorMessage;
 		}
+
+		return false;
+	}
+
+	{
+		QMutexLocker locker(&m_mutex);
 
 		if (GetValueAt(m_values, path) == value){
 			return true;
@@ -388,14 +395,14 @@ QString CScriptedSettingsComp::GetCommandLineValue(const QString& option) const
 }
 
 
-void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
+bool CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 {
 	QByteArray fileContent;
 	QString errorMessage;
 	if (!ReadSmallFile(m_filePath, fileContent, errorMessage)){
 		RetryReadSettingsFile(QStringLiteral("%1, the settings are not changed").arg(errorMessage));
 
-		return;
+		return false;
 	}
 
 	{
@@ -406,7 +413,7 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 		if (!isInitial && !m_isFirstReadPending && (fileContent == m_fileContent || fileContent.isEmpty())){
 			m_isReadRetrying = false;
 
-			return;
+			return true;
 		}
 	}
 
@@ -416,7 +423,7 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 		if (!ReadSmallFile(m_legacyFilePath, legacyContent, errorMessage)){
 			RetryReadSettingsFile(QStringLiteral("%1, the settings are not taken from it").arg(errorMessage));
 
-			return;
+			return false;
 		}
 	}
 
@@ -433,7 +440,7 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 			RetryReadSettingsFile(QStringLiteral("Unable to read the settings file '%1', the settings are not changed: %2")
 						.arg(QDir::toNativeSeparators(m_filePath), errorMessage));
 
-			return;
+			return false;
 		}
 	}
 
@@ -443,7 +450,7 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 		if (!ReadSmallFile(m_legacyFilePath, legacyContent, errorMessage)){
 			RetryReadSettingsFile(QStringLiteral("%1, the settings %2 are not taken from it").arg(errorMessage, legacyMissing.join(QStringLiteral(", "))));
 
-			return;
+			return false;
 		}
 
 		QMutexLocker locker(&m_mutex);
@@ -452,7 +459,7 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 			RetryReadSettingsFile(QStringLiteral("Unable to read the settings file '%1', the settings are not changed: %2")
 						.arg(QDir::toNativeSeparators(m_filePath), errorMessage));
 
-			return;
+			return false;
 		}
 	}
 
@@ -497,6 +504,8 @@ void CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 	if (!isInitial){
 		SendInfoMessage(0, QStringLiteral("The settings file '%1' was changed and read again").arg(QDir::toNativeSeparators(m_filePath)), s_messageSource);
 	}
+
+	return true;
 }
 
 
@@ -554,6 +563,16 @@ bool CScriptedSettingsComp::WriteSettingsFile(const QByteArray& content, QString
 		if (file.open(QIODevice::WriteOnly) && file.write(content) == content.size() && file.commit()){
 			m_fileContent = content;
 
+			// The folder may have been created for this file. If it was not watched, another program may have changed
+			// the file since. Queued: the caller holds m_mutex, and the observers are not notified under it.
+			if (m_watcherPtr != nullptr){
+				QMetaObject::invokeMethod(m_watcherPtr.get(), [this](){
+					if (WatchPaths()){
+						ReadSettingsFile(false);
+					}
+				}, Qt::QueuedConnection);
+			}
+
 			return true;
 		}
 
@@ -576,19 +595,12 @@ void CScriptedSettingsComp::WatchSettingsFile()
 		m_watcherPtr->moveToThread(applicationThreadPtr);
 	}
 
-	// The folder too: the file is replaced when it is written, and it may not exist yet
-	const QString folderPath = QFileInfo(m_filePath).absolutePath();
-	m_watcherPtr->addPath(folderPath);
-	if (QFileInfo(m_filePath).isFile()){
-		m_watcherPtr->addPath(m_filePath);
-	}
+	// Without the folder (the first start) they are watched once the settings file is written: see WriteSettingsFile
+	WatchPaths();
 
 	QFileSystemWatcher* watcherPtr = m_watcherPtr.get();
-	auto readFile = [this, watcherPtr](){
-		if (QFileInfo(m_filePath).isFile() && !watcherPtr->files().contains(m_filePath)){
-			watcherPtr->addPath(m_filePath);
-		}
-
+	auto readFile = [this](){
+		WatchPaths();
 		ReadSettingsFile(false);
 	};
 
@@ -633,6 +645,22 @@ void CScriptedSettingsComp::WatchSettingsFile()
 	QMutexLocker locker(&m_mutex);
 
 	m_readRetryTimerPtr = std::move(timerPtr);
+}
+
+
+bool CScriptedSettingsComp::WatchPaths()
+{
+	// The folder too: the file is replaced when it is written, and it may not exist yet
+	const QString folderPath = QFileInfo(m_filePath).absolutePath();
+	const bool isFolderAdded = !m_watcherPtr->directories().contains(folderPath)
+				&& QFileInfo(folderPath).isDir()
+				&& m_watcherPtr->addPath(folderPath);
+
+	if (!m_watcherPtr->files().contains(m_filePath) && QFileInfo(m_filePath).isFile()){
+		m_watcherPtr->addPath(m_filePath);
+	}
+
+	return isFolderAdded;
 }
 
 

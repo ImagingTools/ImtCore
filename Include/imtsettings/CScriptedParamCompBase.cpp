@@ -15,7 +15,7 @@ namespace imtsettings
 
 QJsonValue CScriptedParamCompBase::GetSettingsValue() const
 {
-	return ReadSettingsValue();
+	return m_settingsCompPtr.IsValid() ? m_settingsCompPtr->GetValue(*m_pathAttrPtr) : QJsonValue(QJsonValue::Undefined);
 }
 
 
@@ -78,17 +78,29 @@ void CScriptedParamCompBase::OnSettingsValueChanged(const QJsonValue& /*value*/)
 void CScriptedParamCompBase::TakeUnreadSettingsValue() const
 {
 	{
-		QMutexLocker locker(&m_lastValueMutex);
+		QMutexLocker locker(&m_notifiedValueMutex);
 
 		// Not read yet (the adapter is being created) or read: the settings notify the changes
-		if (!m_isLastValueKnown || !m_lastValue.isUndefined()){
+		if (!m_isNotifiedValueKnown || !m_isFirstValuePending){
 			return;
 		}
 	}
 
-	const QJsonValue value = ReadSettingsValue();
+	const QJsonValue value = GetSettingsValue();
 	if (value.isUndefined()){
 		return;
+	}
+
+	{
+		QMutexLocker locker(&m_notifiedValueMutex);
+
+		// Taken by another thread meanwhile
+		if (!m_isFirstValuePending){
+			return;
+		}
+
+		m_notifiedValue = value;
+		m_isFirstValuePending = false;
 	}
 
 	// Until now the adapter gave the defaults
@@ -96,23 +108,35 @@ void CScriptedParamCompBase::TakeUnreadSettingsValue() const
 }
 
 
+// reimplemented (imod::IObserver)
+
+void CScriptedParamCompBase::BeforeUpdate(imod::IModel* modelPtr)
+{
+	CSingleModelObserverBase::BeforeUpdate(modelPtr);
+
+	// The settings still have the values before the change: a first value read only after it would look unchanged
+	TakeUnreadSettingsValue();
+}
+
+
 // reimplemented (imod::CSingleModelObserverBase)
 
 void CScriptedParamCompBase::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/)
 {
-	QJsonValue lastValue;
-	bool isLastValueKnown = false;
+	const QJsonValue value = GetSettingsValue();
 	{
-		QMutexLocker locker(&m_lastValueMutex);
+		QMutexLocker locker(&m_notifiedValueMutex);
 
-		lastValue = m_lastValue;
-		isLastValueKnown = m_isLastValueKnown;
-	}
+		// Another parameter changed: the observers of this one are not disturbed
+		if (m_isNotifiedValueKnown && (value == m_notifiedValue)){
+			return;
+		}
 
-	// Another parameter changed: the observers of this one are not disturbed
-	const QJsonValue value = ReadSettingsValue();
-	if (isLastValueKnown && (value == lastValue)){
-		return;
+		m_notifiedValue = value;
+		m_isNotifiedValueKnown = true;
+		if (!value.isUndefined()){
+			m_isFirstValuePending = false;
+		}
 	}
 
 	istd::CChangeNotifier notifier(dynamic_cast<istd::IChangeable*>(this));
@@ -144,21 +168,6 @@ void CScriptedParamCompBase::OnComponentDestroyed()
 	EnsureModelDetached();
 
 	BaseClass::OnComponentDestroyed();
-}
-
-
-// private methods
-
-QJsonValue CScriptedParamCompBase::ReadSettingsValue() const
-{
-	const QJsonValue value = m_settingsCompPtr.IsValid() ? m_settingsCompPtr->GetValue(*m_pathAttrPtr) : QJsonValue(QJsonValue::Undefined);
-
-	QMutexLocker locker(&m_lastValueMutex);
-
-	m_lastValue = value;
-	m_isLastValueKnown = true;
-
-	return value;
 }
 
 

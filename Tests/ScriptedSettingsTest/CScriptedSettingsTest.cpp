@@ -7,6 +7,11 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QTemporaryDir>
+
+// QuaZip includes
+#include <quazip/quazip.h>
+#include <quazip/quazipfile.h>
 
 // ACF includes
 #include <icomp/CComponentBase.h>
@@ -29,6 +34,7 @@
 #include <imtsettings/CScriptedFileNameParamComp.h>
 #include <imtsettings/CScriptedSchedulerParamsComp.h>
 #include <imtsettings/CScriptedSelectionParamComp.h>
+#include <imtsettings/CScriptedSettingsComp.h>
 #include <imtsettings/CSettingsScript.h>
 #include <imtsettings/IScriptedSettings.h>
 
@@ -335,6 +341,132 @@ typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTestScheduleSetting
 typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedSchedulerParamsComp>> SchedulePtr;
 
 
+/**
+	ScriptedSettings with its settings resources and its settings file in a temporary folder. The folder of the settings
+	file (Product) does not exist before the settings are read.
+*/
+class CSettingsFixture
+{
+public:
+	typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedSettingsComp>> ScriptedSettingsPtr;
+
+	CSettingsFixture()
+	{
+		if (!m_folder.isValid() || !CreateArchive()){
+			return;
+		}
+
+		m_locationPtr->InitComponent();
+		m_locationPtr->SetPath(m_folder.path());
+
+		settingsPtr->SetRef("DataLocation", m_locationPtr);
+		settingsPtr->SetStringAttr("ArchivePath", GetArchivePath());
+		settingsPtr->InitComponent();
+	}
+
+	QString GetFilePath() const
+	{
+		return m_folder.filePath(QStringLiteral("Product/Settings.json"));
+	}
+
+	int GetValue(const QByteArray& path)
+	{
+		const imtsettings::IScriptedSettings& settings = *settingsPtr;
+
+		return settings.GetValue(path).toInt(-1);
+	}
+
+	bool SetValue(const QByteArray& path, int value, QString* errorMessagePtr = nullptr)
+	{
+		imtsettings::IScriptedSettings& settings = *settingsPtr;
+
+		return settings.SetValue(path, QJsonValue(value), errorMessagePtr);
+	}
+
+	QByteArray ReadFile() const
+	{
+		QFile file(GetFilePath());
+
+		return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+	}
+
+	/// As another program
+	bool WriteFile(const QByteArray& content) const
+	{
+		QFile file(GetFilePath());
+
+		return file.open(QIODevice::WriteOnly) && (file.write(content) == content.size());
+	}
+
+	QJsonObject GetFileGroup() const
+	{
+		return QJsonDocument::fromJson(ReadFile()).object().value("values").toObject().value("Group").toObject();
+	}
+
+	/// A parameter of the settings file changed by another program
+	bool ChangeFileValue(const QString& id, int value) const
+	{
+		QJsonObject document = QJsonDocument::fromJson(ReadFile()).object();
+		QJsonObject values = document.value("values").toObject();
+		QJsonObject group = values.value("Group").toObject();
+		if (!group.contains(id)){
+			return false;
+		}
+
+		group[id] = value;
+		values["Group"] = group;
+		document["values"] = values;
+
+		return WriteFile(QJsonDocument(document).toJson());
+	}
+
+	ScriptedSettingsPtr settingsPtr;
+
+private:
+	QString GetArchivePath() const
+	{
+		return m_folder.filePath(QStringLiteral("Test.settingsResources.zip"));
+	}
+
+	bool CreateArchive() const
+	{
+		QFile scriptFile(QStringLiteral(SETTINGS_MODEL_SCRIPT_PATH));
+		if (!scriptFile.open(QIODevice::ReadOnly)){
+			return false;
+		}
+
+		const QByteArray schema = R"({"schemaVersion": 1, "file": "Product/Settings.json", "parameters": [
+			{"id": "Group", "type": "group", "parameters": [
+				{"id": "First", "type": "integer", "default": 1},
+				{"id": "Second", "type": "integer", "default": 2}
+			]}
+		]})";
+
+		QuaZip archive(GetArchivePath());
+		if (!archive.open(QuaZip::mdCreate)){
+			return false;
+		}
+
+		const bool retVal = AddFile(archive, imtsettings::CSettingsScript::s_modelFileName, scriptFile.readAll())
+					&& AddFile(archive, imtsettings::CSettingsScript::s_schemaFileName, schema);
+		archive.close();
+
+		return retVal && (archive.getZipError() == 0);
+	}
+
+	static bool AddFile(QuaZip& archive, const QString& fileName, const QByteArray& content)
+	{
+		QuaZipFile file(&archive);
+
+		return file.open(QIODevice::WriteOnly, QuaZipNewInfo(fileName)) && (file.write(content) == content.size());
+	}
+
+private:
+	QTemporaryDir m_folder;
+	FolderPtr m_locationPtr;
+};
+
+
 SchedulePtr CreateSchedule(ScheduleSettingsPtr& settingsPtr)
 {
 	SchedulePtr retVal;
@@ -610,6 +742,63 @@ void CScriptedSettingsTest::testSelection_OnlyItsChangeIsNotified()
 	settingsPtr->isAvailable = true;
 	settingsPtr->NotifyChange();
 	QCOMPARE(counter.count, 6);
+
+	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testSelection_ReadBeforeItsNotification()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(selectionPtr.get());
+	QVERIFY(modelPtr != nullptr);
+
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+	QCOMPARE(counter.count, 1);
+
+	// An observer of another adapter reads this one before it is notified, e.g. the audit of the settings
+	settingsPtr->SetFileValue(QJsonValue(QStringLiteral("none")));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 0);
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 2);
+
+	// Once
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 2);
+
+	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testSelection_FirstValueReadLate()
+{
+	// The adapter is created before the settings can be read, which then become available without a notification
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	settingsPtr->isAvailable = false;
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(selectionPtr.get());
+	QVERIFY(modelPtr != nullptr);
+
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+	QCOMPARE(counter.count, 1);
+
+	settingsPtr->isAvailable = true;
+
+	// A change of another parameter is still none of this one
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 1);
+
+	QVERIFY(settingsPtr->SetValue(s_path, QJsonValue(QStringLiteral("none"))));
+	QCOMPARE(counter.count, 2);
 
 	modelPtr->DetachObserver(&counter);
 }
@@ -1156,6 +1345,80 @@ void CScriptedSettingsTest::testSchedule_ChangeIsNotified()
 	QCOMPARE(schedulePtr->GetInterval(), 0);
 
 	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testSettings_ExternalChangeKeptBySetValue()
+{
+	CSettingsFixture fixture;
+	QCOMPARE(fixture.GetValue("Group/First"), 1);
+	QCOMPARE(fixture.GetValue("Group/Second"), 2);
+	QVERIFY(QFile::exists(fixture.GetFilePath()));
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(fixture.settingsPtr.get());
+	QVERIFY(modelPtr != nullptr);
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+	counter.count = 0;
+
+	// The event loop does not run between them: the watcher has not read the file
+	QVERIFY(fixture.ChangeFileValue(QStringLiteral("First"), 10));
+	QVERIFY(fixture.SetValue("Group/Second", 20));
+
+	QCOMPARE(fixture.GetValue("Group/First"), 10);
+	QCOMPARE(fixture.GetValue("Group/Second"), 20);
+	QCOMPARE(fixture.GetFileGroup().value("First").toInt(), 10);
+	QCOMPARE(fixture.GetFileGroup().value("Second").toInt(), 20);
+
+	// The change of the other program and the own one
+	QCOMPARE(counter.count, 2);
+
+	// The value in memory is not the one of the file any more: it is written, not taken for unchanged
+	QVERIFY(fixture.ChangeFileValue(QStringLiteral("First"), 30));
+	QVERIFY(fixture.SetValue("Group/First", 10));
+	QCOMPARE(fixture.GetFileGroup().value("First").toInt(), 10);
+
+	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testSettings_UnreadableFileNotWrittenOver()
+{
+	CSettingsFixture fixture;
+	QCOMPARE(fixture.GetValue("Group/First"), 1);
+	const QByteArray content = fixture.ReadFile();
+	QVERIFY(!content.isEmpty());
+
+	// Being written in place by another program
+	const QByteArray incompleteContent = content.left(content.size() / 2);
+	QVERIFY(fixture.WriteFile(incompleteContent));
+
+	QString errorMessage;
+	QVERIFY(!fixture.SetValue("Group/Second", 20, &errorMessage));
+	QVERIFY2(errorMessage.contains(QStringLiteral("could not be read")), qPrintable(errorMessage));
+	QCOMPARE(fixture.ReadFile(), incompleteContent);
+	QCOMPARE(fixture.GetValue("Group/Second"), 2);
+
+	QVERIFY(fixture.WriteFile(content));
+	QVERIFY2(fixture.SetValue("Group/Second", 20, &errorMessage), qPrintable(errorMessage));
+	QCOMPARE(fixture.GetFileGroup().value("Second").toInt(), 20);
+}
+
+
+void CScriptedSettingsTest::testSettings_FolderCreatedAtTheStartIsWatched()
+{
+	CSettingsFixture fixture;
+	QCOMPARE(fixture.GetValue("Group/First"), 1);
+	QVERIFY(QFile::exists(fixture.GetFilePath()));
+
+	// Changed before the event loop runs, i.e. before the new folder is watched
+	QVERIFY(fixture.ChangeFileValue(QStringLiteral("First"), 10));
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.GetValue("Group/First"), 10, 10000);
+
+	// Watched from then on
+	QTest::qWait(300);
+	QVERIFY(fixture.ChangeFileValue(QStringLiteral("First"), 11));
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.GetValue("Group/First"), 11, 10000);
 }
 
 
