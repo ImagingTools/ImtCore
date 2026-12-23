@@ -16,36 +16,6 @@ I_EXPORT_PACKAGE(
 			IM_PROJECT("\"ImagingTools Core Framework\"") IM_COMPANY("ImagingTools"));
 
 I_EXPORT_COMPONENT(
-			TcpServer,
-			"General TCP-server",
-			"TCP Connection Server");
-
-I_EXPORT_COMPONENT(
-			WebSocketServer,
-			"General TCP-server",
-			"WebSocket Connection Server");
-
-I_EXPORT_COMPONENT(
-			WebSocketProtocolEngine,
-			"WebSocket protocol engine",
-			"WebSocket Connection Server HTTP REST");
-
-I_EXPORT_COMPONENT(
-			HttpProtocolEngine,
-			"HTTP protocol engine",
-			"TCP Connection Server HTTP REST");
-
-I_EXPORT_COMPONENT(
-			HttpBodyPolicyRouter,
-			"Chooses the policy of the request body by the path of the request",
-			"HTTP REST Request Body Policy Limit Route");
-
-I_EXPORT_COMPONENT(
-			HttpDynamicBodyPolicy,
-			"Chooses by the size of the request body where to receive it: a small body goes to the memory, a big one to a file, a body that does not fit into the free space of the disk is refused",
-			"HTTP REST Request Body Policy Memory File Size Disk Space Limit");
-
-I_EXPORT_COMPONENT(
 			HttpRootServlet,
 			"HTTP root servlet",
 			"HTTP REST Root Protocol");
@@ -81,11 +51,6 @@ I_EXPORT_COMPONENT(
 			"FileProvider - based HTTP servlet");
 
 I_EXPORT_COMPONENT(
-			WorkerManager,
-			"The manager of request handlers factory for multi-thread request server",
-			"REST HTTP Handler Request Factory");
-
-I_EXPORT_COMPONENT(
 			RequestRateLimiter,
 			"Limit of the requests per client address and window, shared by the workers of a server",
 			"Rate Limit Throttle Brute Force HTTP");
@@ -94,11 +59,6 @@ I_EXPORT_COMPONENT(
 			RateLimitedServlet,
 			"Servlet behind a limit of requests per client address; answers 429 with Retry-After",
 			"Rate Limit Servlet 429 Throttle");
-
-I_EXPORT_COMPONENT(
-			TcpProtocolEngine,
-			"General TCP protocol engine",
-			"Tcp Connection Server");
 
 I_EXPORT_COMPONENT(
 			DelegatedServlet,
@@ -130,11 +90,6 @@ I_EXPORT_COMPONENT(
 			HttpFileUploadServlet,
 			"Http temp file storage servlet",
 			"Http Servlet File");
-
-I_EXPORT_COMPONENT(
-			UdpServer,
-			"UDP-server",
-			"UDP Connection Server");
 
 } // namespace ImtRestPck
 

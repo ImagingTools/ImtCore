@@ -19,8 +19,8 @@
 
 // ImtCore includes
 #include <imtrest/CHttpRootServletComp.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IResponseDispatcher.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IResponseDispatcher.h>
 #include <imtgql/IGqlSubscriberController.h>
 #include <imtgql/IGqlRequestHandler.h>
 #include <imtgql/IGqlContextCreator.h>
@@ -35,9 +35,9 @@ namespace imtservergql
 
 class CWebSocketServletComp:
 			public ilog::CLoggerComponentBase,
-			virtual public imtrest::IRequestServlet,
-			virtual public imtrest::IResponseDispatcher,
-			virtual public imtrest::IRequestEventHandler,
+			virtual public imthttp::IRequestServlet,
+			virtual public imthttp::IResponseDispatcher,
+			virtual public imthttp::IRequestEventHandler,
 			protected imod::CMultiModelObserverBase
 {
 public:
@@ -58,24 +58,24 @@ public:
 		I_ASSIGN(m_accessCheckTimeoutAttrPtr, "AccessCheckTimeout", "Milliseconds a check of the access is repeated for while the access keeps changing during it; at least three checks are made", true, 5000);
 	I_END_COMPONENT
 
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual imtrest::ConstResponsePtr ProcessRequest(const imtrest::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
-	// reimplemented (imtrest::IResponseDispatcher)
-	virtual bool SendResponse(const QByteArray& requestId, imtrest::ConstResponsePtr& response) const override;
-	virtual bool SendRequest(const QByteArray& requestId, imtrest::ConstRequestPtr& request) const override;
+	// reimplemented (imthttp::IResponseDispatcher)
+	virtual bool SendResponse(const QByteArray& requestId, imthttp::ConstResponsePtr& response) const override;
+	virtual bool SendRequest(const QByteArray& requestId, imthttp::ConstRequestPtr& request) const override;
 
-	// reimplemented (imtrest::IRequestEventHandler)
-	virtual void OnRequestDestroyed(imtrest::IRequest* request) override;
+	// reimplemented (imthttp::IRequestEventHandler)
+	virtual void OnRequestDestroyed(imthttp::IRequest* request) override;
 
 protected:
-	virtual imtrest::ConstResponsePtr InitConnection(const imtrest::IRequest& request) const;
-	virtual imtrest::ConstResponsePtr KeepAliveAcknowledge(const imtrest::IRequest& request) const;
-	virtual imtrest::ConstResponsePtr ProcessGqlRequest(const imtrest::IRequest& request) const;
-	virtual imtrest::ConstResponsePtr RegisterSubscription(const imtrest::IRequest& request) const;
-	virtual imtrest::ConstResponsePtr UnregisterSubscription(const imtrest::IRequest& request) const;
-	virtual imtrest::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imtrest::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr InitConnection(const imthttp::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr KeepAliveAcknowledge(const imthttp::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr ProcessGqlRequest(const imthttp::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr RegisterSubscription(const imthttp::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr UnregisterSubscription(const imthttp::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imthttp::IRequest& request) const;
 	/**
 		Build a GraphQL-over-WebSocket error frame for \p request.
 		\param errorMessage human-readable reason (must already include any status prefix).
@@ -83,9 +83,9 @@ protected:
 			Callers that already logged a richer line (e.g. auth failure with masked token)
 			should pass false to avoid a second, less useful log entry.
 	*/
-	virtual imtrest::ConstResponsePtr CreateErrorResponse(
+	virtual imthttp::ConstResponsePtr CreateErrorResponse(
 				const QByteArray& errorMessage,
-				const imtrest::IRequest& request,
+				const imthttp::IRequest& request,
 				bool logMessage = true,
 				const QByteArray& reasonCode = QByteArray()) const;
 
@@ -109,7 +109,7 @@ private:
 		AuthorizationData registeredAccess;
 		// Its channel goes to its recipient whatever its permissions (SK_RECIPIENT)
 		bool isRecipientChannel = false;
-		const imtrest::IRequest* requestPtr = nullptr;
+		const imthttp::IRequest* requestPtr = nullptr;
 
 		QByteArray connectionId;
 	};
@@ -160,9 +160,9 @@ private:
 	void DropCredentialsLocked(const QByteArray& credentialKey, const QByteArray& reasonCode, const QString& reason) const;
 
 	I_MULTIREF(imtgql::IGqlSubscriberController, m_gqlSubscriberControllersCompPtr);
-	I_REF(imtrest::IRequestServlet, m_workerManagerCompPtr);
+	I_REF(imthttp::IRequestServlet, m_workerManagerCompPtr);
 	I_REF(imtgql::IGqlContextCreator, m_gqlContextCreatorCompPtr);
-	I_REF(imtrest::IResponseDispatcher, m_requestManagerCompPtr);
+	I_REF(imthttp::IResponseDispatcher, m_requestManagerCompPtr);
 	I_ATTR(bool, m_isAnonymousDeniedAttrPtr);
 	I_ATTR(bool, m_isUndeclaredUserChannelDeniedAttrPtr);
 	I_MULTIREF(imod::IModel, m_accessModelsCompPtr);

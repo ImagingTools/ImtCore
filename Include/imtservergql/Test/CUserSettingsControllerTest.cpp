@@ -15,7 +15,6 @@
 // ImtCore includes
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserSettings.h>
-#include <imtauthgql/CUserSettingsControllerComp.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
@@ -125,22 +124,11 @@ public:
 };
 
 
-class CServerControllerComp: public imtservergql::CUserSettingsControllerComp
+class CControllerComp: public imtservergql::CUserSettingsControllerComp
 {
 public:
 	typedef imtservergql::CUserSettingsControllerComp BaseClass;
-	I_BEGIN_COMPONENT(CServerControllerComp)
-	I_END_COMPONENT
-
-	using BaseClass::UpdateModelFromRepresentation;
-};
-
-
-class CAuthControllerComp: public imtauthgql::CUserSettingsControllerComp
-{
-public:
-	typedef imtauthgql::CUserSettingsControllerComp BaseClass;
-	I_BEGIN_COMPONENT(CAuthControllerComp)
+	I_BEGIN_COMPONENT(CControllerComp)
 	I_END_COMPONENT
 
 	using BaseClass::UpdateModelFromRepresentation;
@@ -155,8 +143,19 @@ struct CResult
 };
 
 
-template <class Controller>
-CResult SaveSettings(bool hasSettings, bool isWritable)
+// A factory that cannot create the settings
+class CFailingSettingsFactory: public icomp::TSimComponentsFactory<CSettingsComp>
+{
+public:
+	// reimplemented (istd::TIFactory<icomp::IComponent>)
+	virtual istd::TUniqueInterfacePtr<icomp::IComponent> CreateInstance(const QByteArray& /*keyId*/) const override
+	{
+		return nullptr;
+	}
+};
+
+
+CResult SaveSettings(bool hasSettings, bool isWritable, bool isFactoryFailing = false)
 {
 	icomp::TSimSharedComponentPtr<CSettingsCollectionComp> collection;
 	collection->InitComponent();
@@ -167,10 +166,16 @@ CResult SaveSettings(bool hasSettings, bool isWritable)
 	representation->InitComponent();
 
 	icomp::TSimComponentsFactory<CSettingsComp> settingsFactory;
-	icomp::TSimSharedComponentPtr<Controller> controller;
+	CFailingSettingsFactory failingFactory;
+	const istd::TIFactory<icomp::IComponent>* factoryPtr = &settingsFactory;
+	if (isFactoryFailing){
+		factoryPtr = &failingFactory;
+	}
+
+	icomp::TSimSharedComponentPtr<CControllerComp> controller;
 	controller->SetRef("UserSettingsRepresentationController", representation);
 	controller->SetRef("UserSettingsCollection", collection);
-	controller->SetFactory("UserSettingsFactory", &settingsFactory);
+	controller->SetFactory("UserSettingsFactory", factoryPtr);
 	controller->InitComponent();
 
 	imtauth::CUserInfo user;
@@ -189,15 +194,12 @@ CResult SaveSettings(bool hasSettings, bool isWritable)
 }
 
 
-void AddControllerRows()
+void AddSettingsRows()
 {
-	QTest::addColumn<bool>("isAuthController");
 	QTest::addColumn<bool>("hasSettings");
 
-	QTest::newRow("server, new settings") << false << false;
-	QTest::newRow("server, stored settings") << false << true;
-	QTest::newRow("authorization, new settings") << true << false;
-	QTest::newRow("authorization, stored settings") << true << true;
+	QTest::newRow("new settings") << false;
+	QTest::newRow("stored settings") << true;
 }
 
 
@@ -208,16 +210,15 @@ void AddControllerRows()
 
 void CUserSettingsControllerTest::SettingsAreStoredTest_data()
 {
-	AddControllerRows();
+	AddSettingsRows();
 }
 
 
 void CUserSettingsControllerTest::SettingsAreStoredTest()
 {
-	QFETCH(bool, isAuthController);
 	QFETCH(bool, hasSettings);
 
-	const CResult result = isAuthController ? SaveSettings<CAuthControllerComp>(hasSettings, true) : SaveSettings<CServerControllerComp>(hasSettings, true);
+	const CResult result = SaveSettings(hasSettings, true);
 	QVERIFY(result.isSaved);
 	QCOMPARE(result.updateCount, hasSettings ? 1 : 0);
 	QCOMPARE(result.insertCount, hasSettings ? 0 : 1);
@@ -226,18 +227,25 @@ void CUserSettingsControllerTest::SettingsAreStoredTest()
 
 void CUserSettingsControllerTest::RefusedSettingsAreReportedTest_data()
 {
-	AddControllerRows();
+	AddSettingsRows();
 }
 
 
 void CUserSettingsControllerTest::RefusedSettingsAreReportedTest()
 {
-	QFETCH(bool, isAuthController);
 	QFETCH(bool, hasSettings);
 
-	const CResult result = isAuthController ? SaveSettings<CAuthControllerComp>(hasSettings, false) : SaveSettings<CServerControllerComp>(hasSettings, false);
+	const CResult result = SaveSettings(hasSettings, false);
 	QVERIFY(!result.isSaved);
 	QCOMPARE(result.updateCount + result.insertCount, 1);
+}
+
+
+void CUserSettingsControllerTest::SettingsThatCannotBeCreatedAreReportedTest()
+{
+	const CResult result = SaveSettings(false, true, true);
+	QVERIFY(!result.isSaved);
+	QCOMPARE(result.updateCount + result.insertCount, 0);
 }
 
 

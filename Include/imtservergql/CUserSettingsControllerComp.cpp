@@ -156,6 +156,11 @@ bool CUserSettingsControllerComp::UpdateModelFromRepresentation(
 
 	if (!userSettingsPtr.IsValid()){
 		userSettingsPtr.FromUnique(m_userSettingsInfoFactCompPtr.CreateInstance());
+		if (!userSettingsPtr.IsValid()){
+			SendErrorMessage(0, QStringLiteral("The settings of the user '%1' could not be created").arg(QString::fromUtf8(userId)), "CUserSettingsControllerComp");
+
+			return false;
+		}
 
 		userSettingsPtr->SetUserId(userId);
 	}

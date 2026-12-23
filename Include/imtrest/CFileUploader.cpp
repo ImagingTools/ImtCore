@@ -21,8 +21,8 @@
 // ImtCore includes
 #include <imtcom/CRequestSender.h>
 #include <imtrest/FileUploadProtocol.h>
-#include <imtrest/CHttpRangeTools.h>
-#include <imtrest/HttpHeaderIds.h>
+#include <imthttp/CHttpRangeTools.h>
+#include <imthttp/HttpHeaderIds.h>
 
 
 namespace imtrest
@@ -122,7 +122,7 @@ public:
 	ExchangeResult Run()
 	{
 		QNetworkRequest request{QUrl(m_settings.url)};
-		request.setRawHeader(HttpHeaderIds::s_authorization, QByteArrayLiteral("Bearer ") + m_settings.ticket);
+		request.setRawHeader(imthttp::HttpHeaderIds::s_authorization, QByteArrayLiteral("Bearer ") + m_settings.ticket);
 		for (const QPair<QByteArray, QByteArray>& header : m_settings.headers){
 			request.setRawHeader(header.first, header.second);
 		}
@@ -191,7 +191,7 @@ public:
 				m_result.uploadOffset = m_replyPtr->rawHeader(imtrest::FileUploadProtocol::s_uploadOffsetHeader);
 				m_result.uploadLength = m_replyPtr->rawHeader(imtrest::FileUploadProtocol::s_uploadLengthHeader);
 				m_result.errorCode = m_replyPtr->rawHeader(imtrest::FileUploadProtocol::s_errorHeader).trimmed();
-				m_result.retryAfter = m_replyPtr->rawHeader(HttpHeaderIds::s_retryAfter).trimmed();
+				m_result.retryAfter = m_replyPtr->rawHeader(imthttp::HttpHeaderIds::s_retryAfter).trimmed();
 			}
 		}
 
@@ -467,7 +467,7 @@ private:
 				return CheckUploadState(QString());
 			}
 
-			Headers headers{{HttpHeaderIds::s_contentType, imtrest::FileUploadProtocol::s_chunkContentType}};
+			Headers headers{{imthttp::HttpHeaderIds::s_contentType, imtrest::FileUploadProtocol::s_chunkContentType}};
 			QByteArray body;
 			qint64 end = -1;
 
@@ -485,7 +485,7 @@ private:
 					return GiveUp(QStringLiteral("The file '%1' changed during the upload: it is shorter than the upload").arg(m_file.fileName()));
 				}
 
-				headers.append({HttpHeaderIds::s_contentRange, CHttpRangeTools::CreateContentRange(offset, body.size(), m_fileSize)});
+				headers.append({imthttp::HttpHeaderIds::s_contentRange, imthttp::CHttpRangeTools::CreateContentRange(offset, body.size(), m_fileSize)});
 				headers.append({imtrest::FileUploadProtocol::s_chunkSha256Header, QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex()});
 			}
 

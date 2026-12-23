@@ -200,6 +200,7 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 										.arg(audience, contract, imtdb::SqlValueList(portion)), listedIds);
 		if (!isRead){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -233,6 +234,7 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 					.arg(audience) + rows.join(QStringLiteral(", ")) + upsert;
 		if (!Exec(insert)){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -286,6 +288,7 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 		if (!SelectIds(QStringLiteral(R"(SELECT "UserId" FROM %1 WHERE "ContractId" = %2 AND "RemovedAt" IS NULL AND "UserId" IN (%3))")
 										.arg(audience, contract, imtdb::SqlValueList(portion)), listedIds)){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -299,6 +302,7 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 		if (!Exec(QStringLiteral(R"(UPDATE %1 SET "RemovedAt" = %2 WHERE "ContractId" = %3 AND "RemovedAt" IS NULL AND "UserId" IN (%4))")
 							.arg(audience, now, contract, imtdb::SqlValueList(removedIds)))){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}

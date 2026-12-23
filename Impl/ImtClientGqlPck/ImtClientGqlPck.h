@@ -30,6 +30,8 @@
 #include <imtclientgql/CRemoteFileSystemChangeNotifierComp.h>
 #include <imtclientgql/CRemoteFilterableSelectControllerComp.h>
 #include <imtclientgql/CRemoteServiceInfoComp.h>
+#include <imtclientgql/CSimpleConnectionCheckerComp.h>
+#include <imtclientgql/CAsyncConnectionCheckerComp.h>
 
 
 /**
@@ -63,6 +65,8 @@ typedef imtclientgql::CRemoteFileSystemStructureProviderComp RemoteFileSystemStr
 typedef imtclientgql::CRemoteFileSystemChangeNotifierComp RemoteFileSystemChangeNotifier;
 typedef imtclientgql::CRemoteFilterableSelectControllerComp RemoteFilterableSelectController;
 typedef imtclientgql::CRemoteServiceInfoComp RemoteServiceInfo;
+typedef imtclientgql::CSimpleConnectionCheckerComp SimpleConnectionChecker;
+typedef icomp::TModelCompWrap<imtclientgql::CAsyncConnectionCheckerComp> AsyncConnectionChecker;
 
 
 } // namespace ImtClientGqlPck

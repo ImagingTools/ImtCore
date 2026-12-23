@@ -12,7 +12,7 @@
 #include <ifile/IRelativeFilePath.h>
 
 // ImtCore includes
-#include <imtrest/IBinaryDataProvider.h>
+#include <imtbase/IBinaryDataProvider.h>
 
 
 namespace imtrest
@@ -24,19 +24,19 @@ namespace imtrest
 	Only files inside of the home directory are provided; without a home directory there are none.
 	A missing file is looked for in the upper folders of its path, up to the home directory.
  */
-class CBinaryDataProviderComp: public IBinaryDataProvider, public ilog::CLoggerComponentBase
+class CBinaryDataProviderComp: public imtbase::IBinaryDataProvider, public ilog::CLoggerComponentBase
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CBinaryDataProviderComp);
-		I_REGISTER_INTERFACE(IBinaryDataProvider);
+		I_REGISTER_INTERFACE(imtbase::IBinaryDataProvider);
 		I_ASSIGN(m_homeDirPathAttrPtr, "HomePath", "Home path", false, "HomePath");
 		I_ASSIGN(m_pathsProblemsAutoSolveAttrPtr, "AutoSolvePathsProblems", "If 'true' servelt'll automatically solve paths problems", true, true);
 		I_ASSIGN(m_fileTemplatePathCompPtr, "FileTemplateHomePath", "FileTemplate based Home path\n Note: type is ignored only value matters \n Warning: overwrites HomePath!", false, "FileTemplatePath");
 	I_END_COMPONENT
 
-	// reimplemented (IBinaryDataProvider)
+	// reimplemented (imtbase::IBinaryDataProvider)
 	virtual bool GetData(
 				QByteArray& data,
 				const QByteArray& dataId,

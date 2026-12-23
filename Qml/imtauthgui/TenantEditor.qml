@@ -1022,16 +1022,4 @@ DocumentViewBase {
 			descriptionText: qsTr("Security events of the members of the organization, such as changed rights and ended sessions.")
 		}
 	}
-
-	Component {
-		id: messagesPageComp
-
-		TenantMessagesPage {
-			model: container.tenantData
-			stateManager: stateManager_
-			apiClient: container.apiClient
-			headerHost: container.__headerHost ? container : null
-			editorHost: container.__headerHost ? container : null
-		}
-	}
 }

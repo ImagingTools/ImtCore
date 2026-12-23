@@ -3,8 +3,8 @@
 
 
 // ImtCore includes
-#include <imtrest/CHttpClientRequest.h>
-#include <imtrest/CHttpClientRequestSender.h>
+#include <imthttp/CHttpClientRequest.h>
+#include <imthttp/CHttpClientRequestSender.h>
 
 
 namespace imtassist
@@ -20,12 +20,12 @@ IAssistantHttpTransport::Response CRestHttpTransport::Post(const Request& reques
 		networkRequest.setRawHeader(header.first, header.second);
 	}
 
-	imtrest::CHttpClientRequest clientRequest;
+	imthttp::CHttpClientRequest clientRequest;
 	clientRequest.SetRequest(networkRequest);
 	clientRequest.SetRequestType(QNetworkAccessManager::PostOperation);
 	clientRequest.SetRequestBody(request.body);
 
-	imtrest::CHttpClientRequestSender::SendResult sendResult = imtrest::CHttpClientRequestSender::Send(
+	imthttp::CHttpClientRequestSender::SendResult sendResult = imthttp::CHttpClientRequestSender::Send(
 				clientRequest,
 				request.timeoutMs,
 				[cancellationToken](){ return cancellationToken.IsCanceled(); },
@@ -33,15 +33,15 @@ IAssistantHttpTransport::Response CRestHttpTransport::Post(const Request& reques
 
 	Response retVal;
 	switch (sendResult){
-	case imtrest::CHttpClientRequestSender::SR_CANCELED:
+	case imthttp::CHttpClientRequestSender::SR_CANCELED:
 		retVal.status = TS_CANCELED;
 		return retVal;
 
-	case imtrest::CHttpClientRequestSender::SR_TIMEOUT:
+	case imthttp::CHttpClientRequestSender::SR_TIMEOUT:
 		retVal.status = TS_TIMEOUT;
 		return retVal;
 
-	case imtrest::CHttpClientRequestSender::SR_FINISHED:
+	case imthttp::CHttpClientRequestSender::SR_FINISHED:
 		break;
 
 	default:

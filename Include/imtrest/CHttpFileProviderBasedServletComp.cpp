@@ -10,12 +10,40 @@
 #include <QtCore/QCryptographicHash>
 
 // ImtCore includes
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/CHttpResponse.h>
 
 
 namespace imtrest
 {
+
+
+namespace
+{
+
+
+/**
+	Read an integer parameter of the request.
+	\return False if the parameter is given, but is not an integer; a missing parameter leaves \a value unchanged.
+*/
+bool ReadIntegerParam(const imthttp::IRequest::CommandParams& commandParams, const QByteArray& paramId, qint64& value)
+{
+	const auto iter = commandParams.constFind(paramId);
+	if (iter == commandParams.constEnd()){
+		return true;
+	}
+
+	bool isInteger = false;
+	const qint64 number = iter.value().toLongLong(&isInteger);
+	if (isInteger){
+		value = number;
+	}
+
+	return isInteger;
+}
+
+
+} // anonymous namespace
 
 
 // public methods
@@ -83,24 +111,24 @@ QByteArray CHttpFileProviderBasedServletComp::GetMimeType(QByteArray fileSuffix)
 // reimplemented (IRequestHandler)
 
 
-ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
+imthttp::ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& commandParams,
+			const imthttp::IRequest::CommandParams& commandParams,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
-	const IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 	QByteArray errorBody = "<html><head><title>Error</title></head><body><p>File resource was not found</p></body></html>";
 	QByteArray reponseTypeId = QByteArrayLiteral("text/html; charset=utf-8");
 
-	ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
+	imthttp::ConstResponsePtr errorResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_RESOURCE_NOT_AVAILABLE, errorBody, reponseTypeId).PopInterfacePtr());
 
-	auto generateErrorResponsePtr = [&request, &engine, reponseTypeId](QByteArray errorBody, int _errorCode = IProtocolEngine::SC_INTERNAL_ERROR){
+	auto generateErrorResponsePtr = [&request, &engine, reponseTypeId](QByteArray errorBody, int _errorCode = imthttp::IProtocolEngine::SC_INTERNAL_ERROR){
 		qCritical() << __FILE__ << __LINE__ << "Error occurred" << errorBody;
 		QByteArray generatedErrorBody = "<html><head><title>Error</title></head><body><p>";
 		generatedErrorBody.append(errorBody);
 		generatedErrorBody.append("</p></body></html>");
-		return ConstResponsePtr(engine.CreateResponse(request, _errorCode, generatedErrorBody, reponseTypeId).PopInterfacePtr());
+		return imthttp::ConstResponsePtr(engine.CreateResponse(request, _errorCode, generatedErrorBody, reponseTypeId).PopInterfacePtr());
 	};
 
 	QByteArray body;
@@ -129,20 +157,20 @@ ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
 		}
 	}
 
+	qint64 offset = 0;
+	if (!ReadIntegerParam(commandParams, m_offsetIdCommandParamAttrPtr->GetValue().toUtf8(), offset) || offset < 0){
+		return generateErrorResponsePtr(QByteArrayLiteral("Invalid start position of the data"), imthttp::IProtocolEngine::SC_BAD_REQUEST);
+	}
+
+	// A negative limit means the data up to the end
+	qint64 limit = -1;
+	if (!ReadIntegerParam(commandParams, m_limitIdCommandParamAttrPtr->GetValue().toUtf8(), limit) || limit == 0){
+		return generateErrorResponsePtr(QByteArrayLiteral("Invalid size limit of the data"), imthttp::IProtocolEngine::SC_BAD_REQUEST);
+	}
+
 	bool isDataLoaded = false;
 
 	for (int i = 0; i < m_binaryDataProvidersCompPtr.GetCount(); ++i){
-		qint64 offset = 0;
-		const QByteArray offsetIdParam = m_offsetIdCommandParamAttrPtr->GetValue().toUtf8();
-		if (commandParams.contains(offsetIdParam)){
-			offset = commandParams[offsetIdParam].toLongLong();
-		}
-		qint64 limit = -1;
-		const QByteArray limitIdParam = m_limitIdCommandParamAttrPtr->GetValue().toUtf8();
-		if (commandParams.contains(limitIdParam)){
-			limit = commandParams[limitIdParam].toLongLong();
-		}
-
 		isDataLoaded = (m_binaryDataProvidersCompPtr[i]->GetData(body, commandIdFileName, offset, limit));
 		if (isDataLoaded){
 			QByteArray fileSuffix;
@@ -156,7 +184,7 @@ ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
 		}
 	}
 
-	ConstResponsePtr responsePtr;
+	imthttp::ConstResponsePtr responsePtr;
 
 	if (isDataLoaded){
 		// Revalidation instead of a full download: the web client is megabytes and only changes with a build.
@@ -164,22 +192,23 @@ ConstResponsePtr CHttpFileProviderBasedServletComp:: OnGet(
 		const bool notModified = (request.GetHeaderValue("if-none-match") == etag);
 
 		if (notModified){
-			responsePtr = ConstResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_NOT_MODIFIED, QByteArray(), reponseTypeId).PopInterfacePtr());
+			responsePtr = imthttp::ConstResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_NOT_MODIFIED, QByteArray(), reponseTypeId).PopInterfacePtr());
 		}
 		else{
-			responsePtr = ConstResponsePtr(engine.CreateResponse(request, IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
+			responsePtr = imthttp::ConstResponsePtr(engine.CreateResponse(request, imthttp::IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
 		}
 
-		CHttpResponse* httpResponsePtr = dynamic_cast<CHttpResponse*>(const_cast<IResponse*>(responsePtr.GetPtr()));
+		imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(responsePtr.GetPtr()));
 		if (httpResponsePtr != nullptr){
-			IResponse::Headers headers = httpResponsePtr->GetHeaders();
+			imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
 			headers.insert("etag", etag);
 			headers.insert("cache-control", "no-cache");
 			httpResponsePtr->SetHeaders(headers);
 		}
 	}
 	else{
-		responsePtr = generateErrorResponsePtr(QByteArrayLiteral("Unable to open file ") + commandIdFileName, IProtocolEngine::SC_NOT_FOUND);
+		// The request names the file: its text must not become a part of the page
+		responsePtr = generateErrorResponsePtr(QByteArrayLiteral("Unable to open file ") + QString::fromUtf8(commandIdFileName).toHtmlEscaped().toUtf8(), imthttp::IProtocolEngine::SC_NOT_FOUND);
 	}
 
 	return responsePtr;

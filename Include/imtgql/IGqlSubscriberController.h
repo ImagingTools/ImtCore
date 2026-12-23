@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include <imtgql/CGqlRequest.h>
-#include <imtrest/IRequest.h>
+#include <imthttp/IRequest.h>
 
 
 namespace imtgql
@@ -46,7 +46,7 @@ public:
 	virtual bool RegisterSubscription(
 				const QByteArray& subscriptionId,
 				const CGqlRequest& gqlRequest,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				QString& errorMessage) = 0;
 	/**
 		Unregister the subscription of a connection. A subscription is identified by the pair of connection-ID and subscription-ID.

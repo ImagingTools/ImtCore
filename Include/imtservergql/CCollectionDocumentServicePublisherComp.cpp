@@ -70,7 +70,7 @@ void CCollectionDocumentServicePublisherComp::OnComponentDestroyed()
 bool CCollectionDocumentServicePublisherComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	if (!BaseClass::RegisterSubscription(subscriptionId, gqlRequest, networkRequest, errorMessage)){
@@ -603,7 +603,7 @@ void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToS
 		}
 	}
 
-	QList<const imtrest::IRequest*> networkRequests;
+	QList<const imthttp::IRequest*> networkRequests;
 	for (const RequestNetworks& entry : m_registeredSubscribers){
 		auto foundIter = entry.networkRequests.constFind(subscriptionId);
 		if (foundIter == entry.networkRequests.constEnd()){
@@ -628,7 +628,7 @@ void CCollectionDocumentServicePublisherComp::SendCachedUndoRedoNotificationsToS
 		jsonDoc.setObject(jsonObject);
 		const QByteArray data = jsonDoc.toJson(QJsonDocument::Compact);
 
-		for (const imtrest::IRequest* networkRequestPtr : networkRequests){
+		for (const imthttp::IRequest* networkRequestPtr : networkRequests){
 			Q_ASSERT(networkRequestPtr != nullptr);
 			if (networkRequestPtr == nullptr){
 				continue;

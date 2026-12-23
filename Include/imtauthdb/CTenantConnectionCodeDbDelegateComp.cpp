@@ -69,11 +69,12 @@ CTenantConnectionCodeDbDelegateComp::NewObjectQuery CTenantConnectionCodeDbDeleg
 	result.query = QString(
 	"INSERT INTO \"%1\" (\"TenantId\", \"ConnectionCode\", \"AllowConnectionsByCode\", \"CreatedAt\") "
 	"VALUES ('%2', '%3', %4, '%5');")
-	.arg(*m_tableNameAttrPtr)
-	.arg(id)
-	.arg(connectionCode)
-	.arg(allowBool)
-	.arg(createdAt).toUtf8();
+	.arg(
+				*m_tableNameAttrPtr,
+				id,
+				connectionCode,
+				allowBool,
+				createdAt).toUtf8();
 
 	return result;
 }
@@ -96,10 +97,11 @@ QByteArray CTenantConnectionCodeDbDelegateComp::CreateUpdateObjectQuery(
 	"\"ConnectionCode\"='%2', "
 	"\"AllowConnectionsByCode\"=%3 "
 	"WHERE \"TenantId\"='%4';")
-	.arg(*m_tableNameAttrPtr)
-	.arg(imtdb::EscapeSql(codePtr->GetConnectionCode()))
-	.arg(codePtr->GetAllowConnectionsByCode() ? "TRUE" : "FALSE")
-	.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
+	.arg(
+				*m_tableNameAttrPtr,
+				imtdb::EscapeSql(codePtr->GetConnectionCode()),
+				codePtr->GetAllowConnectionsByCode() ? QStringLiteral("TRUE") : QStringLiteral("FALSE"),
+				imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
 

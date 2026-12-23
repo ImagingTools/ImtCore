@@ -7,7 +7,7 @@
 // ImtCore includes
 #include <imtassist/IAssistantProvider.h>
 #include <imtassist/IAssistantHttpTransport.h>
-#include <imtrest/HttpHeaderIds.h>
+#include <imthttp/HttpHeaderIds.h>
 
 
 namespace imtassist
@@ -38,7 +38,7 @@ public:
 		/**
 			Header that carries the API key, e.g. "Authorization", "x-api-key", "api-key".
 		*/
-		QByteArray authHeaderName = imtrest::HttpHeaderIds::s_authorization;
+		QByteArray authHeaderName = imthttp::HttpHeaderIds::s_authorization;
 
 		/**
 			Prefix of the header value, e.g. "Bearer ".

@@ -54,6 +54,8 @@ private slots:
 	void testContractAudience_OnlyTheUsersOfTheOrganization();
 	void testContractAudience_PagesCountsAndAnswers();
 	void testContractAudience_RemovedAndAddedAgain();
+	void testContractAudience_FailedChangeNamesNobody_data();
+	void testContractAudience_FailedChangeNamesNobody();
 	void testContractAudience_BoundUsersAndRevisions();
 	void testContractAudience_RemovedWithItsContract();
 	void testContractAudience_CandidatesAndTheUsersOfAContract();
