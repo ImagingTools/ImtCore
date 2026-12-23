@@ -39,6 +39,10 @@ private slots:
 	void testAudit_ChangeWhileNotRunningReported();
 	void testAudit_UnreadableStateReported();
 	void testAudit_ReportedChangeKeptInState();
+	void testCommandLine_ExportStoresNothing();
+	void testCommandLine_ImportWritesSettingsFile();
+	void testCommandLine_ImportReportsUnwrittenFile();
+	void testCommandLine_ImportWithoutPersistence();
 };
 
 

@@ -80,14 +80,18 @@ int CQuickApplicationComp::Execute(int argc, char** argv)
 		m_runtimeStatus.SetRuntimeStatus(ibase::IRuntimeStatusProvider::RS_STARTING);
 
 		// A command of the command line (e.g. the export of the settings) is executed instead of the GUI.
-		// The shutdown status lets the components finish their work, e.g. the persistence stores the changed data.
+		// The shutdown status makes the persistence store its objects, changed or not: it is given only if the command
+		// left something to store.
 		const QStringList arguments = QCoreApplication::arguments();
 		for (int handlerIndex = 0; handlerIndex < m_commandLineHandlersCompPtr.GetCount(); ++handlerIndex){
 			imtbase::ICommandLineHandler* commandLineHandlerPtr = m_commandLineHandlersCompPtr[handlerIndex];
 
 			int exitCode = 0;
-			if (commandLineHandlerPtr != nullptr && commandLineHandlerPtr->HandleCommandLine(arguments, exitCode)){
-				m_runtimeStatus.SetRuntimeStatus(ibase::IRuntimeStatusProvider::RS_SHUTDOWN);
+			bool isStoreNeeded = false;
+			if (commandLineHandlerPtr != nullptr && commandLineHandlerPtr->HandleCommandLine(arguments, exitCode, isStoreNeeded)){
+				if (isStoreNeeded){
+					m_runtimeStatus.SetRuntimeStatus(ibase::IRuntimeStatusProvider::RS_SHUTDOWN);
+				}
 
 				return exitCode;
 			}

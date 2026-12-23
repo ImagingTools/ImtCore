@@ -7,7 +7,11 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QLockFile>
 #include <QtCore/QSaveFile>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QThread>
+#include <QtCore/QUuid>
 
 // ACF includes
 #include <istd/CChangeGroup.h>
@@ -27,14 +31,21 @@ namespace
 const QString s_exportOption = QStringLiteral("--settings-export");
 const QString s_importOption = QStringLiteral("--settings-import");
 
+// The service may be reading or storing its settings file just now: both take some milliseconds
+constexpr int s_lockTimeout = 3000;
+constexpr int s_writeAttempts = 20;
+constexpr unsigned long s_writeRetryDelay = 50;
+
 
 } // namespace
 
 
 // reimplemented (imtbase::ICommandLineHandler)
 
-bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& arguments, int& exitCode)
+bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& arguments, int& exitCode, bool& isStoreNeeded)
 {
+	isStoreNeeded = false;
+
 	QString filePath;
 	const Command command = GetCommand(arguments, filePath);
 	if (command == C_NONE){
@@ -70,7 +81,7 @@ bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& argum
 		if (ReadJsonFile(filePath, input, errorMessage)){
 			const QJsonValue settings = input.value(QStringLiteral("settings"));
 			if (settings.isObject()){
-				isSuccessful = ImportSettings(settings.toObject(), result);
+				isSuccessful = ImportSettings(settings.toObject(), result, isStoreNeeded);
 			}
 			else{
 				result[QStringLiteral("message")] = QStringLiteral("The file '%1' has no settings").arg(filePath);
@@ -172,7 +183,7 @@ bool CSettingsCommandLineHandlerComp::ExportSettings(QJsonObject& result) const
 }
 
 
-bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings, QJsonObject& result)
+bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings, QJsonObject& result, bool& isStoreNeeded)
 {
 	if (!m_settingsCompPtr.IsValid() || !m_settingsRepresentationControllerCompPtr.IsValid()){
 		result[QStringLiteral("message")] = QStringLiteral("The application has no settings to import");
@@ -185,15 +196,19 @@ bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings
 	QJsonObject previousRepresentation;
 	const bool hasPreviousRepresentation = m_settingsRepresentationControllerCompPtr->GetRepresentationFromDataModel(*m_settingsCompPtr, previousRepresentation);
 
+	auto restoreSettings = [&](){
+		if (!hasPreviousRepresentation || !m_settingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(previousRepresentation, *m_settingsCompPtr)){
+			SendCriticalMessage(0, QStringLiteral("The settings could not be restored after a failed import"));
+		}
+	};
+
 	bool isApplied = false;
 	{
 		istd::CChangeGroup changeGroup(m_settingsCompPtr.GetPtr());
 
 		isApplied = m_settingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(settings, *m_settingsCompPtr);
 		if (!isApplied){
-			if (!hasPreviousRepresentation || !m_settingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(previousRepresentation, *m_settingsCompPtr)){
-				SendCriticalMessage(0, QStringLiteral("The settings could not be restored after a failed import"));
-			}
+			restoreSettings();
 		}
 	}
 
@@ -203,6 +218,23 @@ bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings
 		return false;
 	}
 
+	if (m_settingsPersistenceCompPtr.IsValid() && m_settingsFilePathCompPtr.IsValid()){
+		QString errorMessage;
+		if (!StoreSettings(errorMessage)){
+			istd::CChangeGroup changeGroup(m_settingsCompPtr.GetPtr());
+
+			restoreSettings();
+
+			result[QStringLiteral("message")] = QStringLiteral("The settings were not saved: %1").arg(errorMessage);
+
+			return false;
+		}
+	}
+	else{
+		// Only the persistence of the application can store them, when it exits
+		isStoreNeeded = true;
+	}
+
 	// The settings as they are now: the application may correct the given values
 	QJsonObject representation;
 	if (m_settingsRepresentationControllerCompPtr->GetRepresentationFromDataModel(*m_settingsCompPtr, representation)){
@@ -210,6 +242,55 @@ bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings
 	}
 
 	return true;
+}
+
+
+bool CSettingsCommandLineHandlerComp::StoreSettings(QString& errorMessage) const
+{
+	const QFileInfo settingsFileInfo(m_settingsFilePathCompPtr->GetPath());
+	const QString settingsFilePath = settingsFileInfo.absoluteFilePath();
+	const QString nativeFilePath = QDir::toNativeSeparators(settingsFilePath);
+
+	// The lock of ifile::CAutoPersistenceComp, which the service stores the file with
+	QLockFile lockFile(settingsFilePath + QStringLiteral(".lock"));
+	if (settingsFileInfo.exists() && !lockFile.tryLock(s_lockTimeout)){
+		errorMessage = (lockFile.error() == QLockFile::LockFailedError)
+					? QStringLiteral("the settings file '%1' is locked by another program").arg(nativeFilePath)
+					: QStringLiteral("the settings file '%1' cannot be locked, its folder is not writable").arg(nativeFilePath);
+
+		return false;
+	}
+
+	// In the folder of the settings file: relative paths in the settings are relative to the file they are written to
+	const QString temporaryFilePath = settingsFileInfo.absoluteDir().filePath(QStringLiteral("%1.%2.%3")
+				.arg(settingsFileInfo.completeBaseName(), QUuid::createUuid().toString(QUuid::WithoutBraces), settingsFileInfo.suffix()));
+	const auto removeTemporaryFile = qScopeGuard([&temporaryFilePath](){
+		QFile::remove(temporaryFilePath);
+	});
+
+	QByteArray content;
+	if (m_settingsPersistenceCompPtr->SaveToFile(*m_settingsCompPtr, temporaryFilePath) == ifile::IFilePersistence::OS_OK){
+		QFile temporaryFile(temporaryFilePath);
+		if (temporaryFile.open(QIODevice::ReadOnly)){
+			content = temporaryFile.readAll();
+		}
+	}
+
+	if (content.isEmpty()){
+		errorMessage = QStringLiteral("unable to write the settings in the folder of '%1'").arg(nativeFilePath);
+
+		return false;
+	}
+
+	// Written by the persistence of the application when the settings changed (StoreOnChange)
+	{
+		QFile settingsFile(settingsFilePath);
+		if (settingsFile.open(QIODevice::ReadOnly) && (settingsFile.readAll() == content)){
+			return true;
+		}
+	}
+
+	return WriteFile(settingsFilePath, content, errorMessage);
 }
 
 
@@ -315,6 +396,29 @@ bool CSettingsCommandLineHandlerComp::WriteJsonFile(const QString& filePath, con
 	}
 
 	return true;
+}
+
+
+bool CSettingsCommandLineHandlerComp::WriteFile(const QString& filePath, const QByteArray& content, QString& errorMessage)
+{
+	// Windows does not replace a file that another program has open, e.g. the service reading its settings again
+	QString writeError;
+	for (int attempt = 0; attempt < s_writeAttempts; ++attempt){
+		if (attempt > 0){
+			QThread::msleep(s_writeRetryDelay);
+		}
+
+		QSaveFile file(filePath);
+		if (file.open(QIODevice::WriteOnly) && (file.write(content) == content.size()) && file.commit()){
+			return true;
+		}
+
+		writeError = file.errorString();
+	}
+
+	errorMessage = QStringLiteral("unable to write '%1': %2").arg(QDir::toNativeSeparators(filePath), writeError);
+
+	return false;
 }
 
 

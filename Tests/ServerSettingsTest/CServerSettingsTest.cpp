@@ -10,13 +10,18 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QLockFile>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
 #include <QtCore/QTranslator>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
+#include <ifile/CCompactXmlFileReadArchive.h>
+#include <ifile/CCompactXmlFileWriteArchive.h>
 #include <ifile/CFileNameParam.h>
+#include <ifile/CFileNameParamComp.h>
+#include <ifile/TXmlFileSerializerComp.h>
 #include <imod/CSingleModelObserverBase.h>
 #include <imod/TModelWrap.h>
 #include <iprm/CComposedParamsSetComp.h>
@@ -49,6 +54,7 @@
 #include <imtserverapp/CSchedulerParamsRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
 #include <imtserverapp/CSelectionParamRepresentationControllerComp.h>
+#include <imtserverapp/CSettingsCommandLineHandlerComp.h>
 #include <imtserverapp/CTextParamRepresentationControllerComp.h>
 #include <imtservergql/CServerSettingsControllerComp.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ServerSettings.h>
@@ -603,6 +609,97 @@ QJsonObject FindParameter(const QJsonObject& response, const QByteArray& section
 }
 
 
+QByteArray ReadTestFile(const QString& filePath)
+{
+	QFile file(filePath);
+
+	return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+
+bool WriteTestFile(const QString& filePath, const QByteArray& content)
+{
+	QFile file(filePath);
+
+	return file.open(QIODevice::WriteOnly) && (file.write(content) == content.size());
+}
+
+
+/**
+	Command line handler with the settings of the fixture and the persistence of ImtQmlVoce/QmlClientFramework.
+	The settings file and the files of the command line are in different folders of a temporary folder.
+*/
+class CCommandLineFixture
+{
+public:
+	typedef ifile::TXmlFileSerializerComp<ifile::CCompactXmlFileReadArchive, ifile::CCompactXmlFileWriteArchive> SerializerComp;
+
+	explicit CCommandLineFixture(CFixture& fixture, bool hasPersistence = true)
+	{
+		QDir(m_folder.path()).mkdir("Product");
+		settingsFilePath = m_folder.filePath("Product/Settings.xml");
+
+		m_settingsFilePathPtr->InitComponent();
+		m_settingsFilePathPtr->SetPath(settingsFilePath);
+
+		m_serializerPtr->InsertMultiAttr("FileExtensions", QString("xml"));
+		m_serializerPtr->InitComponent();
+
+		m_handlerPtr->SetRef("Settings", fixture.settings);
+		m_handlerPtr->SetRef("SettingsRepresentationController", fixture.representation);
+		m_handlerPtr->SetRef("SettingsFilePath", m_settingsFilePathPtr);
+		if (hasPersistence){
+			m_handlerPtr->SetRef("SettingsPersistence", m_serializerPtr);
+		}
+		m_handlerPtr->InitComponent();
+	}
+
+	/// The representation to import, with one changed parameter of the section Sessions
+	bool WriteParameter(const QByteArray& id, const QJsonObject& data) const
+	{
+		QJsonObject sessions;
+		sessions.insert("parameters", QJsonArray{Parameter(id, data)});
+
+		QJsonObject settings;
+		settings.insert("parameters", QJsonArray{Parameter("Sessions", sessions)});
+
+		return WriteTestFile(GetCommandFilePath(), QJsonDocument(QJsonObject{{"settings", settings}}).toJson());
+	}
+
+	bool WriteNote(const QString& text) const
+	{
+		return WriteParameter("Note", TextData(text));
+	}
+
+	bool Handle(const QString& option, int& exitCode, bool& isStoreNeeded)
+	{
+		imtbase::ICommandLineHandler& handler = *m_handlerPtr;
+
+		return handler.HandleCommandLine(QStringList{"Test", option + "=" + GetCommandFilePath()}, exitCode, isStoreNeeded);
+	}
+
+	/// The answer of the last command
+	QJsonObject ReadResult() const
+	{
+		return QJsonDocument::fromJson(ReadTestFile(GetCommandFilePath())).object();
+	}
+
+	QString settingsFilePath;
+
+private:
+	QString GetCommandFilePath() const
+	{
+		return m_folder.filePath("Command.json");
+	}
+
+private:
+	QTemporaryDir m_folder;
+	icomp::TSimSharedComponentPtr<ifile::CFileNameParamComp> m_settingsFilePathPtr;
+	icomp::TSimSharedComponentPtr<SerializerComp> m_serializerPtr;
+	icomp::TSimSharedComponentPtr<imtserverapp::CSettingsCommandLineHandlerComp> m_handlerPtr;
+};
+
+
 } // anonymous namespace
 
 
@@ -1152,6 +1249,118 @@ void CServerSettingsTest::testAudit_ReportedChangeKeptInState()
 		CFixture fixture(true, true, 10000, false, settingsFilePath);
 		QVERIFY(fixture.auditLog->m_events.isEmpty());
 	}
+}
+
+
+void CServerSettingsTest::testCommandLine_ExportStoresNothing()
+{
+	CFixture fixture;
+	CCommandLineFixture commandLine(fixture);
+
+	// Changed by the service after the configurator has read the file
+	QVERIFY(WriteTestFile(commandLine.settingsFilePath, "changed by the service"));
+
+	int exitCode = -1;
+	bool isStoreNeeded = true;
+	QVERIFY(commandLine.Handle("--settings-export", exitCode, isStoreNeeded));
+	QCOMPARE(exitCode, 0);
+	QVERIFY(!isStoreNeeded);
+
+	const QJsonObject result = commandLine.ReadResult();
+	QVERIFY(result.value("successful").toBool());
+	QVERIFY(!result.value("settings").toObject().isEmpty());
+	QCOMPARE(ReadTestFile(commandLine.settingsFilePath), QByteArray("changed by the service"));
+}
+
+
+void CServerSettingsTest::testCommandLine_ImportWritesSettingsFile()
+{
+	CFixture fixture;
+	CCommandLineFixture commandLine(fixture);
+
+	// Without a settings file, then over the one written
+	const QStringList notes = {"second", "third"};
+	for (const QString& note : notes){
+		QVERIFY(commandLine.WriteNote(note));
+
+		int exitCode = -1;
+		bool isStoreNeeded = true;
+		QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+		const QJsonObject result = commandLine.ReadResult();
+		QVERIFY2(result.value("successful").toBool(), qPrintable(result.value("message").toString()));
+		QCOMPARE(exitCode, 0);
+		QVERIFY(!isStoreNeeded);
+		QCOMPARE(fixture.note->GetText(), note);
+		QVERIFY(ReadTestFile(commandLine.settingsFilePath).contains(note.toUtf8()));
+	}
+
+	// Neither a temporary file nor the lock is left
+	QCOMPARE(QFileInfo(commandLine.settingsFilePath).dir().entryList(QDir::Files), QStringList("Settings.xml"));
+}
+
+
+void CServerSettingsTest::testCommandLine_ImportReportsUnwrittenFile()
+{
+	CFixture fixture;
+	CCommandLineFixture commandLine(fixture);
+	QVERIFY(WriteTestFile(commandLine.settingsFilePath, "of the service"));
+
+	int exitCode = -1;
+	bool isStoreNeeded = true;
+	{
+		// As ifile::CAutoPersistenceComp of the service
+		QLockFile lockFile(commandLine.settingsFilePath + ".lock");
+		QVERIFY(lockFile.tryLock());
+
+		QVERIFY(commandLine.WriteNote("second"));
+		QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	}
+
+	QCOMPARE(exitCode, 1);
+	QVERIFY(!isStoreNeeded);
+	QJsonObject result = commandLine.ReadResult();
+	QVERIFY(!result.value("successful").toBool());
+	QVERIFY2(result.value("message").toString().contains("is locked by another program"), qPrintable(result.value("message").toString()));
+	QCOMPARE(ReadTestFile(commandLine.settingsFilePath), QByteArray("of the service"));
+
+	// The settings are as before the import
+	QCOMPARE(fixture.note->GetText(), QString("first"));
+
+	// The file cannot be replaced: a folder has its name
+	QVERIFY(QFile::remove(commandLine.settingsFilePath));
+	QVERIFY(QDir().mkpath(commandLine.settingsFilePath));
+	QVERIFY(commandLine.WriteNote("second"));
+	QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	QCOMPARE(exitCode, 1);
+	QVERIFY(!isStoreNeeded);
+	result = commandLine.ReadResult();
+	QVERIFY(!result.value("successful").toBool());
+	QVERIFY2(result.value("message").toString().contains("unable to write"), qPrintable(result.value("message").toString()));
+	QCOMPARE(fixture.note->GetText(), QString("first"));
+}
+
+
+void CServerSettingsTest::testCommandLine_ImportWithoutPersistence()
+{
+	CFixture fixture;
+	CCommandLineFixture commandLine(fixture, false);
+
+	// The persistence of the application stores the settings when it exits
+	QVERIFY(commandLine.WriteNote("second"));
+	int exitCode = -1;
+	bool isStoreNeeded = false;
+	QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	QCOMPARE(exitCode, 0);
+	QVERIFY(isStoreNeeded);
+	QCOMPARE(fixture.note->GetText(), QString("second"));
+	QVERIFY(!QFile::exists(commandLine.settingsFilePath));
+
+	// Nothing to store after a refused value
+	QVERIFY(commandLine.WriteParameter("SessionLifetime", IntegerData(5)));
+	QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	QCOMPARE(exitCode, 1);
+	QVERIFY(!isStoreNeeded);
+	QCOMPARE(fixture.Lifetime(), 3600);
 }
 
 

@@ -19,6 +19,8 @@
         <Element ComponentName="MainWindow" X="1050" Y="450" Note=""/>
         <Element ComponentName="ObserverQml" X="800" Y="500" Note=""/>
         <Element ComponentName="QuickApplication" X="600" Y="125" Note=""/>
+        <Element ComponentName="SettingsCommandLineHandler" X="600" Y="275" Note=""/>
+        <Element ComponentName="SettingsFileSerializer" X="350" Y="350" Note=""/>
         <Element ComponentName="TextFileLog" X="200" Y="500" Note=""/>
     </PositionMap>
     <EmbeddedRegistries/>
