@@ -63,6 +63,36 @@ public:
 		I_REGISTER_INTERFACE(imtbase::ICollectionInfo);
 	I_END_COMPONENT;
 
+	// The next user is refused, as a storage does whose rows are unique; with a login another request stores a user first
+	bool isNextRefused = false;
+	QByteArray rivalLogin;
+
+	// reimplemented (imtbase::IObjectCollection)
+	virtual Id InsertNewObject(
+				const QByteArray& typeId,
+				const QString& name,
+				const QString& description,
+				const istd::IChangeable* defaultValuePtr = nullptr,
+				const Id& proposedElementId = Id(),
+				const idoc::IDocumentMetaInfo* dataMetaInfoPtr = nullptr,
+				const idoc::IDocumentMetaInfo* elementMetaInfoPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) override
+	{
+		if (!isNextRefused){
+			return imtbase::CObjectCollectionBase::InsertNewObject(typeId, name, description, defaultValuePtr, proposedElementId, dataMetaInfoPtr, elementMetaInfoPtr, operationContextPtr);
+		}
+
+		isNextRefused = false;
+		if (!rivalLogin.isEmpty()){
+			imtauth::CIdentifiableUserInfo rival;
+			rival.SetObjectUuid(QByteArrayLiteral("rival"));
+			rival.SetId(rivalLogin);
+			imtbase::CObjectCollectionBase::InsertNewObject(typeId, name, description, &rival, QByteArrayLiteral("rival"));
+		}
+
+		return Id();
+	}
+
 protected:
 	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
 	{
@@ -541,6 +571,29 @@ void CUserCollectionControllerTest::testAdd_RequiresANewPasswordAtTheFirstSignIn
 	QVERIFY(userPtr != nullptr);
 	QVERIFY(!userPtr->GetPasswordHash().isEmpty());
 	QVERIFY(userPtr->MustChangePassword());
+}
+
+
+void CUserCollectionControllerTest::testAdd_TellsThatAnotherRequestTookTheLogin()
+{
+	CFixture fixture;
+	fixture.users->isNextRefused = true;
+	fixture.users->rivalLogin = s_userId.toUpper();
+
+	QCOMPARE(fixture.Add(false, true), QStringLiteral("Username already exists"));
+	QVERIFY(fixture.GetStoredUser() == nullptr);
+}
+
+
+void CUserCollectionControllerTest::testAdd_KeepsTheErrorOfAnotherFailure()
+{
+	CFixture fixture;
+	fixture.users->isNextRefused = true;
+
+	const QString errorMessage = fixture.Add(false, true);
+	QVERIFY(!errorMessage.isEmpty());
+	QVERIFY(errorMessage != QStringLiteral("Username already exists"));
+	QVERIFY(fixture.GetStoredUser() == nullptr);
 }
 
 

@@ -877,8 +877,23 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 			const imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
+	const sdl::V1_0::imtauth::CUserAddGqlRequest userAddRequest(gqlRequest, false);
+	const sdl::V1_0::imtauth::UserAddRequestArguments& arguments = userAddRequest.GetRequestedArguments();
+
 	QJsonObject result = BaseClass::InsertObject(gqlRequest, errorMessage);
 	if (result.isEmpty()){
+		// Another request may have taken the login or the e-mail after they were checked: the storage refuses the user then
+		// without the reason. A caller who may not add users does not learn it either
+		QString takenError;
+		if (arguments.input.HasValue() && arguments.input->item && CheckPermissions(gqlRequest, takenError)){
+			const QByteArray userId = arguments.input->id.value_or(QByteArray());
+			const bool isAvailable = imtauth::UserIdentifiers::IsLoginAvailable(*m_objectCollectionCompPtr, arguments.input->item->username.value_or(QByteArray()), userId, takenError)
+						&& imtauth::UserIdentifiers::IsMailAvailable(*m_objectCollectionCompPtr, arguments.input->item->email.value_or(QString()), userId, takenError);
+			if (!isAvailable){
+				errorMessage = takenError;
+			}
+		}
+
 		return result;
 	}
 
@@ -896,8 +911,6 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 		return result;
 	}
 
-	const sdl::V1_0::imtauth::CUserAddGqlRequest userAddRequest(gqlRequest, false);
-	const sdl::V1_0::imtauth::UserAddRequestArguments& arguments = userAddRequest.GetRequestedArguments();
 	if (arguments.input.HasValue() && !arguments.input->membership.value_or(true)){
 		return result;
 	}
