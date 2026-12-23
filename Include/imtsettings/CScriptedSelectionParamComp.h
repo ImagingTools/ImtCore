@@ -29,7 +29,10 @@ namespace imtsettings
 
 	For a settings file of the ACF serialization holding the parameter (e.g. as part of a composed parameter set) the
 	selection is stored under the tags of iprm::CSelectionParam ("Index", "OptionId"): an older version of the
-	application finds the current selection there. A selection read from such a file is ignored.
+	application finds the current selection there. A selection read from such a file is ignored. With ArchiveOptions
+	the options follow under the tags of iprm::COptionsManager ("Options", "OptionInfo"): a parameter of an older
+	version that keeps its options with the selection (e.g. imtcom::CStaticOptionList) does not read the file without
+	them.
 	\ingroup Settings
 */
 class CScriptedSelectionParamComp:
@@ -47,6 +50,7 @@ public:
 		I_REGISTER_INTERFACE(istd::IChangeable);
 		I_ASSIGN(m_defaultOptionIdAttrPtr, "DefaultOptionId", "ID of the option selected when the settings are not available", false, "");
 		I_ASSIGN(m_fallbackOptionsCompPtr, "FallbackOptions", "Options when the settings are not available, e.g. those of the parameter before the schema", false, "FallbackOptions");
+		I_ASSIGN(m_archiveOptionsAttrPtr, "ArchiveOptions", "Store the options with the selection in a settings file of the ACF serialization, as iprm::COptionsManager does (e.g. imtcom::CStaticOptionList replaced by the adapter)", true, false);
 	I_END_COMPONENT;
 
 	// reimplemented (iprm::ISelectionParam)
@@ -83,12 +87,18 @@ private:
 	bool EnsureOptions() const;
 
 	/**
+		The options under the tags of iprm::COptionsManager (ArchiveOptions); those read are ignored.
+	*/
+	bool SerializeOptions(iser::IArchive& archive) const;
+
+	/**
 		Index of the option of the schema with the ID, else -1.
 	*/
 	int FindOption(const QByteArray& optionId) const;
 
 	I_ATTR(QByteArray, m_defaultOptionIdAttrPtr);
 	I_REF(iprm::IOptionsList, m_fallbackOptionsCompPtr);
+	I_ATTR(bool, m_archiveOptionsAttrPtr);
 
 	mutable QMutex m_mutex;
 	mutable QList<Option> m_options;

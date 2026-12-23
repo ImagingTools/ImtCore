@@ -17,6 +17,8 @@
 #include <imod/IModel.h>
 #include <iprm/COptionsManager.h>
 #include <iprm/CSelectionParam.h>
+#include <iser/CCompactXmlMemReadArchive.h>
+#include <iser/CCompactXmlMemWriteArchive.h>
 #include <iser/CMemoryReadArchive.h>
 #include <iser/CMemoryWriteArchive.h>
 #include <istd/CChangeNotifier.h>
@@ -363,11 +365,12 @@ FileNamePtr CreateFileName(PathSettingsPtr& settingsPtr, FolderPtr* referencePtr
 }
 
 
-SelectionPtr CreateSelection(SettingsPtr& settingsPtr, const QByteArray& defaultOptionId = QByteArray(), OptionsPtr* fallbackPtr = nullptr)
+SelectionPtr CreateSelection(SettingsPtr& settingsPtr, const QByteArray& defaultOptionId = QByteArray(), OptionsPtr* fallbackPtr = nullptr, bool archiveOptions = false)
 {
 	SelectionPtr retVal;
 	retVal->SetRef("Settings", settingsPtr);
 	retVal->SetIdAttr("Path", s_path);
+	retVal->SetBoolAttr("ArchiveOptions", archiveOptions);
 	if (!defaultOptionId.isEmpty()){
 		retVal->SetIdAttr("DefaultOptionId", defaultOptionId);
 	}
@@ -582,6 +585,54 @@ void CScriptedSettingsTest::testSelection_SerializedAsSelectionParam()
 	QVERIFY(Read(*selectionPtr, Write(legacy)));
 	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
 	QCOMPARE(settingsPtr->setCount, 0);
+}
+
+
+void CScriptedSettingsTest::testSelection_OptionsForAnOlderVersion()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr, QByteArray(), nullptr, true);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	// An older version keeps the options with the selection (imtcom::CStaticOptionList): it reads them from the file
+	iprm::COptionsManager legacy;
+	legacy.SetSelectionSerialized(true);
+
+	iser::CCompactXmlMemWriteArchive writeArchive(nullptr, false);
+	QVERIFY(selectionPtr->Serialize(writeArchive));
+	const QByteArray xml = writeArchive.GetString();
+
+	iser::CCompactXmlMemReadArchive readArchive(xml, false);
+	QVERIFY(legacy.Serialize(readArchive));
+	QCOMPARE(legacy.GetOptionsCount(), selectionPtr->GetOptionsCount());
+	for (int index = 0; index < legacy.GetOptionsCount(); ++index){
+		QCOMPARE(legacy.GetOptionId(index), selectionPtr->GetOptionId(index));
+		QCOMPARE(legacy.GetOptionName(index), selectionPtr->GetOptionName(index));
+	}
+	QCOMPARE(legacy.GetSelectedOptionIndex(), selectionPtr->GetSelectedOptionIndex());
+
+	// The file of the older version is read; its selection and options are ignored
+	QVERIFY(legacy.SetSelectedOptionIndex(0));
+	iser::CCompactXmlMemWriteArchive legacyWriteArchive(nullptr, false);
+	QVERIFY(legacy.Serialize(legacyWriteArchive));
+	iser::CCompactXmlMemReadArchive legacyReadArchive(legacyWriteArchive.GetString(), false);
+	QVERIFY(selectionPtr->Serialize(legacyReadArchive));
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+	QCOMPARE(settingsPtr->setCount, 0);
+
+	// The same in a binary archive, read as it is written (a copy through an archive)
+	QVERIFY(Read(*selectionPtr, Write(*selectionPtr)));
+
+	// Without ArchiveOptions an older version keeping its options does not read the file
+	SelectionPtr plainPtr = CreateSelection(settingsPtr);
+	CComponentEnd plainEnd(*plainPtr);
+	iser::CCompactXmlMemWriteArchive plainWriteArchive(nullptr, false);
+	QVERIFY(plainPtr->Serialize(plainWriteArchive));
+	iser::CCompactXmlMemReadArchive plainReadArchive(plainWriteArchive.GetString(), false);
+	iprm::COptionsManager otherLegacy;
+	otherLegacy.SetSelectionSerialized(true);
+	QVERIFY(!otherLegacy.Serialize(plainReadArchive));
 }
 
 

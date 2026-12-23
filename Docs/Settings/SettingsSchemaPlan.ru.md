@@ -1,8 +1,8 @@
 # Настройки сервисов в Агентино и настройки по схеме: план работ
 
-Статус на 23.12.2026: **прототип**, шаги 1–3c выполнены, впереди SSL, решение по соединениям, проверки
-развёртывания и вливание. Ветка `feature/settings-schema-prototype` в ImtCore, Puma и Агентино, все коммиты
-запушены, PR не открыты. Исправление ACF — отдельный PR [ImagingTools/Acf#321](https://github.com/ImagingTools/Acf/pull/321).
+Статус на 23.12.2026: **прототип**, шаги 1–3d выполнены, впереди решение по соединениям, проверки
+развёртывания и вливание. Ветка `feature/settings-schema-prototype` в ImtCore, Puma и Агентино; шаг 3d пока не
+закоммичен, остальные коммиты запушены, PR не открыты. Исправление ACF — отдельный PR [ImagingTools/Acf#321](https://github.com/ImagingTools/Acf/pull/321).
 
 Как пользоваться механизмом, описано в инструкции [SettingsSchema.ru.md](SettingsSchema.ru.md). Этот документ —
 история и план: зачем это делалось, какие решения приняты и почему, что сделано и что осталось.
@@ -52,8 +52,7 @@
 | 3. Архив settingsResources | 21.12 | QML настроек в `<бинарник>.settingsResources.zip` вместо ресурсов бинарника | сделано |
 | 4. Выбор архитектуры | 21.12 | оценены варианты, выбраны «настройки по схеме» | решено |
 | 5. Прототип по схеме | 21–22.12 | библиотека `imtsettings`, Sessions и пароль БД Puma, агент без конфигуратора | сделано |
-| 6. Перевод Puma по шагам | 22–23.12 | 2a PasswordPolicy, 2b флаги и тексты, аудит, 3a enum и Log, 3b SMTP и пути, 3c расписание | сделано до 3c |
-| 3d. SSL Configuration | — | — | предстоит |
+| 6. Перевод Puma по шагам | 22–23.12 | 2a PasswordPolicy, 2b флаги и тексты, аудит, 3a enum и Log, 3b SMTP и пути, 3c расписание, 3d SSL | сделано |
 | Соединения (Database, Server) | — | — | ждёт решения |
 | Проверки развёртывания | — | службы, Postgres, Linux, Release и установщик | предстоит |
 | Вливание | — | ACF → ImtCore → Puma → Агентино | предстоит |
@@ -256,6 +255,22 @@ Puma нет C++-типов самого Puma — только стандартн
   сервер берёт значения из XML.
 - ImtCore `75a3d8fb04`, `54081c600c`; Puma `d7c8491`, `8b96894`; Агентино `f509d81`.
 
+### Шаг 3d. SSL Configuration (23.12)
+
+- Puma: группа `SslConfiguration` в схеме — `EnableSsl`, вложенные группы `LocalCert`, `CaCert` (формат и файл) и
+  `PrivateKey` (алгоритм, формат, тип, пароль, файл), `VerifyMode`, `Protocol`. Новых типов не понадобилось.
+- Свой композит `PumaSslSettings` вместо `ImtComVoce/FileBasedSslConfiguration` с тем же Id элемента и теми же Id
+  параметров: менеджер SSL ImtCore и ссылки в `PumaServerBase.acc` не менялись, общий композит ImtCore тоже.
+- Пароль ключа — в хранилище секретов (`ssl/keyPassword`); прежнее значение из XML сервер переносит туда сам.
+- ImtCore: атрибут `ArchiveOptions` у `ScriptedSelectionParam`. Выборы SSL хранились в XML вместе со списком
+  вариантов (`imtcom::CStaticOptionList`), и старая версия без тега `Options` файл не читает; теперь адаптер
+  пишет варианты так же.
+- Проверено: перенос из XML пользователя и из XML с другими значениями (модель), тесты (модель 30/30,
+  ScriptedSettingsTest 26/26, ServerSettingsTest 23/23), PumaServerSlTest с самоподписанным сертификатом — HTTPS
+  при запуске и на лету, возврат к HTTP, отказ без файлов; группа на странице Service Settings и сохранение
+  протокола через агента.
+- Изменения не закоммичены.
+
 ## 9. Сквозные доработки и найденные ошибки
 
 | Проблема | Причина | Исправление |
@@ -285,7 +300,7 @@ Puma нет C++-типов самого Puma — только стандартн
 
 ## 11. Текущее состояние
 
-**В схеме Puma** (`Partitura/PumaVoce.arp/PumaSettings.schema.json`, 26 параметров):
+**В схеме Puma** (`Partitura/PumaVoce.arp/PumaSettings.schema.json`, 40 параметров):
 
 | Группа | Параметры | Тип |
 |---|---|---|
@@ -299,12 +314,12 @@ Puma нет C++-типов самого Puma — только стандартн
 | SmtpServer | ServerAddress, Username; Port; Encryption; Password | text; integer; enum; password |
 | Backup | BackupFolder; SchedulerParams | path; schedule |
 | Database | DatabasePassword | password |
+| SslConfiguration | EnableSsl; LocalCert, CaCert: EncodingFormat, FilePath; PrivateKey: KeyAlgorithm, EncodingFormat, KeyType, KeyPassword, FilePath; VerifyMode, Protocol | boolean; enum, path, password |
 
 **Осталось в ACC Puma:**
 
 | Группа | Почему |
 |---|---|
-| SSL Configuration (`FileBasedSslConfiguration`, ImtComVoce) | следующий шаг 3d |
 | Database (хост, порт, база, пользователь), Server (порты) | соединения правятся через SettingsConfigurator.qml; нужно решение (раздел 13) |
 | ServerTokens | разные умолчания у разных приложений |
 | ConnectionCollection, CompanyDataLocation, FileAutoPersistence, Secrets | не настройки, переводить нечего |
@@ -315,12 +330,11 @@ Puma нет C++-типов самого Puma — только стандартн
 
 ## 12. Что предстоит
 
-### 12.1. Шаг 3d. SSL Configuration
+### 12.1. Шаг 3d. SSL Configuration — сделан
 
-Включение SSL, файлы сертификата, ключа и CA с форматом, протокол, режим проверки. Новых типов не нужно
-(`boolean`, `path`, `enum`). Сложность в том, что `FileBasedSslConfiguration` — общий композит ImtCore: нужен свой
-вариант на схеме (как `PumaSmtpSettings`). Пароль ключа (`KeyPassword`) сейчас хранится в XML открытым текстом —
-перенести в хранилище секретов.
+Остались мелочи: схема не проверяет, что при включённом SSL заданы сертификат и ключ (сервер без них не слушает
+порт); после отката на старую версию пароль ключа пуст. Другие приложения с `FileBasedSslConfiguration`
+(AuthServerSdk и др.) остаются на ACC.
 
 ### 12.2. Соединения (Database, Server) — нужно решение
 

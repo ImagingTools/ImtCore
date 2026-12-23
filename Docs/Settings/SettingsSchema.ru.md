@@ -477,6 +477,7 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 | `Path` | Путь параметра в схеме, например `SmtpServer/Encryption` |
 | `DefaultOptionId` | Необязательно. Вариант, выбранный, если настройки недоступны |
 | `FallbackOptions` | Необязательно. Варианты (`iprm::IOptionsList`), если настройки недоступны: например, прежний список параметра |
+| `ArchiveOptions` | По умолчанию `false`. Писать в XML старой сериализации и варианты, как `iprm::COptionsManager` (раздел ниже) |
 
 - `SetSelectedOptionIndex` записывает `id` варианта. Повторный выбор того же варианта файл не трогает.
   Отклоняются `NO_SELECTION` (у `enum` всегда есть значение), индекс вне вариантов и любой выбор, пока
@@ -490,6 +491,10 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 - В XML старой сериализации адаптер пишет копию выбора с тегами `iprm::CSelectionParam` (`Index`, `OptionId`),
   а при чтении её игнорирует. Если у `id` вариантов схемы те же значения, что у прежнего списка, старая версия
   приложения прочитает выбор, а перенос из XML найдёт его по `legacyAttribute` = `OptionId`.
+- С `ArchiveOptions` после выбора пишутся и варианты схемы (тег `Options`, в нём `OptionInfo` с `Name`,
+  `Description`, `ID` и `Enabled`), как их пишет `COptionsManager` с `SetSelectionSerialized(true)`. Так хранят выбор
+  `imtcom::CStaticOptionList` и списки SSL: без тега `Options` такой параметр старой версии файл не прочитает
+  (`BeginMultiTag` вернёт `false`, а с ним и чтение набора). При чтении варианты пропускаются.
 
 ```xml
 <Element Id="SmtpEncryption" PackageId="ImtSettingsPck" ComponentId="ScriptedSelectionParam">
@@ -500,6 +505,9 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 У Puma так задано шифрование SMTP (`PumaVoce/PumaSmtpSettings`, экспорт `SmtpEncryptionParam`). Его читает
 `ImtMailPck/SmtpClient` через ссылку `EncryptionParam`: варианты `ssl`, `startTls` и `none`. Без настроек выбора
 нет, и клиент берёт свой атрибут `Encryption` (по умолчанию `ssl`, как было раньше).
+
+Так же заданы выборы SSL у Puma (раздел 6.10): формат файлов, алгоритм и тип ключа, режим проверки и протокол.
+У них `ArchiveOptions`, а в `FallbackOptions` — прежние списки `ImtComPck/Ssl*OptionList`.
 
 Проверка — тесты `Tests/ScriptedSettingsTest` и `Tests/SmtpClientTest` (ImtCore, нужен `BUILD_TESTING`).
 
@@ -655,6 +663,34 @@ PumaServerSl и тестовых серверов. У тестовых серв�
 
 Проверка — `Tests/ScriptedSettingsTest`.
 
+### 6.10. Конфигурация SSL (Puma)
+
+Композит `PumaVoce/PumaSslSettings` заменяет `ImtComVoce/FileBasedSslConfiguration` в `PumaSettings.acc`. Id элемента
+прежний (`FileBasedSslConfiguration`), поэтому ссылки `SslConfiguration` в `PumaServerBase.acc` не меняются. Набор
+устроен как прежний: те же `Id` параметров и вложенных наборов, `TypeId` `SslConfiguration` и `SslKey`. Поэтому
+`imtcom::CSslConfigurationManagerComp` читает его без изменений, а XML пишется в прежнем виде.
+
+| Параметр схемы | Адаптер |
+|---|---|
+| `SslConfiguration/EnableSsl` | `ScriptedEnableableParam` (атрибут `EnableSsl` композита — его `DefaultEnabled`) |
+| `.../LocalCert`, `.../CaCert`: `EncodingFormat`, `FilePath` | `ScriptedSelectionParam`, `ScriptedFileNameParam` (`PathType` 1) |
+| `.../PrivateKey`: `KeyAlgorithm`, `EncodingFormat`, `KeyType`, `FilePath` | `ScriptedSelectionParam`, `ScriptedFileNameParam` |
+| `.../PrivateKey/KeyPassword` | `ImtCryptPck/SecretParam`: `SecretName` `ssl/keyPassword`, `ArchiveTagId` `Name` |
+| `.../VerifyMode`, `.../Protocol` | `ScriptedSelectionParam` |
+
+- `id` вариантов — строки перечислений `ISslConfigurationManager` (`pem`, `rsa`, `autoVerify`, `tlsV12OrLater` …),
+  в порядке C++: менеджер переводит `id` в перечисление, а `CSslConfigurationAdapterComp` берёт алгоритм по индексу.
+  Умолчания прежние: PEM, RSA, закрытый ключ, `autoVerify`, `tlsV12OrLater`.
+- Пароль ключа раньше лежал в XML открытым текстом (`NameParam`). При первом запуске новой версии `SecretParam`
+  переносит непустое значение в хранилище секретов (`MigrateLegacyValue`), а в XML пишет пустой `Name`.
+- `CTcpServerComp` и `CWebSocketServerComp` наблюдают набор: изменение JSON при работающем сервере перезапускает их с
+  новой конфигурацией, без перезапуска процесса.
+- Пути к сертификатам и ключу — любые локальные, не сетевые. Пустой путь CA допустим (без проверки клиентов).
+
+Проверено на PumaServerSlTest с самоподписанным сертификатом: HTTPS после включения в JSON (и при запуске, и на лету),
+возврат к HTTP после выключения, XML того же вида, что раньше. С включённым SSL без файлов сервер не слушает порт и
+пишет «Could not enable secure connection (SSL) on Tcp server, the server is not started».
+
 ## 7. CMake
 
 В CMake сервера:
@@ -730,7 +766,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopersistence-temp-in-target-folder`) писал такие пути
 относительно папки временных файлов процесса. Если TEMP и папка XML на разной глубине (служба под LocalSystem),
 путь в XML искажён, и перенос возьмёт искажённый путь. Проверьте значение перед переносом.
-Пароли не переносятся: они и раньше были в хранилище секретов.
+Пароли модуль не переносит: они и раньше были в хранилище секретов. Исключение — пароль ключа SSL Puma: его
+переносит в хранилище сам сервер (раздел 6.10).
 
 **Дописывание.** Параметр может появиться в схеме позже, чем JSON: так у Puma `BackupFolder`,
 `SecurityAuditFile` и `SchedulerParams` перешли в схему, когда у установок уже был JSON с остальными параметрами. Если в JSON нет
@@ -744,7 +781,8 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 **Откат на старую версию.** `FileAutoPersistence` продолжает сохранять XML. Адаптеры пишут туда копию текущего
 значения в формате прежних компонентов: `ScriptedNumericParam` — в тег `Text`, как `TextStoredNumericParam`;
 `ScriptedEnableableParam` — в `IsEnabled`; `ScriptedTextParam` — в `Text`; `ScriptedTracingConfiguration` — в
-`TracingLevel`; `ScriptedFileNameParam` — абсолютный путь в `Path`. Поэтому старая версия приложения,
+`TracingLevel`; `ScriptedFileNameParam` — абсолютный путь в `Path`; `ScriptedSelectionParam` — `Index` и `OptionId`
+(с `ArchiveOptions` и варианты); `ScriptedSchedulerParams` — `Interval` и `StartTime`. Поэтому старая версия приложения,
 запущенная на тех же файлах, видит актуальные значения.
 
 Копия обновляется, когда XML сохраняют приложение или конфигуратор. Если значения меняет только агент при
@@ -930,6 +968,11 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
   сервера он покажет и сохранит настройки основного сервера, как раньше.
 - **Плагины в агенте.** Плагин настроек, загруженный внутри агента (PumaSettingsPlugin), архив сервиса не находит.
 - **Создание JSON.** Файл появляется при первом обращении к настройкам, а не при запуске приложения.
+- **SSL.** Схема не проверяет, что при включённом SSL заданы и читаются сертификат и ключ: сервер с такими
+  настройками не слушает порт (раздел 6.10). Пароль ключа после отката на старую версию пуст: он в хранилище секретов,
+  и зашифрованный ключ старая версия не прочитает, пока пароль не введён снова. Относительный путь к сертификату в
+  старом XML прежний сервер открывал от своей рабочей папки, а перенос считает его от папки XML: проверьте такие
+  пути после переноса.
 - **Аудит.** Изменение JSON при работающем сервере (запись агентом, правка файла) попадает в аудит изменений
   настроек (`SettingsAudit`, событие `ConfigurationChanged` с изменёнными параметрами, без автора), если
   `ServerSettingsAdministration` создаётся при старте сервера (`Flags="1"`, см. ServerSettings.md). Изменение при

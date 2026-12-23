@@ -25,6 +25,7 @@ private slots:
 	void testSelection_NoOptionsWithoutSettings();
 	void testSelection_ChangeIsNotified();
 	void testSelection_SerializedAsSelectionParam();
+	void testSelection_OptionsForAnOlderVersion();
 	void testSelection_CopyFromById();
 	void testScript_PathsByTheLocations();
 	void testFileName_RelativeToTheDataLocation();

@@ -170,6 +170,10 @@ bool CScriptedSelectionParamComp::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(optionId);
 	retVal = retVal && archive.EndTag(selectedOptionIdTag);
 
+	if (*m_archiveOptionsAttrPtr){
+		retVal = retVal && SerializeOptions(archive);
+	}
+
 	return retVal;
 }
 
@@ -240,6 +244,62 @@ bool CScriptedSelectionParamComp::EnsureOptions() const
 	m_hasOptions = true;
 
 	return true;
+}
+
+
+bool CScriptedSelectionParamComp::SerializeOptions(iser::IArchive& archive) const
+{
+	// The tags of iprm::COptionsManager
+	static iser::CArchiveTag optionsTag("Options", "List of dynamic options", iser::CArchiveTag::TT_MULTIPLE);
+	static iser::CArchiveTag optionTag("OptionInfo", "Meta-information about an option", iser::CArchiveTag::TT_GROUP, &optionsTag);
+	static iser::CArchiveTag optionNameTag("Name", "Name of the option", iser::CArchiveTag::TT_LEAF, &optionTag);
+	static iser::CArchiveTag optionDescriptionTag("Description", "Description of the option", iser::CArchiveTag::TT_LEAF, &optionTag);
+	static iser::CArchiveTag optionIdTag("ID", "ID of the option", iser::CArchiveTag::TT_LEAF, &optionTag);
+	static iser::CArchiveTag enabledTag("Enabled", "Is option enabled", iser::CArchiveTag::TT_LEAF, &optionTag);
+
+	const bool isStoring = archive.IsStoring();
+
+	int optionsCount = isStoring ? GetOptionsCount() : 0;
+
+	bool retVal = archive.BeginMultiTag(optionsTag, optionTag, optionsCount);
+
+	// Options read are ignored, like the selection: the schema gives them
+	for (int optionIndex = 0; optionIndex < optionsCount; ++optionIndex){
+		QString name;
+		QString description;
+		QByteArray id;
+		bool isEnabled = true;
+		if (isStoring){
+			name = GetOptionName(optionIndex);
+			description = GetOptionDescription(optionIndex);
+			id = GetOptionId(optionIndex);
+			isEnabled = IsOptionEnabled(optionIndex);
+		}
+
+		retVal = retVal && archive.BeginTag(optionTag);
+
+		retVal = retVal && archive.BeginTag(optionNameTag);
+		retVal = retVal && archive.Process(name);
+		retVal = retVal && archive.EndTag(optionNameTag);
+
+		retVal = retVal && archive.BeginTag(optionDescriptionTag);
+		retVal = retVal && archive.Process(description);
+		retVal = retVal && archive.EndTag(optionDescriptionTag);
+
+		retVal = retVal && archive.BeginTag(optionIdTag);
+		retVal = retVal && archive.Process(id);
+		retVal = retVal && archive.EndTag(optionIdTag);
+
+		retVal = retVal && archive.BeginTag(enabledTag);
+		retVal = retVal && archive.Process(isEnabled);
+		retVal = retVal && archive.EndTag(enabledTag);
+
+		retVal = retVal && archive.EndTag(optionTag);
+	}
+
+	retVal = retVal && archive.EndTag(optionsTag);
+
+	return retVal;
 }
 
 
