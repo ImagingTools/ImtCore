@@ -9,6 +9,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { compile } = require('../../compiler/index')
+const { load, applicationPart } = require('../bench/lib')
 
 function write(root, files){
     for(let [name, text] of Object.entries(files)){
@@ -74,7 +75,7 @@ test('a qrc prefix outside /qml/ is part of the url', () => {
         'app/app.qrc': '<RCC>\n    <qresource prefix="/Icons"/>\n    <qresource prefix="/Icons">\n'
             + '        <file alias="Page.qml">Page.qml</file>\n    </qresource>\n</RCC>\n',
     }, 'app/Main.qml')
-    assert.ok(code.includes('"Icons/Page.qml"'), 'the prefix and the alias are both in the url')
+    assert.ok(code.includes('"qrc:/Icons/Page.qml"'), 'the prefix and the alias are both in the url')
     assert.ok(!code.includes('"Page.qml"'), 'the url is not relative to the entry dir')
 })
 
@@ -96,11 +97,73 @@ test('Qt.createComponent finds a file by a qrc url outside /qml/', () => {
             + '        <file alias="AdministrationPage.qml">AdministrationPage.qml</file>\n'
             + '    </qresource>\n</RCC>\n',
     }, 'iotqml/Main.qml')
-    const { load, applicationPart } = require('../bench/lib')
     let { root, dispose } = load(applicationPart(code))
     try {
         assert.equal(root.status, 1)
         assert.equal(root.marker, 'admin page')
+    } finally {
+        dispose()
+    }
+})
+
+test('resource URLs with and without /qml/ load distinct components', () => {
+    const code = bundle({
+        'Main.qml': `import QtQuick
+Item {
+    function marker(url) {
+        return Qt.createComponent(url).createObject(this).objectName
+    }
+}`,
+        'SharedPage.qml': 'import QtQuick\nItem { objectName: "shared" }\n',
+        'ProductPage.qml': 'import QtQuick\nItem { objectName: "product" }\n',
+        'app.qrc': `<RCC>
+    <qresource prefix="/qml/IotPlatform"><file alias="Page.qml">SharedPage.qml</file></qresource>
+    <qresource prefix="/IotPlatform"><file alias="Page.qml">ProductPage.qml</file></qresource>
+</RCC>`,
+    }, 'Main.qml')
+    const { root, dispose } = load(applicationPart(code))
+    try {
+        assert.equal(root.marker('qrc:/qml/IotPlatform/Page.qml'), 'shared')
+        assert.equal(root.marker('qrc:/IotPlatform/Page.qml'), 'product')
+    } finally {
+        dispose()
+    }
+})
+
+test('relative URLs from a product page retain the resource prefix', () => {
+    const code = bundle({
+        'Main.qml': `import QtQuick
+Item {
+    property var page
+    Component.onCompleted: page = Qt.createComponent("qrc:/IotPlatform/Pages/Page.qml").createObject(this)
+}`,
+        'Page.qml': `import QtQuick
+Item {
+    property url componentUrl
+    property var sibling
+    Component.onCompleted: {
+        let component = Qt.createComponent("../Sibling.qml")
+        componentUrl = component.url
+        sibling = Qt.createComponent(component.url).createObject(this)
+    }
+}`,
+        'Sibling.qml': `import QtQuick
+Item {
+    objectName: "sibling"
+    property url iconUrl: Qt.resolvedUrl("Icons/Menu.svg?size=16#symbol")
+}`,
+        'app.qrc': `<RCC>
+    <qresource prefix="/IotPlatform">
+        <file alias="Pages/Page.qml">Page.qml</file>
+        <file>Sibling.qml</file>
+    </qresource>
+</RCC>`,
+    }, 'Main.qml')
+    const { root, dispose } = load(applicationPart(code))
+    try {
+        assert.equal(root.page.componentUrl, 'qrc:/IotPlatform/Sibling.qml')
+        assert.equal(root.page.sibling.objectName, 'sibling')
+        assert.equal(root.page.sibling.iconUrl, 'qrc:/IotPlatform/Icons/Menu.svg?size=16#symbol')
     } finally {
         dispose()
     }

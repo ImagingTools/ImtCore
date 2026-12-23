@@ -40,7 +40,7 @@ function readFileModel(fileName, cache){
     let ast = cache ? cache.parse(fileName, source, () => parser.parse(source)) : parser.parse(source)
     let name = path.basename(fileName, '.qml')
     let model = new FileModel(name, fileName).build(ast)
-    model.createsComponents = source.includes('createComponent')
+    model.usesScopedQt = /createComponent|createQmlObject|resolvedUrl/.test(source)
     model.createsQmlObjects = source.includes('createQmlObject')
     // `import "dir"` and `import "x.js"` in the strings of a file that builds documents with Qt.createQmlObject: the bundle
     // takes them, as Qt would read them from the disk
@@ -82,8 +82,8 @@ function normalizeResource(resource){
     return parts.join('/')
 }
 
-// The .qrc files of a dir: file -> its resource path, as Qt serves it (the prefix of its qresource and its alias,
-// or its path). The /qml/ prefix is the root of the bundle, so it is left out of the key; another prefix stays in it.
+// The .qrc files of a dir: file -> its bundle key. Keep URLs under qrc:/qml/ relative to that directory and
+// use full resource URLs for files outside it.
 const qrcDirs = new Map()
 function readQrcDir(dir){
     let dirKey = pathKey(dir)
@@ -111,8 +111,10 @@ function readQrcDir(dir){
             let resource = normalizeResource((prefix ? prefix + '/' : '') + (alias || file))
             if(!urls.$resources.has(resource)) urls.$resources.set(resource, path.resolve(dir, file))
             let fileKey = pathKey(path.resolve(dir, file))
-            if(!urls.has(fileKey) || resource.startsWith('qml/')){
-                urls.set(fileKey, resource.startsWith('qml/') ? resource.slice(4) : resource)
+            let previous = urls.get(fileKey)
+            let underQml = resource.startsWith('qml/')
+            if(!previous || (underQml && previous.startsWith('qrc:/'))){
+                urls.set(fileKey, underQml ? resource.slice(4) : 'qrc:/' + resource)
             }
         }
     }

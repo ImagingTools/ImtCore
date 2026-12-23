@@ -2,7 +2,7 @@
 
 // ---- Loader -------------------------------------------------------------------------------
 
-const files = {}        // qrc path under qml/ ("imtgui/Panels/X.qml") -> class
+const files = {}        // bundle key (relative to qrc:/qml/ or a full qrc URL) -> class
 let byName = null       // file name -> paths, built on the first lookup by name
 
 function normalize(url){
@@ -28,11 +28,12 @@ function findFile(url, base = ''){
 
 function find(url, base){
     let text = String(url).replace(/[?#].*$/, '')
+    if(/^qrc:/i.test(text)) return resolveExact(text).type
     let absolute = /^[a-z]+:/i.test(text) || text.startsWith('/')
     let key = normalize(text.replace(/^[a-z]+:/i, '').replace(/^\/*(qml\/)?/, ''))
     if(!absolute && base){
-        let resolved = normalize(base.slice(0, base.lastIndexOf('/') + 1) + text)
-        if(files[resolved]) return files[resolved]
+        let { type } = resolveExact(text, base)
+        if(type) return type
     }
     if(files[key]) return files[key]
     if(!byName){
@@ -58,23 +59,22 @@ function resolveExact(url, base = ''){
     let text = String(url)
     let suffix = (text.match(/[?#].*$/) || [''])[0]
     let path = text.slice(0, text.length - suffix.length)
-    let key = null
     let scheme = (path.match(/^([a-z][a-z0-9+.-]*):/i) || [])[1]
+    let resource
     if(scheme){
         if(scheme.toLowerCase() !== 'qrc') return { url: text, key: null, type: null }
-        let rest = path.slice(scheme.length + 1).replace(/^\/+/, '')
-        // qrc:/qml/ is the root of the bundle; another resource prefix, as qrc:/IotPlatform/ of a product, is part of the key
-        key = rest.startsWith('qml/') ? normalize(rest.slice(4)) : normalize(rest)
-        if(!key) key = null
-        return { url: key === null ? text : 'qrc:/' + rest + suffix, key, type: key === null ? null : files[key] || null }
+        resource = normalize(path.slice(scheme.length + 1))
     } else if(path.startsWith('/')){
-        let rest = path.replace(/^\/+/, '')
-        key = rest.startsWith('qml/') ? normalize(rest.slice(4)) : null
+        resource = normalize(path)
     } else {
-        key = normalize(base.slice(0, base.lastIndexOf('/') + 1) + path)
+        let directory = base.slice(0, base.lastIndexOf('/') + 1)
+        let resourceDirectory = directory.startsWith('qrc:/') ? directory.slice(5) : 'qml/' + directory
+        resource = normalize(resourceDirectory + path)
     }
-    if(key === null) return { url: 'qrc:' + (path.startsWith('/') ? path : '/' + path) + suffix, key: null, type: null }
-    return { url: 'qrc:/qml/' + key + suffix, key, type: files[key] || null }
+    let resolved = 'qrc:/' + resource
+    // Keep existing keys under /qml/ and reserve full URLs for the other resources.
+    let key = resource.startsWith('qml/') ? resource.slice(4) : resource ? resolved : null
+    return { url: resolved + suffix, key, type: key === null ? null : files[key] || null }
 }
 
 module.exports = { files, findFile, load, resolveExact }
