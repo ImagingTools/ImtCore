@@ -27,6 +27,7 @@ private slots:
 	void testAddWithoutMembership_LeavesTheUserOutside();
 	void testAddWithoutMembership_GivesOnlyWhatTheCallerHolds();
 	void testAddWithoutMembership_RefusesAnUnreadableGroup();
+	void testAddWithoutMembership_AGroupGivesOnlyWhatTheCallerHoldsInEveryProduct();
 	void testAdd_RequiresANewPasswordAtTheFirstSignIn();
 };
 

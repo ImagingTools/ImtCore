@@ -1261,14 +1261,21 @@ inline bool CheckSharedUserChange(
 
 /**
 	Check what joining a group gives in the other products: the caller has to hold it there.
+	\param isUsedInOrganization	[optional] False when the group is given to be used outside of the organization of the request,
+								\see CheckGrantedPermissions.
 */
 inline bool CheckGroupGrantsInOtherProducts(
 			const imtgql::IGqlContext* gqlContextPtr,
 			const imtauth::IUserGroupInfo& group,
-			QString& errorMessage)
+			QString& errorMessage,
+			bool isUsedInOrganization = true)
 {
 	const imtauth::IUserInfo* callerPtr = gqlContextPtr != nullptr ? gqlContextPtr->GetUserInfo() : nullptr;
-	if (callerPtr == nullptr || callerPtr->IsAdmin() || !gqlContextPtr->GetTenantId().isEmpty()){
+	if (callerPtr == nullptr || callerPtr->IsAdmin()){
+		return true;
+	}
+
+	if (isUsedInOrganization && !gqlContextPtr->GetTenantId().isEmpty()){
 		return true;
 	}
 
@@ -1277,7 +1284,8 @@ inline bool CheckGroupGrantsInOtherProducts(
 			continue;
 		}
 
-		const QByteArrayList heldPermissions = callerPtr->GetPermissions(productId);
+		// Within an organization the caller holds nothing outside of its scope
+		const QByteArrayList heldPermissions = imtgql::CollectTenantScopedPermissions(*gqlContextPtr, callerPtr->GetPermissions(productId));
 		for (const QByteArray& permission : group.GetPermissions(productId)){
 			if (!imtauth::HasPermission(heldPermissions, permission)){
 				errorMessage = QStringLiteral("The group gives permissions in the product '%1' that you do not hold").arg(QString::fromUtf8(productId));
@@ -1312,21 +1320,27 @@ inline bool CheckUserAccountChange(
 
 
 /**
-	Check what the groups a user joins give in the other products.
+	Check what the groups a user joins give in the other products. Their parent groups give their permissions as well.
 	\param groupProviderPtr Reads the joined groups.
+	\param isUsedInOrganization	[optional] \see CheckGroupGrantsInOtherProducts.
 */
 inline bool CheckJoinedUserGroups(
 			const imtgql::IGqlContext* gqlContextPtr,
 			const imtauth::IUserGroupInfoProvider* groupProviderPtr,
 			const QByteArrayList& previousGroups,
 			const QByteArrayList& groups,
-			QString& errorMessage)
+			QString& errorMessage,
+			bool isUsedInOrganization = true)
 {
-	const QSet<QByteArray> previousSet(previousGroups.cbegin(), previousGroups.cend());
-	for (const QByteArray& groupId : groups){
-		if (previousSet.contains(groupId)){
+	QSet<QByteArray> checkedGroupIds(previousGroups.cbegin(), previousGroups.cend());
+	QByteArrayList pendingGroupIds = groups;
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray groupId = pendingGroupIds.takeFirst();
+		if (checkedGroupIds.contains(groupId)){
 			continue;
 		}
+
+		checkedGroupIds.insert(groupId);
 
 		const imtauth::IUserGroupInfoSharedPtr groupPtr = groupProviderPtr != nullptr ? groupProviderPtr->GetUserGroup(groupId) : imtauth::IUserGroupInfoSharedPtr();
 		if (!groupPtr.IsValid()){
@@ -1335,9 +1349,11 @@ inline bool CheckJoinedUserGroups(
 			return false;
 		}
 
-		if (!CheckGroupGrantsInOtherProducts(gqlContextPtr, *groupPtr, errorMessage)){
+		if (!CheckGroupGrantsInOtherProducts(gqlContextPtr, *groupPtr, errorMessage, isUsedInOrganization)){
 			return false;
 		}
+
+		pendingGroupIds += groupPtr->GetParentGroups();
 	}
 
 	return true;

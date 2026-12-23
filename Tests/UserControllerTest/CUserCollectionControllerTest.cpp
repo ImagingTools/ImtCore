@@ -13,11 +13,13 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtcrypt/CMD5HashCalculator.h>
 #include <imtauth/CRole.h>
+#include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/ITenantMembershipManager.h>
+#include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauthgql/CAssignmentCollector.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
 #include <imtgql/CGqlContext.h>
@@ -30,6 +32,7 @@ namespace
 
 
 const QByteArray s_productId = QByteArrayLiteral("Product");
+const QByteArray s_otherProductId = QByteArrayLiteral("OtherProduct");
 const QByteArray s_tenantId = QByteArrayLiteral("A");
 const QByteArray s_userId = QByteArrayLiteral("carol");
 
@@ -187,6 +190,46 @@ private:
 };
 
 
+class CTestGroupProviderComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::IUserGroupInfoProvider
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestGroupProviderComp);
+		I_REGISTER_INTERFACE(imtauth::IUserGroupInfoProvider);
+	I_END_COMPONENT;
+
+	virtual const imtbase::ICollectionInfo& GetUserGroupList() const override { return m_groupList; }
+	virtual imtauth::IUserGroupInfoSharedPtr GetUserGroup(const QByteArray& groupId, const iprm::IParamsSet* /*paramsPtr*/) const override
+	{
+		return m_groups.value(groupId);
+	}
+
+	void AddGroup(
+				const QByteArray& groupId,
+				const QByteArray& productId,
+				const QByteArrayList& permissions,
+				const QByteArray& parentGroupId = QByteArray())
+	{
+		imtauth::IUserGroupInfoSharedPtr groupPtr(new imtauth::CIdentifiableUserGroupInfo);
+		if (!productId.isEmpty()){
+			groupPtr->SetLocalPermissions(productId, permissions);
+		}
+		if (!parentGroupId.isEmpty()){
+			groupPtr->AddParentGroup(parentGroupId);
+		}
+
+		m_groups.insert(groupId, groupPtr);
+	}
+
+private:
+	imtbase::CCollectionInfo m_groupList;
+	QHash<QByteArray, imtauth::IUserGroupInfoSharedPtr> m_groups;
+};
+
+
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> CHashCalculatorComp;
 
 
@@ -200,6 +243,7 @@ public:
 		bindings->InitComponent();
 		memberships->InitComponent();
 		roles->InitComponent();
+		groups->InitComponent();
 		hashCalculator->InitComponent();
 		userFactory->SetRef("RoleProvider", roles);
 
@@ -208,6 +252,7 @@ public:
 		controller->SetRef("BindingManager", bindings);
 		controller->SetRef("MembershipManager", memberships);
 		controller->SetRef("RoleInfoProvider", roles);
+		controller->SetRef("UserGroupInfoProvider", groups);
 		controller->SetRef("HashCalculator", hashCalculator);
 		controller->SetFactory("UserFactory", &userFactory);
 		controller->InitComponent();
@@ -253,7 +298,7 @@ public:
 	}
 
 	/**
-		UserAdd of the user in the organization A by its member who may read and write the product.
+		UserAdd of the user in the organization A by its member who may read and write both products.
 		\param tenantPermissions	The scope of the organization.
 		\return The error, empty when the user was created.
 	*/
@@ -294,6 +339,7 @@ public:
 		imtauth::CIdentifiableUserInfo caller;
 		caller.SetId(QByteArrayLiteral("anna"));
 		caller.SetLocalPermissions(s_productId, {QByteArrayLiteral("/Read"), QByteArrayLiteral("/Write")});
+		caller.SetLocalPermissions(s_otherProductId, {QByteArrayLiteral("/Read"), QByteArrayLiteral("/Write")});
 
 		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
 		contextPtr->SetUserId(QByteArrayLiteral("anna"));
@@ -329,6 +375,7 @@ public:
 	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
 	icomp::TSimSharedComponentPtr<CTestMembershipManagerComp> memberships;
 	icomp::TSimSharedComponentPtr<CTestRoleProviderComp> roles;
+	icomp::TSimSharedComponentPtr<CTestGroupProviderComp> groups;
 	icomp::TSimSharedComponentPtr<CHashCalculatorComp> hashCalculator;
 	icomp::TSimComponentsFactory<imtauth::CUserInfoComp> userFactory;
 	imtbase::IObjectCollection::DataPtr storedUserPtr;
@@ -449,6 +496,38 @@ void CUserCollectionControllerTest::testAddWithoutMembership_RefusesAnUnreadable
 
 	QVERIFY(!fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("unknown")}).isEmpty());
 	QVERIFY(fixture.GetStoredUser() == nullptr);
+}
+
+
+/**
+	The groups act in every product, and so do their parent groups.
+*/
+void CUserCollectionControllerTest::testAddWithoutMembership_AGroupGivesOnlyWhatTheCallerHoldsInEveryProduct()
+{
+	const QByteArrayList scope({QByteArrayLiteral("/Read")});
+
+	CFixture fixture;
+	fixture.groups->AddGroup("readers", s_otherProductId, {QByteArrayLiteral("/Read")});
+	fixture.groups->AddGroup("writers", s_otherProductId, {QByteArrayLiteral("/Write")});
+	fixture.groups->AddGroup("rulers", s_otherProductId, {QByteArrayLiteral("/Rule")});
+	fixture.groups->AddGroup("subrulers", QByteArray(), {}, "rulers");
+	fixture.groups->AddGroup("orphans", QByteArray(), {}, "removed");
+
+	// The caller does not hold it at all, or holds it outside of the scope of the organization
+	const QString refusal = QStringLiteral("The group gives permissions in the product 'OtherProduct' that you do not hold");
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("rulers")}, scope), refusal);
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("writers")}, scope), refusal);
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers"), QByteArrayLiteral("subrulers")}, scope), refusal);
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("orphans")}, scope), QStringLiteral("Unable to read the group 'removed'"));
+	QVERIFY(fixture.GetStoredUser() == nullptr);
+
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers")}, scope), QString());
+	QVERIFY(fixture.GetStoredUser() != nullptr);
+
+	// A member is bounded by the scope itself
+	CFixture member;
+	member.groups->AddGroup("writers", s_otherProductId, {QByteArrayLiteral("/Write")});
+	QCOMPARE(member.Add(true, std::nullopt, {}, {QByteArrayLiteral("writers")}, scope), QString());
 }
 
 

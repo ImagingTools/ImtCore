@@ -695,9 +695,15 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromReques
 			return nullptr;
 		}
 
-		// The permissions of a group that cannot be read are missing in the check above
+		// The check above knows neither what the groups give in the other products nor the groups that cannot be read
 		if (		!isMember
-					&& !CheckJoinedUserGroups(gqlRequest.GetRequestContext(), m_userGroupInfoProviderCompPtr.GetPtr(), QByteArrayList(), userInfoPtr->GetGroups(), errorMessage)){
+					&& !CheckJoinedUserGroups(
+								gqlRequest.GetRequestContext(),
+								m_userGroupInfoProviderCompPtr.GetPtr(),
+								QByteArrayList(),
+								userInfoPtr->GetGroups(),
+								errorMessage,
+								isMember)){
 			return nullptr;
 		}
 
