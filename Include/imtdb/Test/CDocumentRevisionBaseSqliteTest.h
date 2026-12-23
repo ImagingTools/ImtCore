@@ -54,6 +54,8 @@ private slots:
 	void LegacyWriteAfterTheDocumentWasDeletedIsRefusedTest();
 	void LegacyGeneratedChangesDescribeTheReplacedRevisionTest();
 	void LegacyTextsWithPlaceMarkersAreStoredAsTypedTest();
+	void LegacyRevisionsAreListedForTheGivenDocumentOnlyTest();
+	void LegacyRevisionIsRestoredTest();
 
 private:
 	/**

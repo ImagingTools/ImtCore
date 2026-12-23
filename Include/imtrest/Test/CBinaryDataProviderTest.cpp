@@ -2,6 +2,9 @@
 #include "CBinaryDataProviderTest.h"
 
 
+// STL includes
+#include <limits>
+
 // Qt includes
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
@@ -138,6 +141,26 @@ void CBinaryDataProviderTest::PartOfFileIsGivenTest()
 	QCOMPARE(data, QByteArray("rve"));
 	QVERIFY(fixture.provider->GetData(data, "server.log", 2));
 	QCOMPARE(data, QByteArray("rver"));
+}
+
+
+void CBinaryDataProviderTest::UnusualRangeIsHandledTest()
+{
+	CFixture fixture(m_dir.filePath("logs"));
+
+	QByteArray data;
+	QVERIFY(!fixture.provider->GetData(data, "server.log", -1));
+	QCOMPARE(data, QByteArray());
+
+	QVERIFY(fixture.provider->GetData(data, "server.log", 0, 0));
+	QCOMPARE(data, QByteArray());
+
+	// No buffer is allocated for more than the file has
+	QVERIFY(fixture.provider->GetData(data, "server.log", 2, std::numeric_limits<qint64>::max()));
+	QCOMPARE(data, QByteArray("rver"));
+
+	QVERIFY(fixture.provider->GetData(data, "server.log", 100));
+	QCOMPARE(data, QByteArray());
 }
 
 

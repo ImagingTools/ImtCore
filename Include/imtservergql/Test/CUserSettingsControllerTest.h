@@ -8,8 +8,8 @@
 
 
 /**
-	Test of the storing of the user settings by imtservergql::CUserSettingsControllerComp and by its copy in imtauthgql:
-	settings that the collection refused are not reported as saved.
+	Test of the storing of the user settings by imtservergql::CUserSettingsControllerComp:
+	settings that the collection refused or that could not be created are not reported as saved.
 */
 class CUserSettingsControllerTest: public QObject
 {
@@ -20,6 +20,7 @@ private slots:
 	void SettingsAreStoredTest();
 	void RefusedSettingsAreReportedTest_data();
 	void RefusedSettingsAreReportedTest();
+	void SettingsThatCannotBeCreatedAreReportedTest();
 };
 
 

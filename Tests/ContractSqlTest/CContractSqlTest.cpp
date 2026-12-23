@@ -161,7 +161,10 @@ public:
 
 		QSqlQuery query(QSqlDatabase::database(m_connectionName));
 		query.setForwardOnly(isForwardOnly);
-		if (bindValues.isEmpty()){
+		if (!m_failingStatement.isEmpty() && queryString.startsWith(m_failingStatement) && queryString.contains(m_failingValue)){
+			query.exec(QStringLiteral(R"(SELECT * FROM "MissingTableOfTheTest")"));
+		}
+		else if (bindValues.isEmpty()){
 			query.exec(QString::fromUtf8(queryString));
 		}
 		else if (query.prepare(QString::fromUtf8(queryString))){
@@ -205,10 +208,21 @@ public:
 		m_queryCount = 0;
 	}
 
+	/**
+		Let the queries that begin with \a statement and contain \a value fail; an empty statement ends it.
+	*/
+	void SetFailingQuery(const QByteArray& statement, const QByteArray& value)
+	{
+		m_failingStatement = statement;
+		m_failingValue = value;
+	}
+
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
 	mutable int m_queryCount = 0;
+	QByteArray m_failingStatement;
+	QByteArray m_failingValue;
 };
 
 
@@ -2533,6 +2547,55 @@ void CContractSqlTest::testContractAudience_RemovedAndAddedAgain()
 	QByteArrayList listed;
 	QVERIFY(audience->FilterAudience("c1", UserIds({1, 4, 5, 1, 13}), listed));
 	QCOMPARE(UserNumbers(listed), QStringList({QStringLiteral("1"), QStringLiteral("5")}));
+}
+
+
+void CContractSqlTest::testContractAudience_FailedChangeNamesNobody_data()
+{
+	QTest::addColumn<bool>("isRemoval");
+	QTest::addColumn<QByteArray>("failingStatement");
+
+	QTest::newRow("adding, failed read") << false << QByteArray("SELECT");
+	QTest::newRow("adding, failed write") << false << QByteArray("INSERT");
+	QTest::newRow("removal, failed read") << true << QByteArray("SELECT");
+	QTest::newRow("removal, failed write") << true << QByteArray("UPDATE");
+}
+
+
+void CContractSqlTest::testContractAudience_FailedChangeNamesNobody()
+{
+	QFETCH(bool, isRemoval);
+	QFETCH(QByteArray, failingStatement);
+
+	MemberProviderPtr provider;
+	AudiencePtr audience;
+	QVERIFY(SeedAudience(provider, audience));
+
+	imtauth::ContractAudienceChange change;
+	if (isRemoval){
+		QVERIFY(audience->AddUsers(AddRequest("c1", {1, 2, 3}), change));
+	}
+
+	const QStringList listBefore = Audience(audience, AudienceRequest("c1"));
+
+	// The first portion of 500 users changes the list, the second one, with the user 3, fails
+	imtauth::ContractAudienceAddRequest request = AddRequest("c1", {1, 2});
+	for (int i = 0; i < 498; ++i){
+		request.userIds << UserId(1000 + i);
+	}
+	request.userIds << UserId(3);
+
+	s_enginePtr->SetFailingQuery(failingStatement, UserId(3));
+	const bool isChanged = isRemoval ? audience->RemoveUsers("c1", request.userIds, change) : audience->AddUsers(request, change);
+	s_enginePtr->SetFailingQuery(QByteArray(), QByteArray());
+
+	QVERIFY(!isChanged);
+	QCOMPARE(Change(change), QStringList({QStringLiteral("added=0 already=0 removed=0"), QStringLiteral("users="), QStringLiteral("notFound=")}));
+	QCOMPARE(Audience(audience, AudienceRequest("c1")), listBefore);
+
+	// The same change without the failure passes
+	QVERIFY(isRemoval ? audience->RemoveUsers("c1", request.userIds, change) : audience->AddUsers(request, change));
+	QCOMPARE(isRemoval ? change.removedCount : change.addedCount, 3);
 }
 
 

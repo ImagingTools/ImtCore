@@ -22,9 +22,7 @@ bool CBinaryDataProviderComp::GetData(
 			qint64 readFromPosition,
 			qint64 readMaxLength) const
 {
-	Q_ASSERT(readMaxLength != 0);
 	if (readFromPosition < 0){
-		I_CRITICAL();
 		return false;
 	}
 
@@ -85,8 +83,9 @@ bool CBinaryDataProviderComp::GetData(
 		return false;
 	}
 
-	const qint64 readLen = (readMaxLength < 0) ? file.size() - readFromPosition : readMaxLength;
-	data = file.read(readLen);
+	// The buffer is allocated for the whole length before the reading, so a length beyond the end of the file is cut
+	const qint64 restLength = qMax<qint64>(0, file.size() - readFromPosition);
+	data = file.read((readMaxLength < 0) ? restLength : qMin(readMaxLength, restLength));
 
 	return true;
 }
