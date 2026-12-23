@@ -44,8 +44,9 @@
 # other packages are looked up in PARTITURA_DIRS (default: the Partitura of
 # SETTINGS_ACC and of ImtCore).
 #
-# The archive is created again when one of the ACC files, VIEW_QML, SETTINGS_SCHEMA,
-# SettingsModel.js, the template or the generator changes. With INSTALL_DESTINATION
+# The archive is created again when one of the ACC files (also of the composites
+# read from PARTITURA_DIRS), VIEW_QML, SETTINGS_SCHEMA, SettingsModel.js, the
+# template or the generator changes. With INSTALL_DESTINATION
 # it is installed there next to the binary (named after OUTPUT_NAME of TARGET, else
 # after TARGET).
 #
@@ -67,6 +68,9 @@
 #     for LocationType 104 and 105, CompanyName of APPLICATION_ELEMENT.
 #   - deploy the archive with the binary (it is in the output directory of TARGET).
 # ---------------------------------------------------------------------------
+
+# The paths of the DEPFILE below, whatever the version of the application asks for
+cmake_policy(SET CMP0116 NEW)
 
 set(IMT_SETTINGS_RESOURCES_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
@@ -121,6 +125,7 @@ function(imt_add_settings_resources)
 	# The files of the archive are gathered under their names in the archive
 	set(contentDir "${ARG_OUTPUT_DIR}/Content")
 	set(configuratorQml "${contentDir}/SettingsConfigurator.qml")
+	set(configuratorDepFile "${ARG_OUTPUT_DIR}/SettingsConfigurator.qml.d")
 
 	add_custom_command(
 		OUTPUT "${configuratorQml}"
@@ -135,8 +140,10 @@ function(imt_add_settings_resources)
 			"-DSERVICE_VERSION=${ARG_SERVICE_VERSION}"
 			"-DTEMPLATE=${template}"
 			"-DOUTPUT=${configuratorQml}"
+			"-DDEPFILE=${configuratorDepFile}"
 			-P "${generator}"
 		DEPENDS "${settingsAcc}" "${applicationAcc}" "${template}" "${generator}"
+		DEPFILE "${configuratorDepFile}"
 		COMMENT "Generating SettingsConfigurator.qml for ${ARG_TARGET}"
 		VERBATIM)
 

@@ -25,12 +25,18 @@ file(READ "${SCHEMA}" schema)
 
 set(defaults "")
 if(DEFINED DEFAULTS_FILE)
-	file(STRINGS "${DEFAULTS_FILE}" defaults)
+	# Without the encoding a line ends at its first character that is not ASCII
+	file(STRINGS "${DEFAULTS_FILE}" defaults ENCODING UTF-8)
 endif()
 
 if(DEFINED CONFIGURATOR_QML)
-	file(STRINGS "${CONFIGURATOR_QML}" relativePathLines REGEX "settingsRelativePath:")
+	file(STRINGS "${CONFIGURATOR_QML}" relativePathLines REGEX "settingsRelativePath:" ENCODING UTF-8)
 	string(REGEX MATCH "settingsRelativePath: \"([^\"]*)\"" relativePathLine "${relativePathLines}")
+	if(relativePathLine STREQUAL "")
+		# The schema would silently keep the settings files of another application
+		message(FATAL_ERROR "SetSettingsSchemaDefaults: there is no settingsRelativePath in '${CONFIGURATOR_QML}'")
+	endif()
+
 	set(applicationLegacyFile "${CMAKE_MATCH_1}")
 
 	string(JSON schemaLegacyFile ERROR_VARIABLE error GET "${schema}" legacyFile)

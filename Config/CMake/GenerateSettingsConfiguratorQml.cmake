@@ -42,6 +42,9 @@
 #   PARTITURA_DIRS (optional) - directories of the ACC packages, separated by '|'.
 #   SERVICE_VERSION (optional) - version of the service.
 #   TEMPLATE - SettingsConfigurator.qml.in, OUTPUT - the generated file.
+#   DEPFILE (optional) - file to write the ACC files of the composites read from
+#       PARTITURA_DIRS to, as dependencies of OUTPUT (DEPFILE of add_custom_command):
+#       which ones they are is known only here.
 # ---------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.26)
@@ -167,6 +170,7 @@ function(_acc_load_component packageId componentId outVar)
 		set(accFile "${partituraDir}/${packageId}.arp/${componentId}.acc")
 		if(EXISTS "${accFile}")
 			file(READ "${accFile}" accContent)
+			set_property(GLOBAL APPEND PROPERTY IMT_READ_COMPONENT_FILES "${accFile}")
 			set(${outVar} "${accContent}" PARENT_SCOPE)
 			return()
 		endif()
@@ -554,5 +558,24 @@ configure_file("${TEMPLATE}" "${OUTPUT}" @ONLY NEWLINE_STYLE UNIX)
 
 # configure_file() keeps the time stamp of an unchanged output: mark it as up to date for the build
 file(TOUCH_NOCREATE "${OUTPUT}")
+
+if(DEFINED DEPFILE AND NOT DEPFILE STREQUAL "")
+	get_property(componentFiles GLOBAL PROPERTY IMT_READ_COMPONENT_FILES)
+	list(REMOVE_DUPLICATES componentFiles)
+
+	set(depFileContent "")
+	foreach(depFilePath "${OUTPUT}:" ${componentFiles})
+		# The escapes of a Makefile
+		string(REPLACE "$" "$$" depFilePath "${depFilePath}")
+		string(REPLACE "#" "\\#" depFilePath "${depFilePath}")
+		string(REPLACE " " "\\ " depFilePath "${depFilePath}")
+		if(NOT depFileContent STREQUAL "")
+			string(APPEND depFileContent " \\\n  ")
+		endif()
+		string(APPEND depFileContent "${depFilePath}")
+	endforeach()
+
+	file(WRITE "${DEPFILE}" "${depFileContent}\n")
+endif()
 
 message(STATUS "Generated ${OUTPUT}: LocationType=${locationType}, path=\"${settingsPath}\", company=\"${companyName}\", connections=${generatedConnectionCount}")
