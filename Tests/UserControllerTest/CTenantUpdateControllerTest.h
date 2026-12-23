@@ -22,6 +22,9 @@ private slots:
 	void testEditRights_ChangeNeitherOwnerNorMembers();
 	void testMembers_InviteAndExcludeAreSeparate();
 	void testMembers_AMemberLeaves();
+	void testMembers_LeavingAllowsNothingElse();
+	void testMembers_UnknownUserChangesNothing();
+	void testMembers_FailedAdditionIsReported();
 	void testOwner_ChangedByTheOwnerAndTheSuperuserOnly();
 	void testUnchangedFields_NeedNoRight();
 	void testOutsiders_AreRefused();

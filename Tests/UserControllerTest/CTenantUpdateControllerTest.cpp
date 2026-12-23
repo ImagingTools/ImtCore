@@ -156,6 +156,8 @@ public:
 	bool m_isListReadFailing = false;
 	/// The membership of this user cannot be read
 	QByteArray m_unreadableUserId;
+	/// The new membership cannot be stored
+	bool m_isAddFailing = false;
 
 	virtual MembershipIds GetMembershipsByTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override
 	{
@@ -204,7 +206,7 @@ public:
 	}
 	virtual QByteArray AddMembership(const QByteArray& userId, const QByteArray& tenantId) override
 	{
-		if (tenantId != s_alphaId || m_members.contains(userId)){
+		if (tenantId != s_alphaId || m_members.contains(userId) || m_isAddFailing){
 			return {};
 		}
 
@@ -542,14 +544,99 @@ void CTenantUpdateControllerTest::testMembers_InviteAndExcludeAreSeparate()
 
 void CTenantUpdateControllerTest::testMembers_AMemberLeaves()
 {
-	// As in the organization editor: who leaves needs no right to exclude
-	CFixture fixture;
-	fixture.memberships->m_members[s_annaId] = {imtauthgql::s_changeOrganizationNamePermission};
+	// As in the organization editor: who leaves needs no right, neither to exclude nor any other
 	sdlauth::CUpdateTenantInput input = CFixture::MakeInput();
 	CFixture::SetMembers(input, {s_olgaId, s_borisId});
 
-	QCOMPARE(fixture.Update(s_annaId, input), QString());
-	QCOMPARE(fixture.memberships->m_members.keys(), QByteArrayList({s_olgaId, s_borisId}));
+	for (const QByteArrayList& permissions : {QByteArrayList(), QByteArrayList{imtauthgql::s_changeOrganizationNamePermission}}){
+		CFixture fixture;
+		fixture.memberships->m_members[s_annaId] = permissions;
+
+		QCOMPARE(fixture.Update(s_annaId, input), QString());
+		QCOMPARE(fixture.memberships->m_members.keys(), QByteArrayList({s_olgaId, s_borisId}));
+		QCOMPARE(fixture.invitations->m_revokedSenderIds, QByteArrayList({s_annaId}));
+		QCOMPARE(fixture.tenants->m_name, QStringLiteral("Alpha"));
+		QCOMPARE(fixture.tenants->m_ownerId, s_olgaId);
+	}
+}
+
+
+void CTenantUpdateControllerTest::testMembers_LeavingAllowsNothingElse()
+{
+	// Anna has no right at all
+	CFixture fixture;
+	// Copies of an input share its fields
+	auto makeLeaving = [](){
+		sdlauth::CUpdateTenantInput retVal = CFixture::MakeInput();
+		CFixture::SetMembers(retVal, {s_olgaId, s_borisId});
+
+		return retVal;
+	};
+
+	sdlauth::CUpdateTenantInput input = makeLeaving();
+	input.name = QStringLiteral("Renamed");
+	QCOMPARE(fixture.Update(s_annaId, input), s_nameRefusal);
+
+	input = makeLeaving();
+	input.description = QStringLiteral("Second");
+	QCOMPARE(fixture.Update(s_annaId, input), s_descriptionRefusal);
+
+	input = makeLeaving();
+	input.ownerId = s_borisId;
+	QCOMPARE(fixture.Update(s_annaId, input), s_ownerRefusal);
+
+	input = makeLeaving();
+	input.tenantPermissions.Emplace().FromList({"/Product/View"});
+	QVERIFY(!fixture.Update(s_annaId, input).isEmpty());
+
+	input = makeLeaving();
+	CFixture::SetMembers(input, {s_olgaId});
+	QCOMPARE(fixture.Update(s_annaId, input), s_excludeRefusal);
+
+	input = makeLeaving();
+	CFixture::SetMembers(input, {s_olgaId, s_borisId, s_evaId});
+	QCOMPARE(fixture.Update(s_annaId, input), s_inviteRefusal);
+
+	// She stays: nothing opens the request to her
+	input = makeLeaving();
+	CFixture::SetMembers(input, {s_olgaId, s_annaId, s_borisId});
+	QVERIFY(fixture.Update(s_annaId, input).startsWith(QStringLiteral("Access denied")));
+
+	// Neither a user who is no member nor a member working in another organization leaves
+	QVERIFY(fixture.Update(s_evaId, makeLeaving()).startsWith(QStringLiteral("Access denied")));
+	QVERIFY(fixture.Update(s_annaId, makeLeaving(), s_betaId).startsWith(QStringLiteral("Access denied")));
+	QVERIFY(fixture.IsUntouched());
+}
+
+
+void CTenantUpdateControllerTest::testMembers_UnknownUserChangesNothing()
+{
+	// Boris would be removed and the organization renamed by the same request
+	CFixture fixture;
+	sdlauth::CUpdateTenantInput input = CFixture::MakeInput();
+	input.name = QStringLiteral("Renamed");
+
+	for (const QByteArray& userId : {QByteArrayLiteral("eva"), QByteArrayLiteral("b0000000-0000-4000-8000-000000000099")}){
+		CFixture::SetMembers(input, {s_olgaId, s_annaId, userId});
+		QCOMPARE(fixture.Update(s_olgaId, input), QStringLiteral("User '%1' not found").arg(QString::fromUtf8(userId)));
+		QVERIFY(fixture.IsUntouched());
+	}
+}
+
+
+void CTenantUpdateControllerTest::testMembers_FailedAdditionIsReported()
+{
+	CFixture fixture;
+	fixture.memberships->m_isAddFailing = true;
+	sdlauth::CUpdateTenantInput input = CFixture::MakeInput();
+	CFixture::SetMembers(input, {s_olgaId, s_annaId, s_borisId, s_evaId});
+
+	QCOMPARE(fixture.Update(s_olgaId, input), QStringLiteral("A member could not be added. Try again."));
+
+	// The request is repeated as it is
+	fixture.memberships->m_isAddFailing = false;
+	QCOMPARE(fixture.Update(s_olgaId, input), QString());
+	QVERIFY(fixture.memberships->m_members.contains(s_evaId));
 }
 
 

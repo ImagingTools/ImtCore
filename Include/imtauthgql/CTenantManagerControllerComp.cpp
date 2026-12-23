@@ -70,6 +70,29 @@ bool UserExists(const imtbase::IObjectCollection* userCollectionPtr, const QByte
 }
 
 
+/// The active member of the request leaves the organization: the members it sends are without the member itself
+bool IsLeavingTenant(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QSet<QByteArray>& newUserIds)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || (!contextPtr->GetTenantId().isEmpty() && contextPtr->GetTenantId() != tenantId)){
+		return false;
+	}
+
+	const QByteArray userId = contextPtr->GetUserId();
+	if (userId.isEmpty() || newUserIds.contains(userId)){
+		return false;
+	}
+
+	const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManager.FindMembership(userId, tenantId);
+
+	return membershipPtr.IsValid() && membershipPtr->IsActive();
+}
+
+
 } // anonymous namespace
 
 
@@ -460,9 +483,19 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
-	// Who may change any field gets in; each changed field is checked by its own right below
+	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
+	QSet<QByteArray> newUserIds;
+	if (syncsMembers){
+		for (const auto& member : *arguments.input->members){
+			if (member->id){
+				newUserIds << *member->id;
+			}
+		}
+	}
+
+	// Who may change any field gets in, and a member who leaves; each changed field is checked by its own right below
 	QString accessError;
-	if (!HasTenantManageAccess(
+	if (!(syncsMembers && IsLeavingTenant(*m_membershipManagerCompPtr, gqlRequest, tenantId, newUserIds)) && !HasTenantManageAccess(
 				*m_tenantManagerCompPtr.GetPtr(),
 				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
 				gqlRequest,
@@ -582,10 +615,9 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
 
 	// The members to sync are read before anything changes
-	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
 	QSet<QByteArray> currentUserIds;
 	QMap<QByteArray, QByteArray> userIdToMembershipId; // userId -> membershipId
-	QSet<QByteArray> newUserIds;
+	QSet<QByteArray> addedUserIds;
 	QSet<QByteArray> keptUserIds;
 	if (syncsMembers){
 		// A member that was not read would look like a new one, and its removal would be left out
@@ -607,12 +639,6 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 			return response;
 		}
 
-		for (const auto& member : *arguments.input->members){
-			if (member->id){
-				newUserIds << *member->id;
-			}
-		}
-
 		// The owner and the creator are never removed, as in the organization editor
 		keptUserIds = newUserIds;
 		keptUserIds << ownerId << currentTenantPtr->GetCreatorId();
@@ -623,11 +649,20 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		// As in the organization editor, a member who leaves needs no right
 		QSet<QByteArray> excludedUserIds = currentUserIds - keptUserIds;
 		excludedUserIds.remove(revokedByUserId);
+		addedUserIds = newUserIds - currentUserIds;
 		if ((!excludedUserIds.isEmpty() && !checkPermission(s_excludeOrganizationMemberPermission))
-					|| (!(newUserIds - currentUserIds).isEmpty() && !checkPermission(s_inviteOrganizationMemberPermission))){
+					|| (!addedUserIds.isEmpty() && !checkPermission(s_inviteOrganizationMemberPermission))){
 			response.errorMessage = permissionError;
 			response.success = false;
 			return response;
+		}
+
+		for (const QByteArray& uid : addedUserIds){
+			if (!imtbase::isValidUuid(uid) || (m_userCollectionCompPtr.IsValid() && !UserExists(m_userCollectionCompPtr.GetPtr(), uid))){
+				response.errorMessage = QStringLiteral("User '%1' not found").arg(QString::fromUtf8(uid));
+				response.success = false;
+				return response;
+			}
 		}
 
 		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
@@ -694,9 +729,15 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		}
 
 		// Add memberships for new users
-		for (const QByteArray& uid : newUserIds){
-			if (!currentUserIds.contains(uid) && !m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
+		for (const QByteArray& uid : addedUserIds){
+			if (!m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
 				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, uid);
+			}
+			else if (!m_membershipManagerCompPtr->IsMember(uid, tenantId)){
+				// A user another request added meanwhile is a member as wanted
+				response.errorMessage = QStringLiteral("A member could not be added. Try again.");
+				response.success = false;
+				return response;
 			}
 		}
 	}

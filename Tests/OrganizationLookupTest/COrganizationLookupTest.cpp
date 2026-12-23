@@ -4481,12 +4481,13 @@ void COrganizationLookupTest::testContracts_RemovedDraftTakesItsUserList()
 	QString error;
 	const QByteArray keptId = fixture.CreateAudienceContract(actor, true, error);
 	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
-	QVERIFY2(!keptId.isEmpty() && !contractId.isEmpty(), qPrintable(error));
+	const QByteArray changedId = fixture.CreateAudienceContract(actor, true, error);
+	QVERIFY2(!keptId.isEmpty() && !contractId.isEmpty() && !changedId.isEmpty(), qPrintable(error));
 
 	imtauth::ContractAudienceAddRequest request;
 	request.userIds = {"external"};
 	imtauth::ContractAudienceChange change;
-	for (const QByteArray& id : {keptId, contractId}){
+	for (const QByteArray& id : {keptId, contractId, changedId}){
 		request.contractId = id;
 		QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
 	}
@@ -4516,6 +4517,14 @@ void COrganizationLookupTest::testContracts_RemovedDraftTakesItsUserList()
 
 	QVERIFY2(fixture.manager->RemoveContract(actor, contractId, error), qPrintable(error));
 	QVERIFY(!fixture.manager->GetContract(contractId).IsValid());
+
+	// The list goes also with a draft that no longer has the users as a party
+	imtauth::CContractInfo changedDraft;
+	changedDraft.SetContractId(changedId);
+	changedDraft.SetName(QStringLiteral("Terms of use"));
+	QVERIFY2(fixture.manager->UpdateContract(actor, changedDraft, fixture.manager->GetContract(changedId)->GetRevision(), error), qPrintable(error));
+	QVERIFY(imtauth::FindAudienceParty(*fixture.manager->GetContract(changedId)) < 0);
+	QVERIFY2(fixture.manager->RemoveContract(actor, changedId, error), qPrintable(error));
 	QCOMPARE(fixture.audience->audiences.keys(), QByteArrayList({keptId}));
 
 	// The permissions of the users of the list are read without a failure
