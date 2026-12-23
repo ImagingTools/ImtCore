@@ -26,6 +26,8 @@ private slots:
 	void testMembers_UnknownUserChangesNothing();
 	void testMembers_FailedAdditionIsReported();
 	void testOwner_ChangedByTheOwnerAndTheSuperuserOnly();
+	void testPermissions_WithoutCreatorBySuperuserOnly();
+	void testDocument_StoredOrganizationKeepsItsCreatorAndOwner();
 	void testUnchangedFields_NeedNoRight();
 	void testOutsiders_AreRefused();
 	void testUnreadMembers_ChangeNothing();

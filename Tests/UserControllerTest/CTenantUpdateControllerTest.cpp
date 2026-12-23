@@ -16,11 +16,14 @@
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantMembership.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauthgql/CTenantCollectionDocumentServiceComp.h>
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtbase/CObjectCollectionBase.h>
+#include <imtdoc/IDocumentService.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/TenantCollectionDocumentService.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
@@ -62,6 +65,8 @@ public:
 	QString m_name = QStringLiteral("Alpha");
 	QString m_description = QStringLiteral("First");
 	QByteArray m_ownerId = s_olgaId;
+	QByteArray m_creatorId = s_kiraId;
+	QByteArrayList m_permissions;
 	int m_writeCount = 0;
 
 	virtual QByteArrayList GetTenantIds() const override { return {s_alphaId}; }
@@ -80,7 +85,8 @@ public:
 		tenantPtr->SetTenantName(m_name);
 		tenantPtr->SetTenantDescription(m_description);
 		tenantPtr->SetOwnerId(m_ownerId);
-		tenantPtr->SetCreatorId(s_kiraId);
+		tenantPtr->SetCreatorId(m_creatorId);
+		tenantPtr->SetTenantPermissions(m_permissions);
 		tenantPtr->SetActive(true);
 
 		return tenantPtr;
@@ -132,7 +138,17 @@ public:
 		return true;
 	}
 	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
-	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	virtual bool SetTenantPermissions(const QByteArray& tenantId, const QByteArrayList& permissions) override
+	{
+		if (tenantId != s_alphaId){
+			return false;
+		}
+
+		++m_writeCount;
+		m_permissions = permissions;
+
+		return true;
+	}
 	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
 	virtual QByteArray GetSystemTenantId() const override { return {}; }
 	virtual bool EnsureSystemTenant() override { return false; }
@@ -322,6 +338,66 @@ public:
 };
 
 
+/// The open document of a stored organization
+class CTestDocumentServiceComp:
+			public icomp::CComponentBase,
+			virtual public imtdoc::IDocumentService
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestDocumentServiceComp);
+		I_REGISTER_INTERFACE(imtdoc::IDocumentService);
+	I_END_COMPONENT;
+
+	imtauth::CIdentifiableTenantInfo m_tenant;
+	int m_saveCount = 0;
+
+	virtual QByteArray BeginDocumentTask(TaskType taskType, const TaskParams& /*params*/, Error* /*errorPtr*/ = nullptr) override
+	{
+		if (taskType == TT_SAVE){
+			++m_saveCount;
+		}
+
+		return QByteArrayLiteral("task");
+	}
+	virtual TaskResult WaitForTaskFinished(const QByteArray& /*taskId*/) override { return TaskResult(); }
+	virtual DocumentList GetOpenedDocumentList(const QByteArray& /*workspaceId*/) const override { return {}; }
+	virtual OperationStatus GetDocumentName(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, QString& /*documentName*/) const override { return OS_FAILED; }
+	virtual OperationStatus SetDocumentName(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, const QString& /*documentName*/) override { return OS_FAILED; }
+	virtual const istd::IChangeable* GetDocumentPtr(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/) const override { return &m_tenant; }
+	virtual OperationStatus GetDocumentData(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, istd::IChangeableSharedPtr& documentPtr) const override
+	{
+		documentPtr.FromUnique(m_tenant.CloneMe());
+
+		return OS_OK;
+	}
+	virtual OperationStatus SetDocumentData(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, const istd::IChangeable& document) override
+	{
+		return m_tenant.CopyFrom(document) ? OS_OK : OS_FAILED;
+	}
+	virtual OperationStatus ExecuteDocumentMethod(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, const imtdoc::CDocumentMethod& /*method*/) override { return OS_FAILED; }
+	virtual OperationStatus GetDocumentUndoManager(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, idoc::IUndoManager*& /*undoManagerPtr*/) const override { return OS_FAILED; }
+	virtual OperationStatus RegisterDocumentObserver(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, imod::IObserver& /*observer*/) override { return OS_FAILED; }
+	virtual OperationStatus UnregisterDocumentObserver(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, imod::IObserver& /*observer*/) override { return OS_FAILED; }
+	virtual void RegisterEventHandler(imtdoc::IDocumentServiceEventHandler& /*handler*/) override {}
+	virtual void UnregisterEventHandler(imtdoc::IDocumentServiceEventHandler& /*handler*/) override {}
+
+	// reimplemented (iser::ISerializable)
+	virtual bool Serialize(iser::IArchive& /*archive*/) override { return false; }
+
+protected:
+	virtual OperationStatus AccessDocument(const QByteArray& /*workspaceId*/, const QByteArray& /*documentId*/, IDocumentAccessor& /*accessor*/) override { return OS_FAILED; }
+};
+
+
+class CTestTenantDocumentServiceComp: public imtauthgql::CTenantCollectionDocumentServiceComp
+{
+public:
+	using imtauthgql::CTenantCollectionDocumentServiceComp::OnUpdateTenantFromRepresentation;
+};
+
+
 class CFixture
 {
 public:
@@ -372,6 +448,19 @@ public:
 		input.members.Emplace().FromList(members);
 	}
 
+	imtgql::IGqlContextSharedPtr MakeContext(const QByteArray& userId, const QByteArray& contextTenantId = QByteArray())
+	{
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetProductId("Puma");
+		contextPtr->SetTenantId(contextTenantId);
+		if (!userId.isEmpty()){
+			contextPtr->SetUserInfo(&m_users[userId]);
+			contextPtr->SetUserId(userId);
+		}
+
+		return imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr));
+	}
+
 	/// The error of the request, empty when it was done
 	QString Update(const QByteArray& userId, const sdlauth::CUpdateTenantInput& input, const QByteArray& contextTenantId = QByteArray())
 	{
@@ -384,14 +473,7 @@ public:
 		request.SetCommandId(sdlauth::CUpdateTenantGqlRequest::GetCommandId());
 		request.AddParam("input", inputObject);
 
-		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
-		contextPtr->SetProductId("Puma");
-		contextPtr->SetTenantId(contextTenantId);
-		if (!userId.isEmpty()){
-			contextPtr->SetUserInfo(&m_users[userId]);
-			contextPtr->SetUserId(userId);
-		}
-		request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+		request.SetGqlContext(MakeContext(userId, contextTenantId));
 
 		QString errorMessage;
 		const sdlauth::CUpdateTenantPayload payload = controller->OnUpdateTenant(sdlauth::CUpdateTenantGqlRequest(request, false), request, errorMessage);
@@ -428,6 +510,7 @@ const QString s_nameRefusal = QStringLiteral("Permission denied: /OrganizationMa
 const QString s_descriptionRefusal = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeDescription");
 const QString s_inviteRefusal = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Invite");
 const QString s_excludeRefusal = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Exclude");
+const QString s_permissionsRefusal = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 const QString s_ownerRefusal = QStringLiteral("Only the current owner can transfer ownership");
 
 
@@ -673,6 +756,95 @@ void CTenantUpdateControllerTest::testOwner_ChangedByTheOwnerAndTheSuperuserOnly
 		QCOMPARE(fixture.tenants->m_ownerId, s_borisId);
 		QCOMPARE(fixture.memberships->m_members.keys(), QByteArrayList({s_olgaId, s_borisId}));
 	}
+}
+
+
+void CTenantUpdateControllerTest::testPermissions_WithoutCreatorBySuperuserOnly()
+{
+	// An organization stored without a creator is not open to everybody
+	CFixture fixture;
+	fixture.tenants->m_creatorId.clear();
+	fixture.memberships->m_members[s_annaId] = {imtauthgql::s_changeOrganizationNamePermission};
+
+	sdlauth::CUpdateTenantInput input = CFixture::MakeInput();
+	input.tenantPermissions.Emplace().FromList({"/Product/View"});
+	QCOMPARE(fixture.Update(s_annaId, input), s_permissionsRefusal);
+	QCOMPARE(fixture.Update(s_olgaId, input), s_permissionsRefusal);
+
+	// Neither together with leaving
+	CFixture::SetMembers(input, {s_olgaId, s_borisId});
+	QCOMPARE(fixture.Update(s_borisId, input), QString("Access denied: insufficient permissions to manage tenant"));
+	QCOMPARE(fixture.Update(s_annaId, input), s_permissionsRefusal);
+	QVERIFY(fixture.IsUntouched());
+	QVERIFY(fixture.tenants->m_permissions.isEmpty());
+
+	sdlauth::CUpdateTenantInput superuserInput = CFixture::MakeInput();
+	superuserInput.tenantPermissions.Emplace().FromList({"/Product/View"});
+	QCOMPARE(fixture.Update(s_superuserId, superuserInput), QString());
+	QCOMPARE(fixture.tenants->m_permissions, QByteArrayList({"/Product/View"}));
+}
+
+
+void CTenantUpdateControllerTest::testDocument_StoredOrganizationKeepsItsCreatorAndOwner()
+{
+	// A member who saves the document of an organization without a creator or an owner becomes neither
+	CFixture fixture;
+	icomp::TSimSharedComponentPtr<CTestDocumentServiceComp> documents;
+	icomp::TSimSharedComponentPtr<CTestTenantDocumentServiceComp> service;
+	documents->InitComponent();
+	service->SetRef("CollectionDocumentService", documents);
+	service->SetRef("MembershipManager", fixture.memberships);
+	service->SetRef("InvitationManager", fixture.invitations);
+	service->SetRef("UserCollection", fixture.users);
+	service->SetRef("TenantManager", fixture.tenants);
+	service->InitComponent();
+
+	auto update = [&](bool changesPermissions){
+		sdlauth::CTenantData tenant;
+		tenant.id = s_alphaId;
+		tenant.ownerId = s_annaId;
+		if (changesPermissions){
+			tenant.tenantPermissions.Emplace().FromList({"/Product/View"});
+		}
+
+		sdlauth::CUpdateTenantFromRepresentationInput input;
+		input.documentId = QByteArrayLiteral("document");
+		input.tenant = tenant;
+
+		imtgql::CGqlParamObject inputObject;
+		if (!input.WriteToGraphQlObject(inputObject)){
+			return false;
+		}
+
+		imtgql::CGqlRequest request;
+		request.SetCommandId(sdlauth::CUpdateTenantFromRepresentationGqlRequest::GetCommandId());
+		request.AddParam("input", inputObject);
+		request.SetGqlContext(fixture.MakeContext(s_annaId));
+
+		QString errorMessage;
+		const sdl::V1_0::imtbase::CDocumentOperationStatus status =
+					service->OnUpdateTenantFromRepresentation(sdlauth::CUpdateTenantFromRepresentationGqlRequest(request, false), request, errorMessage);
+
+		return status.status && *status.status == sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
+	};
+
+	documents->m_tenant.SetTenantId(s_alphaId);
+	documents->m_tenant.SetTenantName(QStringLiteral("Alpha"));
+
+	QVERIFY(!update(true));
+	QCOMPARE(documents->m_saveCount, 0);
+
+	QVERIFY(update(false));
+	QCOMPARE(documents->m_saveCount, 1);
+	QCOMPARE(documents->m_tenant.GetCreatorId(), QByteArray());
+	QCOMPARE(documents->m_tenant.GetOwnerId(), QByteArray());
+
+	// The document of a new organization still gets both
+	documents->m_tenant.SetTenantId(QByteArray());
+	QVERIFY(update(true));
+	QCOMPARE(documents->m_tenant.GetCreatorId(), s_annaId);
+	QCOMPARE(documents->m_tenant.GetOwnerId(), s_annaId);
+	QCOMPARE(documents->m_tenant.GetTenantPermissions(), QByteArrayList({"/Product/View"}));
 }
 
 
