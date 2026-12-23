@@ -2,13 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
 <context>
-    <name>AccountCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
     <name>AccountLockBanner</name>
     <message>
         <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+52"/>
@@ -170,18 +163,6 @@
 <context>
     <name>ApplicationMain</name>
     <message>
-        <source>Try connecting to authorization server ...</source>
-        <translation type="vanished">Try connecting to authorization server ...</translation>
-    </message>
-    <message>
-        <source>Try connecting to </source>
-        <translation type="vanished">Try connecting to </translation>
-    </message>
-    <message>
-        <source>Server connection error</source>
-        <translation type="vanished">Server connection error</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+79"/>
         <source>Connecting to the authorization server...</source>
         <translation type="unfinished"></translation>
@@ -232,14 +213,6 @@
         <location line="+1"/>
         <source>About</source>
         <translation>About</translation>
-    </message>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT Tokens</translation>
-    </message>
-    <message>
-        <source>Authorization server connection error</source>
-        <translation type="vanished">Authorization server connection error</translation>
     </message>
 </context>
 <context>
@@ -968,18 +941,6 @@
     <message>
         <source>465</source>
         <translation>465</translation>
-    </message>
-    <message>
-        <source>qqmbxszuzxnylorx</source>
-        <translation type="vanished">qqmbxszuzxnylorx</translation>
-    </message>
-    <message>
-        <source>smtp.gmail.com</source>
-        <translation type="vanished">smtp.gmail.com</translation>
-    </message>
-    <message>
-        <source>kucherenkord@gmail.com</source>
-        <translation type="vanished">kucherenkord@gmail.com</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -4613,34 +4574,6 @@ The code is valid for a few minutes. If you did not change the e-mail of an acco
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-40"/>
-        <location line="+2"/>
-        <location line="+40"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+36"/>
-        <location line="+2"/>
-        <source>CrossTenantMessage</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location line="-32"/>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="-36"/>
@@ -4654,34 +4587,6 @@ The code is valid for a few minutes. If you did not change the e-mail of an acco
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="-36"/>
         <location line="+2"/>
         <source>DocumentShare</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+6"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+6"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-44"/>
-        <location line="+2"/>
-        <location line="+44"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+28"/>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
-        <location line="+2"/>
-        <location line="+32"/>
-        <location line="+2"/>
-        <source>OrderRequest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5651,16 +5556,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+18"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+52"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+46"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="+70"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+110"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+30"/>
-        <source>New message from &quot;{subject}&quot;</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location line="+4"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+56"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+80"/>
@@ -5918,16 +5813,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+2"/>
         <source>Contract permissions taken back</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+20"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="-76"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/OasCodeGeneratorExe/COasCodeGeneratorExe.cpp" line="-8"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="-122"/>
-        <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SecretStoreTool/CSecretStoreTool.cpp" line="+10"/>
-        <source>Message from organization</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6551,10 +6436,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Admin</translation>
     </message>
     <message>
-        <source>System Name</source>
-        <translation type="vanished">System Name</translation>
-    </message>
-    <message>
         <location line="+526"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+554"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+570"/>
@@ -7076,6 +6957,30 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>No</source>
         <translation type="unfinished">No</translation>
     </message>
+    <message>
+        <source>Encryption</source>
+        <translation>Encryption</translation>
+    </message>
+    <message>
+        <source>TLS from the start (port 465)</source>
+        <translation>TLS from the start (port 465)</translation>
+    </message>
+    <message>
+        <source>STARTTLS (port 587 or 25)</source>
+        <translation>STARTTLS (port 587 or 25)</translation>
+    </message>
+    <message>
+        <source>Leave empty if the server needs no sign-in</source>
+        <translation>Leave empty if the server needs no sign-in</translation>
+    </message>
+    <message>
+        <source>Sender</source>
+        <translation>Sender</translation>
+    </message>
+    <message>
+        <source>If empty, the username is used</source>
+        <translation>If empty, the username is used</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -7174,17 +7079,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Welcome</translation>
     </message>
     <message>
-        <source>Login</source>
-        <translation type="vanished">Login</translation>
-    </message>
-    <message>
         <location line="+0"/>
         <source>Welcome to</source>
         <translation>Welcome to</translation>
-    </message>
-    <message>
-        <source>Enter the login</source>
-        <translation type="vanished">Enter the login</translation>
     </message>
     <message>
         <location line="+154"/>
@@ -7192,25 +7089,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Password</translation>
     </message>
     <message>
-        <source>Enter the password</source>
-        <translation type="vanished">Enter the password</translation>
-    </message>
-    <message>
-        <source>Password recovery</source>
-        <translation type="vanished">Password recovery</translation>
-    </message>
-    <message>
         <location line="+115"/>
         <source>Remember me</source>
         <translation>Remember me</translation>
-    </message>
-    <message>
-        <source>Register</source>
-        <translation type="vanished">Register</translation>
-    </message>
-    <message>
-        <source>User Registration</source>
-        <translation type="vanished">User Registration</translation>
     </message>
     <message>
         <location line="+369"/>
@@ -7940,10 +7821,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>CDesignTokenBasedResourceProviderComp</name>
-    <message>
-        <source>Palette file parsing error</source>
-        <translation type="vanished">Palette file parsing error</translation>
-    </message>
     <message>
         <location filename="../../../Include/imtstyle/CDesignTokenBasedResourceProviderComp.cpp" line="+242"/>
         <source>Light</source>
@@ -9785,10 +9662,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Deleting a selected element</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Remove selected item from the collection ?</translation>
-    </message>
-    <message>
         <location line="+129"/>
         <source>Delete &quot;%1&quot;?</source>
         <translation type="unfinished"></translation>
@@ -9839,14 +9712,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>CollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>Please select an item for showing additional informations</source>
-        <translation type="vanished">Please select an item for showing additional informations</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+756"/>
         <source>Select an item to view additional information</source>
@@ -9909,10 +9774,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Deleting a selected element</translation>
     </message>
     <message>
-        <source>Remove selected item from the collection ?</source>
-        <translation type="vanished">Remove selected item from the collection ?</translation>
-    </message>
-    <message>
         <location line="+125"/>
         <source>The object has been successfully imported</source>
         <translation>The object has been successfully imported</translation>
@@ -9961,14 +9822,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+105"/>
         <source>Save file</source>
         <translation>Save file</translation>
-    </message>
-    <message>
-        <source>Delete all items with the current filter ?</source>
-        <translation type="vanished">Delete all items with the current filter ?</translation>
-    </message>
-    <message>
-        <source>Delete all data from this collection ?</source>
-        <translation type="vanished">Delete all data from this collection ?</translation>
     </message>
     <message>
         <location line="+63"/>
@@ -12451,26 +12304,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 <context>
     <name>DatabaseAccessSettingsEditor</name>
     <message>
-        <source>Database restore was successful</source>
-        <translation type="vanished">Database restore was successful</translation>
-    </message>
-    <message>
-        <source>Error when trying to restore the database</source>
-        <translation type="vanished">Error when trying to restore the database</translation>
-    </message>
-    <message>
-        <source>Error when trying to create a database backup</source>
-        <translation type="vanished">Error when trying to create a database backup</translation>
-    </message>
-    <message>
-        <source>Select backup file</source>
-        <translation type="vanished">Select backup file</translation>
-    </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Save file</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+41"/>
         <source>Database name</source>
         <translation>Database name</translation>
@@ -12520,30 +12353,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Test connection successfully</source>
         <translation>Test connection successfully</translation>
     </message>
-    <message>
-        <source>Backup Information</source>
-        <translation type="vanished">Backup Information</translation>
-    </message>
-    <message>
-        <source>Backup data</source>
-        <translation type="vanished">Backup data</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Before performing the operation, check the connection to the server</translation>
-    </message>
-    <message>
-        <source>Backup</source>
-        <translation type="vanished">Backup</translation>
-    </message>
-    <message>
-        <source>Restore data from backup</source>
-        <translation type="vanished">Restore data from backup</translation>
-    </message>
-    <message>
-        <source>Restore</source>
-        <translation type="vanished">Restore</translation>
-    </message>
 </context>
 <context>
     <name>DatabaseBackupController</name>
@@ -12556,10 +12365,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+11"/>
         <source>Backup data</source>
         <translation>Backup data</translation>
-    </message>
-    <message>
-        <source>Before performing the operation, check the connection to the server</source>
-        <translation type="vanished">Before performing the operation, check the connection to the server</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -12580,10 +12385,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>Restore</source>
         <translation>Restore</translation>
-    </message>
-    <message>
-        <source>Restore successful</source>
-        <translation type="vanished">Restore successful</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -12642,25 +12443,9 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Save file</source>
-        <translation type="vanished">Save file</translation>
-    </message>
 </context>
 <context>
     <name>DateInput</name>
-    <message>
-        <source>Wrong date format!</source>
-        <translation type="vanished">Wrong date format!</translation>
-    </message>
-    <message>
-        <source>Invalid month value!</source>
-        <translation type="vanished">Invalid month value!</translation>
-    </message>
-    <message>
-        <source>Invalid day value!</source>
-        <translation type="vanished">Invalid day value!</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtcontrols/Inputs/DateInput.qml" line="+286"/>
         <source>Date:</source>
@@ -12922,61 +12707,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>DocumentCollectionViewDelegate</name>
-    <message>
-        <source>User</source>
-        <translation type="vanished">User</translation>
-    </message>
-    <message>
-        <source>Revision</source>
-        <translation type="vanished">Revision</translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Active</translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation type="vanished">Time</translation>
-    </message>
-    <message>
-        <source>Revision Manager</source>
-        <translation type="vanished">Revision Manager</translation>
-    </message>
-    <message>
-        <source>Set this revision</source>
-        <translation type="vanished">Set this revision</translation>
-    </message>
-    <message>
-        <source>Delete revision</source>
-        <translation type="vanished">Delete revision</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Close</translation>
-    </message>
-    <message>
-        <source>The document revision has been successfully delete</source>
-        <translation type="vanished">The document revision has been successfully delete</translation>
-    </message>
-    <message>
-        <source>The document revision has been successfully set</source>
-        <translation type="vanished">The document revision has been successfully set</translation>
-    </message>
-    <message>
-        <source>Remove revision</source>
-        <translation type="vanished">Remove revision</translation>
-    </message>
-    <message>
-        <source>Delete the selected revision ?</source>
-        <translation type="vanished">Delete the selected revision ?</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Description</translation>
-    </message>
-</context>
-<context>
     <name>DocumentHistoryDialog</name>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentHistoryDialog.qml" line="+18"/>
@@ -13033,14 +12763,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+7"/>
         <source>Error loading document history</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Active</source>
-        <translation type="vanished">Active</translation>
-    </message>
-    <message>
-        <source>There is no history for this document</source>
-        <translation type="vanished">There is no history for this document</translation>
     </message>
 </context>
 <context>
@@ -13184,10 +12906,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>DocumentWorkspaceCommandsDelegate</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentWorkspaceCommandsDelegate.qml" line="+12"/>
         <source>Document history</source>
@@ -13915,24 +13633,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>FeatureCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Feature Name</translation>
-    </message>
-</context>
-<context>
-    <name>FeatureCollectionView2</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
     <name>FeatureEditor</name>
     <message>
         <location filename="../../../Qml/imtlicgui/FeatureEditor.qml" line="+341"/>
@@ -13944,10 +13644,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+3"/>
         <source>Enter the feature name</source>
         <translation>Enter the feature name</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Feature-ID</translation>
     </message>
     <message>
         <location line="-1115"/>
@@ -14226,22 +13922,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Is Optional</source>
-        <translation type="vanished">Is Optional</translation>
-    </message>
-    <message>
-        <source>Feature Description</source>
-        <translation type="vanished">Feature Description</translation>
-    </message>
-    <message>
-        <source>Is Permission</source>
-        <translation type="vanished">Is Permission</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Dependencies</translation>
-    </message>
-    <message>
         <location line="-1155"/>
         <location line="+322"/>
         <source>Optional</source>
@@ -14304,10 +13984,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+0"/>
         <source>Select all</source>
         <translation type="unfinished">Select all</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Feature Name</translation>
     </message>
 </context>
 <context>
@@ -14740,37 +14416,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>GqlBasedCollectionDocumentService</name>
-    <message>
-        <source>Invalid user-ID</source>
-        <translation type="vanished">Invalid user-ID</translation>
-    </message>
-    <message>
-        <source>Invalid document-ID</source>
-        <translation type="vanished">Invalid document-ID</translation>
-    </message>
-    <message>
-        <source>Save document failed</source>
-        <translation type="vanished">Save document failed</translation>
-    </message>
-    <message>
-        <source>Close document failed</source>
-        <translation type="vanished">Close document failed</translation>
-    </message>
-    <message>
-        <source>Undo failed</source>
-        <translation type="vanished">Undo failed</translation>
-    </message>
-    <message>
-        <source>Invalid step count</source>
-        <translation type="vanished">Invalid step count</translation>
-    </message>
-    <message>
-        <source>Redo failed</source>
-        <translation type="vanished">Redo failed</translation>
-    </message>
-</context>
-<context>
     <name>GqlBasedContractsApiClient</name>
     <message>
         <location filename="../../../Qml/imtguigql/GqlBasedContractsApiClient.qml" line="+263"/>
@@ -14997,33 +14642,11 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>LicenseCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
-    <name>LicenseCollectionView2</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-</context>
-<context>
     <name>LicenseEditor</name>
-    <message>
-        <source>License Name</source>
-        <translation type="vanished">License Name</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtlicgui/LicenseEditor.qml" line="+599"/>
         <source>Enter the license name</source>
         <translation>Enter the license name</translation>
-    </message>
-    <message>
-        <source>License-ID</source>
-        <translation type="vanished">License-ID</translation>
     </message>
     <message>
         <location line="-258"/>
@@ -15234,10 +14857,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation type="unfinished">Clear</translation>
     </message>
     <message>
-        <source>Enter the license description</source>
-        <translation type="vanished">Enter the license description</translation>
-    </message>
-    <message>
         <location line="-463"/>
         <source>Product</source>
         <translation>Product</translation>
@@ -15246,14 +14865,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="-105"/>
         <source>Features</source>
         <translation>Features</translation>
-    </message>
-    <message>
-        <source>Dependencies</source>
-        <translation type="vanished">Dependencies</translation>
-    </message>
-    <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Feature Name</translation>
     </message>
 </context>
 <context>
@@ -15413,75 +15024,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
 </context>
 <context>
-    <name>MessageView</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/MessageView.qml" line="+66"/>
-        <source>Cross-Tenant Message</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Direction</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>▶ Outgoing</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>◀ Incoming</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Peer</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>To: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>From: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+8"/>
-        <source>Message Type</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Status</source>
-        <translation type="unfinished">Status</translation>
-    </message>
-    <message>
-        <location line="+11"/>
-        <source>Payload</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+12"/>
-        <source>Sent At</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <location line="+11"/>
-        <source>—</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="-3"/>
-        <source>Processed At</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>MetaInfo</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+152"/>
@@ -15585,10 +15127,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>MultiDocWorkspaceView</name>
-    <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="obsolete">Please enter the name of the product</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtdocgui/MultiDocWorkspaceView.qml" line="+252"/>
         <source>Save document</source>
@@ -15782,10 +15320,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Deleting a feature</source>
         <translation>Deleting a feature</translation>
     </message>
-    <message>
-        <source>Delete the selected feature ?</source>
-        <translation type="vanished">Delete the selected feature ?</translation>
-    </message>
 </context>
 <context>
     <name>PackageViewItemDelegate</name>
@@ -15802,14 +15336,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>PageAboutProvider</name>
-    <message>
-        <source>Server Version</source>
-        <translation type="vanished">Server Version</translation>
-    </message>
-    <message>
-        <source>Server Log</source>
-        <translation type="vanished">Server Log</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+90"/>
         <source>Services</source>
@@ -15834,10 +15360,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
 </context>
 <context>
     <name>Pagination</name>
-    <message>
-        <source>Per page: </source>
-        <translation type="vanished">Per page: </translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+118"/>
         <source>No items</source>
@@ -16455,10 +15977,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Check the email</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation type="vanished">Yes</translation>
-    </message>
-    <message>
         <location line="-29"/>
         <source>Check the code</source>
         <translation>Check the code</translation>
@@ -16529,14 +16047,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>The new code can be obtained via</translation>
     </message>
     <message>
-        <source>Username</source>
-        <translation type="vanished">Username</translation>
-    </message>
-    <message>
-        <source>For this email this account has been found, is that you?</source>
-        <translation type="vanished">For this email this account has been found, is that you?</translation>
-    </message>
-    <message>
         <location line="+169"/>
         <source>Password changed successfully</source>
         <translation>Password changed successfully</translation>
@@ -16545,108 +16055,6 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+7"/>
         <source>Unable to change the password.</source>
         <translation>Unable to change the password.</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenParamEditor</name>
-    <message>
-        <source>Token Created Successfully</source>
-        <translation type="vanished">Token Created Successfully</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">OK</translation>
-    </message>
-    <message>
-        <source>Please copy and save the token:</source>
-        <translation type="vanished">Please copy and save the token:</translation>
-    </message>
-    <message>
-        <source>The token is copied</source>
-        <translation type="vanished">The token is copied</translation>
-    </message>
-    <message>
-        <source>Copy the token</source>
-        <translation type="vanished">Copy the token</translation>
-    </message>
-    <message>
-        <source>New Token</source>
-        <translation type="vanished">New Token</translation>
-    </message>
-    <message>
-        <source>No Expiration</source>
-        <translation type="vanished">No Expiration</translation>
-    </message>
-    <message>
-        <source>Delete Token</source>
-        <translation type="vanished">Delete Token</translation>
-    </message>
-    <message>
-        <source>Revoke Token</source>
-        <translation type="vanished">Revoke Token</translation>
-    </message>
-    <message>
-        <source>Revoked</source>
-        <translation type="vanished">Revoked</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to delete this token?</source>
-        <translation type="vanished">Are you sure you want to delete this token?</translation>
-    </message>
-    <message>
-        <source>Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.</source>
-        <translation type="vanished">Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.</translation>
-    </message>
-    <message>
-        <source>Add PAT Token</source>
-        <translation type="vanished">Add PAT Token</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="vanished">Add</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation type="vanished">Cancel</translation>
-    </message>
-    <message>
-        <source>Token Name</source>
-        <translation type="vanished">Token Name</translation>
-    </message>
-    <message>
-        <source>A descriptive name for this token</source>
-        <translation type="vanished">A descriptive name for this token</translation>
-    </message>
-    <message>
-        <source>Please enter the token name</source>
-        <translation type="vanished">Please enter the token name</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Description</translation>
-    </message>
-    <message>
-        <source>Optional description for this token</source>
-        <translation type="vanished">Optional description for this token</translation>
-    </message>
-    <message>
-        <source>Expiration</source>
-        <translation type="vanished">Expiration</translation>
-    </message>
-    <message>
-        <source>The token will expire on the selected date</source>
-        <translation type="vanished">The token will expire on the selected date</translation>
-    </message>
-</context>
-<context>
-    <name>PatTokenSettingsController</name>
-    <message>
-        <source>PAT Tokens</source>
-        <translation type="vanished">PAT Tokens</translation>
-    </message>
-    <message>
-        <source>Personal Access Tokens for API authentication</source>
-        <translation type="vanished">Personal Access Tokens for API authentication</translation>
     </message>
 </context>
 <context>
@@ -16902,22 +16310,6 @@ Choose a file and import?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Delete the selected product ?</source>
-        <translation type="vanished">Delete the selected product ?</translation>
-    </message>
-    <message>
-        <source>Select product</source>
-        <translation type="vanished">Select product</translation>
-    </message>
-    <message>
-        <source>Feature overwriting</source>
-        <translation type="vanished">Feature overwriting</translation>
-    </message>
-    <message>
-        <source>Overwrite features ?</source>
-        <translation type="vanished">Overwrite features ?</translation>
-    </message>
-    <message>
         <location line="+20"/>
         <source>Please enter the name of the document:</source>
         <translation>Please enter the name of the document:</translation>
@@ -16926,21 +16318,9 @@ Choose a file and import?</source>
 <context>
     <name>ProductView</name>
     <message>
-        <source>Feature Name</source>
-        <translation type="vanished">Feature Name</translation>
-    </message>
-    <message>
-        <source>Feature-ID</source>
-        <translation type="vanished">Feature-ID</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtlicgui/ProductView.qml" line="+1186"/>
         <source>Description</source>
         <translation>Description</translation>
-    </message>
-    <message>
-        <source>Product Name</source>
-        <translation type="vanished">Product Name</translation>
     </message>
     <message>
         <location line="-694"/>
@@ -17678,58 +17058,6 @@ Choose a file and import?</source>
         <source>Linked Accounts</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Username</source>
-        <translation type="vanished">Username</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="vanished">Name</translation>
-    </message>
-    <message>
-        <source>Enter the name</source>
-        <translation type="vanished">Enter the name</translation>
-    </message>
-    <message>
-        <source>Email Address</source>
-        <translation type="vanished">Email Address</translation>
-    </message>
-    <message>
-        <source>Enter the email</source>
-        <translation type="vanished">Enter the email</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="vanished">Save</translation>
-    </message>
-    <message>
-        <source>Change password</source>
-        <translation type="vanished">Change password</translation>
-    </message>
-    <message>
-        <source>Change</source>
-        <translation type="vanished">Change</translation>
-    </message>
-    <message>
-        <source>Change Password</source>
-        <translation type="vanished">Change Password</translation>
-    </message>
-    <message>
-        <source>Roles</source>
-        <translation type="vanished">Roles</translation>
-    </message>
-    <message>
-        <source>Groups</source>
-        <translation type="vanished">Groups</translation>
-    </message>
-    <message>
-        <source>Permissions</source>
-        <translation type="vanished">Permissions</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation type="vanished">Description</translation>
-    </message>
 </context>
 <context>
     <name>ProgressBar</name>
@@ -17978,22 +17306,6 @@ Errors: 0</translation>
         <location line="+2"/>
         <source>Account Name</source>
         <translation>Account Name</translation>
-    </message>
-    <message>
-        <source>Country</source>
-        <translation type="vanished">Country</translation>
-    </message>
-    <message>
-        <source>City</source>
-        <translation type="vanished">City</translation>
-    </message>
-    <message>
-        <source>Postal Code</source>
-        <translation type="vanished">Postal Code</translation>
-    </message>
-    <message>
-        <source>Street</source>
-        <translation type="vanished">Street</translation>
     </message>
     <message>
         <location filename="../../../Include/imtaccount/CContactInfoMetaInfoCreatorComp.cpp" line="+58"/>
@@ -18332,10 +17644,6 @@ Errors: 0</translation>
         <translation>Internal error</translation>
     </message>
     <message>
-        <source>Can not insert object: %1</source>
-        <translation type="vanished">Can not insert object: %1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgeo/CAddressControllerComp.cpp" line="+30"/>
         <source>Unable to get an address info</source>
         <translation type="unfinished">Unable to get an address info</translation>
@@ -18359,14 +17667,6 @@ Errors: 0</translation>
         <location line="+7"/>
         <source>Invalid JSON input!</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Can not update object: %1</source>
-        <translation type="vanished">Can not update object: %1</translation>
-    </message>
-    <message>
-        <source>Can not create object for update: %1</source>
-        <translation type="vanished">Can not create object for update: %1</translation>
     </message>
     <message>
         <location filename="../../../Include/imtimg/CBitmapMetaInfo.cpp" line="+17"/>
@@ -18469,14 +17769,6 @@ Errors: 0</translation>
         <location filename="../../../Include/imtserverapp/CSystemStatusComp.cpp" line="+185"/>
         <source>The %1 server cannot be connected at %2.</source>
         <translation>The %1 server cannot be connected at %2.</translation>
-    </message>
-    <message>
-        <source>Token</source>
-        <translation type="vanished">Token</translation>
-    </message>
-    <message>
-        <source>User-ID</source>
-        <translation type="vanished">User-ID</translation>
     </message>
     <message>
         <location filename="../../../Include/imtcol/imtcol.h" line="+190"/>
@@ -18804,10 +18096,6 @@ Errors: 0</translation>
         <source>Deleting a role</source>
         <translation>Deleting a role</translation>
     </message>
-    <message>
-        <source>Delete the selected role ?</source>
-        <translation type="vanished">Delete the selected role ?</translation>
-    </message>
 </context>
 <context>
     <name>RoleView</name>
@@ -18913,18 +18201,10 @@ Errors: 0</translation>
         <translation>Parent Roles</translation>
     </message>
     <message>
-        <source>Adding Parent Role</source>
-        <translation type="vanished">Adding Parent Role</translation>
-    </message>
-    <message>
         <location line="-285"/>
         <location line="+364"/>
         <source>Permissions</source>
         <translation>Permissions</translation>
-    </message>
-    <message>
-        <source>Permission</source>
-        <translation type="vanished">Permission</translation>
     </message>
 </context>
 <context>
@@ -19858,14 +19138,6 @@ Errors: 0</translation>
 <context>
     <name>SuperuserPasswordPage</name>
     <message>
-        <source>Please fill in the information for the system administrator</source>
-        <translation type="vanished">Please fill in the information for the system administrator</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="vanished">OK</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+67"/>
         <source>Unable to create the administrator account</source>
         <translation>Unable to create the administrator account</translation>
@@ -19894,12 +19166,6 @@ Errors: 0</translation>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
     <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="obsolete">Do you want to save your changes made in the product
-%1</translation>
-    </message>
-    <message>
         <location filename="../../../Include/imtgui/TDocumentWorkspaceGuiCompBase.h" line="+125"/>
         <source>Document could not be opened</source>
         <translation>Document could not be opened</translation>
@@ -19916,10 +19182,6 @@ Errors: 0</translation>
         <location line="+0"/>
         <source>The task name contains some not allowed characters</source>
         <translation>The task name contains some not allowed characters</translation>
-    </message>
-    <message>
-        <source>Task Input Manager</source>
-        <translation type="vanished">Task Input Manager</translation>
     </message>
     <message>
         <location line="-147"/>
@@ -19965,14 +19227,6 @@ Input-ID: </translation>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+26"/>
         <source>Table configuration</source>
         <translation>Table configuration</translation>
-    </message>
-    <message>
-        <source>Select at least one column</source>
-        <translation type="vanished">Select at least one column</translation>
-    </message>
-    <message>
-        <source>Available Columns</source>
-        <translation type="vanished">Available Columns</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -21763,61 +21017,6 @@ Input-ID: </translation>
     </message>
 </context>
 <context>
-    <name>TenantMessagesPage</name>
-    <message>
-        <location filename="../../../Qml/imtauthgui/TenantMessagesPage.qml" line="+20"/>
-        <source>Message</source>
-        <translation type="unfinished">Message</translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Cross-Tenant Messages</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>Incoming and outgoing cross-tenant protocol messages.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+87"/>
-        <source>▶ Outgoing</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+0"/>
-        <source>◀ Incoming</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+9"/>
-        <location line="+8"/>
-        <source>· %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>To: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <source>From: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+19"/>
-        <source>Sent: %1  Processed: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+1"/>
-        <location line="+1"/>
-        <source>—</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>TenantPartnersPage</name>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+96"/>
@@ -23285,10 +22484,6 @@ Input-ID: </translation>
         <source>Time:</source>
         <translation>Time:</translation>
     </message>
-    <message>
-        <source>Wrong time format!</source>
-        <translation type="vanished">Wrong time format!</translation>
-    </message>
 </context>
 <context>
     <name>TimeIntervalPicker</name>
@@ -23563,14 +22758,6 @@ Input-ID: </translation>
 <context>
     <name>UserCollectionView</name>
     <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>System Info</source>
-        <translation type="vanished">System Info</translation>
-    </message>
-    <message>
         <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+30"/>
         <source>User</source>
         <translation type="unfinished">User</translation>
@@ -23594,38 +22781,6 @@ Input-ID: </translation>
         <location line="+53"/>
         <source>Never</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>View roles</source>
-        <translation type="vanished">View roles</translation>
-    </message>
-    <message>
-        <source>has been assigned</source>
-        <translation type="vanished">has been assigned</translation>
-    </message>
-    <message>
-        <source>roles:</source>
-        <translation type="vanished">roles:</translation>
-    </message>
-    <message>
-        <source>No roles</source>
-        <translation type="vanished">No roles</translation>
-    </message>
-    <message>
-        <source>View groups</source>
-        <translation type="vanished">View groups</translation>
-    </message>
-    <message>
-        <source>is included into</source>
-        <translation type="vanished">is included into</translation>
-    </message>
-    <message>
-        <source>groups</source>
-        <translation type="vanished">groups</translation>
-    </message>
-    <message>
-        <source>No groups</source>
-        <translation type="vanished">No groups</translation>
     </message>
 </context>
 <context>
@@ -23755,10 +22910,6 @@ Input-ID: </translation>
 </context>
 <context>
     <name>UserGroupCollectionView</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
     <message>
         <location filename="../../../Qml/imtauthgui/UserGroupCollectionView.qml" line="+24"/>
         <source>Group</source>
@@ -23904,21 +23055,9 @@ Input-ID: </translation>
         <translation>Parent Groups</translation>
     </message>
     <message>
-        <source>Adding Parent Group</source>
-        <translation type="vanished">Adding Parent Group</translation>
-    </message>
-    <message>
         <location line="+145"/>
         <source>Users</source>
         <translation>Users</translation>
-    </message>
-    <message>
-        <source>Adding Users</source>
-        <translation type="vanished">Adding Users</translation>
-    </message>
-    <message>
-        <source>Adding Roles</source>
-        <translation type="vanished">Adding Roles</translation>
     </message>
     <message>
         <location line="+81"/>
@@ -24114,14 +23253,6 @@ Input-ID: </translation>
         <location line="+20"/>
         <source>The user gets no permissions from roles or groups.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adding Role</source>
-        <translation type="vanished">Adding Role</translation>
-    </message>
-    <message>
-        <source>Adding Group</source>
-        <translation type="vanished">Adding Group</translation>
     </message>
     <message>
         <location line="-102"/>
@@ -24603,14 +23734,6 @@ Input-ID: </translation>
         <translation>Username can&apos;t be empty!</translation>
     </message>
     <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Username already exists</translation>
-    </message>
-    <message>
-        <source>Email already exists</source>
-        <translation type="vanished">Email already exists</translation>
-    </message>
-    <message>
         <location line="+128"/>
         <source>Users</source>
         <translation>Users</translation>
@@ -24635,10 +23758,6 @@ Input-ID: </translation>
         <location filename="../../../Include/imtauthgql/CUserRepresentationController.cpp" line="+46"/>
         <source>Username can&apos;t be empty!</source>
         <translation>Username can&apos;t be empty!</translation>
-    </message>
-    <message>
-        <source>Username already exists</source>
-        <translation type="vanished">Username already exists</translation>
     </message>
 </context>
 <context>
@@ -24896,24 +24015,6 @@ Input-ID: </translation>
     </message>
 </context>
 <context>
-    <name>imtbase::CSystemStatusComp</name>
-    <message>
-        <source>Try connect to: &apos;%1&apos; ...</source>
-        <translation type="vanished">Try connect to: &apos;%1&apos; ...</translation>
-    </message>
-</context>
-<context>
-    <name>imtdb::CDatabaseEngineComp</name>
-    <message>
-        <source>Maintenance database name was not set</source>
-        <translation type="vanished">Maintenance database name was not set</translation>
-    </message>
-    <message>
-        <source>Database file path incorrect</source>
-        <translation type="vanished">Database file path incorrect</translation>
-    </message>
-</context>
-<context>
     <name>imtdb::CSqlDatabaseObjectDelegateCompBase</name>
     <message>
         <location filename="../../../Include/imtdb/CSqlDatabaseObjectDelegateCompBase.cpp" line="+815"/>
@@ -24973,17 +24074,6 @@ Input-ID: </translation>
         <location line="+7"/>
         <source>The template dir path is invalid</source>
         <translation>The template dir path is invalid</translation>
-    </message>
-</context>
-<context>
-    <name>imtgeo::CAddressControllerComp</name>
-    <message>
-        <source>Unable to get an address info</source>
-        <translation type="vanished">Unable to get an address info</translation>
-    </message>
-    <message>
-        <source>Unable to get an address info!</source>
-        <translation type="vanished">Unable to get an address info!</translation>
     </message>
 </context>
 <context>
@@ -25053,10 +24143,6 @@ Input-ID: </translation>
         <translation>Remove</translation>
     </message>
     <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="obsolete">Remove selected file from the database</translation>
-    </message>
-    <message>
         <location line="+551"/>
         <source>Initial Revision</source>
         <translation>Initial Revision</translation>
@@ -25070,50 +24156,6 @@ Input-ID: </translation>
         <location line="+1"/>
         <source>Please enter comment for your changes</source>
         <translation>Please enter comment for your changes</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiComp</name>
-    <message>
-        <source>Document Name</source>
-        <translation type="vanished">Product Name</translation>
-    </message>
-    <message>
-        <source>Please enter the name of the document:</source>
-        <translation type="vanished">Please enter the name of the product</translation>
-    </message>
-    <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">The product name contains some not allowed characters</translation>
-    </message>
-    <message>
-        <source>The document name cannot be empty!</source>
-        <translation type="vanished">The product name cannot be empty!</translation>
-    </message>
-    <message>
-        <source>Undo last document changes</source>
-        <translation type="vanished">Undo last product changes</translation>
-    </message>
-    <message>
-        <source>Redo last document changes</source>
-        <translation type="vanished">Redo last product changes</translation>
-    </message>
-    <message>
-        <source>Save the document changes</source>
-        <translation type="vanished">Save the product changes</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CDocumentWorkspaceGuiCompBase</name>
-    <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="vanished">Do you want to save your changes made in the product
-%1</translation>
-    </message>
-    <message>
-        <source>Document could not be opened</source>
-        <translation type="vanished">Product could not be opened for editing</translation>
     </message>
 </context>
 <context>
@@ -25242,12 +24284,6 @@ Input-ID: </translation>
         <translation>%1 &lt;%2&gt;</translation>
     </message>
     <message>
-        <source>Do you want to save your changes made in document
-%1</source>
-        <translation type="obsolete">Do you want to save your changes made in the product
-%1</translation>
-    </message>
-    <message>
         <location line="+230"/>
         <source>Tab %1</source>
         <translation>Tab %1</translation>
@@ -25293,13 +24329,6 @@ Input-ID: </translation>
         <location line="+0"/>
         <source>Document could not be exported</source>
         <translation>Document could not be exported</translation>
-    </message>
-</context>
-<context>
-    <name>imtgui::CObjectCollectionViewComp</name>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="vanished">Enter new product name</translation>
     </message>
 </context>
 <context>
@@ -25352,10 +24381,6 @@ Input-ID: </translation>
         <translation>Error</translation>
     </message>
     <message>
-        <source>The document name contains some not allowed characters</source>
-        <translation type="vanished">The product name contains some not allowed characters</translation>
-    </message>
-    <message>
         <location line="+192"/>
         <source>Name</source>
         <translation>Name</translation>
@@ -25364,10 +24389,6 @@ Input-ID: </translation>
         <location line="-462"/>
         <source>Edit</source>
         <translation>Edit</translation>
-    </message>
-    <message>
-        <source>Enter new object name</source>
-        <translation type="obsolete">Enter new product name</translation>
     </message>
     <message>
         <location line="+395"/>
@@ -25490,10 +24511,6 @@ Input-ID: </translation>
         <location line="+135"/>
         <source>Enter object description</source>
         <translation>Enter object description</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Remove selected file from the database</translation>
     </message>
     <message>
         <location line="-995"/>
@@ -25698,14 +24715,6 @@ Input-ID: </translation>
         <translation>Delete</translation>
     </message>
     <message>
-        <source>Show Input Manager...</source>
-        <translation type="vanished">Show Input Manager...</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation type="vanished">Settings</translation>
-    </message>
-    <message>
         <location line="+7"/>
         <source>Acquisition Manager...</source>
         <translation type="unfinished"></translation>
@@ -25842,14 +24851,6 @@ Input-ID: </translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Show Input Manager</source>
-        <translation type="vanished">&amp;Show Input Manager</translation>
-    </message>
-    <message>
-        <source>Show Input Manager</source>
-        <translation type="vanished">Show Input Manager</translation>
-    </message>
-    <message>
         <location line="-1"/>
         <source>Show editor of the task inputs</source>
         <translation>Show editor of the task inputs</translation>
@@ -25871,10 +24872,6 @@ Input-ID: </translation>
         <location line="+109"/>
         <source>Acquisition Manager</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Task Input Manager</source>
-        <translation type="vanished">Task Input Manager</translation>
     </message>
 </context>
 <context>
@@ -26033,17 +25030,6 @@ Input-ID: </translation>
         <location line="+98"/>
         <source>Unable to get object. GQL input params is invalid.</source>
         <translation>Unable to get object. GQL input params is invalid.</translation>
-    </message>
-</context>
-<context>
-    <name>imtlicgql::CProductCollectionControllerComp</name>
-    <message>
-        <source>Product Name cannot be empty</source>
-        <translation type="vanished">Product Name cannot be empty</translation>
-    </message>
-    <message>
-        <source>Product Name is empty</source>
-        <translation type="vanished">Product Name is empty</translation>
     </message>
 </context>
 <context>
@@ -26372,54 +25358,6 @@ Input-ID: </translation>
     </message>
 </context>
 <context>
-    <name>imtrepogui::CDocumentBasedFileCollectionDelegateComp</name>
-    <message>
-        <source>Remove</source>
-        <translation type="vanished">Remove</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="vanished">Remove selected file from the database</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CDocumentBasedFileCollectionViewDelegateComp</name>
-    <message>
-        <source>Remove</source>
-        <translation type="obsolete">Remove</translation>
-    </message>
-    <message>
-        <source>Remove selected document from the collection</source>
-        <translation type="obsolete">Remove selected file from the database</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionRevisionDialog</name>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">Database</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">Product could not be exported</translation>
-    </message>
-</context>
-<context>
-    <name>imtrepogui::CFileObjectCollectionViewDelegate</name>
-    <message>
-        <source>Collection</source>
-        <translation type="vanished">Database</translation>
-    </message>
-    <message>
-        <source>Document could not be imported</source>
-        <translation type="vanished">Product could not be imported</translation>
-    </message>
-    <message>
-        <source>Document could not be exported</source>
-        <translation type="vanished">Product could not be exported</translation>
-    </message>
-</context>
-<context>
     <name>imtreportgui::CReportDocumentViewComp</name>
     <message>
         <location filename="../../../Include/imtreportgui/CReportDocumentViewComp.cpp" line="+75"/>
@@ -26472,27 +25410,6 @@ Input-ID: </translation>
         <location line="+0"/>
         <source>Set grid visible/unvisible</source>
         <translation>Set grid visible/unvisible</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::CSdlJsonServletBaseComp</name>
-    <message>
-        <source>The request does not match the scheme</source>
-        <translation type="vanished">The request does not match the scheme</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::CSdlJsonServletBaseComp::SdlClass</name>
-    <message>
-        <source>The request is not a valid json object</source>
-        <translation type="vanished">The request is not a valid json object</translation>
-    </message>
-</context>
-<context>
-    <name>imtrest::SdlClass</name>
-    <message>
-        <source>Unable to convert reply to json</source>
-        <translation type="vanished">Unable to convert reply to json</translation>
     </message>
 </context>
 <context>

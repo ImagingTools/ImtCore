@@ -30,7 +30,7 @@ public:
 		I_REGISTER_INTERFACE(ITenantRelationshipProvider);
 		I_ASSIGN(m_contractProviderCompPtr, "ContractProvider", "Contracts of the organizations", true, "ContractProvider");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Current names of the organizations", false, "TenantManager");
-		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users of the contracts with people: without it no personal document is given", false, "ContractAudience");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users of the contracts with people", true, "ContractAudience");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)

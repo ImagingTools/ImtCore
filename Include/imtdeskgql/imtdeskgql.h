@@ -15,11 +15,6 @@
 
 
 /**
-	\file imtdeskgql.h
-	\brief Main header file for the imtdeskgql module - Service Desk GraphQL API Layer
-*/
-
-/**
 	\namespace imtdeskgql
 	\brief Service Desk GraphQL API Layer Module
 
@@ -27,21 +22,6 @@
 	API defined in the ImtDesk SDL schema. It provides collection and object
 	controller components that translate between C++ domain objects and
 	SDL-generated GraphQL representation types.
-
-	\section imtdeskgql_overview Overview
-
-	- \b CTicketCollectionControllerComp — handles TicketsList / TicketItem queries,
-	  TicketCreate and TicketUpdate mutations
-	- \b CTicketCollectionDocumentServiceComp — handles GetTicketRepresentation query,
-	  UpdateTicketFromRepresentation mutation for the document editor
-	- \b CTaskCollectionControllerComp — handles the TasksList query
-	- \b CTaskControllerComp — handles GetTask, MyTasks, TicketTasks queries and
-	  CreateTask, UpdateTask mutations; a ticket follows its tasks (see TaskHelpers.h)
-
-	\section imtdeskgql_related Related Modules
-	- \b imtdesk — domain model
-	- \b imtdeskdb — database persistence
-	- \b imtdeskgui — QML user interface
 */
 namespace imtdeskgql
 {

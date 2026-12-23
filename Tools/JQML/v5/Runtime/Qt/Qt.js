@@ -2,7 +2,7 @@ const engine = require('../Core/engine')
 const { QtBinding } = require('../Core/QtObject')
 const { isDefined, methodValue } = require('../Core/type')
 const { QPointF, QRectF, QSizeF } = require('../Core/ValueTypes')
-const { Component } = require('../QtQml/Component')
+const { Component, buildClass } = require('../QtQml/Component')
 const { files, findFile, load, resolveExact } = require('../QtQml/files')
 const { qtModule, moduleTypeKey } = require('./modules')
 const color = require('../Core/color')
@@ -40,6 +40,7 @@ function callLaterMember(obj, key, args){
 }
 
 const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, ApplicationModal: 2, Dialog: 0x3 }, {
+    Asynchronous: 0, Synchronous: 1,
     quit(){
         engine.stop()
         if(typeof window !== 'undefined') window.__jqmlQuit = true
@@ -195,11 +196,11 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
     },
     // QtObject::resolvedUrl: a relative url against the file of the caller (QQmlContext::resolvedUrl), the bundle being
     // the qrc:/qml/ resources
-    resolvedUrl(url){
+    resolvedUrl(url, context){
         if(url === undefined || url === null) return ''
         let text = String(url)
         if(/^[a-z][a-z0-9+.-]*:/i.test(text)) return text
-        return resolveExact(text, this.$base || '').url
+        return resolveExact(text, context ? context.$qmlUrl || '' : this.$base || '').url
     },
     // the Qt object and the ones of the files (JQ.callCreateQmlObject tells them from other objects)
     $isQt: true,
@@ -265,7 +266,7 @@ const Qt = Object.assign({}, require('./enums'), { NonModal: 0, WindowModal: 1, 
             type = findFile(url) || Qt.$types[name.replace(/\.qml$/, '')] || null
         }
         if(!type) return failedComponent(resolved, resolved + ':-1 No such file or directory\n')
-        let component = new Component(null, (parent) => new (load(type))(parent))
+        let component = new Component(null, (parent, ctx, steps) => buildClass(load(type), parent, steps))
         component.$v[Component.URL] = resolved
         // QQmlComponent::loadUrl(url, Asynchronous): a type the engine has not loaded yet is Loading until the event loop
         // delivers the end of its load (QQmlTypeLoader posts it), in the order of the posted events
@@ -317,10 +318,10 @@ function moduleComponent(moduleUri, typeName, mode){
     if(!types) return failedComponent('', ':-1 No module named "' + module + '" found\n')
     let type = Object.prototype.hasOwnProperty.call(types, name) ? types[name] : null
     if(!type) return failedComponent('', ':-1 Module "' + module + '" contains no type named "' + name + '"\n')
-    let component = new Component(null, (parent) => new (load(type))(parent))
-    // a type of a qmldir module is a file: the component has its url
+    let component = new Component(null, (parent, ctx, steps) => buildClass(load(type), parent, steps))
+    // a type of a qmldir module is a file: the component has its url (the key of a file outside /qml/ is one already)
     let key = Object.keys(files).find(path => files[path] === type)
-    component.$v[Component.URL] = key ? 'qrc:/qml/' + key : ''
+    component.$v[Component.URL] = !key ? '' : key.startsWith('qrc:/') ? key : 'qrc:/qml/' + key
     return component
 }
 

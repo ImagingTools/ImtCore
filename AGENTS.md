@@ -43,6 +43,14 @@ These rules apply across the organization unless a repository-specific `AGENTS.m
 - Do not leave known breakage unresolved.
 - For server-side changes, go through `Docs/Development/ServerChangeChecklist.md` before writing the code and again before asking for review.
 
+### Reuse existing code and preserve behavior
+
+- Before adding a helper or override, check the base class, sibling implementations and shared libraries such as Acf, imtbase and imtdb. Reuse an existing implementation when its behavior matches. Omit overrides that only repeat the inherited behavior.
+- When several callers need the same logic, share it in the closest common module. Keep domain-specific rules in their owning module. Before merging similar code, compare defaults, missing and empty values, error handling and side effects.
+- Keep behavior changes separate from cleanup. Preserve which field supplies each value and which writes, revisions and notifications an operation produces. For example, keep collection metadata distinct from document fields unless their contract explicitly links them.
+- Add public methods and components only for a concrete use case. For each new QML file, verify how the application will package and load it.
+- Before deleting apparently unused code, check dependent repositories, component registrations and runtime loading. For QML, check resource aliases, file paths and dynamic loaders as well as `qmldir` and `.qrc`. If usage is uncertain, keep the file and report the uncertainty.
+
 ### Core design principles
 
 Apply these principles when designing a new system or changing an existing architecture. Verify them before requesting review.

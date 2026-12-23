@@ -7,8 +7,36 @@ const path = require('path')
 const uglify = require('uglify-js')
 const { sourcesBundle } = require('./runtimeBundle')
 
+// Fold reads of engine flags, Item property indices and Qt enum values in runtime modules only.
+// Resolve the imported binding so local names and string literals are untouched.
+// The public objects remain available to dynamic QML and the generated code.
+function foldConstants(source){
+    const imports = { engine: require('../Runtime/Core/engine'), QtEnums: require('../Runtime/Qt/enums') }
+    const { Item } = require('../Runtime/QtQuick/Item')
+    const tree = uglify.parse(source)
+    tree.figure_out_scope()
+    const constants = new Map()
+    tree.walk(new uglify.TreeWalker(node => {
+        if(!(node instanceof uglify.AST_VarDef) || !(node.value instanceof uglify.AST_Call) || node.value.expression.name !== '__req') return
+        if(node.name instanceof uglify.AST_SymbolConst && Object.hasOwn(imports, node.name.name)){
+            constants.set(node.name.definition(), imports[node.name.name])
+        } else if(node.name instanceof uglify.AST_DestructuredObject){
+            for(const prop of node.name.properties){
+                if(prop.key === 'Item' && prop.value instanceof uglify.AST_SymbolConst) constants.set(prop.value.definition(), Item)
+            }
+        }
+    }))
+    return tree.transform(new uglify.TreeTransformer(node => {
+        if(!(node instanceof uglify.AST_Dot) || !(node.expression instanceof uglify.AST_SymbolRef)) return
+        const target = constants.get(node.expression.definition())
+        if(target === Item && !/^[A-Z_]+$/.test(node.property)) return
+        const value = target?.[node.property]
+        if(Number.isSafeInteger(value) && value >= 0) return new uglify.AST_Number({ value })
+    }))
+}
+
 function buildCore(source = sourcesBundle()){
-    let result = uglify.minify(source, { compress: { passes: 2 }, mangle: true })
+    let result = uglify.minify(foldConstants(source), { compress: { passes: 2, inline: false }, mangle: true })
     if(result.error) throw result.error
     return result.code + '\n'
 }

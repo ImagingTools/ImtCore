@@ -38,8 +38,10 @@
 #include <imtauthgql/CGqlJwtSessionControllerComp.h>
 #include <imtauthgql/CPersonalAccessTokenControllerComp.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/PersonalAccessTokens.h>
+#include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Sessions.h>
 #include <imtauthgql/imtauthgql.h>
 #include <imtservergql/imtservergql.h>
+#include <imtservergql/DocumentSharing.h>
 #include <imtauthgql/CRemoteJwtSessionControllerComp.h>
 #include <imtauthgql/CRemoteTenantControllerComp.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
@@ -537,7 +539,6 @@ public:
 	bool UpdateTenant(const QByteArray&, const QString&, const QString&, const QByteArray&, bool) override { return false; }
 	bool SetTenantActive(const QByteArray&, bool) override { return false; }
 	bool SetTenantPermissions(const QByteArray&, const QByteArrayList&) override { return false; }
-	bool SetTenantHierarchy(const QByteArray&, const QByteArray&) override { return false; }
 	QByteArray GetSystemTenantId() const override { return QByteArray(); }
 	bool EnsureSystemTenant() override { return false; }
 };
@@ -862,6 +863,60 @@ private:
 	{
 		return isReadable && (membershipsPtr == nullptr || membershipsPtr->isReadable);
 	}
+};
+
+
+// Sessions as a refresh finds them: the refreshed one is of an organization, a new one is opened on request
+class CRefreshingSessionControllerComp: public icomp::CComponentBase, virtual public imtauth::IJwtSessionController
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CRefreshingSessionControllerComp)
+		I_REGISTER_INTERFACE(imtauth::IJwtSessionController);
+	I_END_COMPONENT
+
+	mutable QByteArrayList createdTenantIds;
+	mutable QByteArrayList removedSessionIds;
+	mutable QByteArrayList invalidatedTokens;
+
+	bool ValidateSession(const QByteArray&, bool*) const override { return true; }
+	JwtState ValidateJwt(const QByteArray&) const override { return JS_OK; }
+	bool RefreshToken(const QByteArray& refreshToken, UserSession& outputData) const override
+	{
+		if (refreshToken != "organization-refresh"){
+			return false;
+		}
+		outputData.userId = s_userId;
+		outputData.tenantId = s_tenantId;
+		outputData.accessToken = "organization-access";
+		outputData.refreshToken = "organization-refresh-2";
+		return true;
+	}
+	bool CreateNewSession(const QByteArray& userId, const QByteArray& tenantId, UserSession& outputData) const override
+	{
+		createdTenantIds.append(tenantId);
+		outputData.userId = userId;
+		outputData.tenantId = tenantId;
+		outputData.accessToken = "personal-access";
+		outputData.refreshToken = "personal-refresh";
+		return true;
+	}
+	imtauth::ISessionSharedPtr GetSession(const QByteArray&) const override { return imtauth::ISessionSharedPtr(); }
+	bool RemoveSession(const QByteArray& sessionId) const override
+	{
+		removedSessionIds.append(sessionId);
+		return true;
+	}
+	QByteArray GetUserFromJwt(const QByteArray&) const override { return QByteArray(); }
+	QByteArray GetTenantFromJwt(const QByteArray&) const override { return QByteArray(); }
+	QByteArray GetSessionFromJwt(const QByteArray& jwt) const override
+	{
+		if (jwt == "organization-access"){
+			return "organization-session";
+		}
+		return (jwt == "personal-access") ? QByteArray("personal-session") : QByteArray();
+	}
+	void InvalidateToken(const QByteArray& token) const override { invalidatedTokens.append(token); }
 };
 
 
@@ -3737,6 +3792,48 @@ void CAuthorizationRenewalTest::PersonalTokenOutsideOfOrganizations()
 }
 
 
+void CAuthorizationRenewalTest::PersonalTokenOfSuperuser()
+{
+	// A personal token never gives the rights of the superuser: the user of its request is an ordinary one with the scopes
+	// of the token. The session of the same user keeps them.
+	for (const bool isPersonalToken : {false, true}){
+		CRenewalFixture fixture;
+		fixture.User().isAdmin = true;
+		fixture.personalTokens->permissions = {"/Read"};
+		const auto headers = CRenewalFixture::Headers(isPersonalToken ? QByteArray("imt_pat_personal") : CRenewalFixture::Jwt());
+
+		// A request, a new subscription and an established one are built alike
+		for (const int built : {0, 1, 2}){
+			Creator::ContextCreationError error;
+			Creator::AuthorizationState state = Creator::AS_UNAVAILABLE;
+			imtgql::IGqlContextUniquePtr contextPtr = built != 0
+						? fixture.authentication->RenewGqlContext(headers, built == 2, state, error)
+						: fixture.authentication->CreateGqlContext(headers, error);
+			imtgql::CGqlRequestContextManager::Clear();
+			QVERIFY2(contextPtr.IsValid(), qPrintable(error.message));
+			QVERIFY(contextPtr->GetTenantId().isEmpty());
+			QCOMPARE(contextPtr->GetUserId(), s_userId);
+			QCOMPARE(contextPtr->HasPermissionBoundary(), isPersonalToken);
+			QVERIFY(contextPtr->GetUserInfo() != nullptr);
+			QCOMPARE(contextPtr->GetUserInfo()->IsAdmin(), !isPersonalToken);
+
+			imtgql::CGqlRequest request;
+			request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+			QCOMPARE(imtservergql::IsAccessCheckBypassed(request), !isPersonalToken);
+
+			// The own personal space only, instead of every one; the system documents are read, not changed
+			const std::unique_ptr<imtauth::CTenantFilterParam> tenantFilterPtr(imtauthgql::CreateTenantFilterParam(request));
+			QVERIFY(tenantFilterPtr != nullptr);
+			QCOMPARE(tenantFilterPtr->GetTenantType(), imtbase::TT_USER);
+			QCOMPARE(tenantFilterPtr->GetTenantId(), isPersonalToken ? s_userId : QByteArray());
+			QCOMPARE(
+						tenantFilterPtr->GetSystemDocumentsAccessLevel(),
+						isPersonalToken ? imtauth::IDocumentShareInfo::DAL_VIEW : imtauth::IDocumentShareInfo::DAL_OWNER);
+		}
+	}
+}
+
+
 void CAuthorizationRenewalTest::PersonalTokenRemoteUserRead_data()
 {
 	QTest::addColumn<bool>("multipleTypes");
@@ -3978,6 +4075,65 @@ void CAuthorizationRenewalTest::TenantLookupReportsCompleteness()
 		QCOMPARE(collection->selectedField, QByteArray("Id"));
 		QCOMPARE(collection->selectedId, s_tenantId);
 	}
+}
+
+
+void CAuthorizationRenewalTest::RefreshOutOfClosedOrganization_data()
+{
+	QTest::addColumn<QByteArray>("condition");
+	QTest::addColumn<bool>("isClosed");
+	QTest::newRow("member") << QByteArray("member") << false;
+	QTest::newRow("removed organization") << QByteArray("removed") << true;
+	QTest::newRow("inactive organization") << QByteArray("inactive") << true;
+	QTest::newRow("membership ended") << QByteArray("not a member") << true;
+	QTest::newRow("contract access") << QByteArray("delegated") << false;
+	QTest::newRow("organization not read") << QByteArray("tenant unreadable") << false;
+	QTest::newRow("membership not read") << QByteArray("membership unreadable") << false;
+}
+
+
+void CAuthorizationRenewalTest::RefreshOutOfClosedOrganization()
+{
+	QFETCH(QByteArray, condition);
+	QFETCH(bool, isClosed);
+
+	CRenewalFixture fixture;
+	fixture.tenants->isPresent = condition != "removed";
+	fixture.tenants->isActive = condition != "inactive";
+	fixture.tenants->isReadable = condition != "tenant unreadable";
+	fixture.memberships->isPresent = condition == "member";
+	fixture.memberships->isReadable = condition != "membership unreadable";
+	if (condition == "delegated"){
+		fixture.delegations->permissionIds = {"/Read"};
+	}
+
+	icomp::TSimSharedComponentPtr<CRefreshingSessionControllerComp> sessions;
+	sessions->InitComponent();
+	icomp::TSimSharedComponentPtr<imtauthgql::CGqlJwtSessionControllerComp> handler;
+	handler->SetRef("JwtSessionController", sessions);
+	handler->SetRef("TenantManager", fixture.tenants);
+	handler->SetRef("MembershipManager", fixture.memberships);
+	handler->SetRef("DelegatedAccess", fixture.delegations);
+	handler->InitComponent();
+
+	sdl::V1_0::imtauth::RefreshTokenRequestArguments arguments;
+	arguments.input.Emplace();
+	arguments.input->refreshToken = QByteArray("organization-refresh");
+	imtgql::CGqlRequest gqlRequest;
+	QVERIFY(sdl::V1_0::imtauth::CRefreshTokenGqlRequest::SetupGqlRequest(gqlRequest, arguments));
+
+	QString errorMessage;
+	const QJsonObject payload = handler->CreateResponse(gqlRequest, errorMessage).value("data").toObject();
+	QVERIFY2(payload.value("ok").toBool(), qPrintable(errorMessage));
+
+	// A session of the closed organization goes on without it: its token is refused, a selection is no way out
+	const QJsonObject session = payload.value("userSession").toObject();
+	QCOMPARE(session.value("userId").toString().toUtf8(), s_userId);
+	QCOMPARE(session.value("tenantId").toString().toUtf8(), isClosed ? QByteArray() : s_tenantId);
+	QCOMPARE(session.value("accessToken").toString(), isClosed ? QStringLiteral("personal-access") : QStringLiteral("organization-access"));
+	QCOMPARE(sessions->createdTenantIds, isClosed ? QByteArrayList{QByteArray()} : QByteArrayList());
+	QCOMPARE(sessions->removedSessionIds, isClosed ? QByteArrayList{"organization-session"} : QByteArrayList());
+	QCOMPARE(sessions->invalidatedTokens, isClosed ? QByteArrayList{"organization-access"} : QByteArrayList());
 }
 
 

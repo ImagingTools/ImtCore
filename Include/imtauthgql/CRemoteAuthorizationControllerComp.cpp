@@ -72,10 +72,15 @@ bool CRemoteAuthorizationControllerComp::GetSpaceAccess(
 
 	access = SpaceAccess();
 
+	QString tenantTypeName;
+	if (!imtbase::TenantTypeToString(tenantType, tenantTypeName)){
+		return false;
+	}
+
 	authsdl::GetSpaceAccessRequestArguments arguments;
 	arguments.input.emplace();
 	arguments.input->tenantId = tenantId;
-	arguments.input->tenantType = imtbase::TenantTypeToString(tenantType);
+	arguments.input->tenantType = tenantTypeName;
 
 	// The authorization server answers for the user of the request
 	imtgql::CGqlRequest spaceAccessRequest;

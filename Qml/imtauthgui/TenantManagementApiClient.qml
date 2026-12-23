@@ -79,16 +79,10 @@ QtObject {
 	// --- Connections ---
 	signal connectionRemoved(string connectionId)
 
-	// --- Cross-tenant messages (phase 2) ---
-	signal crossTenantMessageSent(string messageId)
-	signal crossTenantMessageStatusUpdated(string messageId)
-	signal crossTenantMessagesReceived(var messages)
-
-	// --- Order requests (phase 3) ---
-	signal orderRequestConfirmed(string orderRequestId)
-	signal orderRequestRejected(string orderRequestId)
-	signal orderRequestStatusUpdated(string orderRequestId)
-	signal orderRequestsReceived(var orderRequests)
+	// --- Audit log ---
+	// The rows of a page of the audit log of the type, the newest first, and the count of all entries the query matches
+	signal auditMessagesReceived(string logType, var messages, int totalCount)
+	signal auditMessagesFailed(string logType, string errorMessage)
 
 	// --- Generic error ---
 	signal requestFailed(string message)
@@ -191,17 +185,8 @@ QtObject {
 	// --- Connections ---
 	function removeConnection(connectionId, tenantId) {}
 
-	// --- Cross-tenant messages (phase 2) ---
-	property var crossTenantMessagesModel: null
-	function fetchCrossTenantMessages(tenantId, direction) {}
-	// The link of the two organizations in the contract authorizes the message
-	function sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt) {}
-	function updateCrossTenantMessageStatus(messageId, status, errorMessage) {}
-
-	// --- Order requests (phase 3) ---
-	property var orderRequestsModel: null
-	function fetchOrderRequests(tenantId) {}
-	function confirmOrderRequest(orderRequestId, note) {}
-	function rejectOrderRequest(orderRequestId, reason) {}
-	function updateOrderRequestStatus(orderRequestId, status, note) {}
+	// --- Audit log ---
+	// logType: "Application" or "Security"; minCategory: 0 all, 1 info, 2 warning, 3 error, 4 critical;
+	// period: "" for all, "Hour", "Day", "Week", "Month" or "Year"
+	function fetchAuditMessages(tenantId, logType, minCategory, text, period, offset, count) {}
 }

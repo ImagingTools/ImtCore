@@ -331,7 +331,7 @@
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
         <Interface InterfaceId="imtauth::IOAuthUserAuthenticator" ComponentId="Servlet"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="Servlet"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="Servlet"/>
     </ExportedInterfaces>
     <ExportedComponents>
         <Component ExportedId="OAuthClientRepository" ComponentId="ClientRepository"/>

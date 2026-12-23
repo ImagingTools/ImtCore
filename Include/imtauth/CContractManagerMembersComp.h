@@ -30,10 +30,10 @@ public:
 		I_ASSIGN(m_acceptanceFactoryCompPtr, "AcceptanceFactory", "Factory of an answer of a user", true, "ContractMemberAcceptance");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the groups they are in", true, "UserCollection");
 		I_ASSIGN(m_groupCollectionCompPtr, "GroupCollection", "Groups: their names and parent groups", true, "UserGroupCollection");
-		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address; without it a contract has no list of users", false, "ContractAudience");
-		I_ASSIGN(m_userContractProviderCompPtr, "UserContractProvider", "The contracts of a user from every organization, read in the database; without it a user cannot list them", false, "UserContractProvider");
-		I_ASSIGN(m_groupMembersCompPtr, "ContractGroupMembers", "The users of the groups of the internal contracts read in the database; without it each user of the groups is read alone", false, "ContractGroupMembers");
-		I_ASSIGN(m_journalCompPtr, "ContractJournal", "The journals of the contracts read a page at a time in the database; without it a journal is read whole", false, "ContractJournal");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address", true, "ContractAudience");
+		I_ASSIGN(m_userContractProviderCompPtr, "UserContractProvider", "The contracts of a user from every organization, read in the database", true, "UserContractProvider");
+		I_ASSIGN(m_groupMembersCompPtr, "ContractGroupMembers", "The users of the groups of the internal contracts read in the database", true, "ContractGroupMembers");
+		I_ASSIGN(m_journalCompPtr, "ContractJournal", "The journals of the contracts read a page at a time in the database", true, "ContractJournal");
 		I_ASSIGN(m_userConnectionsCompPtr, "UserConnections", "Connections of the users to the organizations: a user of a list who accepts the contract from outside is connected to its organization", false, "UserConnections");
 	I_END_COMPONENT;
 

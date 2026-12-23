@@ -288,18 +288,6 @@
 - `confirmTransferOwnership()`
 - `showMemberOrgPermissionsPopup(memberData)`
 
-<a id="type-imtauthgui-TenantMessagesPage"></a>
-#### `TenantMessagesPage`
-
-Экранная страница организации (tenant) — самостоятельный раздел интерфейса, встраиваемый в навигацию или рабочую область.
-
-- **Файл:** [Pages/TenantMessagesPage.qml](imtauthgui/Pages/TenantMessagesPage.qml)
-- **Базовый тип:** [`TenantSimpleCollectionPage`](#type-imtauthgui-TenantSimpleCollectionPage)
-
-**Функции**
-
-- `updateGui()`
-
 <a id="type-imtauthgui-TenantMyConnectionsPage"></a>
 #### `TenantMyConnectionsPage`
 
@@ -350,7 +338,7 @@
 
 - **Файл:** [Pages/TenantSimpleCollectionPage.qml](imtauthgui/Pages/TenantSimpleCollectionPage.qml)
 - **Базовый тип:** [`ViewBase`](imtgui/View/ViewBase.qml)
-- **Наследники:** [`TenantContractsPage`](#type-imtauthgui-TenantContractsPage), [`TenantGroupsPage`](#type-imtauthgui-TenantGroupsPage), [`TenantMembersPage`](#type-imtauthgui-TenantMembersPage), [`TenantMessagesPage`](#type-imtauthgui-TenantMessagesPage), [`TenantMyConnectionsPage`](#type-imtauthgui-TenantMyConnectionsPage), [`TenantRolesPage`](#type-imtauthgui-TenantRolesPage)
+- **Наследники:** [`TenantContractsPage`](#type-imtauthgui-TenantContractsPage), [`TenantGroupsPage`](#type-imtauthgui-TenantGroupsPage), [`TenantMembersPage`](#type-imtauthgui-TenantMembersPage), [`TenantMyConnectionsPage`](#type-imtauthgui-TenantMyConnectionsPage), [`TenantRolesPage`](#type-imtauthgui-TenantRolesPage)
 
 **Свойства**
 
@@ -464,25 +452,6 @@
 
 - `save()`
 - `run(command, comment)`
-
-<a id="type-imtauthgui-MessageView"></a>
-#### `MessageView`
-
-Визуальное представление сообщений: отображает данные и обрабатывает действия пользователя.
-
-- **Файл:** [Views/MessageView.qml](imtauthgui/Views/MessageView.qml)
-- **Базовый тип:** [`ViewBase`](imtgui/View/ViewBase.qml)
-
-**Свойства**
-
-- `apiClient: var`
-- `tenantData: var`
-- `messageData: var`
-
-**Функции**
-
-- `updateGui()`
-- `updateModel()`
 
 <a id="type-imtauthgui-PasswordInput"></a>
 #### `PasswordInput`
@@ -1128,6 +1097,7 @@
 - `canChangeOrganizationName: bool` — только чтение
 - `canChangeOrganizationDescription: bool` — только чтение
 - `canEditOrganization: bool` — только чтение
+- `canSwitchOrganizationActive: bool` — только чтение
 - `canViewOrganizationMembers: bool` — только чтение
 - `canInviteOrganizationMember: bool` — только чтение
 - `canExcludeOrganizationMember: bool` — только чтение
@@ -1368,7 +1338,6 @@
 - `groupObjectTypeId: string`
 - `userObjectTypeId: string`
 - `nextUserIsExternal: bool` — следующий новый пользователь организации внешний: не участник, организация остаётся его создателем
-- `crossTenantMessageObjectTypeId: string`
 - `roleDocumentManager: var` — только чтение
 - `groupDocumentManager: var` — только чтение
 - `userDocumentManager: var` — только чтение
@@ -1377,8 +1346,6 @@
 - `tenantPermissions: var`
 - `organizationPermissions: var`
 - `memberOrganizationPermissions: var`
-- `crossTenantMessagesModel: ListModel`
-- `orderRequestsModel: ListModel`
 - `roleListDataProvider: FilterableSelectGqlDataProvider`
 - `groupListDataProvider: FilterableSelectGqlDataProvider`
 - `invitableUsersListDataProvider: FilterableSelectGqlDataProvider`
@@ -1415,15 +1382,6 @@
 - `subscriptionOwnershipTransferred(string tenantId)`
 - `subscriptionMembershipRoleChanged(string tenantId, string userId, string role)`
 - `subscriptionMembershipRemoved(string tenantId, string userId)`
-- `crossTenantMessageSent(string messageId)`
-- `crossTenantMessageStatusUpdated(string messageId)`
-- `crossTenantMessagesReceived(var messages)`
-- `orderRequestConfirmed(string requestId)`
-- `orderRequestRejected(string requestId)`
-- `orderRequestStatusUpdated(string requestId)`
-- `orderRequestsReceived(var orderRequests)`
-- `subscriptionCrossTenantMessageReceived(var notification)`
-- `subscriptionCrossTenantMessageStatusChanged(var notification)`
 - `subscriptionConnectionCodesChanged(var notification)`
 - `memberPermissionsUpdated()`
 - `allPermissionsReceived()`
@@ -1464,13 +1422,6 @@
 - `rejectConnectionRequest(requestId, tenantId)`
 - `cancelConnectionRequest(requestId, tenantId)`
 - `removeConnection(connectionId, tenantId)`
-- `fetchCrossTenantMessages(tenantId, direction)`
-- `sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt)`
-- `updateCrossTenantMessageStatus(messageId, status, errorMessage)`
-- `fetchOrderRequests(tenantId)`
-- `confirmOrderRequest(orderRequestId, note)`
-- `rejectOrderRequest(orderRequestId, reason)`
-- `updateOrderRequestStatus(orderRequestId, status, note)`
 
 <a id="type-imtauthgui-ProfileApiClient"></a>
 #### `ProfileApiClient`
@@ -1538,8 +1489,6 @@
 - `allPermissions: var`
 - `tenantPermissions: var`
 - `tenantsListDataProvider: var`
-- `crossTenantMessagesModel: var`
-- `orderRequestsModel: var`
 
 **Сигналы**
 
@@ -1573,13 +1522,6 @@
 - `connectionRequestRejected()`
 - `connectionRequestCanceled()`
 - `connectionRemoved(string connectionId)`
-- `crossTenantMessageSent(string messageId)`
-- `crossTenantMessageStatusUpdated(string messageId)`
-- `crossTenantMessagesReceived(var messages)`
-- `orderRequestConfirmed(string orderRequestId)`
-- `orderRequestRejected(string orderRequestId)`
-- `orderRequestStatusUpdated(string orderRequestId)`
-- `orderRequestsReceived(var orderRequests)`
 - `requestFailed(string message)`
 - `subscriptionInvitationReceived(string tenantId, string tenantName, string role)`
 - `subscriptionInvitationAccepted(string tenantId, string membershipId)`
@@ -1626,13 +1568,6 @@
 - `rejectConnectionRequest(requestId, tenantId)`
 - `cancelConnectionRequest(requestId, tenantId)`
 - `removeConnection(connectionId, tenantId)`
-- `fetchCrossTenantMessages(tenantId, direction)`
-- `sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt)`
-- `updateCrossTenantMessageStatus(messageId, status, errorMessage)`
-- `fetchOrderRequests(tenantId)`
-- `confirmOrderRequest(orderRequestId, note)`
-- `rejectOrderRequest(orderRequestId, reason)`
-- `updateOrderRequestStatus(orderRequestId, status, note)`
 
 ### Models/ — Модели и данные
 

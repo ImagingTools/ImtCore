@@ -66,6 +66,9 @@ QtObject {
 	readonly property bool canChangeOrganizationName: stateManager.hasPermission("/OrganizationManagement/Edit/ChangeName")
 	readonly property bool canChangeOrganizationDescription: stateManager.hasPermission("/OrganizationManagement/Edit/ChangeDescription")
 	readonly property bool canEditOrganization: stateManager.hasAnyPermission(["/OrganizationManagement/Edit/ChangeName", "/OrganizationManagement/Edit/ChangeDescription"])
+	// The server decides, no permission gives it: the owner, the creator and the system administrators
+	readonly property bool canSwitchOrganizationActive: stateManager.isNewTenant
+		|| (stateManager.tenantData ? stateManager.tenantData.m_canSwitchOrganizationActive === true : false)
 
 	readonly property bool canViewOrganizationMembers: stateManager.hasPermission("/OrganizationManagement/Members/View")
 	readonly property bool canInviteOrganizationMember: stateManager.hasPermission("/OrganizationManagement/Members/Edit/Invite")
@@ -100,6 +103,9 @@ QtObject {
 	readonly property bool canEditPartyRoles: stateManager.hasPermission("/OrganizationManagement/PartyRoles/Edit")
 	readonly property bool canEditContractTypes: stateManager.hasPermission("/OrganizationManagement/ContractTypes/Edit")
 	readonly property bool canEditDirectoryProfile: stateManager.hasPermission("/OrganizationManagement/Directory/Edit")
+
+	readonly property bool canViewOrganizationAudit: stateManager.hasPermission("/OrganizationManagement/Audit/View")
+	readonly property bool canViewOrganizationSecurityAudit: stateManager.hasPermission("/OrganizationManagement/Audit/ViewSecurity")
 	// Computed key for page-list change detection.
 	// Changes whenever any page-controlling permission flips (add or remove).
 	// TenantEditor watches onPagesConfigKeyChanged to know when to rebuild the page list.
@@ -117,7 +123,9 @@ QtObject {
 		(canViewContracts ? "VK" : "") +
 		(canDistributeContractPermissions ? "DK" : "") +
 		(canEditPartyRoles || canEditContractTypes ? "EK" : "") +
-		(canEditDirectoryProfile ? "ED" : "")
+		(canEditDirectoryProfile ? "ED" : "") +
+		(canViewOrganizationAudit ? "VA" : "") +
+		(canViewOrganizationSecurityAudit ? "VSA" : "")
 
 	readonly property bool canManageMembers: stateManager.canManageOrganizationMembers
 		|| stateManager.canManageOrganizationRoles

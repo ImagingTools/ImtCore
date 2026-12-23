@@ -141,6 +141,21 @@ I_EXPORT_COMPONENT(
 			"Security Audit Log Trail Rotation Syslog CRA");
 
 I_EXPORT_COMPONENT(
+			AuditLog,
+			"Audit log of the organizations and of the server in a database, with several log types such as Application and Security",
+			"Audit Log Database Application Security Organization");
+
+I_EXPORT_COMPONENT(
+			AuditMessage,
+			"Message of the audit log: an ilog message with the log type, the organization, the actor and the subject",
+			"Audit Message Log");
+
+I_EXPORT_COMPONENT(
+			SetupToken,
+			"One-time token in an owner-only file, required to create the first superuser",
+			"Setup Token Superuser Administrator First Start Claim");
+
+I_EXPORT_COMPONENT(
 			SettingsAudit,
 			"Reports changed groups of the settings to the security audit trail",
 			"Security Audit Settings Configuration Change");
@@ -441,52 +456,6 @@ I_EXPORT_COMPONENT(
 			TenantDirectory,
 			"Directory of the organizations that want to be found",
 			"Tenant Directory");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionRequestInfo,
-			"Entity representing a tenant connection request used for discovery/bootstrap",
-			"Tenant Connection Request Info");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionRequestManager,
-			"Manager for tenant connection requests and connect codes (create/accept/reject/revoke)",
-			"Tenant Connection Request Manager");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionCodeInfo,
-			"Entity representing a tenant connection code for organization discovery",
-			"Tenant Connection Code Info");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionInfo,
-			"Entity representing an active connection between two tenants",
-			"Tenant Connection Info");
-
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageInfo,
-			"Entity representing a cross-tenant message exchanged through the messaging pipeline",
-			"Cross Tenant Message Info");
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageProjection,
-			"Projection applying field whitelist/blacklist to cross-tenant payloads",
-			"Cross Tenant Message Projection");
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageBroker,
-			"Broker validating, projecting, storing and dispatching cross-tenant messages",
-			"Cross Tenant Message Broker");
-
-I_EXPORT_COMPONENT(
-			OrderRequestInfo,
-			"Entity representing an order request materialized inside the target tenant (Order -> OrderRequest)",
-			"Order Request Info");
-
-I_EXPORT_COMPONENT(
-			OrderRequestHandler,
-			"Domain handler materializing order requests and reporting status feedback to the source tenant",
-			"Order Request Handler");
 
 I_EXPORT_COMPONENT(
 			TenantDocumentNameProvider,

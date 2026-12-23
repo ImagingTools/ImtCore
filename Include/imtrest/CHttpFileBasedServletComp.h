@@ -7,7 +7,7 @@
 #include <ifile/IFileNameParam.h>
 
 // ImtCore includes
-#include <imtrest/IRequestServlet.h>
+#include <imthttp/IRequestServlet.h>
 
 
 namespace imtrest
@@ -16,20 +16,20 @@ namespace imtrest
 
 class CHttpFileBasedServletComp:
 			public ilog::CLoggerComponentBase,
-			virtual public IRequestServlet
+			virtual public imthttp::IRequestServlet
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CHttpFileBasedServletComp);
-		I_REGISTER_INTERFACE(IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 		I_ASSIGN(m_commandIdAttrPtr, "CommandId", "List of command-ID used with corresponded handlers", true, "");
 		I_ASSIGN(m_fileTemplatePathCompPtr, "FileTemplatePath", "Comment", true, "FileTemplatePath");
 	I_END_COMPONENT
 
 	// reimplemented (IRequestHandler)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual ConstResponsePtr ProcessRequest(const IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 private:
 	I_ATTR(QByteArray, m_commandIdAttrPtr);

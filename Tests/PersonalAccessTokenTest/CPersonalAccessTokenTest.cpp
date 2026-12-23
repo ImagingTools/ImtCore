@@ -16,6 +16,7 @@
 #include <imtauthdb/CPersonalAccessTokenSqlPersistence.h>
 #include <imtauthdb/CPersonalAccessTokenDatabaseDelegateComp.h>
 #include <imtauth/CPersonalAccessToken.h>
+#include <imtbase/CObjectCollection.h>
 #include <imtcore/Version.h>
 
 
@@ -86,9 +87,10 @@ public:
 		QSqlDatabase::removeDatabase(name);
 	}
 
-	bool BeginTransaction() const override { return m_database.transaction(); }
-	bool FinishTransaction() const override { return m_database.commit(); }
-	bool CancelTransaction() const override { return m_database.rollback(); }
+	bool BeginTransaction() const override { return m_isTransactionActive = m_database.transaction(); }
+	bool FinishTransaction() const override { m_isTransactionActive = false; return m_database.commit(); }
+	bool CancelTransaction() const override { m_isTransactionActive = false; return m_database.rollback(); }
+	bool IsTransactionActive() const override { return m_isTransactionActive; }
 	QByteArray GetDatabaseDriverId() const override { return m_database.driverName().toUtf8(); }
 
 	QSqlQuery ExecSqlQuery(const QByteArray& sql, QSqlError* error = nullptr, bool forward = false) const override
@@ -137,6 +139,7 @@ public:
 
 private:
 	mutable QSqlDatabase m_database;
+	mutable bool m_isTransactionActive = false;
 	QByteArray m_schema;
 };
 
@@ -342,6 +345,41 @@ void CPersonalAccessTokenTest::testDelegateMigratesOnInitialization()
 						"VALUES ('server','server-hash','client')").isActive());
 		}
 	}
+}
+
+
+void CPersonalAccessTokenTest::testDelegateStoresTextsWithPlaceMarkers()
+{
+	icomp::TSimSharedComponentPtr<CTokenDatabaseEngineComp> engine;
+	engine->InitComponent();
+	QVERIFY(engine->ExecSqlQuery(s_legacyTokenSchema).isActive());
+	icomp::TSimSharedComponentPtr<imtauthdb::CPersonalAccessTokenDatabaseDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", engine);
+	delegate->SetIdAttr("TableName", "PersonalAccessTokens");
+	delegate->SetBoolAttr("AutoCreateTable", true);
+	delegate->InitComponent();
+
+	const QString name = QStringLiteral("Name '%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13");
+	const QString description = QStringLiteral("Description '%1 %2 %3 %4 %5 %6 %7 %8 %9 %10 %11 %12 %13");
+	imtauth::CPersonalAccessToken token;
+	token.SetName(name);
+	token.SetDescription(description);
+	token.SetUserId("owner");
+	token.SetTokenHash("hash");
+
+	const auto hasText = [](const QByteArray& query, const QString& text){
+		return query.contains("'" + QString(text).replace('\'', QStringLiteral("''")).toUtf8() + "'");
+	};
+
+	const imtbase::CObjectCollection collection;
+	const QByteArray insertQuery = delegate->CreateNewObjectQuery("PersonalAccessToken", "id", QString(), QString(), &token, nullptr).query;
+	QVERIFY(hasText(insertQuery, name));
+	QVERIFY(hasText(insertQuery, description));
+	const QByteArray updateQuery = delegate->CreateUpdateObjectQuery(collection, "id", token, nullptr);
+	QVERIFY(hasText(updateQuery, name));
+	QVERIFY(hasText(updateQuery, description));
+	QVERIFY(hasText(delegate->CreateRenameObjectQuery(collection, "id", name, nullptr), name));
+	QVERIFY(hasText(delegate->CreateDescriptionObjectQuery(collection, "id", description, nullptr), description));
 }
 
 

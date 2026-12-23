@@ -91,14 +91,14 @@ private:
 	QString CreateConnectionsQuery(const imtauth::UserConnectionListRequest& request) const;
 	/**
 		The users of an organization, the stored connections and the bindings of the creator, each read along the index of
-		the names of the users (authsql::UserNameKey) and counted alone.
+		the names of the users (imtauthdb::UserNameKey) and counted alone.
 	*/
 	bool ListTenantConnections(const imtauth::UserConnectionListRequest& request, imtauth::UserConnectionPage& page) const;
 	/// The connections of an organization of one channel; the columns of the list with SortKey and SortId, the order inside the channel
 	QStringList CreateTenantConnectionBranches(const QByteArray& tenantId) const;
 	static imtauth::UserConnection ReadConnection(const QSqlRecord& record);
-	QString UserName(const QString& userAlias, const QString& idColumn) const;
-	QString TenantName(const QString& tenantAlias, const QString& idColumn) const;
+	/// The name of the user or organization of the alias, or the ID column if it has none
+	QString NameOrId(const QString& alias, const QString& idColumn) const;
 	bool IsPostgres() const;
 
 private:

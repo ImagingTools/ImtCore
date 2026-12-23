@@ -221,11 +221,6 @@ I_EXPORT_COMPONENT(
 			"Document Collection Filter Representation Controller");
 
 I_EXPORT_COMPONENT(
-			DocumentIdFilterRepresentationController,
-			"Document ID filter representation controller",
-			"Document ID Filter Representation Controller");
-
-I_EXPORT_COMPONENT(
 			ObjectIdFilterRepresentationController,
 			"Object ID filter representation controller",
 			"Object ID Filter Representation Controller");

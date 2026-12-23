@@ -27,6 +27,12 @@ class ModelContext extends QtObject {
 
     // QQmlDelegateModel with required properties: the required properties of the delegate get the row (the roles by
     // their name, index, modelData, model) when it is made, and again when the row, its data or its index change
+    $suppliesRequired(name){
+        if(name === 'index' || name === 'modelData' || name === 'model') return true
+        if(this.$row && typeof this.$row === 'object' && Object.hasOwn(this.$row, name)) return true
+        return this.$view?.$model?.$roles?.has(name) || false
+    }
+
     $attachRequired(item){
         let names = item && item.constructor && item.constructor.$qmlRequired
         if(!names || !names.length) return
@@ -131,6 +137,27 @@ function sameModel(a, b){
     return keys.length === Object.keys(b).length && keys.every(key => key in b && sameModel(a[key], b[key]))
 }
 
+// QQuickItemView::setModel, QQuickRepeater::setModel: the model a JS value is set as is a QVariant copy of it, so a
+// new value is compared with the content the model had when it was set, not with what its objects hold since. A page
+// that writes into the objects of its model and sets them again in a new array gets its delegates made again.
+const modelCopies = new WeakMap()
+function copyModel(value, depth){
+    if(!value || typeof value !== 'object' || depth > 64) return value
+    if(Array.isArray(value)) return value.map(item => copyModel(item, depth + 1))
+    let proto = Object.getPrototypeOf(value)
+    if(proto !== Object.prototype && proto !== null) return value
+    let copy = Object.create(proto)
+    for(let key of Object.keys(value)) copy[key] = copyModel(value[key], depth + 1)
+    return copy
+}
+// whether value set as the model of owner (old before) is another model; keeps the copy to compare the next one with
+function modelChanged(owner, value, old){
+    if(sameModel(value, modelCopies.has(owner) ? modelCopies.get(owner) : old)) return false
+    if(value && typeof value === 'object' && (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)) modelCopies.set(owner, copyModel(value, 0))
+    else modelCopies.delete(owner)
+    return true
+}
+
 // QQmlChangeSet move (rowsMoved): count entries of each array from from go to to (where they start afterwards)
 function moveEntries(arrays, from, to, count){
     for(let array of arrays){
@@ -148,4 +175,15 @@ function movedIndex(i, from, to, count){
     return j >= to ? j + count : j
 }
 
-module.exports = { sameModel, ModelContext, modelRows, moveEntries, movedIndex }
+function createDelegate(delegate, parent, ctx){
+    const model = ctx.$view?.$model
+    if(model?.$obtain && delegate === model.delegate) return model.$obtain(parent, ctx)
+    return delegate.createObject(parent, null, ctx)
+}
+
+function releaseDelegate(item){
+    if(item.$releaseDelegate) item.$releaseDelegate()
+    else item.$releaseLater()
+}
+
+module.exports = { createDelegate, releaseDelegate, sameModel, modelChanged, ModelContext, modelRows, moveEntries, movedIndex }

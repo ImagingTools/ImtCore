@@ -40,7 +40,7 @@ function readFileModel(fileName, cache){
     let ast = cache ? cache.parse(fileName, source, () => parser.parse(source)) : parser.parse(source)
     let name = path.basename(fileName, '.qml')
     let model = new FileModel(name, fileName).build(ast)
-    model.createsComponents = source.includes('createComponent')
+    model.usesScopedQt = /createComponent|createQmlObject|resolvedUrl/.test(source)
     model.createsQmlObjects = source.includes('createQmlObject')
     // `import "dir"` and `import "x.js"` in the strings of a file that builds documents with Qt.createQmlObject: the bundle
     // takes them, as Qt would read them from the disk
@@ -82,8 +82,8 @@ function normalizeResource(resource){
     return parts.join('/')
 }
 
-// The .qrc files of a dir: file -> its resource path under qml/, as Qt serves it (the prefix of its qresource and
-// its alias, or its path). Resources outside /qml/ are not urls of the bundle.
+// The .qrc files of a dir: file -> its bundle key. Keep URLs under qrc:/qml/ relative to that directory and
+// use full resource URLs for files outside it.
 const qrcDirs = new Map()
 function readQrcDir(dir){
     let dirKey = pathKey(dir)
@@ -110,15 +110,18 @@ function readQrcDir(dir){
             let alias = (m[2].match(/\balias\s*=\s*"([^"]*)"/) || [])[1]
             let resource = normalizeResource((prefix ? prefix + '/' : '') + (alias || file))
             if(!urls.$resources.has(resource)) urls.$resources.set(resource, path.resolve(dir, file))
-            if(!resource.startsWith('qml/')) continue
             let fileKey = pathKey(path.resolve(dir, file))
-            if(!urls.has(fileKey)) urls.set(fileKey, resource.slice(4))
+            let previous = urls.get(fileKey)
+            let underQml = resource.startsWith('qml/')
+            if(!previous || (underQml && previous.startsWith('qrc:/'))){
+                urls.set(fileKey, underQml ? resource.slice(4) : 'qrc:/' + resource)
+            }
         }
     }
     return urls
 }
 
-// The url of a file under qml/ as a .qrc of its dir or of a dir above declares it, or null
+// The url of a file as a .qrc of its dir or of a dir above declares it, or null
 function qrcUrl(fileName){
     let key = pathKey(fileName)
     let dir = path.dirname(path.resolve(fileName))
@@ -146,9 +149,9 @@ function qrcFile(url, fileName){
 }
 
 // module: { name, root } of a module dir, or null for a plain dir (the entry's, an imported one). The files
-// are the qmldir ones, or every .qml with all or when the dir has no qmldir. A file's url is its qrc path
-// under qml/: the one a .qrc declares for it (Qt serves the file there), else relative to the root of the module
-// that holds it, or to the entry's dir.
+// are the qmldir ones, or every .qml with all or when the dir has no qmldir. A file's url is its qrc path: the
+// one a .qrc declares for it (Qt serves the file there; the /qml/ root is left out), else relative to the root of
+// the module that holds it, or to the entry's dir.
 function addDir(files, dir, module, modules, entryDir, all = false){
     let entries = readQmldir(dir)
     let byFile = new Map()
@@ -345,6 +348,28 @@ function compile(options){
     let entryFile = [...files.values()].find(file => path.normalize(file.fileName).toLowerCase() === path.normalize(entry).toLowerCase())
     let codegen = new Codegen(files, entryFile)
     let code = codegen.generate()
+    code += require('./shaders').shaders(files)
+    // Ship literal sibling worker scripts with the QML bundle. Dynamic URLs
+    // and modules importing other files are resolved by the browser.
+    const workers = new Map()
+    for(let file of files.values()){
+        for(let element of file.elements){
+            if(element.type !== 'WorkerScript') continue
+            const source = element.assigns.find(a => a.name === 'source')
+            if(!source || !source.raw) continue
+            const match = /^\s*['"]([\w./-]+\.m?js)['"]\s*;?\s*$/.exec(source.raw)
+            if(!match || match[1].startsWith('/') || match[1].split('/').includes('..')) continue
+            const script = path.resolve(path.dirname(file.fileName), match[1])
+            if(!fs.existsSync(script)) continue
+            const body = fs.readFileSync(script, 'utf8')
+            if(/\bimport\s*(?:\(|['"{*]|[\w$])|\bimportScripts\s*\(/.test(body)) continue
+            const key = path.posix.join(path.posix.dirname(file.url || ''), match[1])
+            workers.set(key, body)
+        }
+    }
+    for(let [key, body] of workers){
+        code += '\nJQ.types.WorkerScript.$scripts.set(' + JSON.stringify(key) + ',' + JSON.stringify(body) + ');'
+    }
     // the translations of the translation_dir of the config and its includes, in the bundle (compiler/translations.js)
     let translations = options.config && fs.existsSync(options.config)
         ? loadTranslations(loadTranslationDirs(options.config), (message) => codegen.warnings.push(options.config + ': warning: ' + message))

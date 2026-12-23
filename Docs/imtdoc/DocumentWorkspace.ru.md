@@ -20,6 +20,10 @@
 - `CCollectionDocumentServicePublisherComp`: подписки OnDocumentChanged, OnDocumentManagerChanged и OnUndoRedoChanged.
 - Обработчики представлений ImtCore: Tenant, User, Role, Group, ConnectedProduct, Product, Ticket и Conversation.
 
+## Доступ к документам
+
+`CCollectionDocumentServiceControllerComp` открывает и сохраняет документ, только если организация (или личное пространство) сессии имеет доступ к его элементу. Элемент ищется в коллекции `ObjectCollection`, поэтому ссылка обязательна: без неё открытие и сохранение существующих документов отклоняются, а в журнал пишется ошибка. В готовых композициях ImtCore ссылка выведена как `AccessCheckCollection`; `RoleCollectionDocumentService`, `UserGroupCollectionDocumentService`, `ConnectedProductCatalog` и `ConversationController` задают её сами. Тикеты принадлежат людям, а не организации: в `TicketController` проверка выключена атрибутом `IsOrganizationChecked`, а кто видит и меняет тикет, решает его обработчик (`TicketPermissions.h`). Выключайте её только при такой собственной проверке. Документ организации проверяется иначе: его открывает только сессия, которая в этой организации работает.
+
 ## Что сделать в продукте
 
 Проверьте каждый серверный компонент продукта, который обращается к `imtdoc::IDocumentService` с ключом, взятым из GQL-запроса. Обычно это обработчики представлений, унаследованные от сгенерированных `C<Имя>CollectionDocumentServiceGqlHandlerCompBase`: `Get<Имя>Representation` и `Update<Имя>FromRepresentation`.

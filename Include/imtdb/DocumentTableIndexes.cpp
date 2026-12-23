@@ -20,8 +20,8 @@ namespace DocumentTableIndexes
 
 
 // PostgreSQL keeps identifiers up to NAMEDATALEN - 1 bytes and cuts longer ones
-static const int s_maxPostgresIdentifierLength = 63;
-static const int s_indexNameHashLength = 12;
+constexpr int s_maxPostgresIdentifierLength	= 63;
+constexpr int s_indexNameHashLength			= 12;
 
 
 /**
@@ -38,7 +38,7 @@ static QString GetIndexName(const QString& tableName, const QString& suffix)
 
 	const QString hash = QString::fromLatin1(
 				QCryptographicHash::hash(indexNameUtf8, QCryptographicHash::Sha1).toHex().left(s_indexNameHashLength));
-	const int maxPrefixLength = s_maxPostgresIdentifierLength - s_indexNameHashLength - 1;
+	constexpr int maxPrefixLength = s_maxPostgresIdentifierLength - s_indexNameHashLength - 1;
 
 	QString prefix = tableName;
 	while (prefix.toUtf8().size() > maxPrefixLength || (!prefix.isEmpty() && prefix.back().isHighSurrogate())){
@@ -148,7 +148,14 @@ static bool CreateIndex(
 			int& repairedRows,
 			QString& errorMessage)
 {
-	if (!databaseEngine.BeginTransaction()){
+	// Transactions are not nested: inside the one of the caller a COMMIT or ROLLBACK would end it
+	const bool isNested = databaseEngine.IsTransactionActive();
+	if (isNested){
+		if (!Execute(databaseEngine, QStringLiteral("SAVEPOINT imtdb_document_index"), errorMessage)){
+			return false;
+		}
+	}
+	else if (!databaseEngine.BeginTransaction()){
 		errorMessage = QStringLiteral("The transaction could not be started");
 
 		return false;
@@ -158,22 +165,30 @@ static bool CreateIndex(
 				(isSqlite || Execute(databaseEngine, QStringLiteral("LOCK TABLE %1 IN SHARE ROW EXCLUSIVE MODE").arg(qualifiedTable), errorMessage))
 				&& Execute(databaseEngine, repairQuery, errorMessage, &repairedRows)
 				&& Execute(databaseEngine, createQuery, errorMessage);
-	if (!isDone){
-		databaseEngine.CancelTransaction();
-		repairedRows = 0;
+	if (isNested){
+		if (isDone && Execute(databaseEngine, QStringLiteral("RELEASE SAVEPOINT imtdb_document_index"), errorMessage)){
+			return true;
+		}
 
-		return false;
+		if (Execute(databaseEngine, QStringLiteral("ROLLBACK TO SAVEPOINT imtdb_document_index"), errorMessage)){
+			Execute(databaseEngine, QStringLiteral("RELEASE SAVEPOINT imtdb_document_index"), errorMessage);
+		}
+	}
+	else{
+		if (isDone){
+			if (databaseEngine.FinishTransaction()){
+				return true;
+			}
+
+			errorMessage = QStringLiteral("The transaction could not be committed");
+		}
+
+		databaseEngine.CancelTransaction();
 	}
 
-	if (!databaseEngine.FinishTransaction()){
-		databaseEngine.CancelTransaction();
-		repairedRows = 0;
-		errorMessage = QStringLiteral("The transaction could not be committed");
+	repairedRows = 0;
 
-		return false;
-	}
-
-	return true;
+	return false;
 }
 
 

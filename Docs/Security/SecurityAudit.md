@@ -27,7 +27,8 @@ password, a token or a hash.
 | `RecoveryCodesRenewed` | success | `AuthorizationController` | new recovery codes replaced the old ones |
 | `SessionEnded` | success / failure | `JwtSessionController`, `GqlJwtSessionController` | a session ended otherwise than by the sign-out of its user; the reason is the `details`, see below. Failure: the session of another user was to be removed, or the removal failed |
 | `SetupRequired` | success | `UserController` | the server has no superuser yet, so whoever reaches it first can create one; reported once, at the first check, until a superuser is found |
-| `SuperuserSetup` | failure | `UserController` | a refused creation of the superuser at setup: it exists already, the input is empty or does not fulfill the password policy, the e-mail is taken; the success is `UserCreated` |
+| `SuperuserSetup` | failure | `UserController` | a refused creation of the superuser at setup: the setup token is missing or wrong, the superuser exists already, the input is empty or does not fulfill the password policy, the e-mail is taken; the success is `UserCreated` |
+| `SetupTokenIssued` | success | `SetupToken` | a setup token was written; the `details` name the file, never the token, see [SetupToken.md](SetupToken.md) |
 
 Reasons of `SessionEnded`:
 
@@ -58,6 +59,7 @@ One JSON object per line (UTF-8), in UTC. Empty fields are left out:
 | `severity` | `info`, `warning` or `critical`, see below |
 | `actor` | who acted: the login of the signed-in user or of the account that signs in; empty for events of the system (lockout) and of the token store |
 | `subject` | what the event is about (affected account, token ID, settings) |
+| `tenant` | the organization the event happened in (user rights changed in an organization, sign-out, ended and removed sessions, reset second factor); empty for events of a user or of the server |
 | `details` | short text; at most 1024 characters, other fields at most 256 |
 
 ### Severity
@@ -74,7 +76,7 @@ The severity also sets the level of the event in the application log (informatio
 (`LOG_NOTICE`, `LOG_WARNING`, `LOG_CRIT`).
 
 Before a text is written, these are masked:
-- `imt_pat_…`, `imt_ort_…` and `imt_srv_…` tokens;
+- `imt_pat_…`, `imt_ort_…`, `imt_srv_…` and `imt_stp_…` (setup) tokens;
 - JWTs;
 - `Bearer …` values;
 - PBKDF2 strings;
@@ -88,10 +90,11 @@ Control characters are replaced.
 | --- | --- | --- |
 | `FilePath` / `FileNameParam` | (empty) | Audit file. The parameter takes precedence. Without a path, no file is written. |
 | `MaxFileSize` | 10 MiB | Rotation size (at least 64 KiB). The file becomes `<name>.1` and older files move one number up. |
-| `MaxFileCount` | 10 | Rotated files kept (retention). The oldest beyond this is deleted. |
+| `MaxFileCount` | 10 | Rotated files kept (retention). The oldest beyond this is deleted. Only files are deleted: the events in the audit log of the database are kept. |
 | `EnabledParam` | on | Switch for the trail (opt-out). |
 | `ForwardToLog` | true | Also send each event to the application log (`Log`), source `SecurityAudit`. |
 | `UseSyslog` | false | Also send each event to syslog, facility `authpriv` (Unix only). |
+| `AuditLog` | (none) | Audit log of the database (`imtauth::IAuditLog`). Each event of an organization is also written there as log type `Security`; an event without one stays in the file. See [Organizations/AuditLog.md](../Organizations/AuditLog.md). |
 
 A new file is created readable and writable by its owner only, on Unix in one step with mode 0600; an existing file with a
 wider mode is restricted, and the line is not written if this fails. On Windows, the ACL of the folder applies, so the
@@ -124,8 +127,10 @@ e.g. by the configurator (with `AutoReload` of the file persistence). A change t
   without a report. `Expired` is reported when a client still tries to refresh it.
 - Sessions closed as a consequence of another event (a new password, a disabled or removed account) give no
   `SessionEnded` of their own; the event that caused it (`PasswordChanged`, `PasswordReset`, `UserRightsChanged`) is in the trail.
-- The setup of the superuser is not protected by a setup token: `SetupRequired` and `SuperuserSetup` make an attempt
-  visible, they do not prevent it.
+- Without a `SetupToken` component the setup of the superuser stays open to anybody who reaches the server:
+  `SetupRequired` and `SuperuserSetup` make an attempt visible, they do not prevent it. See [SetupToken.md](SetupToken.md).
+- `SetupRequired` is reported by `CheckSuperuserExists`. Clients that read the state through `GetApplicationInfo` do not
+  report it; with a setup token, `SetupTokenIssued` is in the trail instead.
 - Rights changes made through other paths than the user editor (collection controller `UserAdd`/`UserUpdate`, role
   editor) are not yet reported. Those paths are recorded in the document history.
 
@@ -138,6 +143,7 @@ e.g. by the configurator (with `AutoReload` of the file persistence). A change t
 - the opt-out;
 - the events of a user change, and a renewed hash that is not a password change;
 - settings changes;
+- the events written to the audit log of the database (log type, organization, severity, masking);
 - a log without a file (`FilePath` not set).
 
 `Include/imtservergql/Test/CSessionTokenExpiryTest`: `SessionEnded` for an expired session and for a reused refresh token

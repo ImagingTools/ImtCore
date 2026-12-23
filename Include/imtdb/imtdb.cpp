@@ -226,6 +226,12 @@ QString QuoteIdentifier(const QString& identifier)
 }
 
 
+QString QuoteIdentifier(const QByteArray& identifier)
+{
+	return QuoteIdentifier(QString::fromUtf8(identifier));
+}
+
+
 QByteArray VariantToByteArray(const QVariant& value)
 {
 	// A NULL column is no value, whatever its type: a NULL uuid would read as the zero UUID
@@ -255,6 +261,24 @@ QString SqlValue(const QString& value, bool useDefaultIfEmpty)
 QString SqlLiteral(const QString& value)
 {
 	return EscapeSql(value).prepend('\'').append('\'');
+}
+
+
+QString SqlLiteral(const QByteArray& value)
+{
+	return SqlLiteral(QString::fromUtf8(value));
+}
+
+
+QString SqlTimeLiteral(const QDateTime& time)
+{
+	return SqlLiteral(time.toUTC().toString(Qt::ISODateWithMs));
+}
+
+
+QString SqlLiteralOrNull(const QString& value)
+{
+	return value.isEmpty() ? NULL_DATA_LITERAL : SqlLiteral(value);
 }
 
 
@@ -409,6 +433,90 @@ bool AddColumnIfMissing(
 	databaseEngine.ExecSqlQuery(QStringLiteral(R"(ALTER TABLE %1 ADD COLUMN IF NOT EXISTS "%2" %3)").arg(tableName, columnName, definition).toUtf8(), &alterError);
 
 	return alterError.type() == QSqlError::NoError;
+}
+
+
+QString UuidAsText(const QString& column, bool isPostgres)
+{
+	return isPostgres ? column + QStringLiteral("::text") : column;
+}
+
+
+QString TextAsUuid(const QString& textColumn, bool isPostgres)
+{
+	if (!isPostgres){
+		return textColumn;
+	}
+
+	return QStringLiteral(R"((CASE WHEN %1 ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN CAST(%1 AS uuid) END))").arg(textColumn);
+}
+
+
+QString TextSortKey(const QString& textExpression, bool isPostgres)
+{
+	return isPostgres ? QStringLiteral(R"(lower(%1) COLLATE "C")").arg(textExpression) : QStringLiteral("lower(%1)").arg(textExpression);
+}
+
+
+QString LimitOffsetClause(int offset, int count, bool isPostgres)
+{
+	offset = qMax(0, offset);
+	if (count > 0){
+		return QStringLiteral(" LIMIT %1 OFFSET %2").arg(count).arg(offset);
+	}
+
+	if (offset > 0){
+		// SQLite takes no OFFSET without a LIMIT
+		return isPostgres ? QStringLiteral(" OFFSET %1").arg(offset) : QStringLiteral(" LIMIT -1 OFFSET %1").arg(offset);
+	}
+
+	return QString();
+}
+
+
+QDateTime ReadUtcTime(const QVariant& value)
+{
+	if (value.isNull()){
+		return QDateTime();
+	}
+
+	QDateTime retVal = (value.metaType().id() == QMetaType::QDateTime)
+				? value.toDateTime()
+				: QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
+	if (!retVal.isValid()){
+		retVal = QDateTime::fromString(value.toString(), Qt::ISODate);
+	}
+
+	if (retVal.isValid() && retVal.timeSpec() == Qt::LocalTime){
+		retVal.setTimeZone(QTimeZone::UTC);
+	}
+
+	return retVal;
+}
+
+
+QString UtcTimeText(const QVariant& value)
+{
+	if (value.isNull()){
+		return QString();
+	}
+
+	const QDateTime dateTime = ReadUtcTime(value);
+
+	return dateTime.isValid() ? dateTime.toUTC().toString(Qt::ISODateWithMs) : value.toString();
+}
+
+
+QString RecordDateTimeToString(const QSqlRecord& record, const char* field)
+{
+	if (!record.contains(field)){
+		return QString();
+	}
+
+	const QVariant value = record.value(field);
+	const QDateTime dateTime = value.toDateTime();
+
+	return dateTime.isValid() ? dateTime.toString(Qt::ISODateWithMs) : value.toString();
 }
 
 

@@ -5,6 +5,7 @@
 // ImtCore includes
 #include <imtdoc/IDocumentService.h>
 #include <imtbase/IObjectCollection.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/ITenantInfo.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -35,6 +36,7 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
 		I_ASSIGN(m_tenantCollectionCompPtr, "TenantCollection", "Stored organizations, the source of the owner of an open organization document", false, "TenantCollection");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Tenant manager, checks the permission scope against the parent and narrows the sub-organizations", false, "TenantManager");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log the changes of a stored organization are written to", false, "AuditLog");
 	I_END_COMPONENT
 
 protected:
@@ -66,10 +68,15 @@ private:
 		bool isSystemAdmin = false;
 		bool isCreator = false;
 		bool isOwner = false;
-		bool isAdmin = false;
 		bool isMember = false;
 		// The product permissions scoped to the organization, plus the organization permissions of the membership
 		QByteArrayList permissions;
+
+		// The owner, the creator and the system administrators change the properties and the active state without a permission
+		bool HasFullAccess() const
+		{
+			return isSystemAdmin || isCreator || isOwner;
+		}
 	};
 
 	// The open organization document the request reads: a copy synchronized with the storage, invalid with the reason when refused
@@ -87,6 +94,13 @@ private:
 				QString& errorMessage) const;
 	// The ownership, the scope and the properties change past the open documents, so they are taken from the storage.
 	void SyncStoredData(imtauth::ITenantInfo& tenant) const;
+	// Writes an event of the log type Application of the organization; nothing without the audit log
+	void WriteAuditEvent(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				const QByteArray& eventId,
+				const QByteArray& subjectId,
+				const QString& text = QString()) const;
 
 	I_REF(imtdoc::IDocumentService, m_documentManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
@@ -94,6 +108,7 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_tenantCollectionCompPtr);
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 
 

@@ -38,7 +38,11 @@ public:
 	virtual bool RejectInvitation(const QByteArray& invitationId, const QByteArray& userId) override;
 	virtual bool RevokeInvitation(const QByteArray& invitationId, const QByteArray& revokedByUserId) override;
 	virtual bool ResendInvitation(const QByteArray& invitationId) override;
-	virtual bool RevokeInvitationsSentBy(const QByteArray& tenantId, const QByteArray& invitedByUserId, const QByteArray& revokedByUserId) override;
+	virtual bool RevokeInvitationsSentBy(
+				const QByteArray& tenantId,
+				const QByteArray& invitedByUserId,
+				const QByteArray& revokedByUserId,
+				QByteArrayList* revokedUserIdsPtr = nullptr) override;
 	virtual ITenantInvitation::TenantInvitationStatus GetEffectiveStatus(const ITenantInvitation& invitation) const override;
 
 private:
@@ -48,6 +52,10 @@ private:
 	*/
 	QByteArrayList GetCandidateInvitationIds(const QByteArray& columnId, const QByteArray& value, bool* isReadPtr = nullptr) const;
 	bool StatusMatches(const ITenantInvitation& invitation, const Statuses& statuses) const;
+	/**
+		Store an invitation whose time is over as expired.
+	*/
+	bool CloseExpiredInvitation(const QByteArray& invitationId);
 	bool StoreInvitation(const QByteArray& invitationId, ITenantInvitation& invitation);
 	void PublishInvitationEvent(const QString& eventType, const ITenantInvitation& invitation);
 

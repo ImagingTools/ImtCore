@@ -88,11 +88,6 @@ public:
 
 
 	/**
-		Get list of all availiable permissions.
-	*/
-	virtual const imtlic::IFeatureInfoProvider* GetPermissionProvider() const = 0;
-
-	/**
 		Get list of all availiable roles.
 	*/
 	virtual const imtauth::IRoleInfoProvider* GetRoleProvider() const = 0;

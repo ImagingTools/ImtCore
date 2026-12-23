@@ -23,6 +23,7 @@
                                 <Value>ConstrainedIntegerParamRepresentation</Value>
                                 <Value>SchedulerParamsRepresentation</Value>
                                 <Value>EnableableParamRepresentation</Value>
+                                <Value>SelectionParamRepresentation</Value>
                                 <Value>TextParamRepresentation</Value>
                             </Values>
                         </Data>
@@ -91,6 +92,21 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="SelectionParamRepresentation" PackageId="ImtServerAppPck" ComponentId="SelectionParamRepresentationController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>

@@ -1,17 +1,17 @@
 const engine = require('../Core/engine')
 const { defineType, makeReadonly } = require('../Core/type')
-const { findFile } = require('../QtQml/files')
-const { setInitialProperties } = require('../QtQml/Component')
+const { resolveExact, load } = require('../QtQml/files')
+const { Component, buildClass, startIncubation } = require('../QtQml/Component')
 const { Item } = require('./Item')
 
 function componentForSource(source, base){
-    let Class = findFile(source, base)
+    const resolved = resolveExact(source, base)
+    const Class = load(resolved.type)
     if(!Class) return null
-    return { createObject: (parent, properties) => {
-        let item = new Class(parent)
-        setInitialProperties(item, properties)
-        return item
-    } }
+    const component = new Component(null, (parent, ctx, steps) => buildClass(Class, parent, steps))
+    component.$fileLoad = true
+    component.$v[Component.URL] = resolved.url
+    return component
 }
 
 class Loader extends Item {
@@ -40,6 +40,8 @@ class Loader extends Item {
     }
 
     $cancelPendingLoad(){
+        this.$incubator?.$cancel()
+        this.$incubator = null
         if(this.$loadTimer){
             clearTimeout(this.$loadTimer)
             this.$loadTimer = null
@@ -118,6 +120,10 @@ class Loader extends Item {
         let source = this.$v[Loader.SOURCE]
         if(this.$sourceMode !== 'component' && source){
             component = componentForSource(source, this.$base)
+            // sourceComponent also exposes the component compiled from a URL.
+            this.$selectingSource = true
+            try { this.$write(Loader.SOURCECOMPONENT, component) }
+            finally { this.$selectingSource = false }
             if(!component){
                 if(this.$v[Loader.ASYNCHRONOUS]){
                     let generation = this.$loadGeneration
@@ -146,19 +152,19 @@ class Loader extends Item {
             this.$write(Loader.PROGRESS, 1)
             return
         }
-        if(this.$v[Loader.ASYNCHRONOUS] && this.$sourceMode === 'source' && source){
+        if(this.$v[Loader.ASYNCHRONOUS]){
             let generation = this.$loadGeneration
             this.$loadPending = true
             this.$write(Loader.PROGRESS, 0)
             this.$write(Loader.STATUS, 2)
-            let finish = () => {
-                if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED) return
-                this.$loadPending = false
-                this.$loadTimer = null
-                this.$createItem(component)
+            const task = this.$incubator = startIncubation(component, this, this.$properties, 0)
+            task.onStatusChanged = () => {
+                if(this.$incubator === task){
+                    this.$incubator = null
+                    this.$loadPending = false
+                }
+                this.$acceptItem(task.object, generation)
             }
-            if(engine.inUpdate()) engine.queueCall(finish)
-            else this.$loadTimer = setTimeout(() => engine.queueCall(finish), 0)
             return
         }
         this.$createItem(component)
@@ -169,11 +175,15 @@ class Loader extends Item {
         let item = null
         let previous = engine.beginCreate()
         try {
-            item = component.createObject(this, this.$properties)
-            engine.creatingRoot(item)
+            item = component.createObject(this, this.$properties, null, false)
+            if(item) engine.creatingRoot(item)
         } finally {
             engine.endCreate(previous)
         }
+        this.$acceptItem(item, generation)
+    }
+
+    $acceptItem(item, generation){
         // Component.onCompleted can change source/sourceComponent and synchronously start a
         // newer load. Do not let this stale item replace the newer result.
         if(generation !== this.$loadGeneration || this.$f & engine.DESTROYED){
@@ -181,6 +191,11 @@ class Loader extends Item {
             return
         }
         this.$properties = null
+        if(!item){
+            this.$write(Loader.PROGRESS, 1)
+            this.$write(Loader.STATUS, Loader.Error)
+            return
+        }
         this.$followItem(item)
         this.$write(Loader.ITEM, item)
         this.$write(Loader.PROGRESS, 1)
@@ -190,18 +205,10 @@ class Loader extends Item {
 
     $asynchronousChanged(){
         if(!this.$v[Loader.ASYNCHRONOUS] && this.$loadPending){
-            if(this.$loadTimer) clearTimeout(this.$loadTimer)
-            this.$loadTimer = null
-            this.$loadPending = false
-            this.$loadGeneration++
-            let component = this.$sourceMode === 'component' ? this.$v[Loader.SOURCECOMPONENT] : null
-            if(this.$sourceMode !== 'component' && this.$v[Loader.SOURCE]) component = componentForSource(this.$v[Loader.SOURCE], this.$base)
-            if(component) this.$createItem(component)
-            else if(this.$v[Loader.SOURCE]){
-                console.warn('Loader: cannot load ' + this.$v[Loader.SOURCE])
-                this.$write(Loader.PROGRESS, 1)
-                this.$write(Loader.STATUS, 3)
-            }
+            if(this.$incubator) return this.$incubator.forceCompletion()
+            // A pending file lookup without an incubator needs a synchronous retry.
+            // $load cancels its timer and invalidates the queued callback.
+            this.$load()
         }
     }
 

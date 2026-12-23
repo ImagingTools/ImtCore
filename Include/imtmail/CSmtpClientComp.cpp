@@ -2,9 +2,13 @@
 #include <imtmail/CSmtpClientComp.h>
 
 
+// STL includes
+#include <algorithm>
+
 // Qt includes
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMimeDatabase>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -78,13 +82,28 @@ QByteArray CSmtpClientComp::GetEncryptionId() const
 }
 
 
+QString CSmtpClientComp::GetSender(const ISmtpMessage& message) const
+{
+	QString retVal = message.GetFrom();
+	if (retVal.isEmpty() && m_senderParamCompPtr.IsValid()){
+		retVal = m_senderParamCompPtr->GetText();
+	}
+
+	if (retVal.isEmpty()){
+		retVal = GetUser();
+	}
+
+	return retVal;
+}
+
+
 QByteArray CSmtpClientComp::BuildMimeMessage(const ISmtpMessage& message, const QString& sender) const
 {
 	const QByteArray lineBreak = QByteArrayLiteral("\r\n");
 	const QByteArray boundary = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 
 	QByteArray retVal;
-	retVal.append(QByteArrayLiteral("From: ") + sender.toUtf8() + lineBreak);
+	retVal.append(QByteArrayLiteral("From: ") + EncodeMailbox(sender) + lineBreak);
 	retVal.append(QByteArrayLiteral("To: ") + message.GetTo().toUtf8() + lineBreak);
 	retVal.append(QByteArrayLiteral("Subject: ") + message.GetSubject().toUtf8() + lineBreak);
 	retVal.append(QByteArrayLiteral("MIME-Version: 1.0") + lineBreak);
@@ -132,6 +151,40 @@ QByteArray CSmtpClientComp::ToBase64Lines(const QByteArray& data) const
 	}
 
 	return retVal;
+}
+
+
+QByteArray CSmtpClientComp::EncodeMailbox(const QString& mailbox) const
+{
+	const int addressBegin = mailbox.indexOf('<');
+	QString name = mailbox.left(qMax(addressBegin, 0)).trimmed();
+	const bool isAscii = std::all_of(name.cbegin(), name.cend(), [](QChar character){ return character.unicode() < 128; });
+	if (isAscii){
+		return mailbox.toUtf8();
+	}
+
+	// The quotes and the escapes of a quoted name are syntax and do not belong to the encoded name
+	if (name.size() > 1 && name.startsWith('"') && name.endsWith('"')){
+		static const QRegularExpression s_escapedCharacter(QStringLiteral(R"(\\(.))"));
+		name = name.mid(1, name.size() - 2).replace(s_escapedCharacter, QStringLiteral(R"(\1)"));
+	}
+
+	// RFC 2047 limits a line with an encoded word to 76 characters; a word must not split a character
+	constexpr int maxWordBytes = 42;
+	const QByteArray data = name.toUtf8();
+
+	QByteArray retVal;
+	for (int begin = 0; begin < data.size();){
+		int end = qMin(begin + maxWordBytes, int(data.size()));
+		while (end < data.size() && (data.at(end) & 0xC0) == 0x80){
+			--end;
+		}
+
+		retVal.append(QByteArrayLiteral("=?UTF-8?B?") + data.mid(begin, end - begin).toBase64() + QByteArrayLiteral("?=\r\n "));
+		begin = end;
+	}
+
+	return retVal + mailbox.mid(addressBegin).toUtf8();
 }
 
 
@@ -356,8 +409,7 @@ int CSmtpClientComp::GetPort() const
 
 bool CSmtpClientComp::SendEmail(const ISmtpMessage& message) const
 {
-	// The user of the server is the sender of a message that has none.
-	const QString sender = message.GetFrom().isEmpty() ? GetUser() : message.GetFrom();
+	const QString sender = GetSender(message);
 	const QString from = ExtractAddress(sender);
 	const QString to = ExtractAddress(message.GetTo());
 	const QString headers = sender + message.GetTo() + message.GetSubject();

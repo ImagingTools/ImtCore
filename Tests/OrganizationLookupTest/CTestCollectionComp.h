@@ -93,7 +93,23 @@ public:
 	*/
 	void SetAfterLoadHook(const std::function<void()>& hook);
 
+	/**
+		A unique index: like the database, the collection refuses to store a second object with the same key.
+		Objects with an empty key are not in the index.
+	*/
+	typedef std::function<QString(const istd::IChangeable&)> UniqueKeyGetter;
+	void SetUniqueKeyGetter(const UniqueKeyGetter& getter);
+
 	// reimplemented (imtbase::IObjectCollection)
+	virtual Id InsertNewObject(
+				const QByteArray& typeId,
+				const QString& name,
+				const QString& description,
+				const istd::IChangeable* defaultValuePtr = nullptr,
+				const Id& proposedElementId = Id(),
+				const idoc::IDocumentMetaInfo* dataMetaInfoPtr = nullptr,
+				const idoc::IDocumentMetaInfo* elementMetaInfoPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) override;
 	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
 	virtual bool RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr = nullptr) override;
 	virtual bool SetObjectData(
@@ -117,6 +133,7 @@ protected:
 private:
 	bool IsSelected(const QByteArray& objectId, const iprm::IParamsSet& selectionParams) const;
 	bool Matches(const istd::IChangeable& object, const imtbase::IComplexCollectionFilter::FilterExpression& expression) const;
+	bool IsUnique(const istd::IChangeable& object, const QByteArray& objectId) const;
 	bool HasInvalidUuid(const imtbase::IComplexCollectionFilter::FilterExpression& expression) const;
 	bool GetFieldValue(const istd::IChangeable& object, const QByteArray& fieldId, QString& value) const;
 
@@ -136,6 +153,7 @@ private:
 	bool m_isRemovalFailing = false;
 	bool m_isStoreFailing = false;
 	mutable std::function<void()> m_afterLoadHook;
+	UniqueKeyGetter m_uniqueKeyGetter;
 };
 
 

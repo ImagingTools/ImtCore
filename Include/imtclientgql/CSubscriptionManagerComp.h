@@ -22,10 +22,10 @@
 // ImtCore includes
 #include <imtauth/IAccessTokenProvider.h>
 #include <imtcom/IConnectionStatusProvider.h>
-#include <imtrest/ITransport.h>
-#include <imtrest/IResponseDispatcher.h>
-#include <imtrest/IRequestServlet.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/ITransport.h>
+#include <imthttp/IResponseDispatcher.h>
+#include <imthttp/IRequestServlet.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtclientgql/IAsyncGqlClient.h>
 #include <imtclientgql/IGqlSubscriptionManager.h>
@@ -48,7 +48,7 @@ class CSubscriptionManagerComp:
 			public ilog::CLoggerComponentBase,
 			public imod::CSingleModelObserverBase,
 			virtual public IGqlSubscriptionManager,
-			virtual public imtrest::IRequestServlet,
+			virtual public imthttp::IRequestServlet,
 			virtual public IAsyncGqlClient
 {
 	Q_OBJECT
@@ -64,7 +64,7 @@ public:
 	I_BEGIN_COMPONENT(CSubscriptionManagerComp);
 		I_REGISTER_INTERFACE(IGqlSubscriptionManager);
 		I_REGISTER_INTERFACE(IAsyncGqlClient);
-		I_REGISTER_INTERFACE(imtrest::IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 		I_ASSIGN(m_subscriptionSenderCompPtr, "SubscriptionSender", "Subscription sender", false, "SubscriptionSender");
 		I_ASSIGN(m_requestManagerCompPtr, "RequestManager", "Response dispatcher for sending a request", false, "RequestManager");
 		I_ASSIGN(m_engineCompPtr, "ProtocolEngine", "Protocol engine for subscription", true, "ProtocolEngine");
@@ -93,9 +93,9 @@ public:
 	// reimplemented (imod::CSingleModelObserverBase)
 	virtual void OnUpdate(const istd::IChangeable::ChangeSet& changeSet) override;
 
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual imtrest::ConstResponsePtr ProcessRequest(const imtrest::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 	// reimplemented (IAsyncGqlClient)
 	virtual QFuture<GqlResult> SendRequest(
@@ -105,7 +105,7 @@ public:
 protected:
 	virtual bool SubscriptionRegister(const imtgql::CGqlRequest& subscriptionRequest, const QByteArray& subscriptionId) const;
 	virtual bool SubscriptionUnregister(const imtgql::CGqlRequest& subscriptionRequest, const QByteArray& subscriptionId) const;
-	virtual bool SendRequestInternal(const imtgql::IGqlRequest& request, imtrest::ConstRequestPtr& requestPtr) const;
+	virtual bool SendRequestInternal(const imtgql::IGqlRequest& request, imthttp::ConstRequestPtr& requestPtr) const;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -156,7 +156,7 @@ private:
 		Send the refused subscriptions again, or only the one given.
 	*/
 	void RetryRefusedSubscriptions(const QByteArray& subscriptionId = QByteArray()) const;
-	virtual imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray& errorMessage, const imtrest::IRequest& request) const;
+	virtual imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray& errorMessage, const imthttp::IRequest& request) const;
 
 	struct PendingAsync
 	{
@@ -193,13 +193,13 @@ private:
 	};
 
 private:
-	I_REF(imtrest::ITransport, m_subscriptionSenderCompPtr);
-	I_REF(imtrest::IResponseDispatcher, m_requestManagerCompPtr);
+	I_REF(imthttp::ITransport, m_subscriptionSenderCompPtr);
+	I_REF(imthttp::IResponseDispatcher, m_requestManagerCompPtr);
 	I_REF(imtcom::IConnectionStatusProvider, m_connectionStatusProviderCompPtr);
 	I_REF(imod::IModel, m_connectionStatusProviderModelCompPtr);
 	I_REF(imtauth::IAccessTokenProvider, m_accessTokenProviderCompPtr);
 	I_REF(imod::IModel, m_accessTokenProviderModelCompPtr);
-	I_REF(imtrest::IProtocolEngine, m_engineCompPtr);
+	I_REF(imthttp::IProtocolEngine, m_engineCompPtr);
 	I_ATTR(int, m_requestTimeoutMsAttrPtr);
 	I_ATTR(int, m_refusedRetryIntervalSecAttrPtr);
 	I_ATTR(bool, m_forwardUserTokenAttrPtr);

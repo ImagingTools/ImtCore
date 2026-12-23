@@ -10,15 +10,12 @@
 
 // ImtCore includes
 #include <imtauth/UserIdentifiers.h>
-#include <imtauthdb/AuthSql.h>
+#include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
 
 
 namespace imtauthdb
 {
-
-
-using namespace authsql;
 
 
 namespace
@@ -48,9 +45,9 @@ imtauth::UserConnectionRequest ReadRequest(const QSqlRecord& record)
 	retVal.channel = imtauth::UserConnection::Channel(record.value(QStringLiteral("Channel")).toInt());
 	retVal.message = record.value(QStringLiteral("Message")).toString();
 	retVal.status = imtauth::UserConnectionRequest::Status(record.value(QStringLiteral("Status")).toInt());
-	retVal.createdAt = ReadTime(record.value(QStringLiteral("CreatedAt")));
+	retVal.createdAt = imtdb::ReadUtcTime(record.value(QStringLiteral("CreatedAt")));
 	retVal.createdByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("CreatedByUserId")));
-	retVal.respondedAt = ReadTime(record.value(QStringLiteral("RespondedAt")));
+	retVal.respondedAt = imtdb::ReadUtcTime(record.value(QStringLiteral("RespondedAt")));
 	retVal.respondedByUserId = imtdb::VariantToByteArray(record.value(QStringLiteral("RespondedByUserId")));
 
 	return retVal;
@@ -117,7 +114,7 @@ bool CUserTenantConnectionsComp::AddRequest(imtauth::UserConnectionRequest& requ
 		return false;
 	}
 
-	const QString requests = Table(*m_requestsTableNameAttrPtr);
+	const QString requests = imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr);
 	const QString identifierKey = request.userId.isEmpty() ? IdentifierKey(request.identifier) : QString();
 
 	QMutexLocker locker(&m_changeMutex);
@@ -125,7 +122,7 @@ bool CUserTenantConnectionsComp::AddRequest(imtauth::UserConnectionRequest& requ
 	QSqlError sqlError;
 	QSqlQuery pendingQuery = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT COUNT(*) FROM %1 WHERE "TenantId" = %2 AND "UserId" = %3 AND "IdentifierKey" = %4 AND "Status" = 0)")
-							.arg(requests, Literal(request.tenantId), Literal(request.userId), imtdb::SqlLiteral(identifierKey)).toUtf8(),
+							.arg(requests, imtdb::SqlLiteral(request.tenantId), imtdb::SqlLiteral(request.userId), imtdb::SqlLiteral(identifierKey)).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError || !pendingQuery.next()){
@@ -148,17 +145,17 @@ bool CUserTenantConnectionsComp::AddRequest(imtauth::UserConnectionRequest& requ
 
 	// The values are joined, not put by arg(): a second arg() would read a "%1" a message has as a place for a value
 	const QStringList values = {
-		Literal(request.requestId),
-		Literal(request.tenantId),
-		Literal(request.userId),
+		imtdb::SqlLiteral(request.requestId),
+		imtdb::SqlLiteral(request.tenantId),
+		imtdb::SqlLiteral(request.userId),
 		imtdb::SqlLiteral(request.identifier.trimmed()),
 		imtdb::SqlLiteral(identifierKey),
 		QString::number(int(request.direction)),
 		QString::number(int(request.channel)),
 		imtdb::SqlLiteral(request.message),
 		QStringLiteral("0"),
-		TimeLiteral(request.createdAt),
-		Literal(request.createdByUserId)};
+		imtdb::SqlTimeLiteral(request.createdAt),
+		imtdb::SqlLiteral(request.createdByUserId)};
 
 	return Exec(QStringLiteral(
 				R"(INSERT INTO %1 ("Id", "TenantId", "UserId", "Identifier", "IdentifierKey", "Direction", "Channel", "Message", "Status", "CreatedAt", "CreatedByUserId") VALUES ()")
@@ -185,14 +182,14 @@ bool CUserTenantConnectionsComp::GetRequest(const QByteArray& requestId, imtauth
 							R"(LEFT JOIN %4 u ON u."DocumentId" = %5 AND u."State" = 'Active' )"
 							R"(LEFT JOIN %6 t ON t."Id" = %7 WHERE r."Id" = %8)")
 							.arg(
-										UserName(QStringLiteral("u"), QStringLiteral(R"(r."UserId")")),
-										TenantName(QStringLiteral("t"), QStringLiteral(R"(r."TenantId")")),
-										Table(*m_requestsTableNameAttrPtr),
-										Table(*m_usersTableNameAttrPtr),
-										AsUuid(QStringLiteral(R"(r."UserId")"), IsPostgres()),
-										Table(*m_tenantsTableNameAttrPtr),
-										AsUuid(QStringLiteral(R"(r."TenantId")"), IsPostgres()),
-										Literal(requestId))
+										NameOrId(QStringLiteral("u"), QStringLiteral(R"(r."UserId")")),
+										NameOrId(QStringLiteral("t"), QStringLiteral(R"(r."TenantId")")),
+										imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr),
+										imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr),
+										imtdb::TextAsUuid(QStringLiteral(R"(r."UserId")"), IsPostgres()),
+										imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr),
+										imtdb::TextAsUuid(QStringLiteral(R"(r."TenantId")"), IsPostgres()),
+										imtdb::SqlLiteral(requestId))
 							.toUtf8(),
 				&sqlError,
 				true);
@@ -249,11 +246,11 @@ bool CUserTenantConnectionsComp::CloseRequest(
 	bool isDone = Exec(QStringLiteral(
 				R"(UPDATE %1 SET "Status" = %2, "RespondedAt" = %3, "RespondedByUserId" = %4 WHERE "Id" = %5 AND "Status" = 0)")
 				.arg(
-							Table(*m_requestsTableNameAttrPtr),
+							imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr),
 							QString::number(int(status)),
-							TimeLiteral(now),
-							Literal(respondedByUserId),
-							Literal(requestId)),
+							imtdb::SqlTimeLiteral(now),
+							imtdb::SqlLiteral(respondedByUserId),
+							imtdb::SqlLiteral(requestId)),
 				&closedCount);
 
 	if (isDone && closedCount > 0 && isConnecting){
@@ -264,12 +261,12 @@ bool CUserTenantConnectionsComp::CloseRequest(
 						R"(INSERT INTO %1 ("TenantId", "UserId", "Channel", "ConnectedAt", "ConnectedByUserId") VALUES (%2, %3, %4, %5, %6) )"
 						R"(ON CONFLICT ("TenantId", "UserId") DO NOTHING)")
 						.arg(
-									Table(*m_connectionsTableNameAttrPtr),
-									Literal(request.tenantId),
-									Literal(request.userId),
+									imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr),
+									imtdb::SqlLiteral(request.tenantId),
+									imtdb::SqlLiteral(request.userId),
 									QString::number(int(request.channel)),
-									TimeLiteral(now),
-									Literal(respondedByUserId)));
+									imtdb::SqlTimeLiteral(now),
+									imtdb::SqlLiteral(respondedByUserId)));
 		}
 	}
 
@@ -305,13 +302,13 @@ bool CUserTenantConnectionsComp::CountPendingRequests(
 	}
 
 	const QString side = tenantId.isEmpty()
-				? QStringLiteral(R"("UserId" = %1)").arg(Literal(userId))
-				: QStringLiteral(R"("TenantId" = %1)").arg(Literal(tenantId));
+				? QStringLiteral(R"("UserId" = %1)").arg(imtdb::SqlLiteral(userId))
+				: QStringLiteral(R"("TenantId" = %1)").arg(imtdb::SqlLiteral(tenantId));
 
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT COUNT(*) FROM %1 WHERE %2 AND "Status" = 0 AND "Direction" = %3)")
-							.arg(Table(*m_requestsTableNameAttrPtr), side, QString::number(int(direction))).toUtf8(),
+							.arg(imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr), side, QString::number(int(direction))).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError || !query.next()){
@@ -339,8 +336,8 @@ bool CUserTenantConnectionsComp::ListRequests(const imtauth::UserConnectionReque
 	}
 
 	QStringList conditions = {isOfTenant
-				? QStringLiteral(R"(r."TenantId" = %1)").arg(Literal(request.tenantId))
-				: QStringLiteral(R"(r."UserId" = %1)").arg(Literal(request.userId))};
+				? QStringLiteral(R"(r."TenantId" = %1)").arg(imtdb::SqlLiteral(request.tenantId))
+				: QStringLiteral(R"(r."UserId" = %1)").arg(imtdb::SqlLiteral(request.userId))};
 	if (request.direction >= 0){
 		conditions.append(QStringLiteral(R"(r."Direction" = %1)").arg(request.direction));
 	}
@@ -351,7 +348,7 @@ bool CUserTenantConnectionsComp::ListRequests(const imtauth::UserConnectionReque
 
 	// The organization sees the identifier it invited by until the user accepts: who has it is not told
 	const QString userName = QStringLiteral(R"(CASE WHEN r."Direction" = 1 AND r."Status" <> 1 THEN COALESCE(r."Identifier", '') ELSE %1 END)")
-				.arg(UserName(QStringLiteral("u"), QStringLiteral(R"(r."UserId")")));
+				.arg(NameOrId(QStringLiteral("u"), QStringLiteral(R"(r."UserId")")));
 	const QString base = QStringLiteral(
 				R"(SELECT r."Id" AS "Id", r."TenantId" AS "TenantId", r."UserId" AS "UserId", r."Identifier" AS "Identifier", )"
 				R"(r."Direction" AS "Direction", r."Channel" AS "Channel", r."Message" AS "Message", r."Status" AS "Status", )"
@@ -361,12 +358,12 @@ bool CUserTenantConnectionsComp::ListRequests(const imtauth::UserConnectionReque
 				R"(LEFT JOIN %6 t ON t."Id" = %7 WHERE %8)")
 				.arg(
 							userName,
-							TenantName(QStringLiteral("t"), QStringLiteral(R"(r."TenantId")")),
-							Table(*m_requestsTableNameAttrPtr),
-							Table(*m_usersTableNameAttrPtr),
-							AsUuid(QStringLiteral(R"(r."UserId")"), IsPostgres()),
-							Table(*m_tenantsTableNameAttrPtr),
-							AsUuid(QStringLiteral(R"(r."TenantId")"), IsPostgres()),
+							NameOrId(QStringLiteral("t"), QStringLiteral(R"(r."TenantId")")),
+							imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr),
+							imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr),
+							imtdb::TextAsUuid(QStringLiteral(R"(r."UserId")"), IsPostgres()),
+							imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr),
+							imtdb::TextAsUuid(QStringLiteral(R"(r."TenantId")"), IsPostgres()),
 							conditions.join(QStringLiteral(" AND ")));
 
 	const QString text = request.text.trimmed();
@@ -394,7 +391,7 @@ bool CUserTenantConnectionsComp::ListRequests(const imtauth::UserConnectionReque
 
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				(QStringLiteral("SELECT * FROM (") + base + QStringLiteral(") q") + search
-							+ QStringLiteral(R"( ORDER BY q."CreatedAt" DESC, q."Id")") + Portion(request.offset, request.count, IsPostgres())).toUtf8(),
+							+ QStringLiteral(R"( ORDER BY q."CreatedAt" DESC, q."Id")") + imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres())).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -440,12 +437,12 @@ bool CUserTenantConnectionsComp::Connect(
 				R"(INSERT INTO %1 ("TenantId", "UserId", "Channel", "ConnectedAt", "ConnectedByUserId") VALUES (%2, %3, %4, %5, %6) )"
 				R"(ON CONFLICT ("TenantId", "UserId") DO NOTHING)")
 				.arg(
-							Table(*m_connectionsTableNameAttrPtr),
-							Literal(tenantId),
-							Literal(userId),
+							imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr),
+							imtdb::SqlLiteral(tenantId),
+							imtdb::SqlLiteral(userId),
 							QString::number(int(channel)),
-							TimeLiteral(QDateTime::currentDateTimeUtc()),
-							Literal(connectedByUserId)),
+							imtdb::SqlTimeLiteral(QDateTime::currentDateTimeUtc()),
+							imtdb::SqlLiteral(connectedByUserId)),
 				&addedCount)){
 		return false;
 	}
@@ -467,7 +464,7 @@ bool CUserTenantConnectionsComp::Disconnect(const QByteArray& tenantId, const QB
 
 	int removedCount = 0;
 	if (!Exec(QStringLiteral(R"(DELETE FROM %1 WHERE "TenantId" = %2 AND "UserId" = %3)")
-				.arg(Table(*m_connectionsTableNameAttrPtr), Literal(tenantId), Literal(userId)),
+				.arg(imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr), imtdb::SqlLiteral(tenantId), imtdb::SqlLiteral(userId)),
 				&removedCount)){
 		return false;
 	}
@@ -561,11 +558,11 @@ bool CUserTenantConnectionsComp::ListConnections(const imtauth::UserConnectionLi
 	}
 
 	const QString order = isOfTenant
-				? QStringLiteral(R"( ORDER BY %1, q."UserId")").arg(authsql::NameSortKey(QStringLiteral(R"(q."UserName")"), IsPostgres()))
-				: QStringLiteral(R"( ORDER BY %1, q."TenantId")").arg(authsql::NameSortKey(QStringLiteral(R"(q."TenantName")"), IsPostgres()));
+				? QStringLiteral(R"( ORDER BY %1, q."UserId")").arg(imtdb::TextSortKey(QStringLiteral(R"(q."UserName")"), IsPostgres()))
+				: QStringLiteral(R"( ORDER BY %1, q."TenantId")").arg(imtdb::TextSortKey(QStringLiteral(R"(q."TenantName")"), IsPostgres()));
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				(QStringLiteral(R"(SELECT q.*, COUNT(*) OVER () AS "TotalCount" FROM ()") + base + QStringLiteral(") q") + search + order
-							+ Portion(request.offset, request.count, IsPostgres())).toUtf8(),
+							+ imtdb::LimitOffsetClause(request.offset, request.count, IsPostgres())).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -616,8 +613,8 @@ bool CUserTenantConnectionsComp::FindUser(const QString& identifier, QByteArray&
 		QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 					QStringLiteral(R"(SELECT %1 FROM %2 WHERE "State" = 'Active' AND "%3" = %4 LIMIT 2)")
 								.arg(
-											AsText(QStringLiteral(R"("DocumentId")"), IsPostgres()),
-											Table(*m_usersTableNameAttrPtr),
+											imtdb::UuidAsText(QStringLiteral(R"("DocumentId")"), IsPostgres()),
+											imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr),
 											key.first,
 											imtdb::SqlLiteral(key.second))
 								.toUtf8(),
@@ -650,12 +647,12 @@ bool CUserTenantConnectionsComp::FindUser(const QString& identifier, QByteArray&
 bool CUserTenantConnectionsComp::TakeInvitations(const QByteArray& userId) const
 {
 	// As FindUser finds the user of an identifier: the login first, an e-mail only a single user has
-	const QString users = Table(*m_usersTableNameAttrPtr);
-	const QString requests = Table(*m_requestsTableNameAttrPtr);
+	const QString users = imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr);
+	const QString requests = imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr);
 	const QString loginKey = QString::fromUtf8(imtauth::UserIdentifiers::s_loginKeyColumn);
 	const QString mailKey = QString::fromUtf8(imtauth::UserIdentifiers::s_mailKeyColumn);
 	const QString userCondition = QStringLiteral(R"(%1 = %2 AND "State" = 'Active')")
-				.arg(AsText(QStringLiteral(R"("DocumentId")"), IsPostgres()), Literal(userId));
+				.arg(imtdb::UuidAsText(QStringLiteral(R"("DocumentId")"), IsPostgres()), imtdb::SqlLiteral(userId));
 
 	return Exec(QStringLiteral(
 				R"(UPDATE %1 SET "UserId" = %2 WHERE "UserId" = '' AND "Status" = 0 AND "Direction" = %3 AND "IdentifierKey" <> '' AND ()"
@@ -665,7 +662,7 @@ bool CUserTenantConnectionsComp::TakeInvitations(const QByteArray& userId) const
 				R"(AND (SELECT COUNT(*) FROM %4 mail WHERE mail."%6" = %1."IdentifierKey" AND mail."State" = 'Active') = 1)))")
 				.arg(
 							requests,
-							Literal(userId),
+							imtdb::SqlLiteral(userId),
 							QString::number(int(imtauth::UserConnectionRequest::D_ORGANIZATION_INVITES)),
 							users,
 							loginKey,
@@ -726,10 +723,10 @@ bool CUserTenantConnectionsComp::IsCreator(const QByteArray& tenantId, const QBy
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT COUNT(*) FROM %1 WHERE "TenantId" = %2 AND "EntityType" = %3 AND "EntityId" = %4)")
 							.arg(
-										Table(*m_bindingsTableNameAttrPtr),
-										Literal(tenantId),
-										Literal(*m_creatorBindingEntityTypeAttrPtr),
-										Literal(userId))
+										imtdb::QuoteIdentifier(*m_bindingsTableNameAttrPtr),
+										imtdb::SqlLiteral(tenantId),
+										imtdb::SqlLiteral(*m_creatorBindingEntityTypeAttrPtr),
+										imtdb::SqlLiteral(userId))
 							.toUtf8(),
 				&sqlError,
 				true);
@@ -753,7 +750,7 @@ bool CUserTenantConnectionsComp::FindStoredConnection(const QByteArray& tenantId
 	QSqlError sqlError;
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
 				QStringLiteral(R"(SELECT "Channel" FROM %1 WHERE "TenantId" = %2 AND "UserId" = %3)")
-							.arg(Table(*m_connectionsTableNameAttrPtr), Literal(tenantId), Literal(userId)).toUtf8(),
+							.arg(imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr), imtdb::SqlLiteral(tenantId), imtdb::SqlLiteral(userId)).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -774,17 +771,17 @@ bool CUserTenantConnectionsComp::FindStoredConnection(const QByteArray& tenantId
 QString CUserTenantConnectionsComp::CreateConnectionsQuery(const imtauth::UserConnectionListRequest& request) const
 {
 	const bool isOfTenant = !request.tenantId.isEmpty();
-	const QString connections = Table(*m_connectionsTableNameAttrPtr);
-	const QString bindings = Table(*m_bindingsTableNameAttrPtr);
-	const QString creatorType = Literal(*m_creatorBindingEntityTypeAttrPtr);
+	const QString connections = imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr);
+	const QString bindings = imtdb::QuoteIdentifier(*m_bindingsTableNameAttrPtr);
+	const QString creatorType = imtdb::SqlLiteral(*m_creatorBindingEntityTypeAttrPtr);
 
 	// From the index of the one side: the primary key for the organization, the index of the user for the user
 	const QString storedSide = isOfTenant
-				? QStringLiteral(R"(c."TenantId" = %1)").arg(Literal(request.tenantId))
-				: QStringLiteral(R"(c."UserId" = %1)").arg(Literal(request.userId));
+				? QStringLiteral(R"(c."TenantId" = %1)").arg(imtdb::SqlLiteral(request.tenantId))
+				: QStringLiteral(R"(c."UserId" = %1)").arg(imtdb::SqlLiteral(request.userId));
 	const QString creatorSide = isOfTenant
-				? QStringLiteral(R"(cb."TenantId" = %1)").arg(Literal(request.tenantId))
-				: QStringLiteral(R"(cb."EntityId" = %1)").arg(Literal(request.userId));
+				? QStringLiteral(R"(cb."TenantId" = %1)").arg(imtdb::SqlLiteral(request.tenantId))
+				: QStringLiteral(R"(cb."EntityId" = %1)").arg(imtdb::SqlLiteral(request.userId));
 
 	// The ID of the other side as the key of its table, cast once per row: a cast in the join is repeated by every check of a match
 	const QString union_ = QStringLiteral(
@@ -799,8 +796,8 @@ QString CUserTenantConnectionsComp::CreateConnectionsQuery(const imtauth::UserCo
 							bindings,
 							creatorType,
 							creatorSide,
-							AsUuid(isOfTenant ? QStringLiteral(R"(c."UserId")") : QStringLiteral(R"(c."TenantId")"), IsPostgres()),
-							AsUuid(isOfTenant ? QStringLiteral(R"(cb."EntityId")") : QStringLiteral(R"(cb."TenantId")"), IsPostgres()));
+							imtdb::TextAsUuid(isOfTenant ? QStringLiteral(R"(c."UserId")") : QStringLiteral(R"(c."TenantId")"), IsPostgres()),
+							imtdb::TextAsUuid(isOfTenant ? QStringLiteral(R"(cb."EntityId")") : QStringLiteral(R"(cb."TenantId")"), IsPostgres()));
 
 	// Only the users and the organizations that exist; the side of the request is one row, joined by its ID once
 	return QStringLiteral(
@@ -809,13 +806,13 @@ QString CUserTenantConnectionsComp::CreateConnectionsQuery(const imtauth::UserCo
 				R"(JOIN %4 u ON u."DocumentId" = %5 AND u."State" = 'Active' )"
 				R"(JOIN %6 t ON t."Id" = %7)")
 				.arg(
-							UserName(QStringLiteral("u"), QStringLiteral(R"(x."UserId")")),
-							TenantName(QStringLiteral("t"), QStringLiteral(R"(x."TenantId")")),
+							NameOrId(QStringLiteral("u"), QStringLiteral(R"(x."UserId")")),
+							NameOrId(QStringLiteral("t"), QStringLiteral(R"(x."TenantId")")),
 							union_,
-							Table(*m_usersTableNameAttrPtr),
-							isOfTenant ? QStringLiteral(R"(x."OtherKey")") : AsUuid(Literal(request.userId), IsPostgres()),
-							Table(*m_tenantsTableNameAttrPtr),
-							isOfTenant ? AsUuid(Literal(request.tenantId), IsPostgres()) : QStringLiteral(R"(x."OtherKey")"));
+							imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr),
+							isOfTenant ? QStringLiteral(R"(x."OtherKey")") : imtdb::TextAsUuid(imtdb::SqlLiteral(request.userId), IsPostgres()),
+							imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr),
+							isOfTenant ? imtdb::TextAsUuid(imtdb::SqlLiteral(request.tenantId), IsPostgres()) : QStringLiteral(R"(x."OtherKey")"));
 }
 
 
@@ -849,14 +846,14 @@ bool CUserTenantConnectionsComp::ListTenantConnections(const imtauth::UserConnec
 	// Each channel reads along the index of the names only as far as the portion reaches; the portion is cut from both
 	const int offset = qMax(0, request.offset);
 	const QString order = QStringLiteral(R"( ORDER BY "SortKey", "SortId")");
-	const QString reach = request.count > 0 ? Portion(0, offset + request.count, IsPostgres()) : QString();
+	const QString reach = request.count > 0 ? imtdb::LimitOffsetClause(0, offset + request.count, IsPostgres()) : QString();
 	QStringList portions;
 	for (qsizetype i = 0; i < branches.size(); ++i){
-		portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) q%2%3%4) "Channel%5")").arg(branches[i], search, order, reach).arg(i));
+		portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) q%2%3%4) "Channel%5")").arg(branches[i], search, order, reach, QString::number(i)));
 	}
 
 	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
-				(portions.join(QStringLiteral(" UNION ALL ")) + order + Portion(offset, request.count, IsPostgres())).toUtf8(),
+				(portions.join(QStringLiteral(" UNION ALL ")) + order + imtdb::LimitOffsetClause(offset, request.count, IsPostgres())).toUtf8(),
 				&sqlError,
 				true);
 	if (sqlError.type() != QSqlError::NoError){
@@ -876,28 +873,28 @@ bool CUserTenantConnectionsComp::ListTenantConnections(const imtauth::UserConnec
 QStringList CUserTenantConnectionsComp::CreateTenantConnectionBranches(const QByteArray& tenantId) const
 {
 	const bool isPostgres = IsPostgres();
-	const QString userId = AsText(QStringLiteral(R"(u."DocumentId")"), isPostgres);
+	const QString userId = imtdb::UuidAsText(QStringLiteral(R"(u."DocumentId")"), isPostgres);
 
 	// From the users along the index of their names, each user looked up by the key of the connections or of the bindings
 	const QString branch = QStringLiteral(
 				R"(SELECT %1 AS "TenantId", %2 AS "UserId", %3 AS "Channel", %4 AS "ConnectedAt", %5 AS "UserName", %6 AS "TenantName", )"
 				R"(%7 AS "SortKey", %2 AS "SortId" )"
 				R"(FROM %8 u JOIN %9 JOIN %10 t ON t."Id" = %11 WHERE u."State" = 'Active')");
-	const QString tenantKey = AsUuid(Literal(tenantId), isPostgres);
-	const QString tenantName = TenantName(QStringLiteral("t"), Literal(tenantId));
-	const QString users = Table(*m_usersTableNameAttrPtr);
-	const QString tenants = Table(*m_tenantsTableNameAttrPtr);
+	const QString tenantKey = imtdb::TextAsUuid(imtdb::SqlLiteral(tenantId), isPostgres);
+	const QString tenantName = NameOrId(QStringLiteral("t"), imtdb::SqlLiteral(tenantId));
+	const QString users = imtdb::QuoteIdentifier(*m_usersTableNameAttrPtr);
+	const QString tenants = imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr);
 
 	const QString stored = branch
 				.arg(QStringLiteral(R"(c."TenantId")"), userId, QStringLiteral(R"(c."Channel")"), QStringLiteral(R"(c."ConnectedAt")"))
-				.arg(authsql::UserName(QStringLiteral("u"), isPostgres), tenantName, authsql::UserNameKey(QStringLiteral("u"), isPostgres), users)
-				.arg(QStringLiteral(R"(%1 c ON c."TenantId" = %2 AND c."UserId" = %3)").arg(Table(*m_connectionsTableNameAttrPtr), Literal(tenantId), userId))
+				.arg(imtauthdb::UserName(QStringLiteral("u"), isPostgres), tenantName, imtauthdb::UserNameKey(QStringLiteral("u"), isPostgres), users)
+				.arg(QStringLiteral(R"(%1 c ON c."TenantId" = %2 AND c."UserId" = %3)").arg(imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr), imtdb::SqlLiteral(tenantId), userId))
 				.arg(tenants, tenantKey);
 	const QString created = branch
 				.arg(QStringLiteral(R"(cb."TenantId")"), userId, QString::number(int(imtauth::UserConnection::C_CREATION)), QStringLiteral(R"(cb."CreatedAt")"))
-				.arg(authsql::UserName(QStringLiteral("u"), isPostgres), tenantName, authsql::UserNameKey(QStringLiteral("u"), isPostgres), users)
+				.arg(imtauthdb::UserName(QStringLiteral("u"), isPostgres), tenantName, imtauthdb::UserNameKey(QStringLiteral("u"), isPostgres), users)
 				.arg(QStringLiteral(R"(%1 cb ON cb."TenantId" = %2 AND cb."EntityType" = %3 AND cb."EntityId" = %4)")
-							.arg(Table(*m_bindingsTableNameAttrPtr), Literal(tenantId), Literal(*m_creatorBindingEntityTypeAttrPtr), userId))
+							.arg(imtdb::QuoteIdentifier(*m_bindingsTableNameAttrPtr), imtdb::SqlLiteral(tenantId), imtdb::SqlLiteral(*m_creatorBindingEntityTypeAttrPtr), userId))
 				.arg(tenants, tenantKey);
 
 	return {stored, created};
@@ -912,21 +909,15 @@ imtauth::UserConnection CUserTenantConnectionsComp::ReadConnection(const QSqlRec
 	retVal.userId = imtdb::VariantToByteArray(record.value(QStringLiteral("UserId")));
 	retVal.userName = record.value(QStringLiteral("UserName")).toString();
 	retVal.channel = imtauth::UserConnection::Channel(record.value(QStringLiteral("Channel")).toInt());
-	retVal.connectedAt = ReadTime(record.value(QStringLiteral("ConnectedAt")));
+	retVal.connectedAt = imtdb::ReadUtcTime(record.value(QStringLiteral("ConnectedAt")));
 
 	return retVal;
 }
 
 
-QString CUserTenantConnectionsComp::UserName(const QString& userAlias, const QString& idColumn) const
+QString CUserTenantConnectionsComp::NameOrId(const QString& alias, const QString& idColumn) const
 {
-	return QStringLiteral(R"(COALESCE(NULLIF(%1."Name", ''), %2))").arg(userAlias, idColumn);
-}
-
-
-QString CUserTenantConnectionsComp::TenantName(const QString& tenantAlias, const QString& idColumn) const
-{
-	return QStringLiteral(R"(COALESCE(NULLIF(%1."Name", ''), %2))").arg(tenantAlias, idColumn);
+	return QStringLiteral(R"(COALESCE(NULLIF(%1."Name", ''), %2))").arg(alias, idColumn);
 }
 
 

@@ -93,7 +93,6 @@ public:
 				bool /*updateOwner*/ = false) override { return false; }
 	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
 	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
-	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
 	virtual QByteArray GetSystemTenantId() const override { return {}; }
 	virtual bool EnsureSystemTenant() override { return false; }
 };
@@ -183,9 +182,10 @@ public:
 	virtual bool RejectConnectionRequest(const QByteArray& /*requestId*/, const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool CancelConnectionRequest(const QByteArray& /*requestId*/, const QByteArray& /*tenantId*/) override { return false; }
 	virtual QByteArrayList GetConnectionRequestIds(const QByteArray& /*tenantId*/) const override { return {}; }
-	virtual imtauth::ITenantConnectionRequestInfoUniquePtr GetConnectionRequest(const QByteArray& /*requestId*/) const override { return {}; }
+	virtual bool GetConnectionRequest(const QByteArray& /*requestId*/, imtauth::TenantConnectionRequest& /*request*/) const override { return false; }
 	virtual QByteArrayList GetConnectionIds(const QByteArray& /*tenantId*/) const override { return {}; }
-	virtual imtauth::ITenantConnectionInfoUniquePtr GetConnection(const QByteArray& /*connectionId*/) const override { return {}; }
+	virtual QByteArrayList GetConnectedTenantIds(const QByteArray& /*tenantId*/) const override { return {}; }
+	virtual bool GetConnection(const QByteArray& /*connectionId*/, imtauth::TenantConnection& /*connection*/) const override { return false; }
 	virtual bool RemoveConnection(const QByteArray& /*connectionId*/, const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool AreConnected(const QByteArray& /*tenantId*/, const QByteArray& /*otherTenantId*/) const override { return false; }
 	virtual QByteArray EnsureConnection(const QByteArray& /*tenantId*/, const QByteArray& /*otherTenantId*/) override { return {}; }

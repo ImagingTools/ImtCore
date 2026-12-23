@@ -88,7 +88,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="WebSocketProtocolEngine" PackageId="ImtRestPck" ComponentId="WebSocketProtocolEngine">
+        <Element Id="WebSocketProtocolEngine" PackageId="ImtHttpPck" ComponentId="WebSocketProtocolEngine">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
@@ -100,7 +100,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="WebSocketServer" PackageId="ImtRestPck" ComponentId="WebSocketServer">
+        <Element Id="WebSocketServer" PackageId="ImtHttpPck" ComponentId="WebSocketServer">
             <Data IsEnabled="true" Flags="1">
                 <AttributeInfoMap>
                     <AttributeInfo Id="AllowUnencryptedRemoteConnections" Type="Boolean" ExportId="AllowUnencryptedRemoteConnections">
@@ -193,7 +193,7 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="WorkerManager" PackageId="ImtRestPck" ComponentId="WorkerManager">
+        <Element Id="WorkerManager" PackageId="ImtHttpPck" ComponentId="WorkerManager">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
@@ -219,10 +219,10 @@
     <ExportedInterfaces>
         <Interface InterfaceId="imod::IModel" ComponentId="WebSocketServer"/>
         <Interface InterfaceId="imtcom::IConnectionStatusProvider" ComponentId="WebSocketServer"/>
-        <Interface InterfaceId="imtrest::IProtocolEngine" ComponentId="WebSocketProtocolEngine"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="WebSocketServlet"/>
-        <Interface InterfaceId="imtrest::IResponseDispatcher" ComponentId="WebSocketServer"/>
-        <Interface InterfaceId="imtrest::IServer" ComponentId="WebSocketServer"/>
+        <Interface InterfaceId="imthttp::IProtocolEngine" ComponentId="WebSocketProtocolEngine"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="WebSocketServlet"/>
+        <Interface InterfaceId="imthttp::IResponseDispatcher" ComponentId="WebSocketServer"/>
+        <Interface InterfaceId="imtcom::IServer" ComponentId="WebSocketServer"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="WebSocketServer"/>
     </ExportedInterfaces>
     <ExportedComponents/>

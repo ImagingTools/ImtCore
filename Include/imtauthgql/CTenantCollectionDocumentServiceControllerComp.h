@@ -51,6 +51,13 @@ protected:
 		const ::imtgql::CGqlRequest& gqlRequest,
 		QString& errorMessage) const override;
 
+	// reimplemented (imtservergql::CCollectionDocumentServiceControllerComp)
+	virtual bool CheckObjectAccess(
+		const ::imtgql::CGqlRequest& gqlRequest,
+		const QByteArray& objectId,
+		imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+		QString& errorMessage) const override;
+
 private:
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 };

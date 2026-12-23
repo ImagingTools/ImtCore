@@ -222,17 +222,28 @@ public:
 	// reimplemented (imtdb::IDatabaseEngine)
 	virtual bool BeginTransaction() const override
 	{
-		return QSqlDatabase::database(m_connectionName).transaction();
+		m_isTransactionActive = QSqlDatabase::database(m_connectionName).transaction();
+
+		return m_isTransactionActive;
 	}
 
 	virtual bool FinishTransaction() const override
 	{
+		m_isTransactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).commit();
 	}
 
 	virtual bool CancelTransaction() const override
 	{
+		m_isTransactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).rollback();
+	}
+
+	virtual bool IsTransactionActive() const override
+	{
+		return m_isTransactionActive;
 	}
 
 	virtual QByteArray GetDatabaseDriverId() const override
@@ -273,6 +284,7 @@ public:
 
 private:
 	QString m_connectionName;
+	mutable bool m_isTransactionActive = false;
 	QByteArray m_driverId;
 };
 

@@ -10,7 +10,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtrest/IRequestServlet.h>
+#include <imthttp/IRequestServlet.h>
 
 
 namespace imtrest
@@ -19,13 +19,13 @@ namespace imtrest
 
 class CHttpRootServletComp:
 			public ilog::CLoggerComponentBase,
-			virtual public IRequestServlet
+			virtual public imthttp::IRequestServlet
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CHttpRootServletComp);
-		I_REGISTER_INTERFACE(IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 		I_ASSIGN_MULTI_0(m_requestHandlersCompPtr, "RequestHandlers", "List of request handlers", false);
 		I_ASSIGN(m_autoCompressionAttrPtr, "AutoCompression", "Automatic data compression", true, false);
 		I_ASSIGN(m_compressionLevelAttrPtr, "CompressionLevel", "Compression level for automatic compression", true, 8);
@@ -33,9 +33,9 @@ public:
 
 	CHttpRootServletComp();
 
-	// reimplemented (IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
-	virtual imtrest::ConstResponsePtr ProcessRequest(const IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
+	virtual imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId = QByteArray()) const override;
 
 protected:
 	enum EncodingType
@@ -45,13 +45,13 @@ protected:
 		ET_DEFLATE
 	};
 
-	virtual IRequestServlet* FindRequestHandler(const QByteArray& commandId) const;
+	virtual imthttp::IRequestServlet* FindRequestHandler(const QByteArray& commandId) const;
 
 	/**
 		Compressed body of a response. A response with an entity tag is compressed once per command and tag: the tag
 		changes with the content of the command, so the cached body cannot be stale.
 	*/
-	QByteArray GetCompressedData(const QByteArray& commandId, const IResponse& response, EncodingType encodingType) const;
+	QByteArray GetCompressedData(const QByteArray& commandId, const imthttp::IResponse& response, EncodingType encodingType) const;
 	static QByteArray Compress(const QByteArray& data, EncodingType encodingType);
 
 	// reimplemented (icomp::CComponentBase)
@@ -59,11 +59,11 @@ protected:
 
 private:
 	I_MULTIATTR(QByteArray, m_commandIdsAttrPtr);
-	I_MULTIREF(IRequestServlet, m_requestHandlersCompPtr);
+	I_MULTIREF(imthttp::IRequestServlet, m_requestHandlersCompPtr);
 	I_ATTR(bool, m_autoCompressionAttrPtr);
 	I_ATTR(int, m_compressionLevelAttrPtr);
 
-	typedef QMap<QByteArray, IRequestServlet*> HandlersMap;
+	typedef QMap<QByteArray, imthttp::IRequestServlet*> HandlersMap;
 
 	HandlersMap m_handlersMap;
 	mutable QMutex m_handlersMapMutex;
