@@ -29,11 +29,12 @@ CSmtpClientComp::CSmtpClientComp()
 
 CSmtpClientComp::Encryption CSmtpClientComp::GetEncryptionFromId(const QByteArray& encryptionId)
 {
-	if (encryptionId == "ssl"){
+	// "Tls" and "StartTls": the options of ImtHttpServerVoce/SmtpServerParams, also kept in the settings files
+	if ((encryptionId == "ssl") || (encryptionId == "Tls")){
 		return E_SSL;
 	}
 
-	if (encryptionId == "startTls"){
+	if ((encryptionId == "startTls") || (encryptionId == "StartTls")){
 		return E_START_TLS;
 	}
 

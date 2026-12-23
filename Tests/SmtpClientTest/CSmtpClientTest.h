@@ -26,6 +26,7 @@ private slots:
 	void testNoneWithUserIsRefused();
 	void testUnknownEncryptionIsRefused();
 	void testEncryptionParam();
+	void testSmtpServerParamsOptions();
 };
 
 

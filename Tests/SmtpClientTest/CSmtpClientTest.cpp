@@ -354,6 +354,14 @@ public:
 		SetSelectionConstraints(&m_options);
 	}
 
+	/// The options of ImtHttpServerVoce/SmtpServerParams instead
+	void UseSmtpServerParamsOptions()
+	{
+		m_options.ResetOptions();
+		m_options.InsertOption(QStringLiteral("TLS from the start (port 465)"), "Tls");
+		m_options.InsertOption(QStringLiteral("STARTTLS (port 587 or 25)"), "StartTls");
+	}
+
 private:
 	iprm::COptionsManager m_options;
 };
@@ -423,6 +431,11 @@ void CSmtpClientTest::testEncryptionIds()
 	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("ssl"), imtmail::CSmtpClientComp::E_SSL);
 	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("startTls"), imtmail::CSmtpClientComp::E_START_TLS);
 	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("none"), imtmail::CSmtpClientComp::E_NONE);
+
+	// The options of ImtHttpServerVoce/SmtpServerParams
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("Tls"), imtmail::CSmtpClientComp::E_SSL);
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("StartTls"), imtmail::CSmtpClientComp::E_START_TLS);
+
 	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("SSL"), imtmail::CSmtpClientComp::E_UNKNOWN);
 	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId(""), imtmail::CSmtpClientComp::E_UNKNOWN);
 }
@@ -588,6 +601,33 @@ void CSmtpClientTest::testEncryptionParam()
 	QVERIFY(selectionPtr->SetSelectedOptionIndex(iprm::ISelectionParam::NO_SELECTION));
 	ClientPtr noneClientPtr = CreateClient(server, logPtr, "none", "server@test.local", &selectionPtr);
 	QVERIFY(!Send(noneClientPtr));
+}
+
+
+void CSmtpClientTest::testSmtpServerParamsOptions()
+{
+	LogPtr logPtr;
+	logPtr->InitComponent();
+
+	SelectionPtr selectionPtr;
+	selectionPtr->InitComponent();
+	selectionPtr->UseSmtpServerParamsOptions();
+
+	// The default of the composite
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(0));
+	CTestSmtpServer tlsServer(CTestSmtpServer::M_TLS);
+	ClientPtr tlsClientPtr = CreateClient(tlsServer, logPtr, QByteArray(), "server@test.local", &selectionPtr);
+	QVERIFY2(Send(tlsClientPtr), qPrintable(logPtr->GetText()));
+	QTRY_COMPARE_WITH_TIMEOUT(tlsServer.messagesCount, 1, 15000);
+	QCOMPARE(tlsServer.CountCommands("STARTTLS"), 0);
+
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(1));
+	CTestSmtpServer plainServer(CTestSmtpServer::M_PLAIN);
+	ClientPtr startTlsClientPtr = CreateClient(plainServer, logPtr, QByteArray(), "server@test.local", &selectionPtr);
+	QVERIFY2(Send(startTlsClientPtr), qPrintable(logPtr->GetText()));
+	QTRY_COMPARE_WITH_TIMEOUT(plainServer.messagesCount, 1, 15000);
+	QCOMPARE(plainServer.CountCommands("STARTTLS"), 1);
+	QVERIFY(plainServer.AreEncrypted("MAIL"));
 }
 
 

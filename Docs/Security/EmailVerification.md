@@ -77,6 +77,9 @@ closed session ends there as well.
 | `Encryption` | `EncryptionParam` | `Tls` (default): TLS from the start of the connection, usually port 465. `StartTls`: STARTTLS, usually port 587 or 25. If the server refuses STARTTLS, the sending fails; nothing is sent unencrypted. |
 | `Sender` | `SenderParam` | Sender of a message that has none. If empty, the username is the sender. |
 
+The client also takes the option IDs `ssl` (as `Tls`), `startTls` (as `StartTls`) and `none` (no encryption, only for
+a relay without sign-in) of a product with its own selection. A message with any other ID is not sent.
+
 The sign-in is left out when the username is empty, so a mail relay without sign-in needs the sender setting.
 A product that sets the sender of its messages (`SmtpFromParam`) connects it to `SmtpSenderParam`; connected to the
 username, the messages have a sender already and the setting has no effect on them.

@@ -30,6 +30,8 @@ namespace imtmail
 	  A server without STARTTLS is refused, the message is never sent unencrypted then;
 	- "none": no encryption, only for a relay without a login (e.g. port 25 of the local network). The user and the
 	  password are never sent over it: with a user the message is refused.
+	The IDs "Tls" and "StartTls" of the options of ImtHttpServerVoce/SmtpServerParams mean "ssl" and "startTls".
+	With any other ID the message is refused.
 	SendEmail() puts the message into a queue and returns at once. The messages are sent one after another on a
 	thread of the component. A message that could not be sent is tried again, up to the number of attempts of the
 	component. The result is logged.
@@ -69,7 +71,7 @@ public:
 	CSmtpClientComp();
 
 	/**
-		Encryption of the ID: "none", "ssl" or "startTls".
+		Encryption of the ID: "none", "ssl" (also "Tls") or "startTls" (also "StartTls").
 	*/
 	static Encryption GetEncryptionFromId(const QByteArray& encryptionId);
 
