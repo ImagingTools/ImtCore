@@ -325,6 +325,8 @@ type AddressBookEntry {
 	partnerId: ID!
 	# The name of the other organization, its ID when it is not found
 	partnerName: String
+	# A partner the organization set up: it changes the permission scope of this partner (SetPartnerTenantPermissions)
+	isSetUpByOrganization: Boolean
 	message: String
 	# When the request was sent or the partner connected
 	since: String

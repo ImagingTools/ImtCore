@@ -195,6 +195,33 @@ TestCase {
 		compare(findButtons(ctx.page, "Withdraw", []).length, 1)
 	}
 
+	function cleanup() {
+		AuthorizationController.currentTenantId = ""
+		AuthorizationController.userTokenProvider.permissions = []
+	}
+
+	function test_thePermissionsOfAPartnerAreChangedByTheOrganizationThatSetItUp_data() {
+		return [
+			{tag: "allowed", tenantId: "org", permissions: ["/OrganizationManagement/Add"], count: 1},
+			{tag: "without the permission", tenantId: "org", permissions: ["/OrganizationManagement/View"], count: 0},
+			{tag: "from another organization", tenantId: "other", permissions: ["/OrganizationManagement/Add"], count: 0},
+			{tag: "in the personal space", tenantId: "", permissions: ["/OrganizationManagement/Add"], count: 0}
+		]
+	}
+
+	// Only a partner the organization set up has the button, in the session of this organization
+	function test_thePermissionsOfAPartnerAreChangedByTheOrganizationThatSetItUp(data) {
+		AuthorizationController.currentTenantId = data.tenantId
+		AuthorizationController.userTokenProvider.permissions = data.permissions
+		const ctx = build()
+		lastRead(ctx).respond({entries: [
+			{id: "connection:c1", kind: "Partner", connectionId: "c1", partnerId: "p1", partnerName: "Beta", isSetUpByOrganization: true},
+			{id: "connection:c2", kind: "Partner", connectionId: "c2", partnerId: "p2", partnerName: "Gamma", isSetUpByOrganization: false}
+		], totalCount: 2, incomingRequestCount: 0}, "")
+		tryVerify(function() { return findButtons(ctx.page, "Remove", []).length === 2 }, 2000, "Both partners are shown")
+		compare(findButtons(ctx.page, "Permissions", []).length, data.count)
+	}
+
 	// Notifications of the partner, e.g. an incoming request, show without a reload; a burst reads the loaded rows once
 	function test_aBurstOfNotificationsReadsOnce() {
 		const ctx = build()

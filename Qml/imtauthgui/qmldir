@@ -86,6 +86,7 @@ OrganizationMemberDataProvider 1.0 OrganizationMemberDataProvider.qml
 TenantConnectionCodePage 1.0 TenantConnectionCodePage.qml
 TenantPartnersPage 1.0 TenantPartnersPage.qml
 PartnerInviteDialog 1.0 PartnerInviteDialog.qml
+PartnerPermissionsDialog 1.0 PartnerPermissionsDialog.qml
 TenantAuditLogPage 1.0 TenantAuditLogPage.qml
 ShareDocumentDialog 1.0 ShareDocumentDialog.qml
 TenantDocumentSharesPage 1.0 TenantDocumentSharesPage.qml

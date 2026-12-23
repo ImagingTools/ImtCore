@@ -210,6 +210,13 @@ sdl::V1_0::imtauth::CGetTenantPayload CTenantManagerControllerComp::OnGetTenant(
 	tenantData.tenantPermissions.Emplace().FromList(tenantInfoPtr->GetTenantPermissions());
 	tenantData.parentTenantId = tenantInfoPtr->GetParentTenantId();
 	tenantData.creatorTenantId = tenantInfoPtr->GetCreatorTenantId();
+	if (!tenantInfoPtr->GetCreatorTenantId().isEmpty()){
+		const imtauth::ITenantInfoUniquePtr creatorTenantPtr = m_tenantManagerCompPtr->GetTenant(tenantInfoPtr->GetCreatorTenantId());
+		if (creatorTenantPtr.IsValid()){
+			tenantData.creatorTenantName = creatorTenantPtr->GetTenantName();
+		}
+	}
+
 	tenantData.isSystemTenant = (tenantInfoPtr->GetTenantId() == imtauth::GetSystemTenantId());
 
 	const imtgql::IGqlContext* ctx = gqlRequest.GetRequestContext();
@@ -1624,6 +1631,7 @@ sdl::V1_0::imtauth::CGetAddressBookPayload CTenantManagerControllerComp::OnGetAd
 		}
 		entryData.partnerId = entry.partnerId;
 		entryData.partnerName = entry.partnerName;
+		entryData.isSetUpByOrganization = entry.isSetUpByOrganization;
 		entryData.message = entry.message;
 		entryData.since = entry.since;
 

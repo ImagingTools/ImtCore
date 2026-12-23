@@ -235,6 +235,39 @@ TestCase {
 		compare(results.second.incomingRequestCount, 1)
 	}
 
+	// The permissions of a partner the organization set up: read and replaced, each answer to its own callback
+	function test_thePermissionsOfAPartner(){
+		let client = createTemporaryObject(clientComp, testCase)
+		GqlTestTransport.queueResponse("GetPartnerTenant", JSON.stringify({"data": {"GetPartnerTenant": {"tenant":
+			{"id": "p1", "name": "Beta", "tenantPermissions": ["/A/View"], "availablePermissions": ["/A/View", "/A/Edit"]}}}}))
+		GqlTestTransport.queueResponse("GetPartnerTenant", JSON.stringify({"data": {"GetPartnerTenant": {"errorMessage": "Organization not found"}}}))
+		GqlTestTransport.queueResponse("SetPartnerTenantPermissions", JSON.stringify({"data": {"SetPartnerTenantPermissions": {"success": true}}}))
+		GqlTestTransport.queueResponse("SetPartnerTenantPermissions", JSON.stringify({"data": {"SetPartnerTenantPermissions": {"success": false, "errorMessage": "Not available"}}}))
+
+		let results = {}
+		client.fetchPartnerTenant("p1", function(data, errorText){ results.read = data })
+		client.fetchPartnerTenant("p2", function(data, errorText){ results.refusedRead = data === null ? errorText : "answered" })
+		tryVerify(function(){ return results.read !== undefined && results.refusedRead !== undefined }, 5000)
+		compare(results.read.tenantPermissions.length, 1)
+		compare(results.read.availablePermissions[1], "/A/Edit")
+		compare(results.refusedRead, "Organization not found")
+
+		client.setPartnerTenantPermissions("p1", ["/A/Edit"], function(data, errorText){ results.saved = data !== null && errorText === "" })
+		tryVerify(function(){ return results.saved !== undefined }, 5000)
+		verify(results.saved)
+		let request = GqlTestTransport.parseLastRequest()
+		verify(request.parsed, "server-side parser rejected: " + GqlTestTransport.lastRequestBody)
+		compare(request.commandId, "SetPartnerTenantPermissions")
+		compare(request.params.input.tenantId, "p1")
+		compare(request.params.input.tenantPermissions, ["/A/Edit"])
+
+		// Taking everything sends the empty list: the server refuses a request without it
+		client.setPartnerTenantPermissions("p1", [], function(data, errorText){ results.refused = data === null ? errorText : "answered" })
+		tryVerify(function(){ return results.refused !== undefined }, 5000)
+		compare(results.refused, "Not available")
+		compare(GqlTestTransport.parseLastRequest().params.input.tenantPermissions, [])
+	}
+
 	function requestsOf(commandIds){
 		return GqlTestTransport.requests().filter(function(request){ return commandIds.indexOf(request.commandId) >= 0 })
 	}

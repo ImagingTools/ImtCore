@@ -40,6 +40,10 @@ SimpleCollectionPage {
 	readonly property bool __canConnect: partnersPage.stateManager ? partnersPage.stateManager.canConnectOrganization : false
 	readonly property bool __canManage: partnersPage.stateManager ? partnersPage.stateManager.canManageOrganizationConnections : false
 
+	// The partners the organization set up have their permissions from it; the server serves the organization of the session
+	readonly property bool __canChangePartnerPermissions: partnersPage.listTenantId !== ""
+		&& AuthorizationController.getTenantId() === partnersPage.listTenantId && PermissionsController.checkPermission("/OrganizationManagement/Add")
+
 	// One answer at a time: the row being answered
 	property string busyRowId: ""
 
@@ -97,6 +101,7 @@ SimpleCollectionPage {
 		row.partnerId = entry.partnerId || ""
 		row.partner = entry.partnerName || qsTr("Unknown organization")
 		row.title = row.partner
+		row.isSetUpByOrganization = entry.isSetUpByOrganization === true
 		row.message = entry.message || ""
 		row.since = entry.since || ""
 		row.sinceText = entry.since ? ContractTexts.dateText(entry.since) : ""
@@ -200,6 +205,12 @@ SimpleCollectionPage {
 		partnersPage.apiClient.cancelConnectionRequest(row.requestId, partnersPage.listTenantId)
 	}
 
+	function changePermissions(rowId) {
+		var row = partnersPage.__findItemById(rowId)
+		if (row && row.isSetUpByOrganization && partnersPage.apiClient && partnersPage.__canChangePartnerPermissions)
+			ModalDialogManager.openDialog(permissionsDialogComp, {"apiClient": partnersPage.apiClient, "partnerId": row.partnerId, "partnerName": row.partner})
+	}
+
 	function removePartner(rowId) {
 		var row = partnersPage.__findItemById(rowId)
 		if (!row || row.kind !== "partner")
@@ -264,6 +275,7 @@ SimpleCollectionPage {
 			readonly property var rowData: actionsCell.getRowData()
 			readonly property string rowId: actionsCell.rowData ? (actionsCell.rowData.id || "") : ""
 			readonly property string kind: actionsCell.rowData ? (actionsCell.rowData.kind || "") : ""
+			readonly property bool isSetUpByOrganization: actionsCell.rowData ? actionsCell.rowData.isSetUpByOrganization === true : false
 			readonly property bool free: partnersPage.busyRowId === ""
 
 			Row {
@@ -301,6 +313,16 @@ SimpleCollectionPage {
 				}
 
 				Button {
+					objectName: "PartnerPermissionsButton"
+					text: qsTr("Permissions")
+					visible: partnersPage.__canChangePartnerPermissions && actionsCell.isSetUpByOrganization
+					enabled: actionsCell.free
+					onClicked: {
+						partnersPage.changePermissions(actionsCell.rowId)
+					}
+				}
+
+				Button {
 					text: qsTr("Remove")
 					visible: actionsCell.kind === "partner"
 					enabled: actionsCell.free && partnersPage.__canManage
@@ -324,6 +346,13 @@ SimpleCollectionPage {
 					partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
 				}
 			}
+		}
+	}
+
+	Component {
+		id: permissionsDialogComp
+
+		PartnerPermissionsDialog {
 		}
 	}
 

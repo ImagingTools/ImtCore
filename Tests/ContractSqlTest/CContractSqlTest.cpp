@@ -2042,12 +2042,20 @@ bool InsertAddressBookConnection(int number, int tenantANumber, int tenantBNumbe
 }
 
 
+bool SetCreatorTenant(int tenantNumber, int creatorTenantNumber)
+{
+	return Exec(QStringLiteral(R"(UPDATE "Tenants" SET "CreatorTenantId" = '%1' WHERE "Id" = '%2')")
+				.arg(QString::fromUtf8(TenantId(creatorTenantNumber)), QString::fromUtf8(TenantId(tenantNumber))));
+}
+
+
 /**
 	The address book of the organization 1 (Alpha) in the tables of the product scripts:
 	- requests to it: Golf (7) and Hotel (8) pending, Juliet (10) rejected;
 	- requests from it: Delta 100 (4) and the organization 12 without a name pending, Foxtrot (6) cancelled;
 	- partners: Beta GmbH (2), Gamma_100% (3, on the other side) and Kilo's (11) active, India (9) suspended, Epsilon (5) removed;
-	- of others: Beta asks Gamma, Delta and Foxtrot are partners.
+	- of others: Beta asks Gamma, Delta and Foxtrot are partners;
+	- Alpha set up Gamma, and Beta set up Alpha.
 */
 bool SeedAddressBook(AddressBookProviderPtr& provider)
 {
@@ -2060,7 +2068,7 @@ bool SeedAddressBook(AddressBookProviderPtr& provider)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantConnectionRequests")") + cascade)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantConnections")") + cascade)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Tenants")") + cascade)
-				&& Exec(QStringLiteral(R"(CREATE TABLE "Tenants" ("Id" %1 PRIMARY KEY, "Name" TEXT NOT NULL, "IsActive" %2 NOT NULL))")
+				&& Exec(QStringLiteral(R"(CREATE TABLE "Tenants" ("Id" %1 PRIMARY KEY, "Name" TEXT NOT NULL, "IsActive" %2 NOT NULL, "CreatorTenantId" TEXT DEFAULT NULL))")
 							.arg(idType, isPostgres ? QStringLiteral("BOOLEAN") : QStringLiteral("INTEGER")))
 				&& ExecScript(isPostgres ? QStringLiteral(":/SQL/Postgres/CreateTenantConnectionsTable.sql") : QStringLiteral(":/SQL/SQLite/CreateTenantConnectionsTable.sql"));
 	if (!isCreated){
@@ -2094,7 +2102,9 @@ bool SeedAddressBook(AddressBookProviderPtr& provider)
 				&& InsertAddressBookConnection(3, 1, 11, Connection::S_ACTIVE, 12)
 				&& InsertAddressBookConnection(4, 1, 9, Connection::S_SUSPENDED, 13)
 				&& InsertAddressBookConnection(5, 5, 1, Connection::S_REMOVED, 14)
-				&& InsertAddressBookConnection(6, 4, 6, Connection::S_ACTIVE, 15);
+				&& InsertAddressBookConnection(6, 4, 6, Connection::S_ACTIVE, 15)
+				&& SetCreatorTenant(3, 1)
+				&& SetCreatorTenant(1, 2);
 	if (!isSeeded){
 		return false;
 	}
@@ -2175,6 +2185,18 @@ void CContractSqlTest::testAddressBook_RequestsThenPartners()
 	QVERIFY(page.entries.first().requestId.isEmpty());
 	QCOMPARE(page.entries.first().partnerId, TenantId(3));
 	QCOMPARE(page.entries.first().since, AddressBookTime(11));
+
+	// Alpha set up Gamma and changes its permissions; Beta did not set up Alpha's other partners, nor Alpha Beta
+	QVERIFY(page.entries.first().isSetUpByOrganization);
+	QVERIFY(provider->ListAddressBook(AddressBookRequest(1, QStringLiteral("beta")), page));
+	QCOMPARE(page.entries.size(), 1);
+	QVERIFY(!page.entries.first().isSetUpByOrganization);
+	QVERIFY(provider->ListAddressBook(AddressBookRequest(3, QStringLiteral("alpha")), page));
+	QCOMPARE(page.entries.size(), 1);
+	QVERIFY(!page.entries.first().isSetUpByOrganization);
+	QVERIFY(provider->ListAddressBook(AddressBookRequest(2, QStringLiteral("alpha")), page));
+	QCOMPARE(page.entries.size(), 1);
+	QVERIFY(page.entries.first().isSetUpByOrganization);
 
 	// From the other sides
 	QCOMPARE(AddressBook(provider, AddressBookRequest(2)), QStringList({

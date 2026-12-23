@@ -14990,6 +14990,16 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>Invitation resent</source>
         <translation>Приглашение отправлено повторно</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Не удалось загрузить права партнёра</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not change the permissions of the partner</source>
+        <translation>Не удалось изменить права партнёра</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -15940,6 +15950,54 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+7"/>
         <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
         <translation>Когда партнёр примет запрос, организации окажутся в адресных книгах друг друга. Роли, условия и доступ к данным согласуются в контракте.</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerPermissionsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Permissions of %1</source>
+        <translation>Права организации «%1»</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Take permissions</source>
+        <translation>Отзыв прав</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of &quot;%2&quot;. Continue?</source>
+        <translation>У владельца, ролей и подорганизаций «%2» будет отозвано прав: %1. Продолжить?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The permissions of the partner were changed</source>
+        <translation>Права партнёра изменены</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose what this partner may do. Its owner holds every chosen permission; its roles, members and sub-organizations can be given only them. The partner cannot extend the list. Only the permissions of your organization can be chosen.</source>
+        <translation>Выберите, что разрешено этому партнёру. Владелец организации получает все выбранные права, её ролям, участникам и подорганизациям можно дать только их. Расширить этот список сам партнёр не может. Выбирать можно только из прав вашей организации.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your organization holds no permissions to give.</source>
+        <translation>У вашей организации нет прав, которые можно выдать.</translation>
     </message>
 </context>
 <context>
@@ -22022,6 +22080,11 @@ ID входных данных: </translation>
         <location line="+1"/>
         <source>Remove &quot;%1&quot; from the address book? The contracts with this organization stay in force.</source>
         <translation>Удалить «%1» из адресной книги? Контракты с этой организацией продолжат действовать.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Права</translation>
     </message>
 </context>
 <context>
