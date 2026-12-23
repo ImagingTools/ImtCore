@@ -1861,6 +1861,7 @@ for (let i = 0; i < interactiveShapes.length; i++){
 				ctx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height)
 
 				if(!graphicsView.isDrawBufferEnabled || graphicsView.restrictDrawing){
+					bufferCanvas.paintedKey = "" // cleared, to be painted again by updateDrawBuffer()
 					return
 				}
 
