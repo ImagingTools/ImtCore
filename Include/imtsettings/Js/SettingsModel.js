@@ -35,7 +35,9 @@
 //		Interval); for an enum the attribute holds the option ID or the "value" of an option; a relative path there is
 //		relative to the folder of that file. "legacyElement": an element inside the parameter there holding the value,
 //		"<Name>/<Name>..." with a condition on an attribute of the last one, e.g. "Host" (its text) or
-//		"Interfaces/Interface[Protocol=http]" with "legacyAttribute": "Port"
+//		"Interfaces/Interface[Protocol=http]" with "legacyAttribute": "Port". "restart": true when the application takes a
+//		new value only when it is started again (e.g. it reads it once at its start): a running application is
+//		restarted for it (Agentino)
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
@@ -962,8 +964,35 @@ var SettingsModel = (function(){
 		return parameter.data || {};
 	}
 
-	// Values and secrets of the representation; parameters missing in it are kept
-	function applyGroup(nodes, representation, values, secrets, errors, prefix, locations){
+	// The same value regardless of the order of the keys (a schedule of the settings file and of the GUI)
+	function isSameValue(first, second){
+		if (first === second){
+			return true;
+		}
+
+		if (first === null || second === null || typeof first !== "object" || typeof second !== "object"
+					|| Array.isArray(first) !== Array.isArray(second)){
+			return false;
+		}
+
+		var firstKeys = Object.keys(first);
+		if (firstKeys.length !== Object.keys(second).length){
+			return false;
+		}
+
+		for (var index = 0; index < firstKeys.length; ++index){
+			var key = firstKeys[index];
+			if (!Object.prototype.hasOwnProperty.call(second, key) || !isSameValue(first[key], second[key])){
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// Values and secrets of the representation; parameters missing in it are kept. changed: the paths of the values
+	// and secrets the representation changes
+	function applyGroup(nodes, representation, values, secrets, errors, prefix, locations, changed){
 		for (var index = 0; index < nodes.length; ++index){
 			var node = nodes[index];
 			var path = prefix === "" ? node.id : prefix + "/" + node.id;
@@ -982,7 +1011,7 @@ var SettingsModel = (function(){
 			}
 
 			if (isGroup(node)){
-				applyGroup(node.parameters || [], data, values, secrets, errors, path, locations);
+				applyGroup(node.parameters || [], data, values, secrets, errors, path, locations, changed);
 				continue;
 			}
 
@@ -1012,8 +1041,10 @@ var SettingsModel = (function(){
 			}
 
 			if (node.type === "password"){
+				// The secret is not read: a new one counts as changed
 				if (value !== ""){
 					secrets[node.secret] = String(value);
+					changed.push(path);
 				}
 
 				continue;
@@ -1024,6 +1055,11 @@ var SettingsModel = (function(){
 				errors.push((node.name || path) + ": " + checked.error);
 			}
 			else{
+				var previous = getAt(values, path);
+				if (!isSameValue(previous === undefined ? defaultValue(node) : previous, checked.value)){
+					changed.push(path);
+				}
+
 				setAt(values, path, checked.value);
 			}
 		}
@@ -1033,12 +1069,22 @@ var SettingsModel = (function(){
 		var values = copyObject(args.values || {});
 		var secrets = {};
 		var errors = [];
-		applyGroup(schema.parameters || [], args.representation || {}, values, secrets, errors, "", args);
+		var changed = [];
+		applyGroup(schema.parameters || [], args.representation || {}, values, secrets, errors, "", args, changed);
 		if (errors.length > 0){
 			throw new Error(errors.join("; "));
 		}
 
-		return {"values": values, "secrets": secrets};
+		// The changed parameters the application takes only when it is started again
+		var restart = [];
+		for (var index = 0; index < changed.length; ++index){
+			var node = findNode(schema, changed[index]);
+			if (node !== null && node.restart === true){
+				restart.push(changed[index]);
+			}
+		}
+
+		return {"values": values, "secrets": secrets, "changed": changed, "restart": restart};
 	}
 
 	// The representation of the schema put into the representation of other settings (e.g. of a configurator):
@@ -1120,6 +1166,10 @@ var SettingsModel = (function(){
 		var count = 0;
 		forEachValueNode(schema.parameters || [], "", function(node, path){
 			++count;
+
+			if (node.restart !== undefined && typeof node.restart !== "boolean"){
+				throw new Error("the parameter '" + path + "' has the restart '" + node.restart + "', not true or false");
+			}
 
 			if (node.type === "enum"){
 				var options = node.options || [];

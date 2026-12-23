@@ -204,7 +204,9 @@ bool CSettingsScript::ApplyRepresentation(
 			const QJsonObject& representation,
 			QJsonObject& values,
 			QMap<QByteArray, QByteArray>& secrets,
-			QString& errorMessage) const
+			QString& errorMessage,
+			QStringList* restartPathsPtr,
+			bool* isRestartKnownPtr) const
 {
 	QJsonValue result;
 	const QJsonObject arguments{
@@ -217,6 +219,19 @@ bool CSettingsScript::ApplyRepresentation(
 
 	const QJsonObject resultObject = result.toObject();
 	values = resultObject.value(QStringLiteral("values")).toObject();
+
+	const QJsonValue restartValue = resultObject.value(QStringLiteral("restart"));
+	if (isRestartKnownPtr != nullptr){
+		*isRestartKnownPtr = restartValue.isArray();
+	}
+
+	if (restartPathsPtr != nullptr){
+		restartPathsPtr->clear();
+		const QJsonArray restartPaths = restartValue.toArray();
+		for (const QJsonValue& path : restartPaths){
+			restartPathsPtr->append(path.toString());
+		}
+	}
 
 	secrets.clear();
 	const QJsonObject secretItems = resultObject.value(QStringLiteral("secrets")).toObject();

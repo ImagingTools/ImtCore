@@ -991,6 +991,49 @@ void CScriptedSettingsTest::testScript_Schedule()
 }
 
 
+void CScriptedSettingsTest::testScript_RestartOfTheChanges()
+{
+	QFile scriptFile(QStringLiteral(SETTINGS_MODEL_SCRIPT_PATH));
+	QVERIFY2(scriptFile.open(QIODevice::ReadOnly), SETTINGS_MODEL_SCRIPT_PATH);
+
+	const QByteArray schema = R"({"schemaVersion": 1, "file": "Product/Server/Settings.json", "parameters": [
+		{"id": "Server", "type": "group", "parameters": [
+			{"id": "Port", "type": "integer", "default": 7788, "min": 1, "max": 65535},
+			{"id": "Threads", "type": "integer", "default": 4, "min": 1, "max": 64, "restart": true}
+		]}
+	]})";
+
+	imtsettings::CSettingsScript script;
+	QString errorMessage;
+	QVERIFY2(script.SetScripts(QString::fromUtf8(scriptFile.readAll()), schema, errorMessage), qPrintable(errorMessage));
+
+	const auto representation = [](const QString& id, int value){
+		const QJsonObject parameter{{"id", id}, {"data", QString::fromUtf8(QJsonDocument(QJsonObject{{"value", value}}).toJson(QJsonDocument::Compact))}};
+		const QJsonObject group{{"parameters", QJsonArray{parameter}}};
+
+		return QJsonObject{{"parameters", QJsonArray{QJsonObject{{"id", "Server"}, {"data", QString::fromUtf8(QJsonDocument(group).toJson(QJsonDocument::Compact))}}}}};
+	};
+
+	// A parameter the application takes on the fly
+	QJsonObject values{{"Server", QJsonObject{{"Port", 7788}, {"Threads", 4}}}};
+	QMap<QByteArray, QByteArray> secrets;
+	QStringList restartPaths{QStringLiteral("old")};
+	bool isRestartKnown = false;
+	QVERIFY2(script.ApplyRepresentation(representation("Port", 7790), values, secrets, errorMessage, &restartPaths, &isRestartKnown), qPrintable(errorMessage));
+	QVERIFY(isRestartKnown);
+	QCOMPARE(restartPaths, QStringList());
+
+	// ... and one it takes at its start
+	QVERIFY2(script.ApplyRepresentation(representation("Threads", 8), values, secrets, errorMessage, &restartPaths, &isRestartKnown), qPrintable(errorMessage));
+	QCOMPARE(restartPaths, QStringList{QStringLiteral("Server/Threads")});
+	QCOMPARE(values.value("Server").toObject().value("Threads").toInt(), 8);
+
+	// The same value again is no change
+	QVERIFY2(script.ApplyRepresentation(representation("Threads", 8), values, secrets, errorMessage, &restartPaths, &isRestartKnown), qPrintable(errorMessage));
+	QCOMPARE(restartPaths, QStringList());
+}
+
+
 void CScriptedSettingsTest::testSchedule_ReadAndDefaults()
 {
 	ScheduleSettingsPtr settingsPtr;

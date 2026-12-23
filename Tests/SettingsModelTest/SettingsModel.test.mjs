@@ -522,3 +522,69 @@ test("describe refuses a schedule with a default not allowed or a wrong maximal 
 	assert.match(invoke("describe", withSchedule({"maxInterval": -1}), {}).message, /the maximal interval '-1'/);
 	assert.equal(invoke("describe", withSchedule({"maxInterval": 604800}), {}).successful, true);
 });
+
+// A running application is restarted only for a changed parameter it takes at its start (Agentino)
+const restartSchema = {
+	"schemaVersion": 1,
+	"parameters": [
+		{"id": "Server", "name": "Server", "type": "group", "parameters": [
+			{"id": "HttpPort", "name": "HTTP port", "type": "integer", "default": 7788, "min": 1, "max": 65535},
+			{"id": "Threads", "name": "Threads", "type": "integer", "default": 4, "min": 1, "max": 64, "restart": true},
+			{"id": "Password", "name": "Password", "type": "password", "secret": "ServerPassword", "restart": true}
+		]}
+	]
+};
+
+function serverRepresentation(parameters){
+	return {"parameters": [{"id": "Server", "typeId": "ParamsSet", "data": JSON.stringify({"parameters": parameters})}]};
+}
+
+test("applyRepresentation gives the changed parameters and those needing a restart", () => {
+	const values = {"Server": {"HttpPort": 7790, "Threads": 4}};
+
+	const port = result("applyRepresentation", restartSchema, {"values": values, "representation": serverRepresentation([
+		{"id": "HttpPort", "data": JSON.stringify({"value": 7791})}
+	])});
+	assert.deepEqual(port.changed, ["Server/HttpPort"]);
+	assert.deepEqual(port.restart, []);
+
+	const threads = result("applyRepresentation", restartSchema, {"values": values, "representation": serverRepresentation([
+		{"id": "HttpPort", "data": JSON.stringify({"value": 7790})},
+		{"id": "Threads", "data": JSON.stringify({"value": 8})}
+	])});
+	assert.deepEqual(threads.changed, ["Server/Threads"]);
+	assert.deepEqual(threads.restart, ["Server/Threads"]);
+});
+
+test("a value equal to the current one or to the default of a missing one is no change", () => {
+	const same = result("applyRepresentation", restartSchema, {"values": {}, "representation": serverRepresentation([
+		{"id": "Threads", "data": JSON.stringify({"value": 4})}
+	])});
+	assert.deepEqual(same.changed, []);
+	assert.deepEqual(same.restart, []);
+});
+
+test("a new secret is a change, an empty one is not", () => {
+	const secret = result("applyRepresentation", restartSchema, {"values": {}, "representation": serverRepresentation([
+		{"id": "Password", "data": JSON.stringify({"text": "new"})}
+	])});
+	assert.deepEqual(secret.restart, ["Server/Password"]);
+
+	const empty = result("applyRepresentation", restartSchema, {"values": {}, "representation": serverRepresentation([
+		{"id": "Password", "data": JSON.stringify({"text": ""})}
+	])});
+	assert.deepEqual(empty.changed, []);
+});
+
+test("a schedule in another order of its keys is no change", () => {
+	const values = {"Backup": {"SchedulerParams": {"startTime": "2021-03-15T02:30", "interval": 604800}}};
+	const representation = {"parameters": [{"id": "Backup", "data": JSON.stringify({"parameters": [
+		{"id": "SchedulerParams", "data": JSON.stringify({"interval": 604800, "startTime": "15-03-2021 02:30"})}
+	]})}]};
+	assert.deepEqual(result("applyRepresentation", withSchedule({}), {"values": values, "representation": representation}).changed, []);
+});
+
+test("describe refuses a restart that is not true or false", () => {
+	assert.match(invoke("describe", withEnum({"restart": "yes"}), {}).message, /the parameter 'TracingLevel' has the restart 'yes'/);
+	assert.equal(invoke("describe", withEnum({"restart": true}), {}).successful, true);
+});

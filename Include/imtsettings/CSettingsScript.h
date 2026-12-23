@@ -87,13 +87,19 @@ public:
 
 	/**
 		Values and secrets given by the representation; parameters missing in it keep their values.
-		\param secrets	Secrets to put into the secret store, by their names; a secret left empty is not changed.
+		\param secrets			Secrets to put into the secret store, by their names; a secret left empty is not changed.
+		\param restartPathsPtr	If set, the paths of the changed parameters the application takes only when it is
+								started again ("restart" in the schema).
+		\param isRestartKnownPtr	If set, false when the model of the settings does not tell them (a model older than
+								this): then every change may need a restart.
 	*/
 	bool ApplyRepresentation(
 				const QJsonObject& representation,
 				QJsonObject& values,
 				QMap<QByteArray, QByteArray>& secrets,
-				QString& errorMessage) const;
+				QString& errorMessage,
+				QStringList* restartPathsPtr = nullptr,
+				bool* isRestartKnownPtr = nullptr) const;
 
 	/// The representation of the schema put into another one (e.g. of a configurator), see SettingsModel.js
 	bool MergeRepresentation(const QJsonObject& values, const QJsonObject& base, QJsonObject& merged, QString& errorMessage) const;
