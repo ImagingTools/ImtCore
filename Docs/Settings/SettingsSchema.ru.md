@@ -142,7 +142,11 @@ SecurityAudit) и пароль БД.
 | `schedule` | `default` — `{"startTime", "interval"}`, `maxInterval` | JSON, объект `{"startTime", "interval"}` | SchedulerParam |
 
 У любого узла со значением может быть `legacyPath` — путь параметра в старом XML, и `legacyAttribute` — атрибут
-в XML, если он не обычный для типа (раздел 9).
+в XML, если он не обычный для типа (раздел 9). Если значение лежит не в атрибуте параметра, а в элементе внутри
+него (так пишет `CServerConnectionInterfaceParam`), `legacyElement` задаёт путь имён элементов внутри параметра. У
+последнего элемента можно задать условие на атрибут: `"Host"` — текст элемента `<Host>`,
+`"Interfaces/Interface[Protocol=http]"` с `legacyAttribute` `"Port"` — атрибут `Port` элемента
+`<Interface Protocol="http" Port="7788"/>`. Элементы вложенных параметров (`<Parameters>` внутри) не учитываются.
 
 **Варианты `enum`.** Каждый вариант: `id` (обязательно, уникален в узле), `name` и `description` для GUI,
 `value` — число для адаптера приложения (у уровня трассировки — сам уровень). В JSON хранится `id`, а не
@@ -305,6 +309,14 @@ SecurityAudit) и пароль БД.
 ## 6. Компоненты и ACC
 
 Пакет `ImtSettingsPck` (ImtCore, `Impl/ImtSettingsPck`), библиотека `imtsettings` (`Include/imtsettings`).
+Адаптеры соединений — в `imtcom` и `imtdb` (раздел 6.11).
+
+**Уведомления.** Все адаптеры наследуют `CScriptedParamCompBase`. Изменение настроек адаптер передаёт своим
+наблюдателям, только если значение его параметра (или группы) отличается от того, что он отдал в последний раз.
+Поэтому изменение, например, срока жизни сессии не доходит до наблюдателей базы данных и сервера. Значение
+адаптер читает уже при подключении к настройкам (ACF вызывает `OnUpdate` нового наблюдателя). Наследник узнаёт о
+новом значении в `OnSettingsValueChanged` до уведомления своих наблюдателей; `GetSettingsValueAt` и
+`SetSettingsValueAt` читают и пишут параметр внутри группы адаптера.
 
 ### 6.1. ScriptedSettings
 
@@ -691,6 +703,56 @@ PumaServerSl и тестовых серверов. У тестовых серв�
 возврат к HTTP после выключения, XML того же вида, что раньше. С включённым SSL без файлов сервер не слушает порт и
 пишет «Could not enable secure connection (SSL) on Tcp server, the server is not started».
 
+### 6.11. Соединения: ScriptedServerConnectionInterface и ScriptedDatabaseAccessSettings
+
+Хост и порты сервера и параметры подключения к базе данных — группы схемы. Адаптеры отдают их с прежними
+интерфейсами, поэтому серверы, движок БД и коллекция соединений сервиса не меняются.
+
+| Компонент | Интерфейс | `Path` — группа с параметрами |
+|---|---|---|
+| `ImtComPck/ScriptedServerConnectionInterface` (`imtcom::CScriptedServerConnectionInterfaceComp`) | `IServerConnectionInterface` | `Host` (text), `HttpPort`, `WebSocketPort` (integer) |
+| `ImtDatabasePck/ScriptedDatabaseAccessSettings` (`imtdb::CScriptedDatabaseAccessSettingsComp`) | `IDatabaseLoginSettings` | `Host`, `DatabaseName`, `UserName` (text), `Port` (integer) |
+
+- **ScriptedServerConnectionInterface.** Протокол поддерживается, если задан атрибут его порта: `DefaultHttpPort`,
+  `DefaultWebSocketPort`. Атрибуты и `DefaultHost` дают значения, пока настройки недоступны. `SetHost` и
+  `SetPort` пишут в схему. Флаги соединения и пути — не настройки, они хранятся в памяти. С `ExternalEnableSSL`
+  соединение безопасно, пока включён SSL: у Puma это `FileBasedSslConfiguration/EnableSsl`, и адреса сервера
+  получают `https` и `wss`.
+- **ScriptedDatabaseAccessSettings.** Атрибуты те же, что у `DatabaseAccessSettings`: `HostName`, `Port`,
+  `DbName`, `UserName` дают значения без настроек; `DbPath` и `UseSSL` — не настройки. Пароль берётся из
+  `PasswordParam` (секрет хранилища). Непустой пароль из старого XML адаптер переносит в `PasswordParam`, если
+  тот пуст. В XML пароль больше не пишется.
+- **Чтение при первом использовании.** Компоненты создаются раньше `QCoreApplication`, поэтому `ScriptedSettings`
+  читает файл при первом обращении и без уведомления. Составные адаптеры хранят значения у себя. Если при
+  создании адаптера настройки были недоступны, он читает их заново при следующем обращении
+  (`CScriptedParamCompBase::TakeUnreadSettingsValue`). Иначе сервер слушал бы порты из ACC, а не из JSON. Дальше
+  изменения приходят уведомлениями, как раньше.
+- **XML для отката.** Адаптеры пишут значения в прежнем виде (`<Host>`, `<Interfaces>` и атрибуты
+  `DatabaseAccessSettings`). Значения, прочитанные из XML, адаптер игнорирует: значения хранит JSON.
+- **Перенос.** У `Server/Host` — `legacyElement` `Host`, у портов — `Interfaces/Interface[Protocol=…]` с
+  `legacyAttribute` `Port`, у всех `legacyPath` `Server/ServerConnectionInterface`. У параметров БД —
+  `legacyPath` `Database/DatabaseAccessSettings` и `legacyAttribute` по имени атрибута.
+- **Отображение.** Для GUI в наборе рядом с составным адаптером стоят скалярные адаптеры тех же параметров
+  (`ScriptedTextParam`, `ScriptedNumericParam`). Контроллеры `ServerConnectionParam` и `DatabaseAccessSettings`
+  из представления убраны, поэтому составные параметры не показываются, а поля — показываются, в том числе на
+  странице Service Settings Агентино.
+- **На лету.** Порт, изменённый в JSON, работающий сервер подхватывает: `CTcpServerComp` и `CWebSocketServerComp`
+  слушают новый порт. Адаптер БД уведомляет только об изменении группы `Database`, поэтому правка других
+  настроек не переподключает движок БД (проверено юнит-тестом, на стенде с PostgreSQL ещё нет).
+
+У Puma сервер — композит `PumaVoce/PumaServerConnection` (набор `ServerConnectionInterface`, `Host`, `HttpPort`,
+`WebSocketPort` с экспортом `ServerConnectionInterface`). Поэтому ссылки `Server/ServerConnectionInterface` в
+`PumaServerBase.acc`, `RootDataController.acc` и `ConnectionCollection` не меняются. Тестовые серверы задают
+свои порты и имя БД через `SETTINGS_DEFAULTS` (раздел 7).
+
+Проверено на PumaServerSlTest: значения перенесены из XML при отсутствии групп в JSON. Смена `HttpPort` и
+`WebSocketPort` в JSON на лету закрывает старый порт и открывает новый. XML получает новые порты в прежнем виде.
+Изменение `Sessions/SessionLifetime` не затрагивает группы `Server` и `Database`. В Агентино (раздел 10)
+группы Server и Database показываются отдельными полями на странице Service Settings. Порт, сохранённый там,
+попадает в JSON и в копию соединений агента, а порт, изменённый в редакторе сервиса, — в JSON схемы.
+PumaServerSlTest под агентом запускается на портах из JSON. После смены HTTP-порта на Service Settings и
+WebSocket-порта в редакторе сервиса он слушает новые порты, а запросы через прокси агента идут на новый порт.
+
 ## 7. CMake
 
 В CMake сервера:
@@ -720,6 +782,16 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 - Архив поставляется вместе с бинарником. Без него настройки схемы недоступны (раздел 13).
 - Свой архив нужен каждому серверу со схемой, в том числе тестовому (у Puma — PumaServerPgTest и
   PumaServerSlTest): сервер ищет только свой `<exe>.settingsResources.zip`.
+- `SETTINGS_DEFAULTS` (после `SETTINGS_SCHEMA`) задаёт умолчания этого приложения, где они отличаются от
+  схемы: строки `<путь>=<значение JSON>`, например `"Server/HttpPort=17789"` и
+  `"Database/DatabaseName=\"puma_test\""`. В архив попадает схема с этими умолчаниями
+  (`Config/CMake/SetSettingsSchemaDefaults.cmake`), поэтому приложение и агент видят одни умолчания. Неизвестный
+  путь, путь группы или неверный JSON останавливают сборку; значение не должно содержать `;`.
+- Файлы схемы в архиве — файлы приложения. Если файл настроек SettingsConfigurator.qml (`DefaultPath`) не
+  совпадает с `legacyFile` схемы, `legacyFile` становится этим файлом, а `file` — файлом с тем же именем и
+  расширением `.json`. У PumaServerSlTest это `PumaServerSlTestSettings.xml` и `PumaServerSlTestSettings.json`, как
+  сервер и берёт их через `LegacyFilePath`. По `legacyFile` агент находит папку данных (раздел 10), поэтому
+  тестовые серверы работают в Агентино так же, как основной.
 - Если путь к XML переопределён во вложенном композите, `SETTINGS_INSTANCE_ELEMENT` задаётся путём через `/`. У
   Puma путь задаёт `PumaServerBase`, поэтому у всех серверов `SETTINGS_INSTANCE_ELEMENT PumaServerBase/PumaSettings`.
   Иначе SettingsConfigurator.qml тестового сервера указывает на XML основного, и агент меняет соединения и
@@ -794,7 +866,8 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 
 **Требования к сервису:**
 
-- **`SettingsPath` сервиса** в Агентино указывает на старый XML, и путь заканчивается на `legacyFile` схемы.
+- **`SettingsPath` сервиса** в Агентино указывает на старый XML, и путь заканчивается на `legacyFile` схемы
+  архива (у тестового сервера — его собственный файл, раздел 7).
   По нему агент находит папку данных: например, `C:/Users/Public/ImagingTools/Puma/Puma Server/PumaServerSettings.xml`
   минус `Puma/Puma Server/PumaServerSettings.xml`.
 - **`VIEW_QML` в архиве.** Если в архиве есть схема и `settingsViewMain.qml`, конфигуратор не обязателен. Без
@@ -842,6 +915,22 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 записан. Неизменённый уровень файл не трогает. Если схему или файл настроек найти не удалось, агент пишет
 предупреждение и работает с XML, как раньше.
 
+**Соединения.** `getConnections` конфигуратора отдаёт путь соединения в XML (`path`, например
+`Server/ServerConnectionInterface`). Если в схеме есть параметры с этим `legacyPath` и `legacyElement` `Host`,
+`Interfaces/Interface[Protocol=http]` или `Interfaces/Interface[Protocol=websocket]`, агент
+(`CSettingsConfiguratorConnectionCollection`) читает и пишет хост и порты в JSON схемы, остальное — в XML. Интерфейс по
+умолчанию соединения следует за значениями, поэтому прокси агента подключается к порту, который сервис слушает
+сейчас. После сохранения Service Settings агент обновляет копию соединений и уровня трассировки сервиса в своём
+`ServicesSettings.xml`: иначе редактор сервиса показал бы старые порты, а следующее изменение сервиса записало
+бы их обратно. Перед тем как отдать сервис редактору (`GetService`), агент так же сверяет копию с файлом
+настроек: файл мог измениться без агента, например вручную. Архив, собранный до этого, `path` не отдаёт, и
+соединения читаются и пишутся в XML, как раньше.
+
+**Файл настроек сервиса.** Соединения и уровень трассировки агент читает и пишет в файле `SettingsPath` сервиса,
+а JSON схемы ищет рядом с ним. `getSettingsPath()` конфигуратора берётся, только если у сервиса нет
+`SettingsPath`. Раньше агент всегда брал `getSettingsPath()`. Тогда сервис, зарегистрированный с другим файлом
+(например, с копией настроек), показывал на вкладках соединения из файла по умолчанию и менял их там же.
+
 В ACC агента для этого есть `ServiceSecretStore` и атрибут `ServiceSecretStoreFactory` у `ServiceController`
 (`Partitura/AgentinoAgentVoce.arp/Handlers.acc`). Для нового сервиса в Агентино ничего менять не нужно.
 
@@ -866,7 +955,7 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
    (перенос, проверка, представление и применение `enum`, `path` и `schedule`, проверка схемы).
    Адаптеры `ScriptedSelectionParam`, `ScriptedFileNameParam` и `ScriptedSchedulerParams`: тест
-   `ScriptedSettingsTest`, собирается при `BUILD_TESTING=ON`. Отказ модели в контроллерах `FileNameParam`, `EnableableParam` и `SelectionParam`: тест `ServerSettingsTest`.
+   `ScriptedSettingsTest`, собирается при `BUILD_TESTING=ON`. Адаптеры соединений: тест `ConnectionSettingsTest`. Отказ модели в контроллерах `FileNameParam`, `EnableableParam` и `SelectionParam`: тест `ServerSettingsTest`.
 2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
 3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
    - JSON создан;
@@ -923,7 +1012,12 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 ## 14. Ограничения прототипа
 
 - **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password`, `path`, `schedule` и `group`. Нет дробных
-  чисел и соединений: соединения остаются в SettingsConfigurator.qml.
+  чисел. Соединения — группы из `text` и `integer` (раздел 6.11); список соединений и их тип по-прежнему даёт
+  SettingsConfigurator.qml.
+- **Соединения.** При смене пароля БД движок не переподключается (как и раньше): сервис перезапускают. Пути и флаги
+  соединения не настройки: после перезапуска они снова из ACC. Страница Service Settings перезапускает работающий
+  сервис при любом сохранении, хотя параметры схемы, в том числе порты, сервис подхватывает сам. Флаг
+  «Secure Connection» в редакторе сервиса Агентино не следует за SSL сервиса.
 - **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`,
   `ScriptedSelectionParam`, `ScriptedTracingConfiguration`, `ScriptedFileNameParam` и `ScriptedSchedulerParams`.
   Пароли код читает через хранилище секретов, остальное — через `IScriptedSettings`.
@@ -952,8 +1046,8 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
   варианта агент заменяет ближайшим меньшим (раздел 10).
 - **Группа Log в GraphQL сервера.** Для `ITracingConfiguration` нет контроллера представления, поэтому раздела Log
   нет в `GetServerSettings` / `SetServerSettings` самого сервера (не было и раньше).
-- **Умолчание на приложение.** Одно умолчание схемы на все приложения; параметры с разными умолчаниями у
-  разных приложений остаются в ACC (раздел 6.3).
+- **Умолчание на приложение.** Умолчания приложения задаёт `SETTINGS_DEFAULTS` при сборке архива (раздел 7). Значение
+  адаптера без настроек (`DefaultValue`, атрибуты) по-прежнему задаёт ACC.
 - **Проверка схемы.** При загрузке проверяются корректность JSON, `schemaVersion` и узлы `enum` и `path`. Неизвестный тип
   или другая ошибка в узле обнаружится при первом построении GUI, а не при сборке.
 - **Дублирование.** Путь и умолчание записаны и в схеме, и в адаптере (`DefaultValue`). Имена и описания — и в

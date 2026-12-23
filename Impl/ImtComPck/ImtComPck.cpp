@@ -71,6 +71,11 @@ I_EXPORT_COMPONENT(
 			"SSL Secure Connection Server Interface Host" IM_AUTHOR("Kirill Lepskiy"));
 
 I_EXPORT_COMPONENT(
+			ScriptedServerConnectionInterface,
+			"Server connection configuration stored in the settings defined by a schema",
+			"Server Interface Host Port Settings Schema Script");
+
+I_EXPORT_COMPONENT(
 			ServerController,
 			"Server controller",
 			"Server Controller" IM_AUTHOR("Roman Kucherenko"));

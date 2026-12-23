@@ -15,11 +15,7 @@ namespace imtsettings
 
 QJsonValue CScriptedParamCompBase::GetSettingsValue() const
 {
-	if (!m_settingsCompPtr.IsValid()){
-		return QJsonValue(QJsonValue::Undefined);
-	}
-
-	return m_settingsCompPtr->GetValue(*m_pathAttrPtr);
+	return ReadSettingsValue();
 }
 
 
@@ -54,12 +50,75 @@ QString CScriptedParamCompBase::GetSettingsDataLocation() const
 }
 
 
+QJsonValue CScriptedParamCompBase::GetSettingsValueAt(const QByteArray& relativePath) const
+{
+	if (!m_settingsCompPtr.IsValid()){
+		return QJsonValue(QJsonValue::Undefined);
+	}
+
+	return m_settingsCompPtr->GetValue(*m_pathAttrPtr + '/' + relativePath);
+}
+
+
+bool CScriptedParamCompBase::SetSettingsValueAt(const QByteArray& relativePath, const QJsonValue& value, QString* errorMessagePtr)
+{
+	if (!m_settingsCompPtr.IsValid()){
+		return false;
+	}
+
+	return m_settingsCompPtr->SetValue(*m_pathAttrPtr + '/' + relativePath, value, errorMessagePtr);
+}
+
+
+void CScriptedParamCompBase::OnSettingsValueChanged(const QJsonValue& /*value*/)
+{
+}
+
+
+void CScriptedParamCompBase::TakeUnreadSettingsValue() const
+{
+	{
+		QMutexLocker locker(&m_lastValueMutex);
+
+		// Not read yet (the adapter is being created) or read: the settings notify the changes
+		if (!m_isLastValueKnown || !m_lastValue.isUndefined()){
+			return;
+		}
+	}
+
+	const QJsonValue value = ReadSettingsValue();
+	if (value.isUndefined()){
+		return;
+	}
+
+	// Until now the adapter gave the defaults
+	const_cast<CScriptedParamCompBase*>(this)->OnSettingsValueChanged(value);
+}
+
+
 // reimplemented (imod::CSingleModelObserverBase)
 
 void CScriptedParamCompBase::OnUpdate(const istd::IChangeable::ChangeSet& /*changeSet*/)
 {
+	QJsonValue lastValue;
+	bool isLastValueKnown = false;
+	{
+		QMutexLocker locker(&m_lastValueMutex);
+
+		lastValue = m_lastValue;
+		isLastValueKnown = m_isLastValueKnown;
+	}
+
+	// Another parameter changed: the observers of this one are not disturbed
+	const QJsonValue value = ReadSettingsValue();
+	if (isLastValueKnown && (value == lastValue)){
+		return;
+	}
+
 	istd::CChangeNotifier notifier(dynamic_cast<istd::IChangeable*>(this));
 	Q_UNUSED(notifier);
+
+	OnSettingsValueChanged(value);
 }
 
 
@@ -85,6 +144,21 @@ void CScriptedParamCompBase::OnComponentDestroyed()
 	EnsureModelDetached();
 
 	BaseClass::OnComponentDestroyed();
+}
+
+
+// private methods
+
+QJsonValue CScriptedParamCompBase::ReadSettingsValue() const
+{
+	const QJsonValue value = m_settingsCompPtr.IsValid() ? m_settingsCompPtr->GetValue(*m_pathAttrPtr) : QJsonValue(QJsonValue::Undefined);
+
+	QMutexLocker locker(&m_lastValueMutex);
+
+	m_lastValue = value;
+	m_isLastValueKnown = true;
+
+	return value;
 }
 
 

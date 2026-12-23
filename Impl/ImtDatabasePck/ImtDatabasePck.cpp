@@ -37,6 +37,11 @@ I_EXPORT_COMPONENT(
 			"Database User Access Login Settings Parameters");
 
 I_EXPORT_COMPONENT(
+			ScriptedDatabaseAccessSettings,
+			"Settings for database access stored in the settings defined by a schema",
+			"Database User Access Login Settings Parameters Schema Script");
+
+I_EXPORT_COMPONENT(
 			SqlDatabaseDocumentDelegateLegacy,
 			"Delegate for the document-oriented tables (legacy version)",
 			"Database Document");

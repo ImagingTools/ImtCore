@@ -8,7 +8,7 @@
 #     [CONNECTIONS_ELEMENT <element id>] [PARTITURA_DIRS <dir>...]
 #     [SERVICE_VERSION <version>]
 #     [VIEW_QML <qml file>]
-#     [SETTINGS_SCHEMA <json file>]
+#     [SETTINGS_SCHEMA <json file> [SETTINGS_DEFAULTS <path>=<JSON value>...]]
 #     [OUTPUT_DIR <dir>]
 #     [INSTALL_DESTINATION <dir> [INSTALL_COMPONENT <component>]])
 #
@@ -24,7 +24,15 @@
 #   settings/schema.json, settings/SettingsModel.js - with SETTINGS_SCHEMA: settings
 #       described by a schema instead of ACC files, read and written by
 #       SettingsModel.js of ImtCore (Include/imtsettings/Js) by the application
-#       (imtsettings), its configurator and Agentino alike.
+#       (imtsettings), its configurator and Agentino alike. SETTINGS_DEFAULTS
+#       gives the defaults of this application where they differ from the schema,
+#       e.g. "Database/DatabaseName=\"puma_test\"" (see SetSettingsSchemaDefaults.cmake):
+#       the schema in the archive has them, so the application and Agentino agree.
+#       The files of the schema in the archive are those of the application: where
+#       the settings file of SettingsConfigurator.qml (DefaultPath of SETTINGS_ELEMENT)
+#       is not legacyFile of the schema, e.g. for a test server, legacyFile is that
+#       file and file is the file of the same name with the extension .json, as the
+#       application takes them with LegacyFilePath of ScriptedSettings.
 #
 # The files are not compiled into the binary: Agentino reads them from the archive
 # without unpacking it, so the binary may be packed or encrypted.
@@ -66,7 +74,7 @@ function(imt_add_settings_resources)
 	cmake_parse_arguments(ARG
 		""
 		"TARGET;SETTINGS_ACC;SETTINGS_ELEMENT;APPLICATION_ACC;APPLICATION_ELEMENT;SETTINGS_INSTANCE_ELEMENT;CONNECTIONS_ELEMENT;SERVICE_VERSION;VIEW_QML;SETTINGS_SCHEMA;OUTPUT_DIR;INSTALL_DESTINATION;INSTALL_COMPONENT"
-		"PARTITURA_DIRS"
+		"PARTITURA_DIRS;SETTINGS_DEFAULTS"
 		${ARGN})
 
 	foreach(requiredArg TARGET SETTINGS_ACC SETTINGS_ELEMENT APPLICATION_ACC APPLICATION_ELEMENT)
@@ -158,10 +166,32 @@ function(imt_add_settings_resources)
 
 		list(APPEND archiveFiles "settings/schema.json" "settings/SettingsModel.js")
 		list(APPEND archiveDepends "${settingsSchema}" "${settingsModel}")
+
+		# The schema of this application: its settings files (from SettingsConfigurator.qml) and its defaults
+		set(defaultsScript "${IMT_SETTINGS_RESOURCES_DIR}/SetSettingsSchemaDefaults.cmake")
+		list(APPEND archiveDepends "${defaultsScript}")
+		set(defaultsArgument "")
+		if(ARG_SETTINGS_DEFAULTS)
+			# The defaults of this application in a file (a list in an argument of the command would be split);
+			# written only when they change, so the archive is not created again at every configuration
+			set(defaultsFile "${ARG_OUTPUT_DIR}/SettingsDefaults.txt")
+			list(JOIN ARG_SETTINGS_DEFAULTS "\n" defaultsContent)
+			file(CONFIGURE OUTPUT "${defaultsFile}" CONTENT "${defaultsContent}\n" @ONLY)
+			list(APPEND archiveDepends "${defaultsFile}")
+			set(defaultsArgument "-DDEFAULTS_FILE=${defaultsFile}")
+		endif()
+
+		set(copySchemaFileCommand
+			COMMAND "${CMAKE_COMMAND}" "-DSCHEMA=${settingsSchema}" ${defaultsArgument}
+					"-DCONFIGURATOR_QML=${configuratorQml}"
+					"-DOUTPUT=${contentDir}/settings/schema.json" -P "${defaultsScript}")
+
 		set(copySchemaCommand
 			COMMAND "${CMAKE_COMMAND}" -E make_directory "${contentDir}/settings"
-			COMMAND "${CMAKE_COMMAND}" -E copy "${settingsSchema}" "${contentDir}/settings/schema.json"
+			${copySchemaFileCommand}
 			COMMAND "${CMAKE_COMMAND}" -E copy "${settingsModel}" "${contentDir}/settings/SettingsModel.js")
+	elseif(ARG_SETTINGS_DEFAULTS)
+		message(FATAL_ERROR "imt_add_settings_resources: SETTINGS_DEFAULTS needs SETTINGS_SCHEMA")
 	endif()
 
 	# Name of the binary without .exe (the postfixes of the configurations are not used by ACF)

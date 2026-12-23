@@ -124,6 +124,12 @@ public:
 		return m_value;
 	}
 
+	/// A change of the settings as by another parameter or a file read again: notified, the value as it is now
+	void NotifyChange()
+	{
+		istd::CChangeNotifier notifier(this);
+	}
+
 	bool isAvailable = true;
 	int setCount = 0;
 
@@ -557,6 +563,53 @@ void CScriptedSettingsTest::testSelection_ChangeIsNotified()
 	const int count = counter.count;
 	QVERIFY(selectionPtr->SetSelectedOptionIndex(2));
 	QVERIFY(counter.count > count);
+
+	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testSelection_OnlyItsChangeIsNotified()
+{
+	SettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SelectionPtr selectionPtr = CreateSelection(settingsPtr);
+	CComponentEnd selectionEnd(*selectionPtr);
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(selectionPtr.get());
+	QVERIFY(modelPtr != nullptr);
+
+	// ACF calls OnUpdate of a new observer once; the adapter read the value when it was attached to the settings
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+	QCOMPARE(counter.count, 1);
+
+	// A change of another parameter does not reach the observers of this one
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 1);
+	QCOMPARE(selectionPtr->GetSelectedOptionIndex(), 1);
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 1);
+
+	// Its own change, by the settings, by the adapter or by the file read again
+	QVERIFY(settingsPtr->SetValue(s_path, QJsonValue(QStringLiteral("none"))));
+	QCOMPARE(counter.count, 2);
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 2);
+
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(2));
+	QCOMPARE(counter.count, 3);
+
+	settingsPtr->SetFileValue(QJsonValue(QStringLiteral("ssl")));
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 4);
+
+	// The settings becoming unavailable and available again change the value given
+	settingsPtr->isAvailable = false;
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 5);
+	settingsPtr->isAvailable = true;
+	settingsPtr->NotifyChange();
+	QCOMPARE(counter.count, 6);
 
 	modelPtr->DetachObserver(&counter);
 }

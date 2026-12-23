@@ -24,6 +24,7 @@ private slots:
 	void testSelection_FallbackWithoutSettings();
 	void testSelection_NoOptionsWithoutSettings();
 	void testSelection_ChangeIsNotified();
+	void testSelection_OnlyItsChangeIsNotified();
 	void testSelection_SerializedAsSelectionParam();
 	void testSelection_OptionsForAnOlderVersion();
 	void testSelection_CopyFromById();

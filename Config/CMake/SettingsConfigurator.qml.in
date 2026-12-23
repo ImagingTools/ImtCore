@@ -187,7 +187,8 @@ QtObject {
 		Connections of the service with the host and the ports from the settings content
 		(as readSettings() gives it); a value the content has not is the default from ACC.
 		Returns [{id, name, description, serviceTypeId, connectionType, host, httpPort,
-		webSocketPort, defaultHost, defaultHttpPort, defaultWebSocketPort}].
+		webSocketPort, defaultHost, defaultHttpPort, defaultWebSocketPort, path}]; path is the path
+		of the parameter in the settings file (ids separated by '/', the legacyPath of a schema).
 	*/
 	function getConnections(content){
 		let document = __parseXml(content || "")
@@ -206,7 +207,8 @@ QtObject {
 				"webSocketPort": connection.defaultWebSocketPort,
 				"defaultHost": connection.defaultHost,
 				"defaultHttpPort": connection.defaultHttpPort,
-				"defaultWebSocketPort": connection.defaultWebSocketPort
+				"defaultWebSocketPort": connection.defaultWebSocketPort,
+				"path": connection.path.join("/")
 			}
 
 			let parameterNode = __findParameter(document, connection.path)

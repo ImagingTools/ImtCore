@@ -1,8 +1,8 @@
 # Настройки сервисов в Агентино и настройки по схеме: план работ
 
-Статус на 23.12.2026: **прототип**, шаги 1–3d выполнены, впереди решение по соединениям, проверки
-развёртывания и вливание. Ветка `feature/settings-schema-prototype` в ImtCore, Puma и Агентино, все коммиты
-запушены, PR не открыты. Исправление ACF — отдельный PR [ImagingTools/Acf#321](https://github.com/ImagingTools/Acf/pull/321).
+Статус на 23.12.2026: **прототип**, шаги 1–3d и перенос соединений выполнены, впереди проверки развёртывания и
+вливание. Ветка `feature/settings-schema-prototype` в ImtCore, Puma и Агентино; коммиты шагов 1–3d запушены,
+перенос соединений ещё не закоммичен, PR не открыты. Исправление ACF — отдельный PR [ImagingTools/Acf#321](https://github.com/ImagingTools/Acf/pull/321).
 
 Как пользоваться механизмом, описано в инструкции [SettingsSchema.ru.md](SettingsSchema.ru.md). Этот документ —
 история и план: зачем это делалось, какие решения приняты и почему, что сделано и что осталось.
@@ -53,7 +53,7 @@
 | 4. Выбор архитектуры | 21.12 | оценены варианты, выбраны «настройки по схеме» | решено |
 | 5. Прототип по схеме | 21–22.12 | библиотека `imtsettings`, Sessions и пароль БД Puma, агент без конфигуратора | сделано |
 | 6. Перевод Puma по шагам | 22–23.12 | 2a PasswordPolicy, 2b флаги и тексты, аудит, 3a enum и Log, 3b SMTP и пути, 3c расписание, 3d SSL | сделано |
-| Соединения (Database, Server) | — | — | ждёт решения |
+| Соединения (Database, Server) | 23.12 | хост и порты сервера, параметры БД — поля схемы; агент читает и пишет их в JSON | сделано, не закоммичено |
 | Проверки развёртывания | — | службы, Postgres, Linux, Release и установщик | предстоит |
 | Вливание | — | ACF → ImtCore → Puma → Агентино | предстоит |
 
@@ -271,6 +271,51 @@ Puma нет C++-типов самого Puma — только стандартн
   протокола через агента.
 - ImtCore `f52b344624`; Puma `2043665`.
 
+### Соединения Database и Server (23.12)
+
+Решение: перенести в схему отдельными полями. Хост и порты сервера и параметры БД стали обычными параметрами,
+а составные параметры собираются из них адаптерами.
+
+- **ImtCore, выборочные уведомления.** `CScriptedParamCompBase` запоминает прочитанное значение и уведомляет
+  только о его изменении. Без этого правка времени сессии переподключала бы БД и заново привязывала порты.
+- **ImtCore, `legacyElement`** в `SettingsModel.js`. Значение переносится из элемента внутри старого параметра:
+  `Host` или `Interfaces/Interface[Protocol=http]` с атрибутом `Port`.
+- **ImtCore, адаптеры.** `ScriptedServerConnectionInterface` (`IServerConnectionInterface`) и
+  `ScriptedDatabaseAccessSettings` (`IDatabaseLoginSettings`; пароль — из `PasswordParam`). Для отката они
+  пишут XML в прежнем виде. Тесты — новый `ConnectionSettingsTest`, 12 тестов.
+- **ImtCore, `SETTINGS_DEFAULTS`** в `SettingsResources.cmake`: умолчания схемы для одного приложения. Тестовые
+  серверы Puma так получают свои порты (17789/18789, 17788/18788) и базу `puma_test`.
+- **ImtCore, `path` соединения** в `getConnections` шаблона SettingsConfigurator.qml.
+- **Puma.** Группа `Server` (Host, HttpPort, WebSocketPort) и поля Host, Port, DatabaseName, UserName в группе
+  `Database`. Композит `PumaServerConnection` с тем же Id `Server/ServerConnectionInterface`: ссылки в ACC
+  не менялись. Контроллеры представления составных параметров убраны, поля показываются по отдельности.
+- **Агентино.** Агент читает и пишет хост и порты в JSON схемы (`CSettingsConfiguratorConnectionCollection`).
+  После сохранения Service Settings он обновляет копию соединений в `ServicesSettings.xml` (`UpdateServiceCopy`).
+  Соединения и уровень трассировки агент берёт из файла `SettingsPath` сервиса, а не из `getSettingsPath()`
+  (раздел 9).
+- **Доработки после первой проверки.**
+  - Флаг безопасного соединения сервера Puma следует за `SslConfiguration/EnableSsl` (`ExternalEnableSSL`).
+  - Составные адаптеры читают настройки заново, если при их создании настройки были недоступны (раздел 9).
+  - Схема в архиве получает файлы своего приложения: тестовые серверы открываются на Service Settings (раздел 9).
+  - Агент сверяет копию соединений сервиса и при выдаче сервиса редактору (`GetService`), а не только после
+    сохранения Service Settings.
+- **Проверено.** Тесты: модель 31/31, `ScriptedSettingsTest` 27/27, `ConnectionSettingsTest` 16/16,
+  `ServerSettingsTest` 23/23.
+  - PumaServerSlTest, JSON без групп: значения перенесены из XML. `HttpPort` и `WebSocketPort` меняются на лету
+    (старый порт закрыт, новый открыт). XML получил новые порты. Правка `SessionLifetime` даёт в аудите только
+    Sessions.
+  - Стенд Агентино: поля групп Server и Database на Service Settings. Сохранённый HTTP-порт 7790 попал в JSON и
+    в копию агента, редактор сервиса его показал. WebSocket-порт 8790 из редактора сервиса попал в JSON, XML
+    сервиса не тронут.
+  - PumaServerSlTest под агентом (данные в папке пользователя с резервной копией, аудит и копии во временных
+    папках). Он запускается на портах из JSON (17790). После смены HTTP-порта на Service Settings (с перезапуском)
+    и WebSocket-порта в редакторе сервиса он слушает новые порты. Запрос через прокси агента ушёл на новый порт.
+    Копия агента со старыми портами исправилась при открытии редактора. Правка `SessionLifetime` на лету
+    порты не тронула.
+  - Не проверено: переподключение к PostgreSQL. У тестового SQLite-сервера нет параметров подключения, у PgTest
+    это была бы база и хранилище секретов пользователя.
+- Не закоммичено.
+
 ## 9. Сквозные доработки и найденные ошибки
 
 | Проблема | Причина | Исправление |
@@ -282,11 +327,15 @@ Puma нет C++-типов самого Puma — только стандартн
 | Файл настроек, лежащий в самой папке TEMP, удалялся при сохранении | имя временного файла совпадало с целевым | то же исправление ACF; с шести тестов `AutoPersistenceTest` снят `QSKIP` |
 | Тестовый сервер брал архив основного и работал с его файлом | поиск архива в папке | `ScriptedSettings` ищет чужой архив только с `FindArchiveInFolder` (для конфигуратора). ImtCore `4315d9be9e` |
 | Конфигуратор Puma с несколькими архивами в папке брал первый попавшийся | один путь на конфигуратор | агент передаёт сервис (`--settings-service`, `--settings-file`) |
+| Сервер слушал порты из ACC, а не из JSON; движок БД брал параметры из ACC | компоненты создаются до `QCoreApplication`, `ScriptedSettings` читает файл при первом обращении без уведомления, а составные адаптеры хранили значения со времени создания | адаптер читает настройки заново, пока не прочитал их (`TakeUnreadSettingsValue`); тесты `*_SettingsReadAtTheirFirstUse`. Не закоммичено |
+| Service Settings тестового сервера в Агентино: «the location of the settings is unknown» | в архиве тестового сервера `legacyFile` схемы основного сервера, агент искал папку данных по нему | схема архива получает файлы приложения из SettingsConfigurator.qml (`SetSettingsSchemaDefaults.cmake`). Не закоммичено |
+| Редактор сервиса мог записать старые порты обратно | копия соединений у агента обновлялась только после сохранения Service Settings | сверка копии при `GetService` (`agentinodata::UpdateServiceFromConnectionCollection`). Не закоммичено |
+| Соединения и уровень трассировки сервиса с другим файлом настроек читались из файла по умолчанию | коллекция соединений агента бралась по exe и `getSettingsPath()` QML | коллекция по exe и `SettingsPath` сервиса, файл читается и пишется агентом (`CSettingsConfiguratorQml::SetSettingsPath`). Не закоммичено |
 
 ## 10. Как проверялось
 
-- **Юнит-тесты (ImtCore-прототип):** `SettingsModel.test.mjs` — 30/30, `ScriptedSettingsTest` — 25/25,
-  `ServerSettingsTest` — 23/23; `SmtpClientTest` (SMTP-сервер внутри процесса); ACF `AutoPersistenceTest`
+- **Юнит-тесты (ImtCore-прототип):** `SettingsModel.test.mjs` — 31/31, `ScriptedSettingsTest` — 27/27,
+  `ConnectionSettingsTest` — 16/16, `ServerSettingsTest` — 23/23; `SmtpClientTest` (SMTP-сервер внутри процесса); ACF `AutoPersistenceTest`
   (`ctest` 28/28).
 - **CI-набор Puma для SQLite** на прототипе со свежим main ImtCore и Puma: newman 7570/7570, изоляция договоров
   27/27, contracts-scale 11/11, WebSocket 16/16, центр уведомлений 1237/1237, ошибок базы в журнале нет.
@@ -300,7 +349,7 @@ Puma нет C++-типов самого Puma — только стандартн
 
 ## 11. Текущее состояние
 
-**В схеме Puma** (`Partitura/PumaVoce.arp/PumaSettings.schema.json`, 40 параметров):
+**В схеме Puma** (`Partitura/PumaVoce.arp/PumaSettings.schema.json`, 47 параметров):
 
 | Группа | Параметры | Тип |
 |---|---|---|
@@ -313,20 +362,21 @@ Puma нет C++-типов самого Puma — только стандартн
 | Log | TracingLevel | enum |
 | SmtpServer | ServerAddress, Username; Port; Encryption; Password | text; integer; enum; password |
 | Backup | BackupFolder; SchedulerParams | path; schedule |
-| Database | DatabasePassword | password |
+| Server | Host; HttpPort, WebSocketPort | text; integer |
+| Database | Host, DatabaseName, UserName; Port; DatabasePassword | text; integer; password |
 | SslConfiguration | EnableSsl; LocalCert, CaCert: EncodingFormat, FilePath; PrivateKey: KeyAlgorithm, EncodingFormat, KeyType, KeyPassword, FilePath; VerifyMode, Protocol | boolean; enum, path, password |
 
 **Осталось в ACC Puma:**
 
 | Группа | Почему |
 |---|---|
-| Database (хост, порт, база, пользователь), Server (порты) | соединения правятся через SettingsConfigurator.qml; нужно решение (раздел 13) |
 | ServerTokens | разные умолчания у разных приложений |
 | ConnectionCollection, CompanyDataLocation, FileAutoPersistence, Secrets | не настройки, переводить нечего |
 
 **Типы схемы:** `integer`, `boolean`, `text`, `enum`, `password`, `path`, `schedule`, `group`.
 **Адаптеры:** `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`, `ScriptedSelectionParam`,
-`ScriptedTracingConfiguration`, `ScriptedFileNameParam`, `ScriptedSchedulerParams`.
+`ScriptedTracingConfiguration`, `ScriptedFileNameParam`, `ScriptedSchedulerParams`, `ScriptedServerConnectionInterface`,
+`ScriptedDatabaseAccessSettings`.
 
 ## 12. Что предстоит
 
@@ -336,12 +386,19 @@ Puma нет C++-типов самого Puma — только стандартн
 порт); после отката на старую версию пароль ключа пуст. Другие приложения с `FileBasedSslConfiguration`
 (AuthServerSdk и др.) остаются на ACC.
 
-### 12.2. Соединения (Database, Server) — нужно решение
+### 12.2. Соединения (Database, Server) — сделаны
 
-Сейчас Агентино показывает и меняет их через SettingsConfigurator.qml (вкладки сервиса, топология). Перенос в
-схему потребует, чтобы агент читал и писал соединения в JSON. Перед этим `ScriptedSettings` должен уведомлять
-только об изменившемся значении: иначе правка, например, времени сессии вызовет переподключение к БД и повторную
-привязку портов.
+Остались проверки и мелочи:
+
+- Service Settings перезапускает работающий сервис при любом сохранении, хотя порты и другие параметры схемы
+  сервис подхватывает сам. Нужен признак «изменены только параметры схемы» от агента.
+- Флаг «Secure Connection» в редакторе сервиса Агентино не следует за SSL сервиса (агент не читает его из QML).
+- Агент загружает плагин настроек Puma (`PumaSettingsPlugin.plugin`) и держит файл: сборка Puma при работающем
+  агенте не может его перезаписать.
+- Смена пароля БД не переподключает движок: пароль — секрет, его адаптер не наблюдает.
+- Переподключение к PostgreSQL при правке группы `Database` на лету проверено только юнит-тестом.
+- Архив, собранный до правки шаблона, не отдаёт `path`: агент работает с соединениями в XML.
+- `TModelCompWrap` перекрывает `CloneMe` и `CopyFrom` адаптеров: тесты вызывают их реализацию явно.
 
 ### 12.3. Проверки развёртывания (до вливания)
 
@@ -406,13 +463,13 @@ Puma нет C++-типов самого Puma — только стандартн
 | 22.12 | Пути: по умолчанию только внутри папки данных; BackupFolder — любая локальная папка; сетевые пути запрещены |
 | 22.12 | Исправлять рост путей в ACF, а не обходить в схеме |
 | 23.12 | В Service Settings путь вводится вручную или выбирается на машине агента |
+| 23.12 | Соединения (Database, Server) — в схеме, отдельными полями |
 
 **Открытые вопросы**
 
-1. Соединения (Database, Server): переносить в схему или оставить в SettingsConfigurator.qml.
-2. Хранение секретов на Linux и при разных учётных записях сервиса и агента.
-3. Правило для значений при смене `default` в новой версии схемы.
-4. Нужен ли раздел Log в собственном UI Puma.
+1. Хранение секретов на Linux и при разных учётных записях сервиса и агента.
+2. Правило для значений при смене `default` в новой версии схемы.
+3. Нужен ли раздел Log в собственном UI Puma.
 
 ## 14. Ветки, сборки, документы
 

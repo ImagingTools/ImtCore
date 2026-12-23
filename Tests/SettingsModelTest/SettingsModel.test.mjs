@@ -100,6 +100,37 @@ test("legacyAttribute takes the value of another type from its attribute too", (
 	assert.equal(result("load", integerSchema, {"legacyText": text}).values.Port, 8080);
 });
 
+test("legacyElement takes the value from an element inside the legacy parameter", () => {
+	const element = (id, type, extra) => Object.assign({"id": id, "type": type, "legacyPath": "Server/ServerConnectionInterface"}, extra);
+	const serverSchema = {"schemaVersion": 1, "parameters": [{"id": "Server", "type": "group", "parameters": [
+		element("Host", "text", {"default": "localhost", "legacyElement": "Host"}),
+		element("HttpPort", "integer", {"default": 7788, "min": 1, "max": 65535, "legacyElement": "Interfaces/Interface[Protocol=http]", "legacyAttribute": "Port"}),
+		element("WebSocketPort", "integer", {"default": 8788, "min": 1, "max": 65535, "legacyElement": "Interfaces/Interface[Protocol=websocket]", "legacyAttribute": "Port"})
+	]}]};
+	const legacy = (inner) => '<?xml version="1.0"?><Acf><Parameters><Parameter Id="Server"><Parameters>'
+			+ '<Parameter Id="ServerConnectionInterface">' + inner + '</Parameter></Parameters></Parameter></Parameters></Acf>';
+
+	// The text of an element, the attribute of the element with the condition, whatever the order of the elements
+	const loaded = result("load", serverSchema, {"legacyText": legacy('<Host>srv &amp; co</Host><ConnectionFlags>default</ConnectionFlags>'
+			+ '<Interfaces><Interface Protocol="websocket" Port="9001"/><Interface Protocol="http" Port="9000"/></Interfaces><Paths/>')});
+	assert.equal(loaded.source, "legacy");
+	assert.deepEqual(loaded.values.Server, {"Host": "srv & co", "HttpPort": 9000, "WebSocketPort": 9001});
+	assert.deepEqual(loaded.warnings, []);
+
+	// No element of this protocol there: the default
+	const withoutWebSocket = result("load", serverSchema, {"legacyText": legacy('<Host>srv</Host><Interfaces><Interface Protocol="http" Port="9000"/></Interfaces>')});
+	assert.deepEqual(withoutWebSocket.values.Server, {"Host": "srv", "HttpPort": 9000, "WebSocketPort": 8788});
+
+	// An element in a nested parameter is not the element of this parameter
+	const nested = result("load", serverSchema, {"legacyText": legacy('<Parameters><Parameter Id="Other"><Host>other</Host></Parameter></Parameters>')});
+	assert.equal(nested.values.Server.Host, "localhost");
+
+	// A port out of the range: refused with a warning, the default is used
+	const outOfRange = result("load", serverSchema, {"legacyText": legacy('<Interfaces><Interface Protocol="http" Port="70000"/></Interfaces>')});
+	assert.equal(outOfRange.values.Server.HttpPort, 7788);
+	assert.equal(outOfRange.warnings.length, 1);
+});
+
 test("setValue takes an option ID and refuses anything else", () => {
 	assert.equal(result("setValue", schema, {"values": {}, "path": "Log/TracingLevel", "value": "details"}).Log.TracingLevel, "details");
 

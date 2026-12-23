@@ -33,7 +33,9 @@
 //		Any value node: "legacyPath": "<Id>/<Id>/..." of the parameter in the ACF settings file, "legacyAttribute":
 //		its attribute there when it is not the usual one (Text or Value, IsEnabled, Path; a schedule has StartTime and
 //		Interval); for an enum the attribute holds the option ID or the "value" of an option; a relative path there is
-//		relative to the folder of that file
+//		relative to the folder of that file. "legacyElement": an element inside the parameter there holding the value,
+//		"<Name>/<Name>..." with a condition on an attribute of the last one, e.g. "Host" (its text) or
+//		"Interfaces/Interface[Protocol=http]" with "legacyAttribute": "Port"
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
@@ -524,7 +526,8 @@ var SettingsModel = (function(){
 		});
 	}
 
-	// Attributes of the <Parameter Id="..."> elements by their path of IDs
+	// The <Parameter Id="..."> elements by their path of IDs: {"attributes": {...}, "elements": [{"path", "attributes",
+	// "text"}, ...]}, the elements inside a parameter (not in a parameter of it) with their path of names from it
 	function readLegacyParameters(text){
 		var parameters = {};
 		var stack = [];
@@ -535,10 +538,18 @@ var SettingsModel = (function(){
 			var name = match[2];
 			if (isClosing){
 				if (stack.length > 0){
-					stack.pop();
+					var closed = stack.pop();
+					// The text of an element without elements in it
+					if (closed.record !== undefined && !closed.hasChildren){
+						closed.record.text = decodeXml(text.slice(closed.contentStart, match.index)).trim();
+					}
 				}
 
 				continue;
+			}
+
+			if (stack.length > 0){
+				stack[stack.length - 1].hasChildren = true;
 			}
 
 			var attributes = {};
@@ -548,7 +559,7 @@ var SettingsModel = (function(){
 				attributes[attributeMatch[1]] = decodeXml(attributeMatch[2] !== undefined ? attributeMatch[2] : attributeMatch[3]);
 			}
 
-			var element = {"name": name, "id": name === "Parameter" ? (attributes.Id || "") : null};
+			var element = {"name": name, "id": name === "Parameter" ? (attributes.Id || "") : null, "contentStart": tagExpression.lastIndex};
 			if (element.id !== null){
 				var ids = [];
 				for (var index = 0; index < stack.length; ++index){
@@ -558,7 +569,21 @@ var SettingsModel = (function(){
 				}
 
 				ids.push(element.id);
-				parameters[ids.join("/")] = attributes;
+				element.parameter = {"attributes": attributes, "elements": []};
+				parameters[ids.join("/")] = element.parameter;
+			}
+			else{
+				// An element of the nearest parameter, e.g. <Host> or <Interfaces><Interface .../>
+				var names = [name];
+				for (var level = stack.length - 1; level >= 0; --level){
+					if (stack[level].parameter !== undefined){
+						element.record = {"path": names.join("/"), "attributes": attributes, "text": ""};
+						stack[level].parameter.elements.push(element.record);
+						break;
+					}
+
+					names.unshift(stack[level].name);
+				}
 			}
 
 			if (match[4] !== "/"){
@@ -567,6 +592,20 @@ var SettingsModel = (function(){
 		}
 
 		return parameters;
+	}
+
+	// The element of a legacy parameter given by "legacyElement"; null if there is none
+	function findLegacyElement(parameter, specification){
+		var condition = /^(.*)\[([^=\]]+)=([^\]]*)\]$/.exec(specification);
+		var path = condition !== null ? condition[1] : specification;
+		for (var index = 0; index < parameter.elements.length; ++index){
+			var element = parameter.elements[index];
+			if (element.path === path && (condition === null || element.attributes[condition[2]] === condition[3])){
+				return element;
+			}
+		}
+
+		return null;
 	}
 
 	function legacyValue(node, attributes){
@@ -615,12 +654,23 @@ var SettingsModel = (function(){
 
 	// The value of the node in the legacy settings put into the values; false if there is none or it is refused
 	function takeLegacyValue(node, path, legacyParameters, args, values, warnings){
-		var attributes = legacyParameters[node.legacyPath];
-		if (attributes === undefined){
+		var parameter = legacyParameters[node.legacyPath];
+		if (parameter === undefined){
 			return false;
 		}
 
-		var legacy = legacyValue(node, attributes);
+		var legacy;
+		if (node.legacyElement !== undefined){
+			var element = findLegacyElement(parameter, node.legacyElement);
+			if (element === null){
+				return false;
+			}
+
+			legacy = node.legacyAttribute !== undefined ? legacyValue(node, element.attributes) : element.text;
+		}
+		else{
+			legacy = legacyValue(node, parameter.attributes);
+		}
 		if (legacy === undefined){
 			return false;
 		}
