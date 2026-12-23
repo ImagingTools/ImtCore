@@ -937,7 +937,9 @@ void CScriptedSettingsTest::testScript_PathsByTheLocations()
 	QVERIFY2(script.SetScripts(QString::fromUtf8(scriptFile.readAll()), schema, errorMessage), qPrintable(errorMessage));
 
 	// Native separators, as the hosts can give them
-	script.SetLocations(QStringLiteral("C:\\Data"), QStringLiteral("C:\\Data\\Product\\Server\\Settings.xml"));
+	script.SetLocations(
+				QDir::toNativeSeparators(QStringLiteral("C:/Data")),
+				QDir::toNativeSeparators(QStringLiteral("C:/Data/Product/Server/Settings.xml")));
 
 	// A relative path of the legacy settings is relative to their folder
 	const QByteArray legacy = R"(<?xml version="1.0"?><Acf><Parameters><Parameter Id="Backup"><Parameters>)"
