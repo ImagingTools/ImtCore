@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <atomic>
+
 // Qt includes
 #include <QtWebSockets/QtWebSockets>
 #include <QtCore/QPointer>
@@ -21,6 +24,11 @@ public:
 	CWebSocketSender(QWebSocket* webSocketPtr);
 	QPointer<QWebSocket> GetSocket() const;
 
+	/**
+		The socket is disconnected: nothing is sent any more. It can be called from any thread.
+	*/
+	void Close();
+
 	// reimplemented (ITransport)
 	virtual bool SendData(const QByteArray& data) const override;
 
@@ -31,8 +39,9 @@ Q_SIGNALS:
 	void SendTextMessage(const QByteArray& data) const;
 
 private:
-	bool IsSocketValid() const;
+	// The socket is used only in the thread of the sender, the other threads see only the flag
 	QPointer<QWebSocket> m_webSocketPtr;
+	std::atomic<bool> m_isClosed{false};
 };
 
 

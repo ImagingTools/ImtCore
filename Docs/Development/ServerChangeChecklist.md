@@ -89,7 +89,11 @@ When you reorder an operation (for example a cascade before the change), list th
 Every worker thread owns its own copy of the handler tree, so a controller member written by one request is not seen by the next one. State that a later request reads (pending confirmations, counters, caches) belongs in a shared component created once at server level. See [SharedRequestState.md](SharedRequestState.md).
 *Example:* the registrations that wait for their code were kept in `CUserControllerComp`; the confirmation reached another worker and failed with "The code is wrong or expired".
 
-## 11. Before you say "done"
+## 11. Do not tie a resource to a connected client or to a thread
+
+A connected client must cost no thread and no connection to the database, and an operation of one client must not search through all clients. A background thread that works from time to time needs an `imtbase::CThreadWorkScope` around each piece of work. See [ConnectionScaling.md](ConnectionScaling.md).
+
+## 12. Before you say "done"
 
 - Run a strict code review of your own diff and verify each finding against the code.
 - Build and run the QtTests of every affected repository, including product tests that are not built by default (for example, Puma `pumatest` requires `BUILD_TESTING`).

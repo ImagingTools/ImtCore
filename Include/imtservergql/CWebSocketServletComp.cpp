@@ -15,6 +15,7 @@
 #include <QtCore/QScopeGuard>
 
 // ImtCore includes
+#include <imtbase/CThreadWorkScope.h>
 #include <imthttp/IRequest.h>
 #include <imthttp/IProtocolEngine.h>
 #include <imthttp/CWebSocketRequest.h>
@@ -30,7 +31,10 @@ namespace imtservergql
 {
 
 
-static const int s_maxParallelChecks = 4;
+static const int s_maxParallelChecks = 16;
+
+// A check begins its grace period when it is given to the pool: the pool gets only what it can do soon, the rest waits in the schedule
+static const int s_maxStartedChecks = 64;
 
 
 // public methods
@@ -111,7 +115,12 @@ bool CWebSocketServletComp::SendRequest(const QByteArray& /*requestId*/, imthttp
 
 void CWebSocketServletComp::OnRequestDestroyed(imthttp::IRequest* request)
 {
-	RemoveTokenSubscriptions([request](const TokenSubscription& subscription){ return subscription.requestPtr == request; });
+	const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(request);
+	if (webSocketRequestPtr != nullptr){
+		RemoveTokenSubscriptions(webSocketRequestPtr->GetConnectionId(), webSocketRequestPtr->GetRequestId(), [request](const TokenSubscription& subscription){
+			return subscription.requestPtr == request;
+		});
+	}
 }
 
 
@@ -166,9 +175,8 @@ imthttp::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imth
 		imtgql::CGqlRequestContextManager::Clear();
 	});
 
-	// Capture all data from the request immediately - the CWebSocketRequest is parented
-	// to QWebSocket via setParent(m_socket) in CWebSocketThread, so it can be
-	// cascade-destroyed if the socket disconnects during processing.
+	// Capture all data from the request immediately - the CWebSocketRequest belongs to the
+	// connection (CWebSocketConnection) and is destroyed when the client stops the subscription or disconnects.
 	const QByteArray subscriptionId = webSocketRequest->GetRequestId();
 
 	if (subscriptionId.isEmpty()){
@@ -400,9 +408,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::UnregisterSubscription(const im
 	Q_ASSERT(!connectionId.isEmpty());
 
 	// The stop comes in a request of its own over the same connection
-	RemoveTokenSubscriptions([&](const TokenSubscription& subscription){
-		return subscription.subscriptionId == subscriptionId && subscription.connectionId == connectionId;
-	});
+	RemoveTokenSubscriptions(connectionId, subscriptionId);
 
 	for (int index = 0; index < m_gqlSubscriberControllersCompPtr.GetCount(); index++){
 		imtgql::IGqlSubscriberController* controllerPtr = m_gqlSubscriberControllersCompPtr[index];
@@ -696,6 +702,7 @@ void CWebSocketServletComp::AddTokenSubscription(const TokenSubscription& subscr
 
 	const QByteArray credentialKey = GetCredentialKey(subscription.headers);
 	m_tokenSubscriptions[credentialKey].append(subscription);
+	m_credentialKeys.insert(qMakePair(subscription.connectionId, subscription.subscriptionId), credentialKey);
 
 	// Just checked: next at the end of its session or at the control check
 	const qint64 nowMs = m_clock.elapsed();
@@ -731,7 +738,10 @@ void CWebSocketServletComp::RunTokenChecks() const
 		}
 
 		// A check may wait for the network: it holds back neither the other checks nor the end of a grace period
-		for (const QByteArray& credentialKey : m_checkSchedule.TakeDue(nowMs)){
+		// A new portion is taken when half of the previous one is done: the schedule is not searched for every single check
+		const bool isPoolReady = m_startedCheckCount <= s_maxStartedChecks / 2;
+		const QByteArrayList dueKeys = isPoolReady ? m_checkSchedule.TakeDue(nowMs, s_maxStartedChecks - m_startedCheckCount) : QByteArrayList();
+		for (const QByteArray& credentialKey : dueKeys){
 			const auto found = m_tokenSubscriptions.constFind(credentialKey);
 			if (found == m_tokenSubscriptions.cend() || found->isEmpty()){
 				m_checkSchedule.Remove(credentialKey);
@@ -740,7 +750,29 @@ void CWebSocketServletComp::RunTokenChecks() const
 
 			const imtgql::IGqlContext::Headers headers = found->first().headers;
 			const qint64 attemptId = m_checkSchedule.GetAttemptId(credentialKey);
-			m_checkPool.start([this, credentialKey, attemptId, headers](){ CheckCredentials(credentialKey, attemptId, headers); });
+			++m_startedCheckCount;
+			m_checkPool.start([this, credentialKey, attemptId, headers](){
+				{
+					// What the check has taken (a connection to the database) is given back after it
+					imtbase::CThreadWorkScope workScope;
+
+					CheckCredentials(credentialKey, attemptId, headers);
+				}
+
+				QMutexLocker checkLocker(&m_tokenSubscriptionsMutex);
+
+				// The next portion can be taken, or the result has changed the time of the next check
+				if (--m_startedCheckCount <= s_maxStartedChecks / 2){
+					m_tokenCheckCondition.wakeAll();
+				}
+			});
+		}
+
+		// The sets that wait for the pool are due already: it is the end of a check that wakes this thread, the time is for the grace periods
+		if (!isPoolReady || m_checkSchedule.HasWaitingDue()){
+			m_tokenCheckCondition.wait(&m_tokenSubscriptionsMutex, QDeadlineTimer(1000));
+
+			continue;
 		}
 
 		const qint64 wakeMs = m_checkSchedule.GetNextWakeTime();
@@ -755,18 +787,41 @@ void CWebSocketServletComp::RunTokenChecks() const
 }
 
 
-void CWebSocketServletComp::RemoveTokenSubscriptions(const std::function<bool(const TokenSubscription&)>& predicate) const
+void CWebSocketServletComp::RemoveTokenSubscriptions(
+			const QByteArray& connectionId,
+			const QByteArray& subscriptionId,
+			const std::function<bool(const TokenSubscription&)>& predicate) const
 {
 	QMutexLocker locker(&m_tokenSubscriptionsMutex);
-	for (auto it = m_tokenSubscriptions.begin(); it != m_tokenSubscriptions.end(); ){
-		it->removeIf(predicate);
-		if (it->isEmpty()){
-			m_checkSchedule.Remove(it.key());
-			it = m_tokenSubscriptions.erase(it);
+
+	const QByteArrayList credentialKeys = m_credentialKeys.values(qMakePair(connectionId, subscriptionId));
+	for (const QByteArray& credentialKey : credentialKeys){
+		const auto found = m_tokenSubscriptions.find(credentialKey);
+		if (found == m_tokenSubscriptions.end()){
+			continue;
 		}
-		else{
-			++it;
+
+		for (int index = int(found->size()) - 1; index >= 0; --index){
+			const TokenSubscription& subscription = found->at(index);
+			if (subscription.subscriptionId == subscriptionId && subscription.connectionId == connectionId && (!predicate || predicate(subscription))){
+				RemoveFromIndexLocked(subscription, credentialKey);
+				found->removeAt(index);
+			}
 		}
+
+		if (found->isEmpty()){
+			m_checkSchedule.Remove(credentialKey);
+			m_tokenSubscriptions.erase(found);
+		}
+	}
+}
+
+
+void CWebSocketServletComp::RemoveFromIndexLocked(const TokenSubscription& subscription, const QByteArray& credentialKey) const
+{
+	const auto found = m_credentialKeys.constFind(qMakePair(subscription.connectionId, subscription.subscriptionId), credentialKey);
+	if (found != m_credentialKeys.cend()){
+		m_credentialKeys.erase(found);
 	}
 }
 
@@ -809,6 +864,7 @@ void CWebSocketServletComp::CheckCredentials(const QByteArray& credentialKey, qi
 		for (int index = subscriptions.size() - 1; index >= 0; --index){
 			TokenSubscription& subscription = subscriptions[index];
 			if (!IsServedBy(subscription.registeredAccess, subscription.isRecipientChannel, currentAccess)){
+				RemoveFromIndexLocked(subscription, credentialKey);
 				DropTokenSubscriptionLocked(subscriptions.takeAt(index), s_subscriptionPermissionsChangedCode, QStringLiteral("The permissions have changed"));
 				continue;
 			}
@@ -836,8 +892,6 @@ void CWebSocketServletComp::CheckCredentials(const QByteArray& credentialKey, qi
 					: CSubscriptionCheckSchedule::CR_UNAVAILABLE;
 		m_checkSchedule.OnChecked(credentialKey, result, nowMs);
 	}
-
-	m_tokenCheckCondition.wakeAll();
 }
 
 
@@ -861,6 +915,7 @@ void CWebSocketServletComp::DropCredentialsLocked(const QByteArray& credentialKe
 {
 	const QList<TokenSubscription> subscriptions = m_tokenSubscriptions.take(credentialKey);
 	for (auto it = subscriptions.crbegin(); it != subscriptions.crend(); ++it){
+		RemoveFromIndexLocked(*it, credentialKey);
 		DropTokenSubscriptionLocked(*it, reasonCode, reason);
 	}
 

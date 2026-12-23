@@ -34,4 +34,6 @@ private slots:
 	void RemovalDuringCheck();
 	void LateAnswerOfAnEarlierAttempt();
 	void NextWakeTime();
+	void SetsWaitForTheirTurnWithoutUsingUpTheGrace();
+	void WaitingForTheTurnIsLimited();
 };

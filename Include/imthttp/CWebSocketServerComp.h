@@ -5,10 +5,16 @@
 // Qt includes
 #include <QtNetwork/QSslConfiguration>
 #include <QtWebSockets/QWebSocket>
+#include <QtCore/QHash>
+#include <QtCore/QReadWriteLock>
+#include <QtCore/QSet>
 #include <QtCore/QSharedPointer>
+#include <QtCore/QThreadPool>
 
 // STL includes
 #include <atomic>
+#include <functional>
+#include <memory>
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
@@ -33,16 +39,36 @@ namespace imthttp
 {
 
 
-class CWebSocketThread;
+class CWebSocketConnection;
+
+
+/**
+	Attributes of the server that are declared apart from CWebSocketServerComp: the compiler of Windows (MSVC) limits the size of the static
+	information of a component (error C2603), and CWebSocketServerComp is at this limit. A new attribute of the server is declared here.
+*/
+class CWebSocketServerAttr: public ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase>
+{
+public:
+	typedef ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase> BaseClass;
+
+	I_BEGIN_COMPONENT(CWebSocketServerAttr);
+		I_ASSIGN(m_messageThreadsLimitAttrPtr, "MessageThreadsLimit", "Number of the threads that process the messages of the clients. A thread is busy while a subscription is registered, that is while the access of its user is read from the database or from the authorization server", true, 32);
+	I_END_COMPONENT;
+
+protected:
+	I_ATTR(int, m_messageThreadsLimitAttrPtr);
+};
 
 
 /**
 	WebSocket-based communication server.
 	The server uses the underlaying protocol engine for creation of requests and responses.
+	The sockets live in the thread of the server. The messages of all clients are processed by a limited number of threads, so an idle client
+	costs only its socket. The messages of one client are processed in their order (see CWebSocketConnection).
 */
 class CWebSocketServerComp:
 			public QObject,
-			public ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase>,
+			public CWebSocketServerAttr,
 			private imod::CMultiModelDispatcherBase,
 			virtual public IResponseDispatcher,
 			virtual public imtcom::IConnectionStatusProvider,
@@ -50,7 +76,7 @@ class CWebSocketServerComp:
 {
 	Q_OBJECT
 public:
-	typedef ibase::TRuntimeStatusHanderCompWrap<ilog::CLoggerComponentBase> BaseClass;
+	typedef CWebSocketServerAttr BaseClass;
 	typedef imod::CMultiModelDispatcherBase BaseClass2;
 
 	I_BEGIN_COMPONENT(CWebSocketServerComp);
@@ -94,7 +120,31 @@ public:
 				int flags = 0) const;
 
 	void SendVerboseMessage(const QString& message, const QString& messageSource = QString()) const;
-	void RegisterSender(const QByteArray& clientId, QWebSocket* webSocketPtr);
+
+	/**
+		Send the responses with this ID to the client.
+		\param isSingleResponse	Only one response is expected, the ID is forgotten after it.
+	*/
+	void RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection, bool isSingleResponse);
+	void UnregisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
+
+	/**
+		Call a function in one of the threads of the server.
+		\param isAnswer	The function processes an answer of a client that another thread can be waiting for (see IsAnswerMessage()). It gets a
+						thread also when all the others are waiting.
+	*/
+	void StartProcessing(std::function<void()> function, bool isAnswer);
+
+	/**
+		The message looks like an answer to a request of this server, that a thread waits for. The message is not parsed, the text can be
+		a part of a request as well.
+	*/
+	static bool IsAnswerMessage(const QString& textMessage);
+
+	/**
+		Number of the connected clients. It should be called in the thread of the server.
+	*/
+	int GetConnectionCount() const;
 
 
 	// reimplemented (imthttp::IResponseDispatcher)
@@ -173,24 +223,45 @@ private:
 	*/
 	void StopConnectionThreads();
 
+	/// Remove an ID of a sender; the lock of the senders is held for writing.
+	void RemoveSenderLocked(const QByteArray& requestId, const CWebSocketSender* senderPtr) const;
+	QSharedPointer<CWebSocketSender> TakeSender(const QByteArray& requestId) const;
+
 	/**
 		Listen on another port with the same server object: the sockets of the established connections belong to it.
 	*/
 	bool ListenAgain(quint16 port);
 
+	void OnSocketDisconnected(QWebSocket* webSocketPtr);
+
 private Q_SLOTS:
 	void HandleNewConnections();
-	void OnSocketDisconnected();
 	void OnTimeout();
 	void OnAcceptError(QAbstractSocket::SocketError socketError);
 	void OnSslErrors(const QList<QSslError> &errors);
 
 protected:
 	QTimer m_timer;
+
+	// The clients that the running round of the pings has not reached yet
+	QList<QWebSocket*> m_pingQueue;
+	int m_pingPortion = 0;
+	int m_pingTickCount = 0;
 	istd::TDelPtr<QWebSocketServer> m_webSocketServerPtr;
-	QList<CWebSocketThread*> m_webSocketThreadList;
-	QMap <QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
-	QMap <QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
+
+	// Used only in the thread of the server
+	QHash<QWebSocket*, std::shared_ptr<CWebSocketConnection>> m_connections;
+
+	struct SenderEntry
+	{
+		QSharedPointer<CWebSocketSender> senderPtr;
+		bool isSingleResponse = false;
+	};
+
+	mutable QHash<QByteArray, SenderEntry> m_senders;
+	// The IDs of every sender: a client that disconnects must not search the IDs of all the others
+	mutable QHash<const CWebSocketSender*, QSet<QByteArray>> m_senderIds;
+	QHash<QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
 	mutable QReadWriteLock m_sendersLock;
 private:
 	I_REF(imthttp::IRequestServlet, m_requestServerHandlerCompPtr);
@@ -207,6 +278,9 @@ private:
 	I_REF(IProtocolEngine, m_httpProtocolEngineCompPtr);
 	I_ATTR(QByteArray, m_productId);
 	I_REF(iprm::IOptionsList, m_subprotocolListCompPtr);
+
+	QThreadPool m_messagePool;
+	QThreadPool m_answerPool;
 
 	bool m_isInitialized = false;
 

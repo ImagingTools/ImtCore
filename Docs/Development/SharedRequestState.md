@@ -4,7 +4,7 @@ A server does not handle all requests in one handler tree. State that must outli
 
 ## Why handler state is lost
 
-`imthttp::CWorkerManagerComp` keeps a pool of worker threads (`ThreadsLimit`; Puma sets 100). Every worker gets its own servlet, and the servlet is created by the `RequestHandler` / `Servlet` factory attribute of the server. A factory creates the whole handler tree again, so every worker owns its own instance of every controller below it. The WebSocket server also creates a tree per connection.
+`imthttp::CWorkerManagerComp` keeps a pool of worker threads (`ThreadsLimit`; Puma sets 100). Every worker gets its own servlet, and the servlet is created by the `RequestHandler` / `Servlet` factory attribute of the server. A factory creates the whole handler tree again, so every worker owns its own instance of every controller below it.
 
 A request goes to the first idle worker. When all workers are busy, a new worker with a new tree is created. Two requests of one client are therefore often served by two different controller instances.
 

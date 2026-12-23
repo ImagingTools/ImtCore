@@ -336,6 +336,11 @@ public:
 	typedef imtservergql::CGqlPublisherCompBase BaseClass;
 	I_BEGIN_COMPONENT(CPlainPublisherComp)
 	I_END_COMPONENT
+
+	int GetEntryCount() const
+	{
+		return int(m_registeredSubscribers.size());
+	}
 };
 
 
@@ -645,6 +650,10 @@ public:
 private:
 	QSemaphore m_semaphore;
 };
+
+
+// The threads of CWebSocketServletComp for the checks
+const int s_poolSize = 16;
 
 
 } // namespace
@@ -1148,7 +1157,7 @@ void CWebSocketCredentialsTest::ExhaustedPoolHoldsBackNothing()
 	CSubscriptionFixture fixture(300, 2);
 	CCheckGate gate;
 	const auto isHung = [](const imtgql::IGqlContext::Headers& headers){
-		return headers.value(imtbase::s_authenticationTokenHeaderId) != "user-credential-5";
+		return headers.value(imtbase::s_authenticationTokenHeaderId) != "user-credential-17";
 	};
 	fixture.creator->duringCheck = [&gate, isHung](const imtgql::IGqlContext::Headers& headers){
 		if (isHung(headers)){
@@ -1165,34 +1174,92 @@ void CWebSocketCredentialsTest::ExhaustedPoolHoldsBackNothing()
 		CSubscriptionFixture::Prepare(*requests.back(), QStringLiteral("subscription-%1").arg(index), QStringLiteral("user-credential-%1").arg(index));
 		fixture.servlet->RegisterSubscription(*requests.back());
 	};
-	for (int index = 1; index <= 4; ++index){
+	for (int index = 1; index <= s_poolSize; ++index){
 		subscribe(index);
 	}
 
-	// Four checks hold every thread of the pool
+	// The checks hold every thread of the pool
 	fixture.ChangeAccess();
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 4, 2000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), s_poolSize, 2000);
 
-	// The fifth waits for a thread; the four running are not checked twice
-	subscribe(5);
-	QCOMPARE(fixture.controller->registrations.load(), 5);
+	// The next one waits for a thread; the running ones are not checked twice
+	subscribe(s_poolSize + 1);
+	QCOMPARE(fixture.controller->registrations.load(), s_poolSize + 1);
 	fixture.ChangeAccess();
 	QTest::qWait(300);
-	QCOMPARE(fixture.creator->establishedChecks.load(), 4);
-	QCOMPARE(fixture.creator->maxRunningChecks.load(), 4);
+	QCOMPARE(fixture.creator->establishedChecks.load(), s_poolSize);
+	QCOMPARE(fixture.creator->maxRunningChecks.load(), s_poolSize);
 
-	// Their requests time out: the threads are free again, the fifth is checked and confirmed
+	// Their requests time out: the threads are free again, the waiting one is checked and confirmed
 	gate.Release();
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 5, 2000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), s_poolSize + 1, 2000);
 
-	// The four could not be confirmed: they end with their grace period, the fifth stays
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 4, 4000);
+	// The others could not be confirmed: they end with their grace period, the last one stays
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), s_poolSize, 4000);
 	QTest::qWait(300);
-	QCOMPARE(fixture.controller->removals.load(), 4);
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList(4, imtservergql::s_subscriptionAuthorizationUnavailableCode), 1000);
+	QCOMPARE(fixture.controller->removals.load(), s_poolSize);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList(s_poolSize, imtservergql::s_subscriptionAuthorizationUnavailableCode), 1000);
 
 	fixture.creator->isUnavailable = nullptr;
 	fixture.creator->duringCheck = nullptr;
+}
+
+
+// Thousands of clients subscribe with the same IDs on their own connections: a subscription is found by both, and equal requests share an
+// entry until the last of them ends
+void CWebSocketCredentialsTest::SubscribersAreFoundByConnectionAndId()
+{
+	imthttp::CWebSocketProtocolEngineComp engine;
+	icomp::TSimComponentWrap<CPlainPublisherComp> publisher;
+	publisher.InsertMultiAttr("CommandIds", QByteArray("OnChanged"));
+	publisher.InitComponent();
+
+	const auto createGqlRequest = [](const QByteArray& userId, imtgql::CGqlRequest& gqlRequest){
+		gqlRequest.SetCommandId("OnChanged");
+		gqlRequest.AddSimpleField("id");
+		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext());
+		contextPtr->SetUserId(userId);
+		gqlRequest.SetGqlContext(std::move(contextPtr));
+	};
+
+	imtgql::CGqlRequest firstGqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION);
+	createGqlRequest("user1", firstGqlRequest);
+	imtgql::CGqlRequest secondGqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION);
+	createGqlRequest("user2", secondGqlRequest);
+
+	imthttp::CWebSocketRequest firstRequest(engine);
+	firstRequest.SetConnectionId("connection1");
+	imthttp::CWebSocketRequest sameUserRequest(engine);
+	sameUserRequest.SetConnectionId("connection2");
+	imthttp::CWebSocketRequest otherUserRequest(engine);
+	otherUserRequest.SetConnectionId("connection3");
+
+	QString errorMessage;
+	QVERIFY(publisher.RegisterSubscription("id", firstGqlRequest, firstRequest, errorMessage));
+	QVERIFY(publisher.RegisterSubscription("id", firstGqlRequest, sameUserRequest, errorMessage));
+	QVERIFY(publisher.RegisterSubscription("id", secondGqlRequest, otherUserRequest, errorMessage));
+	QCOMPARE(publisher.GetEntryCount(), 2);
+
+	// The ID is used already on this connection, also with another request
+	QVERIFY(!publisher.RegisterSubscription("id", firstGqlRequest, firstRequest, errorMessage));
+	QVERIFY(!publisher.RegisterSubscription("id", secondGqlRequest, firstRequest, errorMessage));
+	QVERIFY(publisher.RegisterSubscription("id2", firstGqlRequest, firstRequest, errorMessage));
+	QCOMPARE(publisher.GetEntryCount(), 2);
+
+	QVERIFY(!publisher.UnregisterSubscription("connection3", "id2"));
+	QVERIFY(publisher.UnregisterSubscription("connection1", "id"));
+	QVERIFY(!publisher.UnregisterSubscription("connection1", "id"));
+	QVERIFY(publisher.UnregisterSubscription("connection1", "id2"));
+	QCOMPARE(publisher.GetEntryCount(), 2);
+	QVERIFY(publisher.UnregisterSubscription("connection2", "id"));
+	QCOMPARE(publisher.GetEntryCount(), 1);
+
+	// The ID is free again
+	QVERIFY(publisher.RegisterSubscription("id", firstGqlRequest, firstRequest, errorMessage));
+	QCOMPARE(publisher.GetEntryCount(), 2);
+	QVERIFY(publisher.UnregisterSubscription("connection1", "id"));
+	QVERIFY(publisher.UnregisterSubscription("connection3", "id"));
+	QCOMPARE(publisher.GetEntryCount(), 0);
 }
 
 
@@ -1238,7 +1305,7 @@ void CWebSocketCredentialsTest::ExpiredQueuedCheckDoesNotReadTheSource()
 	CCheckGate gate;
 	fixture.creator->duringCheck = [&gate](const imtgql::IGqlContext::Headers&){ gate.Wait(); };
 	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> requests;
-	for (int index = 0; index < 5; ++index){
+	for (int index = 0; index < s_poolSize + 1; ++index){
 		requests.push_back(std::make_unique<imthttp::CWebSocketRequest>(fixture.engine));
 		// Every subscription on its own socket: the server gives each request the ID of its connection
 		requests.back()->SetConnectionId("connection-" + QByteArray::number(index));
@@ -1246,14 +1313,14 @@ void CWebSocketCredentialsTest::ExpiredQueuedCheckDoesNotReadTheSource()
 		fixture.servlet->RegisterSubscription(*requests.back());
 	}
 
-	QCOMPARE(fixture.controller->registrations.load(), 5);
+	QCOMPARE(fixture.controller->registrations.load(), s_poolSize + 1);
 	fixture.ChangeAccess();
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 4, 2000);
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 5, 3000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), s_poolSize, 2000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), s_poolSize + 1, 3000);
 	gate.Release();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->runningChecks.load(), 0, 2000);
 	QTest::qWait(200);
-	QCOMPARE(fixture.creator->establishedChecks.load(), 4);
+	QCOMPARE(fixture.creator->establishedChecks.load(), s_poolSize);
 }
 
 

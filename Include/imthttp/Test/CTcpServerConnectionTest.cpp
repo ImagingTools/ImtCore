@@ -7,6 +7,7 @@
 // STL includes
 #include <atomic>
 #include <memory>
+#include <vector>
 #include <thread>
 
 // Qt includes
@@ -227,7 +228,7 @@ struct SServer
 	/**
 		\param hasSslSettings	the server gets the SSL settings (a model) and their manager, the encryption is off.
 	*/
-	explicit SServer(int threadsLimit, bool isSlowBody = false, bool startOnCreate = true, bool hasSslSettings = false)
+	explicit SServer(int threadsLimit, bool isSlowBody = false, bool startOnCreate = true, bool hasSslSettings = false, int connectionsLimit = 10000)
 	{
 		port = FindFreePort();
 
@@ -252,6 +253,7 @@ struct SServer
 		}
 
 		server.SetIntAttr("ThreadsLimit", threadsLimit);
+		server.SetIntAttr("ConnectionsLimit", connectionsLimit);
 		server.SetBoolAttr("StartServerOnCreate", startOnCreate);
 		server.SetRef("RequestHandler", servlet);
 		server.SetRef("ProtocolEngine", engine);
@@ -680,13 +682,13 @@ void CTcpServerConnectionTest::PipelinedRequestsWaitForResponseToBeDeliveredTest
 }
 
 
-// One thread serves one connection at a time, the other connections wait for it. When a connection is closed, the thread is
-// recreated for the next one. The disconnection of such a connection must not break the threads (the warnings of Qt are checked).
+// The server serves one connection at a time, the other connections wait for it. When a connection is closed, the next one is served.
+// The disconnection of such a connection must not break the threads (the warnings of Qt are checked).
 void CTcpServerConnectionTest::QueuedConnectionsAreServedTest()
 {
 	CThreadWarningCatcher warnings;
 
-	SServer server(1);
+	SServer server(1, false, true, false, 1);
 	QVERIFY(server.IsListening());
 
 	CClient client1;
@@ -701,7 +703,7 @@ void CTcpServerConnectionTest::QueuedConnectionsAreServedTest()
 	QVERIFY(client3.Connect(server.port));
 	client3.SendGet("/c3");
 
-	// The only thread is busy: the queued connections are not served
+	// The limit is reached: the queued connections are not served
 	QTest::qWait(300);
 	QCOMPARE(server.servlet->GetHeld().size(), 1);
 	QCOMPARE(server.servlet->GetHeld().first().path, QByteArray("/c1"));
@@ -710,7 +712,7 @@ void CTcpServerConnectionTest::QueuedConnectionsAreServedTest()
 	QTRY_COMPARE_WITH_TIMEOUT(client1.GetResponseCount(), 1, 5000);
 	client1.Disconnect();
 
-	// The connection of the first client is closed: its thread is replaced by the thread of the second one
+	// The connection of the first client is closed: the second one is served
 	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetHeld().size(), 1, 5000);
 	QCOMPARE(server.servlet->GetHeld().first().path, QByteArray("/c2"));
 
@@ -718,7 +720,7 @@ void CTcpServerConnectionTest::QueuedConnectionsAreServedTest()
 	QTRY_COMPARE_WITH_TIMEOUT(client2.GetResponseCount(), 1, 5000);
 	client2.Disconnect();
 
-	// The thread of the second connection ended, it was created for the queued connection: now the third one is served
+	// The second connection was a queued one: after it the third one is served
 	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetHeld().size(), 1, 5000);
 	QCOMPARE(server.servlet->GetHeld().first().path, QByteArray("/c3"));
 
@@ -960,6 +962,40 @@ void CTcpServerConnectionTest::SslChangeInAnotherThreadIsQueuedTest()
 	QCOMPARE(server.servlet->GetHeld().size(), 0);
 
 	QVERIFY2(catcher.GetMessages().isEmpty(), qPrintable(catcher.GetMessages().join(QLatin1Char('\n'))));
+}
+
+
+// 200 connections are open at the same time on 2 threads, each of them gets its own response, in any order, and can be used again
+void CTcpServerConnectionTest::ManyConnectionsAreServedByFewThreadsTest()
+{
+	SServer server(2);
+	QVERIFY(server.IsListening());
+
+	const int clientCount = 200;
+	std::vector<std::unique_ptr<QTcpSocket>> clients;
+	for (int index = 0; index < clientCount; ++index){
+		clients.push_back(std::make_unique<QTcpSocket>());
+		clients.back()->connectToHost(QHostAddress::LocalHost, quint16(server.port));
+	}
+
+	for (int round = 1; round <= 2; ++round){
+		for (int index = 0; index < clientCount; ++index){
+			QTRY_COMPARE_WITH_TIMEOUT(clients[index]->state(), QAbstractSocket::ConnectedState, 10000);
+			clients[index]->write(QStringLiteral("GET /round%1-client%2-end HTTP/1.1\r\nHost: localhost\r\n\r\n").arg(round).arg(index).toUtf8());
+		}
+
+		// All of them are handled at the same time: nobody waits for a thread
+		QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetHeld().size(), clientCount, 20000);
+		QCOMPARE(server.GetRunningThreadCount(), 2);
+
+		QCOMPARE(server.RespondToHeld(), clientCount);
+		for (int index = 0; index < clientCount; ++index){
+			QByteArray received;
+			const QByteArray expected = QStringLiteral("/round%1-client%2-end").arg(round).arg(index).toUtf8();
+			QTRY_VERIFY_WITH_TIMEOUT((received += clients[index]->readAll()).endsWith(expected), 10000);
+			QCOMPARE(received.count("HTTP/1.1 200"), 1);
+		}
+	}
 }
 
 

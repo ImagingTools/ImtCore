@@ -5,9 +5,17 @@
 
 
 // STL includes
+#include <algorithm>
 #include <atomic>
+#include <memory>
+#include <vector>
 
 // Qt includes
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+#include <QtCore/QSemaphore>
+#include <QtCore/QSet>
+#include <QtCore/QThread>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
@@ -23,7 +31,6 @@
 #include <imthttp/CWebSocketProtocolEngineComp.h>
 #include <imthttp/CWebSocketRequest.h>
 #include <imthttp/CWebSocketServerComp.h>
-#include <imthttp/CWebSocketThread.h>
 #include <imthttp/IRequestServlet.h>
 
 
@@ -50,6 +57,25 @@ public:
 	mutable std::atomic<int> subscriptionCount{0};
 	std::atomic<int> releasedCount{0};
 
+	int processingTimeMs = 0;
+	mutable int maxRunningCount = 0;
+	mutable QSet<Qt::HANDLE> threadIds;
+	mutable QHash<QByteArray, QByteArrayList> requestIds; // Connection-ID -> the IDs of its messages in the order of the processing
+	mutable QSemaphore answerSemaphore;
+	mutable std::atomic<bool> isAnswered{false};
+
+	int GetRequestCount() const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		int retVal = 0;
+		for (const QByteArrayList& ids : std::as_const(requestIds)){
+			retVal += int(ids.size());
+		}
+
+		return retVal;
+	}
+
 	// reimplemented (imthttp::IRequestServlet)
 	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
 	{
@@ -59,6 +85,30 @@ public:
 	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& /*subCommandId*/) const override
 	{
 		const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&request);
+		if (webSocketRequestPtr != nullptr){
+			const int runningCount = ++m_runningCount;
+
+			QMutexLocker locker(&m_mutex);
+
+			maxRunningCount = qMax(maxRunningCount, runningCount);
+			threadIds.insert(QThread::currentThreadId());
+			requestIds[webSocketRequestPtr->GetConnectionId()].append(webSocketRequestPtr->GetRequestId());
+
+			locker.unlock();
+
+			if (webSocketRequestPtr->GetMethodType() == imthttp::CWebSocketRequest::MT_QUERY_DATA){
+				answerSemaphore.release();
+			}
+			else if (webSocketRequestPtr->GetRequestId() == "waiting"){
+				isAnswered = answerSemaphore.tryAcquire(1, 5000);
+			}
+			else{
+				QThread::msleep(processingTimeMs);
+			}
+
+			--m_runningCount;
+		}
+
 		if ((webSocketRequestPtr != nullptr) && (webSocketRequestPtr->GetMethodType() == imthttp::CWebSocketRequest::MT_START)){
 			const_cast<imthttp::CWebSocketRequest*>(webSocketRequestPtr)->RegisterRequestEventHandler(const_cast<CSubscriptionServletComp*>(this));
 
@@ -73,6 +123,10 @@ public:
 	{
 		++releasedCount;
 	}
+
+private:
+	mutable QMutex m_mutex;
+	mutable std::atomic<int> m_runningCount{0};
 };
 
 
@@ -116,7 +170,7 @@ struct SServer
 		\param hasSslSettings	the server gets the SSL settings (a model) and their manager.
 		\param isSecure			the SSL settings ask for the encryption.
 	*/
-	explicit SServer(bool startOnCreate = true, int initialPort = 0, bool hasSslSettings = false, bool isSecure = false)
+	explicit SServer(bool startOnCreate = true, int initialPort = 0, bool hasSslSettings = false, bool isSecure = false, int messageThreadsLimit = 32)
 	{
 		port = (initialPort != 0) ? initialPort : FindFreePort();
 
@@ -140,23 +194,18 @@ struct SServer
 		server.SetBoolAttr("StartServerOnCreate", startOnCreate);
 		server.SetRef("ProtocolEngine", engine);
 		server.SetRef("RequestServerHandler", servlet);
+		server.SetRef("RequestClientHandler", servlet);
+		server.SetIntAttr("MessageThreadsLimit", messageThreadsLimit);
 		server.SetRef("WebServerConnectionInterface", connection);
 		server.InitComponent();
 	}
 
 	/**
-		The workers of the connections that still run.
+		The clients that the server serves.
 	*/
-	int GetRunningWorkerCount() const
+	int GetConnectionCount() const
 	{
-		int retVal = 0;
-		for (const imthttp::CWebSocketThread* threadPtr : server.findChildren<imthttp::CWebSocketThread*>()){
-			if (threadPtr->isRunning()){
-				++retVal;
-			}
-		}
-
-		return retVal;
+		return server.GetConnectionCount();
 	}
 
 	bool IsListening() const
@@ -229,7 +278,7 @@ void CWebSocketServerPortTest::OtherPortChangeKeepsServerTest()
 }
 
 
-// A client connected before the port changes stays connected and is served by its worker: when it disconnects the worker finishes as
+// A client connected before the port changes stays connected and is served: when it disconnects the server forgets it as
 // usual
 void CWebSocketServerPortTest::PortChangeKeepsConnectionsTest()
 {
@@ -239,7 +288,7 @@ void CWebSocketServerPortTest::PortChangeKeepsConnectionsTest()
 	QWebSocket client;
 	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
 	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 1, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 1, 5000);
 
 	const int newPort = FindFreePort();
 	QVERIFY(newPort != 0 && newPort != server.port);
@@ -248,10 +297,10 @@ void CWebSocketServerPortTest::PortChangeKeepsConnectionsTest()
 
 	QTest::qWait(300);
 	QCOMPARE(client.state(), QAbstractSocket::ConnectedState);
-	QCOMPARE(server.GetRunningWorkerCount(), 1);
+	QCOMPARE(server.GetConnectionCount(), 1);
 
 	client.close();
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 0, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 0, 5000);
 }
 
 
@@ -309,10 +358,10 @@ void CWebSocketServerPortTest::BusyStartPortThenFreePortServesClientsTest()
 	QWebSocket client;
 	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(newPort)));
 	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 1, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 1, 5000);
 
 	client.close();
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 0, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 0, 5000);
 }
 
 
@@ -366,7 +415,7 @@ void CWebSocketServerPortTest::UnchangedSslSettingsKeepConnectionsTest()
 	QVERIFY(server.IsListening());
 
 	client.close();
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 0, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 0, 5000);
 }
 
 
@@ -380,11 +429,11 @@ void CWebSocketServerPortTest::ConnectionThreadsStopWhenComponentIsDestroyedTest
 	QWebSocket client;
 	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
 	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 1, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 1, 5000);
 
 	server.server.SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
 
-	QCOMPARE(server.GetRunningWorkerCount(), 0);
+	QCOMPARE(server.GetConnectionCount(), 0);
 }
 
 
@@ -398,7 +447,7 @@ void CWebSocketServerPortTest::UnchangedSslSettingsKeepConnectionsOfNotListening
 	QWebSocket client;
 	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
 	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 1, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 1, 5000);
 
 	// The state after a move to a busy port, when the previous port is taken meanwhile as well
 	QWebSocketServer* webSocketServerPtr = server.server.findChild<QWebSocketServer*>();
@@ -415,7 +464,7 @@ void CWebSocketServerPortTest::UnchangedSslSettingsKeepConnectionsOfNotListening
 	QVERIFY(!server.IsListening());
 
 	client.close();
-	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 0, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), 0, 5000);
 }
 
 
@@ -436,6 +485,125 @@ void CWebSocketServerPortTest::SubscriptionsAreReleasedWhenComponentIsDestroyedT
 	server.server.SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
 
 	QCOMPARE(server.servlet->releasedCount.load(), 1);
+}
+
+
+// A connected client has no thread of its own: 200 clients are served by 3 threads, all their messages are processed
+void CWebSocketServerPortTest::ManyClientsAreServedByFewThreadsTest()
+{
+	SServer server(true, 0, false, false, 3);
+	server.servlet->processingTimeMs = 2;
+	QVERIFY(server.IsListening());
+
+	const int clientCount = 200;
+	std::vector<std::unique_ptr<QWebSocket>> clients;
+	for (int index = 0; index < clientCount; ++index){
+		clients.push_back(std::make_unique<QWebSocket>());
+		clients.back()->open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetConnectionCount(), clientCount, 20000);
+	QTRY_VERIFY_WITH_TIMEOUT(std::all_of(clients.cbegin(), clients.cend(), [](const std::unique_ptr<QWebSocket>& clientPtr){
+		return clientPtr->state() == QAbstractSocket::ConnectedState;
+	}), 20000);
+
+	for (const std::unique_ptr<QWebSocket>& clientPtr : clients){
+		clientPtr->sendTextMessage(QStringLiteral(R"({"type": "start", "id": "subscription"})"));
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetRequestCount(), clientCount, 20000);
+
+	QVERIFY2(server.servlet->maxRunningCount <= 3, qPrintable(QString::number(server.servlet->maxRunningCount)));
+	QVERIFY(server.servlet->threadIds.size() <= 3);
+	QVERIFY(!server.servlet->threadIds.contains(QThread::currentThreadId()));
+}
+
+
+void CWebSocketServerPortTest::MessagesOfAClientKeepTheirOrderTest()
+{
+	SServer server(true, 0, false, false, 8);
+	QVERIFY(server.IsListening());
+
+	const int clientCount = 5;
+	const int messageCount = 100;
+	std::vector<std::unique_ptr<QWebSocket>> clients;
+	for (int index = 0; index < clientCount; ++index){
+		clients.push_back(std::make_unique<QWebSocket>());
+		clients.back()->open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+		QTRY_COMPARE_WITH_TIMEOUT(clients.back()->state(), QAbstractSocket::ConnectedState, 5000);
+	}
+
+	QByteArrayList expectedIds;
+	for (int message = 0; message < messageCount; ++message){
+		expectedIds << QByteArray::number(message);
+		for (const std::unique_ptr<QWebSocket>& clientPtr : clients){
+			clientPtr->sendTextMessage(QStringLiteral(R"({"type": "stop", "id": "%1"})").arg(message));
+		}
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetRequestCount(), clientCount * messageCount, 20000);
+
+	QCOMPARE(server.servlet->requestIds.size(), clientCount);
+	for (const QByteArrayList& ids : std::as_const(server.servlet->requestIds)){
+		QCOMPARE(ids, expectedIds);
+	}
+}
+
+
+// The only thread waits for the answer of the client, and a request of the client is in front of it: the answer comes nevertheless
+void CWebSocketServerPortTest::AnswerDoesNotWaitForTheRequestsTest()
+{
+	SServer server(true, 0, false, false, 1);
+	QVERIFY(server.IsListening());
+
+	QWebSocket client;
+	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
+
+	client.sendTextMessage(QStringLiteral(R"({"type": "stop", "id": "waiting"})"));
+	client.sendTextMessage(QStringLiteral(R"({"type": "stop", "id": "next"})"));
+	client.sendTextMessage(QStringLiteral(R"({"type": "query_data", "id": "answer", "payload": {}})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetRequestCount(), 3, 10000);
+
+	QVERIFY(server.servlet->isAnswered);
+}
+
+
+// The request of a subscription is not kept until the client disconnects: a client that stays connected can subscribe again and again
+void CWebSocketServerPortTest::StoppedSubscriptionIsReleasedTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	QWebSocket client;
+	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
+
+	client.sendTextMessage(QStringLiteral(R"({"type": "start", "id": "first"})"));
+	client.sendTextMessage(QStringLiteral(R"({"type": "start", "id": "second"})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 2, 5000);
+
+	client.sendTextMessage(QStringLiteral(R"({"type": "stop", "id": "first"})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->releasedCount.load(), 1, 5000);
+	QTest::qWait(100);
+	QCOMPARE(server.servlet->releasedCount.load(), 1);
+	QCOMPARE(client.state(), QAbstractSocket::ConnectedState);
+}
+
+
+void CWebSocketServerPortTest::SubscriptionsAreReleasedWhenClientDisconnectsTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	QWebSocket client;
+	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
+
+	client.sendTextMessage(QStringLiteral(R"({"type": "start", "id": "first"})"));
+	client.sendTextMessage(QStringLiteral(R"({"type": "start", "id": "second"})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 2, 5000);
+
+	client.close();
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->releasedCount.load(), 2, 5000);
+	QCOMPARE(server.GetConnectionCount(), 0);
 }
 
 

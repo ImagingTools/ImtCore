@@ -9,6 +9,7 @@
 #include <QtCore/QRandomGenerator>
 
 // ImtCore includes
+#include <imtbase/CThreadWorkScope.h>
 #include <imtauth/CUserVerification.h>
 
 
@@ -270,23 +271,28 @@ void CUserVerificationControllerComp::CheckExpiredVerificationDataThread::run()
 	}
 
 	while (!isInterruptionRequested()){
-		imtbase::ICollectionInfo::Ids ids = m_parent.m_userVerificationCollectionCompPtr->GetElementIds();
-		if (ids.isEmpty()){
-			return;
-		}
+		{
+			// What the check has taken, such as a connection to the database, is not kept during the pause
+			imtbase::CThreadWorkScope workScope;
 
-		for (const imtbase::ICollectionInfo::Id& id : ids){
-			// Read and removed under the lock: a code generated in between is not expired
-			QMutexLocker locker(&m_parent.m_lifecycleMutex);
+			imtbase::ICollectionInfo::Ids ids = m_parent.m_userVerificationCollectionCompPtr->GetElementIds();
+			if (ids.isEmpty()){
+				return;
+			}
 
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (m_parent.m_userVerificationCollectionCompPtr->GetObjectData(id, dataPtr)){
-				const imtauth::IUserVerification* userVerificationInfoPtr = dynamic_cast<const imtauth::IUserVerification*>(dataPtr.GetPtr());
-				if (userVerificationInfoPtr != nullptr){
-					if (userVerificationInfoPtr->IsExpired()){
-						imtbase::ICollectionInfo::Ids elementIds;
-						elementIds << id;
-						m_parent.m_userVerificationCollectionCompPtr->RemoveElements(elementIds);
+			for (const imtbase::ICollectionInfo::Id& id : ids){
+				// Read and removed under the lock: a code generated in between is not expired
+				QMutexLocker locker(&m_parent.m_lifecycleMutex);
+
+				imtbase::IObjectCollection::DataPtr dataPtr;
+				if (m_parent.m_userVerificationCollectionCompPtr->GetObjectData(id, dataPtr)){
+					const imtauth::IUserVerification* userVerificationInfoPtr = dynamic_cast<const imtauth::IUserVerification*>(dataPtr.GetPtr());
+					if (userVerificationInfoPtr != nullptr){
+						if (userVerificationInfoPtr->IsExpired()){
+							imtbase::ICollectionInfo::Ids elementIds;
+							elementIds << id;
+							m_parent.m_userVerificationCollectionCompPtr->RemoveElements(elementIds);
+						}
 					}
 				}
 			}

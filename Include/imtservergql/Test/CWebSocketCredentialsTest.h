@@ -37,6 +37,7 @@ private slots:
 	void RemovalDuringACheck();
 	void LateAnswerAfterSubscribingAgain();
 	void ExhaustedPoolHoldsBackNothing();
+	void SubscribersAreFoundByConnectionAndId();
 	void ExpiredQueuedCheckDoesNotReadTheSource();
 	void StopWithChecksRunning();
 	void ChangedServerTokenChecksAgain();

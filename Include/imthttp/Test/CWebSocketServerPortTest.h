@@ -31,6 +31,13 @@ private slots:
 	void ConnectionThreadsStopWhenComponentIsDestroyedTest();
 	void UnchangedSslSettingsKeepConnectionsOfNotListeningServerTest();
 	void SubscriptionsAreReleasedWhenComponentIsDestroyedTest();
+
+	// The clients share the threads of the server
+	void ManyClientsAreServedByFewThreadsTest();
+	void MessagesOfAClientKeepTheirOrderTest();
+	void AnswerDoesNotWaitForTheRequestsTest();
+	void StoppedSubscriptionIsReleasedTest();
+	void SubscriptionsAreReleasedWhenClientDisconnectsTest();
 };
 
 

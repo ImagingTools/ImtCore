@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QUrlQuery>
 #include <QtCore/QUuid>
 #if QT_CONFIG(ssl)
@@ -107,66 +108,31 @@ void CWebSocketRequest::SetRemoteAddress(const QHostAddress& remoteAddress)
 void CWebSocketRequest::SetBody(const QByteArray &body)
 {
 	this->m_body = body;
-	m_type = MT_UNKNOWN;
-	QJsonDocument document = QJsonDocument::fromJson(body);
-	QJsonObject object = document.object();
-	if (object.value("type") == "connection_init"){
-		m_type = MT_CONNECTION_INIT;
-	}
-	if (object.value("type") == "connection_ack"){
-		m_type = MT_CONNECTION_ACK;
-	}
-	if (object.value("type") == "start"){
-		m_type = MT_START;
-	}
-	if (object.value("type") == "subscribe"){
-		m_type = MT_SUBSCRIBE;
-	}
-	if (object.value("type") == "start_ack"){
-		m_type = MT_START_ACK;
-	}
-	if (object.value("type") == "error"){
-		m_type = MT_ERROR;
-	}
-	if (object.value("type") == "connection_error"){
-		m_type = MT_ERROR;
-	}
-	if (object.value("type") == "connection_terminate"){
-		m_type = MT_COMPLETE;
-	}
-	if (object.value("type") == "stop"){
-		m_type = MT_STOP;
-	}
-	if (object.value("type") == "unsubscribe"){
-		m_type = MT_STOP;
-	}
-	if (object.value("type") == "complete"){
-		m_type = MT_STOP;
-	}
-	if (object.value("type") == "data"){
-		m_type = MT_DATA;
-	}
-	if (object.value("type") == "next"){
-		m_type = MT_DATA;
-	}
-	if (object.value("type") == "query"){
-		m_type = MT_QUERY;
-	}
-	if (object.value("type") == "query_data"){
-		m_type = MT_QUERY_DATA;
-	}
-	if (object.value("type") == "keep_alive"){
-		m_type = MT_KEEP_ALIVE;
-	}
-	if (object.value("type") == "ka"){
-		m_type = MT_KEEP_ALIVE;
-	}
-	if (object.value("type") == "ping"){
-		m_type = MT_KEEP_ALIVE;
-	}
-	if (object.value("type") == "pong"){
-		m_type = MT_KEEP_ALIVE_ACK;
-	}
+
+	static const QHash<QString, MethodType> s_methodTypes = {
+		{QStringLiteral("connection_init"), MT_CONNECTION_INIT},
+		{QStringLiteral("connection_ack"), MT_CONNECTION_ACK},
+		{QStringLiteral("start"), MT_START},
+		{QStringLiteral("subscribe"), MT_SUBSCRIBE},
+		{QStringLiteral("start_ack"), MT_START_ACK},
+		{QStringLiteral("error"), MT_ERROR},
+		{QStringLiteral("connection_error"), MT_ERROR},
+		{QStringLiteral("connection_terminate"), MT_COMPLETE},
+		{QStringLiteral("stop"), MT_STOP},
+		{QStringLiteral("unsubscribe"), MT_STOP},
+		{QStringLiteral("complete"), MT_STOP},
+		{QStringLiteral("data"), MT_DATA},
+		{QStringLiteral("next"), MT_DATA},
+		{QStringLiteral("query"), MT_QUERY},
+		{QStringLiteral("query_data"), MT_QUERY_DATA},
+		{QStringLiteral("keep_alive"), MT_KEEP_ALIVE},
+		{QStringLiteral("ka"), MT_KEEP_ALIVE},
+		{QStringLiteral("ping"), MT_KEEP_ALIVE},
+		{QStringLiteral("pong"), MT_KEEP_ALIVE_ACK}
+	};
+
+	const QJsonObject object = QJsonDocument::fromJson(body).object();
+	m_type = s_methodTypes.value(object.value("type").toString(), MT_UNKNOWN);
 
 	m_queryId = m_requestId = object.value("id").toString().toUtf8();
 	m_clientId = object.value("clientid").toString().toUtf8();

@@ -12,7 +12,7 @@
 
 /**
 	Tests of the connections of the server on the real components (CTcpServerComp, CHttpProtocolEngineComp) and real sockets:
-	the limit of the read buffer while a request is handled (CSocket) and the connections that wait for a free thread (CMultiThreadServer).
+	the limit of the read buffer while a request is handled (CSocket) and the connections that wait until another one is closed (CMultiThreadServer).
 */
 class CTcpServerConnectionTest: public QObject
 {
@@ -28,8 +28,11 @@ private slots:
 	// The pipelined requests must not pile up their responses in the memory while a slow client does not read the previous one
 	void PipelinedRequestsWaitForResponseToBeDeliveredTest();
 
-	// More connections than threads: the connections wait in the queue and are served one after another
+	// More connections than the server serves at once: the connections wait in the queue and are served one after another
 	void QueuedConnectionsAreServedTest();
+
+	// The connections share the threads: the open connections of the browsers do not take the threads of the other clients
+	void ManyConnectionsAreServedByFewThreadsTest();
 
 	// The port of the connection interface is changed while the server works
 	void PortChangeMovesServerTest();

@@ -112,6 +112,9 @@
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="MessageThreadsLimit" Type="Integer" ExportId="MessageThreadsLimit">
+                        <Data IsEnabled="true" Value="32"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ProductId" Type="Id" ExportId="ProductId">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

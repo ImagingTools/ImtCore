@@ -46,6 +46,12 @@
                     <AttributeInfo Id="AutoCreateTables" Type="Integer" ExportId="AutoCreateTables">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ConnectionIdleTimeoutMs" Type="Integer" ExportId="ConnectionIdleTimeoutMs">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ConnectionWaitTimeoutMs" Type="Integer" ExportId="ConnectionWaitTimeoutMs">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DatabaseAccessSettings" Type="Reference" ExportId="DatabaseAccessSettings">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -66,6 +72,9 @@
                     </AttributeInfo>
                     <AttributeInfo Id="MaintainanceDatabase" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="postgres"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MaxConnections" Type="Integer" ExportId="MaxConnections">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="MigrationController" Type="Reference" ExportId="MigrationController">
                         <Data IsEnabled="false"/>
