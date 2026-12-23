@@ -197,7 +197,14 @@ public:
 		became bound by them and did not answer, e.g. after the group was put into another one.
 	*/
 	virtual bool OfferTermsOfGroup(const QByteArray& groupId) = 0;
-	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray()) = 0;
+
+	/**
+		Tell that users may be bound by other contracts than before, so the offers of the contracts are checked again.
+		\param tenantId	The organization whose contracts are checked; empty for all.
+		\param userIds	The users that changed, when no others did: only the contracts that can concern them are checked,
+						\sa IContractProvider::GetOfferingContractIds. Empty for any users.
+	*/
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray(), const QByteArrayList& userIds = QByteArrayList()) = 0;
 
 	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.

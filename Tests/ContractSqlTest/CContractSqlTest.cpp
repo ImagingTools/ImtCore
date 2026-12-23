@@ -3452,6 +3452,48 @@ void CContractSqlTest::testAudienceFilter_TheConcludedContractsWithAList()
 }
 
 
+void CContractSqlTest::testOfferingUsersFilter_OnlyTheContractsThatCanConcernThem()
+{
+	auto insertList = [this](const QByteArray& contractId, bool isAcceptanceRequired){
+		imtauth::CIdentifiableContractInfo contract;
+		FillInternalContract(contract, contractId, "X", "G1", true);
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		parties[1] = MakeParty(imtauth::GetAudiencePartyId(contractId), imtauth::IContractInfo::PK_AUDIENCE, true);
+		contract.SetParties(parties);
+		contract.SetPersonalAcceptanceRequired(isAcceptanceRequired);
+
+		return Insert(contract);
+	};
+	auto addUser = [this](const QString& contractId, const QString& userId, const QString& removedAt){
+		return Exec(QStringLiteral(R"(INSERT INTO "ContractAudience" ("ContractId", "UserId", "Source", "RemovedAt") VALUES ('%1', '%2', 0, %3))").arg(contractId, userId, removedAt));
+	};
+
+	QVERIFY(insertList("l1", false));
+	QVERIFY(insertList("l2", false));
+	QVERIFY(insertList("l3", false));
+	QVERIFY(insertList("l4", true));
+	QVERIFY(addUser(QStringLiteral("l1"), QStringLiteral("u1"), QStringLiteral("NULL")));
+	QVERIFY(addUser(QStringLiteral("l2"), QStringLiteral("u2"), QStringLiteral("NULL")));
+	QVERIFY(addUser(QStringLiteral("l3"), QStringLiteral("u1"), QStringLiteral("'2026-01-01T00:00:00'")));
+
+	// A group contract asking for the acceptance may have any user, one that asks for nothing offers nothing
+	imtauth::CIdentifiableContractInfo asking;
+	FillInternalContract(asking, "g1", "X", "G1", true);
+	imtauth::CIdentifiableContractInfo silent;
+	FillInternalContract(silent, "g2", "X", "G1", true);
+	silent.SetPersonalAcceptanceRequired(false);
+	QVERIFY(Insert(asking));
+	QVERIFY(Insert(silent));
+
+	const QString offering = QStringLiteral("1");
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering)), QStringList({"g1", "l1", "l2", "l3", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("u1"))), QStringList({"g1", "l1", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("u1,u2"))), QStringList({"g1", "l1", "l2", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("new"))), QStringList({"g1", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("u' OR '1' = '1"))), QStringList({"g1", "l4"}));
+}
+
+
 void CContractSqlTest::testEndedOffersFilter_TheEndedContractsAskingTheUsers()
 {
 	const QDateTime now = QDateTime::currentDateTimeUtc();

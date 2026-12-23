@@ -28,7 +28,8 @@ namespace
 
 
 /// Contracts whose offers are reconciled in one round of the timer: each costs a few queries
-constexpr int s_reconciledContractsPerRound = 100;
+constexpr int s_reconciledContractsPerRound	= 100;
+constexpr int s_changedUsersPerRound		= 500;
 
 /// Offers stored together: the inbox writes them in a few statements instead of a transaction each
 constexpr int s_offersPerDelivery = 1000;
@@ -130,13 +131,20 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 		if (type == imtauth::TenantEvent::s_contractAudienceChanged){
 			if (m_notificationSenderCompPtr.IsValid()){
 				QMutexLocker locker(&m_pendingMutex);
-				// The list of one contract changed: only its offers are reconciled, not every contract of the organization
+				// The list of one contract or some users changed: only their offers are reconciled, not every contract of the organization
 				const QByteArray contractId = event.value(imtauth::TenantEvent::s_contractId).toByteArray();
-				if (contractId.isEmpty()){
-					m_pendingAudienceChanges.insert(event.value(imtauth::TenantEvent::s_tenantId).toByteArray());
+				const QByteArray tenantId = event.value(imtauth::TenantEvent::s_tenantId).toByteArray();
+				const QStringList userIds = event.value(imtauth::TenantEvent::s_userIds).toStringList();
+				if (!contractId.isEmpty()){
+					m_pendingAudienceContracts.insert(contractId);
+				}
+				else if (tenantId.isEmpty() && !userIds.isEmpty()){
+					for (const QString& userId : userIds){
+						m_pendingAudienceUsers.insert(userId.toUtf8());
+					}
 				}
 				else{
-					m_pendingAudienceContracts.insert(contractId);
+					m_pendingAudienceChanges.insert(tenantId);
 				}
 			}
 
@@ -753,10 +761,15 @@ void CContractNotificationPublisherComp::RetryAndReconcileOffers()
 {
 	QList<PendingMemberEvent> events;
 	QSet<QByteArray> tenantIds;
+	QSet<QByteArray> userIds;
 	{
 		QMutexLocker locker(&m_pendingMutex);
 		events.swap(m_pendingMemberEvents);
 		tenantIds.swap(m_pendingAudienceChanges);
+		for (auto iter = m_pendingAudienceUsers.begin(); iter != m_pendingAudienceUsers.end() && userIds.size() < s_changedUsersPerRound;){
+			userIds.insert(*iter);
+			iter = m_pendingAudienceUsers.erase(iter);
+		}
 	}
 
 	QList<PendingMemberEvent> failed;
@@ -771,11 +784,25 @@ void CContractNotificationPublisherComp::RetryAndReconcileOffers()
 		bool isRead = true;
 		const QByteArrayList contractIds = m_contractProviderCompPtr->GetOfferingContractIds(
 					tenantIds.contains(QByteArray()) ? QByteArrayList() : QByteArrayList(tenantIds.cbegin(), tenantIds.cend()),
+					QByteArrayList(),
 					&isRead);
 		if (isRead){
 			QMutexLocker locker(&m_pendingMutex);
 			m_pendingAudienceContracts.unite(QSet<QByteArray>(contractIds.cbegin(), contractIds.cend()));
 			tenantIds.clear();
+		}
+	}
+
+	if (!userIds.isEmpty()){
+		bool isRead = true;
+		const QByteArrayList contractIds = m_contractProviderCompPtr->GetOfferingContractIds(
+					QByteArrayList(),
+					QByteArrayList(userIds.cbegin(), userIds.cend()),
+					&isRead);
+		if (isRead){
+			QMutexLocker locker(&m_pendingMutex);
+			m_pendingAudienceContracts.unite(QSet<QByteArray>(contractIds.cbegin(), contractIds.cend()));
+			userIds.clear();
 		}
 	}
 
@@ -798,10 +825,11 @@ void CContractNotificationPublisherComp::RetryAndReconcileOffers()
 		}
 	}
 
-	if (!failed.isEmpty() || !tenantIds.isEmpty() || !unreconciledIds.isEmpty()){
+	if (!failed.isEmpty() || !tenantIds.isEmpty() || !userIds.isEmpty() || !unreconciledIds.isEmpty()){
 		QMutexLocker locker(&m_pendingMutex);
 		m_pendingMemberEvents.append(failed);
 		m_pendingAudienceChanges.unite(tenantIds);
+		m_pendingAudienceUsers.unite(userIds);
 		m_pendingAudienceContracts.unite(unreconciledIds);
 	}
 }

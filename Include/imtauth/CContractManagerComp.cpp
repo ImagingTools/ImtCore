@@ -47,6 +47,7 @@ static const QByteArray s_granteesFilterParamId = QByteArrayLiteral("GranteeTena
 static const QByteArray s_grantorFilterParamId = QByteArrayLiteral("GrantorTenantId");
 static const QByteArray s_audienceTenantFilterParamId = QByteArrayLiteral("AudienceTenantId");
 static const QByteArray s_offeringFilterParamId = QByteArrayLiteral("OfferingOnly");
+static const QByteArray s_offeringUsersFilterParamId = QByteArrayLiteral("OfferingUserIds");
 static const QByteArray s_initiatorsFilterParamId = QByteArrayLiteral("InitiatorTenantIds");
 static const QByteArray s_partiesFilterParamId = QByteArrayLiteral("PartyTenantIds");
 static const QByteArray s_lastNumberFilterParamId = QByteArrayLiteral("LastNumberPrefix");
@@ -306,12 +307,17 @@ ContractInfoList CContractManagerComp::GetContractsEndingWithin(int days, QByteA
 }
 
 
-QByteArrayList CContractManagerComp::GetOfferingContractIds(const QByteArrayList& initiatorTenantIds, bool* isReadPtr) const
+QByteArrayList CContractManagerComp::GetOfferingContractIds(
+			const QByteArrayList& initiatorTenantIds,
+			const QByteArrayList& userIds,
+			bool* isReadPtr) const
 {
 	iprm::CTextParam offeringParam;
 	offeringParam.SetText(QStringLiteral("1"));
 	iprm::CTextParam initiatorsParam;
 	initiatorsParam.SetText(QString::fromUtf8(initiatorTenantIds.join(',')));
+	iprm::CTextParam usersParam;
+	usersParam.SetText(userIds.join(','));
 	iprm::CTextParam statesParam;
 	statesParam.SetText(QStringLiteral("%1,%2").arg(int(CS_SIGNED)).arg(int(CS_ACTIVE)));
 	iprm::CParamsSet filterParams;
@@ -319,6 +325,10 @@ QByteArrayList CContractManagerComp::GetOfferingContractIds(const QByteArrayList
 	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
 	if (!initiatorTenantIds.isEmpty()){
 		filterParams.SetEditableParameter(s_initiatorsFilterParamId, &initiatorsParam);
+	}
+
+	if (!userIds.isEmpty()){
+		filterParams.SetEditableParameter(s_offeringUsersFilterParamId, &usersParam);
 	}
 
 	ilog::CMessageContainer readErrors;
@@ -1957,9 +1967,17 @@ bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
 }
 
 
-void CContractManagerComp::NotifyContractAudienceChanged(const QByteArray& tenantId)
+void CContractManagerComp::NotifyContractAudienceChanged(const QByteArray& tenantId, const QByteArrayList& userIds)
 {
-	TenantEvent::Publish(this, {{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, tenantId}});
+	QStringList changedUserIds;
+	for (const QByteArray& userId : userIds){
+		changedUserIds.append(userId);
+	}
+
+	TenantEvent::Publish(this, {
+				{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged},
+				{TenantEvent::s_tenantId, tenantId},
+				{TenantEvent::s_userIds, changedUserIds}});
 }
 
 

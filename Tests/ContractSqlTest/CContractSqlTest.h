@@ -70,6 +70,7 @@ private slots:
 	void testContractAudience_CandidatesAndTheUsersOfAContract();
 	void testListFilter_ContractsAddressingTheUser();
 	void testAudienceFilter_TheConcludedContractsWithAList();
+	void testOfferingUsersFilter_OnlyTheContractsThatCanConcernThem();
 	void testEndedOffersFilter_TheEndedContractsAskingTheUsers();
 	void testLastNumber_ReadFromTheIndex();
 	void testUserContracts_FromEveryOrganization();
