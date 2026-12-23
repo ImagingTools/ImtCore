@@ -127,7 +127,31 @@ void CTestCollectionComp::SetAfterLoadHook(const std::function<void()>& hook)
 }
 
 
+void CTestCollectionComp::SetUniqueKeyGetter(const UniqueKeyGetter& getter)
+{
+	m_uniqueKeyGetter = getter;
+}
+
+
 // reimplemented (imtbase::IObjectCollection)
+
+CTestCollectionComp::Id CTestCollectionComp::InsertNewObject(
+			const QByteArray& typeId,
+			const QString& name,
+			const QString& description,
+			const istd::IChangeable* defaultValuePtr,
+			const Id& proposedElementId,
+			const idoc::IDocumentMetaInfo* dataMetaInfoPtr,
+			const idoc::IDocumentMetaInfo* elementMetaInfoPtr,
+			const imtbase::IOperationContext* operationContextPtr)
+{
+	if (defaultValuePtr != nullptr && !IsUnique(*defaultValuePtr, proposedElementId)){
+		return Id();
+	}
+
+	return BaseClass2::InsertNewObject(typeId, name, description, defaultValuePtr, proposedElementId, dataMetaInfoPtr, elementMetaInfoPtr, operationContextPtr);
+}
+
 
 bool CTestCollectionComp::GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr) const
 {
@@ -163,7 +187,7 @@ bool CTestCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::I
 
 bool CTestCollectionComp::SetObjectData(const Id& objectId, const istd::IChangeable& object, CompatibilityMode mode, const imtbase::IOperationContext* operationContextPtr)
 {
-	if (m_isStoreFailing){
+	if (m_isStoreFailing || !IsUnique(object, objectId)){
 		return false;
 	}
 
@@ -357,6 +381,24 @@ bool CTestCollectionComp::Matches(const istd::IChangeable& object, const imtbase
 	}
 
 	return !results.contains(false);
+}
+
+
+bool CTestCollectionComp::IsUnique(const istd::IChangeable& object, const QByteArray& objectId) const
+{
+	const QString key = m_uniqueKeyGetter ? m_uniqueKeyGetter(object) : QString();
+	if (key.isEmpty()){
+		return true;
+	}
+
+	for (const QByteArray& otherId : BaseClass2::GetElementIds()){
+		imtbase::IObjectCollection::DataPtr otherPtr;
+		if (otherId != objectId && BaseClass2::GetObjectData(otherId, otherPtr) && m_uniqueKeyGetter(*otherPtr) == key){
+			return false;
+		}
+	}
+
+	return true;
 }
 
 

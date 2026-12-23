@@ -32,7 +32,7 @@ A message is an `ilog::CMessage` with the fields of the audit (`imtauth::CAuditM
 | `LogType` | `Application`, `Security`, ... |
 | `TenantId` | the organization; empty for a message of the server, which no organization sees |
 | `EventId` | what happened, e.g. `MemberAdded`, `SignOut` |
-| `ActorId` | who acted: the user object ID of the caller |
+| `ActorId` | who acted: the login of the caller |
 | `SubjectId` | what the event is about: the user, invitation, connection or organization |
 | `ProductId` | the product of the request |
 | `IsFailure` | the action failed (events of the security trail) |

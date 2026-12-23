@@ -99,7 +99,7 @@ bool CanCreateOrganization(const imtgql::IGqlContext& context);
 	Check a change of the permission scope of an organization: its creator, the superuser and the owner of a sub-organization
 	change it (imtauth::IsTenantPermissionScopeEditor), and a sub-organization gets nothing its parent lacks.
 	An unchanged scope always passes.
-	\param creatorId	The creator of the organization; empty for one not stored yet.
+	\param creatorId	The creator of the organization; without one only the superuser and the owner of a sub-organization change the scope.
 */
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
@@ -108,6 +108,19 @@ bool CheckTenantPermissionsChange(
 			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
+			const QByteArray& contextUserId,
+			bool isSuperuser,
+			QString& errorMessage);
+
+/**
+	Check a change of the owner of an organization: only its current owner gives it away, and only to a member of it.
+	The creator and the holders of organization permissions do not change the owner.
+	\param isSuperuser	The caller changes the owner of any organization; the new owner is still a member of it.
+*/
+bool CheckTenantOwnerChange(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtauth::ITenantInfo& tenant,
+			const QByteArray& newOwnerId,
 			const QByteArray& contextUserId,
 			bool isSuperuser,
 			QString& errorMessage);

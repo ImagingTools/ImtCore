@@ -967,7 +967,6 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 		return response;
 	}
 
-	// Only the current owner can transfer ownership
 	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
 	if (!tenantPtr.IsValid()){
 		response.success = false;
@@ -975,24 +974,17 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 		return response;
 	}
 
-	QByteArray currentOwnerId = tenantPtr->GetOwnerId();
-	if (currentOwnerId != contextUserId){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Only the current owner can transfer ownership");
-		return response;
-	}
-
 	// Prevent transfer to self
-	if (newOwnerId == contextUserId){
+	if (newOwnerId == contextUserId && tenantPtr->GetOwnerId() == contextUserId){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Cannot transfer ownership to yourself");
 		return response;
 	}
 
-	// Verify the new owner is a member of the tenant
-	if (!m_membershipManagerCompPtr->IsMember(newOwnerId, tenantId)){
+	QString ownerError;
+	if (!CheckTenantOwnerChange(*m_membershipManagerCompPtr, *tenantPtr, newOwnerId, contextUserId, false, ownerError)){
 		response.success = false;
-		response.errorMessage = QStringLiteral("New owner must be a member of the tenant");
+		response.errorMessage = ownerError;
 		return response;
 	}
 

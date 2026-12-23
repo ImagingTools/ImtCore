@@ -382,10 +382,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		tenantPtr->SetOwnerId(*tenantData.ownerId);
 	}
 
-	// CreatorId and OwnerId are set once on first save.
+	// CreatorId and OwnerId are set once on first save: who edits a stored organization without them does not become either.
 	// Prefer explicit ownerId from representation; otherwise fallback to context user.
 	QByteArray resolvedOwnerId = tenantPtr->GetOwnerId();
-	if (resolvedOwnerId.isEmpty()){
+	if (isNewTenant && resolvedOwnerId.isEmpty()){
 		if (tenantData.ownerId && !tenantData.ownerId->isEmpty()){
 			resolvedOwnerId = *tenantData.ownerId;
 		}
@@ -399,7 +399,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	QByteArray resolvedCreatorId = tenantPtr->GetCreatorId();
-	if (resolvedCreatorId.isEmpty()){
+	if (isNewTenant && resolvedCreatorId.isEmpty()){
 		if (!contextUserId.isEmpty()){
 			resolvedCreatorId = contextUserId;
 		}

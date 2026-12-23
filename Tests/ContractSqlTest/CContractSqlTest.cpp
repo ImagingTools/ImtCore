@@ -2550,6 +2550,60 @@ void CContractSqlTest::testContractAudience_RemovedAndAddedAgain()
 }
 
 
+void CContractSqlTest::testContractAudience_RemovedWithItsContract()
+{
+	MemberProviderPtr provider;
+	AudiencePtr audience;
+	QVERIFY(SeedAudience(provider, audience));
+
+	auto listedContracts = [](const QString& tableName){
+		QStringList retVal;
+		QSqlError sqlError;
+		QSqlQuery query = s_enginePtr->ExecSqlQuery(QStringLiteral(R"(SELECT DISTINCT "ContractId" FROM "%1" ORDER BY "ContractId")").arg(tableName).toUtf8(), &sqlError);
+		while (query.next()){
+			retVal << query.value(0).toString();
+		}
+
+		return retVal;
+	};
+	const QString lists = QStringLiteral("ContractAudience");
+	const QString revisionsTable = QStringLiteral("ContractAudienceRevisions");
+
+	imtauth::ContractAudienceChange change;
+	QVERIFY(audience->AddUsers(AddRequest("c1", {1, 2, 3}), change));
+	QVERIFY(audience->AddUsers(AddRequest("c2", {3}), change));
+	QVERIFY(audience->AddUsers(AddRequest("c3", {3}), change));
+	// The history of the list goes with it
+	QVERIFY(audience->RemoveUsers("c1", UserIds({2}), change));
+
+	QVERIFY(!audience->RemoveAudience(QByteArray()));
+	QVERIFY(audience->RemoveAudience("c1"));
+	QCOMPARE(listedContracts(lists), QStringList({QStringLiteral("c2"), QStringLiteral("c3")}));
+	QCOMPARE(listedContracts(revisionsTable), QStringList({QStringLiteral("c2"), QStringLiteral("c3")}));
+	QVERIFY(audience->RemoveAudience("c1"));
+
+	imtauth::UserAudienceEntries entries;
+	QVERIFY(audience->GetUserAudiences(UserId(3), entries));
+	QCOMPARE(entries.size(), 2);
+
+	// The lists left by the drafts removed before: in SQLite the next start removes them, in PostgreSQL a migration
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantContracts")")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TABLE "TenantContracts" ("Id" TEXT PRIMARY KEY))")));
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "TenantContracts" ("Id") VALUES ('c2'))")));
+	AudiencePtr restarted;
+	restarted->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	restarted->InitComponent();
+	QVERIFY(restarted->GetUserAudiences(UserId(3), entries));
+	QStringList expected = {QStringLiteral("c2")};
+	if (s_enginePtr->GetDatabaseDriverId() == QByteArrayLiteral("QPSQL")){
+		expected << QStringLiteral("c3");
+	}
+	QCOMPARE(listedContracts(lists), expected);
+	QCOMPARE(listedContracts(revisionsTable), expected);
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantContracts")")));
+}
+
+
 void CContractSqlTest::testContractAudience_FailedChangeNamesNobody_data()
 {
 	QTest::addColumn<bool>("isRemoval");

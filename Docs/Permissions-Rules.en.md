@@ -110,7 +110,7 @@ Internal organization commands are declared with product permission `/Organizati
 
 | Commands | Member permission leaf |
 |---|---|
-| Update organization (`UpdateTenant`) | `Edit/ChangeName` or `Edit/ChangeDescription` |
+| Update organization (`UpdateTenant`) | each changed field by its own right, checked before the first change: name `Edit/ChangeName`, description `Edit/ChangeDescription`, new members `Members/Edit/Invite`, removed members `Members/Edit/Exclude` (leaving oneself needs none), owner only the owner or a superuser, and only to a member |
 | `SetTenantActive`, `RemoveTenant` | Owners, creators, and superusers only |
 | Read members and invitations | `Members/View` (own membership requires no permission) |
 | Invite, exclude, or change the role of a member | Any `Members/Edit/*` leaf (13.23) |
