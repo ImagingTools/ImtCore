@@ -18,9 +18,9 @@ type UpdateGroupFromRepresentationInput {
 }
 
 type Query {
-	GetGroupRepresentation(input: DocumentId): GroupData!
+	GetGroupRepresentation(input: DocumentId!): GroupData!
 }
 
 type Mutation {
-	UpdateGroupFromRepresentation(input: UpdateGroupFromRepresentationInput): DocumentOperationStatus!
+	UpdateGroupFromRepresentation(input: UpdateGroupFromRepresentationInput!): DocumentOperationStatus!
 }

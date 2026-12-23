@@ -446,30 +446,30 @@ type GetAuditMessagesPayload {
 
 type Query {
 	GetTenantList (input: GetTenantListInput): GetTenantListPayload!
-	GetTenant (input: GetTenantInput): GetTenantPayload!
-	GetTenantPermissions (input: GetTenantPermissionsInput): GetTenantPermissionsPayload!
-	GetPartnerTenant (input: GetPartnerTenantInput): GetPartnerTenantPayload!
+	GetTenant (input: GetTenantInput!): GetTenantPayload!
+	GetTenantPermissions (input: GetTenantPermissionsInput!): GetTenantPermissionsPayload!
+	GetPartnerTenant (input: GetPartnerTenantInput!): GetPartnerTenantPayload!
 	GetTenantIds: GetTenantIdsPayload!
 	GetConnectionCodeSettings: GetConnectionCodeSettingsPayload!
-	GetConnectionCode (input: GetConnectionCodeInput): GetConnectionCodePayload!
+	GetConnectionCode (input: GetConnectionCodeInput!): GetConnectionCodePayload!
 	GetAddressBook (input: GetAddressBookInput): GetAddressBookPayload!
 	GetAuditMessages (input: GetAuditMessagesInput): GetAuditMessagesPayload!
 }
 
 type Mutation {
-	CreateTenant (input: CreateTenantInput): CreateTenantPayload!
-	RemoveTenant (input: RemoveTenantInput): RemoveTenantPayload!
-	UpdateTenant (input: UpdateTenantInput): UpdateTenantPayload!
-	SetTenantActive (input: SetTenantActiveInput): SetTenantActivePayload!
-	CreatePartnerTenant (input: CreatePartnerTenantInput): CreatePartnerTenantPayload!
-	SetPartnerTenantPermissions (input: SetPartnerTenantPermissionsInput): SetPartnerTenantPermissionsPayload!
-	RegenerateConnectionCode (input: RegenerateConnectionCodeInput): RegenerateConnectionCodePayload!
-	SetAllowConnectionsByCode (input: SetAllowConnectionsByCodeInput): SetAllowConnectionsByCodePayload!
-	CreateConnectionRequest (input: CreateConnectionRequestInput): CreateConnectionRequestPayload!
-	ApproveConnectionRequest (input: ApproveConnectionRequestInput): ApproveConnectionRequestPayload!
-	RejectConnectionRequest (input: RejectConnectionRequestInput): RejectConnectionRequestPayload!
-	CancelConnectionRequest (input: CancelConnectionRequestInput): CancelConnectionRequestPayload!
-	RemoveConnection (input: RemoveConnectionInput): RemoveConnectionPayload!
+	CreateTenant (input: CreateTenantInput!): CreateTenantPayload!
+	RemoveTenant (input: RemoveTenantInput!): RemoveTenantPayload!
+	UpdateTenant (input: UpdateTenantInput!): UpdateTenantPayload!
+	SetTenantActive (input: SetTenantActiveInput!): SetTenantActivePayload!
+	CreatePartnerTenant (input: CreatePartnerTenantInput!): CreatePartnerTenantPayload!
+	SetPartnerTenantPermissions (input: SetPartnerTenantPermissionsInput!): SetPartnerTenantPermissionsPayload!
+	RegenerateConnectionCode (input: RegenerateConnectionCodeInput!): RegenerateConnectionCodePayload!
+	SetAllowConnectionsByCode (input: SetAllowConnectionsByCodeInput!): SetAllowConnectionsByCodePayload!
+	CreateConnectionRequest (input: CreateConnectionRequestInput!): CreateConnectionRequestPayload!
+	ApproveConnectionRequest (input: ApproveConnectionRequestInput!): ApproveConnectionRequestPayload!
+	RejectConnectionRequest (input: RejectConnectionRequestInput!): RejectConnectionRequestPayload!
+	CancelConnectionRequest (input: CancelConnectionRequestInput!): CancelConnectionRequestPayload!
+	RemoveConnection (input: RemoveConnectionInput!): RemoveConnectionPayload!
 	EnsureSystemTenant (input: EnsureSystemTenantInput): EnsureSystemTenantPayload!
 }
 

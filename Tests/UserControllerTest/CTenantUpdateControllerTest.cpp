@@ -876,6 +876,50 @@ void CTenantUpdateControllerTest::testUnchangedFields_NeedNoRight()
 }
 
 
+void CTenantUpdateControllerTest::testMissingInput_IsRefused_data()
+{
+	QTest::addColumn<QByteArray>("commandId");
+
+	const QByteArrayList commandIds = {
+		sdlauth::CGetTenantGqlRequest::GetCommandId(),
+		sdlauth::CGetTenantPermissionsGqlRequest::GetCommandId(),
+		sdlauth::CGetPartnerTenantGqlRequest::GetCommandId(),
+		sdlauth::CGetConnectionCodeGqlRequest::GetCommandId(),
+		sdlauth::CCreateTenantGqlRequest::GetCommandId(),
+		sdlauth::CUpdateTenantGqlRequest::GetCommandId(),
+		sdlauth::CRemoveTenantGqlRequest::GetCommandId(),
+		sdlauth::CSetTenantActiveGqlRequest::GetCommandId(),
+		sdlauth::CCreatePartnerTenantGqlRequest::GetCommandId(),
+		sdlauth::CSetPartnerTenantPermissionsGqlRequest::GetCommandId(),
+		sdlauth::CCreateConnectionRequestGqlRequest::GetCommandId(),
+		sdlauth::CRemoveConnectionGqlRequest::GetCommandId()
+	};
+
+	for (const QByteArray& commandId : commandIds){
+		QTest::newRow(commandId.constData()) << commandId;
+	}
+}
+
+
+void CTenantUpdateControllerTest::testMissingInput_IsRefused()
+{
+	QFETCH(QByteArray, commandId);
+
+	CFixture fixture;
+
+	imtgql::CGqlRequest request;
+	request.SetCommandId(commandId);
+	request.SetGqlContext(fixture.MakeContext(s_olgaId));
+
+	// The handlers read the input without a check, so the request must not reach them
+	const imtgql::IGqlRequestHandler& handler = *fixture.controller;
+	QString errorMessage;
+	handler.CreateResponse(request, errorMessage);
+	QVERIFY(errorMessage.contains(QString::fromUtf8(commandId)));
+	QVERIFY(fixture.IsUntouched());
+}
+
+
 void CTenantUpdateControllerTest::testOutsiders_AreRefused()
 {
 	CFixture fixture;

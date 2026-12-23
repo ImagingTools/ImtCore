@@ -23,9 +23,9 @@ type UpdateUserFromRepresentationInput {
 }
 
 type Query {
-	GetUserRepresentation(input: DocumentId): UserData!
+	GetUserRepresentation(input: DocumentId!): UserData!
 }
 
 type Mutation {
-	UpdateUserFromRepresentation(input: UpdateUserFromRepresentationInput): DocumentOperationStatus!
+	UpdateUserFromRepresentation(input: UpdateUserFromRepresentationInput!): DocumentOperationStatus!
 }
