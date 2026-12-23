@@ -10843,6 +10843,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации.</translation>
     </message>
     <message>
+        <source>Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги. Или свяжите контрактом группы своей организации или список пользователей.</translation>
+    </message>
+    <message>
         <source>Groups...</source>
         <translation>Группы...</translation>
     </message>
@@ -12495,6 +12499,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization.</source>
         <translation>Нет партнёров для добавления. Добавьте организацию по коду подключения или партнёра на странице «Партнёры» организации.</translation>
+    </message>
+    <message>
+        <source>There is no partner to add. Add one on the page Partners of the organization.</source>
+        <translation>Нет партнёров для добавления. Добавьте партнёра на странице «Партнёры» организации.</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -20990,6 +20998,10 @@ ID входных данных: </translation>
         <translation>Организации не найдены. Попробуйте другой текст или пригласите партнёра по коду подключения в адресной книге.</translation>
     </message>
     <message>
+        <source>No organization found. Try another text.</source>
+        <translation>Организации не найдены. Попробуйте другой текст.</translation>
+    </message>
+    <message>
         <location line="+16"/>
         <source>Industry</source>
         <translation>Отрасль</translation>
@@ -21966,6 +21978,10 @@ ID входных данных: </translation>
         <location line="+21"/>
         <source>No partners yet. Invite one by the code the partner gave you or find one in the directory.</source>
         <translation>Партнёров пока нет. Пригласите партнёра по его коду или найдите в справочнике.</translation>
+    </message>
+    <message>
+        <source>No partners yet. Find one in the directory.</source>
+        <translation>Партнёров пока нет. Найдите партнёра в справочнике.</translation>
     </message>
     <message>
         <location line="+21"/>

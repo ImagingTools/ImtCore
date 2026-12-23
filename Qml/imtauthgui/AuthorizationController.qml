@@ -167,6 +167,26 @@ QtObject {
 	// no tenant or organization request is sent at all.
 	readonly property bool tenantsEnabled: ApplicationInfoProvider.tenantsEnabled
 
+	// Whether the organizations of the installation have connection codes: without them the pages do not offer to connect by a code
+	property bool connectionCodesEnabled: true
+
+	property GqlSdlRequestSender __connectionCodeSettingsRequest: GqlSdlRequestSender {
+		permissionPath: root.permissionPath
+		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getConnectionCodeSettings
+
+		sdlObjectComp: Component {
+			GetConnectionCodeSettingsPayload {
+				onFinished: {
+					root.connectionCodesEnabled = m_enabled
+				}
+			}
+		}
+
+		function onError(message, type) {
+			// Older servers do not know the setting, and their organizations have the codes
+		}
+	}
+
 	// --- Pending invitations tracking ---
 	property int pendingInvitationsCount: 0
 	property var pendingInvitations: []
@@ -183,6 +203,7 @@ QtObject {
 		if (!root.tenantsEnabled)
 			return
 		root.refreshPendingInvitations()
+		root.__sendBound(root.__connectionCodeSettingsRequest)
 		__membershipSubscription.registerSubscription()
 		__organizationMembersSubscription.registerSubscription()
 	}

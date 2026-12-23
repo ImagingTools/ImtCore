@@ -24,7 +24,9 @@ SimpleCollectionPage {
 	descriptionText: qsTr("The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.")
 	filterPlaceholder: qsTr("Name of the organization")
 	emptyText: partnersPage.filterText.trim() === ""
-			   ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+			   ? (AuthorizationController.connectionCodesEnabled
+				  ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+				  : qsTr("No partners yet. Find one in the directory."))
 			   : qsTr("No organization of the address book has this name.")
 	showCreateButton: false
 	canOpenItems: false
@@ -217,7 +219,7 @@ SimpleCollectionPage {
 			Text {
 				objectName: "PartnersInviteButton"
 				text: qsTr("Invite partner")
-				visible: partnersPage.__canConnect
+				visible: partnersPage.__canConnect && AuthorizationController.connectionCodesEnabled
 				width: Math.min(implicitWidth, partnersPage.contentWidth)
 				elide: Text.ElideRight
 				font.pixelSize: Style.fontSizeM
