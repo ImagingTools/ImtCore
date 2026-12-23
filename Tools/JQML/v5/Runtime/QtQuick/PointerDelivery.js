@@ -551,7 +551,8 @@ function listen(element){
     })
     window.addEventListener('mousemove', (e) => {
         let p = pointOf(e)
-        move(p.x, p.y, scene.grabber ? e.buttons : NoButton, modifiersOf(e))
+        // A DragHandler needs the held buttons while it is still waiting for the drag threshold.
+        move(p.x, p.y, scene.grabber || scene.passive.length ? e.buttons : NoButton, modifiersOf(e))
     })
     window.addEventListener('mouseup', (e) => {
         let p = pointOf(e)
