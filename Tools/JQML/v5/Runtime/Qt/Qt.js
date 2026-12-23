@@ -319,9 +319,9 @@ function moduleComponent(moduleUri, typeName, mode){
     let type = Object.prototype.hasOwnProperty.call(types, name) ? types[name] : null
     if(!type) return failedComponent('', ':-1 Module "' + module + '" contains no type named "' + name + '"\n')
     let component = new Component(null, (parent, ctx, steps) => buildClass(load(type), parent, steps))
-    // a type of a qmldir module is a file: the component has its url
+    // a type of a qmldir module is a file: the component has its url (the key of a file outside /qml/ is one already)
     let key = Object.keys(files).find(path => files[path] === type)
-    component.$v[Component.URL] = key ? 'qrc:/qml/' + key : ''
+    component.$v[Component.URL] = !key ? '' : key.startsWith('qrc:/') ? key : 'qrc:/qml/' + key
     return component
 }
 

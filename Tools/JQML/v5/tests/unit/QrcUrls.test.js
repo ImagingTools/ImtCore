@@ -169,6 +169,35 @@ Item {
     }
 })
 
+test('a component made by module and type name has the qrc url of its file', () => {
+    for(const [prefix, url] of [['/qml/Shop', 'qrc:/qml/Shop/Page.qml'], ['/Shop', 'qrc:/Shop/Page.qml']]){
+        const code = bundle({
+            'app/Main.qml': `import QtQuick
+import Shop 1.0
+Item {
+    property url componentUrl
+    property var page
+    Component.onCompleted: {
+        let component = Qt.createComponent("Shop", "Page")
+        componentUrl = component.url
+        page = Qt.createComponent(component.url).createObject(this)
+    }
+}`,
+            'Shop/qmldir': 'module Shop\nPage 1.0 Page.qml\n',
+            'Shop/Page.qml': 'import QtQuick\nItem { objectName: "page" }\n',
+            'Shop/Shop.qrc': `<RCC><qresource prefix="${prefix}"><file>Page.qml</file></qresource></RCC>`,
+            'app/app.json': '{ "dirs": ["../Shop"] }',
+        }, 'app/Main.qml', 'app/app.json')
+        const { root, dispose } = load(applicationPart(code))
+        try {
+            assert.equal(root.componentUrl, url)
+            assert.equal(root.page.objectName, 'page')
+        } finally {
+            dispose()
+        }
+    }
+})
+
 test('a module file keeps its module url when its .qrc declares the same path', () => {
     let code = bundle({
         'app/Main.qml': 'import QtQuick 2.15\nimport mymodule 1.0\nItem { Thing {} }\n',
