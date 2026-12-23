@@ -149,7 +149,6 @@ public:
 
 		return true;
 	}
-	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
 	virtual QByteArray GetSystemTenantId() const override { return {}; }
 	virtual bool EnsureSystemTenant() override { return false; }
 };
