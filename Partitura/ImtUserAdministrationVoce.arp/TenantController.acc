@@ -256,9 +256,6 @@
                     <AttributeInfo Id="ContractTypeRepository" Type="Reference" ExportId="ContractTypeRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="CrossTenantMessageRepository" Type="Reference" ExportId="CrossTenantMessageRepository">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -330,9 +327,6 @@
                     </AttributeInfo>
                     <AttributeInfo Id="NotificationInboxController" Type="Reference" ExportId="NotificationInboxController">
                         <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="CrossTenantMessageBroker" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="TenantContractManager/CrossTenantMessageBroker"/>
                     </AttributeInfo>
                     <AttributeInfo Id="InvitationManager" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TenantMembershipManager/TenantInvitationManager"/>
@@ -453,9 +447,6 @@
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>
                                 <AttributeInfo Id="AuditLog" Type="Reference" ExportId="AuditLog">
-                                    <Data IsEnabled="false"/>
-                                </AttributeInfo>
-                                <AttributeInfo Id="CrossTenantMessageBroker" Type="Reference" ExportId="CrossTenantMessageBroker">
                                     <Data IsEnabled="false"/>
                                 </AttributeInfo>
                                 <AttributeInfo Id="InvitationManager" Type="Reference" ExportId="InvitationManager">
@@ -603,9 +594,7 @@
         <Component ExportedId="TenantDirectory" ComponentId="TenantContractManager/TenantDirectory"/>
         <Component ExportedId="RelationshipProvider" ComponentId="TenantContractManager/RelationshipProvider"/>
         <Component ExportedId="DelegatedAccess" ComponentId="TenantContractManager/DelegatedAccess"/>
-        <Component ExportedId="CrossTenantMessageBroker" ComponentId="TenantContractManager/CrossTenantMessageBroker"/>
         <Component ExportedId="ContractNotificationPublisher" ComponentId="TenantContractManager/ContractNotificationPublisher"/>
-        <Component ExportedId="CrossTenantMessageNotificationPublisher" ComponentId="TenantContractManager/CrossTenantMessageNotificationPublisher"/>
         <Component ExportedId="ContractManager" ComponentId="TenantContractManager/ContractManager"/>
     </ExportedComponents>
 </Acf>

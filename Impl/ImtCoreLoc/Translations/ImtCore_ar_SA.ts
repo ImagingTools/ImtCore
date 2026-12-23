@@ -5743,14 +5743,14 @@
     <message>
         <location filename="../../../Include/imtclientgql/CWebSocketClientComp.cpp" line="+157"/>
         <location filename="../../../Include/imtloggui/CLoginEventItem.cpp" line="+51"/>
-        <location filename="../../../Include/imtrest/CWebSocketServerComp.cpp" line="+205"/>
+        <location filename="../../../Include/imthttp/CWebSocketServerComp.cpp" line="+205"/>
         <source>Login</source>
         <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <location line="+31"/>
         <location filename="../../../Include/imtloggui/CLoginEventItem.cpp" line="+3"/>
-        <location filename="../../../Include/imtrest/CWebSocketServerComp.cpp" line="-67"/>
+        <location filename="../../../Include/imthttp/CWebSocketServerComp.cpp" line="-67"/>
         <source>Logout</source>
         <translation>تسجيل الخروج</translation>
     </message>

@@ -62,32 +62,32 @@ public:
 
 	CMcpServletComp();
 
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
 
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
-	virtual imtrest::ConstResponsePtr OnPost(
+	virtual imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
-	virtual imtrest::ConstResponsePtr OnGet(
+				const imthttp::CHttpRequest& request) const override;
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
-	virtual imtrest::ConstResponsePtr OnDelete(
+				const imthttp::CHttpRequest& request) const override;
+	virtual imthttp::ConstResponsePtr OnDelete(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
 
 private:
-	imtrest::ConstResponsePtr CreateResponse(int statusCode, const QByteArray& body, const imtrest::IRequest& request) const;
+	imthttp::ConstResponsePtr CreateResponse(int statusCode, const QByteArray& body, const imthttp::IRequest& request) const;
 	bool IsOriginAllowed(const HeadersMap& headers) const;
 	bool IsWithinRate(const QByteArray& userId) const;
 	bool HoldsPermission(const imtgql::IGqlContext& gqlContext) const;
@@ -95,7 +95,7 @@ private:
 	/**
 		Answer 401 that tells an OAuth client where to get a token (RFC 9728, section 5.1).
 	*/
-	imtrest::ConstResponsePtr CreateUnauthorizedResponse(bool isTokenSent, const imtrest::IRequest& request) const;
+	imthttp::ConstResponsePtr CreateUnauthorizedResponse(bool isTokenSent, const imthttp::IRequest& request) const;
 	bool IsOAuthDiscoveryEnabled() const;
 	QString GetResourceUrl() const;
 	QStringList GetAuthorizationServers() const;

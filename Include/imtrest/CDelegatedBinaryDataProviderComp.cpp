@@ -6,7 +6,7 @@ namespace imtrest
 {
 
 
-// reimplemented (imtrest::IBinaryDataProvider)
+// reimplemented (imtbase::IBinaryDataProvider)
 
 bool CDelegatedBinaryDataProviderComp::GetData(
 			QByteArray& data,

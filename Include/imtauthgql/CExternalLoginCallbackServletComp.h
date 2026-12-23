@@ -27,20 +27,20 @@ public:
 
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
-	virtual imtrest::ConstResponsePtr OnGet(
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
-	virtual imtrest::ConstResponsePtr OnPost(
+				const imthttp::CHttpRequest& request) const override;
+	virtual imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 private:
-	imtrest::ConstResponsePtr ProcessCallback(const imtrest::IRequest::CommandParams& params, const imtrest::CHttpRequest& request) const;
-	imtrest::ConstResponsePtr CreatePageResponse(bool isSuccessful, const QString& message, const QByteArray& browserKey, const imtrest::CHttpRequest& request) const;
+	imthttp::ConstResponsePtr ProcessCallback(const imthttp::IRequest::CommandParams& params, const imthttp::CHttpRequest& request) const;
+	imthttp::ConstResponsePtr CreatePageResponse(bool isSuccessful, const QString& message, const QByteArray& browserKey, const imthttp::CHttpRequest& request) const;
 
 private:
 	I_REF(imtauth::IExternalLoginCallbackHandler, m_callbackHandlerCompPtr);

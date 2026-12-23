@@ -458,31 +458,6 @@ I_EXPORT_COMPONENT(
 			"Tenant Directory");
 
 I_EXPORT_COMPONENT(
-			CrossTenantMessageInfo,
-			"Entity representing a cross-tenant message exchanged through the messaging pipeline",
-			"Cross Tenant Message Info");
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageProjection,
-			"Projection applying field whitelist/blacklist to cross-tenant payloads",
-			"Cross Tenant Message Projection");
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageBroker,
-			"Broker validating, projecting, storing and dispatching cross-tenant messages",
-			"Cross Tenant Message Broker");
-
-I_EXPORT_COMPONENT(
-			OrderRequestInfo,
-			"Entity representing an order request materialized inside the target tenant (Order -> OrderRequest)",
-			"Order Request Info");
-
-I_EXPORT_COMPONENT(
-			OrderRequestHandler,
-			"Domain handler materializing order requests and reporting status feedback to the source tenant",
-			"Order Request Handler");
-
-I_EXPORT_COMPONENT(
 			TenantDocumentNameProvider,
 			"Provides default document name from tenant name",
 			"Tenant Document Name Provider");

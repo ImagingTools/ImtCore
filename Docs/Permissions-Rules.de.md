@@ -110,7 +110,7 @@ Interne Organisationsbefehle werden mit der Produktberechtigung `/OrganizationMa
 
 | Befehle | Berechtigungsblatt des Mitglieds |
 |---|---|
-| Organisation ändern (`UpdateTenant`) | `Edit/ChangeName` oder `Edit/ChangeDescription` |
+| Organisation ändern (`UpdateTenant`) | jedes geänderte Feld mit eigenem Recht, geprüft vor der ersten Änderung: Name `Edit/ChangeName`, Beschreibung `Edit/ChangeDescription`, neue Mitglieder `Members/Edit/Invite`, entfernte Mitglieder `Members/Edit/Exclude` (selbst austreten ohne Recht), Eigentümer nur durch den Eigentümer oder einen Superuser und nur an ein Mitglied |
 | `SetTenantActive`, `RemoveTenant`, der Aktivstatus in `SetTenantProperties` | Nur Eigentümer, Ersteller und Superuser |
 | Mitglieder und Einladungen lesen | `Members/View` (eigene Mitgliedschaft erfordert keine Berechtigung) |
 | Mitglied einladen, Einladung widerrufen oder erneut senden | `Members/Edit/Invite` |

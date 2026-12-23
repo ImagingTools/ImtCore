@@ -425,7 +425,6 @@ public:
 				bool /*updateOwner*/ = false) override { return false; }
 	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
 	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
-	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
 	virtual QByteArray GetSystemTenantId() const override { return {}; }
 	virtual bool EnsureSystemTenant() override { return false; }
 };

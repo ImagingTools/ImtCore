@@ -91,20 +91,21 @@ CTenantInvitationDbDelegateComp::NewObjectQuery CTenantInvitationDbDelegateComp:
 	result.query = QString(
 		"INSERT INTO \"%1\" (\"Id\", \"UserId\", \"TenantId\", \"Status\", \"InvitedByUserId\", \"CreatedAt\", \"UpdatedAt\", \"ExpiresAt\", \"AcceptedAt\", \"RejectedAt\", \"RevokedAt\", \"RevokedByUserId\", \"LastSentAt\") "
 		"VALUES ('%2', '%3', '%4', %5, '%6', '%7', '%8', '%9', %10, %11, %12, %13, '%14');")
-		.arg(*m_tableNameAttrPtr)
-		.arg(id)
-		.arg(userId)
-		.arg(tenantId)
-		.arg(QString::number(status))
-		.arg(invitedByUserId)
-		.arg(createdAt)
-		.arg(updatedAt)
-		.arg(expiresAt)
-		.arg(acceptedAt)
-		.arg(rejectedAt)
-		.arg(revokedAt)
-		.arg(revokedByUserId)
-		.arg(lastSentAt).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					id,
+					userId,
+					tenantId,
+					QString::number(status),
+					invitedByUserId,
+					createdAt,
+					updatedAt,
+					expiresAt,
+					acceptedAt,
+					rejectedAt,
+					revokedAt,
+					revokedByUserId,
+					lastSentAt).toUtf8();
 
 	return result;
 }
@@ -133,16 +134,17 @@ QByteArray CTenantInvitationDbDelegateComp::CreateUpdateObjectQuery(
 		"\"RevokedByUserId\"=%8, "
 		"\"LastSentAt\"='%9' "
 		"WHERE \"Id\"='%10';")
-		.arg(*m_tableNameAttrPtr)
-		.arg(QString::number(static_cast<int>(invitationPtr->GetStatus())))
-		.arg(imtdb::EscapeSql(invitationPtr->GetUpdatedAt()))
-		.arg(imtdb::EscapeSql(invitationPtr->GetExpiresAt()))
-		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetAcceptedAt()))
-		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetRejectedAt()))
-		.arg(imtdb::SqlLiteralOrNull(invitationPtr->GetRevokedAt()))
-		.arg(imtdb::SqlLiteralOrNull(QString::fromUtf8(invitationPtr->GetRevokedByUserId())))
-		.arg(imtdb::EscapeSql(invitationPtr->GetLastSentAt()))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
+		.arg(
+					*m_tableNameAttrPtr,
+					QString::number(static_cast<int>(invitationPtr->GetStatus())),
+					imtdb::EscapeSql(invitationPtr->GetUpdatedAt()),
+					imtdb::EscapeSql(invitationPtr->GetExpiresAt()),
+					imtdb::SqlLiteralOrNull(invitationPtr->GetAcceptedAt()),
+					imtdb::SqlLiteralOrNull(invitationPtr->GetRejectedAt()),
+					imtdb::SqlLiteralOrNull(invitationPtr->GetRevokedAt()),
+					imtdb::SqlLiteralOrNull(QString::fromUtf8(invitationPtr->GetRevokedByUserId())),
+					imtdb::EscapeSql(invitationPtr->GetLastSentAt()),
+					imtdb::EscapeSql(QString::fromUtf8(objectId))).toUtf8();
 }
 
 

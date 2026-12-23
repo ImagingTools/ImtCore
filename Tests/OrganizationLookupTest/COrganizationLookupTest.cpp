@@ -198,6 +198,14 @@ public:
 	CInvitationFixture()
 	{
 		collection->SetUuidFieldIds({"UserId", "TenantId"});
+		// UqTenantInvitationsPending
+		collection->SetUniqueKeyGetter([](const istd::IChangeable& object){
+			const imtauth::ITenantInvitation* invitationPtr = dynamic_cast<const imtauth::ITenantInvitation*>(&object);
+
+			return invitationPtr != nullptr && invitationPtr->GetStatus() == imtauth::ITenantInvitation::TIS_PENDING
+						? QString::fromUtf8(invitationPtr->GetTenantId() + '|' + invitationPtr->GetUserId())
+						: QString();
+		});
 		collection->InitComponent();
 
 		manager->SetRef("InvitationCollection", collection);
@@ -1475,6 +1483,102 @@ void COrganizationLookupTest::testRevokeInvitationsSentBy_ReportsAnUnreadInvitat
 }
 
 
+void COrganizationLookupTest::testCreateInvitation_ClosesTheExpiredOne()
+{
+	CInvitationFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray inviterId = NewId();
+	const QByteArray expiredId = fixture.Add(tenantId, inviterId, imtauth::ITenantInvitation::TIS_PENDING, -1);
+	const QByteArray userId = fixture.Get(expiredId)->GetUserId();
+
+	// The invitations of the user to other organizations stay
+	imtauth::ITenantInvitationUniquePtr otherPtr = fixture.Get(expiredId);
+	const QByteArray otherTenantInvitationId = NewId();
+	otherPtr->SetInvitationId(otherTenantInvitationId);
+	otherPtr->SetTenantId(NewId());
+	QVERIFY(!fixture.Collection().AddObject("TenantInvitation", *otherPtr, otherTenantInvitationId).isEmpty());
+
+	const QByteArray invitationId = fixture.Manager().CreateInvitation(inviterId, userId, tenantId);
+	QVERIFY(!invitationId.isEmpty());
+	QVERIFY(invitationId != expiredId);
+	QCOMPARE(fixture.Get(invitationId)->GetStatus(), imtauth::ITenantInvitation::TIS_PENDING);
+	QCOMPARE(fixture.Manager().GetEffectiveStatus(*fixture.Get(invitationId)), imtauth::ITenantInvitation::TIS_PENDING);
+	QCOMPARE(fixture.Get(expiredId)->GetStatus(), imtauth::ITenantInvitation::TIS_EXPIRED);
+	QCOMPARE(fixture.Get(otherTenantInvitationId)->GetStatus(), imtauth::ITenantInvitation::TIS_PENDING);
+
+	// The new one is pending, and the user has one at a time
+	QVERIFY(fixture.Manager().CreateInvitation(inviterId, userId, tenantId).isEmpty());
+	QCOMPARE(fixture.Get(invitationId)->GetStatus(), imtauth::ITenantInvitation::TIS_PENDING);
+	QVERIFY(!fixture.Manager().AcceptInvitation(invitationId, userId).isEmpty());
+	QVERIFY(fixture.Manager().AcceptInvitation(expiredId, userId).isEmpty());
+}
+
+
+void COrganizationLookupTest::testCreateInvitation_RefusesWhatItCannotRead()
+{
+	CInvitationFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray inviterId = NewId();
+	const QByteArray pendingId = fixture.Add(tenantId, inviterId);
+	const QByteArray userId = fixture.Get(pendingId)->GetUserId();
+	const int count = fixture.Collection().GetElementsCount();
+
+	// The invitation that cannot be read may be a pending one
+	fixture.Collection().SetLoadFailingIds({pendingId});
+	QVERIFY(fixture.Manager().CreateInvitation(inviterId, userId, tenantId).isEmpty());
+	fixture.Collection().SetLoadFailingIds({});
+
+	fixture.Collection().SetSelectionFailing(true);
+	QVERIFY(fixture.Manager().CreateInvitation(inviterId, userId, tenantId).isEmpty());
+	fixture.Collection().SetSelectionFailing(false);
+
+	// An expired one that cannot be closed
+	const QByteArray expiredId = fixture.Add(tenantId, inviterId, imtauth::ITenantInvitation::TIS_PENDING, -1);
+	fixture.Collection().SetStoreFailing(true);
+	QVERIFY(fixture.Manager().CreateInvitation(inviterId, fixture.Get(expiredId)->GetUserId(), tenantId).isEmpty());
+	fixture.Collection().SetStoreFailing(false);
+	QCOMPARE(fixture.Collection().GetElementsCount(), count + 1);
+
+	// Only the invitations of the user are loaded, not every pending one of the organization
+	for (int i = 0; i < 20; ++i){
+		fixture.Add(tenantId, inviterId);
+	}
+	fixture.Collection().ResetLoadCount();
+	QVERIFY(!fixture.Manager().CreateInvitation(inviterId, NewId(), tenantId).isEmpty());
+	QCOMPARE(fixture.Collection().GetLoadCount(), 0);
+}
+
+
+void COrganizationLookupTest::testExpiredInvitation_IsNeitherResentNorRevoked()
+{
+	CInvitationFixture fixture;
+
+	const QByteArray tenantId = NewId();
+	const QByteArray inviterId = NewId();
+	const QByteArray expiredId = fixture.Add(tenantId, inviterId, imtauth::ITenantInvitation::TIS_PENDING, -1);
+	const QByteArray userId = fixture.Get(expiredId)->GetUserId();
+	const QString expiresAt = fixture.Get(expiredId)->GetExpiresAt();
+
+	// It is over: the user is invited again instead, before and after the new invitation closed it
+	for (int i = 0; i < 2; ++i){
+		QVERIFY(!fixture.Manager().ResendInvitation(expiredId));
+		QVERIFY(!fixture.Manager().RevokeInvitation(expiredId, inviterId));
+		QVERIFY(!fixture.Manager().RejectInvitation(expiredId, userId));
+		QCOMPARE(fixture.Get(expiredId)->GetExpiresAt(), expiresAt);
+		QCOMPARE(fixture.Manager().GetEffectiveStatus(*fixture.Get(expiredId)), imtauth::ITenantInvitation::TIS_EXPIRED);
+		if (i == 0){
+			QVERIFY(!fixture.Manager().CreateInvitation(inviterId, userId, tenantId).isEmpty());
+		}
+	}
+
+	const QByteArray pendingId = fixture.Add(tenantId, inviterId, imtauth::ITenantInvitation::TIS_PENDING, 1);
+	QVERIFY(fixture.Manager().ResendInvitation(pendingId));
+	QVERIFY(fixture.Manager().RevokeInvitation(pendingId, inviterId));
+}
+
+
 void COrganizationLookupTest::testShareDocument_RefusesUnreadRelationships()
 {
 	CShareFixture fixture;
@@ -2179,6 +2283,16 @@ public:
 				++change.removedCount;
 				change.userIds.append(userId);
 			}
+		}
+
+		return isReadable;
+	}
+
+	virtual bool RemoveAudience(const QByteArray& contractId) override
+	{
+		if (isReadable){
+			audiences.remove(contractId);
+			audienceRevisions.remove(contractId);
 		}
 
 		return isReadable;
@@ -4225,6 +4339,71 @@ void COrganizationLookupTest::testContracts_UserListChangesAreJournaled()
 	request.contractId = betweenId;
 	QVERIFY(!fixture.manager->AddContractAudience(actor, request, change, error));
 	QCOMPARE(error, QStringLiteral("The contract has no list of users"));
+}
+
+
+void COrganizationLookupTest::testContracts_RemovedDraftTakesItsUserList()
+{
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+	CContractFixture fixture;
+	fixture.audience->eligibleUserIds = {"external"};
+	QString error;
+	const QByteArray keptId = fixture.CreateAudienceContract(actor, true, error);
+	const QByteArray contractId = fixture.CreateAudienceContract(actor, true, error);
+	const QByteArray changedId = fixture.CreateAudienceContract(actor, true, error);
+	QVERIFY2(!keptId.isEmpty() && !contractId.isEmpty() && !changedId.isEmpty(), qPrintable(error));
+
+	imtauth::ContractAudienceAddRequest request;
+	request.userIds = {"external"};
+	imtauth::ContractAudienceChange change;
+	for (const QByteArray& id : {keptId, contractId, changedId}){
+		request.contractId = id;
+		QVERIFY2(fixture.manager->AddContractAudience(actor, request, change, error), qPrintable(error));
+	}
+
+	CMembershipFixture memberships;
+	icomp::TSimSharedComponentPtr<CTestCollectionComp> users, groups;
+	users->InitComponent();
+	groups->InitComponent();
+	imtauth::CIdentifiableUserInfo user;
+	QCOMPARE(users->AddObject("User", user, "external"), QByteArray("external"));
+
+	icomp::TSimComponentWrap<imtauth::CContractDelegatedAccessComp> access;
+	access.SetRef("ContractProvider", fixture.manager);
+	access.SetRef("MembershipManager", memberships.manager);
+	access.SetRef("UserCollection", users);
+	access.SetRef("GroupCollection", groups);
+	access.SetRef("TenantManager", fixture.tenantManager);
+	access.SetRef("ContractAudience", fixture.audience);
+	access.InitComponent();
+
+	// A list that cannot be removed keeps its draft: the removal is repeated
+	fixture.audience->isReadable = false;
+	QVERIFY(!fixture.manager->RemoveContract(actor, contractId, error));
+	QCOMPARE(error, QStringLiteral("The draft could not be removed"));
+	QVERIFY(fixture.manager->GetContract(contractId).IsValid());
+	fixture.audience->isReadable = true;
+
+	QVERIFY2(fixture.manager->RemoveContract(actor, contractId, error), qPrintable(error));
+	QVERIFY(!fixture.manager->GetContract(contractId).IsValid());
+
+	// The list goes also with a draft that no longer has the users as a party
+	imtauth::CContractInfo changedDraft;
+	changedDraft.SetContractId(changedId);
+	changedDraft.SetName(QStringLiteral("Terms of use"));
+	QVERIFY2(fixture.manager->UpdateContract(actor, changedDraft, fixture.manager->GetContract(changedId)->GetRevision(), error), qPrintable(error));
+	QVERIFY(imtauth::FindAudienceParty(*fixture.manager->GetContract(changedId)) < 0);
+	QVERIFY2(fixture.manager->RemoveContract(actor, changedId, error), qPrintable(error));
+	QCOMPARE(fixture.audience->audiences.keys(), QByteArrayList({keptId}));
+
+	// The permissions of the users of the list are read without a failure
+	bool isRead = false;
+	QVERIFY(access.GetDelegatedPermissions("external", tenantId, "ProLife", &isRead).isEmpty());
+	QVERIFY(isRead);
+	isRead = false;
+	QVERIFY(access.GetDelegatingTenantIds("external", "ProLife", &isRead).isEmpty());
+	QVERIFY(isRead);
 }
 
 

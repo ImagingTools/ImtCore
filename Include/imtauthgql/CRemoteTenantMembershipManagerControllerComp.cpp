@@ -13,15 +13,6 @@ namespace imtauthgql
 
 // reimplemented (sdl::V1_0::imtauth::CTenantMembershipsGqlHandlerCompBase)
 
-sdl::V1_0::imtauth::CGetMembershipsByTenantPayload CRemoteTenantMembershipManagerControllerComp::OnGetMembershipsByTenant(
-			const sdl::V1_0::imtauth::CGetMembershipsByTenantGqlRequest& /*request*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CGetMembershipsByTenantPayload>(gqlRequest, errorMessage);
-}
-
-
 sdl::V1_0::imtauth::CGetMembershipsByUserPayload CRemoteTenantMembershipManagerControllerComp::OnGetMembershipsByUser(
 			const sdl::V1_0::imtauth::CGetMembershipsByUserGqlRequest& /*request*/,
 			const ::imtgql::CGqlRequest& gqlRequest,
@@ -46,33 +37,6 @@ sdl::V1_0::imtauth::CFindMembershipPayload CRemoteTenantMembershipManagerControl
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CFindMembershipPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CIsMemberPayload CRemoteTenantMembershipManagerControllerComp::OnIsMember(
-			const sdl::V1_0::imtauth::CIsMemberGqlRequest& /*request*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CIsMemberPayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CHasMinimumRolePayload CRemoteTenantMembershipManagerControllerComp::OnHasMinimumRole(
-			const sdl::V1_0::imtauth::CHasMinimumRoleGqlRequest& /*request*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CHasMinimumRolePayload>(gqlRequest, errorMessage);
-}
-
-
-sdl::V1_0::imtauth::CGetTenantInvitationsPayload CRemoteTenantMembershipManagerControllerComp::OnGetTenantInvitations(
-			const sdl::V1_0::imtauth::CGetTenantInvitationsGqlRequest& /*request*/,
-			const ::imtgql::CGqlRequest& gqlRequest,
-			QString& errorMessage) const
-{
-	return SendModelRequest<sdl::V1_0::imtauth::CGetTenantInvitationsPayload>(gqlRequest, errorMessage);
 }
 
 

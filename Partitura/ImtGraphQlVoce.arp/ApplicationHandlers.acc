@@ -174,7 +174,7 @@
     <EmbeddedRegistriesList/>
     <ExportedInterfaces>
         <Interface InterfaceId="imtgql::IGqlRequestProvider" ComponentId="ServerFramework"/>
-        <Interface InterfaceId="imtrest::IRequestServlet" ComponentId="ServerFramework"/>
+        <Interface InterfaceId="imthttp::IRequestServlet" ComponentId="ServerFramework"/>
         <Interface InterfaceId="istd::IPolymorphic" ComponentId="ServerFramework"/>
     </ExportedInterfaces>
     <ExportedComponents/>

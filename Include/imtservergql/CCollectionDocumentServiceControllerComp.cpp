@@ -796,8 +796,20 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
 			QString& errorMessage) const
 {
-	if (!m_objectCollectionCompPtr.IsValid() || gqlRequest.GetRequestContext() == nullptr){
+	if (gqlRequest.GetRequestContext() == nullptr){
 		return true;
+	}
+
+	if (m_isOrganizationCheckedAttrPtr.IsValid() && !*m_isOrganizationCheckedAttrPtr){
+		return true;
+	}
+
+	// Without the collection nobody could tell whose document it is
+	if (!m_objectCollectionCompPtr.IsValid()){
+		SendErrorMessage(0, QStringLiteral("The documents of the collection '%1' are neither opened nor saved: 'ObjectCollection' was not set").arg(QString::fromUtf8(*m_collectionIdAttrPtr)));
+		errorMessage = QStringLiteral("The access to the documents cannot be checked");
+
+		return false;
 	}
 
 	if (HasObjectAccess(*m_objectCollectionCompPtr, m_documentShareManagerCompPtr.GetPtr(), gqlRequest, {objectId}, accessLevel)){

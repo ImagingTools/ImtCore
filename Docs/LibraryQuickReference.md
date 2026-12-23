@@ -165,10 +165,10 @@ Layer 1: Foundation
 - `imtrepo` - Repository management
 
 ### Communication Domain
-- `imthttp` - HTTP protocol
-- `imtrest` - REST APIs
+- `imthttp` - Protocol and server layer (HTTP, WebSocket, TCP, UDP), HTTP clients
+- `imtrest` - REST APIs on top of `imthttp`
 - `imtmail` - Email/SMTP
-- `imtcom` - Core communication
+- `imtcom` - Core communication (see [the communication stack](Architecture/CommunicationStack.md))
 - `imtservice` - Service framework
 
 ### Code Generation Domain

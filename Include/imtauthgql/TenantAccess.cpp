@@ -271,7 +271,7 @@ bool CheckTenantPermissionsChange(
 		return true;
 	}
 
-	if (!creatorId.isEmpty() && !imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, contextUserId, isSuperuser)){
+	if (!imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, contextUserId, isSuperuser)){
 		errorMessage = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 		return false;
 	}
@@ -284,6 +284,28 @@ bool CheckTenantPermissionsChange(
 				return false;
 			}
 		}
+	}
+
+	return true;
+}
+
+
+bool CheckTenantOwnerChange(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtauth::ITenantInfo& tenant,
+			const QByteArray& newOwnerId,
+			const QByteArray& contextUserId,
+			bool isSuperuser,
+			QString& errorMessage)
+{
+	if (!isSuperuser && (contextUserId.isEmpty() || tenant.GetOwnerId() != contextUserId)){
+		errorMessage = QStringLiteral("Only the current owner can transfer ownership");
+		return false;
+	}
+
+	if (!membershipManager.IsMember(newOwnerId, tenant.GetTenantId())){
+		errorMessage = QStringLiteral("New owner must be a member of the tenant");
+		return false;
 	}
 
 	return true;

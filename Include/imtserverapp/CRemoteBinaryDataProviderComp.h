@@ -10,7 +10,7 @@
 
 // ImtCore includes
 #include <imtcom/IServerConnectionInterface.h>
-#include <imtrest/IBinaryDataProvider.h>
+#include <imtbase/IBinaryDataProvider.h>
 
 
 namespace imtserverapp
@@ -23,13 +23,13 @@ namespace imtserverapp
 */
 class CRemoteBinaryDataProviderComp:
 			public ilog::CLoggerComponentBase,
-			virtual public imtrest::IBinaryDataProvider
+			virtual public imtbase::IBinaryDataProvider
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CRemoteBinaryDataProviderComp);
-		I_REGISTER_INTERFACE(imtrest::IBinaryDataProvider);
+		I_REGISTER_INTERFACE(imtbase::IBinaryDataProvider);
 		I_ASSIGN(m_commandIdAttrPtr, "Command-ID", "ID the file is provided under, nothing is provided if not set", false, "");
 		I_ASSIGN(m_remoteDataIdAttrPtr, "RemoteDataId", "ID of the file at the other server", true, "GetServerLog");
 		I_ASSIGN(m_serverConnectionCompPtr, "ServerConnectionInterface", "Connection to the other server", true, "ServerConnectionInterface");
@@ -37,7 +37,7 @@ public:
 		I_ASSIGN(m_timeoutAttrPtr, "Timeout", "Timeout of a request in seconds", true, 30);
 	I_END_COMPONENT;
 
-	// reimplemented (imtrest::IBinaryDataProvider)
+	// reimplemented (imtbase::IBinaryDataProvider)
 	virtual bool GetData(
 				QByteArray& data,
 				const QByteArray& dataId,

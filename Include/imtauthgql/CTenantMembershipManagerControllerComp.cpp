@@ -199,39 +199,6 @@ namespace imtauthgql
 
 // reimplemented (sdl::V1_0::imtauth::CTenantMembershipsGqlHandlerCompBase)
 
-sdl::V1_0::imtauth::CGetMembershipsByTenantPayload CTenantMembershipManagerControllerComp::OnGetMembershipsByTenant(
-	const sdl::V1_0::imtauth::CGetMembershipsByTenantGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetMembershipsByTenantPayload response;
-
-	if (!m_invitationManagerCompPtr.IsValid() || !m_membershipManagerCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'InvitationManager' or 'MembershipManager' was not set", "CTenantMembershipManagerControllerComp");
-		return response;
-	}
-
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::GetMembershipsByTenantRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-
-	if (!CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	QByteArrayList ids = m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId);
-	response.membershipIds.Emplace();
-	for (const auto& id : ids){
-		response.membershipIds->push_back(id);
-	}
-
-	return response;
-}
-
-
 sdl::V1_0::imtauth::CGetMembershipsByUserPayload CTenantMembershipManagerControllerComp::OnGetMembershipsByUser(
 	const sdl::V1_0::imtauth::CGetMembershipsByUserGqlRequest& request,
 	const ::imtgql::CGqlRequest& gqlRequest,
@@ -371,119 +338,6 @@ sdl::V1_0::imtauth::CFindMembershipPayload CTenantMembershipManagerControllerCom
 	membershipData.organizationPermissions.Emplace().FromList(membershipPtr->GetOrganizationPermissions());
 
 	response.membership = membershipData;
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CIsMemberPayload CTenantMembershipManagerControllerComp::OnIsMember(
-	const sdl::V1_0::imtauth::CIsMemberGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CIsMemberPayload response;
-
-	if (!m_membershipManagerCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'MembershipManager' was not set", "CTenantMembershipManagerControllerComp");
-		return response;
-	}
-
-	QByteArray userId;
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::IsMemberRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->userId){
-		userId = *arguments.input->userId;
-	}
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-
-	if (userId != ContextUserId(gqlRequest) && !CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	response.isMember = m_membershipManagerCompPtr->IsMember(userId, tenantId);
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CHasMinimumRolePayload CTenantMembershipManagerControllerComp::OnHasMinimumRole(
-	const sdl::V1_0::imtauth::CHasMinimumRoleGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CHasMinimumRolePayload response;
-
-	if (!m_membershipManagerCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'MembershipManager' was not set", "CTenantMembershipManagerControllerComp");
-		return response;
-	}
-
-	QByteArray userId;
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::HasMinimumRoleRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->userId){
-		userId = *arguments.input->userId;
-	}
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-
-	if (userId != ContextUserId(gqlRequest) && !CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	response.hasRole = m_membershipManagerCompPtr->IsMember(userId, tenantId);
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CGetTenantInvitationsPayload CTenantMembershipManagerControllerComp::OnGetTenantInvitations(
-	const sdl::V1_0::imtauth::CGetTenantInvitationsGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetTenantInvitationsPayload response;
-	if (!m_invitationManagerCompPtr.IsValid() || !m_membershipManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Invitation manager is not configured");
-		return response;
-	}
-
-	QByteArray tenantId;
-	imtauth::ITenantInvitationManager::Statuses statuses;
-	sdl::V1_0::imtauth::GetTenantInvitationsRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-	if (arguments.input && arguments.input->statuses){
-		for (const auto& status : *arguments.input->statuses){
-			statuses.append(static_cast<imtauth::ITenantInvitation::TenantInvitationStatus>(*status));
-		}
-	}
-
-	if (!CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	response.invitations.Emplace();
-	for (const QByteArray& invitationId : m_invitationManagerCompPtr->GetInvitationsByTenant(tenantId, statuses)){
-		imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
-		if (invitationPtr.IsValid()){
-			sdl::V1_0::imtauth::CTenantInvitationData data = ToTenantInvitationData(*invitationPtr, m_invitationManagerCompPtr->GetEffectiveStatus(*invitationPtr));
-			if (m_tenantManagerCompPtr.IsValid()){
-				imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(invitationPtr->GetTenantId());
-				if (tenantPtr.IsValid()){
-					data.tenantName = tenantPtr->GetTenantName();
-				}
-			}
-			response.invitations->push_back(data);
-		}
-	}
 
 	return response;
 }
@@ -1063,7 +917,6 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 		return response;
 	}
 
-	// Only the current owner can transfer ownership
 	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
 	if (!tenantPtr.IsValid()){
 		response.success = false;
@@ -1071,24 +924,17 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 		return response;
 	}
 
-	QByteArray currentOwnerId = tenantPtr->GetOwnerId();
-	if (currentOwnerId != contextUserId){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Only the current owner can transfer ownership");
-		return response;
-	}
-
 	// Prevent transfer to self
-	if (newOwnerId == contextUserId){
+	if (newOwnerId == contextUserId && tenantPtr->GetOwnerId() == contextUserId){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Cannot transfer ownership to yourself");
 		return response;
 	}
 
-	// Verify the new owner is a member of the tenant
-	if (!m_membershipManagerCompPtr->IsMember(newOwnerId, tenantId)){
+	QString ownerError;
+	if (!CheckTenantOwnerChange(*m_membershipManagerCompPtr, *tenantPtr, newOwnerId, contextUserId, false, ownerError)){
 		response.success = false;
-		response.errorMessage = QStringLiteral("New owner must be a member of the tenant");
+		response.errorMessage = ownerError;
 		return response;
 	}
 

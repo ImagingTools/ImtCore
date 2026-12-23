@@ -44,6 +44,7 @@ public:
 		I_ASSIGN(m_creatorBindingEntityTypeAttrPtr, "CreatorBindingEntityType", "Entity type of the bindings of the creating organization, as the users delegate writes them", true, "CreatedUsers");
 		I_ASSIGN(m_connectionsTableNameAttrPtr, "ConnectionsTableName", "Table of the users connected to the organizations, as CUserTenantConnectionsComp keeps them", true, "UserTenantConnections");
 		I_ASSIGN(m_revisionsTableNameAttrPtr, "RevisionsTableName", "Table of the revisions of the lists", true, "ContractAudienceRevisions");
+		I_ASSIGN(m_contractsTableNameAttrPtr, "ContractsTableName", "Table of the contracts: SQLite has no migrations, so there the lists of the removed ones are removed when the lists are first used", true, "TenantContracts");
 	I_END_COMPONENT;
 
 	/**
@@ -59,6 +60,7 @@ public:
 	// reimplemented (imtauth::IContractAudience)
 	virtual bool AddUsers(const imtauth::ContractAudienceAddRequest& request, imtauth::ContractAudienceChange& change) override;
 	virtual bool RemoveUsers(const QByteArray& contractId, const QByteArrayList& userIds, imtauth::ContractAudienceChange& change) override;
+	virtual bool RemoveAudience(const QByteArray& contractId) override;
 	virtual bool ListAudience(const imtauth::ContractAudienceListRequest& request, imtauth::ContractAudiencePage& page) const override;
 	virtual bool ListCandidates(const imtauth::ContractAudienceCandidateRequest& request, imtauth::ContractAudienceCandidatePage& page) const override;
 	virtual bool GetUserAudiences(const QByteArray& userId, imtauth::UserAudienceEntries& entries) const override;
@@ -85,6 +87,11 @@ private:
 	*/
 	QString CreateRevisionStatement(const QByteArray& contractId) const;
 	bool EnsureTable() const;
+
+	/**
+		Remove the lists whose contract is gone: the drafts removed before RemoveAudience left them.
+	*/
+	bool RemoveOrphanedAudiences() const;
 
 	/**
 		The users of \c userIds the organization can add: active users that are its members, its owner or created by it.
@@ -124,6 +131,7 @@ private:
 	I_ATTR(QByteArray, m_creatorBindingEntityTypeAttrPtr);
 	I_ATTR(QByteArray, m_connectionsTableNameAttrPtr);
 	I_ATTR(QByteArray, m_revisionsTableNameAttrPtr);
+	I_ATTR(QByteArray, m_contractsTableNameAttrPtr);
 
 	mutable QMutex m_tableMutex;
 	mutable bool m_isTableReady = false;

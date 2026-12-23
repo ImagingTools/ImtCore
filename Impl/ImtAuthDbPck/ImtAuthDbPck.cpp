@@ -243,16 +243,6 @@ I_EXPORT_COMPONENT(
 			"Tenant Connection Request Manager");
 
 I_EXPORT_COMPONENT(
-			CrossTenantMessageDatabaseDelegate,
-			"SQL delegate for cross-tenant messages (hydration, INSERT/UPDATE/DELETE)",
-			"Cross Tenant Message Database Delegate");
-
-I_EXPORT_COMPONENT(
-			OrderRequestDatabaseDelegate,
-			"SQL delegate for order requests (hydration, INSERT/UPDATE/DELETE)",
-			"Order Request Database Delegate");
-
-I_EXPORT_COMPONENT(
 			OAuthRecordDatabaseDelegate,
 			"SQL delegate of the records of the OAuth authorization server (clients, grants)",
 			"OAuth Record Database Delegate");

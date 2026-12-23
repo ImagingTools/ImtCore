@@ -21,10 +21,13 @@ private slots:
 	void testTicketAction_QuotedValueIsNotTakenIntoTheText();
 	void testTicket_IdsAreStoredAsGiven();
 	void testTenant_NameAndDescription();
-	void testCrossTenantMessage_PayloadAndError();
-	void testOrderRequest_Notes();
+	void testTenant_PermissionsTableHasADefaultName();
+	void testTenantInvitation_IdsAndTimes();
 	void testUserSettings_SettingsText();
 	void testConversation_Name();
+	void testMessage_ContentAndIds();
+	void testMessageStatus_Ids();
+	void testParticipant_Ids();
 	void testJobTicket_NameAndParams();
 };
 

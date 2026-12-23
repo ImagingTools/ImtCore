@@ -69,7 +69,6 @@
 #include <imtauthgql/CTenantManagerControllerComp.h>
 #include <imtauthgql/CTenantMembershipManagerControllerComp.h>
 #include <imtauthgql/CTenantNotificationPublisherComp.h>
-#include <imtauthgql/CCrossTenantMessageNotificationPublisherComp.h>
 #include <imtauthgql/CConnectionCodesNotificationPublisherComp.h>
 #include <imtauthgql/CTenantConnectionsSelectControllerComp.h>
 #include <imtauthgql/CRemoteTenantCollectionDocumentServiceControllerComp.h>
@@ -159,7 +158,6 @@ typedef imtauthgql::CRemoteTenantMembershipManagerControllerComp RemoteTenantMem
 typedef imtauthgql::CTenantManagerControllerComp TenantManagerController;
 typedef imtauthgql::CTenantMembershipManagerControllerComp TenantMembershipManagerController;
 typedef imtauthgql::CTenantNotificationPublisherComp TenantNotificationPublisher;
-typedef imtauthgql::CCrossTenantMessageNotificationPublisherComp CrossTenantMessageNotificationPublisher;
 typedef imtauthgql::CConnectionCodesNotificationPublisherComp ConnectionCodesNotificationPublisher;
 typedef imtauthgql::CTenantConnectionsSelectControllerComp TenantConnectionsSelectController;
 typedef imtauthgql::CRemoteTenantCollectionDocumentServiceControllerComp RemoteTenantCollectionDocumentService;

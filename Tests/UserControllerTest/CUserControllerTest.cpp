@@ -24,6 +24,7 @@
 #include <icomp/TMakeComponentWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <iprm/CIdParam.h>
 #include <iprm/TParamsPtr.h>
 #include <iser/CMinimalVersionInfo.h>
 #include <itest/CStandardTestExecutor.h>
@@ -365,7 +366,7 @@ public:
 	I_END_COMPONENT
 
 	CTestApplicationInfoComp()
-		:m_versionInfo(nullptr, false)
+		:m_versionInfo(&m_versionedObject, false)
 	{
 	}
 
@@ -386,6 +387,7 @@ public:
 	}
 
 private:
+	iprm::CIdParam m_versionedObject;
 	iser::CMinimalVersionInfo m_versionInfo;
 };
 
@@ -634,7 +636,6 @@ public:
 	virtual bool UpdateTenant(const QByteArray& /*tenantId*/, const QString& /*tenantName*/, const QString& /*description*/, const QByteArray& /*ownerId*/, bool /*updateOwner*/) override { return false; }
 	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
 	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
-	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
 	virtual QByteArray GetSystemTenantId() const override { return QByteArray(); }
 	virtual bool EnsureSystemTenant() override { return false; }
 };
