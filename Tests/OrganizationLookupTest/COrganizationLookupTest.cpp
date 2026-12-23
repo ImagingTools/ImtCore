@@ -4,10 +4,14 @@
 
 // STL includes
 #include <atomic>
+#include <functional>
 #include <thread>
+#include <utility>
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QScopedPointer>
+#include <QtCore/QThread>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -21,6 +25,8 @@
 // ImtCore includes
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserInfo.h>
+#include <imtauth/AuditLog.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/IContractGroupMembers.h>
 #include <imtauth/IContractJournal.h>
 #include <imtauth/imtauth.h>
@@ -2758,6 +2764,11 @@ public:
 			return QByteArray();
 		}
 
+		if (onConnecting){
+			const std::function<void()> callback = std::exchange(onConnecting, nullptr);
+			callback();
+		}
+
 		QByteArray& connectionId = connections[{qMin(tenantId, otherTenantId), qMax(tenantId, otherTenantId)}];
 		if (connectionId.isEmpty()){
 			connectionId = NewId();
@@ -2767,6 +2778,8 @@ public:
 	}
 
 	QHash<QPair<QByteArray, QByteArray>, QByteArray> connections;
+	/// Called once, before the next connection is made
+	std::function<void()> onConnecting;
 };
 
 
@@ -3363,6 +3376,43 @@ public:
 };
 
 
+/**
+	Keeps the events of the written audit messages.
+*/
+class CTestAuditLogComp:
+			public icomp::CComponentBase,
+			virtual public imtauth::IAuditLog
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestAuditLogComp);
+		I_REGISTER_INTERFACE(imtauth::IAuditLog);
+	I_END_COMPONENT;
+
+	// reimplemented (imtauth::IAuditLog)
+	virtual bool AddAuditMessage(const imtauth::IAuditMessage& message) override
+	{
+		eventIds.append(message.GetEventId());
+
+		return true;
+	}
+	virtual bool GetAuditMessages(const Query&, int, int, AuditMessages&, int* = nullptr) const override { return false; }
+
+	// reimplemented (ilog::IMessageConsumer)
+	virtual bool IsMessageSupported(int = -1, int = -1, const istd::IInformationProvider* = nullptr) const override { return true; }
+	virtual void AddMessage(const MessagePtr& messagePtr) override
+	{
+		const imtauth::IAuditMessage* auditMessagePtr = dynamic_cast<const imtauth::IAuditMessage*>(messagePtr.GetPtr());
+		if (auditMessagePtr != nullptr){
+			AddAuditMessage(*auditMessagePtr);
+		}
+	}
+
+	QByteArrayList eventIds;
+};
+
+
 class CTestTenantManagerControllerComp: public imtauthgql::CTenantManagerControllerComp
 {
 public:
@@ -3402,7 +3452,66 @@ public:
 		controller->SetRef("UserCollection", contracts.users);
 		controller->SetRef("TenantConnectionRequestManager", connectionManager);
 		controller->SetRef("ContractManager", contracts.manager);
+		auditLog->InitComponent();
+		controller->SetRef("AuditLog", auditLog);
 		controller->InitComponent();
+	}
+
+	/**
+		An organization stored by a request that was interrupted right after it: without a member, a contract and an entry in the log.
+	*/
+	QByteArray AddInterrupted(const QString& name)
+	{
+		return contracts.tenantManager->CreatePartnerTenant(
+					NewId(),
+					name,
+					QString(),
+					partnerOwnerId,
+					s_tenantId,
+					{QByteArrayLiteral("/Devices/View")});
+	}
+
+	imtauth::ContractActor GetActor(const QByteArray& userId, const QByteArray& tenantId) const
+	{
+		imtauth::ContractActor retVal;
+		retVal.tenantId = tenantId;
+		retVal.userId = userId;
+		retVal.productId = s_productId;
+
+		return retVal;
+	}
+
+	/**
+		An offer of the organization to the partner, sent and not signed.
+	*/
+	QByteArray SendOffer(const QByteArray& partnerTenantId)
+	{
+		const imtauth::ContractActor actor = GetActor(administratorId, s_tenantId);
+		connectionManager->EnsureConnection(s_tenantId, partnerTenantId);
+
+		imtauth::IContractInfo::Party ownParty;
+		ownParty.tenantId = s_tenantId;
+		ownParty.roleId = QByteArrayLiteral("partnerRole");
+		imtauth::IContractInfo::Party partnerParty;
+		partnerParty.tenantId = partnerTenantId;
+		partnerParty.roleId = QByteArrayLiteral("partnerRole");
+		imtauth::IContractInfo::Link link;
+		link.tenantAId = s_tenantId;
+		link.tenantBId = partnerTenantId;
+
+		imtauth::CContractInfo draft;
+		draft.SetName(QStringLiteral("Offer"));
+		draft.SetParties({ownParty, partnerParty});
+		draft.SetLinks({link});
+
+		QString error;
+		const QByteArray contractId = contracts.manager->CreateContract(actor, draft, error);
+		const imtauth::IContractInfoUniquePtr contractPtr = contracts.manager->GetContract(contractId);
+		if (!contractPtr.IsValid() || !contracts.manager->SubmitContract(actor, contractId, contractPtr->GetRevision(), error)){
+			return QByteArray();
+		}
+
+		return contractId;
 	}
 
 	void AddUser(const QByteArray& userId, const QString& name)
@@ -3535,6 +3644,7 @@ public:
 	const QByteArray partnerOwnerId = NewId();
 	icomp::TSimSharedComponentPtr<CTestConnectionManagerComp> connectionManager;
 	CContractFixture contracts;
+	icomp::TSimSharedComponentPtr<CTestAuditLogComp> auditLog;
 	icomp::TSimSharedComponentPtr<CTestTenantManagerControllerComp> controller;
 	QMap<QByteArray, imtauth::CUserInfo> users;
 };
@@ -5043,6 +5153,139 @@ void COrganizationLookupTest::testPartners_ARepeatedRequestMakesNothingNew()
 				fixture.MakeInput(QStringLiteral("Other"), {"/Devices/View"}, CPartnerFixture::s_tenantId),
 				fixture.administratorId);
 	QCOMPARE(foreign.errorMessage, QStringLiteral("An organization with this ID already exists"));
+}
+
+
+void COrganizationLookupTest::testPartners_ARepeatCompletesAnInterruptedSetup()
+{
+	CPartnerFixture fixture;
+	const QByteArray tenantId = fixture.AddInterrupted(QStringLiteral("Supplier"));
+	QVERIFY(!tenantId.isEmpty());
+	QVERIFY(!fixture.contracts.memberships.Manager().IsMember(fixture.partnerOwnerId, tenantId));
+
+	// The owner is the stored one, whoever the repeat names
+	sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}, tenantId);
+	input.ownerId = fixture.administratorId;
+	const CPartnerFixture::Answer completed = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(completed.errorMessage, QString());
+	QCOMPARE(completed.tenantId, tenantId);
+	QVERIFY(!completed.contractId.isEmpty());
+	QVERIFY(fixture.contracts.memberships.Manager().IsMember(fixture.partnerOwnerId, tenantId));
+	QVERIFY(!fixture.contracts.memberships.Manager().IsMember(fixture.administratorId, tenantId));
+	QVERIFY(fixture.connectionManager->AreConnected(CPartnerFixture::s_tenantId, tenantId));
+	QCOMPARE(fixture.auditLog->eventIds, QByteArrayList({imtauth::ApplicationAuditEvents::s_partnerOrganizationCreated}));
+
+	// The setup is complete now
+	QCOMPARE(fixture.Create(input, fixture.administratorId).contractId, completed.contractId);
+	QCOMPARE(fixture.auditLog->eventIds.size(), 1);
+
+	// Interrupted after the owner became a member, or after the offer was withdrawn
+	const QByteArray withMemberId = fixture.AddInterrupted(QStringLiteral("Second supplier"));
+	QVERIFY(!fixture.contracts.memberships.Manager().AddMembership(fixture.partnerOwnerId, withMemberId).isEmpty());
+	const QByteArray offerId = fixture.SendOffer(withMemberId);
+	QString error;
+	QVERIFY2(fixture.contracts.manager->CancelContract(
+				fixture.GetActor(fixture.administratorId, CPartnerFixture::s_tenantId),
+				offerId,
+				QStringLiteral("Not signed"),
+				error), qPrintable(error));
+
+	const CPartnerFixture::Answer second = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Second supplier"), {"/Devices/View"}, withMemberId),
+				fixture.administratorId);
+	QCOMPARE(second.errorMessage, QString());
+	QVERIFY(!second.contractId.isEmpty());
+	QVERIFY(second.contractId != offerId);
+	QCOMPARE(fixture.auditLog->eventIds.size(), 2);
+}
+
+
+/**
+	The repeat comes when the organization is stored and its contract is not. It is stopped at the lock of the command, so it
+	reads the storages of the test only after the first request.
+*/
+void COrganizationLookupTest::testPartners_ARepeatDuringTheFirstRequestWaitsForIt()
+{
+	CPartnerFixture fixture;
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}, NewId());
+
+	CPartnerFixture::Answer repeated;
+	bool isRepeatWaiting = false;
+	QScopedPointer<QThread> threadPtr;
+	fixture.connectionManager->onConnecting = [&](){
+		threadPtr.reset(QThread::create([&](){
+			repeated = fixture.Create(input, fixture.administratorId);
+		}));
+		threadPtr->start();
+		isRepeatWaiting = !threadPtr->wait(500);
+	};
+
+	const CPartnerFixture::Answer first = fixture.Create(input, fixture.administratorId);
+	QVERIFY(!threadPtr.isNull());
+	QVERIFY(threadPtr->wait(10000));
+
+	QVERIFY(isRepeatWaiting);
+	QCOMPARE(first.errorMessage, QString());
+	QCOMPARE(repeated.errorMessage, QString());
+	QCOMPARE(repeated.tenantId, first.tenantId);
+	QCOMPARE(repeated.contractId, first.contractId);
+	QCOMPARE(fixture.contracts.contracts->GetElementsCount(), 1);
+	QCOMPARE(fixture.auditLog->eventIds.size(), 1);
+}
+
+
+void COrganizationLookupTest::testPartners_AnOfferThePartnerRefusedIsNotSignedForIt()
+{
+	CPartnerFixture fixture;
+	const QByteArray tenantId = fixture.AddInterrupted(QStringLiteral("Supplier"));
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}, tenantId);
+	const QString refusal = QStringLiteral("The organization is set up already, but has no such contract in force. Offer it a contract.");
+
+	// Sent and waiting for the partner
+	const QByteArray offerId = fixture.SendOffer(tenantId);
+	QVERIFY(!offerId.isEmpty());
+	QCOMPARE(fixture.Create(input, fixture.administratorId).errorMessage, refusal);
+
+	QString error;
+	QVERIFY2(fixture.contracts.manager->DeclineContract(
+				fixture.GetActor(fixture.partnerOwnerId, tenantId),
+				offerId,
+				QStringLiteral("Not interested"),
+				error), qPrintable(error));
+	QCOMPARE(fixture.Create(input, fixture.administratorId).errorMessage, refusal);
+
+	QVERIFY2(fixture.contracts.manager->CancelContract(
+				fixture.GetActor(fixture.administratorId, CPartnerFixture::s_tenantId),
+				offerId,
+				QStringLiteral("Declined"),
+				error), qPrintable(error));
+	QCOMPARE(fixture.Create(input, fixture.administratorId).errorMessage, refusal);
+	QCOMPARE(fixture.contracts.contracts->GetElementsCount(), 1);
+}
+
+
+void COrganizationLookupTest::testPartners_AFailedRollbackSaysHowToGoOn()
+{
+	CPartnerFixture fixture;
+	fixture.contracts.tenantCollection->SetRemovalFailing(true);
+
+	sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"});
+	input.partnerRoleId = QByteArrayLiteral("unknownRole");
+	const CPartnerFixture::Answer failed = fixture.Create(input, fixture.administratorId);
+	QVERIFY(!failed.tenantId.isEmpty());
+	QVERIFY(failed.contractId.isEmpty());
+	QVERIFY(failed.errorMessage.startsWith(QStringLiteral("The role 'unknownRole' is not available for a party")));
+	QVERIFY(failed.errorMessage.contains(QString(failed.tenantId)));
+
+	// The answer names the ID the caller did not choose, and the repeat with it completes the organization
+	const CPartnerFixture::Answer repeated = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}, failed.tenantId),
+				fixture.administratorId);
+	QCOMPARE(repeated.errorMessage, QString());
+	QCOMPARE(repeated.tenantId, failed.tenantId);
+	QVERIFY(!repeated.contractId.isEmpty());
+	QVERIFY(fixture.contracts.memberships.Manager().IsMember(fixture.partnerOwnerId, failed.tenantId));
+	QCOMPARE(fixture.auditLog->eventIds.size(), 1);
 }
 
 

@@ -149,7 +149,8 @@ public:
 
 	/**
 		Get the ID of the organization that set this one up for its partner.
-		Its administrators choose the permission scope instead of the creator user, and the scope never exceeds its own.
+		Its administrators choose the permission scope instead of the creator user, and give nothing its own scope lacks then.
+		Its scope narrowed later does not narrow this one.
 		Empty for every other organization. The organization is independent, unlike a sub-organization.
 	*/
 	virtual QByteArray GetCreatorTenantId() const = 0;

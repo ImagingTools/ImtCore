@@ -144,6 +144,7 @@ input CreatePartnerTenantInput {
 }
 
 type CreatePartnerTenantPayload {
+	# Given with an error as well, when the organization was left without the contract: a repeat with this ID completes it
 	tenantId: ID
 	contractId: ID
 	errorMessage: String

@@ -6,6 +6,7 @@
 #include <icomp/CComponentBase.h>
 
 // Qt includes
+#include <QtCore/QMutex>
 #include <QtCore/QSet>
 
 // ImtCore includes
@@ -155,13 +156,28 @@ private:
 	imtauth::ITenantInfoUniquePtr ReadPartnerTenant(const QByteArray& creatorTenantId, const QByteArray& tenantId, QString& errorMessage) const;
 
 	/**
-		The contract of an organization set up by an earlier request. An organization that never had a contract gets it now;
-		one that had others is not bound again, as it decides on its contracts itself.
+		The contract of an organization set up by an earlier request. One that has other contracts is not bound again, as it
+		decides on its contracts itself; an offer withdrawn without a refusal of the partner does not count.
+		\param contractId	The contract, empty when the earlier request did not come to it and the setup is to be completed.
+		\return False when the contracts could not be read or the organization is not bound again.
 	*/
-	QByteArray FindPartnerContract(
-				const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+	bool FindPartnerContract(
 				const imtauth::ContractActor& actor,
 				const QByteArray& partnerTenantId,
+				const QByteArray& partnerRoleId,
+				QByteArray& contractId,
+				QString& errorMessage) const;
+
+	/**
+		Make the owner a member of the stored organization of a partner, conclude the contract with it and write that to the log
+		of the organization that sets it up. A member the owner is already stays one, so it completes an interrupted setup.
+		\return The contract, empty when it was not concluded.
+	*/
+	QByteArray CompletePartnerTenant(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const sdl::V1_0::imtauth::CCreatePartnerTenantInput& input,
+				const imtauth::ContractActor& actor,
+				const imtauth::ITenantInfo& partnerTenant,
 				QString& errorMessage) const;
 
 	/**
@@ -182,6 +198,9 @@ private:
 	I_REF(imtauth::IAddressBookProvider, m_addressBookProviderCompPtr);
 	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
+
+	// A repeated request waits for the first one: a contract being concluded is not visible to it yet
+	mutable QMutex m_partnerSetupMutex;
 };
 
 

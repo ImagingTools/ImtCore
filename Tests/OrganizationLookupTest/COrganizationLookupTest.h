@@ -48,6 +48,10 @@ private slots:
 	// Organizations of partners
 	void testPartners_SetUpWithTheContractInForce();
 	void testPartners_ARepeatedRequestMakesNothingNew();
+	void testPartners_ARepeatCompletesAnInterruptedSetup();
+	void testPartners_ARepeatDuringTheFirstRequestWaitsForIt();
+	void testPartners_AnOfferThePartnerRefusedIsNotSignedForIt();
+	void testPartners_AFailedRollbackSaysHowToGoOn();
 	void testPartners_NothingBeyondTheScopeOfTheCreatorOrganization();
 	void testPartners_TheScopeIsChangedFromTheCreatorOrganizationOnly();
 	void testPartners_ThePersonNeedsBothRightsToTheContracts();
