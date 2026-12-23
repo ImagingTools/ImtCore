@@ -322,11 +322,6 @@ I_EXPORT_COMPONENT(
 			"Tenant Notification Publisher");
 
 I_EXPORT_COMPONENT(
-			CrossTenantMessageNotificationPublisher,
-			"Publisher for cross-tenant message notifications (incoming messages, status changes) via WebSocket",
-			"Cross-Tenant Message Notification Publisher");
-
-I_EXPORT_COMPONENT(
 			ConnectionCodesNotificationPublisher,
 			"Publisher for tenant connection codes notifications (created, revoked, expired) via WebSocket",
 			"Connection Codes Notification Publisher");

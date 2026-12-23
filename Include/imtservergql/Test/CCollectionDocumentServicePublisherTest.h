@@ -31,7 +31,7 @@ public:
 	void AddSubscriber(
 				const QByteArray& subscriptionId,
 				const QByteArray& commandId,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				imtgql::IGqlContextSharedPtr contextPtr = imtgql::IGqlContextSharedPtr());
 
 	QList<PushedData> m_pushedData;
@@ -46,7 +46,7 @@ protected:
 				const QByteArray& subscriptionId,
 				const QByteArray& commandId,
 				const QByteArray& data,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				const bool useAwsStyle = true) const override;
 };
 

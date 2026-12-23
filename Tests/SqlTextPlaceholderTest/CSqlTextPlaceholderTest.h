@@ -26,8 +26,6 @@ private slots:
 	void testTenantConnectionCode_Code();
 	void testTenantInvitation_IdsAndTimes();
 	void testTenantConnectionRequest_Message();
-	void testCrossTenantMessage_PayloadAndError();
-	void testOrderRequest_Notes();
 	void testUserSettings_SettingsText();
 	void testConversation_Name();
 	void testMessage_ContentAndIds();

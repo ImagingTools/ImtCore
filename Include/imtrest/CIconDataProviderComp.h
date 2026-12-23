@@ -18,7 +18,7 @@ public:
 	I_BEGIN_COMPONENT(CIconDataProviderComp);
 	I_END_COMPONENT;
 
-	// reimplemented (IBinaryDataProvider)
+	// reimplemented (imtbase::IBinaryDataProvider)
 	virtual bool GetData(
 				QByteArray& data,
 				const QByteArray& dataId,

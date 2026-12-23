@@ -17,8 +17,6 @@
 #include <imtauth/ITenantConnectionRequestInfo.h>
 #include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/IAddressBookProvider.h>
-#include <imtauth/ICrossTenantMessage.h>
-#include <imtauth/IOrderRequest.h>
 #include <imtauth/IAuditLog.h>
 #include <imtbase/IObjectCollection.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants_fwd.h>
@@ -40,8 +38,6 @@ public:
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
 		I_ASSIGN(m_connectionRequestManagerCompPtr, "TenantConnectionRequestManager", "Manager for tenant connection requests", false, "TenantConnectionRequestManager");
 		I_ASSIGN(m_addressBookProviderCompPtr, "AddressBookProvider", "Address book of an organization searched and cut into portions in the database; without it the requests and the connections are collected one by one", false, "AddressBookProvider");
-		I_ASSIGN(m_messageBrokerCompPtr, "CrossTenantMessageBroker", "Broker for cross-tenant messages", false, "CrossTenantMessageBroker");
-		I_ASSIGN(m_orderRequestManagerCompPtr, "OrderRequestManager", "Manager for order requests", false, "OrderRequestManager");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: read by GetAuditMessages, written by the changes of the organizations", false, "AuditLog");
 	I_END_COMPONENT;
 
@@ -95,10 +91,6 @@ protected:
 				QString& errorMessage) const override;
 
 	// --- Connection Requests ---
-	virtual sdl::V1_0::imtauth::CGetConnectionRequestsPayload OnGetConnectionRequests(
-				const sdl::V1_0::imtauth::CGetConnectionRequestsGqlRequest& request,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CCreateConnectionRequestPayload OnCreateConnectionRequest(
 				const sdl::V1_0::imtauth::CCreateConnectionRequestGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -117,10 +109,6 @@ protected:
 				QString& errorMessage) const override;
 
 	// --- Connections ---
-	virtual sdl::V1_0::imtauth::CGetConnectionsPayload OnGetConnections(
-				const sdl::V1_0::imtauth::CGetConnectionsGqlRequest& request,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetAddressBookPayload OnGetAddressBook(
 				const sdl::V1_0::imtauth::CGetAddressBookGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -130,43 +118,7 @@ protected:
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 
-
-	virtual sdl::V1_0::imtauth::CGetCrossTenantMessagePayload OnGetCrossTenantMessage(
-				const sdl::V1_0::imtauth::CGetCrossTenantMessageGqlRequest& getCrossTenantMessageRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CGetCrossTenantMessagesPayload OnGetCrossTenantMessages(
-				const sdl::V1_0::imtauth::CGetCrossTenantMessagesGqlRequest& getCrossTenantMessagesRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CSendCrossTenantMessagePayload OnSendCrossTenantMessage(
-				const sdl::V1_0::imtauth::CSendCrossTenantMessageGqlRequest& sendCrossTenantMessageRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusPayload OnUpdateCrossTenantMessageStatus(
-				const sdl::V1_0::imtauth::CUpdateCrossTenantMessageStatusGqlRequest& updateCrossTenantMessageStatusRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CGetOrderRequestPayload OnGetOrderRequest(
-				const sdl::V1_0::imtauth::CGetOrderRequestGqlRequest& getOrderRequestRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CGetOrderRequestsPayload OnGetOrderRequests(
-				const sdl::V1_0::imtauth::CGetOrderRequestsGqlRequest& getOrderRequestsRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CConfirmOrderRequestPayload OnConfirmOrderRequest(
-				const sdl::V1_0::imtauth::CConfirmOrderRequestGqlRequest& confirmOrderRequestRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CRejectOrderRequestPayload OnRejectOrderRequest(
-				const sdl::V1_0::imtauth::CRejectOrderRequestGqlRequest& rejectOrderRequestRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CUpdateOrderRequestStatusPayload OnUpdateOrderRequestStatus(
-				const sdl::V1_0::imtauth::CUpdateOrderRequestStatusGqlRequest& updateOrderRequestStatusRequest,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
+	// --- Audit log ---
 	virtual sdl::V1_0::imtauth::CGetAuditMessagesPayload OnGetAuditMessages(
 				const sdl::V1_0::imtauth::CGetAuditMessagesGqlRequest& getAuditMessagesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -178,12 +130,6 @@ private:
 		and connection of the organization is read, then searched, ordered and cut into the portion.
 	*/
 	bool CollectAddressBook(const imtauth::AddressBookListRequest& request, imtauth::AddressBookPage& page) const;
-	// True when the caller holds any of the organization leaves in at least one of the given organizations.
-	bool HasAccessToAnyTenant(
-				const ::imtgql::CGqlRequest& gqlRequest,
-				const QByteArrayList& tenantIds,
-				const QByteArrayList& requiredOrgPermissions,
-				QString& errorMessage) const;
 
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
@@ -191,8 +137,6 @@ private:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionRequestManagerCompPtr);
 	I_REF(imtauth::IAddressBookProvider, m_addressBookProviderCompPtr);
-	I_REF(imtauth::ICrossTenantMessage, m_messageBrokerCompPtr);
-	I_REF(imtauth::IOrderRequest, m_orderRequestManagerCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
 };
 

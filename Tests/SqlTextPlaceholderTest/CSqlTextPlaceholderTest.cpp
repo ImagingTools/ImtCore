@@ -15,16 +15,12 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtauth/CCrossTenantMessage.h>
-#include <imtauth/COrderRequest.h>
 #include <imtauth/CTenantConnection.h>
 #include <imtauth/CTenantConnectionCode.h>
 #include <imtauth/CTenantConnectionRequest.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CUserSettings.h>
-#include <imtauthdb/CCrossTenantMessageDbDelegateComp.h>
-#include <imtauthdb/COrderRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionCodeDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionDbDelegateComp.h>
 #include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
@@ -380,49 +376,6 @@ void CSqlTextPlaceholderTest::testTenantConnectionRequest_Message()
 	request.SetMessage(MarkerText("message"));
 	QVERIFY(HasLiteral(delegate.Insert("TenantConnectionRequest", request), MarkerText("message")));
 	QVERIFY(HasLiteral(delegate.Update(request), MarkerText("message")));
-}
-
-
-void CSqlTextPlaceholderTest::testCrossTenantMessage_PayloadAndError()
-{
-	TDelegate<imtauthdb::CCrossTenantMessageDbDelegateComp> delegate("CrossTenantMessages");
-
-	imtauth::CrossTenantMessageInfo info;
-	info.targetObjectId = MarkerText("target").toUtf8();
-	info.customType = MarkerText("type");
-	info.payload = MarkerText("payload").toUtf8();
-	info.errorMessage = MarkerText("error");
-	imtauth::CCrossTenantMessage message;
-	message.SetMessageInfo(info);
-
-	const QByteArray insertQuery = delegate.Insert("CrossTenantMessage", message);
-	QVERIFY(HasLiteral(insertQuery, MarkerText("target")));
-	QVERIFY(HasLiteral(insertQuery, MarkerText("type")));
-	QVERIFY(HasLiteral(insertQuery, MarkerText("payload")));
-	QVERIFY(HasLiteral(insertQuery, MarkerText("error")));
-
-	const QByteArray updateQuery = delegate.Update(message);
-	QVERIFY(HasLiteral(updateQuery, MarkerText("target")));
-	QVERIFY(HasLiteral(updateQuery, MarkerText("error")));
-}
-
-
-void CSqlTextPlaceholderTest::testOrderRequest_Notes()
-{
-	TDelegate<imtauthdb::COrderRequestDbDelegateComp> delegate("OrderRequests");
-
-	imtauth::OrderRequestInfo info;
-	info.articleNumber = MarkerText("article");
-	info.note = MarkerText("note");
-	info.statusNote = MarkerText("status");
-	imtauth::COrderRequest request;
-	request.SetOrderRequestInfo(info);
-
-	const QByteArray insertQuery = delegate.Insert("OrderRequest", request);
-	QVERIFY(HasLiteral(insertQuery, MarkerText("article")));
-	QVERIFY(HasLiteral(insertQuery, MarkerText("note")));
-	QVERIFY(HasLiteral(insertQuery, MarkerText("status")));
-	QVERIFY(HasLiteral(delegate.Update(request), MarkerText("status")));
 }
 
 

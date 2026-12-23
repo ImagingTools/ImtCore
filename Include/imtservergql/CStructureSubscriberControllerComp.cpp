@@ -4,7 +4,7 @@
 
 // ImtCore includes
 #include<imtbase/IOperationContext.h>
-#include<imtrest/IProtocolEngine.h>
+#include<imthttp/IProtocolEngine.h>
 
 
 namespace imtservergql
@@ -46,14 +46,14 @@ void CStructureSubscriberControllerComp::OnUpdate(const istd::IChangeable::Chang
 	QString data = QStringLiteral("{\"NodeId\": \"%1\"}").arg(info.parentNodeId);
 	for (RequestNetworks& requestNetworks: m_registeredSubscribers){
 		for (const QByteArray& id: requestNetworks.networkRequests.keys()){
-			for (const imtrest::IRequest* networkRequest : requestNetworks.networkRequests[id]){
+			for (const imthttp::IRequest* networkRequest : requestNetworks.networkRequests[id]){
 			QByteArray body = QStringLiteral(R"({"type": "data","id": "%1","payload": {"data": %2}})")
 								  .arg(id)
 								  .arg(data).toUtf8();
 			QByteArray reponseTypeId = QByteArrayLiteral("application/json; charset=utf-8");
-			const imtrest::IProtocolEngine& engine = networkRequest->GetProtocolEngine();
+			const imthttp::IProtocolEngine& engine = networkRequest->GetProtocolEngine();
 
-			imtrest::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imtrest::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
+			imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE, body, reponseTypeId).PopInterfacePtr());
 			if (responsePtr.IsValid()){
 				m_requestManagerCompPtr->SendResponse(networkRequest->GetRequestId(), responsePtr);
 			}

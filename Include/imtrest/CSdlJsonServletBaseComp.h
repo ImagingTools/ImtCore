@@ -8,7 +8,7 @@
 
 // imtrest includes
 #include <imtrest/CHttpServletCompBase.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtrest
@@ -19,7 +19,7 @@ class CSdlJsonServletBaseComp: public imtrest::CHttpServletCompBase
 {
 public:
 	typedef imtrest::CHttpServletCompBase BaseClass;
-	typedef QSharedPointer<imtrest::IResponse> ResponsePtr;
+	typedef QSharedPointer<imthttp::IResponse> ResponsePtr;
 
 	I_BEGIN_BASE_COMPONENT(CSdlJsonServletBaseComp)
 	I_END_COMPONENT
@@ -28,14 +28,14 @@ protected:
 	template <class SdlClass>
 	bool ReadRequestToSdlStruct(
 				SdlClass& out,
-				const imtrest::CHttpRequest& request,
+				const imthttp::CHttpRequest& request,
 				ResponsePtr& response) const;
 
 	template <class SdlClass>
 	bool CreateResponseFromSdlStruct(
 			const SdlClass& input,
-			const imtrest::CHttpRequest& request,
-			IProtocolEngine::StatusCode protocolStatusCode,
+			const imthttp::CHttpRequest& request,
+			imthttp::IProtocolEngine::StatusCode protocolStatusCode,
 			ResponsePtr& response,
 			QJsonDocument::JsonFormat jsonFormat = QJsonDocument::Compact) const;
 
@@ -44,8 +44,8 @@ protected:
 			int errorCode,
 			const QString& errorString,
 			const QString& additionalInfo,
-			IProtocolEngine::StatusCode protocolStatusCode,
-			const imtrest::CHttpRequest& request) const;
+			imthttp::IProtocolEngine::StatusCode protocolStatusCode,
+			const imthttp::CHttpRequest& request) const;
 };
 
 
@@ -54,7 +54,7 @@ protected:
 template<class SdlClass>
 bool CSdlJsonServletBaseComp::ReadRequestToSdlStruct(
 			SdlClass& out,
-			const CHttpRequest& request,
+			const imthttp::CHttpRequest& request,
 			ResponsePtr& responsePtr) const
 {
 	const QByteArray requestBody = request.GetBody();
@@ -67,7 +67,7 @@ bool CSdlJsonServletBaseComp::ReadRequestToSdlStruct(
 			400,
 			"Incorrect request",
 			baseErrorString,
-			imtrest::IProtocolEngine::SC_BAD_REQUEST,
+			imthttp::IProtocolEngine::SC_BAD_REQUEST,
 			request);
 
 		return false;
@@ -82,7 +82,7 @@ bool CSdlJsonServletBaseComp::ReadRequestToSdlStruct(
 			400,
 			"Incorrect request",
 			baseErrorString,
-			imtrest::IProtocolEngine::SC_BAD_REQUEST,
+			imthttp::IProtocolEngine::SC_BAD_REQUEST,
 			request);
 
 		return false;
@@ -95,8 +95,8 @@ bool CSdlJsonServletBaseComp::ReadRequestToSdlStruct(
 template <class SdlClass>
 bool CSdlJsonServletBaseComp::CreateResponseFromSdlStruct(
 	const SdlClass& input,
-	const imtrest::CHttpRequest& request,
-	IProtocolEngine::StatusCode protocolStatusCode,
+	const imthttp::CHttpRequest& request,
+	imthttp::IProtocolEngine::StatusCode protocolStatusCode,
 	ResponsePtr& responsePtr,
 	QJsonDocument::JsonFormat jsonFormat) const
 {
@@ -111,7 +111,7 @@ bool CSdlJsonServletBaseComp::CreateResponseFromSdlStruct(
 			500,
 			"Internal error",
 			baseErrorString,
-			imtrest::IProtocolEngine::SC_INTERNAL_SERVER_ERROR,
+			imthttp::IProtocolEngine::SC_INTERNAL_SERVER_ERROR,
 			request);
 
 		return false;

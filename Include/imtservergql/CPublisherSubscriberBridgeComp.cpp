@@ -10,7 +10,7 @@
 // ImtCore includes
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtservergql
@@ -24,7 +24,7 @@ namespace imtservergql
 bool CPublisherSubscriberBridgeComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	if (!m_subscriptionManagerCompPtr.IsValid()){
@@ -33,7 +33,7 @@ bool CPublisherSubscriberBridgeComp::RegisterSubscription(
 	}
 
 	const ClientSubscription clientSubscription(GetConnectionId(networkRequest), subscriptionId);
-	const imtrest::IRequest* networkRequestPtr = &networkRequest;
+	const imthttp::IRequest* networkRequestPtr = &networkRequest;
 
 	// Register the client subscription locally (stores gqlRequest with context and networkRequest)
 	if (!BaseClass::RegisterSubscription(subscriptionId, gqlRequest, networkRequest, errorMessage)){
@@ -175,7 +175,7 @@ void CPublisherSubscriberBridgeComp::OnResponseReceived(
 	bridgeLocker.unlock();
 	for (const ClientSubscription& client : clients){
 		for (const RequestNetworks& entry : m_registeredSubscribers){
-			for (const imtrest::IRequest* requestPtr : entry.networkRequests.value(client.second)){
+			for (const imthttp::IRequest* requestPtr : entry.networkRequests.value(client.second)){
 				if (requestPtr != nullptr && GetConnectionId(*requestPtr) == client.first){
 					PushDataToSubscriber(client.second, commandId.isEmpty() ? entry.gqlRequest.GetCommandId() : commandId, payload, *requestPtr);
 				}
@@ -212,8 +212,8 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 	// The clients were told the subscription is made: without this they wait for events that never come
 	for (const ClientSubscription& client : clients){
 		for (const RequestNetworks& entry : m_registeredSubscribers){
-			const QList<const imtrest::IRequest*> requests = entry.networkRequests.value(client.second);
-			for (const imtrest::IRequest* networkRequestPtr : requests){
+			const QList<const imthttp::IRequest*> requests = entry.networkRequests.value(client.second);
+			for (const imthttp::IRequest* networkRequestPtr : requests){
 				Q_ASSERT(networkRequestPtr != nullptr);
 				if (networkRequestPtr == nullptr || GetConnectionId(*networkRequestPtr) != client.first){
 					continue;
@@ -222,9 +222,9 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 				const QByteArray body = QStringLiteral(R"({"id": "%1","type": "error","payload": [{"message": "The server behind this one refused the subscription","extensions": %2}]})")
 							.arg(QString::fromUtf8(client.second), QString::fromUtf8(extensionsJson)).toUtf8();
 
-				imtrest::ConstResponsePtr responsePtr(networkRequestPtr->GetProtocolEngine().CreateResponse(
+				imthttp::ConstResponsePtr responsePtr(networkRequestPtr->GetProtocolEngine().CreateResponse(
 							*networkRequestPtr,
-							imtrest::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
+							imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
 							body,
 							QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
 				if (responsePtr.IsValid()){

@@ -6,7 +6,7 @@
 #include <icomp/CComponentBase.h>
 
 // ImtCore includes
-#include <imtrest/IServer.h>
+#include <imtcom/IServer.h>
 #include <imtcom/IServerDispatcher.h>
 
 
@@ -20,7 +20,7 @@ namespace imtcom
 	
 	CServerDispatcherComp is the primary implementation of IServerDispatcher, providing
 	lifecycle management for HTTP and WebSocket server instances. It acts as a facade
-	for controlling multiple server implementations from the imtrest module through a
+	for controlling multiple server implementations from the imthttp module through a
 	unified protocol-based API.
 	
 	This component enables applications to start, stop, and monitor multiple communication
@@ -29,8 +29,8 @@ namespace imtcom
 	\section cserverdispatcher_features Key Features
 	
 	<b>Protocol Support:</b>
-	- PT_HTTP: HTTP/HTTPS server via imtrest::CTcpServerComp
-	- PT_WEBSOCKET: WebSocket/WSS server via imtrest::CWebSocketServerComp
+	- PT_HTTP: HTTP/HTTPS server via imthttp::CTcpServerComp
+	- PT_WEBSOCKET: WebSocket/WSS server via imthttp::CWebSocketServerComp
 	- Extensible design for additional protocols (gRPC, UDP, etc.)
 	
 	<b>Server Lifecycle Management:</b>
@@ -62,7 +62,7 @@ namespace imtcom
 	           |                              |
 	           v                              v
 	   m_httpServerCompPtr           m_wsServerCompPtr
-	  (imtrest::IServer)            (imtrest::IServer)
+	  (imtcom::IServer)            (imtcom::IServer)
 	           |                              |
 	           v                              v
 	  CTcpServerComp                CWebSocketServerComp
@@ -76,8 +76,8 @@ namespace imtcom
 	
 	| Reference | Type | Description | Default |
 	|-----------|------|-------------|---------|
-	| HttpServer | imtrest::IServer | HTTP/HTTPS server implementation | "HttpServer" |
-	| WebSocketServer | imtrest::IServer | WebSocket/WSS server implementation | "WebSocketServer" |
+	| HttpServer | imtcom::IServer | HTTP/HTTPS server implementation | "HttpServer" |
+	| WebSocketServer | imtcom::IServer | WebSocket/WSS server implementation | "WebSocketServer" |
 	
 	Both server components must be properly configured with IServerConnectionInterface
 	references to provide host, port, and security settings.
@@ -88,8 +88,8 @@ namespace imtcom
 	
 	| Protocol Type | Server Reference | Typical Implementation | Port (Default) |
 	|---------------|------------------|------------------------|----------------|
-	| PT_HTTP | m_httpServerCompPtr | imtrest::CTcpServerComp | 9001 |
-	| PT_WEBSOCKET | m_wsServerCompPtr | imtrest::CWebSocketServerComp | 9000 |
+	| PT_HTTP | m_httpServerCompPtr | imthttp::CTcpServerComp | 9001 |
+	| PT_WEBSOCKET | m_wsServerCompPtr | imthttp::CWebSocketServerComp | 9000 |
 	| PT_GRPC | (not supported) | — | 50101 |
 	| PT_FILE | (not supported) | — | N/A |
 	
@@ -102,11 +102,11 @@ namespace imtcom
 	auto dispatcher = icomp::CreateComponent<CServerDispatcherComp>();
 	
 	// Create and configure HTTP server
-	auto httpServer = icomp::CreateComponent<imtrest::CTcpServerComp>();
+	auto httpServer = icomp::CreateComponent<imthttp::CTcpServerComp>();
 	// ... configure httpServer with connection parameters ...
 	
 	// Create and configure WebSocket server
-	auto wsServer = icomp::CreateComponent<imtrest::CWebSocketServerComp>();
+	auto wsServer = icomp::CreateComponent<imthttp::CWebSocketServerComp>();
 	// ... configure wsServer with connection parameters ...
 	
 	// Assign servers to dispatcher
@@ -124,7 +124,7 @@ namespace imtcom
 	
 	// Query status
 	auto httpStatus = dispatcher->GetServerStatus(IServerConnectionInterface::PT_HTTP);
-	if (httpStatus == imtrest::IServer::SS_RUNNING) {
+	if (httpStatus == imtcom::IServer::SS_RUNNING) {
 	    qDebug() << "HTTP server is running";
 	}
 	
@@ -216,7 +216,7 @@ namespace imtcom
 	        int retries = 10;
 	        while (retries-- > 0) {
 	            auto status = m_dispatcher->GetServerStatus(protocol);
-	            if (status == imtrest::IServer::SS_RUNNING) {
+	            if (status == imtcom::IServer::SS_RUNNING) {
 	                return true;
 	            }
 	            QThread::msleep(100);
@@ -228,7 +228,7 @@ namespace imtcom
 	    
 	    void StopProtocol(IServerConnectionInterface::ProtocolType protocol) {
 	        auto status = m_dispatcher->GetServerStatus(protocol);
-	        if (status != imtrest::IServer::SS_RUNNING) {
+	        if (status != imtcom::IServer::SS_RUNNING) {
 	            return;  // Already stopped
 	        }
 	        
@@ -238,7 +238,7 @@ namespace imtcom
 	        int retries = 20;
 	        while (retries-- > 0) {
 	            status = m_dispatcher->GetServerStatus(protocol);
-	            if (status == imtrest::IServer::SS_STOPPED) {
+	            if (status == imtcom::IServer::SS_STOPPED) {
 	                break;
 	            }
 	            QThread::msleep(100);
@@ -274,7 +274,7 @@ namespace imtcom
 	        
 	        for (auto protocol : protocols) {
 	            auto status = m_dispatcher->GetServerStatus(protocol);
-	            bool healthy = (status == imtrest::IServer::SS_RUNNING);
+	            bool healthy = (status == imtcom::IServer::SS_RUNNING);
 	            
 	            if (!healthy && m_lastHealthy.value(protocol, false)) {
 	                // Transitioned from healthy to unhealthy
@@ -354,10 +354,10 @@ namespace imtcom
 	
 	\section cserverdispatcher_integration Integration Points
 	
-	<b>Server Implementations (imtrest):</b>
-	- imtrest::CTcpServerComp: HTTP/HTTPS server
-	- imtrest::CWebSocketServerComp: WebSocket/WSS server
-	- Both implement imtrest::IServer interface
+	<b>Server Implementations (imthttp):</b>
+	- imthttp::CTcpServerComp: HTTP/HTTPS server
+	- imthttp::CWebSocketServerComp: WebSocket/WSS server
+	- Both implement imtcom::IServer interface
 	
 	<b>Configuration (imtcom):</b>
 	- IServerConnectionInterface: Host, port, security configuration
@@ -369,7 +369,7 @@ namespace imtcom
 	- imtbase: System status reporting
 	
 	\sa IServerDispatcher, IServerConnectionInterface
-	\sa imtrest::IServer, imtrest::CTcpServerComp, imtrest::CWebSocketServerComp
+	\sa imtcom::IServer, imthttp::CTcpServerComp, imthttp::CWebSocketServerComp
 */
 class CServerDispatcherComp: public icomp::CComponentBase, virtual public imtcom::IServerDispatcher
 {
@@ -386,12 +386,12 @@ protected:
 	// reimplemented (imtcom/CServerConnectionInterfaceParam)
 	virtual bool StartServer(IServerConnectionInterface::ProtocolType protocolType) override;
 	virtual bool StopServer(IServerConnectionInterface::ProtocolType protocolType) override;
-	virtual imtrest::IServer::ServerStatus GetServerStatus(IServerConnectionInterface::ProtocolType protocolType) const override;
+	virtual imtcom::IServer::ServerStatus GetServerStatus(IServerConnectionInterface::ProtocolType protocolType) const override;
 	virtual IServerConnectionInterface::ProtocolTypes GetSupportedProtocols() const override;
 
 private:
-	I_REF(imtrest::IServer, m_httpServerCompPtr);
-	I_REF(imtrest::IServer, m_wsServerCompPtr);
+	I_REF(imtcom::IServer, m_httpServerCompPtr);
+	I_REF(imtcom::IServer, m_wsServerCompPtr);
 };
 
 

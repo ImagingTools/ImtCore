@@ -12,15 +12,15 @@
 #include <QtCore/QTemporaryDir>
 
 // ImtCore includes
-#include <imtrest/CHttpConditionalTools.h>
-#include <imtrest/CHttpDateTools.h>
+#include <imthttp/CHttpConditionalTools.h>
+#include <imthttp/CHttpDateTools.h>
 #include <imtrest/CHttpFileServletComp.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/CHttpSender.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/CHttpSender.h>
 #include <imtrest/IHttpFileResolver.h>
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/IStreamingResponse.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/IStreamingResponse.h>
 
 
 namespace
@@ -28,8 +28,8 @@ namespace
 
 
 typedef imtrest::CHttpFileServletComp Servlet;
-typedef imtrest::IProtocolEngine Engine;
-typedef imtrest::IResponse::Headers Headers;
+typedef imthttp::IProtocolEngine Engine;
+typedef imthttp::IResponse::Headers Headers;
 
 const qint64 s_fileSize = 10000;
 
@@ -42,13 +42,18 @@ const QByteArray s_earlierDate("Sat, 05 Nov 1994 08:49:37 GMT");
 const QByteArray s_eTag("\"v1\"");
 
 
-class CEngineStub: virtual public imtrest::IProtocolEngine
+class CEngineStub: virtual public imthttp::IProtocolEngine
 {
 public:
-	// reimplemented (imtrest::IProtocolEngine)
+	// reimplemented (imthttp::IProtocolEngine)
 	QByteArray GetProtocolTypeId() const override
 	{
 		return QByteArrayLiteral("http");
+	}
+
+	imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_REQUEST_RESPONSE;
 	}
 
 	const iser::IVersionInfo* GetProtocolVersion() const override
@@ -84,13 +89,13 @@ public:
 		}
 	}
 
-	imtrest::IRequestUniquePtr CreateRequest(const imtrest::IRequestServlet& /*requestHandler*/) const override
+	imthttp::IRequestUniquePtr CreateRequest(const imthttp::IRequestServlet& /*requestHandler*/) const override
 	{
 		return nullptr;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequestForSend(
-				const imtrest::IRequestServlet& /*requestHandler*/,
+	imthttp::IRequestUniquePtr CreateRequestForSend(
+				const imthttp::IRequestServlet& /*requestHandler*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -98,8 +103,8 @@ public:
 		return nullptr;
 	}
 
-	imtrest::IResponseUniquePtr CreateResponse(
-				const imtrest::IRequest& /*request*/,
+	imthttp::IResponseUniquePtr CreateResponse(
+				const imthttp::IRequest& /*request*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -113,16 +118,16 @@ public:
 CEngineStub s_engine;
 
 
-class CRequestServletStub: virtual public imtrest::IRequestServlet
+class CRequestServletStub: virtual public imthttp::IRequestServlet
 {
 public:
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
 	{
 		return true;
 	}
 
-	imtrest::ConstResponsePtr ProcessRequest(const imtrest::IRequest& /*request*/, const QByteArray& /*subCommandId*/) const override
+	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& /*request*/, const QByteArray& /*subCommandId*/) const override
 	{
 		return {};
 	}
@@ -143,7 +148,7 @@ public:
 	mutable QByteArray lastCommandId;
 
 	// reimplemented (imtrest::IHttpFileResolver)
-	Engine::StatusCode ResolveFile(const imtrest::CHttpRequest& request, FileDescription& file) const override
+	Engine::StatusCode ResolveFile(const imthttp::CHttpRequest& request, FileDescription& file) const override
 	{
 		lastCommandId = request.GetCommandId();
 		file = description;
@@ -231,19 +236,19 @@ Servlet::RequestConditions CreateConditions(const Headers& headers)
 }
 
 
-imtrest::ConstResponsePtr Respond(bool isHeadRequest, const Headers& headers, const Servlet::FileRepresentation& file)
+imthttp::ConstResponsePtr Respond(bool isHeadRequest, const Headers& headers, const Servlet::FileRepresentation& file)
 {
 	return Servlet::CreateFileResponse(s_engine, isHeadRequest, CreateConditions(headers), file);
 }
 
 
-const imtrest::IStreamingResponse* AsStreaming(const imtrest::ConstResponsePtr& response)
+const imthttp::IStreamingResponse* AsStreaming(const imthttp::ConstResponsePtr& response)
 {
-	return dynamic_cast<const imtrest::IStreamingResponse*>(response.GetPtr());
+	return dynamic_cast<const imthttp::IStreamingResponse*>(response.GetPtr());
 }
 
 
-int CountHeader(const imtrest::IResponse& response, const QByteArray& name)
+int CountHeader(const imthttp::IResponse& response, const QByteArray& name)
 {
 	int retVal = 0;
 
@@ -258,7 +263,7 @@ int CountHeader(const imtrest::IResponse& response, const QByteArray& name)
 }
 
 
-QByteArray GetHeader(const imtrest::IResponse& response, const QByteArray& name)
+QByteArray GetHeader(const imthttp::IResponse& response, const QByteArray& name)
 {
 	const Headers headers = response.GetHeaders();
 	for (Headers::ConstIterator iter = headers.constBegin(); iter != headers.constEnd(); ++iter){
@@ -274,14 +279,14 @@ QByteArray GetHeader(const imtrest::IResponse& response, const QByteArray& name)
 /**
 	Read the body of a streaming response as the server does, by small parts.
 */
-bool ReadBody(const imtrest::ConstResponsePtr& response, QByteArray& body)
+bool ReadBody(const imthttp::ConstResponsePtr& response, QByteArray& body)
 {
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	if (streamingPtr == nullptr){
 		return false;
 	}
 
-	imtrest::IResponseBodySourcePtr sourcePtr = streamingPtr->CreateBodySource();
+	imthttp::IResponseBodySourcePtr sourcePtr = streamingPtr->CreateBodySource();
 	if (!sourcePtr){
 		return false;
 	}
@@ -292,11 +297,11 @@ bool ReadBody(const imtrest::ConstResponsePtr& response, QByteArray& body)
 		QByteArray part;
 
 		switch (sourcePtr->Read(part, 4096)){
-		case imtrest::IResponseBodySource::RR_DATA:
+		case imthttp::IResponseBodySource::RR_DATA:
 			body.append(part);
 			break;
 
-		case imtrest::IResponseBodySource::RR_END:
+		case imthttp::IResponseBodySource::RR_END:
 			return true;
 
 		default:
@@ -309,7 +314,7 @@ bool ReadBody(const imtrest::ConstResponsePtr& response, QByteArray& body)
 /**
 	The request as the connection gives it to the servlet.
 */
-std::unique_ptr<imtrest::CHttpRequest> CreateRequest(const QByteArray& method, const QByteArray& target, const Headers& headers)
+std::unique_ptr<imthttp::CHttpRequest> CreateRequest(const QByteArray& method, const QByteArray& target, const Headers& headers)
 {
 	QByteArray raw = method + " " + target + " HTTP/1.1\r\nHost: localhost\r\n";
 
@@ -319,13 +324,13 @@ std::unique_ptr<imtrest::CHttpRequest> CreateRequest(const QByteArray& method, c
 
 	raw += "\r\n";
 
-	std::unique_ptr<imtrest::CHttpRequest> requestPtr(new imtrest::CHttpRequest(s_requestServlet, s_engine));
+	std::unique_ptr<imthttp::CHttpRequest> requestPtr(new imthttp::CHttpRequest(s_requestServlet, s_engine));
 
 	QBuffer buffer;
 	buffer.setData(raw);
 	buffer.open(QIODevice::ReadOnly);
 
-	if (!requestPtr->ParseDeviceData(buffer) || (requestPtr->GetState() != imtrest::IRequest::RS_MESSAGE_COMPLETE)){
+	if (!requestPtr->ParseDeviceData(buffer) || (requestPtr->GetState() != imthttp::IRequest::RS_MESSAGE_COMPLETE)){
 		return nullptr;
 	}
 
@@ -333,11 +338,11 @@ std::unique_ptr<imtrest::CHttpRequest> CreateRequest(const QByteArray& method, c
 }
 
 
-imtrest::ConstResponsePtr Process(const CResolverStub& resolver, const QByteArray& method, const Headers& headers)
+imthttp::ConstResponsePtr Process(const CResolverStub& resolver, const QByteArray& method, const Headers& headers)
 {
-	std::unique_ptr<imtrest::CHttpRequest> requestPtr = CreateRequest(method, "/files/data.bin", headers);
+	std::unique_ptr<imthttp::CHttpRequest> requestPtr = CreateRequest(method, "/files/data.bin", headers);
 	if (!requestPtr){
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 
 	return Servlet::ProcessFileRequest(resolver, *requestPtr, method == "HEAD");
@@ -354,13 +359,13 @@ void CHttpFileStreamingServletTest::WholeFileTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	const imtrest::ConstResponsePtr response = Respond(false, Headers(), CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr response = Respond(false, Headers(), CreateRepresentation(file.GetPath()));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_OK));
 	QCOMPARE(response->GetDataTypeId(), QByteArray("application/octet-stream"));
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), s_fileSize);
 
@@ -379,12 +384,12 @@ void CHttpFileStreamingServletTest::WholeFileTest()
 void CHttpFileStreamingServletTest::HeadTest()
 {
 	// The headers of GET without the body, the file is not opened. Range is defined for GET only (RFC 9110, section 14.2).
-	const imtrest::ConstResponsePtr response = Respond(true, {{"range", "bytes=0-99"}}, CreateRepresentation(QStringLiteral("/not/existing/file")));
+	const imthttp::ConstResponsePtr response = Respond(true, {{"range", "bytes=0-99"}}, CreateRepresentation(QStringLiteral("/not/existing/file")));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_OK));
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), s_fileSize);
 
@@ -423,7 +428,7 @@ void CHttpFileStreamingServletTest::RangeTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	const imtrest::ConstResponsePtr response = Respond(false, {{"range", range}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr response = Respond(false, {{"range", range}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_PARTIAL_CONTENT));
@@ -434,7 +439,7 @@ void CHttpFileStreamingServletTest::RangeTest()
 	QCOMPARE(GetHeader(*response, "ETag"), s_eTag);
 	QCOMPARE(GetHeader(*response, "Accept-Ranges"), QByteArray("bytes"));
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), length);
 
@@ -474,13 +479,13 @@ void CHttpFileStreamingServletTest::RangeIsIgnoredTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	const imtrest::ConstResponsePtr response = Respond(false, {{"range", range}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr response = Respond(false, {{"range", range}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_OK));
 	QCOMPARE(CountHeader(*response, "Content-Range"), 0);
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), s_fileSize);
 
@@ -496,7 +501,7 @@ void CHttpFileStreamingServletTest::OverlappingRangesTest()
 	QVERIFY(file.Create(s_fileSize));
 
 	// The ranges that overlap or touch are one range, so the part can be sent without multipart
-	const imtrest::ConstResponsePtr overlapping = Respond(false, {{"range", "bytes=0-99,50-149"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr overlapping = Respond(false, {{"range", "bytes=0-99,50-149"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(overlapping.GetPtr() != nullptr);
 	QCOMPARE(overlapping->GetStatusCode(), int(Engine::SC_PARTIAL_CONTENT));
 	QCOMPARE(GetHeader(*overlapping, "Content-Range"), QByteArray("bytes 0-149/10000"));
@@ -505,7 +510,7 @@ void CHttpFileStreamingServletTest::OverlappingRangesTest()
 	QVERIFY(ReadBody(overlapping, body));
 	QVERIFY(body == CreatePattern(0, 150));
 
-	const imtrest::ConstResponsePtr touching = Respond(false, {{"range", "bytes=100-199,0-99"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr touching = Respond(false, {{"range", "bytes=100-199,0-99"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(touching.GetPtr() != nullptr);
 	QCOMPARE(touching->GetStatusCode(), int(Engine::SC_PARTIAL_CONTENT));
 	QCOMPARE(GetHeader(*touching, "Content-Range"), QByteArray("bytes 0-199/10000"));
@@ -528,7 +533,7 @@ void CHttpFileStreamingServletTest::RangeNotSatisfiableTest()
 	QFETCH(QByteArray, range);
 
 	// The file is not opened: the answer is made of the size
-	const imtrest::ConstResponsePtr response = Respond(false, {{"range", range}}, CreateRepresentation(QStringLiteral("/not/existing/file")));
+	const imthttp::ConstResponsePtr response = Respond(false, {{"range", range}}, CreateRepresentation(QStringLiteral("/not/existing/file")));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_RANGE_NOT_SATISFIABLE));
@@ -547,11 +552,11 @@ void CHttpFileStreamingServletTest::EmptyFileTest()
 	CFile file;
 	QVERIFY(file.Create(0));
 
-	const imtrest::ConstResponsePtr whole = Respond(false, Headers(), CreateRepresentation(file.GetPath(), 0));
+	const imthttp::ConstResponsePtr whole = Respond(false, Headers(), CreateRepresentation(file.GetPath(), 0));
 	QVERIFY(whole.GetPtr() != nullptr);
 	QCOMPARE(whole->GetStatusCode(), int(Engine::SC_OK));
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(whole);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(whole);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), qint64(0));
 
@@ -560,7 +565,7 @@ void CHttpFileStreamingServletTest::EmptyFileTest()
 	QVERIFY(body.isEmpty());
 
 	// No range is inside of an empty file
-	const imtrest::ConstResponsePtr ranged = Respond(false, {{"range", "bytes=0-"}}, CreateRepresentation(file.GetPath(), 0));
+	const imthttp::ConstResponsePtr ranged = Respond(false, {{"range", "bytes=0-"}}, CreateRepresentation(file.GetPath(), 0));
 	QVERIFY(ranged.GetPtr() != nullptr);
 	QCOMPARE(ranged->GetStatusCode(), int(Engine::SC_RANGE_NOT_SATISFIABLE));
 	QCOMPARE(GetHeader(*ranged, "Content-Range"), QByteArray("bytes */0"));
@@ -598,12 +603,12 @@ void CHttpFileStreamingServletTest::IfRangeTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	const imtrest::ConstResponsePtr response = Respond(false, {{"range", range}, {"if-range", ifRange}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr response = Respond(false, {{"range", range}, {"if-range", ifRange}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), statusCode);
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 
 	if (statusCode == Engine::SC_PARTIAL_CONTENT){
@@ -669,7 +674,7 @@ void CHttpFileStreamingServletTest::PreconditionsTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	const imtrest::ConstResponsePtr response = Respond(isHeadRequest, {{headerName.toLower(), headerValue}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr response = Respond(isHeadRequest, {{headerName.toLower(), headerValue}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), statusCode);
@@ -699,21 +704,21 @@ void CHttpFileStreamingServletTest::PreconditionIsBeforeRangeTest()
 	QVERIFY(file.Create(s_fileSize));
 
 	// The preconditions are checked before the range (RFC 9110, section 13.2.2): the client that has the file gets 304, not a part of it
-	const imtrest::ConstResponsePtr notModified = Respond(false, {{"if-none-match", s_eTag}, {"range", "bytes=0-9"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr notModified = Respond(false, {{"if-none-match", s_eTag}, {"range", "bytes=0-9"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(notModified.GetPtr() != nullptr);
 	QCOMPARE(notModified->GetStatusCode(), int(Engine::SC_NOT_MODIFIED));
 
-	const imtrest::ConstResponsePtr failed = Respond(false, {{"if-match", "\"other\""}, {"range", "bytes=0-9"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr failed = Respond(false, {{"if-match", "\"other\""}, {"range", "bytes=0-9"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(failed.GetPtr() != nullptr);
 	QCOMPARE(failed->GetStatusCode(), int(Engine::SC_PRECONDITION_FAILED));
 
 	// A range that is not satisfiable is answered after the preconditions as well
-	const imtrest::ConstResponsePtr notSatisfiable = Respond(false, {{"if-none-match", s_eTag}, {"range", "bytes=20000-"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr notSatisfiable = Respond(false, {{"if-none-match", s_eTag}, {"range", "bytes=20000-"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(notSatisfiable.GetPtr() != nullptr);
 	QCOMPARE(notSatisfiable->GetStatusCode(), int(Engine::SC_NOT_MODIFIED));
 
 	// The condition is not met: the part is sent
-	const imtrest::ConstResponsePtr part = Respond(false, {{"if-none-match", "\"other\""}, {"range", "bytes=0-9"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr part = Respond(false, {{"if-none-match", "\"other\""}, {"range", "bytes=0-9"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(part.GetPtr() != nullptr);
 	QCOMPARE(part->GetStatusCode(), int(Engine::SC_PARTIAL_CONTENT));
 }
@@ -729,16 +734,16 @@ void CHttpFileStreamingServletTest::HeadersOfResponsesTest()
 	representation.headers.insert("Cache-Control", "no-store");
 
 	// The headers of the servlet are in the responses that describe the representation
-	const imtrest::ConstResponsePtr whole = Respond(false, Headers(), representation);
-	const imtrest::ConstResponsePtr part = Respond(false, {{"range", "bytes=0-9"}}, representation);
-	const imtrest::ConstResponsePtr notModified = Respond(false, {{"if-none-match", s_eTag}}, representation);
+	const imthttp::ConstResponsePtr whole = Respond(false, Headers(), representation);
+	const imthttp::ConstResponsePtr part = Respond(false, {{"range", "bytes=0-9"}}, representation);
+	const imthttp::ConstResponsePtr notModified = Respond(false, {{"if-none-match", s_eTag}}, representation);
 
 	QVERIFY(whole.GetPtr() != nullptr);
 	QVERIFY(part.GetPtr() != nullptr);
 	QVERIFY(notModified.GetPtr() != nullptr);
 
-	const imtrest::ConstResponsePtr responses[] = {whole, part, notModified};
-	for (const imtrest::ConstResponsePtr& response : responses){
+	const imthttp::ConstResponsePtr responses[] = {whole, part, notModified};
+	for (const imthttp::ConstResponsePtr& response : responses){
 		QCOMPARE(GetHeader(*response, "Content-Disposition"), QByteArray("attachment; filename=\"a.bin\""));
 		QCOMPARE(GetHeader(*response, "Cache-Control"), QByteArray("no-store"));
 	}
@@ -748,7 +753,7 @@ void CHttpFileStreamingServletTest::HeadersOfResponsesTest()
 	withoutValidators.eTag.clear();
 	withoutValidators.lastModified = QDateTime();
 
-	const imtrest::ConstResponsePtr response = Respond(false, Headers(), withoutValidators);
+	const imthttp::ConstResponsePtr response = Respond(false, Headers(), withoutValidators);
 	QVERIFY(response.GetPtr() != nullptr);
 	QCOMPARE(CountHeader(*response, "ETag"), 0);
 	QCOMPARE(CountHeader(*response, "Last-Modified"), 0);
@@ -764,8 +769,8 @@ void CHttpFileStreamingServletTest::ContentTypeTest()
 	Servlet::FileRepresentation representation = CreateRepresentation(file.GetPath());
 	representation.dataTypeId = "application/pdf";
 
-	const imtrest::ConstResponsePtr whole = Respond(false, Headers(), representation);
-	const imtrest::ConstResponsePtr part = Respond(false, {{"range", "bytes=0-9"}}, representation);
+	const imthttp::ConstResponsePtr whole = Respond(false, Headers(), representation);
+	const imthttp::ConstResponsePtr part = Respond(false, {{"range", "bytes=0-9"}}, representation);
 
 	QVERIFY(whole.GetPtr() != nullptr);
 	QVERIFY(part.GetPtr() != nullptr);
@@ -780,17 +785,17 @@ void CHttpFileStreamingServletTest::HeadOfResponseTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	imtrest::CHttpSender::ResponseOptions options;
+	imthttp::CHttpSender::ResponseOptions options;
 	options.isChunkedAllowed = true;
 	options.dateTime = QDateTime::fromSecsSinceEpoch(s_modifiedSecs);
 
 	QByteArray head;
-	imtrest::CHttpSender::BodyFraming framing = imtrest::CHttpSender::BF_NONE;
+	imthttp::CHttpSender::BodyFraming framing = imthttp::CHttpSender::BF_NONE;
 
 	// The head of the whole file: the length is known
-	const imtrest::ConstResponsePtr whole = Respond(false, Headers(), CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr whole = Respond(false, Headers(), CreateRepresentation(file.GetPath()));
 	QVERIFY(whole.GetPtr() != nullptr);
-	QVERIFY(imtrest::CHttpSender::BuildStreamingResponseHead(*whole, AsStreaming(whole)->GetBodySize(), options, head, framing));
+	QVERIFY(imthttp::CHttpSender::BuildStreamingResponseHead(*whole, AsStreaming(whole)->GetBodySize(), options, head, framing));
 
 	QVERIFY(head.startsWith("HTTP/1.1 200 OK\r\n"));
 	QVERIFY(head.contains("\r\nContent-Length: 10000\r\n"));
@@ -798,36 +803,36 @@ void CHttpFileStreamingServletTest::HeadOfResponseTest()
 	QVERIFY(head.contains("\r\nAccept-Ranges: bytes\r\n"));
 	QVERIFY(head.contains("\r\nETag: \"v1\"\r\n"));
 	QVERIFY(!head.contains("Transfer-Encoding"));
-	QCOMPARE(framing, imtrest::CHttpSender::BF_CONTENT_LENGTH);
+	QCOMPARE(framing, imthttp::CHttpSender::BF_CONTENT_LENGTH);
 
 	// The head of a part: the length is the length of the part
-	const imtrest::ConstResponsePtr part = Respond(false, {{"range", "bytes=0-99"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr part = Respond(false, {{"range", "bytes=0-99"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(part.GetPtr() != nullptr);
-	QVERIFY(imtrest::CHttpSender::BuildStreamingResponseHead(*part, AsStreaming(part)->GetBodySize(), options, head, framing));
+	QVERIFY(imthttp::CHttpSender::BuildStreamingResponseHead(*part, AsStreaming(part)->GetBodySize(), options, head, framing));
 
 	QVERIFY(head.startsWith("HTTP/1.1 206 Partial Content\r\n"));
 	QVERIFY(head.contains("\r\nContent-Range: bytes 0-99/10000\r\n"));
 	QVERIFY(head.contains("\r\nContent-Length: 100\r\n"));
-	QCOMPARE(framing, imtrest::CHttpSender::BF_CONTENT_LENGTH);
+	QCOMPARE(framing, imthttp::CHttpSender::BF_CONTENT_LENGTH);
 
 	// HEAD: the length of the file and no body
-	imtrest::CHttpSender::ResponseOptions headOptions = options;
+	imthttp::CHttpSender::ResponseOptions headOptions = options;
 	headOptions.isBodyOmitted = true;
 
-	const imtrest::ConstResponsePtr headResponse = Respond(true, Headers(), CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr headResponse = Respond(true, Headers(), CreateRepresentation(file.GetPath()));
 	QVERIFY(headResponse.GetPtr() != nullptr);
-	QVERIFY(imtrest::CHttpSender::BuildStreamingResponseHead(*headResponse, AsStreaming(headResponse)->GetBodySize(), headOptions, head, framing));
+	QVERIFY(imthttp::CHttpSender::BuildStreamingResponseHead(*headResponse, AsStreaming(headResponse)->GetBodySize(), headOptions, head, framing));
 
 	QVERIFY(head.startsWith("HTTP/1.1 200 OK\r\n"));
 	QVERIFY(head.contains("\r\nContent-Length: 10000\r\n"));
-	QCOMPARE(framing, imtrest::CHttpSender::BF_NONE);
+	QCOMPARE(framing, imthttp::CHttpSender::BF_NONE);
 
 	// 416: no body, the size is in the unsatisfied range
-	const imtrest::ConstResponsePtr notSatisfiable = Respond(false, {{"range", "bytes=20000-"}}, CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr notSatisfiable = Respond(false, {{"range", "bytes=20000-"}}, CreateRepresentation(file.GetPath()));
 	QVERIFY(notSatisfiable.GetPtr() != nullptr);
 
 	QByteArray data;
-	QVERIFY(imtrest::CHttpSender::BuildResponseData(*notSatisfiable, data, options));
+	QVERIFY(imthttp::CHttpSender::BuildResponseData(*notSatisfiable, data, options));
 
 	QVERIFY(data.startsWith("HTTP/1.1 416 Range Not Satisfiable\r\n"));
 	QVERIFY(data.contains("\r\nContent-Range: bytes */10000\r\n"));
@@ -841,10 +846,10 @@ void CHttpFileStreamingServletTest::BodySourceOfChangedFileTest()
 	CFile file;
 	QVERIFY(file.Create(s_fileSize));
 
-	const imtrest::ConstResponsePtr response = Respond(false, Headers(), CreateRepresentation(file.GetPath()));
+	const imthttp::ConstResponsePtr response = Respond(false, Headers(), CreateRepresentation(file.GetPath()));
 	QVERIFY(response.GetPtr() != nullptr);
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 
 	// The file became shorter after the head was made: the response would be broken, so the body is not started and the client gets 500
@@ -869,8 +874,8 @@ void CHttpFileStreamingServletTest::DefaultETagTest()
 	QVERIFY(!eTag.isEmpty());
 
 	// A valid strong tag: the ranges can use it
-	imtrest::CHttpConditionalTools::EntityTag parsed;
-	QVERIFY(imtrest::CHttpConditionalTools::ParseEntityTag(eTag, parsed));
+	imthttp::CHttpConditionalTools::EntityTag parsed;
+	QVERIFY(imthttp::CHttpConditionalTools::ParseEntityTag(eTag, parsed));
 	QVERIFY(!parsed.isWeak);
 
 	QCOMPARE(Servlet::CreateDefaultETag(100, time), eTag);
@@ -881,12 +886,12 @@ void CHttpFileStreamingServletTest::DefaultETagTest()
 	QVERIFY(Servlet::CreateDefaultETag(100, time.addSecs(1)) != eTag);
 
 	// A file whose time is not known still has a valid tag
-	imtrest::CHttpConditionalTools::EntityTag parsedWithoutTime;
-	QVERIFY(imtrest::CHttpConditionalTools::ParseEntityTag(Servlet::CreateDefaultETag(0, QDateTime()), parsedWithoutTime));
+	imthttp::CHttpConditionalTools::EntityTag parsedWithoutTime;
+	QVERIFY(imthttp::CHttpConditionalTools::ParseEntityTag(Servlet::CreateDefaultETag(0, QDateTime()), parsedWithoutTime));
 
 	// A time before the epoch does not break the tag
-	imtrest::CHttpConditionalTools::EntityTag parsedOldTime;
-	QVERIFY(imtrest::CHttpConditionalTools::ParseEntityTag(Servlet::CreateDefaultETag(5, QDateTime::fromMSecsSinceEpoch(-1000)), parsedOldTime));
+	imthttp::CHttpConditionalTools::EntityTag parsedOldTime;
+	QVERIFY(imthttp::CHttpConditionalTools::ParseEntityTag(Servlet::CreateDefaultETag(5, QDateTime::fromMSecsSinceEpoch(-1000)), parsedOldTime));
 }
 
 
@@ -899,7 +904,7 @@ void CHttpFileStreamingServletTest::ServletGetTest()
 	resolver.description.filePath = file.GetPath();
 	resolver.description.dataTypeId = "text/plain";
 
-	const imtrest::ConstResponsePtr response = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr response = Process(resolver, "GET", Headers());
 	QVERIFY(response.GetPtr() != nullptr);
 
 	// The resolver gets the path of the request
@@ -907,7 +912,7 @@ void CHttpFileStreamingServletTest::ServletGetTest()
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_OK));
 	QCOMPARE(response->GetDataTypeId(), QByteArray("text/plain"));
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), s_fileSize);
 
@@ -925,13 +930,13 @@ void CHttpFileStreamingServletTest::ServletHeadTest()
 	CResolverStub resolver;
 	resolver.description.filePath = file.GetPath();
 
-	const imtrest::ConstResponsePtr response = Process(resolver, "HEAD", {{"Range", "bytes=0-9"}});
+	const imthttp::ConstResponsePtr response = Process(resolver, "HEAD", {{"Range", "bytes=0-9"}});
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_OK));
 	QCOMPARE(GetHeader(*response, "Accept-Ranges"), QByteArray("bytes"));
 
-	const imtrest::IStreamingResponse* streamingPtr = AsStreaming(response);
+	const imthttp::IStreamingResponse* streamingPtr = AsStreaming(response);
 	QVERIFY(streamingPtr != nullptr);
 	QCOMPARE(streamingPtr->GetBodySize(), s_fileSize);
 }
@@ -946,7 +951,7 @@ void CHttpFileStreamingServletTest::ServletHeadersReachDecisionsTest()
 	resolver.description.filePath = file.GetPath();
 
 	// The names of the headers of the request are not case-sensitive
-	const imtrest::ConstResponsePtr part = Process(resolver, "GET", {{"RANGE", "bytes=0-9"}});
+	const imthttp::ConstResponsePtr part = Process(resolver, "GET", {{"RANGE", "bytes=0-9"}});
 	QVERIFY(part.GetPtr() != nullptr);
 	QCOMPARE(part->GetStatusCode(), int(Engine::SC_PARTIAL_CONTENT));
 
@@ -957,20 +962,20 @@ void CHttpFileStreamingServletTest::ServletHeadersReachDecisionsTest()
 	const QFileInfo fileInfo(file.GetPath());
 	const QByteArray eTag = Servlet::CreateDefaultETag(fileInfo.size(), fileInfo.lastModified());
 
-	const imtrest::ConstResponsePtr notModified = Process(resolver, "GET", {{"If-None-Match", eTag}});
+	const imthttp::ConstResponsePtr notModified = Process(resolver, "GET", {{"If-None-Match", eTag}});
 	QVERIFY(notModified.GetPtr() != nullptr);
 	QCOMPARE(notModified->GetStatusCode(), int(Engine::SC_NOT_MODIFIED));
 
-	const imtrest::ConstResponsePtr failed = Process(resolver, "GET", {{"If-Match", "\"other\""}});
+	const imthttp::ConstResponsePtr failed = Process(resolver, "GET", {{"If-Match", "\"other\""}});
 	QVERIFY(failed.GetPtr() != nullptr);
 	QCOMPARE(failed->GetStatusCode(), int(Engine::SC_PRECONDITION_FAILED));
 
 	// The client that continues the download of the same file gets the rest, and the client with a different file gets the whole file
-	const imtrest::ConstResponsePtr resumed = Process(resolver, "GET", {{"Range", "bytes=100-"}, {"If-Range", eTag}});
+	const imthttp::ConstResponsePtr resumed = Process(resolver, "GET", {{"Range", "bytes=100-"}, {"If-Range", eTag}});
 	QVERIFY(resumed.GetPtr() != nullptr);
 	QCOMPARE(resumed->GetStatusCode(), int(Engine::SC_PARTIAL_CONTENT));
 
-	const imtrest::ConstResponsePtr restarted = Process(resolver, "GET", {{"Range", "bytes=100-"}, {"If-Range", "\"other\""}});
+	const imthttp::ConstResponsePtr restarted = Process(resolver, "GET", {{"Range", "bytes=100-"}, {"If-Range", "\"other\""}});
 	QVERIFY(restarted.GetPtr() != nullptr);
 	QCOMPARE(restarted->GetStatusCode(), int(Engine::SC_OK));
 }
@@ -984,13 +989,13 @@ void CHttpFileStreamingServletTest::ServletDefaultETagTest()
 	CResolverStub resolver;
 	resolver.description.filePath = file.GetPath();
 
-	const imtrest::ConstResponsePtr response = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr response = Process(resolver, "GET", Headers());
 	QVERIFY(response.GetPtr() != nullptr);
 
 	// The size and the time are taken from the file system
 	const QFileInfo fileInfo(file.GetPath());
 	QCOMPARE(GetHeader(*response, "ETag"), Servlet::CreateDefaultETag(fileInfo.size(), fileInfo.lastModified()));
-	QCOMPARE(GetHeader(*response, "Last-Modified"), imtrest::CHttpDateTools::ToImfFixdate(fileInfo.lastModified()));
+	QCOMPARE(GetHeader(*response, "Last-Modified"), imthttp::CHttpDateTools::ToImfFixdate(fileInfo.lastModified()));
 }
 
 
@@ -1003,11 +1008,11 @@ void CHttpFileStreamingServletTest::ServletOwnETagTest()
 	resolver.description.filePath = file.GetPath();
 	resolver.description.eTag = "\"mine\"";
 
-	const imtrest::ConstResponsePtr response = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr response = Process(resolver, "GET", Headers());
 	QVERIFY(response.GetPtr() != nullptr);
 	QCOMPARE(GetHeader(*response, "ETag"), QByteArray("\"mine\""));
 
-	const imtrest::ConstResponsePtr notModified = Process(resolver, "GET", {{"If-None-Match", "\"mine\""}});
+	const imthttp::ConstResponsePtr notModified = Process(resolver, "GET", {{"If-None-Match", "\"mine\""}});
 	QVERIFY(notModified.GetPtr() != nullptr);
 	QCOMPARE(notModified->GetStatusCode(), int(Engine::SC_NOT_MODIFIED));
 }
@@ -1035,7 +1040,7 @@ void CHttpFileStreamingServletTest::ServletRefusalTest()
 	resolver.status = Engine::StatusCode(statusCode);
 	resolver.description.filePath = file.GetPath();
 
-	const imtrest::ConstResponsePtr response = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr response = Process(resolver, "GET", Headers());
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), statusCode);
@@ -1055,21 +1060,21 @@ void CHttpFileStreamingServletTest::ServletMissingFileTest()
 	// The file does not exist
 	resolver.description.filePath = file.GetDirectoryPath() + QStringLiteral("/missing.bin");
 
-	const imtrest::ConstResponsePtr missing = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr missing = Process(resolver, "GET", Headers());
 	QVERIFY(missing.GetPtr() != nullptr);
 	QCOMPARE(missing->GetStatusCode(), int(Engine::SC_NOT_FOUND));
 
 	// A directory is not a file
 	resolver.description.filePath = file.GetDirectoryPath();
 
-	const imtrest::ConstResponsePtr directory = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr directory = Process(resolver, "GET", Headers());
 	QVERIFY(directory.GetPtr() != nullptr);
 	QCOMPARE(directory->GetStatusCode(), int(Engine::SC_NOT_FOUND));
 
 	// The resolver did not give a path
 	resolver.description.filePath.clear();
 
-	const imtrest::ConstResponsePtr empty = Process(resolver, "HEAD", Headers());
+	const imthttp::ConstResponsePtr empty = Process(resolver, "HEAD", Headers());
 	QVERIFY(empty.GetPtr() != nullptr);
 	QCOMPARE(empty->GetStatusCode(), int(Engine::SC_NOT_FOUND));
 }
@@ -1082,7 +1087,7 @@ void CHttpFileStreamingServletTest::ServletRefusalKeepsHeadersTest()
 	resolver.description.headers.insert("WWW-Authenticate", "Bearer");
 
 	// The refusal needs its own headers (RFC 9110, section 11.6.1)
-	const imtrest::ConstResponsePtr response = Process(resolver, "GET", Headers());
+	const imthttp::ConstResponsePtr response = Process(resolver, "GET", Headers());
 	QVERIFY(response.GetPtr() != nullptr);
 
 	QCOMPARE(response->GetStatusCode(), int(Engine::SC_UNAUTHORIZED));
@@ -1097,10 +1102,10 @@ void CHttpFileStreamingServletTest::ServletWithoutResolverTest()
 
 	const QByteArray methods[] = {QByteArrayLiteral("GET"), QByteArrayLiteral("HEAD")};
 	for (const QByteArray& method : methods){
-		std::unique_ptr<imtrest::CHttpRequest> requestPtr = CreateRequest(method, "/files/data.bin", Headers());
+		std::unique_ptr<imthttp::CHttpRequest> requestPtr = CreateRequest(method, "/files/data.bin", Headers());
 		QVERIFY(requestPtr);
 
-		const imtrest::ConstResponsePtr response = servlet.ProcessRequest(*requestPtr);
+		const imthttp::ConstResponsePtr response = servlet.ProcessRequest(*requestPtr);
 		QVERIFY(response.GetPtr() != nullptr);
 
 		QCOMPARE(response->GetStatusCode(), int(Engine::SC_INTERNAL_SERVER_ERROR));

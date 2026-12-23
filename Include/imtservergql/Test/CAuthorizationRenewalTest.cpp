@@ -539,7 +539,6 @@ public:
 	bool UpdateTenant(const QByteArray&, const QString&, const QString&, const QByteArray&, bool) override { return false; }
 	bool SetTenantActive(const QByteArray&, bool) override { return false; }
 	bool SetTenantPermissions(const QByteArray&, const QByteArrayList&) override { return false; }
-	bool SetTenantHierarchy(const QByteArray&, const QByteArray&) override { return false; }
 	QByteArray GetSystemTenantId() const override { return QByteArray(); }
 	bool EnsureSystemTenant() override { return false; }
 };

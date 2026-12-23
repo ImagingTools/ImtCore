@@ -11,11 +11,11 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtbase/IBinaryDataProvider.h>
+#include <imthttp/CHttpProtocolEngineComp.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtrest/CHttpFileProviderBasedServletComp.h>
-#include <imtrest/CHttpProtocolEngineComp.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/IBinaryDataProvider.h>
-#include <imtrest/IProtocolEngine.h>
 
 
 namespace
@@ -23,20 +23,20 @@ namespace
 
 
 // The provider of one file, which keeps the range it was asked for
-class CProviderComp: public icomp::CComponentBase, virtual public imtrest::IBinaryDataProvider
+class CProviderComp: public icomp::CComponentBase, virtual public imtbase::IBinaryDataProvider
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CProviderComp);
-		I_REGISTER_INTERFACE(imtrest::IBinaryDataProvider);
+		I_REGISTER_INTERFACE(imtbase::IBinaryDataProvider);
 	I_END_COMPONENT;
 
 	mutable int callCount = 0;
 	mutable qint64 position = 0;
 	mutable qint64 maxLength = 0;
 
-	// reimplemented (imtrest::IBinaryDataProvider)
+	// reimplemented (imtbase::IBinaryDataProvider)
 	virtual bool GetData(QByteArray& data, const QByteArray& dataId, qint64 readFromPosition, qint64 readMaxLength) const override
 	{
 		++callCount;
@@ -57,7 +57,7 @@ public:
 struct CFixture
 {
 	icomp::TSimSharedComponentPtr<CProviderComp> provider;
-	icomp::TSimSharedComponentPtr<imtrest::CHttpProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CHttpProtocolEngineComp> engine;
 	icomp::TSimSharedComponentPtr<imtrest::CHttpFileProviderBasedServletComp> servlet;
 
 	CFixture()
@@ -74,7 +74,7 @@ struct CFixture
 	*/
 	int Get(const QByteArray& target, QByteArray* bodyPtr = nullptr)
 	{
-		imtrest::CHttpRequest request(servlet.GetImpl(), engine.GetImpl());
+		imthttp::CHttpRequest request(servlet.GetImpl(), engine.GetImpl());
 
 		QBuffer buffer;
 		buffer.setData("GET " + target + " HTTP/1.1\r\nHost: localhost\r\n\r\n");
@@ -82,7 +82,7 @@ struct CFixture
 			return -1;
 		}
 
-		const imtrest::ConstResponsePtr response = servlet->ProcessRequest(request);
+		const imthttp::ConstResponsePtr response = servlet->ProcessRequest(request);
 
 		if (!response.IsValid()){
 			return -1;
@@ -124,7 +124,7 @@ void CHttpFileProviderBasedServletTest::ValidRangeReachesTheProviderTest()
 	QFETCH(qint64, maxLength);
 
 	CFixture fixture;
-	QCOMPARE(fixture.Get("/files/data.txt" + query), int(imtrest::IProtocolEngine::SC_OK));
+	QCOMPARE(fixture.Get("/files/data.txt" + query), int(imthttp::IProtocolEngine::SC_OK));
 	QCOMPARE(fixture.provider->callCount, 1);
 	QCOMPARE(fixture.provider->position, position);
 	QCOMPARE(fixture.provider->maxLength, maxLength);
@@ -152,7 +152,7 @@ void CHttpFileProviderBasedServletTest::InvalidRangeIsRefusedTest()
 	QFETCH(QByteArray, query);
 
 	CFixture fixture;
-	QCOMPARE(fixture.Get("/files/data.txt" + query), int(imtrest::IProtocolEngine::SC_BAD_REQUEST));
+	QCOMPARE(fixture.Get("/files/data.txt" + query), int(imthttp::IProtocolEngine::SC_BAD_REQUEST));
 	QCOMPARE(fixture.provider->callCount, 0);
 }
 
@@ -160,7 +160,7 @@ void CHttpFileProviderBasedServletTest::InvalidRangeIsRefusedTest()
 void CHttpFileProviderBasedServletTest::MissingFileIsNotFoundTest()
 {
 	CFixture fixture;
-	QCOMPARE(fixture.Get("/files/missing.txt"), int(imtrest::IProtocolEngine::SC_NOT_FOUND));
+	QCOMPARE(fixture.Get("/files/missing.txt"), int(imthttp::IProtocolEngine::SC_NOT_FOUND));
 	QCOMPARE(fixture.provider->callCount, 1);
 }
 
@@ -169,7 +169,7 @@ void CHttpFileProviderBasedServletTest::NameOfAMissingFileIsEscapedTest()
 {
 	CFixture fixture;
 	QByteArray body;
-	QCOMPARE(fixture.Get("/files/%3Cimg%20src=x%20onerror=alert(1)%3E", &body), int(imtrest::IProtocolEngine::SC_NOT_FOUND));
+	QCOMPARE(fixture.Get("/files/%3Cimg%20src=x%20onerror=alert(1)%3E", &body), int(imthttp::IProtocolEngine::SC_NOT_FOUND));
 	QVERIFY(!body.contains("<img"));
 	QVERIFY(body.contains("&lt;img"));
 }

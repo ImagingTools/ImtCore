@@ -29,7 +29,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/SecurityAudit.h>
 #include <imtbase/CObjectCollectionBase.h>
-#include <imtrest/Test/TSimModelComponentPtr.h>
+#include <imthttp/Test/TSimModelComponentPtr.h>
 
 
 namespace

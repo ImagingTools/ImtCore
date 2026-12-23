@@ -11,11 +11,11 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtbase/IBinaryDataController.h>
+#include <imthttp/CHttpProtocolEngineComp.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtrest/CHttpFileControllerServletComp.h>
-#include <imtrest/CHttpProtocolEngineComp.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/IBinaryDataController.h>
-#include <imtrest/IProtocolEngine.h>
 
 
 namespace
@@ -23,19 +23,19 @@ namespace
 
 
 // The storage that has every file already, or none
-class CControllerComp: public icomp::CComponentBase, virtual public imtrest::IBinaryDataController
+class CControllerComp: public icomp::CComponentBase, virtual public imtbase::IBinaryDataController
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 
 	I_BEGIN_COMPONENT(CControllerComp);
-		I_REGISTER_INTERFACE(imtrest::IBinaryDataController);
+		I_REGISTER_INTERFACE(imtbase::IBinaryDataController);
 	I_END_COMPONENT;
 
 	bool hasFile = false;
 	mutable QByteArray storedData;
 
-	// reimplemented (imtrest::IBinaryDataController)
+	// reimplemented (imtbase::IBinaryDataController)
 	virtual bool SetData(const QByteArray& data, QByteArray& /*dataId*/) const override
 	{
 		if (hasFile){
@@ -62,7 +62,7 @@ public:
 struct CFixture
 {
 	icomp::TSimSharedComponentPtr<CControllerComp> controller;
-	icomp::TSimSharedComponentPtr<imtrest::CHttpProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CHttpProtocolEngineComp> engine;
 	icomp::TSimSharedComponentPtr<imtrest::CHttpFileControllerServletComp> servlet;
 
 	explicit CFixture(bool hasFile)
@@ -80,7 +80,7 @@ struct CFixture
 	*/
 	int Post(const QByteArray& target, QByteArray& body)
 	{
-		imtrest::CHttpRequest request(servlet.GetImpl(), engine.GetImpl());
+		imthttp::CHttpRequest request(servlet.GetImpl(), engine.GetImpl());
 
 		QBuffer buffer;
 		buffer.setData("POST " + target + " HTTP/1.1\r\nHost: localhost\r\nContent-Length: 4\r\n\r\ndata");
@@ -88,7 +88,7 @@ struct CFixture
 			return -1;
 		}
 
-		const imtrest::ConstResponsePtr response = servlet->ProcessRequest(request);
+		const imthttp::ConstResponsePtr response = servlet->ProcessRequest(request);
 		if (!response.IsValid()){
 			return -1;
 		}
@@ -109,7 +109,7 @@ void CHttpFileControllerServletTest::NewFileIsStoredTest()
 {
 	CFixture fixture(false);
 	QByteArray body;
-	QCOMPARE(fixture.Post("/files/data.txt", body), int(imtrest::IProtocolEngine::SC_OK));
+	QCOMPARE(fixture.Post("/files/data.txt", body), int(imthttp::IProtocolEngine::SC_OK));
 	QCOMPARE(body, QByteArray("data.txt"));
 	QCOMPARE(fixture.controller->storedData, QByteArray("data"));
 }
@@ -119,7 +119,7 @@ void CHttpFileControllerServletTest::NameOfAnExistingFileIsEscapedTest()
 {
 	CFixture fixture(true);
 	QByteArray body;
-	QCOMPARE(fixture.Post("/files/%3Cimg%20src=x%20onerror=alert(1)%3E", body), int(imtrest::IProtocolEngine::SC_CONFLICT));
+	QCOMPARE(fixture.Post("/files/%3Cimg%20src=x%20onerror=alert(1)%3E", body), int(imthttp::IProtocolEngine::SC_CONFLICT));
 	QVERIFY(!body.contains("<img"));
 	QVERIFY(body.contains("<p>&lt;img"));
 }

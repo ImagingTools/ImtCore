@@ -37,8 +37,8 @@
 #include <imtgql/CGqlResponse.h>
 #include <imtclientgql/IGqlClient.h>
 #include <imtauthgql/CRemoteAuthorizationControllerComp.h>
-#include <imtrest/CWebSocketProtocolEngineComp.h>
-#include <imtrest/CWebSocketRequest.h>
+#include <imthttp/CWebSocketProtocolEngineComp.h>
+#include <imthttp/CWebSocketRequest.h>
 #include <imtservergql/CAuthenticationManagerComp.h>
 #include <imtservergql/CWebSocketServletComp.h>
 #include <imtservergql/imtservergql.h>
@@ -294,7 +294,7 @@ public:
 
 	bool IsRequestSupported(const imtgql::CGqlRequest&) const override { return true; }
 	bool IsOpenFor(SubscriberKind, const imtgql::CGqlRequest&) const override { return true; }
-	bool RegisterSubscription(const QByteArray&, const imtgql::CGqlRequest&, const imtrest::IRequest&, QString&) override
+	bool RegisterSubscription(const QByteArray&, const imtgql::CGqlRequest&, const imthttp::IRequest&, QString&) override
 	{
 		++registrations;
 		return true;
@@ -340,16 +340,16 @@ public:
 
 
 // Where a subscription the server ends is told so
-class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imtrest::IResponseDispatcher
+class CResponseDispatcherComp: public icomp::CComponentBase, virtual public imthttp::IResponseDispatcher
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CResponseDispatcherComp)
-		I_REGISTER_INTERFACE(imtrest::IResponseDispatcher);
+		I_REGISTER_INTERFACE(imthttp::IResponseDispatcher);
 	I_END_COMPONENT
 
-	bool SendResponse(const QByteArray&, imtrest::ConstResponsePtr&) const override { return true; }
-	bool SendRequest(const QByteArray&, imtrest::ConstRequestPtr&) const override { return false; }
+	bool SendResponse(const QByteArray&, imthttp::ConstResponsePtr&) const override { return true; }
+	bool SendRequest(const QByteArray&, imthttp::ConstRequestPtr&) const override { return false; }
 };
 
 
@@ -373,17 +373,17 @@ public:
 	}
 
 protected:
-	imtrest::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imtrest::IRequest&) const override
+	imthttp::ConstResponsePtr CreateDataResponse(const QByteArray& data, const imthttp::IRequest&) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		m_responses << data;
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
-	imtrest::ConstResponsePtr CreateErrorResponse(const QByteArray&, const imtrest::IRequest&, bool, const QByteArray& reasonCode) const override
+	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray&, const imthttp::IRequest&, bool, const QByteArray& reasonCode) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		m_errorCodes << reasonCode;
-		return imtrest::ConstResponsePtr();
+		return imthttp::ConstResponsePtr();
 	}
 
 private:
@@ -436,9 +436,9 @@ struct CExpiryFixture
 	icomp::TSimSharedComponentPtr<CSubscriptionControllerComp> controller;
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
 	icomp::TSimSharedComponentPtr<CTestServlet> servlet;
-	imtrest::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketProtocolEngineComp engine;
 	// The frames of one connection; destroyed before the servlet, as a closed connection
-	std::list<std::unique_ptr<imtrest::CWebSocketRequest>> frames;
+	std::list<std::unique_ptr<imthttp::CWebSocketRequest>> frames;
 
 	explicit CExpiryFixture(int jwtLifetime = 3600, int sessionLifetime = 3600, int maxCheckInterval = 300, int reuseLeeway = 30)
 	{
@@ -519,10 +519,10 @@ struct CExpiryFixture
 		return error.status;
 	}
 
-	imtrest::CWebSocketRequest& Frame(const QString& type, const QString& subscriptionId, const QByteArray& token)
+	imthttp::CWebSocketRequest& Frame(const QString& type, const QString& subscriptionId, const QByteArray& token)
 	{
-		frames.push_back(std::make_unique<imtrest::CWebSocketRequest>(engine));
-		imtrest::CWebSocketRequest& frame = *frames.back();
+		frames.push_back(std::make_unique<imthttp::CWebSocketRequest>(engine));
+		imthttp::CWebSocketRequest& frame = *frames.back();
 		frame.SetConnectionId("connection");
 		QJsonObject headers;
 		headers.insert(QString::fromUtf8(imtbase::s_authenticationTokenHeaderId), QString::fromUtf8(token));

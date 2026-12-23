@@ -61,15 +61,6 @@ type TenantInvitationData {
 
 # --- Queries ---
 
-input GetMembershipsByTenantInput {
-	tenantId: ID!
-}
-
-type GetMembershipsByTenantPayload {
-	membershipIds: [ID]
-	errorMessage: String
-}
-
 input GetMembershipsByUserInput {
 	userId: ID!
 }
@@ -98,27 +89,6 @@ type FindMembershipPayload {
 	errorMessage: String
 }
 
-input IsMemberInput {
-	userId: ID!
-	tenantId: ID!
-}
-
-type IsMemberPayload {
-	isMember: Boolean
-	errorMessage: String
-}
-
-input HasMinimumRoleInput {
-	userId: ID!
-	tenantId: ID!
-	minimumRole: ID!
-}
-
-type HasMinimumRolePayload {
-	hasRole: Boolean
-	errorMessage: String
-}
-
 input GetOrganizationPermissionsInput {
 	tenantId: ID
 	userId: ID
@@ -129,16 +99,6 @@ type GetOrganizationPermissionsPayload {
 	memberPermissions: [ID]
 	# The level Administrator: every leaf but the change of the permissions
 	administratorPermissions: [ID]
-	errorMessage: String
-}
-
-input GetTenantInvitationsInput {
-	tenantId: ID!
-	statuses: [TenantInvitationStatus]
-}
-
-type GetTenantInvitationsPayload {
-	invitations: [TenantInvitationData]
 	errorMessage: String
 }
 
@@ -276,13 +236,9 @@ type TransferTenantOwnershipPayload {
 }
 
 type Query {
-	GetMembershipsByTenant (input: GetMembershipsByTenantInput): GetMembershipsByTenantPayload!
 	GetMembershipsByUser (input: GetMembershipsByUserInput): GetMembershipsByUserPayload!
 	GetMembership (input: GetMembershipInput): GetMembershipPayload!
 	FindMembership (input: FindMembershipInput): FindMembershipPayload!
-	IsMember (input: IsMemberInput): IsMemberPayload!
-	HasMinimumRole (input: HasMinimumRoleInput): HasMinimumRolePayload!
-	GetTenantInvitations (input: GetTenantInvitationsInput): GetTenantInvitationsPayload!
 	GetMyTenantInvitations (input: GetMyTenantInvitationsInput): GetMyTenantInvitationsPayload!
 	GetOrganizationPermissions (input: GetOrganizationPermissionsInput): GetOrganizationPermissionsPayload!
 	GetOrganizationMembers (input: GetOrganizationMembersInput): GetOrganizationMembersPayload!

@@ -46,7 +46,7 @@ bool CConnectionStatusSubscriberControllerComp::IsOpenFor(SubscriberKind subscri
 bool CConnectionStatusSubscriberControllerComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	if (m_commandIdsAttrPtr.GetCount() <= 0){
