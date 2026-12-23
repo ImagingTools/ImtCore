@@ -9,6 +9,7 @@
 // Qt includes
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
@@ -32,6 +33,7 @@
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
+#include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
@@ -1031,6 +1033,84 @@ void CDocumentShareSqlTest::testDocumentIndexes_KeepMigrationTransaction()
 	QCOMPARE(result.createdIndexes.size(), 2);
 	QVERIFY(s_enginePtr->CancelTransaction());
 	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_WaitForTheConversion()
+{
+	if (IsSqlite()){
+		QSKIP("Only the tables of PostgreSQL had no State");
+	}
+
+	const QString tableName = QStringLiteral("LegacyDocuments");
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "LegacyDocuments" RENAME COLUMN "State" TO "IsActive")")));
+
+	// The delegate of a migration is made before the table is converted
+	QVERIFY(s_enginePtr->BeginTransaction());
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, false, result, errorMessage), qPrintable(errorMessage));
+	QVERIFY(result.isConversionPending);
+	QVERIFY(result.createdIndexes.isEmpty());
+
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "LegacyDocuments" RENAME COLUMN "IsActive" TO "State")")));
+	imtdb::DocumentTableIndexes::EnsureResult convertedResult;
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, false, convertedResult, errorMessage), qPrintable(errorMessage));
+	QVERIFY(!convertedResult.isConversionPending);
+	QCOMPARE(convertedResult.createdIndexes.size(), 2);
+	QVERIFY(s_enginePtr->FinishTransaction());
+
+	// Without a migration nobody converts the table: this is an error
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "LegacyDocuments")")));
+	QVERIFY(CreateDocumentTable(tableName, {}));
+	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "LegacyDocuments" DROP COLUMN "State")")));
+	imtdb::DocumentTableIndexes::EnsureResult failedResult;
+	QVERIFY(!imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, false, failedResult, errorMessage));
+	QVERIFY(!failedResult.isConversionPending);
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "LegacyDocuments")")));
+}
+
+
+void CDocumentShareSqlTest::testEngine_RefusedCommitEndsTheTransaction()
+{
+	if (IsSqlite()){
+		QSKIP("PostgreSQL ends the transaction of a refused COMMIT");
+	}
+
+	icomp::TSimSharedComponentPtr<imtdb::CDatabaseEngineComp> engine;
+	engine->SetIdAttr("DbType", "QPSQL");
+	engine->SetIdAttr("DbName", qgetenv("TEST_PG_DATABASE").isEmpty() ? QByteArrayLiteral("documentshare_test") : qgetenv("TEST_PG_DATABASE"));
+	engine->SetIdAttr("HostName", qgetenv("TEST_PG_HOST"));
+	engine->SetIdAttr("UserName", qgetenv("TEST_PG_USER").isEmpty() ? QByteArrayLiteral("postgres") : qgetenv("TEST_PG_USER"));
+	engine->SetIdAttr("Password", qgetenv("TEST_PG_PASSWORD"));
+	engine->SetIntAttr("Port", qEnvironmentVariableIntValue("TEST_PG_PORT") > 0 ? qEnvironmentVariableIntValue("TEST_PG_PORT") : 5432);
+	engine->SetIntAttr("AutoCreateDatabase", 0);
+	engine->SetIntAttr("AutoCreateTables", 0);
+	engine->InitComponent();
+	const imtdb::CDatabaseEngineComp& databaseEngine = engine.GetImpl();
+
+	// The wrapper resets the attributes in its destructor, when the virtual bases of the engine cannot be used any more
+	const auto contextGuard = qScopeGuard([&engine](){
+		engine->SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+	});
+
+	QSqlError error;
+	databaseEngine.ExecSqlQuery(R"(CREATE TEMPORARY TABLE "Refused" ("Id" INTEGER UNIQUE DEFERRABLE INITIALLY DEFERRED))", &error);
+	QVERIFY2(error.type() == QSqlError::NoError, qPrintable(error.text()));
+
+	// The constraint is checked by the COMMIT
+	QVERIFY(databaseEngine.BeginTransaction());
+	databaseEngine.ExecSqlQuery(R"(INSERT INTO "Refused" VALUES (1), (1))", &error);
+	QVERIFY2(error.type() == QSqlError::NoError, qPrintable(error.text()));
+	QVERIFY(databaseEngine.IsTransactionActive());
+	QVERIFY(!databaseEngine.FinishTransaction());
+	QVERIFY(!databaseEngine.IsTransactionActive());
+
+	QVERIFY(databaseEngine.BeginTransaction());
+	QVERIFY(databaseEngine.IsTransactionActive());
+	QVERIFY(databaseEngine.FinishTransaction());
+	QVERIFY(!databaseEngine.IsTransactionActive());
 }
 
 

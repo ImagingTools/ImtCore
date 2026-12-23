@@ -1349,6 +1349,10 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
 					.arg(tableName).arg(result.removedRows));
 	}
 
+	if (result.isConversionPending){
+		SendInfoMessage(0, QStringLiteral("Table '%1' is not converted yet (no column \"State\"), the unique indexes of the document revisions are not created now").arg(tableName));
+	}
+
 	if (!result.createdIndexes.isEmpty()){
 		SendInfoMessage(0, QStringLiteral("Table '%1': created the indexes %2").arg(tableName, result.createdIndexes.join(QStringLiteral(", "))));
 	}

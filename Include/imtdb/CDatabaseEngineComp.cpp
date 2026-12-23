@@ -58,7 +58,10 @@ bool CDatabaseEngineComp::FinishTransaction() const
 
 	QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
 	const bool isCommitted = database.commit();
-	if (isCommitted){
+
+	// SQLite keeps the transaction after a refused COMMIT (another connection reads), a database server has ended it
+	const bool isSqlite = GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	if (isCommitted || !isSqlite){
 		database.driver()->setProperty(s_transactionActive, false);
 	}
 
