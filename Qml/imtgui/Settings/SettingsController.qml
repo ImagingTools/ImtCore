@@ -84,6 +84,18 @@ QtObject {
 		return true
 	}
 	
+	// Set the editor of the type, also in place of the registered one: e.g. the host of an embedded configurator gives
+	// an editor that fits it. Set before the parameters are shown (the pages take the editors as they are created)
+	function setParamEditor(typeId, paramEditorComp, isFramed){
+		supportedParamEditors[typeId] = paramEditorComp
+		if (isFramed === true){
+			framedParamEditors[typeId] = true
+		}
+		else{
+			delete framedParamEditors[typeId]
+		}
+	}
+
 	function isFramedParamEditor(typeId){
 		return typeId in framedParamEditors
 	}
