@@ -51,8 +51,9 @@ function find(url, base){
 }
 
 // Qt.createComponent: the url resolved like QQmlContext::resolvedUrl against base, the file that asks for it, and
-// looked up in the bundle only there. The bundle stands for the qrc:/qml/ resources: { url, key, type } with the
-// absolute url, the bundle path and the registered type (null when the bundle has no such file).
+// looked up in the bundle only there. The bundle keeps the qrc:/qml/ resources at its root and the others under
+// their resource prefix: { url, key, type } with the absolute url, the bundle path and the registered type (null
+// when the bundle has no such file).
 function resolveExact(url, base = ''){
     let text = String(url)
     let suffix = (text.match(/[?#].*$/) || [''])[0]
@@ -62,7 +63,10 @@ function resolveExact(url, base = ''){
     if(scheme){
         if(scheme.toLowerCase() !== 'qrc') return { url: text, key: null, type: null }
         let rest = path.slice(scheme.length + 1).replace(/^\/+/, '')
-        key = rest.startsWith('qml/') ? normalize(rest.slice(4)) : null
+        // qrc:/qml/ is the root of the bundle; another resource prefix, as qrc:/IotPlatform/ of a product, is part of the key
+        key = rest.startsWith('qml/') ? normalize(rest.slice(4)) : normalize(rest)
+        if(!key) key = null
+        return { url: key === null ? text : 'qrc:/' + rest + suffix, key, type: key === null ? null : files[key] || null }
     } else if(path.startsWith('/')){
         let rest = path.replace(/^\/+/, '')
         key = rest.startsWith('qml/') ? normalize(rest.slice(4)) : null

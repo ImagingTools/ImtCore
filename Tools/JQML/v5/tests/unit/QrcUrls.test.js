@@ -1,7 +1,8 @@
 // Run: node --test tests/unit
 // A file of the bundle has the url Qt serves it at: qrc:/qml/ + the path its .qrc declares (the prefix of its
-// qresource and its alias). Qt.createComponent resolves a url exactly (Qt 6.8), so a page path such as
-// "qrc:/qml/ProLife/Page.qml" finds the file only under that key.
+// qresource and its alias), or qrc:/<prefix>/ for a resource outside /qml/. Qt.createComponent resolves a url
+// exactly (Qt 6.8), so a page path such as "qrc:/qml/ProLife/Page.qml" or "qrc:/IotPlatform/Page.qml" finds
+// the file only under that key.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('fs')
@@ -66,15 +67,43 @@ test('a file without an alias gets its path under the prefix', () => {
     assert.ok(code.includes('"App/Views/Page.qml"'))
 })
 
-test('a self-closing qresource and resources outside /qml/ do not give urls', () => {
+test('a qrc prefix outside /qml/ is part of the url', () => {
     let code = bundle({
         'app/Main.qml': item,
         'app/Page.qml': item,
         'app/app.qrc': '<RCC>\n    <qresource prefix="/Icons"/>\n    <qresource prefix="/Icons">\n'
-            + '        <file alias="Icons/Page.qml">Page.qml</file>\n    </qresource>\n</RCC>\n',
+            + '        <file alias="Page.qml">Page.qml</file>\n    </qresource>\n</RCC>\n',
     }, 'app/Main.qml')
-    assert.ok(code.includes('"Page.qml"'), 'the file keeps its url relative to the entry dir')
-    assert.ok(!code.includes('"Icons/Page.qml"'))
+    assert.ok(code.includes('"Icons/Page.qml"'), 'the prefix and the alias are both in the url')
+    assert.ok(!code.includes('"Page.qml"'), 'the url is not relative to the entry dir')
+})
+
+test('Qt.createComponent finds a file by a qrc url outside /qml/', () => {
+    let code = bundle({
+        'iotqml/Main.qml': 'import QtQuick 2.15\nItem {\n    property int status: -1\n    property string marker: ""\n'
+            + '    Component.onCompleted: {\n'
+            + '        let component = Qt.createComponent("qrc:/IotPlatform/AdministrationPage.qml")\n'
+            + '        status = component.status\n'
+            + '        if (component.status === Component.Ready){\n'
+            + '            marker = component.createObject(this).marker\n'
+            + '        }\n'
+            + '    }\n'
+            + '}\n',
+        'iotqml/AdministrationPage.qml': 'import QtQuick 2.15\nItem { property string marker: "admin page" }\n',
+        'iotqml/iotqml.qrc': '<RCC>\n    <qresource prefix="/qml">\n'
+            + '        <file alias="Main.qml">Main.qml</file>\n'
+            + '    </qresource>\n    <qresource prefix="/IotPlatform">\n'
+            + '        <file alias="AdministrationPage.qml">AdministrationPage.qml</file>\n'
+            + '    </qresource>\n</RCC>\n',
+    }, 'iotqml/Main.qml')
+    const { load, applicationPart } = require('../bench/lib')
+    let { root, dispose } = load(applicationPart(code))
+    try {
+        assert.equal(root.status, 1)
+        assert.equal(root.marker, 'admin page')
+    } finally {
+        dispose()
+    }
 })
 
 test('a module file keeps its module url when its .qrc declares the same path', () => {
