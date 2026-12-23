@@ -34,6 +34,12 @@ private slots:
 	void testFileName_SerializedAbsolute();
 	void testFileName_CopyFrom();
 	void testFileName_ChangeIsNotified();
+	void testScript_Schedule();
+	void testSchedule_ReadAndDefaults();
+	void testSchedule_ChangedTogether();
+	void testSchedule_SerializedAsSchedulerParams();
+	void testSchedule_CopyFrom();
+	void testSchedule_ChangeIsNotified();
 };
 
 

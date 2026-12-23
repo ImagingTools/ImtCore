@@ -27,9 +27,13 @@
 //		path:		"pathType": "file" (default) or "directory", "default", "allowEmpty", "allowAbsolute" (a path out
 //					of the settings location), "allowNetwork" (a network path \\server\share); the settings file keeps
 //					a path in the settings location relative to it, any other path absolute, both with "/"
+//		schedule:	"default": {"startTime", "interval"}, "maxInterval"; the settings file keeps
+//					{"startTime": "yyyy-MM-ddTHH:mm" or "", "interval": <seconds, 0: off>}; a schedule with an
+//					interval needs a start time. The GUI and the ACF settings give the start time as "dd-MM-yyyy HH:mm"
 //		Any value node: "legacyPath": "<Id>/<Id>/..." of the parameter in the ACF settings file, "legacyAttribute":
-//		its attribute there when it is not the usual one (Text or Value, IsEnabled, Path); for an enum the attribute
-//		holds the option ID or the "value" of an option; a relative path there is relative to the folder of that file
+//		its attribute there when it is not the usual one (Text or Value, IsEnabled, Path; a schedule has StartTime and
+//		Interval); for an enum the attribute holds the option ID or the "value" of an option; a relative path there is
+//		relative to the folder of that file
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
@@ -272,6 +276,99 @@ var SettingsModel = (function(){
 		return {"value": formatPath(parsed)};
 	}
 
+	// Schedules: a start time and an interval in seconds (imtapp::ISchedulerParams)
+
+	function twoDigits(number){
+		return (number < 10 ? "0" : "") + number;
+	}
+
+	// {"year", "month", "day", "hour", "minute"} of "yyyy-MM-ddTHH:mm" (the settings file) or "dd-MM-yyyy HH:mm"
+	// (the GUI and the ACF settings); null if the text is neither or no valid time
+	function parseStartTime(text){
+		var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(text);
+		var time = null;
+		if (match !== null){
+			time = {"year": Number(match[1]), "month": Number(match[2]), "day": Number(match[3]), "hour": Number(match[4]), "minute": Number(match[5])};
+		}
+		else{
+			match = /^(\d{2})-(\d{2})-(\d{4}) (\d{2}):(\d{2})$/.exec(text);
+			if (match === null){
+				return null;
+			}
+
+			time = {"year": Number(match[3]), "month": Number(match[2]), "day": Number(match[1]), "hour": Number(match[4]), "minute": Number(match[5])};
+		}
+
+		var daysInMonth = new Date(Date.UTC(time.year, time.month, 0)).getUTCDate();
+		if (time.year < 1 || time.month < 1 || time.month > 12 || time.day < 1 || time.day > daysInMonth || time.hour > 23 || time.minute > 59){
+			return null;
+		}
+
+		return time;
+	}
+
+	function formatStartTime(time, forGui){
+		var year = String(time.year);
+		while (year.length < 4){
+			year = "0" + year;
+		}
+
+		var clock = twoDigits(time.hour) + ":" + twoDigits(time.minute);
+		if (forGui){
+			return twoDigits(time.day) + "-" + twoDigits(time.month) + "-" + year + " " + clock;
+		}
+
+		return year + "-" + twoDigits(time.month) + "-" + twoDigits(time.day) + "T" + clock;
+	}
+
+	// The value of a schedule node as the settings file keeps it: {"value": ...} or {"error": "..."}
+	function checkSchedule(node, value){
+		if (value === null || typeof value !== "object" || Array.isArray(value)){
+			return {"error": "the value is not a schedule"};
+		}
+
+		var interval = typeof value.interval === "string" ? Number(value.interval.trim()) : value.interval;
+		if (typeof interval !== "number" || !isFinite(interval) || Math.round(interval) !== interval){
+			return {"error": "the interval '" + value.interval + "' is not an integer"};
+		}
+
+		if (interval < 0){
+			return {"error": "the interval " + interval + " is negative"};
+		}
+
+		if (node.maxInterval !== undefined && interval > node.maxInterval){
+			return {"error": "the interval " + interval + " is greater than the maximal interval " + node.maxInterval};
+		}
+
+		var startTime = value.startTime === undefined || value.startTime === null ? "" : value.startTime;
+		if (typeof startTime !== "string"){
+			return {"error": "the start time is not a text"};
+		}
+
+		startTime = startTime.trim();
+		if (startTime === ""){
+			if (interval > 0){
+				return {"error": "a schedule with an interval needs a start time"};
+			}
+
+			return {"value": {"startTime": "", "interval": interval}};
+		}
+
+		var time = parseStartTime(startTime);
+		if (time === null){
+			return {"error": "the start time '" + startTime + "' is neither yyyy-MM-ddTHH:mm nor dd-MM-yyyy HH:mm"};
+		}
+
+		return {"value": {"startTime": formatStartTime(time, false), "interval": interval}};
+	}
+
+	// The start time of a schedule of the settings file as the GUI shows it
+	function guiStartTime(startTime){
+		var time = typeof startTime === "string" ? parseStartTime(startTime) : null;
+
+		return time !== null ? formatStartTime(time, true) : "";
+	}
+
 	// The absolute path of a value of the settings file in the settings location; the value without it
 	function absolutePath(value, dataLocation){
 		if (typeof value !== "string" || value === ""){
@@ -307,6 +404,12 @@ var SettingsModel = (function(){
 			var checked = checkPath(node, node.default !== undefined ? node.default : "", null);
 
 			return checked.error === undefined ? checked.value : "";
+		}
+		case "schedule": {
+			// describe() has checked it
+			var schedule = checkSchedule(node, node.default !== undefined ? node.default : {"startTime": "", "interval": 0});
+
+			return schedule.error === undefined ? schedule.value : {"startTime": "", "interval": 0};
 		}
 		default:
 			return undefined;
@@ -394,6 +497,9 @@ var SettingsModel = (function(){
 		case "path":
 			return checkPath(node, value, locations);
 
+		case "schedule":
+			return checkSchedule(node, value);
+
 		default:
 			return {"error": "the type '" + node.type + "' is not supported"};
 		}
@@ -464,7 +570,7 @@ var SettingsModel = (function(){
 	}
 
 	function legacyValue(node, attributes){
-		if (node.legacyAttribute !== undefined){
+		if (node.legacyAttribute !== undefined && node.type !== "schedule"){
 			var legacy = attributes[node.legacyAttribute];
 			if (legacy === undefined || node.type !== "enum"){
 				return legacy;
@@ -493,6 +599,13 @@ var SettingsModel = (function(){
 			return attributes.IsEnabled;
 		case "path":
 			return attributes.Path;
+		case "schedule":
+			// imtapp::CSchedulerParams
+			if (attributes.Interval === undefined && attributes.StartTime === undefined){
+				return undefined;
+			}
+
+			return {"startTime": attributes.StartTime !== undefined ? attributes.StartTime : "", "interval": attributes.Interval !== undefined ? attributes.Interval : 0};
 		default:
 			return undefined;
 		}
@@ -753,6 +866,14 @@ var SettingsModel = (function(){
 				"pathType": node.pathType === "directory" ? 2 : 1
 			}, "FileNameParam");
 
+		case "schedule":
+			// As the representation controller of imtapp::ISchedulerParams gives it
+			return parameterRepresentation(node, {
+				"__typename": "SchedulerParam",
+				"interval": value.interval,
+				"startTime": guiStartTime(value.startTime)
+			}, "SchedulerParam");
+
 		default:
 			throw new Error("the type '" + node.type + "' of '" + path + "' is not supported");
 		}
@@ -816,6 +937,10 @@ var SettingsModel = (function(){
 			}
 
 			var value = (node.type === "text" || node.type === "password") ? data.text : (node.type === "path" ? data.path : data.value);
+			if (node.type === "schedule"){
+				value = (data.startTime === undefined && data.interval === undefined) ? undefined : {"startTime": data.startTime, "interval": data.interval};
+			}
+
 			if (node.type === "enum"){
 				// The index of the option in the representation
 				var selectedIndex = data.selectedIndex;
@@ -975,6 +1100,17 @@ var SettingsModel = (function(){
 				var checked = checkPath(node, node.default !== undefined ? node.default : "", null);
 				if (checked.error !== undefined){
 					throw new Error("the default of the path '" + path + "' is not allowed: " + checked.error);
+				}
+			}
+
+			if (node.type === "schedule"){
+				if (node.maxInterval !== undefined && (typeof node.maxInterval !== "number" || Math.round(node.maxInterval) !== node.maxInterval || node.maxInterval < 0)){
+					throw new Error("the schedule '" + path + "' has the maximal interval '" + node.maxInterval + "', not a non-negative integer");
+				}
+
+				var schedule = checkSchedule(node, node.default !== undefined ? node.default : {"startTime": "", "interval": 0});
+				if (schedule.error !== undefined){
+					throw new Error("the default of the schedule '" + path + "' is not allowed: " + schedule.error);
 				}
 			}
 		});

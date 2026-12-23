@@ -139,6 +139,7 @@ SecurityAudit) и пароль БД.
 | `enum` | `options` — варианты, `default` — `id` варианта | JSON, `id` варианта | SelectionParam |
 | `password` | `secret` — имя секрета в хранилище | хранилище секретов, в JSON никогда | PasswordParam |
 | `path` | `pathType`, `default`, `allowEmpty`, `allowAbsolute`, `allowNetwork` | JSON, путь с `/` | FileNameParam |
+| `schedule` | `default` — `{"startTime", "interval"}`, `maxInterval` | JSON, объект `{"startTime", "interval"}` | SchedulerParam |
 
 У любого узла со значением может быть `legacyPath` — путь параметра в старом XML, и `legacyAttribute` — атрибут
 в XML, если он не обычный для типа (раздел 9).
@@ -207,16 +208,43 @@ SecurityAudit) и пароль БД.
   данных сервиса (раздел 10). Без неё абсолютные пути не переводятся в относительные, а GUI показывает путь, как
   он хранится.
 
+**Расписание (`schedule`).** Время старта и интервал целиком, как `imtapp::ISchedulerParams` (резервное
+копирование базы `CDatabaseAutomaticBackupComp`).
+
+```json
+{
+	"id": "SchedulerParams",
+	"name": "Scheduler",
+	"type": "schedule",
+	"default": {"startTime": "2020-01-01T04:00", "interval": 86400},
+	"legacyPath": "Backup/SchedulerParams"
+}
+```
+
+| Поле | Значение |
+|---|---|
+| `default` | `startTime` — `yyyy-MM-ddTHH:mm` или `dd-MM-yyyy HH:mm`, `interval` — секунды, `0` — выключено |
+| `maxInterval` | Необязательно. Наибольший интервал в секундах |
+
+- **Хранение.** В JSON `{"startTime": "2020-01-01T04:00", "interval": 86400}`: время до минуты, без часового
+  пояса (местное время машины, как у `CSchedulerParams`). Пустое `startTime` допустимо только при интервале `0`.
+- **Отклоняются:** интервал не целый или отрицательный, больше `maxInterval`, интервал без времени старта,
+  время не в одном из двух форматов или несуществующая дата (`29-02-2021`).
+- **В GUI** — SchedulerParam со временем в формате `dd-MM-yyyy HH:mm`, как его даёт контроллер представления
+  расписания. Принятое от GUI время снова хранится как `yyyy-MM-ddTHH:mm`. Время и интервал всегда
+  применяются вместе: отказ схемы не оставляет половину изменения.
+
 **Путь параметра** складывается из `id` по дереву через `/`: `Sessions/SessionLifetime`. По нему к параметру
 обращаются адаптеры (`Path`) и код (`IScriptedSettings`). `id` должны быть уникальны в пределах группы.
 
 **Умолчания.** Если у `integer` нет `default`, умолчание — `min`, а без `min` — `0`. У `boolean` — `false`, у
 `text` — пустая строка, у `enum` — первый вариант. У `path` без `default` умолчание — пустой путь, и тогда нужен
-`allowEmpty`.
+`allowEmpty`. У `schedule` — выключенное расписание без времени старта.
 
 **Проверка при загрузке.** `ScriptedSettings` и агент при загрузке схемы вызывают `describe` из
 `SettingsModel.js`. У `enum` он проверяет, что варианты есть, их `id` непусты и уникальны, а `default` — один из
-вариантов. У `path` — что `pathType` равен `file` или `directory`, а `default` допустим по правилам узла. Ошибка
+вариантов. У `path` — что `pathType` равен `file` или `directory`, а `default` допустим по правилам узла. У
+`schedule` — что `maxInterval` целое неотрицательное, а `default` допустим. Ошибка
 в схеме делает настройки недоступными (раздел 13).
 
 Для параметров, которые показываются в конфигураторе через адаптер `ScriptedNumericParam`, задавайте у `integer`
@@ -477,7 +505,7 @@ Puma сделана политика паролей (`Security/PasswordPolicy/Mi
 
 ### 6.6. Параметры без адаптера
 
-Адаптеры есть для `integer`, `boolean`, `text`, `enum` (выбор и уровень трассировки) и `path`. Параметр без адаптера (например, нужен только Агентино) код
+Адаптеры есть для `integer`, `boolean`, `text`, `enum` (выбор и уровень трассировки), `path` и `schedule`. Параметр без адаптера (например, нужен только Агентино) код
 приложения читает напрямую:
 
 ```cpp
@@ -588,6 +616,45 @@ PumaServerSl и тестовых серверов. У тестовых серв�
 Проверка — `Tests/ScriptedSettingsTest` (адаптер на заглушке настроек и `SettingsModel.js` через
 `CSettingsScript`).
 
+### 6.9. ScriptedSchedulerParams
+
+Параметр `schedule` как `imtapp::ISchedulerParams`: замена `ImtAppPck/SchedulerParams` для кода приложения
+(например, `CDatabaseAutomaticBackupComp` через набор `Backup`) и для представления `SchedulerParam`
+конфигуратора (`CSchedulerParamsRepresentationControllerComp`).
+
+| Атрибут | Значение |
+|---|---|
+| `Settings` | Ссылка на `ScriptedSettings` |
+| `Path` | Путь параметра в схеме, например `Backup/SchedulerParams` |
+| `DefaultStartTime` | Время старта, если настройки недоступны, в формате `dd-MM-yyyy HH:mm` (как `StartTime` у `SchedulerParams`) |
+| `DefaultInterval` | Интервал в секундах, если настройки недоступны; `0` — выключено |
+
+- `GetStartTime` и `GetInterval` отдают расписание из JSON, без настроек — умолчания атрибутов.
+- `SetStartTime` и `SetInterval` записывают расписание целиком: меняется одно, другое остаётся. Схема
+  проверяет его целиком, поэтому включить интервал без времени старта нельзя. То же расписание (до минуты)
+  файл не трогает.
+- `CopyFrom` берёт время и интервал любого `ISchedulerParams` одной записью; если схема их отклонила,
+  возвращает `false`.
+- Контроллер представления `SchedulerParam` применяет время и интервал вместе через `CopyFrom(..., CM_STRICT)`:
+  отказ схемы доходит до импорта конфигуратора и до сохранения через GraphQL. Если модель копирует только из
+  своего типа, контроллер вызывает `SetInterval` и `SetStartTime`. Если расписание принято не целиком, он
+  возвращает прежнее и сообщает об отказе.
+- В XML старой сериализации адаптер пишет копию с тегами `CSchedulerParams` (`Interval`, `StartTime` в формате
+  `dd-MM-yyyy HH:mm`): старая версия приложения читает её своим `SchedulerParams`. При чтении копия
+  игнорируется.
+
+```xml
+<Element Id="SchedulerParams" PackageId="ImtSettingsPck" ComponentId="ScriptedSchedulerParams">
+	<!-- Settings: ScriptedSettings, Path: Backup/SchedulerParams,
+	     DefaultStartTime: 01-01-2020 04:00, DefaultInterval: 86400 -->
+</Element>
+```
+
+Один экземпляр может входить в несколько наборов: у Puma `SchedulerParams` есть и в `Backup`, и в
+`AdminBackup`.
+
+Проверка — `Tests/ScriptedSettingsTest`.
+
 ## 7. CMake
 
 В CMake сервера:
@@ -650,7 +717,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 ```
 
 соответствует `"legacyPath": "Sessions/SessionLifetime"`. Значение берётся из атрибута `Text` (или `Value`) для
-`integer` и `text`, из `IsEnabled` для `boolean` и из `Path` для `path`. Другой атрибут задаёт `legacyAttribute`: у уровня
+`integer` и `text`, из `IsEnabled` для `boolean`, из `Path` для `path` и из `StartTime` и `Interval` для `schedule`
+(`<Parameter Id="SchedulerParams" Interval="86400" StartTime="01-01-2020 04:00"/>`). Другой атрибут задаёт `legacyAttribute`: у уровня
 трассировки это `TracingLevel` (`<Parameter Id="TracingLevel" TracingLevel="1"/>`). Для `enum` в атрибуте ищется
 `id` варианта, а затем `value` (так `1` становится `steps`). Недопустимое значение заменяется умолчанием с
 предупреждением.
@@ -664,8 +732,8 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 путь в XML искажён, и перенос возьмёт искажённый путь. Проверьте значение перед переносом.
 Пароли не переносятся: они и раньше были в хранилище секретов.
 
-**Дописывание.** Параметр может появиться в схеме позже, чем JSON: так у Puma `BackupFolder` и
-`SecurityAuditFile` перешли в схему, когда у установок уже был JSON с остальными параметрами. Если в JSON нет
+**Дописывание.** Параметр может появиться в схеме позже, чем JSON: так у Puma `BackupFolder`,
+`SecurityAuditFile` и `SchedulerParams` перешли в схему, когда у установок уже был JSON с остальными параметрами. Если в JSON нет
 параметра с `legacyPath`, `load` сообщает о нём (`legacyMissing`). Тогда `ScriptedSettings` читает XML, берёт
 значения только таких параметров (`legacyAdded`) и записывает JSON; остальные значения JSON не меняются. В лог
 пишется «The settings A, B were taken from '...xml' into '...json'». Если узла нет и в XML, действует умолчание,
@@ -697,6 +765,14 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 
 Папку данных для параметров `path` агент берёт ту же, что для поиска файла значений: `SettingsPath` минус
 `legacyFile`. Папка XML — папка `SettingsPath`. Поэтому агент хранит и показывает пути так же, как сам сервис.
+
+**Редактор пути на странице Service Settings.** Редактор `FileNameParam` конфигуратора выбирает путь диалогом
+браузера, то есть на машине пользователя, а не сервиса. Поэтому страница до построения формы заменяет его своим
+(`SettingsController.setParamEditor`): поле ввода пути и кнопка **Browse...**, которая показывает файловую систему
+машины агента (`ServerPathPickerElementView`, команда `GetFileSystemEntries` с заголовком `clientid` агента).
+Папку или файл редактор выбирает по `m_pathType`. Путь, который схема не принимает (например, вне папки данных
+без `allowAbsolute`), агент отклоняет при сохранении, ничего не записывая, и причина видна во всплывающем
+сообщении.
 
 **Чтение (GetServiceConfigurator):**
 
@@ -750,9 +826,9 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 На копии данных или на тестовой машине. Перед проверкой сохраните старый XML и файл секретов.
 
 1. **Модуль.** Тесты `SettingsModel.js` без сборки: `node --test Tests/SettingsModelTest/SettingsModel.test.mjs`
-   (перенос, проверка, представление и применение `enum` и `path`, проверка схемы).
-   Адаптеры `ScriptedSelectionParam` и `ScriptedFileNameParam`: тест `ScriptedSettingsTest`, собирается при
-   `BUILD_TESTING=ON`. Отказ модели в контроллерах `FileNameParam`, `EnableableParam` и `SelectionParam`: тест `ServerSettingsTest`.
+   (перенос, проверка, представление и применение `enum`, `path` и `schedule`, проверка схемы).
+   Адаптеры `ScriptedSelectionParam`, `ScriptedFileNameParam` и `ScriptedSchedulerParams`: тест
+   `ScriptedSettingsTest`, собирается при `BUILD_TESTING=ON`. Отказ модели в контроллерах `FileNameParam`, `EnableableParam` и `SelectionParam`: тест `ServerSettingsTest`.
 2. **Архив.** В `<бинарник>.settingsResources.zip` есть `settings/schema.json` и `settings/SettingsModel.js`.
 3. **Перенос.** Удалите JSON, запустите конфигуратор с `--settings-export=<файл>`. Ожидается:
    - JSON создан;
@@ -789,6 +865,10 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 | ...: '<значение>' is a network path, it is not allowed | Сетевой путь, а у узла нет `allowNetwork` |
 | ...: '<значение>' is not a complete network path / is relative to the current folder of the drive C: / leads out of the root ... / has a character not allowed in a path / no path is given | Недопустимый путь (раздел 4.2) |
 | ...: '<значение>' is relative to the unknown folder of the legacy settings, the default is used | Перенос: хост не сообщил папку XML, относительный путь из XML не взят |
+| ...: a schedule with an interval needs a start time | У `schedule` интервал больше 0, а времени старта нет |
+| ...: the interval X is negative / is greater than the maximal interval N / '...' is not an integer | Недопустимый интервал `schedule` |
+| ...: the start time '...' is neither yyyy-MM-ddTHH:mm nor dd-MM-yyyy HH:mm | Время старта `schedule` не в формате или несуществующая дата |
+| ... the schedule '<путь>' has the maximal interval '...' / the default of the schedule '<путь>' is not allowed: ... | Ошибка в `schedule` схемы, найдена при загрузке (`describe`) |
 | Unable to read the settings file '...', the settings are not changed: ... | JSON повреждён или более новой версии формата (после повторов в течение 2 с) |
 | Unable to read '...': ..., the settings are not changed | JSON занят другим процессом дольше 2 с; значения прочитаются при следующем изменении файла |
 | Unable to read '...xml': ..., the settings are not taken from it | Старый XML занят при переносе дольше 2 с; JSON не создан, перенос повторится при следующем изменении папки или запуске |
@@ -804,18 +884,23 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 
 ## 14. Ограничения прототипа
 
-- **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password`, `path` и `group`. Нет дробных чисел и
-  соединений: соединения остаются в SettingsConfigurator.qml.
+- **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password`, `path`, `schedule` и `group`. Нет дробных
+  чисел и соединений: соединения остаются в SettingsConfigurator.qml.
 - **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`,
-  `ScriptedSelectionParam`, `ScriptedTracingConfiguration` и `ScriptedFileNameParam`. Пароли код читает через
-  хранилище секретов, остальное — через `IScriptedSettings`.
-- **Редактор пути в браузере.** FileNameParamEditor открывает диалог выбора файла или папки. В веб-интерфейсе
-  Агентино он показывает файлы машины браузера, а не сервиса; ввода пути текстом нет. Так было и для путей из
-  конфигуратора.
+  `ScriptedSelectionParam`, `ScriptedTracingConfiguration`, `ScriptedFileNameParam` и `ScriptedSchedulerParams`.
+  Пароли код читает через хранилище секретов, остальное — через `IScriptedSettings`.
+- **Редактор расписания.** SchedulerParamEditor меняет только время суток (дату ставит `01-01-2000`) и
+  предлагает интервалы «выключено», день, неделя и месяц. Другой интервал (например, из JSON) он показывает без
+  выбранного варианта. Дата старта в будущем откладывает резервное копирование по расписанию до неё
+  (`CDatabaseAutomaticBackupComp`, копирование при запуске она не отменяет); задать её можно только в JSON.
+- **Редактор пути.** В самом конфигураторе FileNameParamEditor выбирает файл или папку диалогом машины, на которой
+  конфигуратор запущен; ввода пути текстом нет. На странице Service Settings Агентино путь вводится текстом или
+  выбирается на машине сервиса (раздел 10). Другой хост встроенного конфигуратора, который показывает его не на
+  машине сервиса, тоже должен заменить редактор `FileNameParam`.
 - **Отказ копирования.** Адаптеры собраны через `TModelCompWrap`. Если адаптер отклоняет `CopyFrom` (например,
   варианта нет в схеме), обёртка копирует объект через архив. Прочитанное значение адаптер игнорирует, поэтому
-  настройки не меняются, но `CopyFrom` возвращает `true`. Контроллер `FileNameParam` поэтому копирует в режиме
-  `CM_STRICT` (раздел 6.8). Контроллеры `EnableableParam` и `SelectionParam` вызывают `SetEnabled` и
+  настройки не меняются, но `CopyFrom` возвращает `true`. Контроллеры `FileNameParam` и `SchedulerParam` поэтому
+  копируют в режиме `CM_STRICT` (разделы 6.8 и 6.9). Контроллеры `EnableableParam` и `SelectionParam` вызывают `SetEnabled` и
   `SetSelectedOptionIndex` и передают их отказ дальше (например, если настройки недоступны или вариант
   выключен). Неизменённое значение они не применяют: так полный экспорт импортируется и в модели, состояние
   которых изменить нельзя.

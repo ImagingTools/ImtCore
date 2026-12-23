@@ -9,6 +9,7 @@
 #include <imtsettings/CScriptedEnableableParamComp.h>
 #include <imtsettings/CScriptedFileNameParamComp.h>
 #include <imtsettings/CScriptedNumericParamComp.h>
+#include <imtsettings/CScriptedSchedulerParamsComp.h>
 #include <imtsettings/CScriptedSelectionParamComp.h>
 #include <imtsettings/CScriptedSettingsComp.h>
 #include <imtsettings/CScriptedTextParamComp.h>
@@ -30,6 +31,7 @@ typedef icomp::TModelCompWrap<imtsettings::CScriptedTextParamComp> ScriptedTextP
 typedef icomp::TModelCompWrap<imtsettings::CScriptedSelectionParamComp> ScriptedSelectionParam;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedTracingConfigurationComp> ScriptedTracingConfiguration;
 typedef icomp::TModelCompWrap<imtsettings::CScriptedFileNameParamComp> ScriptedFileNameParam;
+typedef icomp::TModelCompWrap<imtsettings::CScriptedSchedulerParamsComp> ScriptedSchedulerParams;
 typedef icomp::TModelCompWrap<imtsettings::CSettingsFilePathComp> SettingsFilePath;
 
 

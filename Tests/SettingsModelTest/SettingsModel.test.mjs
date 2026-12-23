@@ -400,3 +400,94 @@ test("a parameter without a legacy path is not looked for in the legacy settings
 	const loaded = result("load", withPath({"legacyPath": undefined}), {"fileText": fileText, "dataLocation": dataLocation});
 	assert.deepEqual(loaded.legacyMissing, []);
 });
+
+// Schedules
+
+const scheduler = {
+	"id": "SchedulerParams",
+	"name": "Scheduler",
+	"type": "schedule",
+	"default": {"startTime": "2020-01-01T04:00", "interval": 86400},
+	"legacyPath": "Backup/SchedulerParams"
+};
+
+function withSchedule(changes){
+	return {"schemaVersion": 1, "parameters": [{"id": "Backup", "type": "group", "parameters": [Object.assign({}, scheduler, changes)]}]};
+}
+
+function setSchedule(changes, value){
+	return invoke("setValue", withSchedule(changes), {"values": {}, "path": "Backup/SchedulerParams", "value": value});
+}
+
+function legacyScheduleText(attributes){
+	return `<?xml version="1.0"?><Acf><Parameters><Parameter Id="Backup"><Parameters><Parameter Id="SchedulerParams" ${attributes}/></Parameters></Parameter></Parameters></Acf>`;
+}
+
+test("a schedule keeps its default", () => {
+	const loaded = result("load", withSchedule({}), {});
+	assert.deepEqual(loaded.values.Backup.SchedulerParams, {"startTime": "2020-01-01T04:00", "interval": 86400});
+
+	const withoutDefault = result("load", withSchedule({"default": undefined}), {});
+	assert.deepEqual(withoutDefault.values.Backup.SchedulerParams, {"startTime": "", "interval": 0});
+});
+
+test("the legacy settings give the schedule of imtapp::CSchedulerParams", () => {
+	const loaded = result("load", withSchedule({}), {"legacyText": legacyScheduleText('Interval="604800" StartTime="15-03-2021 02:30"')});
+	assert.equal(loaded.source, "legacy");
+	assert.deepEqual(loaded.warnings, []);
+	assert.deepEqual(loaded.values.Backup.SchedulerParams, {"startTime": "2021-03-15T02:30", "interval": 604800});
+
+	// Not a time: the default with a warning
+	const wrong = result("load", withSchedule({}), {"legacyText": legacyScheduleText('Interval="3600" StartTime="2021"')});
+	assert.equal(wrong.warnings.length, 1);
+	assert.match(wrong.warnings[0], /in the legacy settings, the default is used/);
+	assert.deepEqual(wrong.values.Backup.SchedulerParams, {"startTime": "2020-01-01T04:00", "interval": 86400});
+});
+
+test("setValue takes both forms of the start time and keeps yyyy-MM-ddTHH:mm", () => {
+	const value = {"Backup": {"SchedulerParams": {"startTime": "2000-01-01T05:15", "interval": 0}}};
+	assert.deepEqual(result("setValue", withSchedule({}), {"values": {}, "path": "Backup/SchedulerParams", "value": {"startTime": "01-01-2000 05:15", "interval": 0}}), value);
+	assert.deepEqual(result("setValue", withSchedule({}), {"values": {}, "path": "Backup/SchedulerParams", "value": {"startTime": "2000-01-01T05:15", "interval": "0"}}), value);
+});
+
+test("setValue refuses an interval without a start time, a negative or too long interval and an invalid time", () => {
+	assert.match(setSchedule({}, {"startTime": "", "interval": 3600}).message, /needs a start time/);
+	assert.match(setSchedule({}, {"startTime": "2000-01-01T05:15", "interval": -1}).message, /is negative/);
+	assert.match(setSchedule({}, {"startTime": "2000-01-01T05:15", "interval": 1.5}).message, /is not an integer/);
+	assert.match(setSchedule({"maxInterval": 86400}, {"startTime": "2000-01-01T05:15", "interval": 604800}).message, /greater than the maximal interval 86400/);
+	assert.match(setSchedule({}, {"startTime": "29-02-2021 05:15", "interval": 0}).message, /is neither/);
+	assert.match(setSchedule({}, {"startTime": "2000-01-01T24:00", "interval": 0}).message, /is neither/);
+	assert.match(setSchedule({}, "2000-01-01T05:15").message, /is not a schedule/);
+
+	// Off without a start time; a leap day
+	assert.equal(setSchedule({}, {"startTime": "", "interval": 0}).successful, true);
+	assert.equal(setSchedule({}, {"startTime": "29-02-2024 05:15", "interval": 0}).successful, true);
+});
+
+test("the representation is a SchedulerParam with the start time as dd-MM-yyyy HH:mm, applied back", () => {
+	const values = {"Backup": {"SchedulerParams": {"startTime": "2021-03-15T02:30", "interval": 604800}}};
+	const representation = result("toRepresentation", withSchedule({}), {"values": values});
+	const group = JSON.parse(representation.parameters[0].data);
+	assert.equal(group.parameters[0].typeId, "SchedulerParam");
+	assert.deepEqual(JSON.parse(group.parameters[0].data), {"__typename": "SchedulerParam", "interval": 604800, "startTime": "15-03-2021 02:30"});
+
+	const changed = {"parameters": [{"id": "Backup", "data": JSON.stringify({"parameters": [
+		{"id": "SchedulerParams", "data": JSON.stringify({"startTime": "01-01-2000 06:00", "interval": 2592000})}
+	]})}]};
+	const applied = result("applyRepresentation", withSchedule({}), {"values": values, "representation": changed});
+	assert.deepEqual(applied.values.Backup.SchedulerParams, {"startTime": "2000-01-01T06:00", "interval": 2592000});
+
+	// Refused: nothing is changed
+	const refused = {"parameters": [{"id": "Backup", "data": JSON.stringify({"parameters": [
+		{"id": "SchedulerParams", "data": JSON.stringify({"startTime": "", "interval": 3600})}
+	]})}]};
+	const answer = invoke("applyRepresentation", withSchedule({}), {"values": values, "representation": refused});
+	assert.equal(answer.successful, false);
+	assert.match(answer.message, /Scheduler: a schedule with an interval needs a start time/);
+});
+
+test("describe refuses a schedule with a default not allowed or a wrong maximal interval", () => {
+	assert.match(invoke("describe", withSchedule({"default": {"startTime": "", "interval": 5}}), {}).message, /the default of the schedule 'Backup\/SchedulerParams' is not allowed/);
+	assert.match(invoke("describe", withSchedule({"maxInterval": -1}), {}).message, /the maximal interval '-1'/);
+	assert.equal(invoke("describe", withSchedule({"maxInterval": 604800}), {}).successful, true);
+});

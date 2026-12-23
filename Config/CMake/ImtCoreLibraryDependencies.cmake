@@ -96,7 +96,7 @@ declare_target_dependencies(imtclientgql			imtbasesdl imtservergql Qt${QT_VERSIO
 declare_target_dependencies(imtcol					imtbasesdl)
 declare_target_dependencies(imtcom					imtrest)
 declare_target_dependencies(imtcrypt				Acf::ifile Acf::iprm Acf::ilog)
-declare_target_dependencies(imtsettings			Acf::ifile Acf::ilog Acf::imod AcfSln::imeas Qt${QT_VERSION_MAJOR}::Qml)
+declare_target_dependencies(imtsettings			imtapp Acf::ifile Acf::ilog Acf::imod AcfSln::imeas Qt${QT_VERSION_MAJOR}::Qml)
 if(QT_VERSION_MAJOR EQUAL 6)
 	# QuaZip
 	declare_target_dependencies(imtsettings		Qt${QT_VERSION_MAJOR}::Core5Compat)

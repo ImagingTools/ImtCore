@@ -25,12 +25,14 @@
 #include <iprm/CSelectionParam.h>
 #include <iprm/ITextParam.h>
 #include <iqt/ITranslationManager.h>
+#include <istd/CChangeNotifier.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ACF-Solutions includes
 #include <imeas/CNumericConstraintsComp.h>
 
 // ImtCore includes
+#include <imtapp/CSchedulerParams.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/SecurityAudit.h>
@@ -44,6 +46,7 @@
 #include <imtserverapp/CEnableableParamRepresentationControllerComp.h>
 #include <imtserverapp/CFileNameParamRepresentationControllerComp.h>
 #include <imtserverapp/CParamSetRepresentationControllerComp.h>
+#include <imtserverapp/CSchedulerParamsRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
 #include <imtserverapp/CSelectionParamRepresentationControllerComp.h>
 #include <imtserverapp/CTextParamRepresentationControllerComp.h>
@@ -81,6 +84,63 @@ public:
 		BaseClass::SetPath(sourcePtr->GetPath());
 
 		return true;
+	}
+};
+
+
+/// A schedule checked as by imtsettings::CScriptedSchedulerParamsComp: an interval without a start time is refused
+class CCheckedSchedule: public imtapp::CSchedulerParams
+{
+public:
+	typedef imtapp::CSchedulerParams BaseClass;
+
+	virtual void SetStartTime(const QDateTime& startTime) override
+	{
+		if (startTime.isValid() || (GetInterval() <= 0)){
+			BaseClass::SetStartTime(startTime);
+		}
+	}
+
+	virtual void SetInterval(int interval) override
+	{
+		if (GetStartTime().isValid() || (interval <= 0)){
+			BaseClass::SetInterval(interval);
+		}
+	}
+
+	virtual bool CopyFrom(const istd::IChangeable& object, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		const imtapp::ISchedulerParams* sourcePtr = dynamic_cast<const imtapp::ISchedulerParams*>(&object);
+		if ((sourcePtr == nullptr) || ((sourcePtr->GetInterval() > 0) && !sourcePtr->GetStartTime().isValid())){
+			return false;
+		}
+
+		istd::CChangeNotifier notifier(this);
+
+		m_startTime = sourcePtr->GetStartTime();
+		m_interval = sourcePtr->GetInterval();
+
+		return true;
+	}
+};
+
+
+/// A schedule copying only from its own type: CopyFrom() refuses every source, SetInterval() ignores an interval over a day
+class COwnTypeSchedule: public imtapp::CSchedulerParams
+{
+public:
+	typedef imtapp::CSchedulerParams BaseClass;
+
+	virtual void SetInterval(int interval) override
+	{
+		if (interval <= 86400){
+			BaseClass::SetInterval(interval);
+		}
+	}
+
+	virtual bool CopyFrom(const istd::IChangeable& /*object*/, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		return false;
 	}
 };
 
@@ -775,6 +835,41 @@ void CServerSettingsTest::testFileNameController_RefusedPathReported()
 	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
 	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("D:/Refused"), ownTypePath));
 	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
+}
+
+
+void CServerSettingsTest::testSchedulerController_RefusalReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CSchedulerParamsRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	auto representation = [](const QString& startTime, int interval){
+		return QJsonObject{{"__typename", "SchedulerParam"}, {"startTime", startTime}, {"interval", interval}};
+	};
+	const QDateTime sixOClock = QDateTime::fromString("01-01-2000 06:00", "dd-MM-yyyy HH:mm");
+
+	imtapp::CSchedulerParams plainSchedule;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("01-01-2000 06:00", 604800), plainSchedule));
+	QCOMPARE(plainSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(plainSchedule.GetInterval(), 604800);
+
+	// The start time and the interval together; a refused schedule changes nothing
+	imod::TModelWrap<CCheckedSchedule> checkedSchedule;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("01-01-2000 06:00", 86400), checkedSchedule));
+	QCOMPARE(checkedSchedule.GetInterval(), 86400);
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("", 3600), checkedSchedule));
+	QCOMPARE(checkedSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(checkedSchedule.GetInterval(), 86400);
+
+	// CopyFrom() refuses every source: the schedule is set, a schedule not taken is refused and no half of it kept
+	imod::TModelWrap<COwnTypeSchedule> ownTypeSchedule;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("01-01-2000 06:00", 3600), ownTypeSchedule));
+	QCOMPARE(ownTypeSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(ownTypeSchedule.GetInterval(), 3600);
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("01-01-2000 07:00", 604800), ownTypeSchedule));
+	QCOMPARE(ownTypeSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(ownTypeSchedule.GetInterval(), 3600);
 }
 
 

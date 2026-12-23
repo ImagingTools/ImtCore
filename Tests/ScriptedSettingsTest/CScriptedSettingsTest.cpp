@@ -23,7 +23,9 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
+#include <imtapp/CSchedulerParams.h>
 #include <imtsettings/CScriptedFileNameParamComp.h>
+#include <imtsettings/CScriptedSchedulerParamsComp.h>
 #include <imtsettings/CScriptedSelectionParamComp.h>
 #include <imtsettings/CSettingsScript.h>
 #include <imtsettings/IScriptedSettings.h>
@@ -35,6 +37,7 @@ namespace
 
 const QByteArray s_path = QByteArrayLiteral("Smtp/Encryption");
 const QByteArray s_folderPath = QByteArrayLiteral("Backup/Folder");
+const QByteArray s_schedulePath = QByteArrayLiteral("Backup/Schedule");
 
 // Absolute folders of the platform
 #ifdef Q_OS_WIN
@@ -184,6 +187,68 @@ public:
 };
 
 
+/**
+	Settings with one schedule parameter, as ScriptedSettings gives it; the value is kept as given, the schema is not
+	run, except that it refuses an interval without a start time
+*/
+class CTestScheduleSettingsComp:
+			public icomp::CComponentBase,
+			virtual public imtsettings::IScriptedSettings
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestScheduleSettingsComp);
+		I_REGISTER_INTERFACE(imtsettings::IScriptedSettings);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+
+	// reimplemented (imtsettings::IScriptedSettings)
+	virtual QJsonValue GetValue(const QByteArray& path) const override
+	{
+		return (isAvailable && (path == s_schedulePath)) ? value : QJsonValue(QJsonValue::Undefined);
+	}
+
+	virtual bool SetValue(const QByteArray& path, const QJsonValue& newValue, QString* /*errorMessagePtr*/ = nullptr) override
+	{
+		if (!isAvailable || (path != s_schedulePath)){
+			return false;
+		}
+
+		const QJsonObject schedule = newValue.toObject();
+		if ((schedule.value("interval").toInt() > 0) && schedule.value("startTime").toString().isEmpty()){
+			return false;
+		}
+
+		++setCount;
+
+		istd::CChangeNotifier notifier(this);
+
+		value = newValue;
+
+		return true;
+	}
+
+	virtual QJsonObject GetParameterInfo(const QByteArray& path) const override
+	{
+		if (!isAvailable || (path != s_schedulePath)){
+			return QJsonObject();
+		}
+
+		return QJsonObject{{"id", "Schedule"}, {"type", "schedule"}};
+	}
+
+	virtual QString GetDataLocation() const override
+	{
+		return QString();
+	}
+
+	bool isAvailable = true;
+	int setCount = 0;
+	QJsonValue value = QJsonObject{{"startTime", "2020-01-01T04:00"}, {"interval", 86400}};
+};
+
+
 /// A folder, e.g. the company data folder
 class CTestFolderComp:
 			public icomp::CComponentBase,
@@ -258,6 +323,27 @@ typedef icomp::TSimSharedComponentPtr<CTestOptionsComp> OptionsPtr;
 typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTestPathSettingsComp>> PathSettingsPtr;
 typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedFileNameParamComp>> FileNamePtr;
 typedef icomp::TSimSharedComponentPtr<CTestFolderComp> FolderPtr;
+typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTestScheduleSettingsComp>> ScheduleSettingsPtr;
+typedef icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<imtsettings::CScriptedSchedulerParamsComp>> SchedulePtr;
+
+
+SchedulePtr CreateSchedule(ScheduleSettingsPtr& settingsPtr)
+{
+	SchedulePtr retVal;
+	retVal->SetRef("Settings", settingsPtr);
+	retVal->SetIdAttr("Path", s_schedulePath);
+	retVal->SetStringAttr("DefaultStartTime", QStringLiteral("01-01-2021 03:30"));
+	retVal->SetIntAttr("DefaultInterval", 604800);
+	retVal->InitComponent();
+
+	return retVal;
+}
+
+
+QDateTime StartTime(const QString& text)
+{
+	return QDateTime::fromString(text, QStringLiteral("dd-MM-yyyy HH:mm"));
+}
 
 
 FileNamePtr CreateFileName(PathSettingsPtr& settingsPtr, FolderPtr* referencePtr = nullptr)
@@ -731,6 +817,196 @@ void CScriptedSettingsTest::testFileName_ChangeIsNotified()
 	QVERIFY(settingsPtr->SetValue(s_folderPath, QJsonValue(QStringLiteral("Other"))));
 	QVERIFY(counter.count > 0);
 	QCOMPARE(fileNamePtr->GetPath(), s_location + QStringLiteral("/Other"));
+
+	modelPtr->DetachObserver(&counter);
+}
+
+
+void CScriptedSettingsTest::testScript_Schedule()
+{
+	QFile scriptFile(QStringLiteral(SETTINGS_MODEL_SCRIPT_PATH));
+	QVERIFY2(scriptFile.open(QIODevice::ReadOnly), SETTINGS_MODEL_SCRIPT_PATH);
+
+	const QByteArray schema = R"({"schemaVersion": 1, "file": "Product/Server/Settings.json", "parameters": [
+		{"id": "Backup", "type": "group", "parameters": [
+			{"id": "Schedule", "name": "Scheduler", "type": "schedule", "default": {"startTime": "2020-01-01T04:00", "interval": 86400},
+				"legacyPath": "Backup/SchedulerParams"}
+		]}
+	]})";
+
+	imtsettings::CSettingsScript script;
+	QString errorMessage;
+	QVERIFY2(script.SetScripts(QString::fromUtf8(scriptFile.readAll()), schema, errorMessage), qPrintable(errorMessage));
+
+	// The schedule of imtapp::CSchedulerParams in the legacy settings
+	const QByteArray legacy = R"(<?xml version="1.0"?><Acf><Parameters><Parameter Id="Backup"><Parameters>)"
+				R"(<Parameter Id="SchedulerParams" Interval="604800" StartTime="15-03-2021 02:30"/></Parameters></Parameter></Parameters></Acf>)";
+	QJsonObject values;
+	imtsettings::CSettingsScript::ValuesSource source = imtsettings::CSettingsScript::VS_DEFAULTS;
+	QStringList warnings;
+	QVERIFY2(script.LoadValues(QByteArray(), legacy, values, source, warnings, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(source, imtsettings::CSettingsScript::VS_LEGACY);
+	QCOMPARE(warnings, QStringList());
+	const QJsonObject expected{{"startTime", "2021-03-15T02:30"}, {"interval", 604800}};
+	QCOMPARE(values.value("Backup").toObject().value("Schedule").toObject(), expected);
+
+	// An interval without a start time, a negative interval and a day out of the month are refused
+	QVERIFY(!script.SetValue(values, "Backup/Schedule", QJsonObject{{"startTime", ""}, {"interval", 3600}}, errorMessage));
+	QVERIFY2(errorMessage.contains(QStringLiteral("needs a start time")), qPrintable(errorMessage));
+	QVERIFY(!script.SetValue(values, "Backup/Schedule", QJsonObject{{"startTime", "2021-03-15T02:30"}, {"interval", -1}}, errorMessage));
+	QVERIFY(!script.SetValue(values, "Backup/Schedule", QJsonObject{{"startTime", "31-02-2021 02:30"}, {"interval", 0}}, errorMessage));
+	QCOMPARE(values.value("Backup").toObject().value("Schedule").toObject(), expected);
+
+	// Off without a start time
+	QJsonObject offValues = values;
+	QVERIFY2(script.SetValue(offValues, "Backup/Schedule", QJsonObject{{"startTime", ""}, {"interval", 0}}, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(offValues.value("Backup").toObject().value("Schedule").toObject().value("interval").toInt(), 0);
+
+	// The GUI gets the start time as the representation controller of the schedule gives it
+	QJsonObject representation;
+	QVERIFY2(script.GetRepresentation(values, representation, errorMessage), qPrintable(errorMessage));
+	const QJsonObject group = QJsonDocument::fromJson(representation.value("parameters").toArray().at(0).toObject().value("data").toString().toUtf8()).object();
+	const QJsonObject parameter = group.value("parameters").toArray().at(0).toObject();
+	QCOMPARE(parameter.value("typeId").toString(), QStringLiteral("SchedulerParam"));
+	const QJsonObject data = QJsonDocument::fromJson(parameter.value("data").toString().toUtf8()).object();
+	QCOMPARE(data.value("startTime").toString(), QStringLiteral("15-03-2021 02:30"));
+	QCOMPARE(data.value("interval").toInt(), 604800);
+
+	// ... and gives it back so
+	QJsonObject changedData = data;
+	changedData.insert("startTime", QStringLiteral("01-01-2000 06:00"));
+	changedData.insert("interval", 2592000);
+	QJsonObject changedParameter = parameter;
+	changedParameter.insert("data", QString::fromUtf8(QJsonDocument(changedData).toJson(QJsonDocument::Compact)));
+	QJsonObject changedGroup{{"parameters", QJsonArray{changedParameter}}};
+	QJsonObject changedRepresentation{{"parameters", QJsonArray{QJsonObject{{"id", "Backup"}, {"data", QString::fromUtf8(QJsonDocument(changedGroup).toJson(QJsonDocument::Compact))}}}}};
+	QMap<QByteArray, QByteArray> secrets;
+	QVERIFY2(script.ApplyRepresentation(changedRepresentation, values, secrets, errorMessage), qPrintable(errorMessage));
+	const QJsonObject changed{{"startTime", "2000-01-01T06:00"}, {"interval", 2592000}};
+	QCOMPARE(values.value("Backup").toObject().value("Schedule").toObject(), changed);
+}
+
+
+void CScriptedSettingsTest::testSchedule_ReadAndDefaults()
+{
+	ScheduleSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SchedulePtr schedulePtr = CreateSchedule(settingsPtr);
+	CComponentEnd scheduleEnd(*schedulePtr);
+
+	QCOMPARE(schedulePtr->GetStartTime(), StartTime("01-01-2020 04:00"));
+	QCOMPARE(schedulePtr->GetInterval(), 86400);
+
+	// Off without a start time
+	settingsPtr->value = QJsonObject{{"startTime", ""}, {"interval", 0}};
+	QVERIFY(!schedulePtr->GetStartTime().isValid());
+	QCOMPARE(schedulePtr->GetInterval(), 0);
+
+	// Without the settings: the defaults
+	settingsPtr->isAvailable = false;
+	QCOMPARE(schedulePtr->GetStartTime(), StartTime("01-01-2021 03:30"));
+	QCOMPARE(schedulePtr->GetInterval(), 604800);
+
+	schedulePtr->SetInterval(86400);
+	QCOMPARE(settingsPtr->setCount, 0);
+	QCOMPARE(schedulePtr->GetInterval(), 604800);
+}
+
+
+void CScriptedSettingsTest::testSchedule_ChangedTogether()
+{
+	ScheduleSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SchedulePtr schedulePtr = CreateSchedule(settingsPtr);
+	CComponentEnd scheduleEnd(*schedulePtr);
+
+	// A change of one keeps the other one
+	schedulePtr->SetInterval(604800);
+	QCOMPARE(settingsPtr->setCount, 1);
+	QCOMPARE(settingsPtr->value.toObject(), (QJsonObject{{"startTime", "2020-01-01T04:00"}, {"interval", 604800}}));
+
+	schedulePtr->SetStartTime(StartTime("01-01-2000 05:15"));
+	QCOMPARE(settingsPtr->setCount, 2);
+	QCOMPARE(settingsPtr->value.toObject(), (QJsonObject{{"startTime", "2000-01-01T05:15"}, {"interval", 604800}}));
+
+	// The same schedule is not set again; to the minute
+	QDateTime sameTime = StartTime("01-01-2000 05:15").addSecs(20);
+	schedulePtr->SetStartTime(sameTime);
+	schedulePtr->SetInterval(604800);
+	QCOMPARE(settingsPtr->setCount, 2);
+
+	// Refused by the schema: nothing is changed
+	schedulePtr->SetStartTime(QDateTime());
+	QCOMPARE(settingsPtr->setCount, 2);
+	QCOMPARE(schedulePtr->GetStartTime(), StartTime("01-01-2000 05:15"));
+}
+
+
+void CScriptedSettingsTest::testSchedule_SerializedAsSchedulerParams()
+{
+	ScheduleSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SchedulePtr schedulePtr = CreateSchedule(settingsPtr);
+	CComponentEnd scheduleEnd(*schedulePtr);
+
+	// As imtapp::CSchedulerParams reads it
+	const QByteArray data = Write(*schedulePtr);
+	QVERIFY(!data.isEmpty());
+
+	imtapp::CSchedulerParams schedulerParams;
+	QVERIFY(Read(schedulerParams, data));
+	QCOMPARE(schedulerParams.GetStartTime(), StartTime("01-01-2020 04:00"));
+	QCOMPARE(schedulerParams.GetInterval(), 86400);
+
+	// A schedule read from the ACF serialization is ignored
+	imtapp::CSchedulerParams otherParams;
+	otherParams.SetStartTime(StartTime("02-02-2022 22:22"));
+	otherParams.SetInterval(60);
+	QVERIFY(Read(*schedulePtr, Write(otherParams)));
+	QCOMPARE(settingsPtr->setCount, 0);
+	QCOMPARE(schedulePtr->GetInterval(), 86400);
+}
+
+
+void CScriptedSettingsTest::testSchedule_CopyFrom()
+{
+	ScheduleSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SchedulePtr schedulePtr = CreateSchedule(settingsPtr);
+	CComponentEnd scheduleEnd(*schedulePtr);
+
+	imtapp::CSchedulerParams source;
+	source.SetStartTime(StartTime("01-01-2000 06:00"));
+	source.SetInterval(2592000);
+	QVERIFY(schedulePtr->CopyFrom(source, istd::IChangeable::CM_STRICT));
+	QCOMPARE(settingsPtr->value.toObject(), (QJsonObject{{"startTime", "2000-01-01T06:00"}, {"interval", 2592000}}));
+
+	// Refused by the schema
+	imtapp::CSchedulerParams refused;
+	refused.SetInterval(3600);
+	QVERIFY(!schedulePtr->imtsettings::CScriptedSchedulerParamsComp::CopyFrom(refused));
+	QCOMPARE(schedulePtr->GetInterval(), 2592000);
+
+	QVERIFY(!schedulePtr->imtsettings::CScriptedSchedulerParamsComp::CopyFrom(iprm::CSelectionParam()));
+}
+
+
+void CScriptedSettingsTest::testSchedule_ChangeIsNotified()
+{
+	ScheduleSettingsPtr settingsPtr;
+	settingsPtr->InitComponent();
+	SchedulePtr schedulePtr = CreateSchedule(settingsPtr);
+	CComponentEnd scheduleEnd(*schedulePtr);
+
+	imod::IModel* modelPtr = dynamic_cast<imod::IModel*>(schedulePtr.get());
+	QVERIFY(modelPtr != nullptr);
+
+	CChangeCounter counter;
+	QVERIFY(modelPtr->AttachObserver(&counter));
+
+	QVERIFY(settingsPtr->SetValue(s_schedulePath, QJsonObject{{"startTime", "2020-01-01T04:00"}, {"interval", 0}}));
+	QVERIFY(counter.count > 0);
+	QCOMPARE(schedulePtr->GetInterval(), 0);
 
 	modelPtr->DetachObserver(&counter);
 }
