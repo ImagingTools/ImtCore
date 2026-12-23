@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include <imtauthgql/CTenantMembershipManagerControllerComp.h>
 
-// STL includes
-#include <algorithm>
-
 // Qt includes
 #include <QtCore/QSet>
 
@@ -12,7 +9,6 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/TenantMemberships.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Permissions.h>
 #include <imtauth/ITenantInfo.h>
-#include <imtauth/DelegatedTenantAccessUtils.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
 #include <imtbase/imtbase.h>
@@ -68,80 +64,21 @@ sdl::V1_0::imtauth::CTenantInvitationData ToTenantInvitationData(
 
 
 /**
-	Check if the user has access to perform tenant operations.
-	Owner and creator always have access.
-	Non-owners and non-creators must be active members of the tenant.
+	What the user of the request is to the organization. From the context of another organization it is nothing to it.
+	A system administrator gets no more here: the members are changed by the organization itself.
 */
-bool HasTenantAccess(
+imtauthgql::TenantUserAccess ReadMemberCommandAccess(
 		const imtauth::ITenantManager& tenantManager,
 		const imtauth::ITenantMembershipManager& membershipManager,
-		const QByteArray& userId,
-		const QByteArray& contextTenantId,
+		const imtgql::CGqlRequest& gqlRequest,
 		const QByteArray& tenantId)
 {
-	// If tenant context is selected, operations are limited strictly to that tenant.
+	const QByteArray contextTenantId = ContextTenantId(gqlRequest);
 	if (!contextTenantId.isEmpty() && contextTenantId != tenantId){
-		return false;
+		return imtauthgql::TenantUserAccess();
 	}
 
-	// Owner and creator bypass membership checks
-	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
-	if (tenantPtr.IsValid() && (tenantPtr->GetOwnerId() == userId || tenantPtr->GetCreatorId() == userId)){
-		return true;
-	}
-
-	// Non-owners and non-creators must be active members of the tenant.
-	return membershipManager.IsMember(userId, tenantId);
-}
-
-
-/**
-	Check if the user can manage members (create invitations, remove members, change roles).
-	Owner and Creator always have access; active members with relevant org permissions are also allowed.
-*/
-bool CanManageMembers(
-		const imtauth::ITenantManager& tenantManager,
-		const imtauth::ITenantMembershipManager& membershipManager,
-		const QByteArray& userId,
-		const QByteArray& tenantId)
-{
-	// Owner and Creator always can manage
-	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
-	if (tenantPtr.IsValid()){
-		if (tenantPtr->GetOwnerId() == userId || tenantPtr->GetCreatorId() == userId){
-			return true;
-		}
-	}
-
-	// Check via organization permissions (replacing Admin env role)
-	imtauth::ITenantMembershipUniquePtr msPtr = membershipManager.FindMembership(userId, tenantId);
-	return msPtr.IsValid() && msPtr->IsActive()
-				&& imtauthgql::HasAnyOrganizationPermission(msPtr->GetOrganizationPermissions(), imtauthgql::GetEditOrganizationMemberPermissions());
-}
-
-
-/**
-	Check the organization permission of a member. Call it after HasDelegatedTenantAccess: the owner and the creator
-	need no permission, and a user who is not a member got there by delegated access.
-*/
-bool HoldsOrganizationPermission(
-		const imtauth::ITenantManager& tenantManager,
-		const imtauth::ITenantMembershipManager& membershipManager,
-		const QByteArray& userId,
-		const QByteArray& tenantId,
-		const QByteArray& permission)
-{
-	imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
-	if (tenantPtr.IsValid() && (tenantPtr->GetOwnerId() == userId || tenantPtr->GetCreatorId() == userId)){
-		return true;
-	}
-
-	imtauth::ITenantMembershipUniquePtr msPtr = membershipManager.FindMembership(userId, tenantId);
-	if (!msPtr.IsValid()){
-		return true;
-	}
-
-	return msPtr->IsActive() && imtauthgql::HasAnyOrganizationPermission(msPtr->GetOrganizationPermissions(), {permission});
+	return imtauthgql::ReadTenantUserAccess(tenantManager, &membershipManager, ContextUserId(gqlRequest), tenantId);
 }
 
 
@@ -164,7 +101,7 @@ bool CanViewUserMemberships(
 			continue;
 		}
 
-		if (CanManageMembers(tenantManager, membershipManager, contextUserId, tenantId)){
+		if (imtauthgql::ReadTenantUserAccess(tenantManager, &membershipManager, contextUserId, tenantId).Holds(imtauthgql::GetEditOrganizationMemberPermissions())){
 			return true;
 		}
 	}
@@ -261,39 +198,6 @@ namespace imtauthgql
 // protected methods
 
 // reimplemented (sdl::V1_0::imtauth::CTenantMembershipsGqlHandlerCompBase)
-
-sdl::V1_0::imtauth::CGetMembershipsByTenantPayload CTenantMembershipManagerControllerComp::OnGetMembershipsByTenant(
-	const sdl::V1_0::imtauth::CGetMembershipsByTenantGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetMembershipsByTenantPayload response;
-
-	if (!m_invitationManagerCompPtr.IsValid() || !m_membershipManagerCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'InvitationManager' or 'MembershipManager' was not set", "CTenantMembershipManagerControllerComp");
-		return response;
-	}
-
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::GetMembershipsByTenantRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-
-	if (!CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	QByteArrayList ids = m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId);
-	response.membershipIds.Emplace();
-	for (const auto& id : ids){
-		response.membershipIds->push_back(id);
-	}
-
-	return response;
-}
-
 
 sdl::V1_0::imtauth::CGetMembershipsByUserPayload CTenantMembershipManagerControllerComp::OnGetMembershipsByUser(
 	const sdl::V1_0::imtauth::CGetMembershipsByUserGqlRequest& request,
@@ -439,119 +343,6 @@ sdl::V1_0::imtauth::CFindMembershipPayload CTenantMembershipManagerControllerCom
 }
 
 
-sdl::V1_0::imtauth::CIsMemberPayload CTenantMembershipManagerControllerComp::OnIsMember(
-	const sdl::V1_0::imtauth::CIsMemberGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CIsMemberPayload response;
-
-	if (!m_membershipManagerCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'MembershipManager' was not set", "CTenantMembershipManagerControllerComp");
-		return response;
-	}
-
-	QByteArray userId;
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::IsMemberRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->userId){
-		userId = *arguments.input->userId;
-	}
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-
-	if (userId != ContextUserId(gqlRequest) && !CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	response.isMember = m_membershipManagerCompPtr->IsMember(userId, tenantId);
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CHasMinimumRolePayload CTenantMembershipManagerControllerComp::OnHasMinimumRole(
-	const sdl::V1_0::imtauth::CHasMinimumRoleGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CHasMinimumRolePayload response;
-
-	if (!m_membershipManagerCompPtr.IsValid()){
-		Q_ASSERT_X(false, "Attribute 'MembershipManager' was not set", "CTenantMembershipManagerControllerComp");
-		return response;
-	}
-
-	QByteArray userId;
-	QByteArray tenantId;
-	sdl::V1_0::imtauth::HasMinimumRoleRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->userId){
-		userId = *arguments.input->userId;
-	}
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-
-	if (userId != ContextUserId(gqlRequest) && !CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	response.hasRole = m_membershipManagerCompPtr->IsMember(userId, tenantId);
-
-	return response;
-}
-
-
-sdl::V1_0::imtauth::CGetTenantInvitationsPayload CTenantMembershipManagerControllerComp::OnGetTenantInvitations(
-	const sdl::V1_0::imtauth::CGetTenantInvitationsGqlRequest& request,
-	const ::imtgql::CGqlRequest& gqlRequest,
-	QString& /*errorMessage*/) const
-{
-	sdl::V1_0::imtauth::CGetTenantInvitationsPayload response;
-	if (!m_invitationManagerCompPtr.IsValid() || !m_membershipManagerCompPtr.IsValid()){
-		response.errorMessage = QStringLiteral("Invitation manager is not configured");
-		return response;
-	}
-
-	QByteArray tenantId;
-	imtauth::ITenantInvitationManager::Statuses statuses;
-	sdl::V1_0::imtauth::GetTenantInvitationsRequestArguments arguments = request.GetRequestedArguments();
-	if (arguments.input && arguments.input->tenantId){
-		tenantId = *arguments.input->tenantId;
-	}
-	if (arguments.input && arguments.input->statuses){
-		for (const auto& status : *arguments.input->statuses){
-			statuses.append(static_cast<imtauth::ITenantInvitation::TenantInvitationStatus>(*status));
-		}
-	}
-
-	if (!CanViewMembers(gqlRequest, tenantId)){
-		response.errorMessage = QStringLiteral("Access denied");
-		return response;
-	}
-
-	response.invitations.Emplace();
-	for (const QByteArray& invitationId : m_invitationManagerCompPtr->GetInvitationsByTenant(tenantId, statuses)){
-		imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
-		if (invitationPtr.IsValid()){
-			sdl::V1_0::imtauth::CTenantInvitationData data = ToTenantInvitationData(*invitationPtr, m_invitationManagerCompPtr->GetEffectiveStatus(*invitationPtr));
-			if (m_tenantManagerCompPtr.IsValid()){
-				imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(invitationPtr->GetTenantId());
-				if (tenantPtr.IsValid()){
-					data.tenantName = tenantPtr->GetTenantName();
-				}
-			}
-			response.invitations->push_back(data);
-		}
-	}
-
-	return response;
-}
-
-
 sdl::V1_0::imtauth::CGetMyTenantInvitationsPayload CTenantMembershipManagerControllerComp::OnGetMyTenantInvitations(
 	const sdl::V1_0::imtauth::CGetMyTenantInvitationsGqlRequest& request,
 	const ::imtgql::CGqlRequest& gqlRequest,
@@ -662,13 +453,17 @@ sdl::V1_0::imtauth::CAddMembershipPayload CTenantMembershipManagerControllerComp
 		tenantId = *arguments.input->tenantId;
 	}
 
-	QByteArray contextUserId = ContextUserId(gqlRequest);
-	if (!m_tenantManagerCompPtr.IsValid() || !HasTenantAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, ContextTenantId(gqlRequest), tenantId)){
+	TenantUserAccess access;
+	if (m_tenantManagerCompPtr.IsValid()){
+		access = ReadMemberCommandAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+	}
+
+	if (!access.WorksInTenant()){
 		response.errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
 
-	if (!CanManageMembers(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, tenantId)){
+	if (!access.Holds({s_inviteOrganizationMemberPermission})){
 		response.errorMessage = QStringLiteral("Insufficient organization permissions to add members");
 		return response;
 	}
@@ -716,25 +511,28 @@ sdl::V1_0::imtauth::CRemoveMembershipPayload CTenantMembershipManagerControllerC
 	if (m_tenantManagerCompPtr.IsValid()){
 		QByteArray tenantId = membershipPtr->GetTenantId();
 		QByteArray contextUserId = ContextUserId(gqlRequest);
-		if (!HasTenantAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, ContextTenantId(gqlRequest), tenantId)){
+		const TenantUserAccess access = ReadMemberCommandAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+		if (!access.WorksInTenant()){
 			response.success = false;
 			response.errorMessage = QStringLiteral("Access denied");
 			return response;
 		}
-		bool isSelfRemoval = (membershipPtr->GetUserId() == contextUserId);
-		if (!isSelfRemoval && !CanManageMembers(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, tenantId)){
+
+		const bool isSelfRemoval = (membershipPtr->GetUserId() == contextUserId);
+		if (!isSelfRemoval && !access.Holds({s_excludeOrganizationMemberPermission})){
 			response.success = false;
 			response.errorMessage = QStringLiteral("Insufficient organization permissions to remove other members");
 			return response;
 		}
+
 		// A guard does not pass on a failed read: the organization might be the member's own
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-		if (!tenantPtr.IsValid()){
+		if (!access.isTenantRead){
 			response.success = false;
 			response.errorMessage = QStringLiteral("The organization could not be read. Try again.");
 			return response;
 		}
-		if (tenantPtr->GetOwnerId() == membershipPtr->GetUserId()){
+
+		if (access.ownerId == membershipPtr->GetUserId()){
 			response.success = false;
 			response.errorMessage = QStringLiteral("The owner cannot leave or be excluded from the organization. Transfer the ownership first.");
 			return response;
@@ -792,13 +590,18 @@ sdl::V1_0::imtauth::CCreateTenantInvitationPayload CTenantMembershipManagerContr
 		tenantId = *arguments.input->tenantId;
 	}
 
-	QByteArray contextUserId = ContextUserId(gqlRequest);
-	if (!m_tenantManagerCompPtr.IsValid() || !HasTenantAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, ContextTenantId(gqlRequest), tenantId)){
+	const QByteArray contextUserId = ContextUserId(gqlRequest);
+	TenantUserAccess access;
+	if (m_tenantManagerCompPtr.IsValid()){
+		access = ReadMemberCommandAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+	}
+
+	if (!access.WorksInTenant()){
 		response.errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
 
-	if (!CanManageMembers(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, tenantId)){
+	if (!access.Holds({s_inviteOrganizationMemberPermission})){
 		response.errorMessage = QStringLiteral("Insufficient organization permissions to invite members");
 		return response;
 	}
@@ -918,14 +721,19 @@ sdl::V1_0::imtauth::CRevokeTenantInvitationPayload CTenantMembershipManagerContr
 	}
 
 	imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
-	QByteArray contextUserId = ContextUserId(gqlRequest);
-	if (!invitationPtr.IsValid() || !m_tenantManagerCompPtr.IsValid() || !HasTenantAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, ContextTenantId(gqlRequest), invitationPtr->GetTenantId())){
+	const QByteArray contextUserId = ContextUserId(gqlRequest);
+	TenantUserAccess access;
+	if (invitationPtr.IsValid() && m_tenantManagerCompPtr.IsValid()){
+		access = ReadMemberCommandAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), gqlRequest, invitationPtr->GetTenantId());
+	}
+
+	if (!access.WorksInTenant()){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
 
-	if (m_tenantManagerCompPtr.IsValid() && !CanManageMembers(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, invitationPtr->GetTenantId())){
+	if (!access.Holds({s_inviteOrganizationMemberPermission})){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Insufficient organization permissions to revoke invitations");
 		return response;
@@ -968,14 +776,18 @@ sdl::V1_0::imtauth::CResendTenantInvitationPayload CTenantMembershipManagerContr
 	}
 
 	imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
-	if (!invitationPtr.IsValid() || !m_tenantManagerCompPtr.IsValid() || !HasTenantAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), ContextUserId(gqlRequest), ContextTenantId(gqlRequest), invitationPtr->GetTenantId())){
+	TenantUserAccess access;
+	if (invitationPtr.IsValid() && m_tenantManagerCompPtr.IsValid()){
+		access = ReadMemberCommandAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), gqlRequest, invitationPtr->GetTenantId());
+	}
+
+	if (!access.WorksInTenant()){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
 
-	QByteArray resendContextUser = ContextUserId(gqlRequest);
-	if (m_tenantManagerCompPtr.IsValid() && !CanManageMembers(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), resendContextUser, invitationPtr->GetTenantId())){
+	if (!access.Holds({s_inviteOrganizationMemberPermission})){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Insufficient organization permissions to resend invitations");
 		return response;
@@ -1031,37 +843,29 @@ sdl::V1_0::imtauth::CUpdateMembershipPermissionsPayload CTenantMembershipManager
 	// Resolve tenant for access check
 	imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
 	if (membershipPtr.IsValid()){
-		QByteArray tenantId = membershipPtr->GetTenantId();
+		TenantUserAccess access;
+		if (m_tenantManagerCompPtr.IsValid()){
+			access = ReadMemberCommandAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), gqlRequest, membershipPtr->GetTenantId());
+		}
 
-		QByteArray contextUserId = ContextUserId(gqlRequest);
-		if (m_tenantManagerCompPtr.IsValid() && !HasTenantAccess(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), contextUserId, ContextTenantId(gqlRequest), tenantId)){
+		if (!access.WorksInTenant()){
 			response.success = false;
 			response.errorMessage = QStringLiteral("Access denied");
 			return response;
 		}
 
 		// The owner and the creator give any permission; a member needs the change of the permissions and gives only the ones it holds
-		imtauth::ITenantInfoUniquePtr tPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
-		bool isHighPriv = tPtr.IsValid() && (tPtr->GetOwnerId() == contextUserId || tPtr->GetCreatorId() == contextUserId);
-		if (!isHighPriv){
-			imtauth::ITenantMembershipUniquePtr actorMs = m_membershipManagerCompPtr->FindMembership(contextUserId, tenantId);
-			if (actorMs.IsValid() && actorMs->IsActive()){
-				const QByteArrayList actorPermissions = actorMs->GetOrganizationPermissions();
-				if (!HasAnyOrganizationPermission(actorPermissions, {s_changeOrganizationPermissionsPermission})){
-					response.success = false;
-					response.errorMessage = QStringLiteral("Insufficient organization permissions to update member organization permissions");
-					return response;
-				}
+		if (!access.Holds({s_changeOrganizationPermissionsPermission})){
+			response.success = false;
+			response.errorMessage = QStringLiteral("Insufficient organization permissions to update member organization permissions");
+			return response;
+		}
 
-				const QByteArray beyondPermission = FindPermissionBeyondActor(actorPermissions, membershipPtr->GetOrganizationPermissions(), permissions);
-				if (!beyondPermission.isEmpty()){
-					response.success = false;
-					response.errorMessage = QStringLiteral("The organization permission '%1' cannot be given without holding it").arg(QString::fromUtf8(beyondPermission));
-					return response;
-				}
-			} else {
+		if (!access.IsOwnerOrCreator()){
+			const QByteArray beyondPermission = FindPermissionBeyondActor(access.permissions, membershipPtr->GetOrganizationPermissions(), permissions);
+			if (!beyondPermission.isEmpty()){
 				response.success = false;
-				response.errorMessage = QStringLiteral("Access denied");
+				response.errorMessage = QStringLiteral("The organization permission '%1' cannot be given without holding it").arg(QString::fromUtf8(beyondPermission));
 				return response;
 			}
 		}
@@ -1113,7 +917,6 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 		return response;
 	}
 
-	// Only the current owner can transfer ownership
 	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(tenantId);
 	if (!tenantPtr.IsValid()){
 		response.success = false;
@@ -1121,24 +924,17 @@ sdl::V1_0::imtauth::CTransferTenantOwnershipPayload CTenantMembershipManagerCont
 		return response;
 	}
 
-	QByteArray currentOwnerId = tenantPtr->GetOwnerId();
-	if (currentOwnerId != contextUserId){
-		response.success = false;
-		response.errorMessage = QStringLiteral("Only the current owner can transfer ownership");
-		return response;
-	}
-
 	// Prevent transfer to self
-	if (newOwnerId == contextUserId){
+	if (newOwnerId == contextUserId && tenantPtr->GetOwnerId() == contextUserId){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Cannot transfer ownership to yourself");
 		return response;
 	}
 
-	// Verify the new owner is a member of the tenant
-	if (!m_membershipManagerCompPtr->IsMember(newOwnerId, tenantId)){
+	QString ownerError;
+	if (!CheckTenantOwnerChange(*m_membershipManagerCompPtr, *tenantPtr, newOwnerId, contextUserId, false, ownerError)){
 		response.success = false;
-		response.errorMessage = QStringLiteral("New owner must be a member of the tenant");
+		response.errorMessage = ownerError;
 		return response;
 	}
 
@@ -1187,10 +983,7 @@ sdl::V1_0::imtauth::CGetOrganizationMembersPayload CTenantMembershipManagerContr
 	}
 
 	imtauth::OrganizationMemberPage page;
-	const bool isRead = m_memberProviderCompPtr.IsValid()
-				? m_memberProviderCompPtr->ListOrganizationMembers(listRequest, page)
-				: CollectOrganizationMembers(listRequest, page);
-	if (!isRead){
+	if (!m_memberProviderCompPtr.IsValid() || !m_memberProviderCompPtr->ListOrganizationMembers(listRequest, page)){
 		response.errorMessage = QStringLiteral("The members could not be read");
 
 		return response;
@@ -1249,13 +1042,15 @@ bool CTenantMembershipManagerControllerComp::CanViewOrganizationData(
 
 	const QByteArray userId = ContextUserId(gqlRequest);
 
-	return imtauth::HasDelegatedTenantAccess(
-				*m_tenantManagerCompPtr.GetPtr(),
-				*m_membershipManagerCompPtr.GetPtr(),
-				m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr,
-				userId,
-				tenantId, imtgql::GetRequestProductId(gqlRequest))
-				&& HoldsOrganizationPermission(*m_tenantManagerCompPtr.GetPtr(), *m_membershipManagerCompPtr.GetPtr(), userId, tenantId, permission);
+	const TenantUserAccess access = ReadTenantUserAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), userId, tenantId);
+	if (access.WorksInTenant()){
+		return access.Holds({permission});
+	}
+
+	// A user the contracts of the organization give permissions to needs no organization permission; a deactivated member gets nothing
+	return !access.hasMembership
+				&& m_delegatedAccessCompPtr.IsValid()
+				&& m_delegatedAccessCompPtr->HasDelegatedAccess(userId, tenantId, imtgql::GetRequestProductId(gqlRequest));
 }
 
 
@@ -1268,133 +1063,6 @@ bool CTenantMembershipManagerControllerComp::CanViewMembers(const ::imtgql::CGql
 bool CTenantMembershipManagerControllerComp::CanViewMembership(const ::imtgql::CGqlRequest& gqlRequest, const imtauth::ITenantMembership& membership) const
 {
 	return membership.GetUserId() == ContextUserId(gqlRequest) || CanViewMembers(gqlRequest, membership.GetTenantId());
-}
-
-
-bool CTenantMembershipManagerControllerComp::CollectOrganizationMembers(
-			const imtauth::OrganizationMemberListRequest& request,
-			imtauth::OrganizationMemberPage& page) const
-{
-	page = imtauth::OrganizationMemberPage();
-
-	if (!m_tenantManagerCompPtr.IsValid() || !m_membershipManagerCompPtr.IsValid() || !m_invitationManagerCompPtr.IsValid()){
-		return false;
-	}
-
-	imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(request.tenantId);
-	if (!tenantPtr.IsValid()){
-		return true;
-	}
-
-	const QByteArray ownerId = tenantPtr->GetOwnerId();
-	const QByteArray creatorId = tenantPtr->GetCreatorId();
-	auto nameOf = [this](const QByteArray& userId){
-		const QString name = m_userCollectionCompPtr.IsValid() ? imtauth::GetUserName(*m_userCollectionCompPtr, userId) : QString();
-
-		return name.isEmpty() ? QString::fromUtf8(userId) : name;
-	};
-
-	// The owner, the creator and the members are in the organization: an invitation of one of them is stale
-	QSet<QByteArray> insiderIds;
-	insiderIds.insert(ownerId);
-	insiderIds.insert(creatorId);
-
-	QList<imtauth::OrganizationMemberRow> members;
-	bool isOwnerFound = false;
-	for (const QByteArray& membershipId : m_membershipManagerCompPtr->GetMembershipsByTenant(request.tenantId)){
-		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
-		if (!membershipPtr.IsValid() || !membershipPtr->IsActive()){
-			continue;
-		}
-
-		const QByteArray userId = membershipPtr->GetUserId();
-		insiderIds.insert(userId);
-
-		// The creator is no member unless it owns the organization
-		if (!creatorId.isEmpty() && userId == creatorId && userId != ownerId){
-			continue;
-		}
-
-		imtauth::OrganizationMemberRow row;
-		row.userId = userId;
-		row.userName = nameOf(userId);
-		row.organizationPermissions = membershipPtr->GetOrganizationPermissions();
-		members.append(row);
-		isOwnerFound = isOwnerFound || userId == ownerId;
-	}
-
-	if (!ownerId.isEmpty() && !isOwnerFound){
-		imtauth::OrganizationMemberRow row;
-		row.userId = ownerId;
-		row.userName = nameOf(ownerId);
-		members.append(row);
-	}
-
-	QList<imtauth::OrganizationMemberRow> invitations;
-	const imtauth::ITenantInvitationManager::Statuses statuses = {imtauth::ITenantInvitation::TIS_PENDING};
-	const QByteArrayList invitationIds = request.isMembersOnly
-				? QByteArrayList()
-				: m_invitationManagerCompPtr->GetInvitationsByTenant(request.tenantId, statuses);
-	for (const QByteArray& invitationId : invitationIds){
-		imtauth::ITenantInvitationUniquePtr invitationPtr = m_invitationManagerCompPtr->GetInvitation(invitationId);
-		if (!invitationPtr.IsValid() || insiderIds.contains(invitationPtr->GetUserId())){
-			continue;
-		}
-
-		imtauth::OrganizationMemberRow row;
-		row.kind = imtauth::OrganizationMemberRow::K_INVITATION;
-		row.userId = invitationPtr->GetUserId();
-		row.userName = nameOf(row.userId);
-		row.invitationId = invitationPtr->GetInvitationId();
-		row.invitedByUserId = invitationPtr->GetInvitedByUserId();
-		row.invitedByName = nameOf(row.invitedByUserId);
-		row.createdAt = invitationPtr->GetCreatedAt();
-		row.expiresAt = invitationPtr->GetExpiresAt();
-		invitations.append(row);
-	}
-
-	// The users the organization created, neither in it nor invited
-	QList<imtauth::OrganizationMemberRow> externals;
-	if (!request.isMembersOnly && m_bindingManagerCompPtr.IsValid()){
-		QSet<QByteArray> invitedIds;
-		for (const imtauth::OrganizationMemberRow& invitation : std::as_const(invitations)){
-			invitedIds.insert(invitation.userId);
-		}
-
-		for (const QByteArray& userId : m_bindingManagerCompPtr->GetEntityIds(request.tenantId, *m_creatorBindingEntityTypeAttrPtr)){
-			if (insiderIds.contains(userId) || invitedIds.contains(userId)
-						|| (m_userCollectionCompPtr.IsValid() && !m_userCollectionCompPtr->GetElementInfo(userId, imtbase::ICollectionInfo::EIT_NAME).isValid())){
-				continue;
-			}
-
-			imtauth::OrganizationMemberRow row;
-			row.kind = imtauth::OrganizationMemberRow::K_EXTERNAL;
-			row.userId = userId;
-			row.userName = nameOf(userId);
-			externals.append(row);
-		}
-	}
-
-	// The invitations first, then the members, then the external users, by name as the database sorts them
-	auto isBefore = [](const imtauth::OrganizationMemberRow& left, const imtauth::OrganizationMemberRow& right){
-		return left.userName != right.userName ? left.userName < right.userName : left.userId < right.userId;
-	};
-	std::sort(invitations.begin(), invitations.end(), isBefore);
-	std::sort(members.begin(), members.end(), isBefore);
-	std::sort(externals.begin(), externals.end(), isBefore);
-
-	const QString text = request.text.trimmed();
-	QList<imtauth::OrganizationMemberRow> rows;
-	for (const imtauth::OrganizationMemberRow& row : invitations + members + externals){
-		if ((text.isEmpty() || row.userName.contains(text, Qt::CaseInsensitive)) && (request.userIds.isEmpty() || request.userIds.contains(row.userId))){
-			rows.append(row);
-		}
-	}
-
-	page.totalCount = rows.size();
-	page.rows = rows.mid(qMax(0, request.offset), request.count);
-
-	return true;
 }
 
 

@@ -17,7 +17,7 @@ namespace imtservergql
 bool CGqlWatchPublisherCompBase::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	// The checks of the subscriber go first: a source is watched for an accepted subscription only
@@ -141,7 +141,7 @@ void CGqlWatchPublisherCompBase::PushWatchEvent(const SubscriptionKey& subscript
 			continue;
 		}
 
-		for (const imtrest::IRequest* requestPtr : found.value()){
+		for (const imthttp::IRequest* requestPtr : found.value()){
 			if (requestPtr != nullptr && GetConnectionId(*requestPtr) == subscriptionKey.first){
 				PushDataToSubscriber(subscriptionKey.second, event.commandId, event.data, *requestPtr);
 

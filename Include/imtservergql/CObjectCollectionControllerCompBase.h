@@ -244,6 +244,11 @@ public:
 	virtual istd::IChangeableUniquePtr ExtractObject(const imtgql::CGqlRequest& gqlRequest, QByteArray& newObjectId, QString& errorMessage) const override;
 
 protected:
+	/**
+		What of the settings of the access to the documents contradicts each other, empty when nothing does.
+		The settings are read, not the components they refer to.
+	*/
+	QStringList GetAccessSettingErrors() const;
 	void ReplaceComplexFilterFields(imtbase::IComplexCollectionFilter& filter) const;
 
 	/**
@@ -453,6 +458,22 @@ protected:
 				QString& reason) const;
 
 	/**
+		Check that the user may move documents from the space of the session to the target space, an organization or a
+		personal space, and the permissions it needs there.
+		\param mayBypassPermissions Set if the user moves the documents of any space: the superuser without a permission boundary.
+		\return False if the transfer is refused; the reason is in \a errorMessage, and in \a response if it is no failure to read.
+	*/
+	bool CheckTransferSpaces(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& sourceTenantId,
+				imtbase::TenantType sourceTenantType,
+				const QByteArray& targetTenantId,
+				imtbase::TenantType targetTenantType,
+				bool& mayBypassPermissions,
+				sdl::V1_0::imtbase::CTransferDocumentsPayload& response,
+				QString& errorMessage) const;
+
+	/**
 		Translate a message of the document transfer to the language of the request.
 	*/
 	QString TranslateTransferText(const imtgql::CGqlRequest& gqlRequest, const QByteArray& text) const;
@@ -486,6 +507,30 @@ protected:
 		Add the sharing fields to a list item: the related organizations and the access level of the requesting one.
 	*/
 	void SetupSharingInfo(const imtauth::ITenantFilterParam* tenantFilterPtr, const QByteArray& objectId, QJsonObject& itemObj) const;
+
+	/**
+		Mark the system documents of a list page: every item gets the field \c isSystem, and a system document also gets the
+		access level the request has to it and the space of the system documents as its owner.
+		If the spaces of the documents cannot be read, no item is marked and all of them are given for reading only.
+		\param objectIds The objects of the items, in the same order.
+	*/
+	void SetupSystemDocumentInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, QJsonArray& items) const;
+
+	/**
+		The system documents (bound to imtbase::TT_SYSTEM) among the objects; none if the collection cannot transfer documents.
+		\return False if the spaces of the objects could not be read: which of them are system documents is not known then.
+	*/
+	bool GetSystemObjectIds(const QByteArrayList& objectIds, QSet<QByteArray>& systemObjectIds) const;
+
+	/**
+		Name of the space of the system documents in the language of the request.
+	*/
+	QString GetSystemSpaceName(const imtgql::CGqlRequest& gqlRequest) const;
+
+	/**
+		Highest access level of the request to the system documents: the superuser changes them, everyone else reads them.
+	*/
+	static imtauth::IDocumentShareInfo::AccessLevel GetSystemDocumentsAccessLevel(const imtgql::CGqlRequest& gqlRequest);
 	void AppendSharingMetaInfo(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, QList<sdl::V1_0::imtbase::CParameter>& parameters) const;
 	QJsonObject CreateElementMetaInfoResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 

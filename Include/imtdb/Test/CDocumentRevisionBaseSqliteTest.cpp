@@ -860,6 +860,77 @@ void CDocumentRevisionBaseSqliteTest::LegacyGeneratedChangesDescribeTheReplacedR
 }
 
 
+void CDocumentRevisionBaseSqliteTest::LegacyTextsWithPlaceMarkersAreStoredAsTypedTest()
+{
+	imtbase::IObjectCollection& documents = s_fixturePtr->legacyDocuments.GetImpl();
+
+	const auto readValue = [](const QString& query){
+		QSqlError sqlError;
+		QSqlQuery sqlQuery = s_fixturePtr->engine->ExecSqlQuery(query.toUtf8(), &sqlError);
+
+		return sqlQuery.next() ? sqlQuery.value(0).toString() : QStringLiteral("<failed>");
+	};
+
+	const QString name = QStringLiteral("Name '%1 %2 %3 %4 %5 %6 %7 %8");
+	const QString description = QStringLiteral("Description '%1 %2 %3 %4 %5 %6 %7 %8");
+	iprm::CTextParam document;
+	document.SetText(QStringLiteral("A"));
+	const QByteArray documentId = documents.InsertNewObject(s_documentTypeId, name, description, &document);
+	QVERIFY(!documentId.isEmpty());
+	QCOMPARE(readValue(QStringLiteral(R"(SELECT "Name" FROM "LegacyDocuments")")), name);
+	QCOMPARE(readValue(QStringLiteral(R"(SELECT "Description" FROM "LegacyDocuments")")), description);
+
+	const QString newName = QStringLiteral("Renamed '%1 %2 %3 %4");
+	QVERIFY(documents.SetElementName(documentId, newName));
+	QCOMPARE(readValue(QStringLiteral(R"(SELECT "Name" FROM "LegacyDocuments")")), newName);
+
+	const QString comment = QStringLiteral("Comment '%1 %2 %3 %4 %5 %6 %7");
+	imtbase::COperationContext context;
+	context.SetOperationDescription(comment);
+	document.SetText(QStringLiteral("B"));
+	QVERIFY(documents.SetObjectData(documentId, document, istd::IChangeable::CM_WITHOUT_REFS, &context));
+	QCOMPARE(readValue(QStringLiteral(R"(SELECT "Comment" FROM "LegacyRevisions" WHERE "RevisionNumber" = 2)")), comment);
+
+	const QString backupComment = QStringLiteral("Backup '%1 %2 %3 %4");
+	QCOMPARE(s_fixturePtr->legacyDelegate->BackupRevision(documents, documentId, backupComment), 2);
+	QCOMPARE(readValue(QStringLiteral(R"(SELECT "Comment" FROM "LegacyRevisions" WHERE "RevisionNumber" = 2)")), backupComment);
+}
+
+
+void CDocumentRevisionBaseSqliteTest::LegacyRevisionsAreListedForTheGivenDocumentOnlyTest()
+{
+	imtbase::IObjectCollection& documents = s_fixturePtr->legacyDocuments.GetImpl();
+
+	const QByteArray documentId = InsertDocument(documents, QStringLiteral("A"));
+	QVERIFY(!documentId.isEmpty());
+	QVERIFY(WriteDocument(documents, documentId, QStringLiteral("B")));
+	QVERIFY(!InsertDocument(documents, QStringLiteral("Other")).isEmpty());
+
+	const imtbase::IRevisionController::RevisionInfoList revisions = s_fixturePtr->legacyDelegate->GetRevisionInfoList(documents, documentId);
+	QCOMPARE(int(revisions.size()), 2);
+	QCOMPARE(int(revisions[0].revision), 2);
+	QCOMPARE(int(revisions[1].revision), 1);
+
+	// The ID is a value and not a part of the statement
+	QVERIFY(s_fixturePtr->legacyDelegate->GetRevisionInfoList(documents, "x' OR '1' = '1").isEmpty());
+}
+
+
+void CDocumentRevisionBaseSqliteTest::LegacyRevisionIsRestoredTest()
+{
+	imtbase::IObjectCollection& documents = s_fixturePtr->legacyDocuments.GetImpl();
+
+	const QByteArray documentId = InsertDocument(documents, QStringLiteral("A"));
+	QVERIFY(!documentId.isEmpty());
+	QVERIFY(WriteDocument(documents, documentId, QStringLiteral("B")));
+
+	QVERIFY(s_fixturePtr->legacyDelegate->RestoreRevision(documents, documentId, 1));
+	QCOMPARE(GetRevisionState(documents, documentId), Revisions(1, 2));
+	QCOMPARE(GetDocumentText(documents, documentId), QStringLiteral("A"));
+	QVERIFY(!s_fixturePtr->legacyDelegate->RestoreRevision(documents, documentId, 5));
+}
+
+
 // private methods
 
 QByteArray CDocumentRevisionBaseSqliteTest::InsertDocument(imtbase::IObjectCollection& collection, const QString& text) const

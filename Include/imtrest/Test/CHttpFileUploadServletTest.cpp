@@ -41,7 +41,7 @@ void CHttpFileUploadServletTest::GetChunkRangeTest()
 	QFETCH(qint64, last);
 	QFETCH(qint64, fileSize);
 
-	imtservergql::IFileUploadHandler::ByteRange range;
+	imtrest::IFileUploadHandler::ByteRange range;
 	qint64 resultFileSize = -1;
 
 	QVERIFY(imtrest::CHttpFileUploadServletComp::GetChunkRange(contentRange, chunkSize, range, resultFileSize));
@@ -86,7 +86,7 @@ void CHttpFileUploadServletTest::GetChunkRangeInvalidTest()
 	QFETCH(QByteArray, contentRange);
 	QFETCH(qint64, chunkSize);
 
-	imtservergql::IFileUploadHandler::ByteRange range;
+	imtrest::IFileUploadHandler::ByteRange range;
 	qint64 fileSize = -1;
 
 	QVERIFY2(!imtrest::CHttpFileUploadServletComp::GetChunkRange(contentRange, chunkSize, range, fileSize), contentRange.constData());
@@ -95,7 +95,7 @@ void CHttpFileUploadServletTest::GetChunkRangeInvalidTest()
 
 void CHttpFileUploadServletTest::GetChunkRangeKeepsResultOnErrorTest()
 {
-	imtservergql::IFileUploadHandler::ByteRange range(11, 22);
+	imtrest::IFileUploadHandler::ByteRange range(11, 22);
 	qint64 fileSize = 33;
 
 	QVERIFY(!imtrest::CHttpFileUploadServletComp::GetChunkRange("bytes 0-999/5000", 999, range, fileSize));

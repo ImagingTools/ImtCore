@@ -10,8 +10,7 @@
 #include <QtSql/QSqlRecord>
 
 // ImtCore includes
-#include <imtauth/ITenantConnectionInfo.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtdb/imtdb.h>
 
 
@@ -36,7 +35,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(request.tenantId));
 	const QString requests = imtdb::QuoteIdentifier(*m_requestsTableNameAttrPtr);
-	const QString pending = QString::number(int(imtauth::ITenantConnectionRequestInfo::CRS_PENDING));
+	const QString pending = QString::number(int(imtauth::TenantConnectionRequest::S_PENDING));
 
 	QSqlError sqlError;
 	QSqlQuery incomingQuery = m_databaseEngineCompPtr->ExecSqlQuery(
@@ -132,8 +131,8 @@ QString CAddressBookProviderComp::CreateRowsQuery(const QByteArray& tenantId) co
 	const QString connections = imtdb::QuoteIdentifier(*m_connectionsTableNameAttrPtr);
 	const QString tenants = imtdb::QuoteIdentifier(*m_tenantsTableNameAttrPtr);
 	const QString tenant = imtdb::SqlLiteral(QString::fromUtf8(tenantId));
-	const QString pending = QString::number(int(imtauth::ITenantConnectionRequestInfo::CRS_PENDING));
-	const QString active = QString::number(int(imtauth::ITenantConnectionInfo::CS_ACTIVE));
+	const QString pending = QString::number(int(imtauth::TenantConnectionRequest::S_PENDING));
+	const QString active = QString::number(int(imtauth::TenantConnection::S_ACTIVE));
 
 	// The name of the other organization, its ID when it has none
 	const QString partnerName = QStringLiteral(R"(COALESCE(NULLIF(t."Name", ''), %1))");

@@ -368,6 +368,8 @@ type DocumentAccess {
 	ownerTenantName: String
 	shareId: ID
 	sharesCount: Integer
+	# A system document: everyone reads it, only the superuser changes it
+	isSystem: Boolean
 }
 
 input GetDocumentAccessInput {
@@ -453,7 +455,7 @@ input TransferDocumentsInput {
 	collectionId: ID!
 	objectIds: [ID]!
 	targetTenantId: ID!
-	targetTenantType: String! # Organization or User
+	targetTenantType: String! # Organization, User or System (the superuser only)
 	# Only tell what the transfer would do
 	dryRun: Boolean
 }

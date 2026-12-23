@@ -4,7 +4,6 @@
 
 
 // Qt includes
-#include <QMap>
 #include <QSet>
 
 // ACF includes
@@ -129,6 +128,7 @@ sdl::V1_0::imtauth::CTenantData CTenantCollectionDocumentServiceComp::OnGetTenan
 		response.creatorName = imtauth::GetUserName(*m_userCollectionCompPtr, tenantPtr->GetCreatorId());
 	}
 	response.isActive = tenantPtr->IsActive();
+	response.canSwitchOrganizationActive = tenantId.isEmpty() || isSystemAdmin || isCreator || isOwner;
 	response.createdAt = tenantPtr->GetCreatedAt();
 	response.updatedAt = tenantPtr->GetUpdatedAt();
 
@@ -344,19 +344,14 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool isNewTenant = tenantId.isEmpty();
 
 	const EditorAccess access = GetEditorAccess(*tenantPtr, gqlRequest);
-	const bool isCreator = access.isCreator;
-	const bool isOwner = access.isOwner;
-	const bool isAdmin = access.isAdmin;
-	const bool isMember = access.isMember;
-	const bool canInviteOrganizationMember = access.isSystemAdmin || HasAnyOrganizationPermission(access.permissions, {s_inviteOrganizationMemberPermission});
-	const bool canExcludeOrganizationMember = access.isSystemAdmin || HasAnyOrganizationPermission(access.permissions, {s_excludeOrganizationMemberPermission});
 
 	// Block updates from non-members (e.g., invited users who haven't accepted yet)
-	if (!isNewTenant && !isOwner && !isCreator && !isMember){
+	if (!isNewTenant && !access.isOwner && !access.isCreator && !access.isMember){
 		return response;
 	}
 
-	// A stored organization changes its name, description and state only by SetTenantProperties
+	// A stored organization changes its name, description and state only by SetTenantProperties,
+	// and its members only by the commands of the memberships and the invitations: the members sent here are not read
 	if (isNewTenant){
 		if (tenantData.name){
 			tenantPtr->SetTenantName(*tenantData.name);
@@ -382,10 +377,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		tenantPtr->SetOwnerId(*tenantData.ownerId);
 	}
 
-	// CreatorId and OwnerId are set once on first save.
+	// CreatorId and OwnerId are set once on first save: who edits a stored organization without them does not become either.
 	// Prefer explicit ownerId from representation; otherwise fallback to context user.
 	QByteArray resolvedOwnerId = tenantPtr->GetOwnerId();
-	if (resolvedOwnerId.isEmpty()){
+	if (isNewTenant && resolvedOwnerId.isEmpty()){
 		if (tenantData.ownerId && !tenantData.ownerId->isEmpty()){
 			resolvedOwnerId = *tenantData.ownerId;
 		}
@@ -399,7 +394,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	}
 
 	QByteArray resolvedCreatorId = tenantPtr->GetCreatorId();
-	if (resolvedCreatorId.isEmpty()){
+	if (isNewTenant && resolvedCreatorId.isEmpty()){
 		if (!contextUserId.isEmpty()){
 			resolvedCreatorId = contextUserId;
 		}
@@ -446,111 +441,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 			}
 
 			tenantPtr->SetTenantPermissions(newPermissions);
-		}
-	}
-
-	// Only Owner/Admin can manage members (add/remove/change roles)
-	// Exception: any member can remove themselves (leave)
-	if (!tenantId.isEmpty() && tenantData.members && m_membershipManagerCompPtr.IsValid()){
-		QByteArrayList currentMembershipIds = m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId);
-		QMap<QByteArray, QByteArray> userIdToMembershipId;
-		QSet<QByteArray> currentUserIds;
-		for (const QByteArray& membershipId : currentMembershipIds){
-			imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->GetMembership(membershipId);
-			if (membershipPtr.IsValid() && membershipPtr->IsActive()){
-				currentUserIds.insert(membershipPtr->GetUserId());
-				userIdToMembershipId[membershipPtr->GetUserId()] = membershipId;
-			}
-		}
-
-		QSet<QByteArray> newUserIds;
-		if (tenantData.members){
-			for (const sdl::V1_0::imtauth::CTenantMemberEntry& member : tenantData.members->ToList()){
-				newUserIds.insert(*member.id);
-			}
-		}
-
-		QSet<QByteArray> removedUserIds = currentUserIds;
-		for (const QByteArray& userId : newUserIds){
-			removedUserIds.remove(userId);
-		}
-
-		QSet<QByteArray> addedUserIds = newUserIds;
-		for (const QByteArray& userId : currentUserIds){
-			addedUserIds.remove(userId);
-		}
-
-		// Determine if current user is leaving (self-removal)
-		bool isSelfLeaving = isMember && !isOwner && !isCreator && currentUserIds.contains(contextUserId) && !newUserIds.contains(contextUserId);
-
-		bool removesOthers = false;
-		for (const QByteArray& removedUserId : removedUserIds){
-			if (removedUserId != contextUserId){
-				removesOthers = true;
-				break;
-			}
-		}
-
-		if (removesOthers && !isCreator && !isOwner && !isAdmin && !canExcludeOrganizationMember){
-			errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Exclude");
-			return response;
-		}
-
-		if (!addedUserIds.isEmpty() && !isCreator && !isOwner && !isAdmin && !canInviteOrganizationMember){
-			errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Members/Edit/Invite");
-			return response;
-		}
-
-		if (isOwner || isCreator || isAdmin || isNewTenant){
-			// Creator/Owner/Admin can remove any member (except creator/owner) and add new ones
-			QByteArray ownerId = tenantPtr->GetOwnerId();
-			QByteArray creatorId = tenantPtr->GetCreatorId();
-			QByteArrayList excludedUserIds;
-			for (const QByteArray& existingUserId : currentUserIds){
-				if (!newUserIds.contains(existingUserId) && existingUserId != ownerId && existingUserId != creatorId){
-					excludedUserIds << existingUserId;
-				}
-			}
-
-			// The invitations of the excluded members go first: after a membership is gone a failed revocation could not be repeated.
-			// A failure stops before the document and the members change; the invitations already revoked stay revoked.
-			for (const QByteArray& excludedUserId : excludedUserIds){
-				if (!RevokeInvitationsSentBy(gqlRequest, tenantId, excludedUserId, contextUserId)){
-					errorMessage = QStringLiteral("The invitations an excluded member sent could not be revoked. Try again.");
-					return response;
-				}
-			}
-
-			// Each change is written as soon as it is made: a later step that fails leaves the earlier ones in the log
-			for (const QByteArray& excludedUserId : excludedUserIds){
-				if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId.value(excludedUserId))){
-					errorMessage = QStringLiteral("A member could not be excluded. Try again.");
-					return response;
-				}
-
-				WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, excludedUserId);
-			}
-
-			for (const QByteArray& addUserId : newUserIds){
-				if (!currentUserIds.contains(addUserId)){
-					if (m_invitationManagerCompPtr.IsValid() && !m_invitationManagerCompPtr->CreateInvitation(contextUserId, addUserId, tenantId).isEmpty()){
-						WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationCreated, addUserId);
-					}
-				}
-			}
-		} else if (isSelfLeaving){
-			// Non-admin member can only remove themselves; the own invitations go first
-			if (!RevokeInvitationsSentBy(gqlRequest, tenantId, contextUserId, contextUserId)){
-				errorMessage = QStringLiteral("The invitations you sent could not be revoked. Try again.");
-				return response;
-			}
-
-			if (!m_membershipManagerCompPtr->RemoveMembership(userIdToMembershipId.value(contextUserId))){
-				errorMessage = QStringLiteral("You could not leave the organization. Try again.");
-				return response;
-			}
-
-			WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberRemoved, contextUserId);
 		}
 	}
 
@@ -657,8 +547,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 
 	const EditorAccess access = GetEditorAccess(*tenantPtr, gqlRequest);
 
-	// As in UpdateTenantFromRepresentation: invited users and other non-members change nothing
-	if (!access.isOwner && !access.isCreator && !access.isMember){
+	// Invited users and other non-members change nothing
+	const bool hasFullAccess = access.HasFullAccess();
+	if (!hasFullAccess && !access.isMember){
 		errorMessage = QStringLiteral("Access denied");
 		return response;
 	}
@@ -666,8 +557,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 	const bool hasNameChange = properties.name && (*properties.name != tenantPtr->GetTenantName());
 	const bool hasDescriptionChange = properties.description && (*properties.description != tenantPtr->GetTenantDescription());
 	const bool hasActiveChange = properties.isActive && (*properties.isActive != tenantPtr->IsActive());
-
-	const bool hasFullAccess = access.isSystemAdmin || access.isCreator || access.isOwner;
 
 	if (hasNameChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, {s_changeOrganizationNamePermission})){
 		errorMessage = QStringLiteral("Permission denied: /OrganizationManagement/Edit/ChangeName");
@@ -679,8 +568,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTenantCollectionDocumentServiceCom
 		return response;
 	}
 
-	if (hasActiveChange && !hasFullAccess && !HasAnyOrganizationPermission(access.permissions, GetEditOrganizationPermissions())){
-		errorMessage = QStringLiteral("Permission denied: ChangeOrganization");
+	// The same rule as in SetTenantActive: a permission to edit the organization does not switch it on or off
+	if (hasActiveChange && !hasFullAccess){
+		errorMessage = QStringLiteral("Permission denied: only the owner, the creator and a system administrator activate and deactivate the organization");
 		return response;
 	}
 
@@ -870,8 +760,6 @@ CTenantCollectionDocumentServiceComp::EditorAccess CTenantCollectionDocumentServ
 		imtauth::ITenantMembershipUniquePtr membershipPtr = m_membershipManagerCompPtr->FindMembership(contextUserId, tenantId);
 		if (membershipPtr.IsValid() && membershipPtr->IsActive()){
 			access.isMember = true;
-			access.isAdmin = access.isOwner || access.isCreator
-						|| HasAnyOrganizationPermission(membershipPtr->GetOrganizationPermissions(), GetEditOrganizationMemberPermissions());
 
 			// Organization permissions control org-internal operations (member management, roles, groups, etc.)
 			// and are not part of the product permissions of the organization.
@@ -1001,26 +889,6 @@ void CTenantCollectionDocumentServiceComp::WriteAuditEvent(
 			const QString& text) const
 {
 	WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, eventId, subjectId, text);
-}
-
-
-bool CTenantCollectionDocumentServiceComp::RevokeInvitationsSentBy(
-			const ::imtgql::CGqlRequest& gqlRequest,
-			const QByteArray& tenantId,
-			const QByteArray& invitedByUserId,
-			const QByteArray& revokedByUserId) const
-{
-	if (!m_invitationManagerCompPtr.IsValid()){
-		return true;
-	}
-
-	QByteArrayList revokedUserIds;
-	const bool areInvitationsRevoked = m_invitationManagerCompPtr->RevokeInvitationsSentBy(tenantId, invitedByUserId, revokedByUserId, &revokedUserIds);
-	for (const QByteArray& revokedUserId : revokedUserIds){
-		WriteAuditEvent(gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_invitationRevoked, revokedUserId);
-	}
-
-	return areInvitationsRevoked;
 }
 
 

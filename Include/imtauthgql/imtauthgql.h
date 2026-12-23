@@ -5,15 +5,12 @@
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
 #include <imtauth/CUserInfo.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauth/ITenantConnectionInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantEntityBindingManager.h>
 #include <imtauth/IDelegatedAccess.h>
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/IRoleInfoProvider.h>
 #include <istd/IChangeable.h>
-#include <imtauth/ICrossTenantMessage.h>
-#include <imtauth/IOrderRequest.h>
 #include <imtlic/IProductInfo.h>
 #include <imtlic/CFeatureInfo.h>
 #include <imtsdl/TElementList.h>
@@ -420,6 +417,11 @@ inline imtauth::CTenantFilterParam* CreateTenantFilterParam(const imtgql::CGqlRe
 	// Owner and superuser see every document shared with the organization, regardless of its distribution
 	const bool isPrivilegedUser = gqlContextPtr->IsTenantOwner() || isSuperuser;
 	tenantFilterPtr->SetUserGroupIds(userInfoPtr != nullptr ? userInfoPtr->GetGroups() : QByteArrayList(), !isPrivilegedUser);
+
+	// Only the superuser changes the system documents, in any space; a personal token of the superuser only reads them
+	if (isSuperuser && !gqlContextPtr->HasPermissionBoundary()){
+		tenantFilterPtr->SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	}
 
 	// The members distributing the received documents see the ones not given to any group yet
 	if (!isPrivilegedUser && tenantType == imtbase::TT_ORGANIZATION && !tenantId.isEmpty()){
@@ -1082,168 +1084,6 @@ inline bool RestrictUserPermissions(imtgql::IGqlContext& gqlContext, const QByte
 	gqlContext.SetPermissionBoundary(boundary);
 
 	return true;
-}
-
-
-// --- SDL ↔ C++ Enum Converters ---
-
-// Connection Request Status
-
-inline sdl::V1_0::imtauth::ConnectionRequestStatus ToSdlConnectionRequestStatus(imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus status)
-{
-	switch (status){
-	case imtauth::ITenantConnectionRequestInfo::CRS_APPROVED:
-		return sdl::V1_0::imtauth::ConnectionRequestStatus::Approved;
-	case imtauth::ITenantConnectionRequestInfo::CRS_REJECTED:
-		return sdl::V1_0::imtauth::ConnectionRequestStatus::Rejected;
-	case imtauth::ITenantConnectionRequestInfo::CRS_CANCELED:
-		return sdl::V1_0::imtauth::ConnectionRequestStatus::Canceled;
-	default:
-		return sdl::V1_0::imtauth::ConnectionRequestStatus::Pending;
-	}
-}
-
-
-// Connection Status
-
-inline sdl::V1_0::imtauth::ConnectionStatus ToSdlConnectionStatus(imtauth::ITenantConnectionInfo::ConnectionStatus status)
-{
-	switch (status){
-	case imtauth::ITenantConnectionInfo::CS_REMOVED:
-		return sdl::V1_0::imtauth::ConnectionStatus::Removed;
-	case imtauth::ITenantConnectionInfo::CS_SUSPENDED:
-		return sdl::V1_0::imtauth::ConnectionStatus::Suspended;
-	default:
-		return sdl::V1_0::imtauth::ConnectionStatus::Active;
-	}
-}
-
-
-// Cross-Tenant Message Type
-
-inline sdl::V1_0::imtauth::CrossTenantMessageType ToSdlMessageType(imtauth::CrossTenantMessageType type)
-{
-	switch (type){
-	case imtauth::CTMT_ORDER_REQUEST:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::OrderRequest;
-	case imtauth::CTMT_ORDER_CONFIRMATION:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::OrderConfirmation;
-	case imtauth::CTMT_ORDER_REJECTION:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::OrderRejection;
-	case imtauth::CTMT_ORDER_STATUS_UPDATE:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::OrderStatusUpdate;
-	case imtauth::CTMT_ORDER_CANCELLATION:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::OrderCancellation;
-	case imtauth::CTMT_DOCUMENT_SHARE:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::DocumentShare;
-	default:
-		return sdl::V1_0::imtauth::CrossTenantMessageType::Custom;
-	}
-}
-
-
-inline imtauth::CrossTenantMessageType FromSdlMessageType(sdl::V1_0::imtauth::CrossTenantMessageType type)
-{
-	switch (type){
-	case sdl::V1_0::imtauth::CrossTenantMessageType::OrderRequest:
-		return imtauth::CTMT_ORDER_REQUEST;
-	case sdl::V1_0::imtauth::CrossTenantMessageType::OrderConfirmation:
-		return imtauth::CTMT_ORDER_CONFIRMATION;
-	case sdl::V1_0::imtauth::CrossTenantMessageType::OrderRejection:
-		return imtauth::CTMT_ORDER_REJECTION;
-	case sdl::V1_0::imtauth::CrossTenantMessageType::OrderStatusUpdate:
-		return imtauth::CTMT_ORDER_STATUS_UPDATE;
-	case sdl::V1_0::imtauth::CrossTenantMessageType::OrderCancellation:
-		return imtauth::CTMT_ORDER_CANCELLATION;
-	case sdl::V1_0::imtauth::CrossTenantMessageType::DocumentShare:
-		return imtauth::CTMT_DOCUMENT_SHARE;
-	default:
-		return imtauth::CTMT_CUSTOM;
-	}
-}
-
-
-// Cross-Tenant Message Status
-
-inline sdl::V1_0::imtauth::CrossTenantMessageStatus ToSdlMessageStatus(imtauth::CrossTenantMessageStatus status)
-{
-	switch (status){
-	case imtauth::CTMS_VALIDATED:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Validated;
-	case imtauth::CTMS_DELIVERED:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Delivered;
-	case imtauth::CTMS_ACKNOWLEDGED:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Acknowledged;
-	case imtauth::CTMS_PROCESSED:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Processed;
-	case imtauth::CTMS_FAILED:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Failed;
-	case imtauth::CTMS_EXPIRED:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Expired;
-	default:
-		return sdl::V1_0::imtauth::CrossTenantMessageStatus::Created;
-	}
-}
-
-
-inline imtauth::CrossTenantMessageStatus FromSdlMessageStatus(sdl::V1_0::imtauth::CrossTenantMessageStatus status)
-{
-	switch (status){
-	case sdl::V1_0::imtauth::CrossTenantMessageStatus::Validated:
-		return imtauth::CTMS_VALIDATED;
-	case sdl::V1_0::imtauth::CrossTenantMessageStatus::Delivered:
-		return imtauth::CTMS_DELIVERED;
-	case sdl::V1_0::imtauth::CrossTenantMessageStatus::Acknowledged:
-		return imtauth::CTMS_ACKNOWLEDGED;
-	case sdl::V1_0::imtauth::CrossTenantMessageStatus::Processed:
-		return imtauth::CTMS_PROCESSED;
-	case sdl::V1_0::imtauth::CrossTenantMessageStatus::Failed:
-		return imtauth::CTMS_FAILED;
-	case sdl::V1_0::imtauth::CrossTenantMessageStatus::Expired:
-		return imtauth::CTMS_EXPIRED;
-	default:
-		return imtauth::CTMS_CREATED;
-	}
-}
-
-
-// Order Request Status
-
-inline sdl::V1_0::imtauth::OrderRequestStatus ToSdlOrderStatus(imtauth::OrderRequestStatus status)
-{
-	switch (status){
-	case imtauth::ORS_CONFIRMED:
-		return sdl::V1_0::imtauth::OrderRequestStatus::Confirmed;
-	case imtauth::ORS_REJECTED:
-		return sdl::V1_0::imtauth::OrderRequestStatus::Rejected;
-	case imtauth::ORS_IN_PROGRESS:
-		return sdl::V1_0::imtauth::OrderRequestStatus::InProgress;
-	case imtauth::ORS_COMPLETED:
-		return sdl::V1_0::imtauth::OrderRequestStatus::Completed;
-	case imtauth::ORS_CANCELLED:
-		return sdl::V1_0::imtauth::OrderRequestStatus::Cancelled;
-	default:
-		return sdl::V1_0::imtauth::OrderRequestStatus::Received;
-	}
-}
-
-
-inline imtauth::OrderRequestStatus FromSdlOrderStatus(sdl::V1_0::imtauth::OrderRequestStatus status)
-{
-	switch (status){
-	case sdl::V1_0::imtauth::OrderRequestStatus::Confirmed:
-		return imtauth::ORS_CONFIRMED;
-	case sdl::V1_0::imtauth::OrderRequestStatus::Rejected:
-		return imtauth::ORS_REJECTED;
-	case sdl::V1_0::imtauth::OrderRequestStatus::InProgress:
-		return imtauth::ORS_IN_PROGRESS;
-	case sdl::V1_0::imtauth::OrderRequestStatus::Completed:
-		return imtauth::ORS_COMPLETED;
-	case sdl::V1_0::imtauth::OrderRequestStatus::Cancelled:
-		return imtauth::ORS_CANCELLED;
-	default:
-		return imtauth::ORS_RECEIVED;
-	}
 }
 
 

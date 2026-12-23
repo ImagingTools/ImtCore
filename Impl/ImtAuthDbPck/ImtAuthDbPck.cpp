@@ -238,30 +238,9 @@ I_EXPORT_COMPONENT(
 			"Server Instance Enrollment Database Delegate");
 
 I_EXPORT_COMPONENT(
-			TenantConnectionRequestDatabaseDelegate,
-			"SQL delegate for tenant connection requests (hydration, INSERT/UPDATE/DELETE)",
-			"Tenant Connection Request Database Delegate");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionCodeDatabaseDelegate,
-			"SQL delegate for tenant connection codes (hydration, INSERT/UPDATE/DELETE)",
-			"Tenant Connection Code Database Delegate");
-
-I_EXPORT_COMPONENT(
-			TenantConnectionDatabaseDelegate,
-			"SQL delegate for tenant connections (hydration, INSERT/UPDATE/DELETE)",
-			"Tenant Connection Database Delegate");
-
-
-I_EXPORT_COMPONENT(
-			CrossTenantMessageDatabaseDelegate,
-			"SQL delegate for cross-tenant messages (hydration, INSERT/UPDATE/DELETE)",
-			"Cross Tenant Message Database Delegate");
-
-I_EXPORT_COMPONENT(
-			OrderRequestDatabaseDelegate,
-			"SQL delegate for order requests (hydration, INSERT/UPDATE/DELETE)",
-			"Order Request Database Delegate");
+			TenantConnectionRequestManager,
+			"Connection codes, connection requests and connections of the organizations, in the database of the organizations",
+			"Tenant Connection Request Manager");
 
 I_EXPORT_COMPONENT(
 			OAuthRecordDatabaseDelegate,

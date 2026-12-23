@@ -17,7 +17,6 @@
         <Element ComponentName="MembershipPermissionsChanged" X="1100" Y="225" Note=""/>
         <Element ComponentName="MembershipEnded" X="1300" Y="225" Note=""/>
         <Element ComponentName="MemberLeft" X="100" Y="350" Note=""/>
-        <Element ComponentName="CrossTenantMessageReceived" X="300" Y="350" Note=""/>
         <Element ComponentName="ConnectionRequestReceived" X="500" Y="350" Note=""/>
         <Element ComponentName="ConnectionRequestApproved" X="700" Y="350" Note=""/>
         <Element ComponentName="ConnectionRequestRejected" X="900" Y="350" Note=""/>
@@ -26,7 +25,6 @@
         <Element ComponentName="ObjectTenantConnectionRequest" X="900" Y="100" Note=""/>
         <Element ComponentName="ObjectTenantConnection" X="1300" Y="100" Note=""/>
         <Element ComponentName="ObjectUserContract" X="300" Y="225" Note=""/>
-        <Element ComponentName="ObjectCrossTenantMessage" X="900" Y="225" Note=""/>
         <Element ComponentName="TypeList" X="500" Y="100" Note=""/>
         <Element ComponentName="ContractInvitationReceived" X="1300" Y="350" Note=""/>
         <Element ComponentName="ContractChangesRequested" X="100" Y="475" Note=""/>

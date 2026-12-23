@@ -53,22 +53,6 @@ inline FilterExpression AnyColumnEquals(const QByteArray& firstColumnId, const Q
 }
 
 
-inline FilterExpression PairInEitherOrder(const QByteArray& firstColumnId, const QByteArray& secondColumnId, const QByteArray& firstValue, const QByteArray& secondValue)
-{
-	FilterExpression direct = ColumnEquals(firstColumnId, firstValue);
-	direct.fieldFilters << FieldFilter(secondColumnId, QString::fromUtf8(secondValue));
-
-	FilterExpression reversed = ColumnEquals(firstColumnId, secondValue);
-	reversed.fieldFilters << FieldFilter(secondColumnId, QString::fromUtf8(firstValue));
-
-	FilterExpression retVal;
-	retVal.filterExpressions << direct << reversed;
-	retVal.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
-
-	return retVal;
-}
-
-
 inline bool CanMatch(const FilterExpression& filterExpression, const QByteArrayList& textColumnIds)
 {
 	QList<FilterExpression> expressions{filterExpression};

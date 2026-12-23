@@ -119,7 +119,7 @@ bool CCollectionImportControllerComp::CancelCollectionImportSession(const QByteA
 }
 
 
-IFileUploadHandler::FilelUploadStatus CCollectionImportControllerComp::ReceiveFileChunk(
+imtrest::IFileUploadHandler::FilelUploadStatus CCollectionImportControllerComp::ReceiveFileChunk(
 			const QByteArray& fileId,
 			const ByteRange& range,
 			const QByteArray& data)

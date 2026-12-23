@@ -10,8 +10,6 @@
         <file alias="CreateTenantMembershipsTable.sql">Resources/SQL/Postgres/CreateTenantMembershipsTable.sql</file>
 	<file alias="CreateTenantInvitationsTable.sql">Resources/SQL/Postgres/CreateTenantInvitationsTable.sql</file>
 	<file alias="CreateTenantPermissionsTable.sql">Resources/SQL/Postgres/CreateTenantPermissionsTable.sql</file>
-	<file alias="CreateContractMessagesTable.sql">Resources/SQL/Postgres/CreateContractMessagesTable.sql</file>
-	<file alias="CreateContractOrderRequestsTable.sql">Resources/SQL/Postgres/CreateContractOrderRequestsTable.sql</file>
 	<file alias="CreateTenantConnectionsTable.sql">Resources/SQL/Postgres/CreateTenantConnectionsTable.sql</file>
 	<file alias="CreateTenantEntityBindingsTable.sql">Resources/SQL/Postgres/CreateTenantEntityBindingsTable.sql</file>
 	<file alias="CreateDocumentSharesTable.sql">Resources/SQL/Postgres/CreateDocumentSharesTable.sql</file>
@@ -39,8 +37,6 @@
         <file alias="CreateTenantMembershipsTable.sql">Resources/SQL/Postgres/CreateTenantMembershipsTable.sql</file>
 	<file alias="CreateTenantInvitationsTable.sql">Resources/SQL/Postgres/CreateTenantInvitationsTable.sql</file>
 	<file alias="CreateTenantPermissionsTable.sql">Resources/SQL/Postgres/CreateTenantPermissionsTable.sql</file>
-	<file alias="CreateContractMessagesTable.sql">Resources/SQL/Postgres/CreateContractMessagesTable.sql</file>
-	<file alias="CreateContractOrderRequestsTable.sql">Resources/SQL/Postgres/CreateContractOrderRequestsTable.sql</file>
 	<file alias="CreateTenantConnectionsTable.sql">Resources/SQL/Postgres/CreateTenantConnectionsTable.sql</file>
 	<file alias="CreateTenantEntityBindingsTable.sql">Resources/SQL/Postgres/CreateTenantEntityBindingsTable.sql</file>
 	<file alias="CreateDocumentSharesTable.sql">Resources/SQL/Postgres/CreateDocumentSharesTable.sql</file>
@@ -69,8 +65,6 @@
         <file alias="CreateTenantMembershipsTable.sql">Resources/SQL/SQLite/CreateTenantMembershipsTable.sql</file>
 	<file alias="CreateTenantInvitationsTable.sql">Resources/SQL/SQLite/CreateTenantInvitationsTable.sql</file>
 	<file alias="CreateTenantPermissionsTable.sql">Resources/SQL/SQLite/CreateTenantPermissionsTable.sql</file>
-	<file alias="CreateContractMessagesTable.sql">Resources/SQL/SQLite/CreateContractMessagesTable.sql</file>
-	<file alias="CreateContractOrderRequestsTable.sql">Resources/SQL/SQLite/CreateContractOrderRequestsTable.sql</file>
 	<file alias="CreateTenantConnectionsTable.sql">Resources/SQL/SQLite/CreateTenantConnectionsTable.sql</file>
 	<file alias="CreateTenantEntityBindingsTable.sql">Resources/SQL/SQLite/CreateTenantEntityBindingsTable.sql</file>
 	<file alias="CreateDocumentSharesTable.sql">Resources/SQL/SQLite/CreateDocumentSharesTable.sql</file>

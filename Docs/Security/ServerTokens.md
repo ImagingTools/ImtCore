@@ -120,7 +120,7 @@ an absent boundary is not a boundary with no allowed permissions. A change of gr
 
 `IGqlSubscriberController::SK_RECIPIENT` explicitly declares an authenticated recipient channel independent of permission sets.
 It is false by default and is checked for the specific command, separately from ordinary user/admin admission.
-Only the personal membership, connection-code and cross-tenant-message commands declare it; organization-member data,
+Only the personal membership and connection-code commands declare it; organization-member data,
 collection changes, connection status and the scope-filtered notification center do not. `IsSameRecipient` requires the same
 principal, user, organization, product and server product, but not the administrator/owner flags. A confirmed permission
 reduction therefore leaves a personal channel alive while closing incompatible data subscriptions without a delay window.

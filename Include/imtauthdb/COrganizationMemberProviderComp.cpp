@@ -101,8 +101,7 @@ bool COrganizationMemberProviderComp::ListOrganizationMembers(
 		QStringList portions;
 		for (qsizetype partIndex = 0; partIndex < kindParts[kindIndex].size(); ++partIndex){
 			portions.append(QStringLiteral(R"(SELECT * FROM (SELECT * FROM (%1) "KindRows" WHERE %2%3%4) "Part%5")")
-						.arg(kindParts[kindIndex][partIndex], condition, order, reach)
-						.arg(partIndex));
+						.arg(kindParts[kindIndex][partIndex], condition, order, reach, QString::number(partIndex)));
 		}
 
 		QSqlQuery selectQuery = m_databaseEngineCompPtr->ExecSqlQuery(

@@ -110,24 +110,6 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="CrossTenantMessageReceived" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="IconPath" Type="Id" ExportId="">
-                        <Data IsEnabled="true" Value="Icons/Message"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Message" Type="Text" ExportId="">
-                        <Data IsEnabled="true" Value="New message from &quot;{subject}&quot;"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Name" Type="Text" ExportId="">
-                        <Data IsEnabled="true" Value="New message"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TypeId" Type="Id" ExportId="">
-                        <Data IsEnabled="true" Value="imtauth.CrossTenantMessageReceived"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
         <Element Id="InvitationAccepted" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -261,18 +243,6 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="ObjectCrossTenantMessage" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="Name" Type="Text" ExportId="">
-                        <Data IsEnabled="true" Value="Message from organization"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TypeId" Type="Id" ExportId="">
-                        <Data IsEnabled="true" Value="CrossTenantMessage"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
         <Element Id="ObjectTenant" PackageId="ImtNotifyGqlPck" ComponentId="NotificationType">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -363,7 +333,6 @@
                                 <Value>ObjectTenantConnection</Value>
                                 <Value>ObjectTenantContract</Value>
                                 <Value>ObjectUserContract</Value>
-                                <Value>ObjectCrossTenantMessage</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -379,7 +348,6 @@
                                 <Value>MembershipPermissionsChanged</Value>
                                 <Value>MembershipEnded</Value>
                                 <Value>MemberLeft</Value>
-                                <Value>CrossTenantMessageReceived</Value>
                                 <Value>ConnectionRequestReceived</Value>
                                 <Value>ConnectionRequestApproved</Value>
                                 <Value>ConnectionRequestRejected</Value>

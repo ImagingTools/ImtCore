@@ -40,7 +40,7 @@ QString GetSubscribedPath(const sdl::V1_0::imtbase::COnFileSystemChangedGqlReque
 bool CFileSystemPublisherComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	if (!m_changeNotifierCompPtr.IsValid()){

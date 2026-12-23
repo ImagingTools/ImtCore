@@ -21,7 +21,6 @@
 | Relationship + Proposal | роль пары (A — поставщик B), срок, scope; обе стороны одобряют предложение | брокер сообщений (`ValidateRelationship`), расшарки (`CDocumentShareManagerComp`: нужна действующая связь, расшарки заканчиваются вместе с ней), `ITenantRelationshipProvider` (список партнёров, `relatedSince`) |
 | CrossOrgGrant | A отдаёт B свои роли; действует на всех участников B | `IDelegatedAccess`, вход в организацию, профиль |
 | DocumentShare | документ A доступен B с уровнем доступа и группами B | коллекции документов |
-| CrossTenantMessage / OrderRequest | обмен данными | брокер, домены |
 | Contract | две стороны, одна Relationship, текст `terms` | только GQL CRUD, ни на что не влияет |
 
 ## 2. Нужна ли Relationship
@@ -74,8 +73,6 @@ ITenantRelationshipProvider — вычисляемое представлени�
 | Потребитель | Было | Будет |
 |---|---|---|
 | `ITenantRelationshipProvider` | читает `TenantRelationships` | тот же интерфейс, реализация по действующим связям контрактов; `CDocumentShareManagerComp` и список партнёров не меняются |
-| Брокер сообщений | `relationshipId`, проверка Relationship | `contractId` + `linkId` обязательны; связь действует, тип сообщения разрешён связью |
-| `CrossTenantMessage`, `OrderRequest` | `relationshipId` | `contractId`, `linkId` |
 | DocumentShare | нужна действующая Relationship | выдача документа по контракту: `contractId` обязателен, один документ — N контрактов, раздача группам на стороне получателя; см. [ContractDocuments.ru.md](ContractDocuments.ru.md) |
 | Запрос на подключение | может нести предложение Relationship | может нести черновик простого контракта (4.2, тип «Сотрудничество»); одобрение запроса = подпись |
 

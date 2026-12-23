@@ -86,6 +86,7 @@ private slots:
 	void PersonalTokenUsesTenantEffectivePermissions();
 	void SessionWithoutBindingsReadsUser();
 	void PersonalTokenOutsideOfOrganizations();
+	void PersonalTokenOfSuperuser();
 	void AccessWithinTheRegistration_data();
 	void AccessWithinTheRegistration();
 	void PersonalTokenRemoteUserRead_data();

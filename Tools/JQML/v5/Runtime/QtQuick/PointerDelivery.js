@@ -16,6 +16,11 @@ function scenePos(item){
 
 // QQuickItem::contains (Qt 6): the right and the bottom edge are outside
 function contains(item, x, y){
+    let mask = item.$v[Item.CONTAINMENTMASK]
+    if(mask && mask !== item && typeof mask.contains === 'function'){
+        if(mask instanceof Item){ x -= mask.x; y -= mask.y }
+        return !!mask.contains({ x, y })
+    }
     return x >= 0 && y >= 0 && x < item.$v[Item.WIDTH] && y < item.$v[Item.HEIGHT]
 }
 
@@ -42,7 +47,7 @@ function paintOrder(item){
 // handling it here (TextInput, TextEdit: setAcceptedMouseButtons(Qt::LeftButton), their native control does the rest)
 const handlesMouseItself = (item) => item.$mousePress !== undefined || item.$acceptsMouse !== undefined || item.$acceptsHover !== undefined || item.$wheel !== undefined
 // or through its pointer handlers (PointerHandlers.js)
-const handlesMouse = (item) => handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
+const handlesMouse = (item) => (item.$v[Item.FOCUSPOLICY] & 2) || handlesMouseItself(item) || (item.$handlers !== undefined && item.$handlers.length > 0)
 
 // Items under a scene point that take mouse events (all items with `all`), topmost first, each with the point in its
 // own coordinates. Invisible or disabled items hide their subtree; a clipping item hides children outside it. With
@@ -158,11 +163,11 @@ function dragPassive(x, y, buttons, modifiers){
 }
 
 // the press ends for the handlers that saw it
-function endPassive(canceled){
+function endPassive(canceled, x, y){
     let handlers = scene.passive
     scene.passive = []
     for(let handler of handlers){
-        if(!(handler.$f & engine.DESTROYED)) handler.$end(canceled)
+        if(!(handler.$f & engine.DESTROYED)) handler.$end(canceled, x, y)
     }
 }
 
@@ -184,7 +189,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             return
         }
         scene.grabber = null
-        endPassive(false)
+        endPassive(true)
         let filtered = new Set()
         // once an item has the press, the items below it only give it to their handlers (handlersOnly of
         // QQuickDeliveryAgentPrivate::deliverPressOrReleaseEvent)
@@ -197,6 +202,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
                     if(handler.$press && handler.$press(target.x, target.y, x, y, button, modifiers)) scene.passive.push(handler)
                 }
             }
+            if(!handlersOnly && button === LeftButton && item.$v[Item.FOCUSPOLICY] & 2) item.forceActiveFocus()
             if(handlersOnly || !handlesMouseItself(item)) continue
             let filter = filterChildEvent('press', item, x, y, buttons, filtered)
             if(filter.filtered){
@@ -266,7 +272,7 @@ function release(x, y, button, buttons, modifiers){
         scene.pressedButtons = buttons
         scene.modifiers = modifiers
         let grabber = scene.grabber
-        if(!buttons) endPassive(false)
+        if(!buttons) endPassive(false, x, y)
         if(grabber && grabber.$isHandler){
             if(!buttons) scene.grabber = null
         } else if(grabber && !(grabber.$f & engine.DESTROYED)){
@@ -574,12 +580,44 @@ function listen(element){
     // browser does not pan or zoom the page, the views flick
     if(element && element.style) element.style.touchAction = 'none'
     let touchId = null
+    // Keep ownership across moves, even when the centroid leaves the area.
+    let touchOwner = null
+    function deliverTouch(event){
+        if(!touchOwner && (event.type !== 'touchstart' || !event.touches.length)) return false
+        const points = Array.from(event.touches, touch => ({
+            ...pointOf(touch), id: touch.identifier, pressure: touch.force,
+        })).sort((a, b) => a.id - b.id)
+        if(!touchOwner){
+            for(let { item } of targetsAt(points[0].x, points[0].y, true)){
+                let receiver = [...(item.$handlers || []), item].find(o => o.$acceptTouch && o.$acceptTouch(points.length))
+                if(!receiver) continue
+                if(!points.every(p => { const at = local(item, p.x, p.y); return contains(item, at.x, at.y) })) continue
+                touchOwner = { receiver, item }
+                break
+            }
+        }
+        if(!touchOwner) return false
+        const { receiver, item } = touchOwner
+        const canceled = event.type === 'touchcancel' || !item.visible || !item.enabled || !receiver.enabled
+        const localPoints = points.map(p => ({ ...local(item, p.x, p.y), sx: p.x, sy: p.y, id: p.id, pressure: p.pressure }))
+        engine.batch(() => {
+            if(touchId !== null){
+                touchId = null
+                endPassive(true)
+                transferGrab(null)
+                scene.pressedButtons = NoButton
+            }
+            if(receiver.$f & engine.DESTROYED || !receiver.$touch(localPoints, canceled)) touchOwner = null
+        })
+        if(event.cancelable) event.preventDefault()
+        return true
+    }
     const touchPoint = (e) => {
         for(let touch of e.changedTouches) if(touch.identifier === touchId) return touch
         return null
     }
     window.addEventListener('touchstart', (e) => {
-        if(touchId !== null || e.touches.length !== 1) return
+        if(deliverTouch(e) || touchId !== null || e.touches.length !== 1) return
         let touch = e.changedTouches[0]
         if(isNative(e) && !e.target.$item) return
         touchId = touch.identifier
@@ -589,6 +627,7 @@ function listen(element){
         if(e.cancelable) e.preventDefault()
     }, { passive: false })
     window.addEventListener('touchmove', (e) => {
+        if(deliverTouch(e)) return
         let touch = touchPoint(e)
         if(!touch) return
         let p = pointOf(touch)
@@ -596,6 +635,7 @@ function listen(element){
         if(scene.grabber && e.cancelable) e.preventDefault()
     }, { passive: false })
     const touchEnd = (e) => {
+        if(deliverTouch(e)) return
         let touch = touchPoint(e)
         if(!touch) return
         touchId = null

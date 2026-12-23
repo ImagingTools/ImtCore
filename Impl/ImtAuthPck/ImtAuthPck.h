@@ -94,15 +94,6 @@
 #include <imtauth/CContractTypeCatalogComp.h>
 #include <imtauth/CTenantDirectoryProfileComp.h>
 #include <imtauth/CTenantDirectoryComp.h>
-#include <imtauth/CTenantConnectionRequestComp.h>
-#include <imtauth/CTenantConnectionRequestManagerComp.h>
-#include <imtauth/CTenantConnectionCodeComp.h>
-#include <imtauth/CTenantConnectionComp.h>
-#include <imtauth/CCrossTenantMessageComp.h>
-#include <imtauth/CCrossTenantMessageProjectionComp.h>
-#include <imtauth/CCrossTenantMessageBrokerComp.h>
-#include <imtauth/COrderRequestComp.h>
-#include <imtauth/COrderRequestHandlerComp.h>
 #include <imtauth/CTenantDocumentNameProviderComp.h>
 #include <imtauth/CRoleDocumentNameProviderComp.h>
 #include <imtauth/CUserDocumentNameProviderComp.h>
@@ -246,15 +237,6 @@ typedef icomp::TModelCompWrap<imtauth::CSystemContractTypeComp> SystemContractTy
 typedef icomp::TModelCompWrap<imtauth::CContractTypeCatalogComp> ContractTypeCatalog;
 typedef icomp::TModelCompWrap<imtauth::CTenantDirectoryProfileComp> TenantDirectoryProfile;
 typedef icomp::TModelCompWrap<imtauth::CTenantDirectoryComp> TenantDirectory;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionRequestComp> TenantConnectionRequestInfo;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionRequestManagerComp> TenantConnectionRequestManager;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionCodeComp> TenantConnectionCodeInfo;
-typedef icomp::TModelCompWrap<imtauth::CTenantConnectionComp> TenantConnectionInfo;
-typedef icomp::TModelCompWrap<imtauth::CCrossTenantMessageComp> CrossTenantMessageInfo;
-typedef imtauth::CCrossTenantMessageProjectionComp CrossTenantMessageProjection;
-typedef icomp::TModelCompWrap<imtauth::CCrossTenantMessageBrokerComp> CrossTenantMessageBroker;
-typedef icomp::TModelCompWrap<imtauth::COrderRequestComp> OrderRequestInfo;
-typedef icomp::TModelCompWrap<imtauth::COrderRequestHandlerComp> OrderRequestHandler;
 typedef imtauth::CTenantDocumentNameProviderComp TenantDocumentNameProvider;
 typedef imtauth::CRoleDocumentNameProviderComp RoleDocumentNameProvider;
 typedef imtauth::CUserDocumentNameProviderComp UserDocumentNameProvider;

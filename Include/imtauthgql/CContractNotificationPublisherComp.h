@@ -48,7 +48,7 @@ public:
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members of the organizations: a responsible user who left is not told", true, "TenantMembershipManager");
 		I_ASSIGN(m_notificationSenderCompPtr, "NotificationSender", "Notification center that keeps the notifications of the users", false, "NotificationSender");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the name of the user who made the change", false, "UserCollection");
-		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address: they receive the offers too", false, "ContractAudience");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address: they receive the offers too", true, "ContractAudience");
 	I_END_COMPONENT;
 
 protected:

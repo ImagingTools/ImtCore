@@ -43,6 +43,8 @@ private slots:
 	void MoreAccessKeepsTheSubscription();
 	void MoreAccessKeepsTheCacheFresh();
 	void SharedRemovalRefreshesOnlyAffectedTenants();
+	void SystemDocumentChangeRefreshesEveryTenant_data();
+	void SystemDocumentChangeRefreshesEveryTenant();
 	void RecipientChannelOutlivesANarrowing_data();
 	void RecipientChannelOutlivesANarrowing();
 	void RecipientChannelEndsWhenRefused();

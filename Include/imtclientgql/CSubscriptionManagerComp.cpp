@@ -17,7 +17,7 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
-#include <imtrest/CWebSocketRequest.h>
+#include <imthttp/CWebSocketRequest.h>
 #include <imtgql/CGqlResponse.h>
 #include <imtservergql/imtservergql.h>
 
@@ -274,7 +274,7 @@ void CSubscriptionManagerComp::OnUpdate(const istd::IChangeable::ChangeSet& chan
 }
 
 
-// reimplemented (imtrest::IRequestServlet)
+// reimplemented (imthttp::IRequestServlet)
 
 bool CSubscriptionManagerComp::IsCommandSupported(const QByteArray& /*commandId*/) const
 {
@@ -282,13 +282,13 @@ bool CSubscriptionManagerComp::IsCommandSupported(const QByteArray& /*commandId*
 }
 
 
-imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest::IRequest& request, const QByteArray& subCommandId) const
+imthttp::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imthttp::IRequest& request, const QByteArray& subCommandId) const
 {
 	QMutexLocker locker(&m_registeredClientsMutex);
 
 	QByteArray commandId = subCommandId.isEmpty() ? request.GetCommandId() : subCommandId;
 
-	auto webSocketRequest = dynamic_cast<const imtrest::CWebSocketRequest*>(&request);
+	auto webSocketRequest = dynamic_cast<const imthttp::CWebSocketRequest*>(&request);
 	if (webSocketRequest != nullptr){
 		QByteArray message = webSocketRequest->GetBody();
 
@@ -306,7 +306,7 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 
 		switch (webSocketRequest->GetMethodType())
 		{
-		case imtrest::CWebSocketRequest::MT_CONNECTION_ACK:
+		case imthttp::CWebSocketRequest::MT_CONNECTION_ACK:
 			for (auto it = m_registeredClients.begin(); it != m_registeredClients.end(); ++it){
 				if (it->m_status == IGqlSubscriptionClient::SS_IN_REGISTRATION && !it->m_isRegistrationSent){
 					it->m_isRegistrationSent = SubscriptionRegister(it->m_request, it.key());
@@ -314,10 +314,10 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 			}
 		break;
 
-		case imtrest::CWebSocketRequest::MT_COMPLETE:
+		case imthttp::CWebSocketRequest::MT_COMPLETE:
 			break;
 
-		case imtrest::CWebSocketRequest::MT_START_ACK:{
+		case imthttp::CWebSocketRequest::MT_START_ACK:{
 			QByteArray subscriptionId = rootObject.value("id").toString().toLocal8Bit();
 			const auto foundIt = m_registeredClients.find(subscriptionId);
 			if (foundIt != m_registeredClients.end()){
@@ -334,7 +334,7 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 		}
 		break;
 
-		case imtrest::CWebSocketRequest::MT_DATA:{
+		case imthttp::CWebSocketRequest::MT_DATA:{
 			QByteArray subscriptionId = rootObject.value("id").toString().toLocal8Bit();
 			if (!rootObject.contains("payload")){
 				break;
@@ -369,7 +369,7 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 		}
 		break;
 
-		case imtrest::CWebSocketRequest::MT_QUERY_DATA:{
+		case imthttp::CWebSocketRequest::MT_QUERY_DATA:{
 			const QString key = QString::fromUtf8(webSocketRequest->GetQueryId());
 			// Envelope is {"type":"query_data","id":"...","payload":{...GQL JSON...}}.
 			// ParseModelResponse expects the GraphQL body only.
@@ -391,7 +391,7 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 		}
 		break;
 
-		case imtrest::CWebSocketRequest::MT_ERROR:
+		case imthttp::CWebSocketRequest::MT_ERROR:
 		{
 			const QString key = QString::fromUtf8(webSocketRequest->GetQueryId());
 			QByteArray body = webSocketRequest->GetBody();
@@ -420,7 +420,7 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 					ScheduleRefusedRetry();
 				}
 
-				return imtrest::ConstResponsePtr();
+				return imthttp::ConstResponsePtr();
 			}
 			{
 				const QJsonDocument envelope = QJsonDocument::fromJson(body);
@@ -458,7 +458,7 @@ imtrest::ConstResponsePtr CSubscriptionManagerComp::ProcessRequest(const imtrest
 		return CreateErrorResponse(errorMessage, request);
 	}
 
-	return imtrest::ConstResponsePtr();
+	return imthttp::ConstResponsePtr();
 }
 
 
@@ -514,7 +514,7 @@ QFuture<CSubscriptionManagerComp::GqlResult> CSubscriptionManagerComp::SendReque
 	dataObject["headers"] = headersObject;
 
 	const QByteArray queryData = QJsonDocument(dataObject).toJson(QJsonDocument::Compact);
-	imtrest::ConstRequestPtr constRequestPtr(
+	imthttp::ConstRequestPtr constRequestPtr(
 				m_engineCompPtr->CreateRequestForSend(*this, 0, queryData, "").PopInterfacePtr());
 
 	{
@@ -651,7 +651,7 @@ bool CSubscriptionManagerComp::SubscriptionRegister(const imtgql::CGqlRequest& s
 
 	QByteArray queryData = QJsonDocument(registerSubscription).toJson(QJsonDocument::Compact);
 
-	imtrest::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(*this, 0, queryData, "").PopInterfacePtr());
+	imthttp::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(*this, 0, queryData, "").PopInterfacePtr());
 
 	return SendRequestInternal(subscriptionRequest, requestPtr);
 }
@@ -688,13 +688,13 @@ bool CSubscriptionManagerComp::SubscriptionUnregister(const imtgql::CGqlRequest&
 
 	QByteArray queryData = QJsonDocument(unregisterSubscription).toJson(QJsonDocument::Compact);
 
-	imtrest::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(*this, 0, queryData, "").PopInterfacePtr());
+	imthttp::ConstRequestPtr requestPtr(m_engineCompPtr->CreateRequestForSend(*this, 0, queryData, "").PopInterfacePtr());
 
 	return SendRequestInternal(subscriptionRequest, requestPtr);
 }
 
 
-bool CSubscriptionManagerComp::SendRequestInternal(const imtgql::IGqlRequest& request, imtrest::ConstRequestPtr& requestPtr) const
+bool CSubscriptionManagerComp::SendRequestInternal(const imtgql::IGqlRequest& request, imthttp::ConstRequestPtr& requestPtr) const
 {
 	bool retVal = false;
 	QByteArray clientId;
@@ -867,23 +867,23 @@ void CSubscriptionManagerComp::UpdateCustomerSubscriptionStatuses(const QByteArr
 }
 
 
-imtrest::ConstResponsePtr CSubscriptionManagerComp::CreateErrorResponse(const QByteArray& errorMessage, const imtrest::IRequest& request) const
+imthttp::ConstResponsePtr CSubscriptionManagerComp::CreateErrorResponse(const QByteArray& errorMessage, const imthttp::IRequest& request) const
 {
 	QByteArray requestBody = request.GetBody();
 	QJsonDocument document = QJsonDocument::fromJson(requestBody);
 	QJsonObject object = document.object();
 
-	const imtrest::IProtocolEngine& engine = request.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = request.GetProtocolEngine();
 
 	QString body = QStringLiteral(R"({"id": "%1","type": "error","payload": [ {"message": "%2", "extensions": { "type": "Warning" }} ]})")
 		.arg(object["id"].toString())
 		.arg(errorMessage);
 
 	QByteArray responseTypeId("text/html; charset=utf-8");
-	imtrest::ConstResponsePtr responsePtr(
+	imthttp::ConstResponsePtr responsePtr(
 		engine.CreateResponse(
 			request,
-			imtrest::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
+			imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
 			body.toUtf8(),
 			responseTypeId).PopInterfacePtr());
 

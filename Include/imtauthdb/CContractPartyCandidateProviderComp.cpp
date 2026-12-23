@@ -10,7 +10,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
-#include <imtauth/ITenantConnectionInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
 
@@ -120,7 +120,7 @@ bool CContractPartyCandidateProviderComp::ReadPartners(const QByteArray& tenantI
 				R"(SELECT CASE WHEN "TenantAId" = %1 THEN "TenantBId" ELSE "TenantAId" END AS "PartnerId" FROM "%2" )"
 				R"(WHERE ("TenantAId" = %1 OR "TenantBId" = %1) AND "Status" = %3;)")
 				.arg(tenantLiteral, QString::fromUtf8(*m_connectionsTableNameAttrPtr))
-				.arg(int(imtauth::ITenantConnectionInfo::CS_ACTIVE));
+				.arg(int(imtauth::TenantConnection::S_ACTIVE));
 
 	// The other parties of the contracts of the organization that are signed or in force
 	const QString partiesQuery = QStringLiteral(

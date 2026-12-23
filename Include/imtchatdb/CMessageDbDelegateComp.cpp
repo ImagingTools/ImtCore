@@ -132,15 +132,17 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 		"INSERT INTO \"Messages\" "
 		"(\"Id\", \"ConversationId\", \"SenderId\", \"Content\", \"Status\", \"ReplyToId\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES('%1', '%2', '%3', '")
-		.arg(escapedMsgId)
-		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetConversationId())))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetSenderId())))
+		.arg(
+					escapedMsgId,
+					imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetConversationId())),
+					imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetSenderId())))
 		+ imtdb::SqlEncode(msgPtr->GetContent())
 		+ QString("', %1, %2, '%3', '%4');")
-		.arg(msgPtr->GetStatus())
-		.arg(replyToIdSql)
-		.arg(nowUtc)
-		.arg(nowUtc);
+		.arg(
+					QString::number(int(msgPtr->GetStatus())),
+					replyToIdSql,
+					nowUtc,
+					nowUtc);
 
 	// INSERT into MessageAttachments junction table for each attachment
 	const QByteArrayList attachIds = msgPtr->GetAttachmentIds();
@@ -154,9 +156,10 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 			"\nINSERT INTO \"MessageAttachments\" "
 			"(\"MessageId\", \"AttachmentId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(escapedMsgId)
-			.arg(escapedAttachId)
-			.arg(nowUtc);
+			.arg(
+						escapedMsgId,
+						escapedAttachId,
+						nowUtc);
 	}
 
 	NewObjectQuery retVal;
@@ -191,9 +194,10 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 		"', \"Status\"=%1, "
 		"\"UpdatedAt\"='%2' "
 		"WHERE \"Id\"='%3';")
-		.arg(msgPtr->GetStatus())
-		.arg(nowUtc)
-		.arg(escapedId);
+		.arg(
+					QString::number(int(msgPtr->GetStatus())),
+					nowUtc,
+					escapedId);
 
 	// Replace attachments: remove existing, then re-insert current list
 	combinedQuery += QString(
@@ -211,9 +215,10 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 			"\nINSERT INTO \"MessageAttachments\" "
 			"(\"MessageId\", \"AttachmentId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(escapedId)
-			.arg(escapedAttachId)
-			.arg(nowUtc);
+			.arg(
+						escapedId,
+						escapedAttachId,
+						nowUtc);
 	}
 
 	return combinedQuery.toUtf8();

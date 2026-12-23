@@ -58,15 +58,6 @@ public:
 	virtual bool SetTenantPermissions(const QByteArray& tenantId, const QByteArrayList& permissions) = 0;
 
 	/**
-		Set hierarchy fields on an existing tenant.
-		Calculates depth and materialized path based on the parent tenant.
-		\param tenantId The tenant to update.
-		\param parentTenantId The parent tenant ID (empty to make top-level).
-		\return true if hierarchy was set successfully.
-	*/
-	virtual bool SetTenantHierarchy(const QByteArray& tenantId, const QByteArray& parentTenantId) = 0;
-
-	/**
 		Get the System-Tenant ID.
 		Returns the well-known System-Tenant ID constant.
 	*/
