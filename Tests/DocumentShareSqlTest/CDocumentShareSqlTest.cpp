@@ -1036,39 +1036,40 @@ void CDocumentShareSqlTest::testDocumentIndexes_KeepMigrationTransaction()
 }
 
 
-void CDocumentShareSqlTest::testDocumentIndexes_WaitForTheConversion()
+void CDocumentShareSqlTest::testDocumentIndexes_DelegateLeavesAnOpenTransactionAlone()
 {
-	if (IsSqlite()){
-		QSKIP("Only the tables of PostgreSQL had no State");
-	}
+	const QString tableName = QStringLiteral("MigrationDocuments");
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1"), QStringLiteral("2:doc:Active:2")}));
 
-	const QString tableName = QStringLiteral("LegacyDocuments");
-	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
-	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "LegacyDocuments" RENAME COLUMN "State" TO "IsActive")")));
+	const auto initDelegate = [](icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp>& delegate){
+		delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+		if (IsSqlite()){
+			delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->sqliteExtractor);
+		}
+		else{
+			delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->postgresExtractor);
+		}
+		delegate->SetIdAttr("TableName", "MigrationDocuments");
+		delegate->SetIdAttr("ObjectIdColumn", "Id");
+		delegate->SetIdAttr("ObjectTypeIdColumn", "TypeId");
+		delegate->SetBoolAttr("UseTenantEntityBindings", false);
+		delegate->InitComponent();
+	};
 
-	// The delegate of a migration is made before the table is converted
+	// The owner of the transaction is responsible for the table: neither its rows nor its indexes are changed
 	QVERIFY(s_enginePtr->BeginTransaction());
-	imtdb::DocumentTableIndexes::EnsureResult result;
-	QString errorMessage;
-	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, false, result, errorMessage), qPrintable(errorMessage));
-	QVERIFY(result.isConversionPending);
-	QVERIFY(result.createdIndexes.isEmpty());
-
-	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "LegacyDocuments" RENAME COLUMN "IsActive" TO "State")")));
-	imtdb::DocumentTableIndexes::EnsureResult convertedResult;
-	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, false, convertedResult, errorMessage), qPrintable(errorMessage));
-	QVERIFY(!convertedResult.isConversionPending);
-	QCOMPARE(convertedResult.createdIndexes.size(), 2);
+	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> migrationDelegate;
+	initDelegate(migrationDelegate);
+	QVERIFY(s_enginePtr->IsTransactionActive());
 	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "MigrationDocuments" WHERE "State" = 'Active')")).size(), 2);
 
-	// Without a migration nobody converts the table: this is an error
-	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "LegacyDocuments")")));
-	QVERIFY(CreateDocumentTable(tableName, {}));
-	QVERIFY(Exec(QStringLiteral(R"(ALTER TABLE "LegacyDocuments" DROP COLUMN "State")")));
-	imtdb::DocumentTableIndexes::EnsureResult failedResult;
-	QVERIFY(!imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, false, failedResult, errorMessage));
-	QVERIFY(!failedResult.isConversionPending);
-	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "LegacyDocuments")")));
+	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> nextDelegate;
+	initDelegate(nextDelegate);
+	QCOMPARE(SelectTableIndexes(tableName).size(), 2);
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "MigrationDocuments" WHERE "State" = 'Active')")), QStringList({QStringLiteral("2")}));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "MigrationDocuments")")));
 }
 
 

@@ -108,6 +108,18 @@ public:
 	virtual bool CancelTransaction() const = 0;
 
 	/**
+	 * @brief Tells whether the calling thread is inside a transaction started with BeginTransaction()
+	 * 
+	 * Code that can be called with or without a transaction of its caller needs it: transactions
+	 * are not nested, a second one would end together with the first.
+	 * 
+	 * @return true between BeginTransaction() and the end of the transaction, false otherwise
+	 * 
+	 * @see BeginTransaction(), FinishTransaction(), CancelTransaction()
+	 */
+	virtual bool IsTransactionActive() const = 0;
+
+	/**
 	 * @brief Returns the database driver identifier
 	 *
 	 * @return Database driver ID used by Qt (e.g., "QPSQL", "QSQLITE")
@@ -216,9 +228,6 @@ public:
 	 * @see ExecSqlQueryFromFile(const QString&, QSqlError*, bool)
 	 */
 	virtual QSqlQuery ExecSqlQueryFromFile(const QString& filePath, const QVariantMap& bindValues, QSqlError* sqlError = nullptr, bool isForwardOnly = false) const = 0;
-
-	/** Whether the current connection is inside a transaction opened through BeginTransaction(). */
-	virtual bool IsTransactionActive() const { return false; }
 };
 
 

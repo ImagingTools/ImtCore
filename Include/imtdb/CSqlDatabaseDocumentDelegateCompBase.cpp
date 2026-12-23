@@ -1334,6 +1334,13 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
 		return;
 	}
 
+	// Who has opened the transaction may still be changing the table, for example a migration
+	if (m_databaseEngineCompPtr->IsTransactionActive()){
+		SendInfoMessage(0, QStringLiteral("Table '%1': the unique indexes of the document revisions are not checked inside an open transaction, the next start creates the missing ones").arg(tableName));
+
+		return;
+	}
+
 	DocumentTableIndexes::EnsureResult result;
 	QString errorMessage;
 	const bool isDone = DocumentTableIndexes::EnsureIndexes(
@@ -1347,10 +1354,6 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
 	if (result.removedRows > 0){
 		SendWarningMessage(0, QStringLiteral("Table '%1': %2 rows with a revision number repeated within their document were removed")
 					.arg(tableName).arg(result.removedRows));
-	}
-
-	if (result.isConversionPending){
-		SendInfoMessage(0, QStringLiteral("Table '%1' is not converted yet (no column \"State\"), the unique indexes of the document revisions are not created now").arg(tableName));
 	}
 
 	if (!result.createdIndexes.isEmpty()){

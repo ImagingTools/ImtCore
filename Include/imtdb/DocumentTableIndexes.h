@@ -43,12 +43,6 @@ struct EnsureResult
 		the newest, stays.
 	*/
 	int removedRows = 0;
-
-	/**
-		The table has no column "State" yet: a running migration has still to convert it. Nothing was done, the
-		migration has to create the indexes after the conversion, otherwise they come with the next start.
-	*/
-	bool isConversionPending = false;
 };
 
 

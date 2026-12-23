@@ -105,7 +105,6 @@ static bool IndexExists(
 
 /**
 	Only a plain table can carry an index: a view or a foreign table (postgres_fdw) is indexed where its rows are stored.
-	\a hasState tells on PostgreSQL whether the table has the column "State", on SQLite it is always set.
 */
 static bool IsPlainTable(
 			const IDatabaseEngine& databaseEngine,
@@ -113,14 +112,12 @@ static bool IsPlainTable(
 			const QString& tableName,
 			bool isSqlite,
 			bool& isPlainTable,
-			bool& hasState,
 			QString& errorMessage)
 {
 	const QString query = isSqlite
 				? QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '%1'")
 							.arg(SqlEncode(tableName))
-				: QStringLiteral(R"(SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = c.oid AND attname = 'State' AND NOT attisdropped)
-							FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
+				: QStringLiteral(R"(SELECT 1 FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
 							WHERE n.nspname = '%1' AND c.relname = '%2' AND c.relkind IN ('r', 'p'))")
 							.arg(SqlEncode(schemaName), SqlEncode(tableName));
 
@@ -133,7 +130,6 @@ static bool IsPlainTable(
 	}
 
 	isPlainTable = sqlQuery.next();
-	hasState = isPlainTable && (isSqlite || sqlQuery.value(0).toBool());
 
 	return true;
 }
@@ -152,8 +148,7 @@ static bool CreateIndex(
 			int& repairedRows,
 			QString& errorMessage)
 {
-	// A migration can instantiate the delegate before it has converted the old table.
-	// PostgreSQL accepts a second BEGIN but COMMIT or ROLLBACK would end the migration.
+	// Transactions are not nested: inside the one of the caller a COMMIT or ROLLBACK would end it
 	const bool isNested = databaseEngine.IsTransactionActive();
 	if (isNested){
 		if (!Execute(databaseEngine, QStringLiteral("SAVEPOINT imtdb_document_index"), errorMessage)){
@@ -226,19 +221,11 @@ bool EnsureIndexes(
 	const QString revisionExpression = GetRevisionExpression(isSqlite);
 
 	bool isPlainTable = false;
-	bool hasState = false;
-	if (!IsPlainTable(databaseEngine, schemaName, tableName, isSqlite, isPlainTable, hasState, errorMessage)){
+	if (!IsPlainTable(databaseEngine, schemaName, tableName, isSqlite, isPlainTable, errorMessage)){
 		return false;
 	}
 
 	if (!isPlainTable){
-		return true;
-	}
-
-	// A converter may request its delegate while the old table still has IsActive instead of State
-	if (!hasState && databaseEngine.IsTransactionActive()){
-		result.isConversionPending = true;
-
 		return true;
 	}
 
