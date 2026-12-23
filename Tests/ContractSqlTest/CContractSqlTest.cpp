@@ -144,17 +144,28 @@ public:
 			beforeTransaction();
 		}
 
-		return QSqlDatabase::database(m_connectionName).transaction();
+		m_isTransactionActive = QSqlDatabase::database(m_connectionName).transaction();
+
+		return m_isTransactionActive;
 	}
 
 	virtual bool FinishTransaction() const override
 	{
+		m_isTransactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).commit();
 	}
 
 	virtual bool CancelTransaction() const override
 	{
+		m_isTransactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).rollback();
+	}
+
+	virtual bool IsTransactionActive() const override
+	{
+		return m_isTransactionActive;
 	}
 
 	virtual QByteArray GetDatabaseDriverId() const override
@@ -242,6 +253,7 @@ public:
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
+	mutable bool m_isTransactionActive = false;
 	mutable int m_queryCount = 0;
 	QByteArray m_failingStatement;
 	QByteArray m_failingValue;

@@ -26,19 +26,31 @@ void CSimDatabaseEngineComp::AddRule(const QString& queryPart, const QStringList
 
 bool CSimDatabaseEngineComp::BeginTransaction() const
 {
+	m_isTransactionActive = true;
+
 	return true;
 }
 
 
 bool CSimDatabaseEngineComp::FinishTransaction() const
 {
+	m_isTransactionActive = false;
+
 	return true;
 }
 
 
 bool CSimDatabaseEngineComp::CancelTransaction() const
 {
+	m_isTransactionActive = false;
+
 	return true;
+}
+
+
+bool CSimDatabaseEngineComp::IsTransactionActive() const
+{
+	return m_isTransactionActive;
 }
 
 

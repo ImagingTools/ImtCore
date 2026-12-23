@@ -87,9 +87,10 @@ public:
 		QSqlDatabase::removeDatabase(name);
 	}
 
-	bool BeginTransaction() const override { return m_database.transaction(); }
-	bool FinishTransaction() const override { return m_database.commit(); }
-	bool CancelTransaction() const override { return m_database.rollback(); }
+	bool BeginTransaction() const override { return m_isTransactionActive = m_database.transaction(); }
+	bool FinishTransaction() const override { m_isTransactionActive = false; return m_database.commit(); }
+	bool CancelTransaction() const override { m_isTransactionActive = false; return m_database.rollback(); }
+	bool IsTransactionActive() const override { return m_isTransactionActive; }
 	QByteArray GetDatabaseDriverId() const override { return m_database.driverName().toUtf8(); }
 
 	QSqlQuery ExecSqlQuery(const QByteArray& sql, QSqlError* error = nullptr, bool forward = false) const override
@@ -138,6 +139,7 @@ public:
 
 private:
 	mutable QSqlDatabase m_database;
+	mutable bool m_isTransactionActive = false;
 	QByteArray m_schema;
 };
 

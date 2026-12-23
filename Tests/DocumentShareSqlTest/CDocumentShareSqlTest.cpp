@@ -9,6 +9,7 @@
 // Qt includes
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
@@ -32,6 +33,7 @@
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
+#include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
@@ -117,17 +119,28 @@ public:
 	// reimplemented (imtdb::IDatabaseEngine)
 	virtual bool BeginTransaction() const override
 	{
-		return QSqlDatabase::database(m_connectionName).transaction();
+		m_transactionActive = QSqlDatabase::database(m_connectionName).transaction();
+
+		return m_transactionActive;
 	}
 
 	virtual bool FinishTransaction() const override
 	{
+		m_transactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).commit();
 	}
 
 	virtual bool CancelTransaction() const override
 	{
+		m_transactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).rollback();
+	}
+
+	virtual bool IsTransactionActive() const override
+	{
+		return m_transactionActive;
 	}
 
 	virtual QByteArray GetDatabaseDriverId() const override
@@ -178,6 +191,7 @@ public:
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
+	mutable bool m_transactionActive = false;
 };
 
 
@@ -252,13 +266,13 @@ const QByteArray s_contractId = QByteArrayLiteral("contract-1");
 const QByteArray s_otherContractId = QByteArrayLiteral("contract-2");
 
 // The table of the shares after the migration of a product (ImagingTools/ImtCore#1224)
-const char* s_migratedTableScript =
+constexpr auto s_migratedTableScript =
 			R"(CREATE TABLE "DocumentShares" ("Id" TEXT PRIMARY KEY, "CollectionId" TEXT NOT NULL, "EntityId" TEXT NOT NULL, "EntityName" TEXT, )"
 			R"("OwnerTenantId" TEXT NOT NULL, "OwnerTenantName" TEXT, "TargetTenantId" TEXT NOT NULL, "TargetTenantName" TEXT, )"
 			R"("TargetGroupIds" TEXT NOT NULL DEFAULT '', "DistributionMode" INTEGER NOT NULL DEFAULT 1, "ContractId" TEXT, )"
 			R"("AccessLevel" INTEGER NOT NULL, "Status" INTEGER NOT NULL, "ValidUntil" %1, "Message" TEXT, "CreatedByUserId" TEXT, )"
 			R"("CreatedAt" %1 NOT NULL, "UpdatedAt" %1))";
-const char* s_migratedIndexScript =
+constexpr auto s_migratedIndexScript =
 			R"(CREATE UNIQUE INDEX "UX_DocumentShares_Entity_Target_Contract" ON "DocumentShares" ("EntityId", "TargetTenantId", COALESCE("ContractId", '')))";
 
 
@@ -994,6 +1008,110 @@ void CDocumentShareSqlTest::testDocumentIndexes_RepairAndProtectTheTable()
 	QVERIFY(repeatResult.createdIndexes.isEmpty());
 	QCOMPARE(repeatResult.deactivatedRows, 0);
 	QCOMPARE(repeatResult.removedRows, 0);
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_KeepMigrationTransaction()
+{
+	const QString tableName = QStringLiteral("MigrationDocuments");
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "MigrationDocuments")")));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	// A legacy revision cannot be interpreted as a number by either database.
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	const QString revision = IsSqlite() ? QStringLiteral("invalid") : QStringLiteral(R"({"RevisionNumber":"invalid"})");
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "MigrationDocuments" SET "RevisionInfo" = '%1')").arg(revision)));
+
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY(!imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage));
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "MigrationDocuments" ("Id", "DocumentId") VALUES ('2', 'saved'))")));
+	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	errorMessage.clear();
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(result.createdIndexes.size(), 2);
+	QVERIFY(s_enginePtr->CancelTransaction());
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_DelegateLeavesAnOpenTransactionAlone()
+{
+	const QString tableName = QStringLiteral("MigrationDocuments");
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1"), QStringLiteral("2:doc:Active:2")}));
+
+	const auto initDelegate = [](icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp>& delegate){
+		delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+		if (IsSqlite()){
+			delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->sqliteExtractor);
+		}
+		else{
+			delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->postgresExtractor);
+		}
+		delegate->SetIdAttr("TableName", "MigrationDocuments");
+		delegate->SetIdAttr("ObjectIdColumn", "Id");
+		delegate->SetIdAttr("ObjectTypeIdColumn", "TypeId");
+		delegate->SetBoolAttr("UseTenantEntityBindings", false);
+		delegate->InitComponent();
+	};
+
+	// The owner of the transaction is responsible for the table: neither its rows nor its indexes are changed
+	QVERIFY(s_enginePtr->BeginTransaction());
+	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> migrationDelegate;
+	initDelegate(migrationDelegate);
+	QVERIFY(s_enginePtr->IsTransactionActive());
+	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "MigrationDocuments" WHERE "State" = 'Active')")).size(), 2);
+
+	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> nextDelegate;
+	initDelegate(nextDelegate);
+	QCOMPARE(SelectTableIndexes(tableName).size(), 2);
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "MigrationDocuments" WHERE "State" = 'Active')")), QStringList({QStringLiteral("2")}));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "MigrationDocuments")")));
+}
+
+
+void CDocumentShareSqlTest::testEngine_RefusedCommitEndsTheTransaction()
+{
+	if (IsSqlite()){
+		QSKIP("PostgreSQL ends the transaction of a refused COMMIT");
+	}
+
+	icomp::TSimSharedComponentPtr<imtdb::CDatabaseEngineComp> engine;
+	engine->SetIdAttr("DbType", "QPSQL");
+	engine->SetIdAttr("DbName", qgetenv("TEST_PG_DATABASE").isEmpty() ? QByteArrayLiteral("documentshare_test") : qgetenv("TEST_PG_DATABASE"));
+	engine->SetIdAttr("HostName", qgetenv("TEST_PG_HOST"));
+	engine->SetIdAttr("UserName", qgetenv("TEST_PG_USER").isEmpty() ? QByteArrayLiteral("postgres") : qgetenv("TEST_PG_USER"));
+	engine->SetIdAttr("Password", qgetenv("TEST_PG_PASSWORD"));
+	engine->SetIntAttr("Port", qEnvironmentVariableIntValue("TEST_PG_PORT") > 0 ? qEnvironmentVariableIntValue("TEST_PG_PORT") : 5432);
+	engine->SetIntAttr("AutoCreateDatabase", 0);
+	engine->SetIntAttr("AutoCreateTables", 0);
+	engine->InitComponent();
+	const imtdb::CDatabaseEngineComp& databaseEngine = engine.GetImpl();
+
+	// The wrapper resets the attributes in its destructor, when the virtual bases of the engine cannot be used any more
+	const auto contextGuard = qScopeGuard([&engine](){
+		engine->SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+	});
+
+	QSqlError error;
+	databaseEngine.ExecSqlQuery(R"(CREATE TEMPORARY TABLE "Refused" ("Id" INTEGER UNIQUE DEFERRABLE INITIALLY DEFERRED))", &error);
+	QVERIFY2(error.type() == QSqlError::NoError, qPrintable(error.text()));
+
+	// The constraint is checked by the COMMIT
+	QVERIFY(databaseEngine.BeginTransaction());
+	databaseEngine.ExecSqlQuery(R"(INSERT INTO "Refused" VALUES (1), (1))", &error);
+	QVERIFY2(error.type() == QSqlError::NoError, qPrintable(error.text()));
+	QVERIFY(databaseEngine.IsTransactionActive());
+	QVERIFY(!databaseEngine.FinishTransaction());
+	QVERIFY(!databaseEngine.IsTransactionActive());
+
+	QVERIFY(databaseEngine.BeginTransaction());
+	QVERIFY(databaseEngine.IsTransactionActive());
+	QVERIFY(databaseEngine.FinishTransaction());
+	QVERIFY(!databaseEngine.IsTransactionActive());
 }
 
 
