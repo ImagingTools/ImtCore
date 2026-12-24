@@ -129,6 +129,11 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="LogConnectionConfigurator" PackageId="ImtDatabasePck" ComponentId="SqliteConnectionConfigurator">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap/>
+            </Data>
+        </Element>
         <Element Id="LogDatabase" PackageId="ImtDatabaseVoce" ComponentId="LogSqlRepository">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -263,6 +268,9 @@
                 <AttributeInfoMap>
                     <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
                         <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ConnectionConfigurator" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="LogConnectionConfigurator"/>
                     </AttributeInfo>
                     <AttributeInfo Id="DatabaseSqlFilePath" Type="String" ExportId="SqlLogFilePath">
                         <Data IsEnabled="false"/>

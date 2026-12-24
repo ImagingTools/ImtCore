@@ -725,7 +725,8 @@ bool CDocumentShareManagerComp::CheckShareParties(
 	bool isRelated = false;
 	QByteArrayList sharingContractIds;
 	for (const RelatedTenantInfo& relatedTenant : relatedTenants){
-		if (relatedTenant.tenantId == targetTenantId){
+		// An organization without a name is one the user may not know about
+		if (relatedTenant.tenantId == targetTenantId && !relatedTenant.tenantName.isEmpty()){
 			targetTenantName = relatedTenant.tenantName;
 			isRelated = true;
 			sharingContractIds = relatedTenant.sharingContractIds;

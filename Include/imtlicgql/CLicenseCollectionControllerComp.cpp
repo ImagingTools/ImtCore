@@ -74,6 +74,11 @@ bool CLicenseCollectionControllerComp::CreateRepresentationFromObject(
 		representationObject.licenseId = QByteArray(licenseInfoPtr->GetLicenseId());
 	}
 
+	// The common name of a collection item: the dialogs of every collection (tags, sharing, transfer) show it
+	if (requestInfo.items.isNameRequested){
+		representationObject.name = QString(licenseInfoPtr->GetLicenseName());
+	}
+
 	if (requestInfo.items.isLicenseNameRequested){
 		representationObject.licenseName = QString(licenseInfoPtr->GetLicenseName());
 	}
@@ -149,7 +154,6 @@ istd::IChangeableUniquePtr CLicenseCollectionControllerComp::CreateObjectFromRep
 	}
 
 	if (!FillObjectFromRepresentation(licenseDataRepresentation, *licenseInstancePtr, newObjectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to create object from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CLicenseCollectionControllerComp");
 
 		return nullptr;
@@ -235,7 +239,6 @@ bool CLicenseCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 	sdl::V1_0::imtlic::CLicenseDefinitionData licenseData = *arguments.input->item;
 
 	if (!FillObjectFromRepresentation(licenseData, *licenseInfoPtr, objectId, errorMessage)){
-		errorMessage = QStringLiteral("Unable to update object from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CLicenseCollectionControllerComp");
 
 		return false;

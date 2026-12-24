@@ -382,6 +382,21 @@ private:
 	bool Conclude(IContractInfo& contract, ChangeRecord& record, QString& errorMessage);
 	/// After the concluded contract was stored: it replaces the contracts it supersedes, its parties get connected
 	void CompleteConclusion(const IContractInfo& contract);
+	/**
+		The time the framework contract of the contract, or the replacement of it, ends for the organization. Invalid
+		without a framework contract or while no end of it is fixed.
+	*/
+	QDateTime GetFrameworkEnd(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& now, QString& frameworkName) const;
+	/**
+		A contract under a framework ends with it: the parties leave a contract concluded for a longer time then.
+	*/
+	bool ApplyFrameworkEnd(IContractInfo& contract, QString& errorMessage) const;
+	/**
+		The contract changed from \a previous. The parties it ends for leave the contracts under it at the same time;
+		where it does not end any more, they stay.
+	*/
+	void ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework);
+	void ChangeEndUnderFramework(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& previousEnd, const QDateTime& end, const QString& frameworkName);
 
 	/**
 		How the initiator knows an organization: false when it does not.

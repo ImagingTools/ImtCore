@@ -137,15 +137,21 @@ void CTagCollectionControllerComp::InitOperationContextForTag(
 			const imtgql::CGqlRequest& gqlRequest,
 			istd::TDelPtr<imtbase::IOperationContext>& operationContextPtr) const
 {
-	// Inserts and updates bind the document to the tenant of the context; a system tag belongs to no tenant.
-	if (tag.IsSystem()){
-		imtbase::COperationContext* systemContextPtr = new imtbase::COperationContext;
-		InitOperationContext(gqlRequest, operation, *systemContextPtr);
-		systemContextPtr->SetTenantId(QByteArray());
-		operationContextPtr.SetPtr(systemContextPtr);
-	}
-	else if (m_operationContextControllerCompPtr.IsValid()){
+	if (!tag.IsSystem() && m_operationContextControllerCompPtr.IsValid()){
 		operationContextPtr.SetPtr(m_operationContextControllerCompPtr->CreateOperationContext(operation.toUtf8(), tagId, &tag));
+
+		return;
+	}
+
+	// Inserts and updates bind the document to the tenant of the context, so a product without
+	// the context controller needs one too: a tag without a tenant is seen by nobody.
+	imtbase::COperationContext* contextPtr = new imtbase::COperationContext;
+	operationContextPtr.SetPtr(contextPtr);
+	InitOperationContext(gqlRequest, operation, *contextPtr);
+
+	// A system tag belongs to no tenant
+	if (tag.IsSystem()){
+		contextPtr->SetTenantId(QByteArray());
 	}
 }
 
@@ -269,7 +275,7 @@ QJsonObject CTagCollectionControllerComp::UpdateObject(const imtgql::CGqlRequest
 	imtbase::IObjectCollection::DataPtr dataPtr = GetTagData(tagId);
 	imttag::ITag* tagPtr = dynamic_cast<imttag::ITag*>(dataPtr.GetPtr());
 	if ((tagPtr == nullptr) || !IsTagVisible(tagId, gqlRequest)){
-		errorMessage = QStringLiteral("Tag '%1' does not exist").arg(QString::fromUtf8(tagId));
+		errorMessage = QStringLiteral("The tag was deleted, or it belongs to another organization. Reload the page.");
 
 		return QJsonObject();
 	}
@@ -280,6 +286,7 @@ QJsonObject CTagCollectionControllerComp::UpdateObject(const imtgql::CGqlRequest
 
 	const bool wasSystem = tagPtr->IsSystem();
 	const QString previousName = tagPtr->GetName();
+	const QString previousColor = tagPtr->GetColor();
 
 	if (!UpdateObjectFromRequest(gqlRequest, *tagPtr, errorMessage)){
 		return QJsonObject();
@@ -301,7 +308,7 @@ QJsonObject CTagCollectionControllerComp::UpdateObject(const imtgql::CGqlRequest
 	InitOperationContextForTag(*tagPtr, tagId, QStringLiteral("Update"), gqlRequest, operationContextPtr);
 
 	if (!m_objectCollectionCompPtr->SetObjectData(tagId, *tagPtr, istd::IChangeable::CM_WITHOUT_REFS, operationContextPtr.GetPtr())){
-		errorMessage = QStringLiteral("Tag '%1' could not be updated").arg(QString::fromUtf8(tagId));
+		errorMessage = QStringLiteral("The tag '%1' could not be saved. Try again.").arg(tagPtr->GetName());
 
 		return QJsonObject();
 	}
@@ -309,7 +316,33 @@ QJsonObject CTagCollectionControllerComp::UpdateObject(const imtgql::CGqlRequest
 	m_objectCollectionCompPtr->SetElementName(tagId, tagPtr->GetName());
 	m_objectCollectionCompPtr->SetElementDescription(tagId, tagPtr->GetDescription());
 
+	// The lists of the tagged entities show the name and the color
+	const bool isLookChanged = (tagPtr->GetName() != previousName) || (tagPtr->GetColor() != previousColor);
+	if (isLookChanged && m_assignmentManagerCompPtr.IsValid()){
+		m_assignmentManagerCompPtr->NotifyEntityTagsChanged(m_assignmentManagerCompPtr->GetTaggedEntityTypes(QByteArrayList() << tagId));
+	}
+
 	return CreateNotificationResponse(tagId, false);
+}
+
+
+sdl::V1_0::imtbase::CRemoveElementsPayload CTagCollectionControllerComp::OnRemoveElements(
+			const sdl::V1_0::imtbase::CRemoveElementsGqlRequest& removeElementsRequest,
+			const ::imtgql::CGqlRequest& gqlRequest,
+			QString& errorMessage) const
+{
+	const sdl::V1_0::imtbase::RemoveElementsRequestArguments arguments = removeElementsRequest.GetRequestedArguments();
+	const QByteArrayList tagIds = (arguments.input && arguments.input->elementIds) ? arguments.input->elementIds->ToList() : QByteArrayList();
+
+	// The assignments are removed together with the tags, so the tagged types are read before
+	const QByteArrayList entityTypes = m_assignmentManagerCompPtr.IsValid() ? m_assignmentManagerCompPtr->GetTaggedEntityTypes(tagIds) : QByteArrayList();
+
+	sdl::V1_0::imtbase::CRemoveElementsPayload response = BaseClass::OnRemoveElements(removeElementsRequest, gqlRequest, errorMessage);
+	if (response.success && *response.success && m_assignmentManagerCompPtr.IsValid()){
+		m_assignmentManagerCompPtr->NotifyEntityTagsChanged(entityTypes);
+	}
+
+	return response;
 }
 
 
@@ -319,7 +352,7 @@ bool CTagCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& 
 		imtbase::IObjectCollection::DataPtr dataPtr = GetTagData(tagId);
 		const imttag::ITag* tagPtr = dynamic_cast<const imttag::ITag*>(dataPtr.GetPtr());
 		if ((tagPtr == nullptr) || !IsTagVisible(tagId, gqlRequest)){
-			errorMessage = QStringLiteral("Tag '%1' does not exist").arg(QString::fromUtf8(tagId));
+			errorMessage = QStringLiteral("The tag was deleted, or it belongs to another organization. Reload the page.");
 
 			return false;
 		}
@@ -356,7 +389,7 @@ sdl::V1_0::imtbase::CRestoreObjectsPayload CTagCollectionControllerComp::OnResto
 	// Deleted tags keep their tenant binding, so ownership is checked before anything changes.
 	for (const QByteArray& tagId : tagIds){
 		if (!IsTagVisible(tagId, gqlRequest, true)){
-			errorMessage = QStringLiteral("Tag '%1' does not exist").arg(QString::fromUtf8(tagId));
+			errorMessage = QStringLiteral("The tag was deleted, or it belongs to another organization. Reload the page.");
 
 			return sdl::V1_0::imtbase::CRestoreObjectsPayload();
 		}
@@ -379,7 +412,7 @@ sdl::V1_0::imtbase::CRestoreObjectsPayload CTagCollectionControllerComp::OnResto
 		if (!isAllowed){
 			m_objectCollectionCompPtr->RemoveElements(imtbase::ICollectionInfo::Ids() << tagId);
 
-			errorMessage = checkError.isEmpty() ? QStringLiteral("Tag '%1' cannot be restored").arg(QString::fromUtf8(tagId)) : checkError;
+			errorMessage = checkError.isEmpty() ? QStringLiteral("The tag cannot be restored") : checkError;
 			response.success = false;
 
 			return response;

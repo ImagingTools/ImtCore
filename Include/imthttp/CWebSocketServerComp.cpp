@@ -196,6 +196,11 @@ void CWebSocketServerComp::OnComponentCreated()
 	m_timer.start(5000);
 
 	m_isInitialized = true;
+
+	// The handlers are created before the first connection. Created with it, in this thread, they would wait for the components
+	// a worker thread creates for the first HTTP request, while the worker waits for them: the server would hang.
+	// Queued: the handlers use components that are created after this one
+	QMetaObject::invokeMethod(this, [this](){ CreateRequestHandlers(); }, Qt::QueuedConnection);
 }
 
 
@@ -257,6 +262,15 @@ imtcom::IServer::ServerStatus CWebSocketServerComp::GetServerStatus() const
 
 
 // private methods
+
+void CWebSocketServerComp::CreateRequestHandlers()
+{
+	GetProtocolEngine();
+	GetHttpProtocolEngine();
+	GetRequestServerServlet();
+	GetRequestClientServlet();
+}
+
 
 void CWebSocketServerComp::StopListening()
 {

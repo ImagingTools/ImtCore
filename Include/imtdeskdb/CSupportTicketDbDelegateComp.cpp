@@ -16,6 +16,7 @@
 #include <iprm/IIdParam.h>
 #include <imtauth/IUserGroupFilter.h>
 #include <imtauth/IUserInfo.h>
+#include <imtbase/imtbase.h>
 #include <imtgql/CGqlRequestContextManager.h>
 #include <imtgql/IGqlContext.h>
 
@@ -207,49 +208,6 @@ QString CSupportTicketDbDelegateComp::CreateVisibilityCondition(
 	}
 
 	return QStringLiteral("(%1)").arg(visibilityConditions.join(" OR "));
-}
-
-
-QByteArray CSupportTicketDbDelegateComp::GetSelectionQuery(
-		const QByteArray& objectId,
-		int offset,
-		int count,
-		const iprm::IParamsSet* paramsPtr) const
-{
-	QByteArray baseQuery = BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
-	if (baseQuery.isEmpty()){
-		return baseQuery;
-	}
-
-	// The server of a product sees the tickets that came through it
-	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(paramsPtr, "ConnectorFilter", false);
-	if (connectorFilterParamPtr.IsValid()){
-		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
-		if (connectorId.isEmpty()){
-			return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE 1=0)")
-					.arg(QString::fromUtf8(baseQuery)).toUtf8();
-		}
-
-		return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE "ConnectorId"='%2')")
-				.arg(QString::fromUtf8(baseQuery), imtdb::EscapeSql(connectorId)).toUtf8();
-	}
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
-	if (!groupFilterParamPtr.IsValid()){
-		return baseQuery;
-	}
-
-	const QString visibilityCondition = CreateVisibilityCondition(
-				groupFilterParamPtr->GetUserId(),
-				groupFilterParamPtr->GetGroupIds());
-	if (visibilityCondition.isEmpty()){
-		return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE 1=0)")
-				.arg(baseQuery).toUtf8();
-	}
-
-	const QString baseQueryStr = QString::fromUtf8(baseQuery);
-	return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTickets" WHERE %2)")
-			.arg(baseQueryStr, visibilityCondition).toUtf8();
 }
 
 
@@ -703,6 +661,37 @@ void CSupportTicketDbDelegateComp::OnComponentCreated()
 QString CSupportTicketDbDelegateComp::GetCreationTimeColumn() const
 {
 	return QStringLiteral("CreatedAt");
+}
+
+
+// The conditions belong to the selection itself: the pages are cut from the visible tickets, and only these are counted
+bool CSupportTicketDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<iprm::IIdParam>(filterParams, QByteArrayLiteral("ConnectorFilter"))
+				|| imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+		return false;
+	}
+
+	// The server of a product sees the tickets that came through it
+	iprm::TParamsPtr<iprm::IIdParam> connectorFilterParamPtr(&filterParams, "ConnectorFilter", false);
+	if (connectorFilterParamPtr.IsValid()){
+		const QString connectorId = QString::fromUtf8(connectorFilterParamPtr->GetId());
+		conditions << (connectorId.isEmpty()
+					? QStringLiteral("1=0")
+					: QStringLiteral(R"("ConnectorId"='%1')").arg(imtdb::EscapeSql(connectorId)));
+
+		return true;
+	}
+
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, "GroupFilter", false);
+	if (groupFilterParamPtr.IsValid()){
+		const QString visibilityCondition = CreateVisibilityCondition(
+					groupFilterParamPtr->GetUserId(),
+					groupFilterParamPtr->GetGroupIds());
+		conditions << (visibilityCondition.isEmpty() ? QStringLiteral("1=0") : visibilityCondition);
+	}
+
+	return true;
 }
 
 

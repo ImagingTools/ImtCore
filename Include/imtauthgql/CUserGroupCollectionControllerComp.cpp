@@ -299,7 +299,7 @@ sdl::V1_0::imtbase::CGetElementMetaInfoPayload CUserGroupCollectionControllerCom
 			usersParameter.name = QStringLiteral("Users");
 
 			if (m_userInfoProviderCompPtr.IsValid()){
-				imtauth::IUserGroupInfo::UserIds userIds = userGroupInfoPtr->GetUsers();
+				imtauth::IUserGroupInfo::UserIds userIds = imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr);
 				if (userIds.isEmpty()){
 					usersParameter.data = QStringLiteral("No users");
 				}
@@ -398,7 +398,7 @@ bool CUserGroupCollectionControllerComp::CreateRepresentationFromObject(
 	}
 
 	if (requestInfo.items.isUsersCountRequested){
-		representationObject.usersCount = int(userGroupInfoPtr->GetUsers().count());
+		representationObject.usersCount = int(imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr).count());
 	}
 
 	if (requestInfo.items.isParentGroupsRequested){
@@ -730,7 +730,9 @@ bool CUserGroupCollectionControllerComp::CheckGroupGrants(
 	}
 
 	const QByteArray productId = gqlContextPtr != nullptr ? gqlContextPtr->GetProductId() : QByteArray();
-	const bool hasNewUsers = HasNewGroupMembers(previousPtr != nullptr ? previousPtr->GetUsers() : QByteArrayList(), group.GetUsers());
+	const bool hasNewUsers = HasNewGroupMembers(
+				previousPtr != nullptr ? imtauth::CUserGroupInfo::GetOwnUsers(*previousPtr) : QByteArrayList(),
+				imtauth::CUserGroupInfo::GetOwnUsers(group));
 
 	if (hasNewUsers && !CheckGroupGrantsInOtherProducts(gqlContextPtr, group, errorMessage)){
 		return false;

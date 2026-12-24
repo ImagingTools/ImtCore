@@ -2,6 +2,9 @@
 #include <imtauthdb/CUserGroupDatabaseDelegateComp.h>
 
 
+// Qt includes
+#include <QtCore/QJsonDocument>
+
 // ACF includes
 #include <iprm/IIdParam.h>
 #include <iprm/TParamsPtr.h>
@@ -18,18 +21,6 @@
 
 namespace imtauthdb
 {
-
-
-// Only the direct members are stored: GetUsers() also returns the users of the parent groups.
-static imtauth::IUserGroupInfo::UserIds GetOwnUserIds(const imtauth::IUserGroupInfo& groupInfo)
-{
-	const imtauth::CUserGroupInfo* groupImplPtr = dynamic_cast<const imtauth::CUserGroupInfo*>(&groupInfo);
-	if (groupImplPtr != nullptr){
-		return groupImplPtr->GetOwnUsers();
-	}
-
-	return groupInfo.GetUsers();
-}
 
 
 // public methods
@@ -53,7 +44,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CUserGroupDatabaseDelegateComp::C
 	const QString groupName = groupInfoPtr->GetName().isEmpty() ? objectName : groupInfoPtr->GetName();
 	NewObjectQuery retVal = BaseClass::CreateNewObjectQuery(typeId, proposedObjectId, groupName, objectDescription, valuePtr, operationContextPtr);
 	
-	imtauth::IUserGroupInfo::UserIds userIds = GetOwnUserIds(*groupInfoPtr);
+	imtauth::IUserGroupInfo::UserIds userIds = imtauth::CUserGroupInfo::GetOwnUsers(*groupInfoPtr);
 	for (const QByteArray& userId : userIds){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
@@ -103,8 +94,8 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateUpdateObjectQuery(
 	}
 	
 	if (useExternDelegate){
-		imtauth::IUserGroupInfo::UserIds oldUserIds = GetOwnUserIds(*oldGroupInfoPtr);
-		imtauth::IUserGroupInfo::UserIds newUserIds = GetOwnUserIds(*newGroupInfoPtr);
+		imtauth::IUserGroupInfo::UserIds oldUserIds = imtauth::CUserGroupInfo::GetOwnUsers(*oldGroupInfoPtr);
+		imtauth::IUserGroupInfo::UserIds newUserIds = imtauth::CUserGroupInfo::GetOwnUsers(*newGroupInfoPtr);
 		
 		imtauth::IUserGroupInfo::UserIds addedUsers;
 		imtauth::IUserGroupInfo::UserIds removedUsers;
@@ -211,6 +202,24 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateDeleteObjectsQuery(
 				operationContextPtr);
 
 	return retVal;
+}
+
+
+bool CUserGroupDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
+{
+	if (!BaseClass::SetCollectionItemMetaInfoFromRecord(record, metaInfo)){
+		return false;
+	}
+
+	// The description is stored only in the document, the table of the groups has no column for it.
+	if (record.contains(QStringLiteral("Document"))){
+		const QJsonDocument document = QJsonDocument::fromJson(record.value(QStringLiteral("Document")).toByteArray());
+		if (document.isObject()){
+			metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, document[QStringLiteral("Description")].toString());
+		}
+	}
+
+	return true;
 }
 
 

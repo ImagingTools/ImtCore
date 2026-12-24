@@ -68,6 +68,11 @@ type UserData {
 	accessWarnings: [AccessWarning]
 	# Read-only; absent when the server limits no sign-in attempts.
 	accountLock: AccountLock
+	# Read-only: the request may change only the roles and groups of the user, not the name, login, e-mail and sign-in.
+	accountReadOnly: Bool
+	# Read-only: the request may neither enable or disable the account nor remove its lock. Only the superuser in a
+	# session of this server may, not one coming through the server of a connected product.
+	accountStateReadOnly: Bool
 }
 
 input UserDataInput {

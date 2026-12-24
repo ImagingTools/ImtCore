@@ -141,6 +141,12 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 		response.accountLock = accountLock;
 	}
 
+	response.accountStateReadOnly = !IsSuperuserRequest(gqlRequest);
+
+	QString accountError;
+	response.accountReadOnly = !IsNewDocument(objectId)
+				&& !CheckSharedUserChange(gqlContextPtr, bindingPtr, userPtr->GetObjectUuid(), *userPtr, s_changeUserPermission, accountError);
+
 	return response;
 }
 
@@ -197,11 +203,13 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 	// TenantEntityBindings.EntityType as GetTableName(), not the collection ID.
 	const QByteArray groupsEntity = QByteArrayLiteral("UserGroups");
 
-	auto shouldKeepForTenant = [&](const QByteArray& entityType, const QByteArray& entityId) -> bool {
-		if (tenantId.isEmpty() || bindingPtr == nullptr || entityId.isEmpty()){
-			return true;
-		}
-		return ShouldKeepEntityForTenant(bindingPtr, tenantId, entityType, entityId);
+	// What OnGetUserRepresentation shows, also outside of organizations: there the roles and groups of the organizations
+	// are hidden, so a save without them is no removal. A binding that could not be read counts as hidden.
+	auto isShownInTenant = [&](const QByteArray& entityType, const QByteArray& entityId) -> bool {
+		bool isRead = true;
+		const bool isShown = ShouldKeepEntityForTenant(bindingPtr, tenantId, entityType, entityId, &isRead);
+
+		return isShown && isRead;
 	};
 
 	istd::IChangeableSharedPtr documentPtr;
@@ -389,12 +397,12 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		imtauth::IUserGroupInfo::GroupIds currentGroups = userPtr->GetGroups();
 		QList<QByteArray> newGroupsList;
 		for (const QByteArray& gid : CAssignmentCollector::GetDirectIds(userData.groups)){
-			if (shouldKeepForTenant(groupsEntity, gid)){
+			if (isShownInTenant(groupsEntity, gid)){
 				newGroupsList.append(gid);
 			}
 		}
 		for (const QByteArray& currentGroupId : currentGroups){
-			if (shouldKeepForTenant(groupsEntity, currentGroupId) && !newGroupsList.contains(currentGroupId)){
+			if (isShownInTenant(groupsEntity, currentGroupId) && !newGroupsList.contains(currentGroupId)){
 				userPtr->RemoveFromGroup(currentGroupId);
 			}
 		}
@@ -415,7 +423,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		}
 		imtauth::IPrincipal::RoleIds incomingRoles;
 		for (const QByteArray& rid : CAssignmentCollector::GetDirectIds(userData.roles)){
-			if (shouldKeepForTenant(rolesEntity, rid)){
+			if (isShownInTenant(rolesEntity, rid)){
 				incomingRoles.append(rid);
 			}
 		}
@@ -424,7 +432,7 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		imtauth::IPrincipal::RoleIds currentRoles = userPtr->GetRoles(productId);
 		imtauth::IPrincipal::RoleIds finalRoles;
 		for (const QByteArray& cr : currentRoles){
-			if (!shouldKeepForTenant(rolesEntity, cr) || incomingRoles.contains(cr)){
+			if (!isShownInTenant(rolesEntity, cr) || incomingRoles.contains(cr)){
 				finalRoles.append(cr);
 			}
 		}
@@ -444,8 +452,9 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		return response;
 	}
 
-	// An unsaved new user has no other products yet, so the checks below only bind stored accounts
-	if (!CheckUserAccountChange(gqlRequest.GetRequestContext(), userPtr->GetObjectUuid(), *previousUserPtr, *userPtr, errorMessage)){
+	// The account of a new user belongs to its creator, but the creator is recorded only on the first save
+	if (!IsNewDocument(documentId)
+				&& !CheckUserAccountChange(gqlRequest.GetRequestContext(), bindingPtr, userPtr->GetObjectUuid(), *previousUserPtr, *userPtr, errorMessage)){
 		return response;
 	}
 
@@ -632,6 +641,14 @@ bool CUserCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* eventP
 
 
 // private methods
+
+bool CUserCollectionDocumentServiceComp::IsNewDocument(const QByteArray& documentId) const
+{
+	QMutexLocker locker(&m_pendingTenantIdsMutex);
+
+	return m_newDocumentIds.contains(documentId);
+}
+
 
 void CUserCollectionDocumentServiceComp::ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const
 {

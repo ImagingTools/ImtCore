@@ -28,7 +28,7 @@ static const inline QByteArray s_keyPrefix = QByteArrayLiteral("TenantEvent:");
 
 static const inline QString s_type = QStringLiteral("type");
 static const inline QString s_tenantId = QStringLiteral("tenantId");
-// The name of an organization that is no longer there to read it
+// The name of an organization that is no longer there to read it, or the new name of a renamed one
 static const inline QString s_tenantName = QStringLiteral("tenantName");
 static const inline QString s_userId = QStringLiteral("userId");
 static const inline QString s_userName = QStringLiteral("userName");
@@ -50,6 +50,7 @@ static const inline QString s_membershipPermissionsChanged = QStringLiteral("Mem
 static const inline QString s_invitationSent = QStringLiteral("InvitationSent");
 static const inline QString s_invitationStatusChanged = QStringLiteral("InvitationStatusChanged");
 static const inline QString s_ownershipTransferred = QStringLiteral("OwnershipTransferred");
+static const inline QString s_tenantRenamed = QStringLiteral("TenantRenamed");
 static const inline QString s_connectionRequestCreated = QStringLiteral("ConnectionRequestCreated");
 static const inline QString s_connectionRequestStatusChanged = QStringLiteral("ConnectionRequestStatusChanged");
 static const inline QString s_connectionRemoved = QStringLiteral("ConnectionRemoved");

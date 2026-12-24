@@ -919,6 +919,7 @@
         <Component ExportedId="SessionAuthorizationProvider" ComponentId="RemoteJwtSessionController"/>
         <Component ExportedId="ConnectionStatus" ComponentId="Subscription/ConnectionStatusProvider"/>
         <Component ExportedId="RemotePersonalAccessTokenController" ComponentId="RemotePersonalAccessTokenController"/>
+        <Component ExportedId="MembershipSubscriberBridge" ComponentId="RemoteTenantController/PublisherSubscriberBridge"/>
         <Component ExportedId="RemoteTenantController" ComponentId="RemoteTenantController/RemoteTenantController"/>
         <Component ExportedId="RoleRemoteRepository" ComponentId="RemoteRepositories/RoleRemoteRepository"/>
         <Component ExportedId="SuperuserProvider" ComponentId="SuperuserProvider"/>

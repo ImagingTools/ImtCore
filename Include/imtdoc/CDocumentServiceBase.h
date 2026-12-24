@@ -22,6 +22,7 @@
 #include <imod/CMultiModelDispatcherBase.h>
 
 // ImtCore includes
+#include <imtbase/IUpdateRevisionBase.h>
 #include <imtdoc/IDocumentService.h>
 #include <imtdoc/IDocumentServiceEventHandler.h>
 
@@ -232,6 +233,12 @@ protected:
 		If the returned pointer is empty, the data object is created with \c CreateObject.
 	*/
 	virtual istd::IChangeableSharedPtr CreateObjectFromSourceRef(const QByteArray& typeId, const QByteArray& documentSourceRef) const;
+	/**
+		Gives the revisions that the document source \a documentSourceRef has now. A document whose source has other
+		revisions than \c WorkingDocument::sourceRevision is outdated.
+		The base implementation returns a state that is not valid: the source has no revisions and nothing is checked.
+	*/
+	virtual imtbase::IUpdateRevisionBase::RevisionState GetSourceRevision(const QByteArray& documentSourceRef) const;
 	virtual QString GetDefaultDocumentName(const WorkingDocument& document) const;
 	virtual bool HasDocumentNameProvider(const QByteArray& typeId) const;
 	virtual bool ValidateDocumentData(
@@ -288,6 +295,7 @@ protected:
 		bool isReadOnly = false;                   ///< \c true when the document can only be closed: renaming, saving, data changes and undo/redo are rejected.
 		QByteArray proposedSourceDocumentId;       ///< \c TaskParams::proposedSourceDocumentId of a new document: the ID its first save asks for.
 		int undoManagerModelId = -1;               ///< Model registration ID in \c UndoManagerObserver.
+		imtbase::IUpdateRevisionBase::RevisionState sourceRevision; ///< Revisions of the source the data was read from or saved to; not valid if the source has none.
 	};
 
 	/**

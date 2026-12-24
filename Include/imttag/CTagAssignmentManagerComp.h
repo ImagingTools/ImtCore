@@ -74,7 +74,11 @@ public:
 				const QByteArray& entityType,
 				const QByteArrayList& entityIds,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QMap<QByteArray, int> GetUsageCounts(const QByteArrayList& tagIds) const override;
+	virtual QMap<QByteArray, int> GetUsageCounts(
+				const QByteArrayList& tagIds,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
+	virtual QByteArrayList GetTaggedEntityTypes(const QByteArrayList& tagIds) const override;
+	virtual void NotifyEntityTagsChanged(const QByteArrayList& entityTypes) const override;
 	virtual bool IsTaggableEntityType(const QByteArray& entityType) const override;
 	virtual const imtbase::IObjectCollection* GetEntityCollection(const QByteArray& entityType) const override;
 
@@ -125,6 +129,7 @@ private:
 				iprm::CParamsSet& paramsSet,
 				const QByteArrayList& ids,
 				const imtbase::IOperationContext* operationContextPtr) const;
+	void NotifyEntitiesChanged(const imtbase::IObjectCollection& entityCollection) const;
 	bool SetError(QString* errorMessagePtr, const QString& message) const;
 
 	I_REF(imtbase::IObjectCollection, m_tagCollectionCompPtr);

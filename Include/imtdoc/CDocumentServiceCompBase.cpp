@@ -41,6 +41,9 @@ static const QString s_workspacesKey = QStringLiteral("Workspaces");
 static const QString s_workspaceIdKey = QStringLiteral("WorkspaceId");
 static const QString s_documentIdsKey = QStringLiteral("DocumentIds");
 static const QString s_singleDocumentInstanceKey = QStringLiteral("SingleDocumentInstance");
+// Optional: the revisions of the source that the unsaved changes of the document are based on
+static const QString s_sourceCurrentRevisionKey = QStringLiteral("SourceCurrentRevision");
+static const QString s_sourceLastRevisionKey = QStringLiteral("SourceLastRevision");
 
 
 // protected methods
@@ -408,6 +411,7 @@ void CDocumentServiceCompBase::PrepareServiceState(ServiceState& state) const
 		documentInfo.name = workingDocument.name;
 		documentInfo.isReadOnly = workingDocument.isReadOnly;
 		documentInfo.singleDocumentInstance = workingDocument.singleDocumentInstance;
+		documentInfo.sourceRevision = workingDocument.sourceRevision;
 
 		state.documents.insert(documentInfo.documentId, documentInfo);
 	}
@@ -425,6 +429,10 @@ QJsonObject CDocumentServiceCompBase::ServiceStateToJson(const ServiceState& sta
 		documentObject.insert(s_nameKey, documentInfo.name);
 		documentObject.insert(s_isReadOnlyKey, documentInfo.isReadOnly);
 		documentObject.insert(s_singleDocumentInstanceKey, documentInfo.singleDocumentInstance);
+		if (documentInfo.sourceRevision.IsValid()){
+			documentObject.insert(s_sourceCurrentRevisionKey, documentInfo.sourceRevision.currentRevision);
+			documentObject.insert(s_sourceLastRevisionKey, documentInfo.sourceRevision.lastRevision);
+		}
 
 		documentsArray.append(documentObject);
 	}
@@ -492,6 +500,8 @@ bool CDocumentServiceCompBase::ServiceStateFromJson(const QJsonObject& rootObjec
 		documentInfo.name = documentObject.value(s_nameKey).toString();
 		documentInfo.isReadOnly = documentObject.value(s_isReadOnlyKey).toBool();
 		documentInfo.singleDocumentInstance = documentObject.value(s_singleDocumentInstanceKey).toBool();
+		documentInfo.sourceRevision.currentRevision = static_cast<qint64>(documentObject.value(s_sourceCurrentRevisionKey).toDouble(-1));
+		documentInfo.sourceRevision.lastRevision = static_cast<qint64>(documentObject.value(s_sourceLastRevisionKey).toDouble(-1));
 
 		if (state.documents.contains(documentInfo.documentId)){
 			return false;
@@ -690,7 +700,9 @@ bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo,
 	}
 
 	istd::IChangeableSharedPtr objectPtr;
+	imtbase::IUpdateRevisionBase::RevisionState sourceRevision;
 	if (!documentInfo.documentSourceRef.isEmpty()){
+		sourceRevision = GetSourceRevision(documentInfo.documentSourceRef);
 		objectPtr = CreateObjectFromSourceRef(documentInfo.typeId, documentInfo.documentSourceRef);
 	}
 
@@ -719,6 +731,7 @@ bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo,
 	document.isLoading = true;
 	document.singleDocumentInstance = documentInfo.singleDocumentInstance;
 	document.undoManagerModelId = -1;
+	document.sourceRevision = sourceRevision;
 
 	{
 		QMutexLocker locker(&m_mutex);
@@ -729,6 +742,11 @@ bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo,
 	InitializeDocumentObservers(registeredDocument, workspaceId, documentInfo.documentId);
 	registeredDocument.isDirty = IsDocumentDirty(registeredDocument);
 	registeredDocument.isLoading = false;
+
+	// The restored unsaved changes were made on the revision that was opened, not on the one that is stored now
+	if (registeredDocument.isDirty && documentInfo.sourceRevision.IsValid()){
+		registeredDocument.sourceRevision = documentInfo.sourceRevision;
+	}
 
 	return true;
 }

@@ -13,6 +13,7 @@
 #include <imtauth/TenantEvents.h>
 #include <imtauth/ContractState.h>
 #include <imtauthgql/ContractNotificationPlan.h>
+#include <imtauthgql/TenantAccess.h>
 #include <imtauthgql/TenantNotifications.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
@@ -235,24 +236,54 @@ void CContractNotificationPublisherComp::PushChange(
 			continue;
 		}
 
-		auto isOfTenant = [tenantId, productId](const imtgql::CGqlRequest& gqlRequest){
+		auto isOfSpace = [productId](const imtgql::CGqlRequest& gqlRequest, const QByteArray& spaceId){
 			const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
 
 			return contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()
-						&& contextPtr->GetTenantId() == tenantId && contextPtr->GetProductId() == productId;
+						&& contextPtr->GetTenantId() == spaceId && contextPtr->GetProductId() == productId;
+		};
+		auto isOfTenant = [tenantId, isOfSpace](const imtgql::CGqlRequest& gqlRequest){
+			return isOfSpace(gqlRequest, tenantId);
+		};
+		auto isPersonal = [isOfSpace](const imtgql::CGqlRequest& gqlRequest){
+			return isOfSpace(gqlRequest, QByteArray());
 		};
 
 		// The users of the groups among the connected ones: a group can have tens of thousands of users, few are connected
-		QSet<QByteArray> memberIds;
+		QSet<QByteArray> informedIds;
+		// The personal space lists the contracts of the user too: only who the contract addresses is told there
+		QSet<QByteArray> addressedIds;
 		if (groupOnly){
 			const QByteArrayList subscriberIds = GetSubscriberUserIds(commandId, isOfTenant);
-			QByteArrayList subscribedMemberIds;
-			if (subscriberIds.isEmpty() || !m_contractProviderCompPtr->FilterContractMembers(contractId, subscriberIds, subscribedMemberIds)
-						|| subscribedMemberIds.isEmpty()){
+			const QByteArrayList personalIds = GetSubscriberUserIds(commandId, isPersonal);
+			QByteArrayList connectedIds = subscriberIds;
+			connectedIds.append(personalIds);
+			if (connectedIds.isEmpty()){
 				continue;
 			}
 
-			memberIds = QSet<QByteArray>(subscribedMemberIds.cbegin(), subscribedMemberIds.cend());
+			QByteArrayList foundIds;
+			if (m_contractProviderCompPtr->FilterContractMembers(contractId, connectedIds, foundIds)){
+				addressedIds = QSet<QByteArray>(foundIds.cbegin(), foundIds.cend());
+			}
+
+			if (m_contractAudienceCompPtr.IsValid() && m_contractAudienceCompPtr->FilterAudience(contractId, connectedIds, foundIds)){
+				addressedIds.unite(QSet<QByteArray>(foundIds.cbegin(), foundIds.cend()));
+			}
+
+			informedIds = addressedIds;
+
+			// Who may see the contracts of the organization follows the answers of the users, in a group of the contract or not
+			for (const QByteArray& subscriberId : subscriberIds){
+				if (!informedIds.contains(subscriberId) && ReadTenantUserAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), subscriberId, tenantId)
+							.Holds({s_viewContractsPermission})){
+					informedIds.insert(subscriberId);
+				}
+			}
+
+			if (informedIds.isEmpty()){
+				continue;
+			}
 		}
 
 		sdl::V1_0::imtauth::CContractNotification notification;
@@ -270,8 +301,13 @@ void CContractNotificationPublisherComp::PushChange(
 		}
 
 		const QByteArray data = QJsonDocument(jsonObject).toJson(QJsonDocument::Compact);
-		PublishDataFiltered(commandId, data, [isOfTenant, groupOnly, memberIds](const imtgql::CGqlRequest& gqlRequest){
-			return isOfTenant(gqlRequest) && (!groupOnly || memberIds.contains(gqlRequest.GetRequestContext()->GetUserId()));
+		PublishDataFiltered(commandId, data, [isOfTenant, isPersonal, groupOnly, informedIds, addressedIds](const imtgql::CGqlRequest& gqlRequest){
+			if (!groupOnly){
+				return isOfTenant(gqlRequest);
+			}
+
+			return (isOfTenant(gqlRequest) && informedIds.contains(gqlRequest.GetRequestContext()->GetUserId()))
+						|| (isPersonal(gqlRequest) && addressedIds.contains(gqlRequest.GetRequestContext()->GetUserId()));
 		});
 	}
 }

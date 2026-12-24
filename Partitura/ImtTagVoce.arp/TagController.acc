@@ -178,6 +178,9 @@
         <Element Id="TagCollectionController" PackageId="ImtTagGqlPck" ComponentId="TagCollectionController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AssignmentManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TagAssignmentManager"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="CollectionId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="Tags"/>
                     </AttributeInfo>

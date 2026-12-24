@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/IObjectCollectionIterator.h>
 #include <imtcol/imtcol.h>
 #include <imtlic/CFeatureInfo.h>
 #include <imtlic/IProductInfo.h>
@@ -19,6 +20,59 @@
 
 namespace imtlicgql
 {
+
+
+namespace
+{
+
+
+constexpr qsizetype MAX_LISTED_NAMES = 5;
+
+
+// "/Root/Sub": the form in which a requirement names a feature (\see imtlic::CalculateFeaturePath)
+void CollectFeaturePaths(const imtlic::IFeatureInfo& featureInfo, const QByteArray& parentPath, QSet<QByteArray>& featurePaths)
+{
+	const QByteArray featurePath = parentPath + '/' + featureInfo.GetFeatureId();
+	featurePaths.insert(featurePath);
+
+	for (const imtlic::IFeatureInfo::FeatureInfoPtr& subFeaturePtr : featureInfo.GetSubFeatures()){
+		if (subFeaturePtr.IsValid()){
+			CollectFeaturePaths(*subFeaturePtr, featurePath, featurePaths);
+		}
+	}
+}
+
+
+bool HasRequirement(const imtlic::IFeatureInfo& featureInfo, const QSet<QByteArray>& featurePaths)
+{
+	for (const QByteArray& requirement : featureInfo.GetRequirements()){
+		if (featurePaths.contains(requirement)){
+			return true;
+		}
+	}
+
+	for (const imtlic::IFeatureInfo::FeatureInfoPtr& subFeaturePtr : featureInfo.GetSubFeatures()){
+		if (subFeaturePtr.IsValid() && HasRequirement(*subFeaturePtr, featurePaths)){
+			return true;
+		}
+	}
+
+	return false;
+}
+
+
+QString JoinNames(const QStringList& names)
+{
+	const QString listedNames = names.mid(0, MAX_LISTED_NAMES).join(QStringLiteral(", "));
+	if (names.size() <= MAX_LISTED_NAMES){
+		return listedNames;
+	}
+
+	return QStringLiteral("%1 and %2 more").arg(listedNames).arg(names.size() - MAX_LISTED_NAMES);
+}
+
+
+} // namespace
 
 
 // protected methods
@@ -178,6 +232,43 @@ bool CFeatureCollectionControllerComp::CreateRepresentationModelFromFeatureInfo(
 
 
 // reimplemented (sdl::V1_0::imtlic::CFeatureCollectionControllerCompBase)
+
+bool CFeatureCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
+{
+	QSet<QByteArray> removedPaths;
+	for (const QByteArray& elementId : elementIds){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (m_objectCollectionCompPtr->GetObjectData(elementId, dataPtr)){
+			const imtlic::IFeatureInfo* featureInfoPtr = dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr());
+			if (featureInfoPtr != nullptr){
+				CollectFeaturePaths(*featureInfoPtr, QByteArray(), removedPaths);
+			}
+		}
+	}
+
+	QStringList productNames;
+	QStringList featureNames;
+	if (!GetProductsWithFeatures(elementIds, gqlRequest, productNames) || !GetFeaturesWithRequirements(removedPaths, elementIds, gqlRequest, featureNames)){
+		errorMessage = QStringLiteral("It could not be checked whether the feature is in use. Please try again.");
+
+		return false;
+	}
+
+	if (!productNames.isEmpty()){
+		errorMessage = QStringLiteral("The feature is used by: %1. Remove it from the products first.").arg(JoinNames(productNames));
+
+		return false;
+	}
+
+	if (!featureNames.isEmpty()){
+		errorMessage = QStringLiteral("The feature is required by: %1. Remove these requirements first.").arg(JoinNames(featureNames));
+
+		return false;
+	}
+
+	return BaseClass::OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage);
+}
+
 
 void CFeatureCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& elementIds, const imtgql::CGqlRequest& /*gqlRequest*/) const
 {
@@ -377,7 +468,7 @@ bool CFeatureCollectionControllerComp::CreateRepresentationFromObject(
 
 
 bool CFeatureCollectionControllerComp::UpdateObjectFromRepresentationRequest(
-			const imtgql::CGqlRequest& /*rawGqlRequest*/,
+			const imtgql::CGqlRequest& rawGqlRequest,
 			const sdl::V1_0::imtlic::CUpdateFeatureGqlRequest& updateFeatureRequest,
 			istd::IChangeable& object,
 			QString& errorMessage) const
@@ -403,6 +494,9 @@ bool CFeatureCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 
 	QByteArray featureId = *arguments.input->id;
 
+	QSet<QByteArray> lostPaths;
+	CollectFeaturePaths(*featureInfoPtr, QByteArray(), lostPaths);
+
 	featureInfoPtr->ResetData();
 
 	featureInfoPtr->SetObjectUuid(featureId);
@@ -410,8 +504,24 @@ bool CFeatureCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 
 	bool ok = CreateFeatureFromRepresentationModel(featureData, featureId, *featureInfoPtr, errorMessage);
 	if (!ok){
-		errorMessage = QStringLiteral("Unable to update feature from representation. Error: '%1'").arg(errorMessage);
 		SendErrorMessage(0, errorMessage, "CFeatureCollectionControllerComp");
+
+		return false;
+	}
+
+	QSet<QByteArray> newPaths;
+	CollectFeaturePaths(*featureInfoPtr, QByteArray(), newPaths);
+	lostPaths.subtract(newPaths);
+
+	QStringList featureNames;
+	if (!GetFeaturesWithRequirements(lostPaths, {featureId}, rawGqlRequest, featureNames)){
+		errorMessage = QStringLiteral("It could not be checked whether the feature is in use. Please try again.");
+
+		return false;
+	}
+
+	if (!featureNames.isEmpty()){
+		errorMessage = QStringLiteral("A changed or removed Feature-ID is required by: %1. Remove these requirements first.").arg(JoinNames(featureNames));
 
 		return false;
 	}
@@ -424,6 +534,91 @@ bool CFeatureCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 
 
 // private methods
+
+bool CFeatureCollectionControllerComp::GetProductsWithFeatures(
+			const QByteArrayList& featureUuids,
+			const imtgql::CGqlRequest& gqlRequest,
+			QStringList& productNames) const
+{
+	if (!m_productCollectionCompPtr.IsValid()){
+		return true;
+	}
+
+	iprm::CParamsSet filterParams;
+	imtauth::CTenantFilterParam* tenantFilterPtr = CreateTenantFilterParam(gqlRequest);
+	if (tenantFilterPtr != nullptr){
+		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
+	}
+
+	const istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr = m_productCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams);
+	if (!iteratorPtr.IsValid()){
+		return false;
+	}
+
+	while (iteratorPtr->Next()){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		imtlic::IProductInfo* productInfoPtr = iteratorPtr->GetObjectData(dataPtr) ? dynamic_cast<imtlic::IProductInfo*>(dataPtr.GetPtr()) : nullptr;
+		if (productInfoPtr == nullptr){
+			return false;
+		}
+
+		const imtbase::IObjectCollection* featureCollectionPtr = productInfoPtr->GetFeatures();
+		if (featureCollectionPtr == nullptr){
+			continue;
+		}
+
+		for (const imtbase::ICollectionInfo::Id& productFeatureId : featureCollectionPtr->GetElementIds()){
+			if (featureUuids.contains(productFeatureId)){
+				productNames.append(productInfoPtr->GetName());
+				break;
+			}
+		}
+	}
+
+	return true;
+}
+
+
+bool CFeatureCollectionControllerComp::GetFeaturesWithRequirements(
+			const QSet<QByteArray>& featurePaths,
+			const QByteArrayList& excludedUuids,
+			const imtgql::CGqlRequest& gqlRequest,
+			QStringList& featureNames) const
+{
+	if (featurePaths.isEmpty()){
+		return true;
+	}
+
+	iprm::CParamsSet filterParams;
+	imtauth::CTenantFilterParam* tenantFilterPtr = CreateTenantFilterParam(gqlRequest);
+	if (tenantFilterPtr != nullptr){
+		filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr, true);
+	}
+
+	const istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr = m_objectCollectionCompPtr->CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams);
+	if (!iteratorPtr.IsValid()){
+		return false;
+	}
+
+	while (iteratorPtr->Next()){
+		if (excludedUuids.contains(iteratorPtr->GetObjectId())){
+			continue;
+		}
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		const imtlic::IFeatureInfo* featureInfoPtr = iteratorPtr->GetObjectData(dataPtr) ? dynamic_cast<const imtlic::IFeatureInfo*>(dataPtr.GetPtr()) : nullptr;
+		if (featureInfoPtr == nullptr){
+			return false;
+		}
+
+		if (HasRequirement(*featureInfoPtr, featurePaths)){
+			featureNames.append(featureInfoPtr->GetFeatureName());
+		}
+	}
+
+	return true;
+}
+
 
 void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr) const
 {
@@ -445,7 +640,6 @@ void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArray& fea
 							}
 
 							m_productCollectionCompPtr->SetObjectData(elementId, *productInfoPtr);
-							return;
 						}
 					}
 				}
@@ -475,7 +669,6 @@ void CFeatureCollectionControllerComp::SynchronizeLicenses(const QByteArray& fea
 						}
 
 						m_licenseCollectionCompPtr->SetObjectData(elementId, *licenseDefinitionPtr);
-						return;
 					}
 				}
 			}

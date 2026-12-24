@@ -380,7 +380,7 @@ bool CTenantMembershipManagerComp::CleanupTenantAssignedUserData(const QByteArra
 	}
 
 	QByteArray roleEntityType = m_roleBindingEntityTypeAttrPtr.IsValid() ? *m_roleBindingEntityTypeAttrPtr : QByteArrayLiteral("Roles");
-	QByteArray groupEntityType = m_groupBindingEntityTypeAttrPtr.IsValid() ? *m_groupBindingEntityTypeAttrPtr : QByteArrayLiteral("Groups");
+	QByteArray groupEntityType = m_groupBindingEntityTypeAttrPtr.IsValid() ? *m_groupBindingEntityTypeAttrPtr : QByteArrayLiteral("UserGroups");
 	QByteArrayList tenantRoleIds = m_bindingManagerCompPtr->GetEntityIds(tenantId, roleEntityType);
 	QByteArrayList tenantGroupIds = m_bindingManagerCompPtr->GetEntityIds(tenantId, groupEntityType);
 

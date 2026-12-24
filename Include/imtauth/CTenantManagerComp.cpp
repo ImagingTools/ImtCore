@@ -329,6 +329,7 @@ bool CTenantManagerComp::UpdateTenant(const QByteArray& tenantId, const QString&
 	istd::CChangeNotifier changeNotifier(this);
 
 	const QByteArray previousOwnerId = tenantPtr->GetOwnerId();
+	const bool isRenamed = tenantPtr->GetTenantName() != tenantName;
 
 	tenantPtr->SetTenantName(tenantName);
 	tenantPtr->SetTenantDescription(description);
@@ -340,6 +341,13 @@ bool CTenantManagerComp::UpdateTenant(const QByteArray& tenantId, const QString&
 	if (!m_tenantCollectionCompPtr->SetObjectData(tenantId, *tenantPtr)){
 		SendErrorMessage(0, QStringLiteral("Failed to update tenant '%1'").arg(tenantId), "CTenantManagerComp");
 		return false;
+	}
+
+	if (isRenamed){
+		TenantEvent::Publish(this, {
+					{TenantEvent::s_type, TenantEvent::s_tenantRenamed},
+					{TenantEvent::s_tenantId, tenantId},
+					{TenantEvent::s_tenantName, tenantName}});
 	}
 
 	if (updateOwner && previousOwnerId != ownerId){

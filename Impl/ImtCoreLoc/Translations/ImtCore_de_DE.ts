@@ -8656,8 +8656,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+132"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>Eine Rolle mit der ID &apos;%1&apos; existiert bereits</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>Eine Rolle mit der ID &apos;%1&apos; existiert bereits. Bitte wählen Sie einen anderen Rollennamen.</translation>
     </message>
     <message>
         <location line="-78"/>
@@ -9840,8 +9840,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="+12"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>%1 Filter schränken diese Liste ein.</translation>
+        <source>Active filters: %1</source>
+        <translation>Aktive Filter: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -22115,7 +22115,7 @@ Eingabe-ID: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation>Wer von unseren Mitgliedern die Berechtigungen erhält, die die Partner unter Verträgen erteilen. Ein Vertrag oder eine einzelne Zuteilung kann auf der Karte des Vertrags, Registerkarte Berechtigungen, eigene Gruppen wählen. Solange keine Gruppen gewählt sind, erhält sie niemand.</translation>
     </message>
     <message>

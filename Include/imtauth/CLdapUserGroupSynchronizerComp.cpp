@@ -311,18 +311,6 @@ static bool IsSystemUser(const IUserInfo& userInfo, const QByteArray& systemId)
 }
 
 
-// Only the direct members are changed: GetUsers() also returns the users of the parent groups.
-static IUserGroupInfo::UserIds GetOwnUserIds(const IUserGroupInfo& groupInfo)
-{
-	const CUserGroupInfo* groupImplPtr = dynamic_cast<const CUserGroupInfo*>(&groupInfo);
-	if (groupImplPtr != nullptr){
-		return groupImplPtr->GetOwnUsers();
-	}
-
-	return groupInfo.GetUsers();
-}
-
-
 /**
 	Find a stored user without SID having the login of the LDAP user: the user principal name, the account name or DOMAIN\account name.
 	The DOMAIN\account name is matched only with the domain of the LDAP user, a login with another domain is another account.
@@ -1739,7 +1727,7 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 		// Members from LDAP follow the directory, other members assigned by an administrator are kept.
 		if (userCollectionPtr != nullptr){
 			const QByteArrayList memberUserIds = memberUserIdsMap.value(groupChange.groupId);
-			const IUserGroupInfo::UserIds storedUserIds = GetOwnUserIds(*groupInfoPtr);
+			const IUserGroupInfo::UserIds storedUserIds = CUserGroupInfo::GetOwnUsers(*groupInfoPtr);
 
 			IUserGroupInfo::UserIds userIds;
 			for (const QByteArray& userId : storedUserIds){

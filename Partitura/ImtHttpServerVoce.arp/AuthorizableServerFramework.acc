@@ -431,6 +431,8 @@
                                 <Value>PumaClientEngine/CachedUserCollection</Value>
                                 <Value>PumaClientEngine/CachedRoleCollection</Value>
                                 <Value>PumaClientEngine/CachedGroupCollection</Value>
+                                <Value>PumaClientEngine/RemoteTenantController</Value>
+                                <Value>PumaClientEngine/MembershipSubscriberBridge</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

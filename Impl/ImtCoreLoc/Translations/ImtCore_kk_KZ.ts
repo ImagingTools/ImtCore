@@ -12973,8 +12973,8 @@ Input-ID: </source>
         <translation>Role-ID бос болмауы керек!</translation>
     </message>
     <message>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>&apos;%1&apos; ID-і бар рөл бұрыннан бар</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>&apos;%1&apos; ID-і бар рөл бұрыннан бар. Басқа рөл атауын таңдаңыз.</translation>
     </message>
     <message>
         <source>Permission &apos;%1&apos; is not allowed for tenant &apos;%2&apos;</source>

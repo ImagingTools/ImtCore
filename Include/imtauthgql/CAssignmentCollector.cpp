@@ -4,6 +4,7 @@
 
 // ImtCore includes
 #include <imtauth/imtauth.h>
+#include <imtauth/CUserGroupInfo.h>
 #include <imtauth/IUserInfoProvider.h>
 #include <imtauthgql/imtauthgql.h>
 
@@ -43,7 +44,7 @@ void CAssignmentCollector::CollectGroup(const imtauth::IUserGroupInfo& group, co
 	m_names.insert(groupId, group.GetName());
 
 	const imtauth::IUserInfoProvider* userProviderPtr = group.GetUserProvider();
-	const QByteArrayList userIds = collectUsers ? group.GetUsers() : QByteArrayList();
+	const QByteArrayList userIds = collectUsers ? imtauth::CUserGroupInfo::GetOwnUsers(group) : QByteArrayList();
 	for (const QByteArray& userId : userIds){
 		QString userName;
 		if (userProviderPtr != nullptr){

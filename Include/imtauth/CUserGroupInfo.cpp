@@ -37,6 +37,14 @@ IUserGroupInfo::UserIds CUserGroupInfo::GetOwnUsers() const
 }
 
 
+IUserGroupInfo::UserIds CUserGroupInfo::GetOwnUsers(const IUserGroupInfo& groupInfo)
+{
+	const CUserGroupInfo* groupImplPtr = dynamic_cast<const CUserGroupInfo*>(&groupInfo);
+
+	return groupImplPtr != nullptr ? groupImplPtr->GetOwnUsers() : groupInfo.GetUsers();
+}
+
+
 QRecursiveMutex& CUserGroupInfo::GetUpdateMutex()
 {
 	static QRecursiveMutex s_updateMutex;

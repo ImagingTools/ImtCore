@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtbase/imtbase.h>
 #include <imtbase/CComplexCollectionFilterHelper.h>
+#include <imtauth/CUserGroupInfo.h>
 #include <imtauth/IUserInfo.h>
 #include <imtauth/IUserGroupFilter.h>
 #include <imtauth/PasswordHashUtils.h>
@@ -127,7 +128,7 @@ QByteArray CUserDatabaseDelegateComp::CreateUpdateObjectQuery(
 				if (m_userGroupCollectionCompPtr->GetObjectData(groupId, dataPtr)){
 					imtauth::IUserGroupInfo* userGroupInfoPtr = dynamic_cast<imtauth::IUserGroupInfo*>(dataPtr.GetPtr());
 					if (userGroupInfoPtr != nullptr){
-						if (!userGroupInfoPtr->GetUsers().contains(objectId)){
+						if (!imtauth::CUserGroupInfo::GetOwnUsers(*userGroupInfoPtr).contains(objectId)){
 							userGroupInfoPtr->AddUser(objectId);
 
 							imtbase::COperationContext groupOperationContext;

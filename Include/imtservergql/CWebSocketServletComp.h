@@ -82,12 +82,14 @@ protected:
 		\param logMessage when true (default), also write \p errorMessage to the component log.
 			Callers that already logged a richer line (e.g. auth failure with masked token)
 			should pass false to avoid a second, less useful log entry.
+		\param isEnded the frame ends an accepted subscription; otherwise it answers a start.
 	*/
 	virtual imthttp::ConstResponsePtr CreateErrorResponse(
 				const QByteArray& errorMessage,
 				const imthttp::IRequest& request,
 				bool logMessage = true,
-				const QByteArray& reasonCode = QByteArray()) const;
+				const QByteArray& reasonCode = QByteArray(),
+				bool isEnded = false) const;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
@@ -154,8 +156,8 @@ private:
 	void CheckCredentials(const QByteArray& credentialKey, qint64 attemptId, const imtgql::IGqlContext::Headers& headers) const;
 	/// Observe a model of the access once.
 	void ObserveAccessModel(imod::IModel* modelPtr);
-	/// End a subscription; the lock of the subscriptions is held.
-	void DropTokenSubscriptionLocked(const TokenSubscription& subscription, const QByteArray& reasonCode, const QString& reason) const;
+	/// End subscriptions of one set of credentials; the lock of the subscriptions is held.
+	void DropTokenSubscriptionsLocked(const QList<TokenSubscription>& subscriptions, const QByteArray& reasonCode, const QString& reason) const;
 	/// End every subscription of a set of credentials and stop checking it; the lock of the subscriptions is held.
 	void DropCredentialsLocked(const QByteArray& credentialKey, const QByteArray& reasonCode, const QString& reason) const;
 

@@ -21,6 +21,8 @@ class CGqlRequest: public QObject
 	Q_PROPERTY(QString json READ GetJson WRITE SetJson NOTIFY jsonChanged)
 	// The X-Request-ID of the request the last reply answers: several requests of one object may be on their way at once
 	Q_PROPERTY(QString replyRequestId READ GetReplyRequestId NOTIFY replyRequestIdChanged)
+	// The HTTP status of the last reply, set before the state; 0 without an answer
+	Q_PROPERTY(int httpStatus READ GetHttpStatus NOTIFY httpStatusChanged)
 
 public:
 	typedef QObject BaseClass;
@@ -41,6 +43,7 @@ Q_SIGNALS:
 	void stateChanged(const QString& state);
 	void jsonChanged(const QString& state);
 	void replyRequestIdChanged(const QString& requestId);
+	void httpStatusChanged(int httpStatus);
 
 private:
 	const QString &State() const;
@@ -51,9 +54,13 @@ private:
 
 	QString GetReplyRequestId() const;
 
+	int GetHttpStatus() const;
+	void SetHttpStatus(int httpStatus);
+
 	QString m_json;
 	QString m_state;
 	QString m_replyRequestId;
+	int m_httpStatus;
 };
 
 

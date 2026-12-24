@@ -27,11 +27,6 @@ public:
 	I_END_COMPONENT
 
 	// reimplemented (imtdb::ISqlDatabaseObjectDelegate)
-	virtual QByteArray GetSelectionQuery(
-				const QByteArray& objectId = QByteArray(),
-				int offset = -1,
-				int count = -1,
-				const iprm::IParamsSet* paramsPtr = nullptr) const override;
 	virtual istd::IChangeableUniquePtr CreateObjectFromRecord(
 				const QSqlRecord& record,
 				const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
@@ -69,6 +64,7 @@ public:
 protected:
 	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
 	virtual QString GetCreationTimeColumn() const override;
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 
 private:
 	/**

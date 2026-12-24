@@ -85,6 +85,54 @@ sdlauth::CRelatedTenant CreateRelatedTenantData(const imtauth::RelatedTenantInfo
 }
 
 
+/**
+	Tell whether the user works in the organization only by the permissions of a contract: such a guest must not learn
+	with whom else the organization has contracts. A request without a user is not one.
+*/
+bool IsGuestInTenant(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+	if (userId.isEmpty()){
+		return false;
+	}
+
+	const imtauth::IUserInfo* userInfoPtr = contextPtr->GetUserInfo();
+	if (userInfoPtr != nullptr && userInfoPtr->IsAdmin()){
+		return false;
+	}
+
+	return !ReadTenantUserAccess(tenantManager, membershipManagerPtr, userId, tenantId).WorksInTenant();
+}
+
+
+/// The organizations the user owns, created or is an active member of
+QSet<QByteArray> ReadWorkingTenantIds(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArray& userId)
+{
+	const QByteArrayList ownedTenantIds = tenantManager.GetOwnedOrCreatedTenantIds(userId);
+	QSet<QByteArray> retVal(ownedTenantIds.begin(), ownedTenantIds.end());
+	if (membershipManagerPtr == nullptr){
+		return retVal;
+	}
+
+	for (const QByteArray& membershipId : membershipManagerPtr->GetMembershipsByUser(userId)){
+		const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManagerPtr->GetMembership(membershipId);
+		if (membershipPtr.IsValid() && membershipPtr->IsActive()){
+			retVal.insert(membershipPtr->GetTenantId());
+		}
+	}
+
+	return retVal;
+}
+
+
 QByteArray ReadProductScope(const imtgql::CGqlRequest& request, const QByteArray& productId)
 {
 	return productId == QByteArrayLiteral("Puma") && IsSuperuserRequest(request) ? QByteArray() : productId;
@@ -519,10 +567,23 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 		return response;
 	}
 
+	const bool isGuest = IsGuestInTenant(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+	const QSet<QByteArray> workingTenantIds = isGuest
+				? ReadWorkingTenantIds(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest.GetRequestContext()->GetUserId())
+				: QSet<QByteArray>();
+
 	response.tenantName = tenantName;
 	response.relatedTenants.Emplace();
 	for (const imtauth::RelatedTenantInfo& relatedTenant : relatedTenants){
-		response.relatedTenants->push_back(CreateRelatedTenantData(relatedTenant));
+		sdlauth::CRelatedTenant relatedTenantData = CreateRelatedTenantData(relatedTenant);
+
+		// The product server checks the documents of the guest by the IDs; the names are only told of its own organizations
+		if (isGuest && !workingTenantIds.contains(relatedTenant.tenantId)){
+			relatedTenantData.tenantName = QString();
+			relatedTenantData.sharingContracts.Emplace();
+		}
+
+		response.relatedTenants->push_back(relatedTenantData);
 	}
 
 	return response;
@@ -555,12 +616,15 @@ sdlauth::CGetAudienceSharingContractsPayload CContractControllerComp::OnGetAudie
 		return response;
 	}
 
+	// The names of the contracts are not told to a guest of the organization
+	const bool isGuest = IsGuestInTenant(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId);
+
 	response.contracts.Emplace();
 	for (const imtauth::AudienceSharingContract& contract : contracts){
 		sdlauth::CAudienceSharingContract contractData;
 		contractData.contractId = contract.title.contractId;
-		contractData.number = contract.title.number;
-		contractData.name = contract.title.name;
+		contractData.number = isGuest ? QString() : contract.title.number;
+		contractData.name = isGuest ? QString() : contract.title.name;
 		contractData.isAcceptanceRequired = contract.isAcceptanceRequired;
 		contractData.audienceRevision = int(contract.audienceRevision);
 		if (!contract.distribution.contractId.isEmpty()){

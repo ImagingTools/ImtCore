@@ -10,7 +10,9 @@
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
+#include <imtauth/ITenantFilterParam.h>
 #include <imtbase/IComplexCollectionFilter.h>
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 
 
@@ -134,6 +136,22 @@ QByteArray CTagAssignmentDbDelegateComp::CreateDeleteObjectSetQuery(
 // protected methods
 
 // reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+
+bool CTagAssignmentDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<imtauth::ITenantFilterParam>(filterParams, QByteArrayLiteral("TenantFilter"))){
+		return false;
+	}
+
+	iprm::TParamsPtr<imtauth::ITenantFilterParam> tenantFilterPtr(&filterParams, "TenantFilter", false);
+	if (tenantFilterPtr.IsValid() && !tenantFilterPtr->GetTenantId().isEmpty()){
+		conditions << QStringLiteral(R"("EntityId" IN (SELECT tenantBindings."EntityId" FROM %1 tenantBindings WHERE tenantBindings."TenantId" = '%2'))")
+					.arg(CreateTagTableReference("TenantEntityBindings"), imtdb::EscapeSql(QString::fromUtf8(tenantFilterPtr->GetTenantId())));
+	}
+
+	return BaseClass::CreateCustomFilterConditions(filterParams, conditions);
+}
+
 
 } // namespace imttagdb
 

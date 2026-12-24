@@ -41,6 +41,11 @@ I_EXPORT_COMPONENT(
 			"Ticket Document Name Provider");
 
 I_EXPORT_COMPONENT(
+			TicketDocumentValidator,
+			"Checks that a ticket has a title before it is saved",
+			"Ticket Document Validator");
+
+I_EXPORT_COMPONENT(
 			EntityTypeProvider,
 			"Entity type provider",
 			"Entity Type Provider");

@@ -36,6 +36,13 @@ public:
 				const iprm::IParamsSet* paramsPtr = nullptr,
 				const imtbase::IOperationContext* operationContextPtr = nullptr) const override;
 
+protected:
+	// reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
+	/**
+		The parameter "TenantFilter" (imtauth::ITenantFilterParam) with a tenant selects the assignments of the entities of this tenant.
+	*/
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
+
 private:
 	I_FACT(imttag::ITagAssignment, m_assignmentFactCompPtr);
 };

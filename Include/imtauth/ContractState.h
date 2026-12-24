@@ -229,6 +229,12 @@ QDateTime GetContractPeriodEnd(const IContractInfo& contract, const QDateTime& n
 */
 bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& time);
 
+/**
+	The time the contract ends for the party as it is known at \c now: it leaves, or the contract ends. Invalid while no
+	end is fixed. A replacement is no end: the new contract goes on for the parties.
+*/
+QDateTime GetPartyEnd(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& now);
+
 ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDateTime& now);
 
 /**

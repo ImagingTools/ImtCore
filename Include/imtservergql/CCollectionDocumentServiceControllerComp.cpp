@@ -800,6 +800,10 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 		return true;
 	}
 
+	if (m_documentAccessCheckerCompPtr.IsValid()){
+		return m_documentAccessCheckerCompPtr->CheckDocumentAccess(gqlRequest, objectId, accessLevel, errorMessage);
+	}
+
 	if (m_isOrganizationCheckedAttrPtr.IsValid() && !*m_isOrganizationCheckedAttrPtr){
 		return true;
 	}
@@ -816,9 +820,15 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 		return true;
 	}
 
-	errorMessage = accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW
-				? QStringLiteral("Document does not exist")
-				: QStringLiteral("The organization may not change the document");
+	if (accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW){
+		errorMessage = QStringLiteral("Document does not exist");
+	}
+	else if (HasObjectAccess(*m_objectCollectionCompPtr, m_documentShareManagerCompPtr.GetPtr(), gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_VIEW)){
+		errorMessage = QStringLiteral("The organization may not change the document");
+	}
+	else{
+		errorMessage = QStringLiteral("The document was removed or is no longer available to you. Copy the changes you need and close it.");
+	}
 
 	return false;
 }

@@ -14,6 +14,7 @@
 
 // ImtCore includes
 #include <imtauth/IUserGroupFilter.h>
+#include <imtbase/imtbase.h>
 #include <imtdb/imtdb.h>
 
 
@@ -42,33 +43,6 @@ QString DateToSqlOrNull(const QString& isoValue)
 
 
 // reimplemented (imtdb::ISqlDatabaseObjectDelegate)
-
-QByteArray CTaskDbDelegateComp::GetSelectionQuery(
-			const QByteArray& objectId,
-			int offset,
-			int count,
-			const iprm::IParamsSet* paramsPtr) const
-{
-	const QByteArray baseQuery = BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
-	if (baseQuery.isEmpty()){
-		return baseQuery;
-	}
-
-	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(paramsPtr, "GroupFilter", false);
-	if (!groupFilterParamPtr.IsValid()){
-		return baseQuery;
-	}
-
-	// A filter that cannot be built selects nothing: visibility fails closed.
-	QString visibilityCondition = CreateVisibilityCondition(groupFilterParamPtr->GetUserId());
-	if (visibilityCondition.isEmpty()){
-		visibilityCondition = QStringLiteral("1=0");
-	}
-
-	return QStringLiteral(R"(SELECT * FROM (%1) AS "FilteredTasks" WHERE %2)")
-				.arg(QString::fromUtf8(baseQuery), visibilityCondition).toUtf8();
-}
-
 
 istd::IChangeableUniquePtr CTaskDbDelegateComp::CreateObjectFromRecord(
 			const QSqlRecord& record,
@@ -299,6 +273,23 @@ QString CTaskDbDelegateComp::GetCreationTimeColumn() const
 }
 
 
+bool CTaskDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
+{
+	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
+		return false;
+	}
+
+	iprm::TParamsPtr<imtauth::IUserGroupFilter> groupFilterParamPtr(&filterParams, "GroupFilter", false);
+	if (groupFilterParamPtr.IsValid()){
+		// A filter that cannot be built selects nothing: visibility fails closed.
+		const QString visibilityCondition = CreateVisibilityCondition(groupFilterParamPtr->GetUserId());
+		conditions << (visibilityCondition.isEmpty() ? QStringLiteral("1=0") : visibilityCondition);
+	}
+
+	return true;
+}
+
+
 // private methods
 
 bool CTaskDbDelegateComp::IdToSql(const QByteArray& id, QString& sqlValue) const
@@ -388,7 +379,7 @@ QString CTaskDbDelegateComp::CreateVisibilityCondition(const QByteArray& userId)
 
 	return QStringLiteral(
 				R"(("AssigneeId"=%1 OR "CreatorId"=%1 )"
-				R"(OR EXISTS (SELECT 1 FROM "TaskWatchers" WHERE "TaskWatchers"."TaskId"="FilteredTasks"."Id" AND "TaskWatchers"."UserId"=%1)))")
+				R"(OR "Id" IN (SELECT "TaskId" FROM "TaskWatchers" WHERE "UserId"=%1)))")
 				.arg(userIdSql);
 }
 

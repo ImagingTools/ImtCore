@@ -109,12 +109,20 @@ ITagAssignmentManager::EntityTagIds CTagAssignmentManagerComp::GetTagIds(
 }
 
 
-QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(const QByteArrayList& tagIds) const
+QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(
+			const QByteArrayList& tagIds,
+			const imtbase::IOperationContext* operationContextPtr) const
 {
 	QMap<QByteArray, int> retVal;
 
 	if (!m_assignmentCollectionCompPtr.IsValid()){
 		return retVal;
+	}
+
+	imtauth::CTenantFilterParam tenantFilter;
+	if (operationContextPtr != nullptr){
+		tenantFilter.SetTenantId(operationContextPtr->GetTenantId());
+		tenantFilter.SetTenantType(operationContextPtr->GetTenantType());
 	}
 
 	for (const QByteArray& tagId : imtbase::UniqueIds(tagIds)){
@@ -126,11 +134,68 @@ QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(const QByteArray
 
 		iprm::CParamsSet filterParams;
 		filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
+		if (!tenantFilter.GetTenantId().isEmpty()){
+			filterParams.SetEditableParameter("TenantFilter", &tenantFilter);
+		}
 
 		retVal[tagId] = m_assignmentCollectionCompPtr->GetElementsCount(&filterParams);
 	}
 
 	return retVal;
+}
+
+
+QByteArrayList CTagAssignmentManagerComp::GetTaggedEntityTypes(const QByteArrayList& tagIds) const
+{
+	QByteArrayList retVal;
+
+	const QByteArrayList uniqueTagIds = imtbase::UniqueIds(tagIds);
+	if (!m_assignmentCollectionCompPtr.IsValid() || uniqueTagIds.isEmpty()){
+		return retVal;
+	}
+
+	imtbase::IComplexCollectionFilter::FilterExpression tagExpression;
+	tagExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+	for (const QByteArray& tagId : uniqueTagIds){
+		tagExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("TagId", QString::fromUtf8(tagId));
+	}
+
+	for (int i = 0; i < m_entityTypesCompPtr.GetCount(); ++i){
+		const imtbase::IEntityTypeProvider* entityTypePtr = m_entityTypesCompPtr[i];
+		if (entityTypePtr == nullptr){
+			continue;
+		}
+
+		const QString entityType = entityTypePtr->GetEntityTypeId();
+
+		imtbase::IComplexCollectionFilter::FilterExpression filterExpression;
+		filterExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("EntityType", entityType);
+		filterExpression.filterExpressions << tagExpression;
+
+		imtbase::CComplexCollectionFilter complexFilter;
+		complexFilter.SetFilterExpression(filterExpression);
+
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
+
+		// One assignment is enough, a tag may have very many of them
+		if (!m_assignmentCollectionCompPtr->GetElementIds(0, 1, &filterParams).isEmpty()){
+			retVal << entityType.toUtf8();
+		}
+	}
+
+	return retVal;
+}
+
+
+void CTagAssignmentManagerComp::NotifyEntityTagsChanged(const QByteArrayList& entityTypes) const
+{
+	for (const QByteArray& entityType : entityTypes){
+		const imtbase::IObjectCollection* entityCollectionPtr = GetEntityCollection(entityType);
+		if (entityCollectionPtr != nullptr){
+			NotifyEntitiesChanged(*entityCollectionPtr);
+		}
+	}
 }
 
 
@@ -186,7 +251,7 @@ bool CTagAssignmentManagerComp::ChangeTags(
 
 	const QByteArrayList visibleEntityIds = GetVisibleIds(*entityCollectionPtr, uniqueEntityIds, operationContextPtr);
 	if (visibleEntityIds.count() != uniqueEntityIds.count()){
-		return SetError(errorMessagePtr, QStringLiteral("One or more entities do not exist"));
+		return SetError(errorMessagePtr, QStringLiteral("One of the documents was removed, or you have no access to it. Reload the list."));
 	}
 
 	const QByteArrayList requestedTagIds = imtbase::UniqueIds(tagIds);
@@ -205,7 +270,7 @@ bool CTagAssignmentManagerComp::ChangeTags(
 	const TagSnapshots visibleTags = LoadVisibleTags(imtbase::UniqueIds(involvedTagIds), operationContextPtr);
 	for (const QByteArray& tagId : requestedTagIds){
 		if (!visibleTags.contains(tagId)){
-			return SetError(errorMessagePtr, QStringLiteral("Tag '%1' does not exist").arg(QString::fromUtf8(tagId)));
+			return SetError(errorMessagePtr, QStringLiteral("The tag was deleted, or it belongs to another organization. Reload the page."));
 		}
 	}
 
@@ -283,15 +348,21 @@ bool CTagAssignmentManagerComp::ChangeTags(
 	changeSet.SetChangeInfo("Changes", changeList);
 	istd::CChangeNotifier notifier(this, &changeSet);
 
-	imtbase::IObjectCollection* mutableCollectionPtr = const_cast<imtbase::IObjectCollection*>(entityCollectionPtr);
+	NotifyEntitiesChanged(*entityCollectionPtr);
+
+	return true;
+}
+
+
+void CTagAssignmentManagerComp::NotifyEntitiesChanged(const imtbase::IObjectCollection& entityCollection) const
+{
+	imtbase::IObjectCollection* mutableCollectionPtr = const_cast<imtbase::IObjectCollection*>(&entityCollection);
 
 	imtbase::ICollectionInfo::MultiElementNotifierInfo allChangedInfo;
 
 	istd::IChangeable::ChangeSet entityChangeSet(istd::IChangeable::CF_ANY);
 	entityChangeSet.SetChangeInfo(imtbase::ICollectionInfo::CN_ALL_CHANGED, QVariant::fromValue(allChangedInfo));
 	istd::CChangeNotifier entityNotifier(mutableCollectionPtr, &entityChangeSet);
-
-	return true;
 }
 
 

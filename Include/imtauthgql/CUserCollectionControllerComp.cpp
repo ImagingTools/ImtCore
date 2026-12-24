@@ -905,7 +905,7 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 			return false;
 		}
 
-		if (!CheckSharedUserChange(gqlRequest.GetRequestContext(), userId, *userPtr, s_removeUserPermission, errorMessage)){
+		if (!CheckSharedUserChange(gqlRequest.GetRequestContext(), m_bindingManagerCompPtr.GetPtr(), userId, *userPtr, s_removeUserPermission, errorMessage)){
 			return false;
 		}
 	}
@@ -1263,7 +1263,7 @@ bool CUserCollectionControllerComp::CheckUserGrants(
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray productId = gqlContextPtr != nullptr ? gqlContextPtr->GetProductId() : QByteArray();
 
-	if (previousPtr != nullptr && !CheckUserAccountChange(gqlContextPtr, objectId, *previousPtr, user, errorMessage)){
+	if (previousPtr != nullptr && !CheckUserAccountChange(gqlContextPtr, m_bindingManagerCompPtr.GetPtr(), objectId, *previousPtr, user, errorMessage)){
 		return false;
 	}
 

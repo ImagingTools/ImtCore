@@ -13,6 +13,9 @@
         <Element Id="DatabaseEngine" PackageId="ImtCoreVoce" ComponentId="DatabaseEngine">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ConnectionConfigurator" Type="Reference" ExportId="ConnectionConfigurator">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="DbPath" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="DatabaseFilePath"/>
                     </AttributeInfo>

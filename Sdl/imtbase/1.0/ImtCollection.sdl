@@ -42,10 +42,14 @@ type NotificationItem {
 
 type UpdatedNotificationPayload {
 	id: ID!
+	# Revision of the stored object after the change, see DocumentAccess.sourceRevision
+	sourceRevision: String
 }
 
 type AddedNotificationPayload {
 	id: ID!
+	# Revision of the stored object, see DocumentAccess.sourceRevision
+	sourceRevision: String
 }
 
 type RemovedNotificationPayload {
@@ -370,6 +374,9 @@ type DocumentAccess {
 	sharesCount: Integer
 	# A system document: everyone reads it, only the superuser changes it
 	isSystem: Boolean
+	# Revision of the stored document, compared for equality only. The representation of an object has it too, and the
+	# field sourceRevision in the input of an update refuses the update if the object was changed since then
+	sourceRevision: String
 }
 
 input GetDocumentAccessInput {

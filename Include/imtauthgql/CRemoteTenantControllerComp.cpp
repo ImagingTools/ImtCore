@@ -11,6 +11,9 @@
 #include <QtCore/QSet>
 
 
+// ACF includes
+#include <istd/CChangeNotifier.h>
+
 // ImtCore includes
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlContext.h>
@@ -441,7 +444,12 @@ sdl::V1_0::imtauth::CRemoveTenantPayload CRemoteTenantControllerComp::OnRemoveTe
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CRemoveTenantPayload>(gqlRequest, errorMessage);
+	const sdl::V1_0::imtauth::CRemoveTenantPayload payload = SendModelRequest<sdl::V1_0::imtauth::CRemoveTenantPayload>(gqlRequest, errorMessage);
+	if (payload.success && *payload.success){
+		NotifyOrganizationChanged();
+	}
+
+	return payload;
 }
 
 
@@ -450,7 +458,12 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CRemoteTenantControllerComp::OnUpdateTe
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CUpdateTenantPayload>(gqlRequest, errorMessage);
+	const sdl::V1_0::imtauth::CUpdateTenantPayload payload = SendModelRequest<sdl::V1_0::imtauth::CUpdateTenantPayload>(gqlRequest, errorMessage);
+	if (payload.success && *payload.success){
+		NotifyOrganizationChanged();
+	}
+
+	return payload;
 }
 
 
@@ -459,7 +472,12 @@ sdl::V1_0::imtauth::CSetTenantActivePayload CRemoteTenantControllerComp::OnSetTe
 			const ::imtgql::CGqlRequest& gqlRequest,
 			QString& errorMessage) const
 {
-	return SendModelRequest<sdl::V1_0::imtauth::CSetTenantActivePayload>(gqlRequest, errorMessage);
+	const sdl::V1_0::imtauth::CSetTenantActivePayload payload = SendModelRequest<sdl::V1_0::imtauth::CSetTenantActivePayload>(gqlRequest, errorMessage);
+	if (payload.success && *payload.success){
+		NotifyOrganizationChanged();
+	}
+
+	return payload;
 }
 
 
@@ -567,6 +585,13 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CRemoteTenantControllerComp::OnGetA
 	return SendModelRequest<sdl::V1_0::imtauth::CGetAuditMessagesPayload>(gqlRequest, errorMessage);
 }
 
+
+// private methods
+
+void CRemoteTenantControllerComp::NotifyOrganizationChanged() const
+{
+	istd::CChangeNotifier changeNotifier(const_cast<CRemoteTenantControllerComp*>(this));
+}
 
 
 } // namespace imtauthgql

@@ -3,9 +3,12 @@
 
 // std includes
 #include <cmath>
+#include <map>
+#include <memory>
 
 // Qt includes
 #include <QtCore/QFile>
+#include <QtCore/QRecursiveMutex>
 #include <QtCore/QSet>
 #include <QtCore/QUuid>
 #include <QtCore/QTemporaryDir>
@@ -40,6 +43,7 @@
 #include <imtbase/COperationDescription.h>
 #include <imtcol/imtcol.h>
 #include <imtbase/IRevisionController.h>
+#include <imtbase/IRevisionStateProvider.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/imtauth.h>
 #include <imtlic/IProductInfo.h>
@@ -90,6 +94,26 @@ namespace imtservergql
 	}
 
 	return retVal;
+}
+
+
+/**
+	Held from the checks of a new or changed object until it is written: two requests at once must not both find the same
+	number free. It belongs to the collection and not to the controller, each thread of the server has its own controllers.
+*/
+[[nodiscard]] static QRecursiveMutex& GetWriteMutex(const QByteArray& collectionId)
+{
+	static QMutex mapMutex;
+	static std::map<QByteArray, std::unique_ptr<QRecursiveMutex>> writeMutexes;
+
+	QMutexLocker locker(&mapMutex);
+
+	std::unique_ptr<QRecursiveMutex>& mutexPtr = writeMutexes[collectionId];
+	if (mutexPtr == nullptr){
+		mutexPtr = std::make_unique<QRecursiveMutex>();
+	}
+
+	return *mutexPtr;
 }
 
 
@@ -1229,16 +1253,17 @@ bool CObjectCollectionControllerCompBase::PrepareObjectImport(
 	file.close();
 
 	if (m_filePersistenceCompPtr[index]->LoadFromFile(*objectPersistenceInstancePtr.GetPtr(), filePathTmp) != ifile::IFilePersistence::OS_OK){
-		errorMessage = QStringLiteral("Unable to import object to the collection");
+		errorMessage = QStringLiteral("The file cannot be read. It is damaged or was not exported from this catalog. Please choose another file.");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 
 		return false;
 	}
 
-	QByteArray objectUuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
-	imtbase::IIdentifiable* identifiableObjectPtr = dynamic_cast<imtbase::IIdentifiable*>(objectPersistenceInstancePtr.GetPtr());
-	if (identifiableObjectPtr != nullptr){
-		objectUuid = identifiableObjectPtr->GetObjectUuid();
+	// The object of a file can have no ID of its own
+	QByteArray objectUuid = imtbase::GetObjectUuid(objectPersistenceInstancePtr.GetPtr());
+	if (objectUuid.isEmpty()){
+		objectUuid = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+		imtbase::SetObjectUuid(objectPersistenceInstancePtr.GetPtr(), objectUuid);
 	}
 
 	imtbase::IObjectCollection::DataPtr existingDataPtr;
@@ -1956,6 +1981,14 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 		accessInfo.objectId = objectId;
 		accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_NONE);
 		accessInfo.isSystem = systemObjectIds.contains(objectId);
+
+		QString viewErrorMessage;
+		if (CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_VIEW, viewErrorMessage)){
+			const QByteArray sourceRevision = CreateSourceRevision(objectId, GetStoredRevisionState(objectId));
+			if (!sourceRevision.isEmpty()){
+				accessInfo.sourceRevision = QString::fromUtf8(sourceRevision);
+			}
+		}
 
 		// A system document is of no space and never shared: the superuser changes it, everyone else reads it
 		if (systemObjectIds.contains(objectId)){
@@ -2867,6 +2900,10 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectFromRequest(
 		return QJsonObject();
 	}
 
+	// Read before the data: a change made in between makes the revision outdated and not the data
+	const bool isRevisionRequested = inputParamPtr->GetParamArgumentValue(s_includeSourceRevisionFieldId).toBool();
+	const imtbase::IUpdateRevisionBase::RevisionState revisionState = isRevisionRequested ? GetStoredRevisionState(objectId) : imtbase::IUpdateRevisionBase::RevisionState();
+
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	if (!m_objectCollectionCompPtr->GetObjectData(objectId, dataPtr)){
 		errorMessage = QStringLiteral("Unable to get document. Error: Document does not exists");
@@ -2888,8 +2925,36 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectFromRequest(
 		return QJsonObject();
 	}
 
+	const QByteArray sourceRevision = isRevisionRequested ? CreateSourceRevision(objectId, revisionState) : QByteArray();
+	if (!sourceRevision.isEmpty()){
+		dataObj.insert(QString::fromUtf8(s_sourceRevisionFieldId), QString::fromUtf8(sourceRevision));
+	}
+
 	rootObj.insert(QStringLiteral("data"), dataObj);
 	return rootObj;
+}
+
+
+QByteArray CObjectCollectionControllerCompBase::CreateSourceRevision(const QByteArray& /*objectId*/, const imtbase::IUpdateRevisionBase::RevisionState& revisionState) const
+{
+	if (!revisionState.IsValid()){
+		return QByteArray();
+	}
+
+	return QByteArray::number(revisionState.currentRevision) + '.' + QByteArray::number(revisionState.lastRevision);
+}
+
+
+imtbase::IUpdateRevisionBase::RevisionState CObjectCollectionControllerCompBase::GetStoredRevisionState(const QByteArray& objectId) const
+{
+	imtbase::IUpdateRevisionBase::RevisionState retVal;
+
+	const auto* providerPtr = dynamic_cast<const imtbase::IRevisionStateProvider*>(m_objectCollectionCompPtr.GetPtr());
+	if (objectId.isEmpty() || providerPtr == nullptr || !providerPtr->GetRevisionState(objectId, retVal)){
+		return imtbase::IUpdateRevisionBase::RevisionState();
+	}
+
+	return retVal;
 }
 
 
@@ -2927,6 +2992,9 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 	if (inputParamPtr != nullptr){
 		objectId = inputParamPtr->GetParamArgumentValue("id").toByteArray();
 	}
+
+	// The checks of the new object, e.g. of a number that must be unique, and its write are one step
+	QMutexLocker writeLocker(&GetWriteMutex(*m_collectionIdAttrPtr));
 
 	QByteArray objectIdFromRepresentation;
 	istd::IChangeableUniquePtr newObjectPtr = CreateObjectFromRequest(gqlRequest, objectIdFromRepresentation, errorMessage);
@@ -2989,6 +3057,11 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 	sdl::V1_0::imtbase::CAddedNotificationPayload response;
 	response.id = newObjectId;
 
+	const QByteArray sourceRevision = CreateSourceRevision(newObjectId, GetStoredRevisionState(newObjectId));
+	if (!sourceRevision.isEmpty()){
+		response.sourceRevision = QString::fromUtf8(sourceRevision);
+	}
+
 	QJsonObject rootObj;
 	QJsonObject dataObj;
 
@@ -3036,6 +3109,21 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 		return QJsonObject();
 	}
 
+	// The checks of the change and its write are one step
+	QMutexLocker writeLocker(&GetWriteMutex(*m_collectionIdAttrPtr));
+
+	// The client tells the revision its data was made from: saving it over a newer one would undo the change of another user
+	const QByteArray sourceRevision = inputParamPtr->GetParamArgumentValue(s_sourceRevisionFieldId).toByteArray();
+	imtbase::IUpdateRevisionBase::RevisionState revisionBase;
+	if (!sourceRevision.isEmpty()){
+		revisionBase = GetStoredRevisionState(objectId);
+		if (CreateSourceRevision(objectId, revisionBase) != sourceRevision){
+			errorMessage = QStringLiteral("The document was changed in the meantime, for example by another user. Close it without saving, open it again and repeat your changes.");
+
+			return QJsonObject();
+		}
+	}
+
 	imtbase::IObjectCollection::DataPtr savedObjectPtr;
 	if (!m_objectCollectionCompPtr->GetObjectData(objectId, savedObjectPtr)){
 		errorMessage = QStringLiteral("Unable to find object with id '%1'").arg(objectId);
@@ -3058,11 +3146,26 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Update", objectId, savedObjectPtr.GetPtr());
 	}
 
+	// The storage refuses the write if the object is changed after the check above
+	auto* updateContextPtr = dynamic_cast<imtbase::COperationContext*>(operationContextPtr.GetPtr());
+	if (revisionBase.IsValid() && updateContextPtr != nullptr){
+		updateContextPtr->SetUpdateRevisionBase(revisionBase);
+	}
+
 	if (!m_objectCollectionCompPtr->SetObjectData(objectId, *savedObjectPtr.GetPtr(), istd::IChangeable::CM_WITHOUT_REFS, operationContextPtr.GetPtr())){
 		errorMessage = imtbase::GetWriteFailureMessage(*m_objectCollectionCompPtr, QStringLiteral("Can not update object: '%1'").arg(objectId));
 		SendErrorMessage(0, errorMessage, "Object collection controller");
 
 		return QJsonObject();
+	}
+
+	// The revision written here and not the one that is stored now: another user can have replaced it already
+	const imtbase::IUpdateRevisionBase::RevisionState storedRevision = GetStoredRevisionState(objectId);
+	imtbase::IUpdateRevisionBase::RevisionState writtenRevision = storedRevision;
+	if (revisionBase.IsValid() && storedRevision != revisionBase){
+		writtenRevision = revisionBase;
+		++writtenRevision.lastRevision;
+		writtenRevision.currentRevision = writtenRevision.lastRevision;
 	}
 
 	if (name.length() > 0){
@@ -3084,8 +3187,20 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 	QByteArray typeId = m_objectCollectionCompPtr->GetObjectTypeId(objectId);
 	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_updateActionTypeId, gqlRequest);
 
+	// The name and the description may have made their own revisions
+	const qint64 attributeRevisions = GetStoredRevisionState(objectId).lastRevision - storedRevision.lastRevision;
+	if (attributeRevisions > 0){
+		writtenRevision.lastRevision += attributeRevisions;
+		writtenRevision.currentRevision = writtenRevision.lastRevision;
+	}
+
 	sdl::V1_0::imtbase::CUpdatedNotificationPayload response;
 	response.id = objectId;
+
+	const QByteArray newSourceRevision = CreateSourceRevision(objectId, writtenRevision);
+	if (!newSourceRevision.isEmpty()){
+		response.sourceRevision = QString::fromUtf8(newSourceRevision);
+	}
 
 	QJsonObject rootObj;
 	QJsonObject dataObj;
@@ -3522,7 +3637,7 @@ QJsonObject CObjectCollectionControllerCompBase::ImportObject(const imtgql::CGql
 	file.close();
 
 	if (m_filePersistenceCompPtr[index]->LoadFromFile(*objectPersistenceInstancePtr.GetPtr(), filePathTmp) != ifile::IFilePersistence::OS_OK){
-		errorMessage = QStringLiteral("Unable to import object to the collection");
+		errorMessage = QStringLiteral("The file cannot be read. It is damaged or was not exported from this catalog. Please choose another file.");
 		SendErrorMessage(0, errorMessage, "CObjectCollectionControllerCompBase");
 		QFile::remove(filePathTmp);
 

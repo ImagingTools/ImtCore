@@ -31,7 +31,7 @@ public:
 		I_ASSIGN(m_bindingManagerCompPtr, "BindingManager", "Tenant entity binding manager for add/remove bindings", false, "TenantEntityBindingManager");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "User collection for tenant-scoped role/group cleanup on membership removal", false, "UserCollection");
 		I_ASSIGN(m_roleBindingEntityTypeAttrPtr, "RoleBindingEntityType", "EntityType value used in TenantEntityBindings for tenant-bound roles", false, "Roles");
-		I_ASSIGN(m_groupBindingEntityTypeAttrPtr, "GroupBindingEntityType", "EntityType value used in TenantEntityBindings for tenant-bound groups", false, "Groups");
+		I_ASSIGN(m_groupBindingEntityTypeAttrPtr, "GroupBindingEntityType", "EntityType value used in TenantEntityBindings for tenant-bound groups", false, "UserGroups");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantMembershipManager)

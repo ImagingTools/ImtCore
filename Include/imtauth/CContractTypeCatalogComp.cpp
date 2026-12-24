@@ -400,20 +400,27 @@ bool CContractTypeCatalogComp::CheckType(const IContractTypeInfo& type, QString&
 	}
 
 	if (type.GetName().isEmpty()){
-		errorMessage = QStringLiteral("A type needs a name");
+		errorMessage = QStringLiteral("Enter the name of the type");
 
 		return false;
 	}
 
 	if (type.GetTermDays() < 0 || type.GetRenewalPeriodDays() < 0 || type.GetRenewalNoticeDays() < 0
 				|| type.GetTerminationNoticeDays() < 0){
-		errorMessage = QStringLiteral("The periods of a type are not negative");
+		errorMessage = QStringLiteral("The periods of a type cannot be negative");
 
 		return false;
 	}
 
 	if (type.IsAutoRenew() && type.GetRenewalPeriodDays() <= 0){
-		errorMessage = QStringLiteral("A renewing type needs the length of a renewal");
+		errorMessage = QStringLiteral("Enter the renewal period: the contracts of this type are renewed automatically");
+
+		return false;
+	}
+
+	// The renewal of a shorter period could never be stopped in time
+	if (type.IsAutoRenew() && type.GetRenewalNoticeDays() >= type.GetRenewalPeriodDays()){
+		errorMessage = QStringLiteral("The renewal must be stopped fewer days before the end than the renewal period (%1 days)").arg(type.GetRenewalPeriodDays());
 
 		return false;
 	}
@@ -461,7 +468,7 @@ bool CContractTypeCatalogComp::CheckRoles(const IContractTypeInfo& type, const Q
 	QByteArrayList slotRoleIds;
 	for (const IContractInfo::RoleSlot& slot : type.GetRoleSlots()){
 		if (slotRoleIds.contains(slot.roleId)){
-			errorMessage = QStringLiteral("A role has one slot");
+			errorMessage = QStringLiteral("A role can be added to a type only once");
 
 			return false;
 		}
@@ -482,7 +489,7 @@ bool CContractTypeCatalogComp::CheckRoles(const IContractTypeInfo& type, const Q
 	}
 
 	if (type.GetLinkScheme() == IContractTypeInfo::LS_STAR && !slotRoleIds.contains(type.GetStarRoleId())){
-		errorMessage = QStringLiteral("The center of the links is one of the roles of the type");
+		errorMessage = QStringLiteral("The central role must be one of the roles of the type");
 
 		return false;
 	}

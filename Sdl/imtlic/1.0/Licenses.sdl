@@ -17,6 +17,7 @@ input LicensesListInput {
 type LicenseItem {
 	id: ID!
 	typeId: ID!
+	name: String
 	licenseId: ID!
 	licenseName: String!
 	description: String

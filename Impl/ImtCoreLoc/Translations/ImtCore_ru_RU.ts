@@ -8800,8 +8800,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+132"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>Роль с ID &apos;%1&apos; уже существует</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>Роль с ID &apos;%1&apos; уже существует. Выберите другое имя роли.</translation>
     </message>
     <message>
         <location line="-78"/>
@@ -9984,8 +9984,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="+12"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>Список ограничен активными фильтрами: %1.</translation>
+        <source>Active filters: %1</source>
+        <translation>Активных фильтров: %1</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -22272,7 +22272,7 @@ ID входных данных: </translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, page Permissions. While no groups are chosen, nobody gets them.</source>
         <translation>Кто из наших участников получает права, которые партнёры выдают по контрактам. Контракт или отдельная выдача могут выбрать свои группы в карточке контракта, вкладка «Права». Пока группы не выбраны, права никто не получает.</translation>
     </message>
     <message>

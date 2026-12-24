@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <imtbase/IOperationContext.h>
 #include <imttag/ITag.h>
+#include <imttag/ITagAssignmentManager.h>
 #include <GeneratedFiles/imttagsdl/SDL/1.0/CPP/Tags_fwd.h>
 
 
@@ -30,6 +31,7 @@ public:
 
 	I_BEGIN_COMPONENT(CTagCollectionControllerComp);
 		I_ASSIGN(m_tagFactCompPtr, "TagFactory", "Factory of tags", true, "TagFactory");
+		I_ASSIGN(m_assignmentManagerCompPtr, "AssignmentManager", "Tells the collections of the tagged entities about a renamed, recolored or removed tag", false, "AssignmentManager");
 	I_END_COMPONENT;
 
 protected:
@@ -48,6 +50,10 @@ protected:
 	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
 	virtual QJsonObject InsertObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual QJsonObject UpdateObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
+	virtual sdl::V1_0::imtbase::CRemoveElementsPayload OnRemoveElements(
+				const sdl::V1_0::imtbase::CRemoveElementsGqlRequest& removeElementsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual bool OnBeforeRemoveElements(const QByteArrayList& elementIds, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual bool OnBeforeSetObjectName(const QByteArray& objectId, QString& newName, const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual sdl::V1_0::imtbase::CRestoreObjectsPayload OnRestoreObjects(
@@ -76,6 +82,7 @@ protected:
 
 private:
 	I_FACT(imttag::ITag, m_tagFactCompPtr);
+	I_REF(imttag::ITagAssignmentManager, m_assignmentManagerCompPtr);
 };
 
 

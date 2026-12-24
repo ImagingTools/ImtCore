@@ -8660,8 +8660,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+6"/>
-        <source>Role with ID: &apos;%1&apos; already exists</source>
-        <translation>En roll med ID &apos;%1&apos; finns redan</translation>
+        <source>A role with the ID &apos;%1&apos; already exists. Please choose another role name.</source>
+        <translation>En roll med ID &apos;%1&apos; finns redan. Välj ett annat rollnamn.</translation>
     </message>
     <message>
         <location line="+42"/>
@@ -9818,8 +9818,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="+9"/>
-        <source>%1 filters are narrowing this list down.</source>
-        <translation>%1 filter begränsar listan.</translation>
+        <source>Active filters: %1</source>
+        <translation>Aktiva filter: %1</translation>
     </message>
     <message>
         <location line="+1"/>

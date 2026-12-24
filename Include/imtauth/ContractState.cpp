@@ -616,6 +616,20 @@ bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& p
 }
 
 
+QDateTime GetPartyEnd(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& now)
+{
+	QDateTime retVal = party.withdrawAt;
+	const bool isRenewing = IsContractRenewing(contract);
+	for (const ContractEnd& end : GetContractEnds(contract, now)){
+		if (end.state != CS_SUPERSEDED && (end.state != CS_EXPIRED || !isRenewing)){
+			retVal = EarlierOf(retVal, end.time);
+		}
+	}
+
+	return retVal;
+}
+
+
 ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDateTime& now)
 {
 	ContractStateInfo retVal;

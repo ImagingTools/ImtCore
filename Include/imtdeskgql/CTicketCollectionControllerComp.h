@@ -34,6 +34,13 @@ protected:
 				const imtgql::CGqlParamObject& viewParamsGql,
 				iprm::CParamsSet* filterParamsPtr) const override;
 
+	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
+	virtual bool CheckObjectAccess(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+				QString& errorMessage) const override;
+
 protected:
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
 	I_ATTR(QByteArray, m_viewAllPermissionIdAttrPtr);

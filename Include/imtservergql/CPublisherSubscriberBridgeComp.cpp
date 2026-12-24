@@ -7,10 +7,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+// ACF includes
+#include <istd/CChangeNotifier.h>
+
 // ImtCore includes
+#include <imtbase/IObjectCollection.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/IGqlContext.h>
 #include <imthttp/IProtocolEngine.h>
+#include <imtservergql/imtservergql.h>
 
 
 namespace imtservergql
@@ -169,6 +174,8 @@ void CPublisherSubscriberBridgeComp::OnResponseReceived(
 		}
 	}
 
+	NotifyAccessChanged(subscriptionId, commandId);
+
 	QMutexLocker bridgeLocker(&m_bridgeMutex);
 	QMutexLocker locker(&m_mutex);
 	const QList<ClientSubscription> clients = m_upstreamToClientsMap.value(subscriptionId);
@@ -198,7 +205,11 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 	QJsonObject extensions;
 	extensions["type"] = QStringLiteral("Warning");
 	const QJsonArray errors = QJsonDocument::fromJson(message.toUtf8()).object().value("payload").toArray();
-	const QString code = errors.isEmpty() ? QString() : errors.first().toObject().value("extensions").toObject().value("code").toString();
+	QString code = errors.isEmpty() ? QString() : errors.first().toObject().value("extensions").toObject().value("code").toString();
+	// The session refused there is the one of this server, not the one of the client
+	if (code == QString::fromUtf8(s_subscriptionSessionForbiddenCode)){
+		code = QString::fromUtf8(s_subscriptionForbiddenCode);
+	}
 	if (!code.isEmpty()){
 		extensions["code"] = code;
 	}
@@ -233,6 +244,36 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 			}
 
 		}
+	}
+}
+
+
+// private methods
+
+void CPublisherSubscriberBridgeComp::NotifyAccessChanged(const QByteArray& upstreamSubscriptionId, const QByteArray& commandId)
+{
+	if (m_accessCommandIdsAttrPtr.FindValue(commandId) < 0){
+		return;
+	}
+
+	QSet<QByteArray> userIds;
+	{
+		QMutexLocker bridgeLocker(&m_bridgeMutex);
+		QMutexLocker locker(&m_mutex);
+		for (const ClientSubscription& client : m_upstreamToClientsMap.value(upstreamSubscriptionId)){
+			for (const RequestNetworks& entry : m_registeredSubscribers){
+				const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
+				if (contextPtr != nullptr && !contextPtr->GetUserId().isEmpty() && entry.networkRequests.contains(client.second)){
+					userIds.insert(contextPtr->GetUserId());
+				}
+			}
+		}
+	}
+
+	for (const QByteArray& userId : userIds){
+		istd::IChangeable::ChangeSet changeSet(imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED);
+		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, userId);
+		istd::CChangeNotifier changeNotifier(this, &changeSet);
 	}
 }
 

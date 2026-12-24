@@ -8,6 +8,7 @@
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
+#include <istd/IChangeable.h>
 
 // ImtCore includes
 #include <imtclientgql/IGqlSubscriptionClient.h>
@@ -26,15 +27,21 @@ namespace imtservergql
 	Uses lazy registration: upstream subscriptions are created only when a real
 	client subscribes, forwarding the client's GQL context (user/token) to the
 	remote server. This ensures the remote server can identify the user.
+
+	A message of one of the \c AccessCommandIds tells that the access of the user of the subscription changed at the remote server.
+	The bridge changes with it, before the message goes on: what this server keeps about the access of the user is not used any more
+	when the client asks again. The change set names the user (imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED).
 */
 class CPublisherSubscriberBridgeComp: public CGqlPublisherCompBase,
-                                      virtual public imtclientgql::IGqlSubscriptionClient
+                                      virtual public imtclientgql::IGqlSubscriptionClient,
+                                      virtual public istd::IChangeable
 {
 public:
 	typedef CGqlPublisherCompBase BaseClass;
 
 	I_BEGIN_COMPONENT(CPublisherSubscriberBridgeComp);
 		I_ASSIGN(m_subscriptionManagerCompPtr, "SubscriptionManager", "Subscription manager for registering subscriptions", true, "SubscriptionManager");
+		I_ASSIGN_MULTI_0(m_accessCommandIdsAttrPtr, "AccessCommandIds", "Commands whose messages tell a change of the access of the user of the subscription", false);
 	I_END_COMPONENT;
 
 	// reimplemented (imtgql::IGqlSubscriberController via CGqlPublisherCompBase)
@@ -60,7 +67,11 @@ protected:
 				const QString& message) override;
 
 private:
+	void NotifyAccessChanged(const QByteArray& upstreamSubscriptionId, const QByteArray& commandId);
+
+private:
 	I_REF(imtclientgql::IGqlSubscriptionManager, m_subscriptionManagerCompPtr);
+	I_MULTIATTR(QByteArray, m_accessCommandIdsAttrPtr);
 
 	using ClientSubscription = QPair<QByteArray, QByteArray>; // Connection ID, subscription ID.
 	QMap<ClientSubscription, QByteArray> m_clientToUpstreamMap;

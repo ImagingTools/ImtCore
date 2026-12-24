@@ -14,6 +14,7 @@
 #include <imtbase/IOperationContext.h>
 #include <imtbase/IDocumentChangeGenerator.h>
 #include <imtbase/IOperationContextController.h>
+#include <imtbase/IUpdateRevisionBase.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtservergql/CPermissibleGqlRequestHandlerComp.h>
 #include <imtservergql/IObjectChangeChecker.h>
@@ -272,6 +273,19 @@ protected:
 	virtual QJsonObject GetObjectFromRequest(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject InsertObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject UpdateObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+
+	/**
+		Revision of the object \c objectId as it is given to the clients. An update made from another revision is refused.
+		Override it if the representation of the object also shows data stored outside of it.
+		\param revisionState	Revisions of the stored object.
+		\return Text compared for equality only, empty if the collection has no revisions.
+	*/
+	virtual QByteArray CreateSourceRevision(const QByteArray& objectId, const imtbase::IUpdateRevisionBase::RevisionState& revisionState) const;
+	/**
+		\return Revisions of the stored object, not valid if the collection has none.
+	*/
+	imtbase::IUpdateRevisionBase::RevisionState GetStoredRevisionState(const QByteArray& objectId) const;
+
 	virtual QJsonObject RenameObject(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject SetObjectDescription(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
 	virtual QJsonObject GetObjectListFromRequest(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
