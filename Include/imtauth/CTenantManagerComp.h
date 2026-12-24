@@ -50,6 +50,7 @@ public:
 				const QByteArray& ownerId,
 				const QByteArray& creatorTenantId,
 				const QByteArrayList& permissions) override;
+	virtual bool IsRemovedTenantId(const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
 	virtual bool RemoveTenant(const QByteArray& tenantId) override;
 	virtual bool UpdateTenant(const QByteArray& tenantId, const QString& tenantName, const QString& description, const QByteArray& ownerId = QByteArray(), bool updateOwner = false) override;
 	virtual bool SetTenantActive(const QByteArray& tenantId, bool isActive) override;

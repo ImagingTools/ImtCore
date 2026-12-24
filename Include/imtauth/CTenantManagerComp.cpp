@@ -294,22 +294,10 @@ QByteArray CTenantManagerComp::CreatePartnerTenant(
 		return QByteArray();
 	}
 
-	// Cover older databases and collections without a reservation table. A surviving partner still names its creator.
 	if (!tenantId.isEmpty()){
 		bool isRead = false;
-		const QByteArrayList candidates = CollectionSelection::SelectIds(
-					*m_tenantCollectionCompPtr,
-					CollectionSelection::ColumnEquals("CreatorTenantId", canonicalId),
-					{QByteArrayLiteral("CreatorTenantId")},
-					&isRead);
-		if (!isRead){
+		if (IsRemovedTenantId(canonicalId, &isRead) || !isRead){
 			return QByteArray();
-		}
-		for (const QByteArray& candidateId : candidates){
-			const ITenantInfoUniquePtr candidatePtr = GetTenant(candidateId);
-			if (!candidatePtr.IsValid() || QUuid(candidatePtr->GetCreatorTenantId()) == id){
-				return QByteArray();
-			}
 		}
 	}
 
@@ -322,6 +310,67 @@ QByteArray CTenantManagerComp::CreatePartnerTenant(
 	tenantPtr->SetTenantPermissions(permissions);
 
 	return InsertTenant(*tenantPtr);
+}
+
+
+bool CTenantManagerComp::IsRemovedTenantId(const QByteArray& tenantId, bool* isReadPtr) const
+{
+	bool isRead = false;
+	bool& isReadResult = isReadPtr != nullptr ? *isReadPtr : isRead;
+	isReadResult = false;
+
+	const QUuid id(tenantId);
+	if (id.isNull()){
+		isReadResult = true;
+
+		return false;
+	}
+
+	// The ID of an organization that is still there is taken, but not removed
+	const QByteArray canonicalId = id.toByteArray(QUuid::WithoutBraces);
+	const ITenantInfoUniquePtr tenantPtr = GetTenant(canonicalId, &isReadResult);
+	if (!isReadResult || tenantPtr.IsValid()){
+		return false;
+	}
+
+	iprm::CIdParam reservedIdParam;
+	reservedIdParam.SetId(canonicalId);
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter("ReservedTenantId", &reservedIdParam);
+
+	// A collection without reserved IDs ignores the parameter and lists its organizations, and this one is not among them
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList reservedIds = m_tenantCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		isReadResult = false;
+
+		return false;
+	}
+
+	if (reservedIds.contains(canonicalId)){
+		return true;
+	}
+
+	// Cover older databases and collections without a reservation table. A surviving partner still names its creator.
+	const QByteArrayList partnerIds = CollectionSelection::SelectIds(
+				*m_tenantCollectionCompPtr,
+				CollectionSelection::ColumnEquals("CreatorTenantId", canonicalId),
+				{QByteArrayLiteral("CreatorTenantId")},
+				&isReadResult);
+	for (const QByteArray& partnerId : partnerIds){
+		const ITenantInfoUniquePtr partnerPtr = GetTenant(partnerId);
+		if (!partnerPtr.IsValid()){
+			isReadResult = false;
+
+			return false;
+		}
+
+		if (QUuid(partnerPtr->GetCreatorTenantId()) == id){
+			return true;
+		}
+	}
+
+	return false;
 }
 
 

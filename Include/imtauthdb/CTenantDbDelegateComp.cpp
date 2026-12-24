@@ -405,6 +405,16 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 		return BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
 	}
 
+	if (paramsPtr != nullptr && paramsPtr->GetParamIds().contains("ReservedTenantId")){
+		const iprm::TParamsPtr<iprm::IIdParam> reservedIdParamPtr(paramsPtr, "ReservedTenantId");
+		if (!reservedIdParamPtr.IsValid()){
+			return QByteArray();
+		}
+
+		return QStringLiteral(R"(SELECT "Id" FROM "%1_ReservedIds" WHERE "Id"='%2')")
+					.arg(*m_tableNameAttrPtr, imtdb::EscapeSql(QString::fromUtf8(reservedIdParamPtr->GetId()).toLower())).toUtf8();
+	}
+
 	QByteArray userId = ExtractUserId(paramsPtr);
 	if (count == 0){
 		return QByteArray();

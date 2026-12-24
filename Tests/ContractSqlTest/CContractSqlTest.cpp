@@ -40,6 +40,7 @@
 #include <imtauth/CTenantDirectoryProfile.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInfoComp.h>
+#include <imtauth/CTenantManagerComp.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantDirectory.h>
 #include <imtauth/ITenantInvitation.h>
@@ -1979,6 +1980,75 @@ void CContractSqlTest::testTenantPermissions_FailedReadIsNotAnEmptyList()
 					UNION ALL SELECT 'A', abs(-9223372036854775808))")));
 		QVERIFY(!delegate->CreateObjectFromRecord(record).IsValid());
 	}
+}
+
+
+void CContractSqlTest::testRemovedTenant_ItsIdIsKnown()
+{
+	QVERIFY(Exec(QStringLiteral(
+				R"(CREATE TEMP TABLE "TestTenants" ("Id" UUID PRIMARY KEY, "Name" TEXT, "Description" TEXT, "OwnerId" TEXT, "CreatorId" TEXT, )"
+				R"("IsActive" BOOLEAN, "CreatedAt" TIMESTAMP, "UpdatedAt" TIMESTAMP, "ParentTenantId" TEXT, "CreatorTenantId" TEXT))")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenants_ReservedIds" ("Id" TEXT PRIMARY KEY))")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenantPermissions" ("TenantId" TEXT, "ProductId" TEXT, "PermissionId" TEXT))")));
+
+	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauthdb::CTenantDbDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("TenantFactory", &tenantFactory);
+	delegate->SetIdAttr("TableName", "TestTenants");
+	delegate->SetIdAttr("ObjectIdColumn", "Id");
+	delegate->SetIdAttr("PermissionsTableName", "TestTenantPermissions");
+	delegate->SetBoolAttr("AutoCreateTable", false);
+	delegate->SetBoolAttr("AutoCreatePermissionsTable", false);
+	delegate->SetBoolAttr("AutoCreateMembershipsTable", false);
+	delegate->SetBoolAttr("AutoCreateInvitationsTable", false);
+	delegate->SetBoolAttr("AutoCreateConnectionsTable", false);
+	delegate->InitComponent();
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", delegate);
+	collection->InitComponent();
+
+	icomp::TSimSharedComponentPtr<imtauth::CTenantManagerComp> manager;
+	manager->SetRef("TenantCollection", collection);
+	manager->SetFactory("TenantFactory", &tenantFactory);
+	manager->InitComponent();
+
+	const QByteArray utilityId = "11111111-1111-4111-8111-111111111111";
+	const QByteArray supplierId = "abcdef01-abcd-4321-8765-1234abcdef01";
+	const auto createSupplier = [&](){
+		return manager->CreatePartnerTenant(
+					supplierId,
+					QStringLiteral("Supplier"),
+					QString(),
+					QByteArrayLiteral("owner"),
+					utilityId,
+					{"/Devices/View"});
+	};
+
+	bool isRead = false;
+	QVERIFY(!manager->IsRemovedTenantId(supplierId, &isRead));
+	QVERIFY(isRead);
+	QCOMPARE(createSupplier(), supplierId);
+
+	// The ID is reserved from the creation on, but it counts as removed only once the organization is gone
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "TestTenants_ReservedIds")")), QStringList({QString(supplierId)}));
+	QVERIFY(!manager->IsRemovedTenantId(supplierId, &isRead));
+	QVERIFY(isRead);
+
+	QVERIFY(manager->RemoveTenant(supplierId));
+	QVERIFY(manager->IsRemovedTenantId("{" + supplierId.toUpper() + "}", &isRead));
+	QVERIFY(isRead);
+	QVERIFY(!manager->IsRemovedTenantId(utilityId, &isRead));
+	QVERIFY(isRead);
+	QVERIFY(createSupplier().isEmpty());
+
+	// A failed read is not an answer
+	s_enginePtr->SetFailingQuery("SELECT", "TestTenants_ReservedIds");
+	QVERIFY(!manager->IsRemovedTenantId(supplierId, &isRead));
+	QVERIFY(!isRead);
+	s_enginePtr->SetFailingQuery(QByteArray(), QByteArray());
 }
 
 

@@ -5231,11 +5231,19 @@ void COrganizationLookupTest::testPartners_DeletedCreatorIdCannotBeReused()
 				NewId(), QStringLiteral("Existing partner"), QString(), fixture.partnerOwnerId, oldId, {"/Devices/View"});
 	QVERIFY(!existing.isEmpty());
 	QVERIFY(fixture.contracts.tenantManager->RemoveTenant(oldId));
+	QVERIFY(fixture.contracts.tenantManager->IsRemovedTenantId(oldId));
+	QVERIFY(!fixture.contracts.tenantManager->IsRemovedTenantId(existing));
+	QVERIFY(!fixture.contracts.tenantManager->IsRemovedTenantId(NewId()));
+
+	// Whoever repeats the ID learns that it needs another one, even if the name is the one of the replacement
+	const CPartnerFixture::Answer replacement = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Replacement"), {"/Devices/View"}, NewId()), fixture.administratorId);
+	QCOMPARE(replacement.errorMessage, QString());
 	const int count = fixture.CountTenants();
 
 	const CPartnerFixture::Answer reused = fixture.Create(
 				fixture.MakeInput(QStringLiteral("Replacement"), {"/Devices/View"}, oldId.toUpper()), fixture.administratorId);
-	QVERIFY(!reused.errorMessage.isEmpty());
+	QCOMPARE(reused.errorMessage, QStringLiteral("The organization with this ID was removed. Use a new tenant ID."));
 	QVERIFY(reused.tenantId.isEmpty());
 	QCOMPARE(fixture.CountTenants(), count);
 	QVERIFY(!fixture.contracts.tenantManager->GetTenant(oldId).IsValid());

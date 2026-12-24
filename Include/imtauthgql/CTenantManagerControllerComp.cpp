@@ -1002,6 +1002,20 @@ sdl::V1_0::imtauth::CCreatePartnerTenantPayload CTenantManagerControllerComp::On
 
 			return response;
 		}
+
+		// Told before the other checks: the name may belong to the organization that replaced the removed one
+		const bool isRemoved = m_tenantManagerCompPtr->IsRemovedTenantId(requestedTenantId, &isRead);
+		if (!isRead){
+			response.errorMessage = QStringLiteral("The organization could not be read. Try again.");
+
+			return response;
+		}
+
+		if (isRemoved){
+			response.errorMessage = QStringLiteral("The organization with this ID was removed. Use a new tenant ID.");
+
+			return response;
+		}
 	}
 
 	const QString name = NormalizeTenantName(input.name.value_or(QString()));

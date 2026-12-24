@@ -62,6 +62,21 @@ public:
 				const QByteArray& ownerId,
 				const QByteArray& creatorTenantId,
 				const QByteArrayList& permissions) = 0;
+
+	/**
+		Tell that the ID belonged to an organization that was removed. Such an ID is never given again, so a request that repeats
+		it can only fail. An implementation that does not know the removed organizations names none.
+		\param isReadPtr	[optional] False when the storage could not be read, so the answer is not known.
+	*/
+	virtual bool IsRemovedTenantId(const QByteArray& /*tenantId*/, bool* isReadPtr = nullptr) const
+	{
+		if (isReadPtr != nullptr){
+			*isReadPtr = true;
+		}
+
+		return false;
+	}
+
 	virtual bool RemoveTenant(const QByteArray& tenantId) = 0;
 	virtual bool UpdateTenant(const QByteArray& tenantId, const QString& tenantName, const QString& description, const QByteArray& ownerId = QByteArray(), bool updateOwner = false) = 0;
 	virtual bool SetTenantActive(const QByteArray& tenantId, bool isActive) = 0;
