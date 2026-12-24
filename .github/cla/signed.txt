@@ -13,4 +13,5 @@
 # Only ImagingTools GmbH adds accounts, after the signed agreement
 # has been received.
 kucherenkord-cyber
+nikitamalygin00
 kirill-lepski   # ImagingTools GmbH, member of the organization (private membership, not seen by the CLA check), added 2026-12-21
