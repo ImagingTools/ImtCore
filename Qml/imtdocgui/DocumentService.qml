@@ -695,8 +695,18 @@ QtObject {
 				return true
 			}
 		}
-		
+
 		return false
+	}
+
+	// The view of the document shows something that is edited and saved apart from the document (e.g. a page of
+	// settings): the view handles Undo, Redo and Save then and sets the states of their commands, the undo shortcuts
+	// of the document are off. Back to false, the commands are the ones of the document again.
+	function setViewHandlesEditCommands(documentId, handlesEditCommands){
+		let documentIndex = getDocumentIndexByDocumentId(documentId);
+		if (documentIndex >= 0){
+			documentsModel.get(documentIndex).documentData.viewHandlesEditCommands = handlesEditCommands
+		}
 	}
 
 	property Component singleDocumentDataComp: Component{
@@ -710,6 +720,9 @@ QtObject {
 			property DocumentValidator documentValidator: DocumentValidator {};
 
 			property UndoRedoManager undoManager: UndoRedoManager {
+				// Only the document that is shown: the shortcuts of several open documents would be ambiguous
+				shortcutsEnabled: !singleDocumentData.viewHandlesEditCommands && (singleDocumentData.view ? singleDocumentData.view.visible : false)
+
 				onUndo: {
 					singleDocumentData.checkDocumentModel();
 					singleDocumentData.updateGui();
@@ -721,6 +734,11 @@ QtObject {
 				}
 
 				onModelChanged: {
+					// The commands are the ones of the view now (setViewHandlesEditCommands)
+					if (singleDocumentData.viewHandlesEditCommands){
+						return;
+					}
+
 					let undoSteps = getAvailableUndoSteps();
 					let redoSteps = getAvailableRedoSteps();
 
@@ -737,6 +755,8 @@ QtObject {
 			property bool modelReceived: false;
 			property bool modelInitialized: false;
 			property bool viewRegistered: false;
+			// See setViewHandlesEditCommands
+			property bool viewHandlesEditCommands: false;
 			// The data controller reports load and save errors alike; this tells which one failed.
 			property bool isSaving: false;
 
@@ -904,7 +924,8 @@ QtObject {
 			}
 
 			onIsDirtyChanged: {
-				if (view){
+				// Save is the one of the view now (setViewHandlesEditCommands)
+				if (view && !viewHandlesEditCommands){
 					if (view.commandsController){
 						view.commandsController.setCommandIsEnabled("Save", isDirty);
 					}
@@ -913,8 +934,19 @@ QtObject {
 				documentManager.documentIsDirtyChanged(documentId, isDirty);
 			}
 
+			onViewHandlesEditCommandsChanged: {
+				if (!viewHandlesEditCommands){
+					singleDocumentData.syncCommandStates()
+				}
+			}
+
 			// Processing commands that came from the view
 			function viewCommandHandle(commandId){
+				// Undo, Redo and Save of the view that handles them itself are not the ones of the document
+				if (singleDocumentData.viewHandlesEditCommands && (commandId === "Undo" || commandId === "Redo" || commandId === "Save")){
+					return;
+				}
+
 				if (singleDocumentData.undoManager){
 					singleDocumentData.undoManager.commandHandle(commandId);
 				}

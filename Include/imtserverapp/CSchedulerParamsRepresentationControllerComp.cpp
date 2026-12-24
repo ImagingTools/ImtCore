@@ -4,6 +4,7 @@
 
 
 // ImtCore includes
+#include <imtapp/CSchedulerParams.h>
 #include <imtapp/ISchedulerParams.h>
 
 
@@ -65,17 +66,37 @@ bool CSchedulerParamsRepresentationControllerComp::GetDataModelFromSdlRepresenta
 		return false;
 	}
 
-	int interval = *sdlRepresentation.interval;
-	schedulerParamsPtr->SetInterval(interval);
-
-	QString startTime = *sdlRepresentation.startTime;
+	const int interval = *sdlRepresentation.interval;
 
 	const QString format = m_dateFormatAttrPtr.IsValid() ? *m_dateFormatAttrPtr : QStringLiteral("dd-MM-yyyy HH:mm");
-	QDateTime startDateTime = QDateTime::fromString(startTime, format);
+	const QDateTime startDateTime = QDateTime::fromString(*sdlRepresentation.startTime, format);
 
+	// The start time and the interval together, and a refusal passed on: a model checking the schedule (e.g.
+	// imtsettings::CScriptedSchedulerParamsComp, whose schema refuses an interval without a start time) refuses it in
+	// CopyFrom(). Strict: the copy by the archive of a model component (iser::TCopySerializedWrap) would else take the
+	// place of a refusal
+	imtapp::CSchedulerParams sourceSchedule;
+	sourceSchedule.SetStartTime(startDateTime);
+	sourceSchedule.SetInterval(interval);
+	if (dataModel.CopyFrom(sourceSchedule, istd::IChangeable::CM_STRICT)){
+		return true;
+	}
+
+	// A model copying only from its own type: the schedule is refused if it is not taken, and the previous one is
+	// set again, so that no half of the change is kept
+	const QDateTime previousStartTime = schedulerParamsPtr->GetStartTime();
+	const int previousInterval = schedulerParamsPtr->GetInterval();
+
+	schedulerParamsPtr->SetInterval(interval);
 	schedulerParamsPtr->SetStartTime(startDateTime);
+	if ((schedulerParamsPtr->GetInterval() == interval) && (schedulerParamsPtr->GetStartTime() == startDateTime)){
+		return true;
+	}
 
-	return true;
+	schedulerParamsPtr->SetInterval(previousInterval);
+	schedulerParamsPtr->SetStartTime(previousStartTime);
+
+	return false;
 }
 
 

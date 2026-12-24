@@ -24,12 +24,12 @@ namespace imtmail
 
 
 /**
-	SMTP client over a TLS connection.
-
-	TLS is used from the start of the connection or, with the option "StartTls" of EncryptionParam, after the
-	STARTTLS command.
-	A server that refuses STARTTLS gets neither the password nor the message.
-
+	SMTP client. The connection is encrypted as the encryption (EncryptionParam, else Encryption) gives it:
+	- "ssl": implicit TLS from the start of the connection (usually port 465);
+	- "startTls": the conversation starts unencrypted and is encrypted by STARTTLS before the login (usually port 587).
+	  A server without STARTTLS is refused, the message is never sent unencrypted then;
+	- "none": no encryption, only for a relay without a login (e.g. port 25 of the local network). The user and the
+	  password are never sent over it: with a user the message is refused.
 	SendEmail() puts the message into a queue and returns at once. The messages are sent one after another on a
 	thread of the component. A message that could not be sent is tried again, up to the number of attempts of the
 	component. The result is logged.
@@ -45,7 +45,6 @@ public:
 		I_ASSIGN(m_hostParamCompPtr, "HostParam", "The property holds connection's host name parameter", false, "");
 		I_ASSIGN(m_portAttrPtr, "Port", "The property holds connection's port number", false, 465);
 		I_ASSIGN(m_portParamCompPtr, "PortParam", "The property holds connection's port number parameter", false, "");
-		I_ASSIGN(m_encryptionParamCompPtr, "EncryptionParam", "Encryption of the connection: with the option 'StartTls' it starts unencrypted and is encrypted with STARTTLS; otherwise TLS is used from the start", false, "");
 		I_ASSIGN(m_timeoutAttrPtr, "Timeout", "Timeout of one step of the conversation with the server (in msecs)", true, 5000);
 		I_ASSIGN(m_userAttrPtr, "User", "User", false, "");
 		I_ASSIGN(m_userParamCompPtr, "UserParam", "User parameter", false, "");
@@ -54,13 +53,33 @@ public:
 		I_ASSIGN(m_senderParamCompPtr, "SenderParam", "Sender of a message that has none; if empty, the user is the sender", false, "");
 		I_ASSIGN(m_maxAttemptsAttrPtr, "MaxAttempts", "Number of attempts to send a message", true, 3);
 		I_ASSIGN(m_verifyServerCertificateAttrPtr, "VerifyServerCertificate", "Check the certificate and the host name of the server; off only for a test server with a self-signed certificate", false, true);
+		I_ASSIGN(m_encryptionAttrPtr, "Encryption", "Encryption of the connection: ssl (implicit TLS), startTls or none", false, "ssl");
+		I_ASSIGN(m_encryptionParamCompPtr, "EncryptionParam", "Selection of the encryption, the IDs of its options as of Encryption; without a selection Encryption is used", false, "");
 	I_END_COMPONENT;
 
+	enum Encryption
+	{
+		/// Unknown ID of the encryption: nothing is sent
+		E_UNKNOWN,
+		E_NONE,
+		E_SSL,
+		E_START_TLS
+	};
+
 	CSmtpClientComp();
+
+	/**
+		Encryption of the ID: "none", "ssl" or "startTls".
+	*/
+	static Encryption GetEncryptionFromId(const QByteArray& encryptionId);
 
 protected:
 	QString GetUser() const;
 	QString GetSender(const ISmtpMessage& message) const;
+	/**
+		ID of the encryption: of the selected option of EncryptionParam, else Encryption.
+	*/
+	QByteArray GetEncryptionId() const;
 	QByteArray BuildMimeMessage(const ISmtpMessage& message, const QString& sender) const;
 	QByteArray ToBase64Lines(const QByteArray& data) const;
 	/**
@@ -68,14 +87,18 @@ protected:
 	*/
 	QByteArray EncodeMailbox(const QString& mailbox) const;
 	QString ExtractAddress(const QString& address) const;
-	void DeliverMessage(const QString& from, const QString& to, const QByteArray& data) const;
+	void DeliverMessage(Encryption encryption, const QString& from, const QString& to, const QByteArray& data) const;
 	bool RunSession(
+				Encryption encryption,
 				const QString& from,
 				const QString& to,
 				const QByteArray& data,
 				QString& error) const;
-	bool IsStartTlsSelected() const;
-	bool OpenConnection(QSslSocket& socket, QString& error) const;
+	/**
+		Connect to the server and read its greeting. With STARTTLS the connection is encrypted and the server greeted
+		again; the reply to the greeting of the encrypted connection is read.
+	*/
+	bool OpenSession(Encryption encryption, QSslSocket& socket, QString& error) const;
 	bool Exchange(
 				QSslSocket& socket,
 				const QByteArray& command,
@@ -99,11 +122,12 @@ private:
 	I_REF(iprm::ITextParam, m_hostParamCompPtr);
 	I_ATTR(int, m_portAttrPtr);
 	I_REF(imeas::INumericValue, m_portParamCompPtr);
-	I_REF(iprm::ISelectionParam, m_encryptionParamCompPtr);
 	I_ATTR(int, m_timeoutAttrPtr);
 	I_REF(iprm::ITextParam, m_senderParamCompPtr);
 	I_ATTR(int, m_maxAttemptsAttrPtr);
 	I_ATTR(bool, m_verifyServerCertificateAttrPtr);
+	I_ATTR(QByteArray, m_encryptionAttrPtr);
+	I_REF(iprm::ISelectionParam, m_encryptionParamCompPtr);
 
 private:
 	QAtomicInt m_isStopped;

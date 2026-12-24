@@ -28,10 +28,17 @@ private slots:
 	void testGet_SecretNotGiven();
 	void testSet_EmptySecretKept();
 	void testTextController_NeverTakesSecret();
+	void testFileNameController_RefusedPathReported();
+	void testSchedulerController_RefusalReported();
+	void testEnableableController_RefusalReported();
+	void testSelectionController_RefusalReported();
 	void testAccess_SuperuserOnly();
 	void testSet_OneNotificationAndOneAuditEvent();
 	void testSet_FromWorkerAppliedInMainThread();
 	void testSet_BusyMainThreadRefusedAndNotApplied();
+	void testAudit_ChangeWhileNotRunningReported();
+	void testAudit_UnreadableStateReported();
+	void testAudit_ReportedChangeKeptInState();
 };
 
 

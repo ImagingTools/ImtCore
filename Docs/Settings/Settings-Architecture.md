@@ -114,6 +114,9 @@ for (const IJsonRepresentationController* controllerPtr : m_representationContro
 под своими заголовками и редакторы со своими рамками. Редактор со своими группами регистрируется
 как `registerParamEditor(typeId, comp, true)` (так зарегистрированы `DatabaseAccessSettings`,
 `SchedulerParam`, `ServerConnectionParam`).
+`registerParamEditor` не заменяет уже зарегистрированный редактор. Хост встроенного конфигуратора, которому нужен
+другой редактор типа, задаёт его через `setParamEditor(typeId, comp, isFramed)` до построения формы: так страница
+Service Settings Агентино выбирает путь `FileNameParam` на машине сервиса, а не браузера.
 
 Под текущей страницей навигация `Preference` перечисляет её группы (вложенные наборы, редакторы со своими рамками и расширение
 страницы со свойством `sectionTitle`): клик прокручивает к группе, при прокрутке отмечена группа

@@ -198,6 +198,7 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 	add_subdirectory("${INCLUDE_DIR}/imtauth/CMake"			"${AUX_INCLUDE_DIR}/imtauth")
 	add_subdirectory("${INCLUDE_DIR}/imtapp/CMake"			"${AUX_INCLUDE_DIR}/imtapp")
 	add_subdirectory("${INCLUDE_DIR}/imtcrypt/CMake"		"${AUX_INCLUDE_DIR}/imtcrypt")
+	add_subdirectory("${INCLUDE_DIR}/imtsettings/CMake"	"${AUX_INCLUDE_DIR}/imtsettings")
 	add_subdirectory("${INCLUDE_DIR}/imtdesk/CMake"			"${AUX_INCLUDE_DIR}/imtdesk")
 	add_subdirectory("${INCLUDE_DIR}/imttag/CMake"			"${AUX_INCLUDE_DIR}/imttag")
 	add_subdirectory("${INCLUDE_DIR}/imtdev/CMake"			"${AUX_INCLUDE_DIR}/imtdev")
@@ -416,6 +417,9 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${IMPL_DIR}/ImtCryptPck/CMake" "${AUX_INCLUDE_DIR}/ImtCryptPck")
 		add_dependencies(ImtCryptPck imtbase imtcrypt)
+
+		add_subdirectory("${IMPL_DIR}/ImtSettingsPck/CMake" "${AUX_INCLUDE_DIR}/ImtSettingsPck")
+		add_dependencies(ImtSettingsPck imtsettings)
 
 		add_subdirectory("${IMPL_DIR}/ImtReportGuiPck/CMake" "${AUX_INCLUDE_DIR}/ImtReportGuiPck")
 		add_dependencies(ImtReportGuiPck imtreport imtreportgui)
@@ -781,6 +785,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${TESTS_DIR}/SecretStoreTest/CMake" "${AUX_INCLUDE_DIR}/SecretStoreTest")
 		add_dependencies(SecretStoreTest imtbase imtcrypt)
+
+		add_subdirectory("${TESTS_DIR}/ScriptedSettingsTest/CMake" "${AUX_INCLUDE_DIR}/ScriptedSettingsTest")
+		add_dependencies(ScriptedSettingsTest imtbase imtsettings)
+
+		add_subdirectory("${TESTS_DIR}/ConnectionSettingsTest/CMake" "${AUX_INCLUDE_DIR}/ConnectionSettingsTest")
+		add_dependencies(ConnectionSettingsTest imtcom imtdb imtsettings)
 
 		add_subdirectory("${TESTS_DIR}/CollectionDocumentServiceTest/CMake" "${AUX_INCLUDE_DIR}/CollectionDocumentServiceTest")
 		add_dependencies(CollectionDocumentServiceTest imtbase imtdoc)

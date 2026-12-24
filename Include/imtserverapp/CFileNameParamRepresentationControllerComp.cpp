@@ -3,8 +3,11 @@
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/Settings.h>
 
 
+// Qt includes
+#include <QtCore/QDir>
+
 // ACF includes
-#include <ifile/IFileNameParam.h>
+#include <ifile/CFileNameParam.h>
 
 
 namespace imtserverapp
@@ -60,11 +63,40 @@ bool CFileNameParamRepresentationControllerComp::GetDataModelFromSdlRepresentati
 		return false;
 	}
 
-	if (sdlRepresentation.path){
-		fileNameParamPtr->SetPath(*sdlRepresentation.path);
+	if (!sdlRepresentation.path){
+		return true;
 	}
 
-	return true;
+	const QString path = *sdlRepresentation.path;
+
+	// SetPath() cannot refuse a path: a model checking it (e.g. imtsettings::CScriptedFileNameParamComp, whose
+	// schema may refuse a path out of the data folder) refuses it in CopyFrom(). Strict: the copy by the archive of
+	// a model component (iser::TCopySerializedWrap) would else take the place of a refusal
+	ifile::CFileNameParam sourcePath;
+	sourcePath.SetPath(path);
+	if (dataModel.CopyFrom(sourcePath, istd::IChangeable::CM_STRICT)){
+		return true;
+	}
+
+	// A model copying only from its own type: the path is refused if it is not taken
+	const QString previousPath = fileNameParamPtr->GetPath();
+	fileNameParamPtr->SetPath(path);
+
+	return !IsSamePath(fileNameParamPtr->GetPath(), previousPath) || IsSamePath(path, previousPath);
+}
+
+
+// private static methods
+
+bool CFileNameParamRepresentationControllerComp::IsSamePath(const QString& first, const QString& second)
+{
+#ifdef Q_OS_WIN
+	const Qt::CaseSensitivity caseSensitivity = Qt::CaseInsensitive;
+#else
+	const Qt::CaseSensitivity caseSensitivity = Qt::CaseSensitive;
+#endif
+
+	return QDir::cleanPath(QDir::fromNativeSeparators(first)).compare(QDir::cleanPath(QDir::fromNativeSeparators(second)), caseSensitivity) == 0;
 }
 
 

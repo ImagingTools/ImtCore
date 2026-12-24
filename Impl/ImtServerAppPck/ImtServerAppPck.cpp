@@ -191,6 +191,11 @@ I_EXPORT_COMPONENT(
 			"Secret Store QML Controller");
 
 I_EXPORT_COMPONENT(
+			SettingsCommandLineHandler,
+			"Export and import of the settings of a configurator on the command line",
+			"Settings Command Line Export Import Configurator");
+
+I_EXPORT_COMPONENT(
 			FeaturePackageRepresentationController,
 			"Controller for feature package representation",
 			"FeaturePackage Package Features Controller Representation");

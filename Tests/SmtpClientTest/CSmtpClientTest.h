@@ -1,30 +1,31 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #pragma once
 
-
 // Qt includes
 #include <QtCore/QObject>
 #include <QtTest/QtTest>
 
 
 /**
-	Test of the SMTP client (CSmtpClientComp) against a server in the same process
+	Test of the encryption of imtmail::CSmtpClientComp against an SMTP server of the test: implicit TLS, STARTTLS and
+	no encryption. The certificate of the server is made at every start, no key is kept in the repository.
 */
 class CSmtpClientTest: public QObject
 {
 	Q_OBJECT
 
 private slots:
-	void cleanup();
+	void initTestCase();
 
-	void testDelivery_data();
-	void testDelivery();
-	void testStartTls_RefusedByServer();
-	void testStartTls_DataBeforeEncryptionRefused();
-	void testUntrustedCertificateRefused_data();
-	void testUntrustedCertificateRefused();
-	void testSender_data();
-	void testSender();
-	void testSenderHeader_data();
-	void testSenderHeader();
+	void testEncryptionIds();
+	void testSsl();
+	void testStartTls();
+	void testStartTlsNotOffered();
+	void testStartTlsInjection();
+	void testNoneWithoutUser();
+	void testNoneWithUserIsRefused();
+	void testUnknownEncryptionIsRefused();
+	void testEncryptionParam();
 };
+
+

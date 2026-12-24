@@ -11,6 +11,7 @@
 #include <imtdb/CSqliteConnectionConfiguratorComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
 #include <imtdb/CDatabaseAccessSettingsComp.h>
+#include <imtdb/CScriptedDatabaseAccessSettingsComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateLegacyComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateCompBase.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
@@ -44,6 +45,7 @@ typedef imtdb::CDatabaseEngineComp SqlDatabaseEngine;
 typedef imtdb::CSqliteConnectionConfiguratorComp SqliteConnectionConfigurator;
 typedef icomp::TModelCompWrap<imtdb::CSqlDatabaseObjectCollectionComp> SqlDatabaseCollection;
 typedef icomp::TModelCompWrap<imtdb::CDatabaseAccessSettingsComp> DatabaseAccessSettings;
+typedef icomp::TModelCompWrap<imtdb::CScriptedDatabaseAccessSettingsComp> ScriptedDatabaseAccessSettings;
 typedef imtdb::CSqlDatabaseDocumentDelegateLegacyComp SqlDatabaseDocumentDelegateLegacy;
 typedef imtdb::CSqlDatabaseDocumentDelegateComp SqlDatabaseDocumentDelegate;
 typedef imtdb::CSqlDatabaseFileDocumentDelegateComp SqlDatabaseFileDocumentDelegate;

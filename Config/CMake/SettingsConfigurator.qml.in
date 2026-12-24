@@ -1,10 +1,13 @@
+// ImtCore SettingsConfigurator.qml
 // Generated at build time by GenerateSettingsConfiguratorQml.cmake from
 //   @CONFIGURATOR_SETTINGS_ACC_NAME@ (element @CONFIGURATOR_SETTINGS_ELEMENT@) and
 //   @CONFIGURATOR_APPLICATION_ACC_NAME@ (element @CONFIGURATOR_APPLICATION_ELEMENT@).
 // Do not edit: change the ACC files instead.
+// The file is in the settings resources of the application (<binary>.settingsResources.zip next to the binary).
+// The first line is the signature Agentino finds the file by in the resources of an older service binary.
 
-import QtQuick 2.12
-import Qt.labs.platform 1.1
+import QtQml 2.12
+@CONFIGURATOR_PLATFORM_IMPORT@
 
 /*
 	Access to the settings file of the application.
@@ -16,6 +19,11 @@ import Qt.labs.platform 1.1
 	Reading and writing go over XMLHttpRequest on a file URL: the application must
 	set QML_XHR_ALLOW_FILE_READ=1 and QML_XHR_ALLOW_FILE_WRITE=1 before the QML
 	engine is created.
+
+	The connections of the service and its tracing level (as the ConnectionCollection
+	of the ACC describes them) are read from and changed in the content of the file
+	with getConnections(), setConnection(), getTracingLevel() and setTracingLevel():
+	Agentino gets the settings of the service with them.
 */
 QtObject {
 	id: configurator
@@ -30,6 +38,21 @@ QtObject {
 	readonly property string companyName: "@CONFIGURATOR_COMPANY_NAME@"
 	readonly property string productName: "@CONFIGURATOR_PRODUCT_NAME@"
 	readonly property string applicationName: "@CONFIGURATOR_APPLICATION_NAME@"
+
+	// Service type and version (ServiceTypeId of the ConnectionCollection in ACC, SERVICE_VERSION of the build).
+	readonly property string serviceTypeId: "@CONFIGURATOR_SERVICE_TYPE_ID@"
+	readonly property string serviceVersion: "@CONFIGURATOR_SERVICE_VERSION@"
+
+	/*
+		Connections of the service (ConnectionCollection in ACC). The id of a connection is
+		its service type id; connectionType: 0 - input, 1 - output; path - ids of the
+		parameters of the server connection interface in the settings file.
+	*/
+	readonly property var connections: @CONFIGURATOR_CONNECTIONS@
+
+	// Ids of the parameters of the tracing level in the settings file, empty if not configured.
+	readonly property var tracingLevelPath: @CONFIGURATOR_TRACING_LEVEL_PATH@
+	readonly property int defaultTracingLevel: @CONFIGURATOR_DEFAULT_TRACING_LEVEL@
 
 	signal settingsRead(string content)
 	signal settingsReadFailed(string errorMessage)
@@ -81,6 +104,12 @@ QtObject {
 
 		default: // QStandardPaths::StandardLocation, depends on the user
 			if (locationType >= 0 && locationType < 100){
+				// Qt.labs.platform is imported for these location types only
+				if (typeof StandardPaths === "undefined"){
+					console.warn("SettingsConfigurator: StandardPaths of Qt.labs.platform is not available")
+					return ""
+				}
+
 				return __urlToLocalPath(StandardPaths.writableLocation(locationType))
 			}
 
@@ -151,6 +180,340 @@ QtObject {
 					finish(false, qsTr("Unable to write the settings file %1").arg(filePath))
 				}
 			})
+		})
+	}
+
+	/*
+		Connections of the service with the host and the ports from the settings content
+		(as readSettings() gives it); a value the content has not is the default from ACC.
+		Returns [{id, name, description, serviceTypeId, connectionType, host, httpPort,
+		webSocketPort, defaultHost, defaultHttpPort, defaultWebSocketPort, path}]; path is the path
+		of the parameter in the settings file (ids separated by '/', the legacyPath of a schema).
+	*/
+	function getConnections(content){
+		let document = __parseXml(content || "")
+		let result = []
+
+		for (let i = 0; i < connections.length; ++i){
+			let connection = connections[i]
+			let item = {
+				"id": connection.id,
+				"name": connection.name,
+				"description": connection.description,
+				"serviceTypeId": connection.serviceTypeId,
+				"connectionType": connection.connectionType,
+				"host": connection.defaultHost,
+				"httpPort": connection.defaultHttpPort,
+				"webSocketPort": connection.defaultWebSocketPort,
+				"defaultHost": connection.defaultHost,
+				"defaultHttpPort": connection.defaultHttpPort,
+				"defaultWebSocketPort": connection.defaultWebSocketPort,
+				"path": connection.path.join("/")
+			}
+
+			let parameterNode = __findParameter(document, connection.path)
+			if (parameterNode){
+				let hostNode = __childNode(parameterNode, "Host", "", "")
+				if (hostNode){
+					item.host = __decodeXml(content.substring(hostNode.contentStart, hostNode.contentEnd)).trim()
+				}
+
+				let httpPort = parseInt(__interfacePort(parameterNode, "http"))
+				if (!isNaN(httpPort)){
+					item.httpPort = httpPort
+				}
+
+				let webSocketPort = parseInt(__interfacePort(parameterNode, "websocket"))
+				if (!isNaN(webSocketPort)){
+					item.webSocketPort = webSocketPort
+				}
+			}
+
+			result.push(item)
+		}
+
+		return result
+	}
+
+	/*
+		Sets the host and the ports of the connection CONNECTION_ID in the settings content.
+		Returns the changed content or an empty string if the content has not the connection.
+	*/
+	function setConnection(content, connectionId, host, httpPort, webSocketPort){
+		let connection = __findConnection(connectionId)
+		if (!connection){
+			return ""
+		}
+
+		let document = __parseXml(content || "")
+		let parameterNode = __findParameter(document, connection.path)
+		if (!parameterNode){
+			return ""
+		}
+
+		let hostNode = __childNode(parameterNode, "Host", "", "")
+		let interfacesNode = __childNode(parameterNode, "Interfaces", "", "")
+		if (!hostNode || !interfacesNode){
+			return ""
+		}
+
+		let edits = []
+		if (hostNode.selfClosing){
+			edits.push({"start": hostNode.start, "end": hostNode.end, "text": "<Host>" + __encodeXml(String(host)) + "</Host>"})
+		}
+		else{
+			edits.push({"start": hostNode.contentStart, "end": hostNode.contentEnd, "text": __encodeXml(String(host))})
+		}
+
+		let ports = [["http", httpPort], ["websocket", webSocketPort]]
+		let missingInterfaces = ""
+		for (let i = 0; i < ports.length; ++i){
+			let interfaceNode = __childNode(interfacesNode, "Interface", "Protocol", ports[i][0])
+			if (interfaceNode){
+				let portAttribute = interfaceNode.attributes["Port"]
+				if (!portAttribute){
+					return ""
+				}
+
+				edits.push({"start": portAttribute.valueStart, "end": portAttribute.valueEnd, "text": String(parseInt(ports[i][1]))})
+			}
+			else{
+				missingInterfaces += "<Interface Protocol=\"" + ports[i][0] + "\" Port=\"" + parseInt(ports[i][1]) + "\"/>"
+			}
+		}
+
+		if (missingInterfaces !== ""){
+			if (interfacesNode.selfClosing){
+				edits.push({"start": interfacesNode.start, "end": interfacesNode.end, "text": "<Interfaces>" + missingInterfaces + "</Interfaces>"})
+			}
+			else{
+				edits.push({"start": interfacesNode.contentEnd, "end": interfacesNode.contentEnd, "text": missingInterfaces})
+			}
+		}
+
+		return __applyEdits(content, edits)
+	}
+
+	// Tracing level of the service in the settings content, defaultTracingLevel if the content has not it.
+	function getTracingLevel(content){
+		let tracingNode = __findParameter(__parseXml(content || ""), tracingLevelPath)
+		if (tracingNode && tracingNode.attributes["TracingLevel"]){
+			let tracingLevel = parseInt(tracingNode.attributes["TracingLevel"].value)
+			if (!isNaN(tracingLevel)){
+				return tracingLevel
+			}
+		}
+
+		return defaultTracingLevel
+	}
+
+	/*
+		Sets the tracing level in the settings content.
+		Returns the changed content or an empty string if the content has not the tracing level.
+	*/
+	function setTracingLevel(content, tracingLevel){
+		let tracingNode = __findParameter(__parseXml(content || ""), tracingLevelPath)
+		if (!tracingNode){
+			return ""
+		}
+
+		let value = String(parseInt(tracingLevel))
+		let attribute = tracingNode.attributes["TracingLevel"]
+		if (attribute){
+			return __applyEdits(content, [{"start": attribute.valueStart, "end": attribute.valueEnd, "text": value}])
+		}
+
+		return __applyEdits(content, [{"start": tracingNode.nameEnd, "end": tracingNode.nameEnd, "text": " TracingLevel=\"" + value + "\""}])
+	}
+
+	function __findConnection(connectionId){
+		for (let i = 0; i < connections.length; ++i){
+			if (connections[i].id === String(connectionId)){
+				return connections[i]
+			}
+		}
+
+		return null
+	}
+
+	// <Acf><Parameters><Parameter Id="path[0]"><Parameters><Parameter Id="path[1]">...
+	function __findParameter(document, path){
+		if (!path || path.length === 0){
+			return null
+		}
+
+		let node = __childNode(document, "Acf", "", "")
+		for (let i = 0; node && i < path.length; ++i){
+			let parametersNode = __childNode(node, "Parameters", "", "")
+			node = parametersNode ? __childNode(parametersNode, "Parameter", "Id", path[i]) : null
+		}
+
+		return node
+	}
+
+	function __childNode(node, name, attributeName, attributeValue){
+		for (let i = 0; i < node.children.length; ++i){
+			let child = node.children[i]
+			if (child.name !== name){
+				continue
+			}
+
+			if (attributeName === "" || (child.attributes[attributeName] && child.attributes[attributeName].value === attributeValue)){
+				return child
+			}
+		}
+
+		return null
+	}
+
+	function __interfacePort(parameterNode, protocol){
+		let interfacesNode = __childNode(parameterNode, "Interfaces", "", "")
+		let interfaceNode = interfacesNode ? __childNode(interfacesNode, "Interface", "Protocol", protocol) : null
+		if (interfaceNode && interfaceNode.attributes["Port"]){
+			return interfaceNode.attributes["Port"].value
+		}
+
+		return ""
+	}
+
+	/*
+		Minimal XML parser keeping the positions in the text, so that a change replaces only
+		the changed value. A node: {name, attributes: {name: {value, valueStart, valueEnd}},
+		children, selfClosing, start, nameEnd, contentStart, contentEnd, end}.
+	*/
+	function __parseXml(text){
+		let document = {"name": "", "attributes": {}, "children": [], "selfClosing": false, "start": 0, "nameEnd": 0, "contentStart": 0, "contentEnd": text.length, "end": text.length}
+		let stack = [document]
+		let position = 0
+
+		while (true){
+			let tagStart = text.indexOf("<", position)
+			if (tagStart < 0){
+				break
+			}
+
+			if (text.startsWith("<!--", tagStart)){
+				let commentEnd = text.indexOf("-->", tagStart + 4)
+				if (commentEnd < 0){
+					break
+				}
+
+				position = commentEnd + 3
+				continue
+			}
+
+			if (text.startsWith("<![CDATA[", tagStart)){
+				let dataEnd = text.indexOf("]]>", tagStart + 9)
+				if (dataEnd < 0){
+					break
+				}
+
+				position = dataEnd + 3
+				continue
+			}
+
+			let tagEnd = __tagEnd(text, tagStart)
+			if (tagEnd < 0){
+				break
+			}
+
+			let nextChar = text.charAt(tagStart + 1)
+			if (nextChar === "?" || nextChar === "!"){
+				position = tagEnd + 1
+				continue
+			}
+
+			if (nextChar === "/"){
+				if (stack.length > 1){
+					let closedNode = stack.pop()
+					closedNode.contentEnd = tagStart
+					closedNode.end = tagEnd + 1
+				}
+
+				position = tagEnd + 1
+				continue
+			}
+
+			let nameMatch = /^[^\s\/>]+/.exec(text.substring(tagStart + 1, tagEnd))
+			let name = nameMatch ? nameMatch[0] : ""
+			let selfClosing = text.charAt(tagEnd - 1) === "/"
+			let node = {
+				"name": name,
+				"attributes": {},
+				"children": [],
+				"selfClosing": selfClosing,
+				"start": tagStart,
+				"nameEnd": tagStart + 1 + name.length,
+				"contentStart": tagEnd + 1,
+				"contentEnd": tagEnd + 1,
+				"end": tagEnd + 1
+			}
+
+			let attributesText = text.substring(node.nameEnd, tagEnd)
+			let attributeExpression = /([^\s=\/>]+)\s*=\s*("([^"]*)"|'([^']*)')/g
+			let match
+			while ((match = attributeExpression.exec(attributesText)) !== null){
+				let rawValue = match[3] !== undefined ? match[3] : match[4]
+				let valueStart = node.nameEnd + match.index + match[0].length - match[2].length + 1
+				node.attributes[match[1]] = {"value": __decodeXml(rawValue), "valueStart": valueStart, "valueEnd": valueStart + rawValue.length}
+			}
+
+			stack[stack.length - 1].children.push(node)
+			if (!selfClosing){
+				stack.push(node)
+			}
+
+			position = tagEnd + 1
+		}
+
+		return document
+	}
+
+	// Position of the '>' closing the tag at TAG_START, quoted attribute values skipped.
+	function __tagEnd(text, tagStart){
+		let quote = ""
+		for (let i = tagStart + 1; i < text.length; ++i){
+			let character = text.charAt(i)
+			if (quote !== ""){
+				if (character === quote){
+					quote = ""
+				}
+			}
+			else if (character === "\"" || character === "'"){
+				quote = character
+			}
+			else if (character === ">"){
+				return i
+			}
+		}
+
+		return -1
+	}
+
+	function __applyEdits(text, edits){
+		edits.sort(function(first, second){ return second.start - first.start })
+		for (let i = 0; i < edits.length; ++i){
+			text = text.substring(0, edits[i].start) + edits[i].text + text.substring(edits[i].end)
+		}
+
+		return text
+	}
+
+	function __encodeXml(text){
+		return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;")
+	}
+
+	function __decodeXml(text){
+		return text.replace(/&(#x[0-9A-Fa-f]+|#[0-9]+|lt|gt|quot|apos|amp);/g, function(entity, code){
+			switch (code){
+			case "lt": return "<"
+			case "gt": return ">"
+			case "quot": return "\""
+			case "apos": return "'"
+			case "amp": return "&"
+			}
+
+			return String.fromCharCode(code.charAt(1) === "x" ? parseInt(code.substring(2), 16) : parseInt(code.substring(1), 10))
 		})
 	}
 

@@ -10,22 +10,29 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
 #include <QtCore/QTranslator>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
+#include <ifile/CFileNameParam.h>
 #include <imod/CSingleModelObserverBase.h>
+#include <imod/TModelWrap.h>
 #include <iprm/CComposedParamsSetComp.h>
+#include <iprm/CEnableableParam.h>
 #include <iprm/COptionsManager.h>
+#include <iprm/CSelectionParam.h>
 #include <iprm/ITextParam.h>
 #include <iqt/ITranslationManager.h>
+#include <istd/CChangeNotifier.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ACF-Solutions includes
 #include <imeas/CNumericConstraintsComp.h>
 
 // ImtCore includes
+#include <imtapp/CSchedulerParams.h>
 #include <imtauth/CSettingsAuditComp.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/SecurityAudit.h>
@@ -36,8 +43,12 @@
 #include <imtgql/CGqlContext.h>
 #include <imthttp/Test/TSimModelComponentPtr.h>
 #include <imtserverapp/CConstrainedIntegerParamRepresentationControllerComp.h>
+#include <imtserverapp/CEnableableParamRepresentationControllerComp.h>
+#include <imtserverapp/CFileNameParamRepresentationControllerComp.h>
 #include <imtserverapp/CParamSetRepresentationControllerComp.h>
+#include <imtserverapp/CSchedulerParamsRepresentationControllerComp.h>
 #include <imtserverapp/CSecretParamRepresentationControllerComp.h>
+#include <imtserverapp/CSelectionParamRepresentationControllerComp.h>
 #include <imtserverapp/CTextParamRepresentationControllerComp.h>
 #include <imtservergql/CServerSettingsControllerComp.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ServerSettings.h>
@@ -48,6 +59,123 @@ namespace
 
 
 static const QString s_secret = QStringLiteral("SmtpSecret-4711");
+
+
+/// A path checked as by imtsettings::CScriptedFileNameParamComp: a path with "Refused" is refused by CopyFrom() and ignored by SetPath()
+class CCheckedFileName: public ifile::CFileNameParam
+{
+public:
+	typedef ifile::CFileNameParam BaseClass;
+
+	virtual void SetPath(const QString& path) override
+	{
+		if (!path.contains(QStringLiteral("Refused"))){
+			BaseClass::SetPath(path);
+		}
+	}
+
+	virtual bool CopyFrom(const istd::IChangeable& object, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		const ifile::IFileNameParam* sourcePtr = dynamic_cast<const ifile::IFileNameParam*>(&object);
+		if ((sourcePtr == nullptr) || sourcePtr->GetPath().contains(QStringLiteral("Refused"))){
+			return false;
+		}
+
+		BaseClass::SetPath(sourcePtr->GetPath());
+
+		return true;
+	}
+};
+
+
+/// A schedule checked as by imtsettings::CScriptedSchedulerParamsComp: an interval without a start time is refused
+class CCheckedSchedule: public imtapp::CSchedulerParams
+{
+public:
+	typedef imtapp::CSchedulerParams BaseClass;
+
+	virtual void SetStartTime(const QDateTime& startTime) override
+	{
+		if (startTime.isValid() || (GetInterval() <= 0)){
+			BaseClass::SetStartTime(startTime);
+		}
+	}
+
+	virtual void SetInterval(int interval) override
+	{
+		if (GetStartTime().isValid() || (interval <= 0)){
+			BaseClass::SetInterval(interval);
+		}
+	}
+
+	virtual bool CopyFrom(const istd::IChangeable& object, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		const imtapp::ISchedulerParams* sourcePtr = dynamic_cast<const imtapp::ISchedulerParams*>(&object);
+		if ((sourcePtr == nullptr) || ((sourcePtr->GetInterval() > 0) && !sourcePtr->GetStartTime().isValid())){
+			return false;
+		}
+
+		istd::CChangeNotifier notifier(this);
+
+		m_startTime = sourcePtr->GetStartTime();
+		m_interval = sourcePtr->GetInterval();
+
+		return true;
+	}
+};
+
+
+/// A schedule copying only from its own type: CopyFrom() refuses every source, SetInterval() ignores an interval over a day
+class COwnTypeSchedule: public imtapp::CSchedulerParams
+{
+public:
+	typedef imtapp::CSchedulerParams BaseClass;
+
+	virtual void SetInterval(int interval) override
+	{
+		if (interval <= 86400){
+			BaseClass::SetInterval(interval);
+		}
+	}
+
+	virtual bool CopyFrom(const istd::IChangeable& /*object*/, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		return false;
+	}
+};
+
+
+/// A state that cannot be changed: SetEnabled() refuses any state
+class CFixedEnableable: public iprm::CEnableableParam
+{
+public:
+	virtual bool IsEnablingAllowed() const override
+	{
+		return false;
+	}
+};
+
+
+/// A selection that cannot be changed: SetSelectedOptionIndex() refuses any index
+class CFixedSelection: public iprm::CSelectionParam
+{
+public:
+	virtual bool SetSelectedOptionIndex(int /*index*/) override
+	{
+		return false;
+	}
+};
+
+
+/// A path copying only from its own type, e.g. imtbase::CUrlParam
+class COwnTypeFileName: public CCheckedFileName
+{
+public:
+	virtual bool CopyFrom(const istd::IChangeable& /*object*/, CompatibilityMode /*mode*/ = CM_WITHOUT_REFS) override
+	{
+		return false;
+	}
+};
 
 
 class CUser: public imtauth::CUserInfo
@@ -278,8 +406,9 @@ struct CFixture
 	/**
 		\param isTextControllerFirst	Order of the sub-controllers; the text controller first must not take the secret
 		\param isSecretStoreReadOnly	The password is kept in a store that refuses a change
+		\param auditSettingsFilePath	Settings file of the audit, next to which it keeps the state of the last run
 	*/
-	explicit CFixture(bool isTextControllerFirst = true, bool areUnknownParamsRefused = true, int applyTimeout = 10000, bool isSecretStoreReadOnly = false)
+	explicit CFixture(bool isTextControllerFirst = true, bool areUnknownParamsRefused = true, int applyTimeout = 10000, bool isSecretStoreReadOnly = false, const QString& auditSettingsFilePath = QString())
 	{
 		host->InitComponent();
 		host->SetText("smtp.example.com");
@@ -347,6 +476,9 @@ struct CFixture
 		settingsAudit->SetRef("Settings", settings);
 		settingsAudit->SetRef("SecurityAuditLog", auditLog);
 		settingsAudit->SetStringAttr("SettingsName", "Server settings");
+		if (!auditSettingsFilePath.isEmpty()){
+			settingsAudit->SetStringAttr("SettingsFilePath", auditSettingsFilePath);
+		}
 		settingsAudit->InitComponent();
 
 		controller->InsertMultiAttr("CommandIds", QByteArray("GetServerSettings"));
@@ -672,6 +804,141 @@ void CServerSettingsTest::testTextController_NeverTakesSecret()
 }
 
 
+void CServerSettingsTest::testFileNameController_RefusedPathReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CFileNameParamRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	auto representation = [](const QString& path){
+		return QJsonObject{{"__typename", "FileNameParam"}, {"path", path}, {"pathType", 2}};
+	};
+
+	ifile::CFileNameParam plainPath;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("C:/Data/Refused"), plainPath));
+	QCOMPARE(plainPath.GetPath(), QString("C:/Data/Refused"));
+
+	// As the model components: a refused copy would else be made by the archive (iser::TCopySerializedWrap)
+	imod::TModelWrap<CCheckedFileName> checkedPath;
+	checkedPath.SetPath("C:/Data/Backups");
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("C:/Data/Other"), checkedPath));
+	QCOMPARE(checkedPath.GetPath(), QString("C:/Data/Other"));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("D:/Refused"), checkedPath));
+	QCOMPARE(checkedPath.GetPath(), QString("C:/Data/Other"));
+
+	// CopyFrom() refuses every source: the path is taken by SetPath(), a path not taken is refused
+	imod::TModelWrap<COwnTypeFileName> ownTypePath;
+	ownTypePath.SetPath("C:/Data/Backups");
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("C:/Data/Other"), ownTypePath));
+	QCOMPARE(ownTypePath.GetPath(), QString("C:/Data/Other"));
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("c:\\data\\other"), ownTypePath));
+	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("D:/Refused"), ownTypePath));
+	QCOMPARE(ownTypePath.GetPath(), QString("c:\\data\\other"));
+}
+
+
+void CServerSettingsTest::testSchedulerController_RefusalReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CSchedulerParamsRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	auto representation = [](const QString& startTime, int interval){
+		return QJsonObject{{"__typename", "SchedulerParam"}, {"startTime", startTime}, {"interval", interval}};
+	};
+	const QDateTime sixOClock = QDateTime::fromString("01-01-2000 06:00", "dd-MM-yyyy HH:mm");
+
+	imtapp::CSchedulerParams plainSchedule;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("01-01-2000 06:00", 604800), plainSchedule));
+	QCOMPARE(plainSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(plainSchedule.GetInterval(), 604800);
+
+	// The start time and the interval together; a refused schedule changes nothing
+	imod::TModelWrap<CCheckedSchedule> checkedSchedule;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("01-01-2000 06:00", 86400), checkedSchedule));
+	QCOMPARE(checkedSchedule.GetInterval(), 86400);
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("", 3600), checkedSchedule));
+	QCOMPARE(checkedSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(checkedSchedule.GetInterval(), 86400);
+
+	// CopyFrom() refuses every source: the schedule is set, a schedule not taken is refused and no half of it kept
+	imod::TModelWrap<COwnTypeSchedule> ownTypeSchedule;
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation("01-01-2000 06:00", 3600), ownTypeSchedule));
+	QCOMPARE(ownTypeSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(ownTypeSchedule.GetInterval(), 3600);
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation("01-01-2000 07:00", 604800), ownTypeSchedule));
+	QCOMPARE(ownTypeSchedule.GetStartTime(), sixOClock);
+	QCOMPARE(ownTypeSchedule.GetInterval(), 3600);
+}
+
+
+void CServerSettingsTest::testEnableableController_RefusalReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CEnableableParamRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	const QJsonObject enabled{{"__typename", "EnableableParam"}, {"value", true}};
+	const QJsonObject disabled{{"__typename", "EnableableParam"}, {"value", false}};
+
+	iprm::CEnableableParam param;
+	QVERIFY(representationController.GetDataModelFromRepresentation(disabled, param));
+	QVERIFY(!param.IsEnabled());
+	QVERIFY(representationController.GetDataModelFromRepresentation(enabled, param));
+	QVERIFY(param.IsEnabled());
+
+	// The refusal of a change is reported; the unchanged state of a fixed model is not a refusal
+	CFixedEnableable fixedParam;
+	const bool isFixedEnabled = fixedParam.IsEnabled();
+	QVERIFY(representationController.GetDataModelFromRepresentation(isFixedEnabled ? enabled : disabled, fixedParam));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(isFixedEnabled ? disabled : enabled, fixedParam));
+	QCOMPARE(fixedParam.IsEnabled(), isFixedEnabled);
+}
+
+
+void CServerSettingsTest::testSelectionController_RefusalReported()
+{
+	icomp::TSimComponentWrap<imtserverapp::CSelectionParamRepresentationControllerComp> controller;
+	controller.InitComponent();
+	const imtserverapp::IJsonRepresentationController& representationController = controller;
+
+	iprm::COptionsManager options;
+	options.InsertOption("SSL/TLS", "ssl");
+	options.InsertOption("STARTTLS", "startTls");
+	options.InsertOption("None", "none");
+	options.SetOptionEnabled(2, false);
+
+	auto representation = [&representationController](const iprm::CSelectionParam& param, int index){
+		QJsonObject retVal;
+		if (representationController.GetRepresentationFromDataModel(param, retVal)){
+			retVal["selectedIndex"] = index;
+		}
+
+		return retVal;
+	};
+
+	iprm::CSelectionParam param;
+	param.SetSelectionConstraints(&options);
+	QVERIFY(param.SetSelectedOptionIndex(0));
+
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation(param, 1), param));
+	QCOMPARE(param.GetSelectedOptionIndex(), 1);
+
+	// A disabled option is refused by the model
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation(param, 2), param));
+	QCOMPARE(param.GetSelectedOptionIndex(), 1);
+
+	// The unchanged selection of a fixed model is not a refusal, a change is refused
+	CFixedSelection fixedParam;
+	fixedParam.SetSelectionConstraints(&options);
+	QVERIFY(fixedParam.iprm::CSelectionParam::SetSelectedOptionIndex(1));
+	QVERIFY(representationController.GetDataModelFromRepresentation(representation(fixedParam, 1), fixedParam));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(representation(fixedParam, 0), fixedParam));
+	QCOMPARE(fixedParam.GetSelectedOptionIndex(), 1);
+}
+
+
 void CServerSettingsTest::testAccess_SuperuserOnly()
 {
 	CFixture fixture;
@@ -782,6 +1049,109 @@ void CServerSettingsTest::testSet_BusyMainThreadRefusedAndNotApplied()
 	// The task queued for the main thread is not run any more
 	QCoreApplication::processEvents();
 	QCOMPARE(fixture.note->GetText(), QString("first"));
+}
+
+
+void CServerSettingsTest::testAudit_ChangeWhileNotRunningReported()
+{
+	QTemporaryDir folder;
+	QVERIFY(folder.isValid());
+	const QString settingsFilePath = folder.filePath("Settings.xml");
+	const QString stateFilePath = imtauth::CSettingsAuditComp::GetStateFilePath(settingsFilePath);
+	QCOMPARE(stateFilePath, folder.filePath("Settings.audit.json"));
+
+	{
+		// The first run: no state yet, no event
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+		QVERIFY(QFile::exists(stateFilePath));
+
+		// A change while running is reported and kept in the state
+		fixture.note->SetText("second");
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+	}
+
+	// The state holds digests, never a value
+	QFile stateFile(stateFilePath);
+	QVERIFY(stateFile.open(QIODevice::ReadOnly));
+	const QByteArray stateContent = stateFile.readAll();
+	stateFile.close();
+	QVERIFY(!stateContent.contains("second"));
+	QVERIFY(!stateContent.contains("smtp.example.com"));
+	QVERIFY(!stateContent.contains(s_secret.toUtf8()));
+
+	{
+		// The next run starts with the note "first": changed while the application did not run
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+		const imtauth::ISecurityAuditLog::Event& event = fixture.auditLog->m_events.first();
+		QCOMPARE(event.eventId, imtauth::SecurityAuditEvents::s_configurationChanged);
+		QCOMPARE(event.outcome, imtauth::ISecurityAuditLog::O_SUCCESS);
+		QVERIFY(event.actorId.isEmpty());
+		QCOMPARE(event.subjectId, QByteArray("Server settings"));
+		QVERIFY2(event.details.startsWith("Changed while the application did not run: ") && event.details.contains("Sessions") && !event.details.contains("Smtp"), qPrintable(event.details));
+	}
+
+	{
+		// Nothing changed since then: no event
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+	}
+}
+
+
+void CServerSettingsTest::testAudit_UnreadableStateReported()
+{
+	QTemporaryDir folder;
+	QVERIFY(folder.isValid());
+	const QString settingsFilePath = folder.filePath("Settings.xml");
+	const QString stateFilePath = imtauth::CSettingsAuditComp::GetStateFilePath(settingsFilePath);
+
+	QFile stateFile(stateFilePath);
+	QVERIFY(stateFile.open(QIODevice::WriteOnly));
+	stateFile.write("no state");
+	stateFile.close();
+
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+		const imtauth::ISecurityAuditLog::Event& event = fixture.auditLog->m_events.first();
+		QCOMPARE(event.eventId, imtauth::SecurityAuditEvents::s_configurationChanged);
+		QCOMPARE(event.outcome, imtauth::ISecurityAuditLog::O_FAILURE);
+		QVERIFY2(event.details.contains("not known"), qPrintable(event.details));
+	}
+
+	// The state is written again
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+	}
+}
+
+
+void CServerSettingsTest::testAudit_ReportedChangeKeptInState()
+{
+	QTemporaryDir folder;
+	QVERIFY(folder.isValid());
+	const QString settingsFilePath = folder.filePath("Settings.xml");
+
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+
+		// A change by the controller: its own event, and the state follows it
+		QString errorMessage;
+		QVERIFY2(fixture.Set("Sessions", QJsonArray{Parameter("SessionLifetime", IntegerData(7200))}, &fixture.superuser, errorMessage), qPrintable(errorMessage));
+		QCOMPARE(int(fixture.auditLog->m_events.size()), 1);
+		QCOMPARE(fixture.auditLog->m_events.first().actorId, QByteArray("su"));
+
+		// Back to the value of the start, as the next run has it
+		QVERIFY2(fixture.Set("Sessions", QJsonArray{Parameter("SessionLifetime", IntegerData(3600))}, &fixture.superuser, errorMessage), qPrintable(errorMessage));
+	}
+
+	{
+		CFixture fixture(true, true, 10000, false, settingsFilePath);
+		QVERIFY(fixture.auditLog->m_events.isEmpty());
+	}
 }
 
 

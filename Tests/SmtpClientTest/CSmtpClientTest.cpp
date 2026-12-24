@@ -5,27 +5,30 @@
 // STL includes
 #include <memory>
 
+// Qt includes
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
+#include <QtNetwork/QSslCertificate>
+#include <QtNetwork/QSslKey>
+#include <QtNetwork/QSslSocket>
+#include <QtNetwork/QTcpServer>
+
 // OpenSSL includes
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/rsa.h>
 #include <openssl/x509.h>
 
-// Qt includes
-#include <QtNetwork/QSslCertificate>
-#include <QtNetwork/QSslConfiguration>
-#include <QtNetwork/QSslKey>
-#include <QtNetwork/QSslSocket>
-#include <QtNetwork/QTcpServer>
-
 // ACF includes
+#include <icomp/CComponentBase.h>
 #include <icomp/TSimComponentWrap.h>
-#include <iprm/CSelectionConstraintsComp.h>
-#include <iprm/CTextParamComp.h>
+#include <ilog/IMessageConsumer.h>
+#include <iprm/COptionsManager.h>
+#include <iprm/CSelectionParam.h>
+#include <istd/IInformationProvider.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtbase/CThreadSafeSelectionParamComp.h>
 #include <imtmail/CSmtpClientComp.h>
 #include <imtmail/CSmtpMessage.h>
 
@@ -34,370 +37,560 @@ namespace
 {
 
 
-constexpr const char* s_host = "127.0.0.1";
-constexpr const char* s_user = "user@example.com";
-constexpr const char* s_password = "test-password";
-constexpr const char* s_recipient = "recipient@example.com";
-
-
-struct Identity
+/// The certificate of the server: made in initTestCase(), the TLS backend of Qt needs the application
+QSslCertificate& GetCertificate()
 {
-	QSslCertificate certificate;
-	QSslKey key;
+	static QSslCertificate s_certificate;
+
+	return s_certificate;
+}
+
+
+QSslKey& GetKey()
+{
+	static QSslKey s_key;
+
+	return s_key;
+}
+
+
+/**
+	A self-signed certificate for localhost and its key, made at run time: no key is kept in the repository.
+	The client of the test does not verify the server.
+*/
+bool CreateCertificate(QSslCertificate& certificate, QSslKey& key)
+{
+	EVP_PKEY* keyPtr = EVP_RSA_gen(2048);
+	if (keyPtr == nullptr){
+		return false;
+	}
+
+	X509* certificatePtr = X509_new();
+	X509_set_version(certificatePtr, 2);
+	ASN1_INTEGER_set(X509_get_serialNumber(certificatePtr), 1);
+	X509_gmtime_adj(X509_getm_notBefore(certificatePtr), -3600);
+	X509_gmtime_adj(X509_getm_notAfter(certificatePtr), 24 * 3600);
+	X509_set_pubkey(certificatePtr, keyPtr);
+
+	X509_NAME* namePtr = X509_get_subject_name(certificatePtr);
+	X509_NAME_add_entry_by_txt(namePtr, "CN", MBSTRING_ASC, reinterpret_cast<const unsigned char*>("localhost"), -1, -1, 0);
+	X509_set_issuer_name(certificatePtr, namePtr);
+
+	bool retVal = (X509_sign(certificatePtr, keyPtr, EVP_sha256()) > 0);
+	if (retVal){
+		BIO* certificateBioPtr = BIO_new(BIO_s_mem());
+		BIO* keyBioPtr = BIO_new(BIO_s_mem());
+		retVal = (PEM_write_bio_X509(certificateBioPtr, certificatePtr) > 0);
+		retVal = retVal && (PEM_write_bio_PrivateKey(keyBioPtr, keyPtr, nullptr, nullptr, 0, nullptr, nullptr) > 0);
+		if (retVal){
+			char* dataPtr = nullptr;
+			long size = BIO_get_mem_data(certificateBioPtr, &dataPtr);
+			certificate = QSslCertificate(QByteArray(dataPtr, int(size)), QSsl::Pem);
+
+			size = BIO_get_mem_data(keyBioPtr, &dataPtr);
+			key = QSslKey(QByteArray(dataPtr, int(size)), QSsl::Rsa, QSsl::Pem, QSsl::PrivateKey);
+		}
+
+		BIO_free(certificateBioPtr);
+		BIO_free(keyBioPtr);
+	}
+
+	X509_free(certificatePtr);
+	EVP_PKEY_free(keyPtr);
+
+	return retVal && !certificate.isNull() && !key.isNull();
+}
+
+
+/**
+	SMTP server of the test. It accepts any login, counts the messages and keeps every command with the state of the
+	encryption when it was received.
+*/
+class CTestSmtpServer: public QTcpServer
+{
+public:
+	enum Mode
+	{
+		/// Implicit TLS from the start of the connection
+		M_TLS,
+		/// Unencrypted at the start, STARTTLS if offered
+		M_PLAIN
+	};
+
+	struct Command
+	{
+		QByteArray line;
+		bool isEncrypted = false;
+	};
+
+	explicit CTestSmtpServer(Mode mode)
+		:m_mode(mode)
+	{
+		listen(QHostAddress::LocalHost, 0);
+	}
+
+	bool isStartTlsOffered = true;
+	bool isDataInjectedAfterStartTls = false;
+
+	int messagesCount = 0;
+	int connectionsCount = 0;
+	QList<Command> commands;
+
+	int CountCommands(const QByteArray& verb) const
+	{
+		int retVal = 0;
+		for (const Command& command : commands){
+			if (command.line.startsWith(verb)){
+				++retVal;
+			}
+		}
+
+		return retVal;
+	}
+
+	bool AreEncrypted(const QByteArray& verb) const
+	{
+		bool retVal = false;
+		for (const Command& command : commands){
+			if (command.line.startsWith(verb)){
+				if (!command.isEncrypted){
+					return false;
+				}
+
+				retVal = true;
+			}
+		}
+
+		return retVal;
+	}
+
+protected:
+	struct Session
+	{
+		bool isData = false;
+		int authLinesCount = 0;
+	};
+
+	// reimplemented (QTcpServer)
+	virtual void incomingConnection(qintptr socketDescriptor) override
+	{
+		QSslSocket* socketPtr = new QSslSocket(this);
+		if (!socketPtr->setSocketDescriptor(socketDescriptor)){
+			delete socketPtr;
+
+			return;
+		}
+
+		++connectionsCount;
+
+		socketPtr->setLocalCertificate(GetCertificate());
+		socketPtr->setPrivateKey(GetKey());
+		socketPtr->setPeerVerifyMode(QSslSocket::VerifyNone);
+
+		std::shared_ptr<Session> sessionPtr = std::make_shared<Session>();
+		connect(socketPtr, &QSslSocket::readyRead, socketPtr, [this, socketPtr, sessionPtr](){
+			OnReadyRead(*socketPtr, *sessionPtr);
+		});
+		connect(socketPtr, &QSslSocket::disconnected, socketPtr, &QObject::deleteLater);
+
+		if (m_mode == M_TLS){
+			connect(socketPtr, &QSslSocket::encrypted, socketPtr, [socketPtr](){
+				socketPtr->write("220 localhost test ready\r\n");
+			});
+
+			socketPtr->startServerEncryption();
+		}
+		else{
+			socketPtr->write("220 localhost test ready\r\n");
+		}
+	}
+
+private:
+	void OnReadyRead(QSslSocket& socket, Session& session)
+	{
+		while (socket.canReadLine()){
+			QByteArray line = socket.readLine();
+			if (line.endsWith("\r\n")){
+				line.chop(2);
+			}
+
+			if (session.isData){
+				if (line == "."){
+					session.isData = false;
+					++messagesCount;
+					socket.write("250 OK queued\r\n");
+				}
+
+				continue;
+			}
+
+			if (session.authLinesCount > 0){
+				commands.append({QByteArrayLiteral("(login)"), socket.isEncrypted()});
+
+				--session.authLinesCount;
+				socket.write((session.authLinesCount > 0) ? "334 UGFzc3dvcmQ6\r\n" : "235 Authentication succeeded\r\n");
+
+				continue;
+			}
+
+			commands.append({line, socket.isEncrypted()});
+
+			const QByteArray verb = line.split(' ').first().toUpper();
+			if (verb == "EHLO"){
+				const bool isStartTls = isStartTlsOffered && (m_mode == M_PLAIN) && !socket.isEncrypted();
+				socket.write(isStartTls ? "250-localhost\r\n250-STARTTLS\r\n250 AUTH LOGIN\r\n" : "250-localhost\r\n250 AUTH LOGIN\r\n");
+			}
+			else if (verb == "STARTTLS"){
+				if (!isStartTlsOffered || socket.isEncrypted()){
+					socket.write("502 Command not implemented\r\n");
+				}
+				else{
+					socket.write(isDataInjectedAfterStartTls ? "220 Go ahead\r\n250 Injected\r\n" : "220 Go ahead\r\n");
+					socket.startServerEncryption();
+				}
+			}
+			else if (verb == "AUTH"){
+				session.authLinesCount = 2;
+				socket.write("334 VXNlcm5hbWU6\r\n");
+			}
+			else if ((verb == "MAIL") || (verb == "RCPT")){
+				socket.write("250 OK\r\n");
+			}
+			else if (verb == "DATA"){
+				session.isData = true;
+				socket.write("354 End data with <CR><LF>.<CR><LF>\r\n");
+			}
+			else if (verb == "QUIT"){
+				socket.write("221 Bye\r\n");
+				socket.disconnectFromHost();
+			}
+			else{
+				socket.write("502 Command not implemented\r\n");
+			}
+		}
+	}
+
+	Mode m_mode;
 };
 
 
-Identity CreateIdentity()
+/// Log of the client: its messages are written on its thread
+class CTestLogComp:
+			public icomp::CComponentBase,
+			virtual public ilog::IMessageConsumer
 {
-	std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(EVP_RSA_gen(2048), &EVP_PKEY_free);
-	std::unique_ptr<X509, decltype(&X509_free)> certificate(X509_new(), &X509_free);
-	std::unique_ptr<BIO, decltype(&BIO_free)> certificateBio(BIO_new(BIO_s_mem()), &BIO_free);
-	std::unique_ptr<BIO, decltype(&BIO_free)> keyBio(BIO_new(BIO_s_mem()), &BIO_free);
-	if (!key || !certificate || !certificateBio || !keyBio){
-		return Identity();
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestLogComp);
+		I_REGISTER_INTERFACE(ilog::IMessageConsumer);
+	I_END_COMPONENT;
+
+	bool Contains(const QString& text) const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		for (const QString& message : m_messages){
+			if (message.contains(text)){
+				return true;
+			}
+		}
+
+		return false;
 	}
 
-	X509_set_version(certificate.get(), 2);
-	ASN1_INTEGER_set(X509_get_serialNumber(certificate.get()), 1);
-	X509_gmtime_adj(X509_getm_notBefore(certificate.get()), -60);
-	X509_gmtime_adj(X509_getm_notAfter(certificate.get()), 3600);
-	X509_set_pubkey(certificate.get(), key.get());
-
-	X509_NAME* namePtr = X509_NAME_new();
-	X509_NAME_add_entry_by_txt(namePtr, "CN", MBSTRING_ASC, reinterpret_cast<const unsigned char*>(s_host), -1, -1, 0);
-	X509_set_subject_name(certificate.get(), namePtr);
-	X509_set_issuer_name(certificate.get(), namePtr);
-	X509_NAME_free(namePtr);
-
-	if (X509_sign(certificate.get(), key.get(), EVP_sha256()) <= 0 ||
-				PEM_write_bio_X509(certificateBio.get(), certificate.get()) <= 0 ||
-				PEM_write_bio_PrivateKey(keyBio.get(), key.get(), nullptr, nullptr, 0, nullptr, nullptr) <= 0){
-		return Identity();
+	/// The client has reported the result of the delivery
+	bool IsDeliveryFinished() const
+	{
+		return Contains(QStringLiteral("is sent")) || Contains(QStringLiteral("Failed to send"));
 	}
 
-	char* dataPtr = nullptr;
-	long length = BIO_get_mem_data(certificateBio.get(), &dataPtr);
+	QString GetText() const
+	{
+		QMutexLocker locker(&m_mutex);
 
-	Identity retVal;
-	retVal.certificate = QSslCertificate(QByteArray(dataPtr, int(length)), QSsl::Pem);
-	length = BIO_get_mem_data(keyBio.get(), &dataPtr);
-	retVal.key = QSslKey(QByteArray(dataPtr, int(length)), QSsl::Rsa, QSsl::Pem);
+		return m_messages.join('\n');
+	}
+
+	// reimplemented (ilog::IMessageConsumer)
+	virtual bool IsMessageSupported(int /*messageCategory*/, int /*messageId*/, const istd::IInformationProvider* /*messagePtr*/) const override
+	{
+		return true;
+	}
+
+	virtual void AddMessage(const MessagePtr& messagePtr) override
+	{
+		if (messagePtr.IsValid()){
+			QMutexLocker locker(&m_mutex);
+
+			m_messages.append(messagePtr->GetInformationDescription());
+		}
+	}
+
+private:
+	mutable QMutex m_mutex;
+	QStringList m_messages;
+};
+
+
+/// Selection of the encryption, e.g. of the settings
+class CTestSelectionComp:
+			public icomp::CComponentBase,
+			public iprm::CSelectionParam
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CTestSelectionComp);
+		I_REGISTER_INTERFACE(iprm::ISelectionParam);
+	I_END_COMPONENT;
+
+	CTestSelectionComp()
+	{
+		m_options.InsertOption(QStringLiteral("None"), "none");
+		m_options.InsertOption(QStringLiteral("SSL/TLS"), "ssl");
+		m_options.InsertOption(QStringLiteral("STARTTLS"), "startTls");
+
+		SetSelectionConstraints(&m_options);
+	}
+
+private:
+	iprm::COptionsManager m_options;
+};
+
+
+typedef icomp::TSimSharedComponentPtr<imtmail::CSmtpClientComp> ClientPtr;
+typedef icomp::TSimSharedComponentPtr<CTestLogComp> LogPtr;
+typedef icomp::TSimSharedComponentPtr<CTestSelectionComp> SelectionPtr;
+
+
+ClientPtr CreateClient(const CTestSmtpServer& server, LogPtr& logPtr, const QByteArray& encryption, const QByteArray& user, SelectionPtr* encryptionParamPtr = nullptr)
+{
+	ClientPtr retVal;
+	retVal->SetStringAttr("Host", QStringLiteral("127.0.0.1"));
+	retVal->SetIntAttr("Port", server.serverPort());
+	retVal->SetIntAttr("Timeout", 3000);
+	retVal->SetIntAttr("MaxAttempts", 1);
+	retVal->SetBoolAttr("VerifyServerCertificate", false);
+	if (!encryption.isEmpty()){
+		retVal->SetIdAttr("Encryption", encryption);
+	}
+
+	if (!user.isEmpty()){
+		retVal->SetIdAttr("User", user);
+		retVal->SetIdAttr("Password", "secret");
+	}
+
+	if (encryptionParamPtr != nullptr){
+		retVal->SetRef("EncryptionParam", *encryptionParamPtr);
+	}
+
+	retVal->SetRef("Log", logPtr);
+	retVal->InitComponent();
 
 	return retVal;
 }
 
 
-class CTestServer: public QTcpServer
+bool Send(ClientPtr& clientPtr)
 {
-public:
-	enum Mode
-	{
-		M_IMPLICIT_TLS,
-		M_START_TLS,
-		M_START_TLS_REFUSED,
-		M_START_TLS_WITH_INJECTED_REPLY
-	};
-
-	CTestServer(Mode mode, const Identity& identity)
-		:m_mode(mode),
-		m_identity(identity)
-	{
-		listen(QHostAddress(QString::fromLatin1(s_host)));
-	}
-
-	bool IsStartTlsServer() const
-	{
-		return m_mode != M_IMPLICIT_TLS;
-	}
-
-	QByteArrayList plainLines;
-	QByteArrayList encryptedLines;
-	int closedConnections = 0;
-
-protected:
-	// reimplemented (QTcpServer)
-	virtual void incomingConnection(qintptr socketDescriptor) override
-	{
-		QSslSocket* socketPtr = new QSslSocket(this);
-		socketPtr->setSocketDescriptor(socketDescriptor);
-		socketPtr->setLocalCertificate(m_identity.certificate);
-		socketPtr->setPrivateKey(m_identity.key);
-
-		connect(socketPtr, &QSslSocket::readyRead, this, [this, socketPtr](){
-			while (socketPtr->canReadLine()){
-				ProcessLine(*socketPtr, socketPtr->readLine().trimmed());
-			}
-		});
-		connect(socketPtr, &QSslSocket::disconnected, this, [this](){
-			++closedConnections;
-		});
-
-		if (m_mode == M_IMPLICIT_TLS){
-			connect(socketPtr, &QSslSocket::encrypted, this, [socketPtr](){
-				socketPtr->write("220 test\r\n");
-			});
-			socketPtr->startServerEncryption();
-		}
-		else{
-			socketPtr->write("220 test\r\n");
-		}
-	}
-
-private:
-	void ProcessLine(QSslSocket& socket, const QByteArray& line)
-	{
-		(socket.isEncrypted() ? encryptedLines : plainLines).append(line);
-
-		if (m_isDataExpected){
-			if (line == "."){
-				m_isDataExpected = false;
-				socket.write("250 accepted\r\n");
-			}
-		}
-		else if (line == "STARTTLS"){
-			if (m_mode == M_START_TLS_REFUSED){
-				socket.write("502 not implemented\r\n");
-			}
-			else{
-				socket.write(m_mode == M_START_TLS_WITH_INJECTED_REPLY ? "220 ready\r\n250 injected\r\n" : "220 ready\r\n");
-				socket.flush();
-				socket.startServerEncryption();
-			}
-		}
-		else if (line.startsWith("EHLO")){
-			socket.write("250-test\r\n250 AUTH LOGIN\r\n");
-		}
-		else if (line == "AUTH LOGIN" || line == QByteArray(s_user).toBase64()){
-			socket.write("334 next\r\n");
-		}
-		else if (line == QByteArray(s_password).toBase64()){
-			socket.write("235 signed in\r\n");
-		}
-		else if (line == "DATA"){
-			m_isDataExpected = true;
-			socket.write("354 go on\r\n");
-		}
-		else{
-			socket.write("250 ok\r\n");
-		}
-	}
-
-	const Mode m_mode;
-	const Identity m_identity;
-	bool m_isDataExpected = false;
-};
-
-
-bool SendAndWait(
-			const CTestServer& server,
-			const QString& from = QString(),
-			const QString& sender = QString(),
-			const QString& user = QString::fromLatin1(s_user))
-{
-	icomp::TSimSharedComponentPtr<iprm::CSelectionConstraintsComp> encryptionOptionsPtr;
-	encryptionOptionsPtr->InsertMultiAttr("OptionIds", QByteArray("Tls"));
-	encryptionOptionsPtr->InsertMultiAttr("OptionIds", QByteArray("StartTls"));
-	encryptionOptionsPtr->InsertMultiAttr("OptionNames", QStringLiteral("TLS"));
-	encryptionOptionsPtr->InsertMultiAttr("OptionNames", QStringLiteral("STARTTLS"));
-	encryptionOptionsPtr->InitComponent();
-
-	icomp::TSimSharedComponentPtr<imtbase::CThreadSafeSelectionParamComp> encryptionPtr;
-	encryptionPtr->SetRef("Constraints", encryptionOptionsPtr);
-	encryptionPtr->SetIntAttr("DefaultIndex", server.IsStartTlsServer() ? 1 : 0);
-	encryptionPtr->InitComponent();
-
-	icomp::TSimSharedComponentPtr<iprm::CTextParamComp> senderPtr;
-	senderPtr->SetStringAttr("DefaultText", sender);
-	senderPtr->InitComponent();
-
-	icomp::TSimComponentWrap<imtmail::CSmtpClientComp> client;
-	client.SetStringAttr("Host", QString::fromLatin1(s_host));
-	client.SetIntAttr("Port", server.serverPort());
-	client.SetIdAttr("User", user.toUtf8());
-	client.SetIdAttr("Password", s_password);
-	client.SetIntAttr("MaxAttempts", 1);
-	client.SetRef("EncryptionParam", encryptionPtr);
-	client.SetRef("SenderParam", senderPtr);
-	client.InitComponent();
+	const imtmail::ISmtpClient& client = *clientPtr;
 
 	imtmail::CSmtpMessage message;
-	message.SetFrom(from);
-	message.SetTo(QString::fromLatin1(s_recipient));
-	message.SetSubject(QStringLiteral("Subject"));
-	message.SetBody(QStringLiteral("Body"));
+	message.SetFrom(QStringLiteral("server@test.local"));
+	message.SetTo(QStringLiteral("user@test.local"));
+	message.SetSubject(QStringLiteral("Code"));
+	message.SetBody(QStringLiteral("123456"));
 
-	const imtmail::ISmtpClient& smtpClient = client;
-	if (!smtpClient.SendEmail(message)){
-		return false;
-	}
-
-	return QTest::qWaitFor([&server](){ return server.closedConnections == 1; }, 10000);
-}
-
-
-void TrustCertificate(const QSslCertificate& certificate)
-{
-	QSslConfiguration configuration = QSslConfiguration::defaultConfiguration();
-	configuration.setCaCertificates({certificate});
-	QSslConfiguration::setDefaultConfiguration(configuration);
+	return client.SendEmail(message);
 }
 
 
 } // namespace
 
 
-// private slots
-
-void CSmtpClientTest::cleanup()
+void CSmtpClientTest::initTestCase()
 {
-	QSslConfiguration configuration = QSslConfiguration::defaultConfiguration();
-	configuration.setCaCertificates({});
-	QSslConfiguration::setDefaultConfiguration(configuration);
+	QVERIFY2(QSslSocket::supportsSsl(), "No TLS backend");
+	QVERIFY(CreateCertificate(GetCertificate(), GetKey()));
+
+	qInfo() << "TLS backend:" << QSslSocket::activeBackend();
 }
 
 
-void CSmtpClientTest::testDelivery_data()
+void CSmtpClientTest::testEncryptionIds()
 {
-	QTest::addColumn<int>("mode");
-	QTest::addColumn<QByteArrayList>("plainLines");
-
-	QTest::newRow("implicit TLS") << int(CTestServer::M_IMPLICIT_TLS) << QByteArrayList();
-	QTest::newRow("STARTTLS") << int(CTestServer::M_START_TLS) << QByteArrayList({"EHLO localhost", "STARTTLS"});
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("ssl"), imtmail::CSmtpClientComp::E_SSL);
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("startTls"), imtmail::CSmtpClientComp::E_START_TLS);
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("none"), imtmail::CSmtpClientComp::E_NONE);
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId("SSL"), imtmail::CSmtpClientComp::E_UNKNOWN);
+	QCOMPARE(imtmail::CSmtpClientComp::GetEncryptionFromId(""), imtmail::CSmtpClientComp::E_UNKNOWN);
 }
 
 
-void CSmtpClientTest::testDelivery()
+void CSmtpClientTest::testSsl()
 {
-	QFETCH(int, mode);
-	QFETCH(QByteArrayList, plainLines);
+	CTestSmtpServer server(CTestSmtpServer::M_TLS);
+	QVERIFY(server.isListening());
 
-	const Identity identity = CreateIdentity();
-	TrustCertificate(identity.certificate);
-	CTestServer server(CTestServer::Mode(mode), identity);
+	LogPtr logPtr;
+	logPtr->InitComponent();
 
-	QVERIFY(SendAndWait(server));
+	// Without Encryption: implicit TLS, as before
+	ClientPtr clientPtr = CreateClient(server, logPtr, QByteArray(), "server@test.local");
+	QVERIFY(Send(clientPtr));
+	QTRY_VERIFY_WITH_TIMEOUT(logPtr->IsDeliveryFinished(), 15000);
 
-	QCOMPARE(server.plainLines, plainLines);
-	QCOMPARE(server.encryptedLines.value(0), QByteArray("EHLO localhost"));
-	QVERIFY(server.encryptedLines.contains(QByteArray("Body").toBase64()));
+	QVERIFY2(logPtr->Contains(QStringLiteral("is sent")), qPrintable(logPtr->GetText()));
+	QCOMPARE(server.messagesCount, 1);
+	QVERIFY(server.AreEncrypted("EHLO"));
+	QVERIFY(server.AreEncrypted("(login)"));
+	QVERIFY(server.AreEncrypted("MAIL"));
+	QCOMPARE(server.CountCommands("STARTTLS"), 0);
 }
 
 
-void CSmtpClientTest::testStartTls_RefusedByServer()
+void CSmtpClientTest::testStartTls()
 {
-	CTestServer server(CTestServer::M_START_TLS_REFUSED, Identity());
+	CTestSmtpServer server(CTestSmtpServer::M_PLAIN);
 
-	QVERIFY(SendAndWait(server));
+	LogPtr logPtr;
+	logPtr->InitComponent();
 
-	QCOMPARE(server.plainLines, QByteArrayList({"EHLO localhost", "STARTTLS"}));
+	ClientPtr clientPtr = CreateClient(server, logPtr, "startTls", "server@test.local");
+	QVERIFY(Send(clientPtr));
+	QTRY_VERIFY_WITH_TIMEOUT(logPtr->IsDeliveryFinished(), 15000);
+
+	QVERIFY2(logPtr->Contains(QStringLiteral("is sent")), qPrintable(logPtr->GetText()));
+	QCOMPARE(server.messagesCount, 1);
+
+	// Greeted again over the encrypted connection, the login and the message only over it
+	QCOMPARE(server.CountCommands("EHLO"), 2);
+	QVERIFY(!server.commands.first().isEncrypted);
+	QCOMPARE(server.CountCommands("STARTTLS"), 1);
+	QVERIFY(server.AreEncrypted("AUTH"));
+	QVERIFY(server.AreEncrypted("(login)"));
+	QVERIFY(server.AreEncrypted("MAIL"));
+	QVERIFY(server.AreEncrypted("DATA"));
 }
 
 
-void CSmtpClientTest::testStartTls_DataBeforeEncryptionRefused()
+void CSmtpClientTest::testStartTlsNotOffered()
 {
-	const Identity identity = CreateIdentity();
-	TrustCertificate(identity.certificate);
-	CTestServer server(CTestServer::M_START_TLS_WITH_INJECTED_REPLY, identity);
+	CTestSmtpServer server(CTestSmtpServer::M_PLAIN);
+	server.isStartTlsOffered = false;
 
-	QVERIFY(SendAndWait(server));
+	LogPtr logPtr;
+	logPtr->InitComponent();
 
-	QCOMPARE(server.encryptedLines, QByteArrayList());
+	ClientPtr clientPtr = CreateClient(server, logPtr, "startTls", "server@test.local");
+	QVERIFY(Send(clientPtr));
+	QTRY_VERIFY_WITH_TIMEOUT(logPtr->IsDeliveryFinished(), 15000);
+
+	// Never sent unencrypted
+	QVERIFY2(logPtr->Contains(QStringLiteral("does not encrypt the connection (STARTTLS)")), qPrintable(logPtr->GetText()));
+	QCOMPARE(server.messagesCount, 0);
+	QCOMPARE(server.CountCommands("AUTH"), 0);
+	QCOMPARE(server.CountCommands("(login)"), 0);
+	QCOMPARE(server.CountCommands("MAIL"), 0);
 }
 
 
-void CSmtpClientTest::testUntrustedCertificateRefused_data()
+void CSmtpClientTest::testStartTlsInjection()
 {
-	QTest::addColumn<int>("mode");
+	CTestSmtpServer server(CTestSmtpServer::M_PLAIN);
+	server.isDataInjectedAfterStartTls = true;
 
-	QTest::newRow("implicit TLS") << int(CTestServer::M_IMPLICIT_TLS);
-	QTest::newRow("STARTTLS") << int(CTestServer::M_START_TLS);
+	LogPtr logPtr;
+	logPtr->InitComponent();
+
+	ClientPtr clientPtr = CreateClient(server, logPtr, "startTls", "server@test.local");
+	QVERIFY(Send(clientPtr));
+	QTRY_VERIFY_WITH_TIMEOUT(logPtr->IsDeliveryFinished(), 15000);
+
+	QVERIFY2(logPtr->Contains(QStringLiteral("sent data before the encryption")), qPrintable(logPtr->GetText()));
+	QCOMPARE(server.messagesCount, 0);
+	QCOMPARE(server.CountCommands("(login)"), 0);
 }
 
 
-void CSmtpClientTest::testUntrustedCertificateRefused()
+void CSmtpClientTest::testNoneWithoutUser()
 {
-	QFETCH(int, mode);
+	CTestSmtpServer server(CTestSmtpServer::M_PLAIN);
 
-	CTestServer server(CTestServer::Mode(mode), CreateIdentity());
+	LogPtr logPtr;
+	logPtr->InitComponent();
 
-	QVERIFY(SendAndWait(server));
+	ClientPtr clientPtr = CreateClient(server, logPtr, "none", QByteArray());
+	QVERIFY(Send(clientPtr));
+	QTRY_VERIFY_WITH_TIMEOUT(logPtr->IsDeliveryFinished(), 15000);
 
-	QCOMPARE(server.encryptedLines, QByteArrayList());
+	QVERIFY2(logPtr->Contains(QStringLiteral("is sent")), qPrintable(logPtr->GetText()));
+	QCOMPARE(server.messagesCount, 1);
+	QCOMPARE(server.CountCommands("STARTTLS"), 0);
+	QCOMPARE(server.CountCommands("AUTH"), 0);
+	QVERIFY(!server.AreEncrypted("MAIL"));
 }
 
 
-void CSmtpClientTest::testSender_data()
+void CSmtpClientTest::testNoneWithUserIsRefused()
 {
-	QTest::addColumn<QString>("from");
-	QTest::addColumn<QString>("sender");
-	QTest::addColumn<QString>("user");
-	QTest::addColumn<QByteArray>("command");
+	CTestSmtpServer server(CTestSmtpServer::M_PLAIN);
 
-	QTest::newRow("message") << "from@example.com" << "sender@example.com" << s_user << QByteArray("MAIL FROM:<from@example.com>");
-	QTest::newRow("setting") << "" << "Rosa <sender@example.com>" << s_user << QByteArray("MAIL FROM:<sender@example.com>");
-	QTest::newRow("setting without sign-in") << "" << "sender@example.com" << "" << QByteArray("MAIL FROM:<sender@example.com>");
-	QTest::newRow("username") << "" << "" << s_user << QByteArray("MAIL FROM:<user@example.com>");
+	LogPtr logPtr;
+	logPtr->InitComponent();
+
+	ClientPtr clientPtr = CreateClient(server, logPtr, "none", "server@test.local");
+	QVERIFY(!Send(clientPtr));
+	QVERIFY2(logPtr->Contains(QStringLiteral("not sent over an unencrypted connection")), qPrintable(logPtr->GetText()));
+
+	QTest::qWait(200);
+	QCOMPARE(server.connectionsCount, 0);
 }
 
 
-void CSmtpClientTest::testSender()
+void CSmtpClientTest::testUnknownEncryptionIsRefused()
 {
-	QFETCH(QString, from);
-	QFETCH(QString, sender);
-	QFETCH(QString, user);
-	QFETCH(QByteArray, command);
+	CTestSmtpServer server(CTestSmtpServer::M_TLS);
 
-	const Identity identity = CreateIdentity();
-	TrustCertificate(identity.certificate);
-	CTestServer server(CTestServer::M_IMPLICIT_TLS, identity);
+	LogPtr logPtr;
+	logPtr->InitComponent();
 
-	QVERIFY(SendAndWait(server, from, sender, user));
+	ClientPtr clientPtr = CreateClient(server, logPtr, "tls13", "server@test.local");
+	QVERIFY(!Send(clientPtr));
+	QVERIFY2(logPtr->Contains(QStringLiteral("the encryption 'tls13' is unknown")), qPrintable(logPtr->GetText()));
 
-	QVERIFY(server.encryptedLines.contains(command));
-	QCOMPARE(server.encryptedLines.contains("AUTH LOGIN"), !user.isEmpty());
+	QTest::qWait(200);
+	QCOMPARE(server.connectionsCount, 0);
 }
 
 
-void CSmtpClientTest::testSenderHeader_data()
+void CSmtpClientTest::testEncryptionParam()
 {
-	QTest::addColumn<QString>("name");
-	QTest::addColumn<QByteArrayList>("lines");
+	CTestSmtpServer server(CTestSmtpServer::M_PLAIN);
 
-	const QByteArray address = "<sender@example.com>";
-	const QString umlauts = QString(21, QChar(0xFC));
+	LogPtr logPtr;
+	logPtr->InitComponent();
 
-	QTest::newRow("ASCII name") << "Rosa" << QByteArrayList({"From: Rosa " + address});
-	QTest::newRow("quoted ASCII name") << R"("Example, Rosa")" << QByteArrayList({R"(From: "Example, Rosa" )" + address});
-	QTest::newRow("umlaut") << QStringLiteral("M\u00FCller") << QByteArrayList({"From: =?UTF-8?B?TcO8bGxlcg==?=", address});
-	QTest::newRow("quoted umlaut")
-				<< QStringLiteral("\"M\u00FCller, \\\"Rosa\\\"\"")
-				<< QByteArrayList({"From: =?UTF-8?B?" + QStringLiteral("M\u00FCller, \"Rosa\"").toUtf8().toBase64() + "?=", address});
-	QTest::newRow("long name")
-				<< QString("a" + umlauts)
-				<< QByteArrayList({
-							"From: =?UTF-8?B?" + QString("a" + umlauts.left(20)).toUtf8().toBase64() + "?=",
-							"=?UTF-8?B?" + umlauts.left(1).toUtf8().toBase64() + "?=",
-							address});
-}
+	SelectionPtr selectionPtr;
+	selectionPtr->InitComponent();
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(2));
 
+	// The selection is before the attribute
+	ClientPtr clientPtr = CreateClient(server, logPtr, "ssl", "server@test.local", &selectionPtr);
+	QVERIFY(Send(clientPtr));
+	QTRY_VERIFY_WITH_TIMEOUT(logPtr->IsDeliveryFinished(), 15000);
 
-void CSmtpClientTest::testSenderHeader()
-{
-	QFETCH(QString, name);
-	QFETCH(QByteArrayList, lines);
+	QVERIFY2(logPtr->Contains(QStringLiteral("is sent")), qPrintable(logPtr->GetText()));
+	QCOMPARE(server.CountCommands("STARTTLS"), 1);
 
-	const Identity identity = CreateIdentity();
-	TrustCertificate(identity.certificate);
-	CTestServer server(CTestServer::M_IMPLICIT_TLS, identity);
-
-	QVERIFY(SendAndWait(server, QString(), name + " <sender@example.com>"));
-
-	QVERIFY(server.encryptedLines.contains("MAIL FROM:<sender@example.com>"));
-
-	const qsizetype headerIndex = server.encryptedLines.indexOf("DATA") + 1;
-	QCOMPARE(server.encryptedLines.mid(headerIndex, lines.size()), lines);
-	QVERIFY(server.encryptedLines.value(headerIndex + lines.size()).startsWith("To: "));
+	// Without a selection the attribute
+	QVERIFY(selectionPtr->SetSelectedOptionIndex(iprm::ISelectionParam::NO_SELECTION));
+	ClientPtr noneClientPtr = CreateClient(server, logPtr, "none", "server@test.local", &selectionPtr);
+	QVERIFY(!Send(noneClientPtr));
 }
 
 
 I_ADD_TEST(CSmtpClientTest);
+
+

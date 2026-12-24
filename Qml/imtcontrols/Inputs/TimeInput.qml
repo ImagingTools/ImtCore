@@ -56,6 +56,12 @@ Item {
 
 	function correctTimeFormat(str){
 		let str_ = str;
+
+		// Digits only ("915", "0915"): the last two are the minutes
+		if(str.match(/^\d{3,4}$/) !== null){
+			str = str.slice(0, str.length - 2) + ":" + str.slice(str.length - 2);
+		}
+
 		let reg = /^\d{0,2}:\d{0,2}$/
 		if(str.match(reg) === null){
 			return str;
@@ -80,6 +86,28 @@ Item {
 		return str_;
 	}
 
+	// The time taken from the user: shown, and timeChanged() emitted if it is another one; false if it is no time
+	function commitTime(str){
+		if(!timeInput.checkDateFormat(str)){
+			return false;
+		}
+
+		str = timeInput.correctTimeFormat(str);
+		if(str === timeInput.selectedTime){
+			return true;
+		}
+
+		timeInput.selectedTime = str;
+		if(input.text !== str){
+			input.text = str;
+		}
+
+		timeInput.timeChanged(str);
+
+		return true;
+	}
+
+	// The time shown, without timeChanged()
 	function setTime(str){
 		console.log("Set time", str)
 		if(str.match(timeInput.timeRegExpFull) === null){
@@ -181,30 +209,18 @@ Item {
 			onFocusChanged: {
 				//console.log("FOCUS:: ", focus)
 				if(!focus){
-					if(timeInput.checkDateFormat(input.text)){
-						timeInput.selectedTime = input.text;
-						timeInput.timeChanged(input.text);
-					}
+					openDialogTimer.stop();
+					timeInput.commitTime(input.text);
 					ModalDialogManager.closeByComp(timeInputDialogComp);
 				}
 				else {
-					let hours = timeInput.getHours();
-					let minutes = timeInput.getMinutes();
-
-					let point = input.mapToItem(null, 0, input.height + 2);
-					let y_ = point.y;
-					if(y_ + timeInput.timeInputDialogHeight > ModalDialogManager.activeView.height){
-						y_ = point.y - (input.height + 2) - timeInput.timeInputDialogHeight - 2;
-					}
-					let parameters = {"x": point.x, "y":y_, "hours": hours, "minutes": minutes};
-
-					ModalDialogManager.openDialog(timeInputDialogComp, parameters);
+					// Not in the press that gave the focus: in the web client the dialog opened in it would take that press
+					// (its background closes it), or a second one would be opened
+					openDialogTimer.restart();
 				}
 			}
 			onAccepted: {
-				if(timeInput.checkDateFormat(input.text)){
-					timeInput.selectedTime = input.text;
-					timeInput.timeChanged(input.text);
+				if(timeInput.commitTime(input.text) && timeInput.tabKeyItem){
 					timeInput.tabKeyItem.forceActiveFocus();
 					//ModalDialogManager.closeByComp(timeInputDialogComp);
 				}
@@ -217,6 +233,10 @@ Item {
 					timeInput.isError = false;
 				}
 
+				// A complete time typed is taken at once: the focus may not leave the field (e.g. to the picker)
+				if(text !== timeInput.selectedTime && text.match(timeInput.timeRegExpFull) !== null){
+					timeInput.commitTime(text);
+				}
 			}
 
 			Rectangle{
@@ -239,14 +259,40 @@ Item {
 			width: timeInput.timeInputDialogWidth;
 			height: timeInput.timeInputDialogHeight;
 			readOnly: timeInput.readOnly
-			onTimeChanged: {
-				if(time !== timeInput.selectedTime){
-					timeInput.setTime(time)
-				}
+			onTimeEdited: {
+				timeInput.commitTime(time)
 			}
 			Component.onDestruction:{
-				forFocus.forceActiveFocus()
+				// Closed by a click beside it: the field gives up the focus (and takes the time); not the focus moved elsewhere
+				if(input.activeFocus){
+					forFocus.forceActiveFocus()
+				}
 			}
+		}
+	}
+
+	Timer{
+		id: openDialogTimer;
+
+		interval: 0;
+
+		onTriggered: {
+			if(!input.focus){
+				return;
+			}
+
+			let hours = timeInput.getHours();
+			let minutes = timeInput.getMinutes();
+
+			let point = input.mapToItem(null, 0, input.height + 2);
+			let y_ = point.y;
+			if(y_ + timeInput.timeInputDialogHeight > ModalDialogManager.activeView.height){
+				y_ = point.y - (input.height + 2) - timeInput.timeInputDialogHeight - 2;
+			}
+			let parameters = {"x": point.x, "y":y_, "hours": hours, "minutes": minutes};
+
+			ModalDialogManager.closeByComp(timeInputDialogComp);
+			ModalDialogManager.openDialog(timeInputDialogComp, parameters);
 		}
 	}
 

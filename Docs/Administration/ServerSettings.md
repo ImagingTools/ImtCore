@@ -89,6 +89,24 @@ changed parameters, never their values (see [SecurityAudit.md](../Security/Secur
 changes of the settings file, e.g. by the configurator while the server runs, and leaves out the changes the controller
 reports, so one change is one event.
 
+`SettingsAudit` observes the settings only while it exists, and it is created with `ServerSettingsAdministration`. A
+product creates the composite at the start of the server (flag "auto instance", `Flags="1"` in the ACC): otherwise the
+composite and its audit are created at the first request of the settings, and the changes before it are not reported.
+The audit compares the settings with their state when the event loop starts, since the settings described by a schema
+are read only then.
+
+With `SettingsFilePath` (relative to `DataLocation`) the audit keeps the state of the settings next to the settings file,
+in `<name>.audit.json`: a SHA-256 digest of each group, never a value (a secret of a secret store is serialized empty).
+At the start it compares the settings with this state and reports the groups changed while the server did not run, e.g.
+by the configurator or by Agentino, as `Changed while the application did not run: ...` without an actor. A state file
+that cannot be read is reported with the outcome failure and written again; a missing one (the first run, or a deleted
+file) is no event. The state follows every change, also one reported by the controller.
+
+| Attribute | Description |
+| --- | --- |
+| `SettingsFilePath` | The settings file of the server, e.g. `Puma/Puma Server/PumaServerSettings.xml`. Empty: the changes while the server does not run are not reported. |
+| `DataLocation` | Folder a relative `SettingsFilePath` is relative to, e.g. the company data folder. |
+
 The settings file is reloaded when it is changed while the server runs (`AutoReload` of the file persistence).
 
 ## Client

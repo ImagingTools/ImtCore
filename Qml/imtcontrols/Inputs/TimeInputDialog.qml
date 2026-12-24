@@ -28,7 +28,13 @@ PopupView {
 
 	property int pauseAnimDuration: 400;
 
+	// The field of the time keeps the keyboard: the time is typed there
+	forceFocus: false;
+
 	signal accepted(string time);
+
+	// The time changed by the user (buttons, wheel), not by the hours and minutes given when the dialog is opened
+	signal timeEdited(string time);
 
 	Component.onDestruction: {
 		accepted(time);
@@ -41,6 +47,8 @@ PopupView {
 		else{
 			timeInputDialog.hours = 0;
 		}
+
+		emitTimeEdited();
 	}
 	function decreaseHourse(){
 		if(timeInputDialog.hours > 0){
@@ -49,6 +57,8 @@ PopupView {
 		else {
 			timeInputDialog.hours = 23;
 		}
+
+		emitTimeEdited();
 	}
 	function increaseMinutes(){
 		if(timeInputDialog.minutes < 59){
@@ -57,6 +67,8 @@ PopupView {
 		else {
 			timeInputDialog.minutes = 0;
 		}
+
+		emitTimeEdited();
 	}
 	function decreaseMinutes(){
 		if(timeInputDialog.minutes > 0){
@@ -65,6 +77,14 @@ PopupView {
 		else {
 			timeInputDialog.minutes = 59;
 		}
+
+		emitTimeEdited();
+	}
+	// From the numbers: the bindings of the texts may not be evaluated yet
+	function emitTimeEdited(){
+		let hoursText = (timeInputDialog.hours < 10 ? "0" : "") + String(timeInputDialog.hours);
+		let minutesText = (timeInputDialog.minutes < 10 ? "0" : "") + String(timeInputDialog.minutes);
+		timeEdited(hoursText + ":" + minutesText);
 	}
 
 	DropShadow {

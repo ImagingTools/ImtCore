@@ -38,6 +38,8 @@ ParamEditorBase {
 								property string schedulerStartTime: schedulerParamEditor.schedulerParam ? schedulerParamEditor.schedulerParam.m_startTime : ""
 								
 								hasTitle: false
+								// The time of the schedule, not the current one
+								canShowCurrentTime: false
 								
 								onSchedulerStartTimeChanged: {
 									if (schedulerStartTime != ""){
@@ -54,7 +56,13 @@ ParamEditorBase {
 										return
 									}
 									
-									schedulerParamEditor.schedulerParam.m_startTime = "01-01-2000 " + value;
+									// The date of the start time is kept: a date in the future postpones the schedule
+									let parts = schedulerParamEditor.schedulerParam.m_startTime.split(" ")
+									let date = (parts.length == 2 && parts[0] !== "") ? parts[0] : "01-01-2000"
+									let startTime = date + " " + value
+									if (schedulerParamEditor.schedulerParam.m_startTime !== startTime){
+										schedulerParamEditor.schedulerParam.m_startTime = startTime
+									}
 								}
 							}
 						}
@@ -79,6 +87,11 @@ ParamEditorBase {
 						onCurrentIndexChanged: {
 							let index = comboBox.currentIndex
 							if (schedulerParamEditor.schedulerParam && index >= 0 && index < group.intervals.length && group.schedulerInterval !== group.intervals[index]){
+								// An interval needs a start time: the one shown, 00:00
+								if (group.intervals[index] > 0 && schedulerParamEditor.schedulerParam.m_startTime === ""){
+									schedulerParamEditor.schedulerParam.m_startTime = "01-01-2000 00:00"
+								}
+
 								schedulerParamEditor.schedulerParam.m_interval = group.intervals[index]
 							}
 						}

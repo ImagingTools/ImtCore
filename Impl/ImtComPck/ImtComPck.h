@@ -17,6 +17,7 @@
 #include <imtcom/CSslProtocolOptionList.h>
 #include <imtcom/CSslVerifyModeOptionList.h>
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
+#include <imtcom/CScriptedServerConnectionInterfaceComp.h>
 #include <imtcom/CServerDispatcherComp.h>
 #include <imtcom/CSslConfigurationAdapterComp.h>
 
@@ -52,6 +53,7 @@ typedef icomp::TModelCompWrap<
 		imtcom::CSslVerifyModeOptionList,
 		iser::ISerializable, iprm::IOptionsManager, iprm::IOptionsList, iprm::ISelectionParam>> SslVerifyModeOptionList;
 typedef icomp::TModelCompWrap<imtcom::CServerConnectionInterfaceParamComp> ServerConnectionInterfaceParam;
+typedef icomp::TModelCompWrap<imtcom::CScriptedServerConnectionInterfaceComp> ScriptedServerConnectionInterface;
 typedef imtcom::CServerDispatcherComp ServerController;
 typedef imtcom::CSslConfigurationAdapterComp SslConfigurationAdapter;
 

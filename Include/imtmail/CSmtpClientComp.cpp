@@ -19,22 +19,29 @@ namespace imtmail
 {
 
 
-namespace
-{
-
-
-constexpr const char* s_helloCommand = "EHLO localhost";
-constexpr const char* s_startTlsOptionId = "StartTls";
-
-
-} // namespace
-
-
 // public methods
 
 CSmtpClientComp::CSmtpClientComp()
 {
 	m_threadPool.setMaxThreadCount(1);
+}
+
+
+CSmtpClientComp::Encryption CSmtpClientComp::GetEncryptionFromId(const QByteArray& encryptionId)
+{
+	if (encryptionId == "ssl"){
+		return E_SSL;
+	}
+
+	if (encryptionId == "startTls"){
+		return E_START_TLS;
+	}
+
+	if (encryptionId == "none"){
+		return E_NONE;
+	}
+
+	return E_UNKNOWN;
 }
 
 
@@ -51,6 +58,27 @@ QString CSmtpClientComp::GetUser() const
 	}
 
 	return QString();
+}
+
+
+QByteArray CSmtpClientComp::GetEncryptionId() const
+{
+	if (m_encryptionParamCompPtr.IsValid()){
+		const int index = m_encryptionParamCompPtr->GetSelectedOptionIndex();
+		const iprm::IOptionsList* optionsPtr = m_encryptionParamCompPtr->GetSelectionConstraints();
+		if ((index >= 0) && (optionsPtr != nullptr)){
+			const QByteArray encryptionId = optionsPtr->GetOptionId(index);
+			if (!encryptionId.isEmpty()){
+				return encryptionId;
+			}
+		}
+	}
+
+	if (m_encryptionAttrPtr.IsValid()){
+		return *m_encryptionAttrPtr;
+	}
+
+	return QByteArrayLiteral("ssl");
 }
 
 
@@ -172,7 +200,7 @@ QString CSmtpClientComp::ExtractAddress(const QString& address) const
 }
 
 
-void CSmtpClientComp::DeliverMessage(const QString& from, const QString& to, const QByteArray& data) const
+void CSmtpClientComp::DeliverMessage(Encryption encryption, const QString& from, const QString& to, const QByteArray& data) const
 {
 	QString error;
 	for (int attempt = 1; attempt <= *m_maxAttemptsAttrPtr; ++attempt){
@@ -182,7 +210,7 @@ void CSmtpClientComp::DeliverMessage(const QString& from, const QString& to, con
 			return;
 		}
 
-		if (RunSession(from, to, data, error)){
+		if (RunSession(encryption, from, to, data, error)){
 			SendInfoMessage(0, QStringLiteral("The message to '%1' is sent").arg(to), "CSmtpClientComp");
 
 			return;
@@ -196,6 +224,7 @@ void CSmtpClientComp::DeliverMessage(const QString& from, const QString& to, con
 
 
 bool CSmtpClientComp::RunSession(
+			Encryption encryption,
 			const QString& from,
 			const QString& to,
 			const QByteArray& data,
@@ -211,11 +240,16 @@ bool CSmtpClientComp::RunSession(
 		password = *m_passwordAttrPtr;
 	}
 
-	QSslSocket socket;
+	// The settings can be changed since the message was queued
+	if ((encryption == E_NONE) && !user.isEmpty()){
+		error = QStringLiteral("The user and the password are not sent over an unencrypted connection");
 
-	bool retVal = OpenConnection(socket, error);
-	retVal = retVal && Exchange(socket, s_helloCommand, '2', error);
-	if (!user.isEmpty()){
+		return false;
+	}
+
+	QSslSocket socket;
+	bool retVal = OpenSession(encryption, socket, error);
+	if (retVal && !user.isEmpty()){
 		retVal = retVal && Exchange(socket, QByteArrayLiteral("AUTH LOGIN"), '3', error);
 		retVal = retVal && Exchange(socket, user.toBase64(), '3', error);
 		retVal = retVal && Exchange(socket, password.toBase64(), '2', error);
@@ -233,55 +267,47 @@ bool CSmtpClientComp::RunSession(
 }
 
 
-bool CSmtpClientComp::IsStartTlsSelected() const
-{
-	if (!m_encryptionParamCompPtr.IsValid()){
-		return false;
-	}
-
-	const iprm::IOptionsList* optionsPtr = m_encryptionParamCompPtr->GetSelectionConstraints();
-	const int index = m_encryptionParamCompPtr->GetSelectedOptionIndex();
-
-	return optionsPtr != nullptr && index >= 0 && optionsPtr->GetOptionId(index) == s_startTlsOptionId;
-}
-
-
-bool CSmtpClientComp::OpenConnection(QSslSocket& socket, QString& error) const
+bool CSmtpClientComp::OpenSession(Encryption encryption, QSslSocket& socket, QString& error) const
 {
 	// Without the check anybody on the way reads the codes and the password of the mailbox
 	const bool isServerVerified = m_verifyServerCertificateAttrPtr.IsValid() ? *m_verifyServerCertificateAttrPtr : true;
 	socket.setPeerVerifyMode(isServerVerified ? QSslSocket::VerifyPeer : QSslSocket::VerifyNone);
 
-	const QString host = GetHost();
 	const quint16 port = static_cast<quint16>(GetPort());
-	if (!IsStartTlsSelected()){
-		socket.connectToHostEncrypted(host, port);
+	if (encryption == E_SSL){
+		socket.connectToHostEncrypted(GetHost(), port);
 		if (!socket.waitForEncrypted(*m_timeoutAttrPtr)){
 			error = socket.errorString();
 
 			return false;
 		}
+	}
+	else{
+		socket.connectToHost(GetHost(), port);
+		if (!socket.waitForConnected(*m_timeoutAttrPtr)){
+			error = socket.errorString();
 
-		return Exchange(socket, QByteArray(), '2', error);
+			return false;
+		}
 	}
 
-	socket.connectToHost(host, port);
-	if (!socket.waitForConnected(*m_timeoutAttrPtr)){
-		error = socket.errorString();
+	if (!Exchange(socket, QByteArray(), '2', error) || !Exchange(socket, QByteArrayLiteral("EHLO localhost"), '2', error)){
+		return false;
+	}
+
+	if (encryption != E_START_TLS){
+		return true;
+	}
+
+	if (!Exchange(socket, QByteArrayLiteral("STARTTLS"), '2', error)){
+		error = QStringLiteral("The server does not encrypt the connection (STARTTLS). %1").arg(error);
 
 		return false;
 	}
 
-	bool retVal = Exchange(socket, QByteArray(), '2', error);
-	retVal = retVal && Exchange(socket, s_helloCommand, '2', error);
-	retVal = retVal && Exchange(socket, QByteArrayLiteral("STARTTLS"), '2', error);
-	if (!retVal){
-		return false;
-	}
-
-	// Data sent before the encryption may be injected and must not be taken for encrypted replies
+	// Data sent before the encryption would be read as a reply of the encrypted connection (injection)
 	if (socket.bytesAvailable() > 0){
-		error = QStringLiteral("The server sent unexpected data before the encryption");
+		error = QStringLiteral("The server sent data before the encryption (STARTTLS)");
 
 		return false;
 	}
@@ -293,7 +319,8 @@ bool CSmtpClientComp::OpenConnection(QSslSocket& socket, QString& error) const
 		return false;
 	}
 
-	return true;
+	// The capabilities of the unencrypted connection are forgotten (RFC 3207)
+	return Exchange(socket, QByteArrayLiteral("EHLO localhost"), '2', error);
 }
 
 
@@ -398,10 +425,24 @@ bool CSmtpClientComp::SendEmail(const ISmtpMessage& message) const
 		return false;
 	}
 
+	const QByteArray encryptionId = GetEncryptionId();
+	const Encryption encryption = GetEncryptionFromId(encryptionId);
+	if (encryption == E_UNKNOWN){
+		SendErrorMessage(0, QStringLiteral("The message to '%1' is not sent: the encryption '%2' is unknown").arg(to, QString::fromUtf8(encryptionId)), "CSmtpClientComp");
+
+		return false;
+	}
+
+	if ((encryption == E_NONE) && !GetUser().isEmpty()){
+		SendErrorMessage(0, QStringLiteral("The message to '%1' is not sent: the user and the password are not sent over an unencrypted connection, choose STARTTLS or SSL/TLS").arg(to), "CSmtpClientComp");
+
+		return false;
+	}
+
 	const QByteArray data = BuildMimeMessage(message, sender);
 
-	m_threadPool.start([this, from, to, data](){
-		DeliverMessage(from, to, data);
+	m_threadPool.start([this, encryption, from, to, data](){
+		DeliverMessage(encryption, from, to, data);
 	});
 
 	return true;

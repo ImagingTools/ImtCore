@@ -61,9 +61,14 @@ bool CEnableableParamRepresentationControllerComp::GetDataModelFromSdlRepresenta
 		return false;
 	}
 
-	enableableParamPtr->SetEnabled(*sdlRepresentation.value);
+	// The same state is kept also by a model whose state is fixed (SetEnabled() refuses any state)
+	const bool isEnabled = *sdlRepresentation.value;
+	if (enableableParamPtr->IsEnabled() == isEnabled){
+		return true;
+	}
 
-	return true;
+	// A refusal, e.g. by the schema of imtsettings::CScriptedEnableableParamComp
+	return enableableParamPtr->SetEnabled(isEnabled);
 }
 
 

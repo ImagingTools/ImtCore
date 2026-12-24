@@ -42,6 +42,7 @@
 #include <imtserverapp/CPageGuiElementModelComp.h>
 #include <imtserverapp/CObserverQmlComp.h>
 #include <imtserverapp/CSecretStoreQmlControllerComp.h>
+#include <imtserverapp/CSettingsCommandLineHandlerComp.h>
 #include <imtserverapp/CFeaturePackageRepresentationControllerComp.h>
 #include <imtserverapp/CSystemStatusComp.h>
 #include <imtserverapp/CGqlObjectCollectionDelegateComp.h>
@@ -93,6 +94,7 @@ typedef imtserverapp::CParamsRepresentationControllerComp ParamsRepresentationCo
 typedef imtserverapp::CPageGuiElementModelComp PageGuiElementModel;
 typedef imtserverapp::CObserverQmlComp ObserverQml;
 typedef imtserverapp::CSecretStoreQmlControllerComp SecretStoreQmlController;
+typedef imtserverapp::CSettingsCommandLineHandlerComp SettingsCommandLineHandler;
 typedef imtserverapp::CFeaturePackageRepresentationControllerComp FeaturePackageRepresentationController;
 typedef imtserverapp::CGqlObjectCollectionDelegateComp GqlObjectCollectionDelegate;
 typedef icomp::TModelCompWrap<imtserverapp::CSystemStatusComp> SystemStatus;

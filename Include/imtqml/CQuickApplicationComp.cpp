@@ -78,6 +78,21 @@ int CQuickApplicationComp::Execute(int argc, char** argv)
 
 	if (BaseClass::InitializeApplication(argc, argv)){
 		m_runtimeStatus.SetRuntimeStatus(ibase::IRuntimeStatusProvider::RS_STARTING);
+
+		// A command of the command line (e.g. the export of the settings) is executed instead of the GUI.
+		// The shutdown status lets the components finish their work, e.g. the persistence stores the changed data.
+		const QStringList arguments = QCoreApplication::arguments();
+		for (int handlerIndex = 0; handlerIndex < m_commandLineHandlersCompPtr.GetCount(); ++handlerIndex){
+			imtbase::ICommandLineHandler* commandLineHandlerPtr = m_commandLineHandlersCompPtr[handlerIndex];
+
+			int exitCode = 0;
+			if (commandLineHandlerPtr != nullptr && commandLineHandlerPtr->HandleCommandLine(arguments, exitCode)){
+				m_runtimeStatus.SetRuntimeStatus(ibase::IRuntimeStatusProvider::RS_SHUTDOWN);
+
+				return exitCode;
+			}
+		}
+
 		istd::TDelPtr<QQmlApplicationEngine> engine = new QQmlApplicationEngine(this);
 		if (m_mainQuickCompPtr.IsValid()){
 			engine->addImportPath("qrc:/");
