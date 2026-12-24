@@ -702,3 +702,113 @@ test("describe refuses replacesDefaults that is no list of former values of the 
 	const password = {"schemaVersion": 1, "parameters": [{"id": "Password", "type": "password", "secret": "Password", "replacesDefaults": [""]}]};
 	assert.match(invoke("describe", password, {}).message, /the parameter 'Password' has replacesDefaults: a password is not kept in the settings file/);
 });
+
+const sslSchema = {
+	"schemaVersion": 1,
+	"file": "Settings.json",
+	"parameters": [
+		{"id": "SslConfiguration", "name": "SSL Configuration", "type": "group", "parameters": [
+			{"id": "EnableSsl", "name": "Enable SSL", "type": "boolean", "default": false},
+			{"id": "LocalCert", "name": "Local Certificate", "type": "group", "parameters": [
+				{"id": "FilePath", "name": "File path", "type": "path", "default": "", "allowEmpty": true, "allowAbsolute": true,
+					"requiredWhen": "SslConfiguration/EnableSsl"}
+			]},
+			{"id": "PrivateKey", "name": "Private Key", "type": "group", "parameters": [
+				{"id": "FilePath", "name": "File path", "type": "path", "default": "", "allowEmpty": true, "allowAbsolute": true,
+					"requiredWhen": "SslConfiguration/EnableSsl"}
+			]},
+			{"id": "Note", "name": "Note", "type": "text", "default": ""}
+		]}
+	]
+};
+
+// The representation of the SSL group with the given parameters: {"EnableSsl": true, "LocalCert": "C:/cert.pem", "Note": "x"}
+function sslRepresentation(changes){
+	const group = (parameters) => ({"__typename": "ParamsSet", "parameters": parameters});
+	const parameter = (id, typeId, data) => ({"id": id, "typeId": typeId, "data": JSON.stringify(data)});
+	const parameters = [];
+	if (changes.EnableSsl !== undefined){
+		parameters.push(parameter("EnableSsl", "EnableableParam", {"value": changes.EnableSsl}));
+	}
+	for (const id of ["LocalCert", "PrivateKey"]){
+		if (changes[id] !== undefined){
+			parameters.push(parameter(id, "ParamsSet", group([parameter("FilePath", "FileNameParam", {"path": changes[id]})])));
+		}
+	}
+	if (changes.Note !== undefined){
+		parameters.push(parameter("Note", "TextParam", {"text": changes.Note}));
+	}
+
+	return group([parameter("SslConfiguration", "ParamsSet", group(parameters))]);
+}
+
+function sslValues(enabled, cert, key){
+	return {"SslConfiguration": {"EnableSsl": enabled, "LocalCert": {"FilePath": cert}, "PrivateKey": {"FilePath": key}, "Note": ""}};
+}
+
+test("SSL cannot be switched on without the certificate and the key", () => {
+	const refused = invoke("applyRepresentation", sslSchema, {"values": sslValues(false, "", ""), "representation": sslRepresentation({"EnableSsl": true})});
+	assert.equal(refused.successful, false);
+	assert.equal(refused.message, "Local Certificate / File path: needed while 'Enable SSL' is on; Private Key / File path: needed while 'Enable SSL' is on");
+
+	const withCertificateOnly = invoke("applyRepresentation", sslSchema,
+				{"values": sslValues(false, "", ""), "representation": sslRepresentation({"EnableSsl": true, "LocalCert": "C:/ssl/cert.pem"})});
+	assert.equal(withCertificateOnly.successful, false);
+	assert.equal(withCertificateOnly.message, "Private Key / File path: needed while 'Enable SSL' is on");
+
+	const applied = result("applyRepresentation", sslSchema, {"values": sslValues(false, "", ""),
+				"representation": sslRepresentation({"EnableSsl": true, "LocalCert": "C:/ssl/cert.pem", "PrivateKey": "C:/ssl/key.pem"})});
+	assert.deepEqual(applied.values, sslValues(true, "C:/ssl/cert.pem", "C:/ssl/key.pem"));
+
+	// Off, the files may be empty
+	const off = result("applyRepresentation", sslSchema, {"values": sslValues(true, "C:/ssl/cert.pem", "C:/ssl/key.pem"),
+				"representation": sslRepresentation({"EnableSsl": false, "LocalCert": "", "PrivateKey": ""})});
+	assert.deepEqual(off.values, sslValues(false, "", ""));
+});
+
+test("the certificate of SSL that is on cannot be removed", () => {
+	const refused = invoke("applyRepresentation", sslSchema, {"values": sslValues(true, "C:/ssl/cert.pem", "C:/ssl/key.pem"),
+				"representation": sslRepresentation({"LocalCert": "  "})});
+	assert.equal(refused.successful, false);
+	assert.equal(refused.message, "Local Certificate / File path: needed while 'Enable SSL' is on");
+});
+
+test("settings already lacking a required value can still be changed elsewhere", () => {
+	const applied = result("applyRepresentation", sslSchema, {"values": sslValues(true, "", ""), "representation": sslRepresentation({"Note": "changed"})});
+	assert.equal(applied.values.SslConfiguration.Note, "changed");
+	assert.deepEqual(applied.changed, ["SslConfiguration/Note"]);
+
+	// Giving one of them is no new lack
+	const certificate = result("applyRepresentation", sslSchema, {"values": sslValues(true, "", ""), "representation": sslRepresentation({"LocalCert": "C:/ssl/cert.pem"})});
+	assert.equal(certificate.values.SslConfiguration.LocalCert.FilePath, "C:/ssl/cert.pem");
+});
+
+test("settings read lacking a required value are kept with a warning", () => {
+	const fileText = JSON.stringify({"formatVersion": 1, "values": sslValues(true, "C:/ssl/cert.pem", "")});
+	const loaded = result("load", sslSchema, {"fileText": fileText});
+	assert.deepEqual(loaded.values, sslValues(true, "C:/ssl/cert.pem", ""));
+	assert.deepEqual(loaded.warnings, ["SslConfiguration/PrivateKey/FilePath: empty while SslConfiguration/EnableSsl is on"]);
+
+	assert.deepEqual(result("load", sslSchema, {"fileText": JSON.stringify({"formatVersion": 1, "values": sslValues(false, "", "")})}).warnings, []);
+	assert.deepEqual(result("load", sslSchema, {}).warnings, []);
+});
+
+test("describe refuses a requiredWhen that is no boolean parameter or not on a text or a path", () => {
+	const withRequired = (requiredWhen, type) => {
+		const changed = JSON.parse(JSON.stringify(sslSchema));
+		const note = changed.parameters[0].parameters[3];
+		note.requiredWhen = requiredWhen;
+		if (type !== undefined){
+			note.type = type;
+			note.default = type === "integer" ? 0 : note.default;
+		}
+
+		return invoke("describe", changed, {});
+	};
+
+	assert.equal(withRequired("SslConfiguration/EnableSsl").successful, true);
+	assert.match(withRequired("SslConfiguration/Enable").message, /the requiredWhen of 'SslConfiguration\/Note' is not the path of a boolean parameter: "SslConfiguration\/Enable"/);
+	assert.match(withRequired("SslConfiguration/LocalCert/FilePath").message, /is not the path of a boolean parameter/);
+	assert.match(withRequired(true).message, /is not the path of a boolean parameter: true/);
+	assert.match(withRequired("SslConfiguration/EnableSsl", "integer").message, /the parameter 'SslConfiguration\/Note' has requiredWhen: only a text or a path can be required/);
+});

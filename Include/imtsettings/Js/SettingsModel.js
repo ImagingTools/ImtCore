@@ -42,6 +42,9 @@
 //		value, also a default nobody changed, so a new default would not reach the installed applications: a value
 //		equal to one of these is taken as the old default and replaced by the current one when the settings are
 //		read (the host writes the settings file then). Not for a password; none of them may be the current default
+//		"requiredWhen": "<Id>/<Id>/...": a text or a path that must not be empty while this boolean parameter is on
+//		(e.g. the certificate of a server while its SSL is on). A change of the settings (applyRepresentation) that
+//		leaves it empty is refused, unless it was empty before; settings read that way give a warning
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
@@ -797,6 +800,12 @@ var SettingsModel = (function(){
 
 		var defaultsReplaced = source !== "defaults" ? replaceFormerDefaults(schema, values, args) : [];
 
+		// Kept as they are: the file may be changed in steps (e.g. by the configurator), the application knows what it lacks
+		var missing = missingRequired(schema, values);
+		for (var missingIndex = 0; missingIndex < missing.length; ++missingIndex){
+			warnings.push(missing[missingIndex] + ": empty while " + findNode(schema, missing[missingIndex]).requiredWhen + " is on");
+		}
+
 		return {
 			"values": values,
 			"source": source,
@@ -805,6 +814,58 @@ var SettingsModel = (function(){
 			"legacyAdded": legacyAdded,
 			"defaultsReplaced": defaultsReplaced
 		};
+	}
+
+	// The paths of the texts and paths that are empty while the boolean parameter of their requiredWhen is on
+	function missingRequired(schema, values){
+		var missing = [];
+		forEachValueNode(schema.parameters || [], "", function(node, path){
+			if (typeof node.requiredWhen !== "string"){
+				return;
+			}
+
+			// describe() has checked that it is a boolean parameter
+			var flagNode = findNode(schema, node.requiredWhen);
+			if (flagNode === null || flagNode.type !== "boolean"){
+				return;
+			}
+
+			var flag = getAt(values, node.requiredWhen);
+			if ((flag === undefined ? defaultValue(flagNode) : flag) !== true){
+				return;
+			}
+
+			var value = getAt(values, path);
+			if (value === undefined){
+				value = defaultValue(node);
+			}
+
+			if (typeof value !== "string" || value.trim() === ""){
+				missing.push(path);
+			}
+		});
+
+		return missing;
+	}
+
+	// "Local Certificate / File path" of the path "SslConfiguration/LocalCert/FilePath": the names below the top group
+	function nodeTitle(schema, path){
+		var ids = path.split("/");
+		var names = [];
+		for (var index = 1; index <= ids.length; ++index){
+			var node = findNode(schema, ids.slice(0, index).join("/"));
+			if (node !== null && (index > 1 || ids.length === 1)){
+				names.push(node.name || node.id);
+			}
+		}
+
+		return names.join(" / ");
+	}
+
+	function requiredMessage(schema, path){
+		var node = findNode(schema, path);
+
+		return nodeTitle(schema, path) + ": needed while '" + nodeTitle(schema, node.requiredWhen) + "' is on";
 	}
 
 	// The values equal to a former default of their parameter (replacesDefaults) get the current default; the paths
@@ -1111,6 +1172,18 @@ var SettingsModel = (function(){
 		var errors = [];
 		var changed = [];
 		applyGroup(schema.parameters || [], args.representation || {}, values, secrets, errors, "", args, changed);
+
+		// A change that leaves a required value empty is refused; one that was empty before does not stop other changes
+		if (errors.length === 0){
+			var missingBefore = missingRequired(schema, args.values || {});
+			var missingAfter = missingRequired(schema, values);
+			for (var missingIndex = 0; missingIndex < missingAfter.length; ++missingIndex){
+				if (missingBefore.indexOf(missingAfter[missingIndex]) < 0){
+					errors.push(requiredMessage(schema, missingAfter[missingIndex]));
+				}
+			}
+		}
+
 		if (errors.length > 0){
 			throw new Error(errors.join("; "));
 		}
@@ -1262,6 +1335,17 @@ var SettingsModel = (function(){
 
 			if (node.replacesDefaults !== undefined){
 				checkFormerDefaults(node, path);
+			}
+
+			if (node.requiredWhen !== undefined){
+				if (node.type !== "text" && node.type !== "path"){
+					throw new Error("the parameter '" + path + "' has requiredWhen: only a text or a path can be required");
+				}
+
+				var flagNode = typeof node.requiredWhen === "string" ? findNode(schema, node.requiredWhen) : null;
+				if (flagNode === null || flagNode.type !== "boolean"){
+					throw new Error("the requiredWhen of '" + path + "' is not the path of a boolean parameter: " + JSON.stringify(node.requiredWhen));
+				}
 			}
 
 			if (node.type === "enum"){
