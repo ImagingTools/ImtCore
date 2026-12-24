@@ -765,6 +765,11 @@ sdl::V1_0::imtbase::CRemoveElementSetPayload CObjectCollectionControllerCompBase
 		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 	}
 
+	// A subclass may refuse by the ID what its list shows, so the set is checked like the elements of OnRemoveElements.
+	if (!elementIds.isEmpty() && !CheckObjectAccess(gqlRequest, elementIds, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)){
+		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
+	}
+
 	if (!OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage)){
 		return sdl::V1_0::imtbase::CRemoveElementSetPayload();
 	}

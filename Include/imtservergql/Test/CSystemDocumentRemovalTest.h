@@ -19,6 +19,7 @@ private slots:
 	void SetRemovalLeavesTheSystemDocumentsTest();
 	void SetOfSystemDocumentsIsRefusedTest();
 	void SetRemovalIsRefusedWithoutTheSpacesTest();
+	void SetRemovalChecksTheAccessToTheObjectsTest();
 	void SuperuserRestoresSystemDocumentsInAnOrganizationTest();
 	void MemberDoesNotRestoreSystemDocumentsTest();
 	void RestoreIsRefusedWithoutTheSpacesTest();
