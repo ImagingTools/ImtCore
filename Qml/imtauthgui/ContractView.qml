@@ -1164,6 +1164,13 @@ ViewBase {
 			isLinkLeft = isLinkLeft || (boundOthers.indexOf(links[l].tenantAId) >= 0 && boundOthers.indexOf(links[l].tenantBId) >= 0)
 		var leaveDate = new Date()
 		leaveDate.setDate(leaveDate.getDate() + days)
+		// The end of the contract may come first
+		var contract = contractView.contract
+		var isRenewing = contract && contract.autoRenew === true && !contractView.__isRenewalStopped()
+		var end = contract ? (contract.endsAt || (isRenewing ? "" : contract.periodEnd) || "") : ""
+		if (!isImmediate && days > 0 && end !== "" && new Date(end) < leaveDate)
+			return qsTr("The contract ends on %1, before the notice period of %2 days is over. The other parties are told now that your organization leaves it.")
+				.arg(ContractTexts.dateText(end)).arg(days)
 		var text = isImmediate
 			? qsTr("Your organization leaves the contract at once, without the notice period. The breach is the reason.")
 			: days > 0

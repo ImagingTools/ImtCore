@@ -178,6 +178,7 @@ public:
 				const QByteArrayList& groupIds,
 				QString& errorMessage) override;
 	virtual bool RecordReminder(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& reminderKey) override;
+	virtual bool AnnounceTimeChanges(const QDateTime& from, const QDateTime& to) override;
 
 protected:
 	// reimplemented (icomp::CComponentBase)

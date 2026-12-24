@@ -321,6 +321,13 @@ public:
 		\return False when it was noted before, or could not be noted.
 	*/
 	virtual bool RecordReminder(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& reminderKey) = 0;
+
+	/**
+		Tell the parties of the contracts that changed by the time alone: after \c from and not later than \c to a contract
+		started or ended, or permissions given in it started or ended. Nobody saves a contract at these times.
+		\return False when the contracts could not be read: the same times are announced again then.
+	*/
+	virtual bool AnnounceTimeChanges(const QDateTime& from, const QDateTime& to) = 0;
 };
 
 

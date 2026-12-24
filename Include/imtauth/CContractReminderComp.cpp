@@ -39,18 +39,39 @@ void CContractReminderComp::OnComponentCreated()
 	});
 
 	m_timer.start(s_firstCheckDelay);
+
+	QObject::connect(&m_timeChangesTimer, &QTimer::timeout, [this](){
+		AnnounceTimeChanges();
+	});
+
+	m_announcedUntil = QDateTime::currentDateTimeUtc();
+	m_timeChangesTimer.start(qMax(1, *m_timeChangesIntervalAttrPtr) * 1000);
 }
 
 
 void CContractReminderComp::OnComponentDestroyed()
 {
 	m_timer.stop();
+	m_timeChangesTimer.stop();
 
 	BaseClass::OnComponentDestroyed();
 }
 
 
 // private methods
+
+void CContractReminderComp::AnnounceTimeChanges()
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	if (now <= m_announcedUntil){
+		return;
+	}
+
+	if (m_contractManagerCompPtr->AnnounceTimeChanges(m_announcedUntil, now)){
+		m_announcedUntil = now;
+	}
+}
+
 
 void CContractReminderComp::RemindParties()
 {

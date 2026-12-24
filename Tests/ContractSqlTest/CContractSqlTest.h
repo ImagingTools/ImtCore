@@ -84,6 +84,7 @@ private slots:
 	void testContracts_ReadByTheirIdsInPortions();
 	void testCommonContract_SelectedByBothPartiesAndTheState();
 	void testEndingContracts_PortionsAfterACursor();
+	void testTimeChanges_StartsEndsAndAllocations();
 	void testDates_EmptyReadAsBeforeAndValuesUnchanged();
 	void testBenchmark_LargeData();
 };

@@ -99,7 +99,8 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("InitiatorTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("LastNumberPrefix"))
-				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays")))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TimeChangesWithin")))
 	{
 		return false;
 	}
@@ -218,6 +219,23 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 								TimeLiteral(now.addDays(qMax(0, endingParamPtr->GetText().toInt())))));
 	}
 
+	// The contracts that started or ended, or whose permissions did, after the first time and not later than the second
+	iprm::TParamsPtr<iprm::ITextParam> timeChangesParamPtr(&filterParams, "TimeChangesWithin", false);
+	if (timeChangesParamPtr.IsValid()){
+		const QStringList times = timeChangesParamPtr->GetText().split(QLatin1Char('/'));
+		const QDateTime from = QDateTime::fromString(times.value(0), Qt::ISODateWithMs);
+		const QDateTime to = QDateTime::fromString(times.value(1), Qt::ISODateWithMs);
+		if (!from.isValid() || !to.isValid()){
+			return false;
+		}
+
+		const QString within = QStringLiteral(R"(("%3" > %1 AND "%3" <= %2))").arg(TimeLiteral(from), TimeLiteral(to));
+		conditions.append(QStringLiteral(R"("Id" IN (SELECT "Id" FROM %1 WHERE %2 UNION SELECT "Id" FROM %1 WHERE %3 )"
+					R"(UNION SELECT "ContractId" FROM "%4" WHERE %5 UNION SELECT "ContractId" FROM "%4" WHERE %6))")
+					.arg(GetQuotedTableName(), within.arg(QStringLiteral("StartsAt")), within.arg(QStringLiteral("EndsAt")),
+								QString::fromUtf8(*m_allocationsTableNameAttrPtr), within.arg(QStringLiteral("ValidFrom")), within.arg(QStringLiteral("ValidUntil"))));
+	}
+
 	// The contracts that asked their users for the acceptance and have ended by now: their offers are withdrawn
 	iprm::TParamsPtr<iprm::ITextParam> endedParamPtr(&filterParams, "EndedOffersOnly", false);
 	if (endedParamPtr.IsValid() && endedParamPtr->GetText() == QStringLiteral("1")){
@@ -298,10 +316,15 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 	}
 
 	// The last number of an initiator is read from the end of the first index: a new number must not read every contract.
-	// A list is read along the second in the order of the last change, up to its portion
+	// A list is read along the second in the order of the last change, up to its portion. The others find what starts and ends now
+	const QString allocationsTable = QString::fromUtf8(*m_allocationsTableNameAttrPtr);
 	const QStringList indexes = {
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsInitiatorNumber" ON %1 ("InitiatorTenantId", (LENGTH("Number")), "Number"))").arg(table),
-				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table)};
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsStartsAt" ON %1 ("StartsAt"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsEndsAt" ON %1 ("EndsAt"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidFrom" ON "%1" ("ValidFrom"))").arg(allocationsTable),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidUntil" ON "%1" ("ValidUntil"))").arg(allocationsTable)};
 	for (const QString& index : indexes){
 		QSqlError indexError;
 		m_databaseEngineCompPtr->ExecSqlQuery(index.toUtf8(), &indexError);

@@ -4841,6 +4841,46 @@ void CContractSqlTest::testEndingContracts_PortionsAfterACursor()
 
 
 /**
+	The contracts announced when only the time changes them, as CContractManagerComp::AnnounceTimeChanges selects them.
+*/
+void CContractSqlTest::testTimeChanges_StartsEndsAndAllocations()
+{
+	const QDateTime from = s_start.addDays(10);
+	const QDateTime to = from.addSecs(15);
+	auto insert = [&](const QByteArray& contractId, const QDateTime& start, const QDateTime& end, const QDateTime& allocationEnd){
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+
+		contract.SetParties(parties);
+		contract.SetSignedAt(s_start);
+		contract.SetEffectiveFrom(start);
+		contract.SetValidUntil(end);
+		imtauth::IContractInfo::Allocation allocation = MakeAllocation(contractId + "-a", "A", "B");
+		allocation.validUntil = allocationEnd;
+		contract.SetAllocations({allocation});
+
+		return Insert(contract);
+	};
+
+	const QDateTime later = s_start.addDays(100);
+	QVERIFY(insert("allocation", s_start, later, from.addSecs(5)));
+	QVERIFY(insert("ends", s_start, to, QDateTime()));
+	QVERIFY(insert("endedBefore", s_start, from, QDateTime()));
+	QVERIFY(insert("endsAfter", s_start, to.addMSecs(1), QDateTime()));
+	QVERIFY(insert("starts", from.addMSecs(1), later, QDateTime()));
+	QVERIFY(insert("unchanged", s_start, later, later));
+
+	QStringList selected = SelectIds(CFilter().Set("TimeChangesWithin", from.toString(Qt::ISODateWithMs) + QLatin1Char('/') + to.toString(Qt::ISODateWithMs)), 0, -1, false);
+	selected.sort();
+	QCOMPARE(selected, QStringList({"allocation", "ends", "starts"}));
+}
+
+
+/**
 	A record with one date, as the contracts, the parties and the journal store theirs.
 */
 class CDateRecord: virtual public iser::ISerializable

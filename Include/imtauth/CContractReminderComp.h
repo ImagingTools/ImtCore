@@ -19,6 +19,7 @@ namespace imtauth
 /**
 	Reminds the parties of the dates of their contracts: the deadline of the signature, the end of the contract
 	and the last day to refuse its renewal. A party is reminded once per date, the given number of days before it.
+	The start and the end of a contract or of its permissions are announced when they come: no change of a contract tells them.
 */
 class CContractReminderComp: public ilog::CLoggerComponentBase
 {
@@ -30,6 +31,7 @@ public:
 		I_ASSIGN(m_defaultReminderDaysAttrPtr, "DefaultReminderDays", "Days before a date a party is reminded, unless it chose its own", true, 7);
 		I_ASSIGN(m_maxReminderDaysAttrPtr, "MaxReminderDays", "Most days before a date a party may be reminded", true, 90);
 		I_ASSIGN(m_checkIntervalHoursAttrPtr, "CheckIntervalHours", "Hours between two checks of the dates", true, 1);
+		I_ASSIGN(m_timeChangesIntervalAttrPtr, "TimeChangesInterval", "Seconds between two looks for contracts and permissions that have just started or ended", true, 15);
 	I_END_COMPONENT;
 
 protected:
@@ -39,6 +41,7 @@ protected:
 
 private:
 	void RemindParties();
+	void AnnounceTimeChanges();
 	void RemindParty(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& now);
 
 	/**
@@ -51,8 +54,11 @@ private:
 	I_ATTR(int, m_defaultReminderDaysAttrPtr);
 	I_ATTR(int, m_maxReminderDaysAttrPtr);
 	I_ATTR(int, m_checkIntervalHoursAttrPtr);
+	I_ATTR(int, m_timeChangesIntervalAttrPtr);
 
 	QTimer m_timer;
+	QTimer m_timeChangesTimer;
+	QDateTime m_announcedUntil;
 };
 
 

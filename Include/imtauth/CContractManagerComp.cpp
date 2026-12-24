@@ -51,6 +51,7 @@ static const QByteArray s_initiatorsFilterParamId = QByteArrayLiteral("Initiator
 static const QByteArray s_partiesFilterParamId = QByteArrayLiteral("PartyTenantIds");
 static const QByteArray s_lastNumberFilterParamId = QByteArrayLiteral("LastNumberPrefix");
 static const QByteArray s_endingFilterParamId = QByteArrayLiteral("EndingWithinDays");
+static const QByteArray s_timeChangesFilterParamId = QByteArrayLiteral("TimeChangesWithin");
 static const QByteArray s_endedOffersFilterParamId = QByteArrayLiteral("EndedOffersOnly");
 
 
@@ -3044,6 +3045,32 @@ bool CContractManagerComp::RecordReminder(const QByteArray& contractId, const QB
 	Announce(*contractPtr, record);
 
 	return true;
+}
+
+
+bool CContractManagerComp::AnnounceTimeChanges(const QDateTime& from, const QDateTime& to)
+{
+	iprm::CTextParam timesParam;
+	timesParam.SetText(from.toUTC().toString(Qt::ISODateWithMs) + QLatin1Char('/') + to.toUTC().toString(Qt::ISODateWithMs));
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(s_timeChangesFilterParamId, &timesParam);
+
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList contractIds = m_contractCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	bool isRead = true;
+	for (qsizetype offset = 0; offset < contractIds.size(); offset += s_contractPortionSize){
+		for (const IContractInfoUniquePtr& contractPtr : ReadContracts(contractIds.mid(offset, s_contractPortionSize), isRead)){
+			if (contractPtr.IsValid()){
+				TenantEvent::Publish(this, CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), GetContractPartyTenantIds(*contractPtr)));
+			}
+		}
+	}
+
+	return isRead;
 }
 
 
