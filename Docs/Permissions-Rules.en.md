@@ -344,6 +344,9 @@ permissions(product, tenant) = user's roles in the product
 - **R8.4. Prohibitions** are stored but **not applied** when calculating permissions (13.8). Do not use them.
 - **R8.5.** For remote consumers (ProLife, etc.), role-derived permissions are **materialized** in a serializable copy of the user (`CUserCollectionControllerComp::CreateAdaptedObjectData`); otherwise, a PAT user without roles has no permissions.
 - **R8.6.** Users can see their assigned roles and groups regardless of permissions: reading their **own** roles (including delegated roles) and groups does not require a check. Other users' roles and groups require permissions (groups currently differ; see 13.7). A user can also view their **own account** in every organization of the session, including one entered by delegated access, where they are not a member: the organization filter does not hide it (`CUserCollectionControllerComp::CheckObjectAccess`, viewing only). A product server reads the account of the token on every request; without this the delegated organization answered 403 to everything.
+- **R8.7. The end of a membership** (left or excluded) takes the roles and groups of this organization from the user
+  (`CTenantMembershipManagerComp::RemoveMembership`). A member who comes back with a new invitation starts without
+  them until they are assigned again.
 
 ## 9. Privileged principals
 
@@ -356,6 +359,7 @@ permissions(product, tenant) = user's roles in the product
 **R9.2.** Superuser-only actions: enable/disable an account (`IsSuperuserRequest`), change another user's profile (`OnSetProfile`), create a disabled account, and issue PATs with any scopes.
 **R9.3.** A disabled account gets no context (`CCS_FORBIDDEN`); its tokens and sessions stop working immediately.
 **R9.4.** Privileged-principal bypasses do not remove token limits: a PAT with narrow scopes remains narrow for both superusers and organization owners (13.16).
+**R9.5.** An account acts in all organizations. Within an organization, the name, login, e-mail, password, state, and sign-in systems of a user can be changed, and the user can be deleted, only if that organization created the account (binding `CreatedUsers`), by the user, or by the superuser (`CheckSharedUserChange`). Roles and groups of the organization can be changed for every member. The user representation reports this as `accountReadOnly`.
 
 ## 10. Organizations and PATs
 
@@ -367,7 +371,7 @@ permissions(product, tenant) = user's roles in the product
 - **Cascade.** Narrowing a scope trims the scope of every descendant (`ITenantManager::SetTenantPermissions`).
 - **Default scope** of a root organization created by `CreateTenant`: the leaves `/Administration/{Users, Roles, Groups}/{ViewPage, View, Edit/Add, Edit/Change, Edit/Remove, Revisions/View}` (`CTenantManagerComp`).
 - **The Organizations page** is visible with at least one organization or a pending invitation, and outside of any organization also to a holder of `/OrganizationManagement/Add`: the server adds `/OrganizationManagement/{ViewPage, View}` to members, the owner and the creator inside an organization, and outside of any to a member of some organization, an invited user and a user who may create organizations (`CAuthenticationManagerComp::HasOrganizationAccess`). On product servers (no membership manager) outside of any organization only to a holder of `Add` (13.30).
-- **Cache.** The scope, the owner flag and the organization access are cached on the token for `TenantDataCacheLifetime` (10 s by default): a change of an access model (`AccessModels`: users, roles, groups, memberships, organizations) drops it at once, the lifetime bounds only changes the server is not told of. A product server drops its caches of the users, roles and groups of the authorization server when a change goes through it. The session hears of a change of its access (`OnAccessChanged`) and reads its permissions again.
+- **Cache.** The scope, the owner flag and the organization access are cached on the token for `TenantDataCacheLifetime` (10 s by default): a change of an access model (`AccessModels`: users, roles, groups, memberships, organizations) drops it at once, the lifetime bounds only changes the server is not told of. A product server drops its caches of the users, roles, groups and organizations of the authorization server when a change goes through it. The session hears of a change of its access (`OnAccessChanged`) and reads its permissions again.
 - An organization role may contain only permissions from this list (`CRoleDocumentValidatorComp`: “Permission '%1' is not allowed for tenant”).
 - Organization permissions are consistent with requirements: when a permission is added, the editor also adds the leaves it includes. Otherwise, `ChangeUser` without `ViewUsers` would allow modification without viewing.
 - `GetProductPermissions(productId, tenantId)` returns the tree limited by organization permissions; `GetUserPermissions(productId)` returns the current user's permissions (the superuser receives the whole tree).
