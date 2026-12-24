@@ -222,7 +222,7 @@ function applyLayer(item){
     if(!dom) return
     let effect = item.$layerEffect
     let css = effect && effect.$css ? effect.$css(item) : { filter: '', clipPath: '', mask: '' }
-    dom.style.filter = css.filter
+    Item.$setFilter(dom, css.filter)
     dom.style.clipPath = css.clipPath
     dom.style.mask = css.mask
     dom.style.webkitMask = css.mask
