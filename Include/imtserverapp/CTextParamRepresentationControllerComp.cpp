@@ -79,6 +79,24 @@ bool CTextParamRepresentationControllerComp::GetDataModelFromSdlRepresentation(
 }
 
 
+// The value missing in the representation is refused by the check, not only when it is applied: the caller gets the
+// reason (e.g. the import of a configurator)
+bool CTextParamRepresentationControllerComp::CheckSdlRepresentation(
+			const sdl::V1_0::imtbase::CTextParam& sdlRepresentation,
+			const istd::IChangeable& /*dataModel*/,
+			QString& errorMessage,
+			const iprm::IParamsSet* paramsPtr) const
+{
+	if (!sdlRepresentation.text){
+		errorMessage = TranslateMessage(QT_TRANSLATE_NOOP("SettingsValidation", "The value is missing"), paramsPtr);
+
+		return false;
+	}
+
+	return true;
+}
+
+
 } // namespace imtserverapp
 
 

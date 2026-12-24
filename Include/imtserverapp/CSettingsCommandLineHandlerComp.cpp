@@ -14,6 +14,7 @@
 
 // ImtCore includes
 #include <imtbase/CCommandLineTools.h>
+#include <imtserverapp/IJsonRepresentationValidator.h>
 
 
 namespace imtserverapp
@@ -180,6 +181,17 @@ bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings
 		return false;
 	}
 
+	// Checked first, as SetServerSettings of the server: the caller (e.g. the agent of Agentino) gets the parameter and
+	// the reason of a refusal
+	const IJsonRepresentationValidator* validatorPtr =
+				dynamic_cast<const IJsonRepresentationValidator*>(m_settingsRepresentationControllerCompPtr.GetPtr());
+	QString refusalReason;
+	if ((validatorPtr != nullptr) && !validatorPtr->CheckRepresentation(settings, *m_settingsCompPtr, refusalReason)){
+		result[QStringLiteral("message")] = QStringLiteral("The settings were not saved: %1").arg(refusalReason);
+
+		return false;
+	}
+
 	// As CObserverQmlComp: the params are applied one by one, so a refused value must not leave the ones before it
 	// applied (the persistence would write them)
 	QJsonObject previousRepresentation;
@@ -198,7 +210,8 @@ bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings
 	}
 
 	if (!isApplied){
-		result[QStringLiteral("message")] = QStringLiteral("The settings were not saved: a value was refused");
+		// The check passed: the application refused a value when it was set
+		result[QStringLiteral("message")] = QStringLiteral("The settings were not saved: the application refused a value");
 
 		return false;
 	}

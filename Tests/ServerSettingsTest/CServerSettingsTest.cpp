@@ -888,6 +888,15 @@ void CServerSettingsTest::testEnableableController_RefusalReported()
 	QVERIFY(representationController.GetDataModelFromRepresentation(enabled, param));
 	QVERIFY(param.IsEnabled());
 
+	// A missing value is refused already by the check, with the reason (e.g. for the import of a configurator)
+	const imtserverapp::IJsonRepresentationValidator& validator = controller;
+	const QJsonObject missing{{"__typename", "EnableableParam"}};
+	QString errorMessage;
+	QVERIFY(!validator.CheckRepresentation(missing, param, errorMessage));
+	QCOMPARE(errorMessage, QStringLiteral("The value is missing"));
+	QVERIFY(!representationController.GetDataModelFromRepresentation(missing, param));
+	QVERIFY(param.IsEnabled());
+
 	// The refusal of a change is reported; the unchanged state of a fixed model is not a refusal
 	CFixedEnableable fixedParam;
 	const bool isFixedEnabled = fixedParam.IsEnabled();
