@@ -452,7 +452,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 			}
 		}
 		QWriteLocker writeLock(&m_queryDataMapLock);
-		m_queryDataMap.insert(webSocketRequest->GetRequestId(), gqlBody);
+		m_queryDataMap.insert(webSocketRequest->GetQueryId(), gqlBody);
 		writeLock.unlock();
 
 		emit EmitQueryDataReceived(1);
@@ -480,7 +480,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 				for (QString& key: headers.keys()){
 					newHttpRequestPtr->SetHeader(key.toUtf8().toLower(), headers.value(key).toString().toUtf8());
 				}
-				newHttpRequestPtr->SetHeader("id", webSocketRequest->GetRequestId());
+				newHttpRequestPtr->SetHeader("id", webSocketRequest->GetQueryId());
 				newHttpRequestPtr->SetBody(body);
 				newHttpRequestPtr->SetConnectionId(m_connectionId);
 				newHttpRequestPtr->SetMethodType(imthttp::CHttpRequest::MT_POST);
@@ -496,7 +496,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 		// Server CSubscriptionManagerComp sends type=query with a correlation id and waits
 		// for type=query_data. Reply with the same envelope (same as SendResponse path).
 		if (methodType == imthttp::CWebSocketRequest::MT_QUERY){
-			const QByteArray queryRequestId = webSocketRequest->GetRequestId();
+			const QByteArray queryRequestId = webSocketRequest->GetQueryId();
 			if (!queryRequestId.isEmpty()){
 				const QByteArray payload = data.isEmpty() ? QByteArrayLiteral("{}") : data;
 				data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")

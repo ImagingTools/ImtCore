@@ -36,4 +36,5 @@ private slots:
 	void NextWakeTime();
 	void SetsWaitForTheirTurnWithoutUsingUpTheGrace();
 	void WaitingForTheTurnIsLimited();
+	void WaitingIsCountedWhenNothingCanBeChecked();
 };

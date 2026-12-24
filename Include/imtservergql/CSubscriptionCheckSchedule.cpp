@@ -11,8 +11,8 @@ namespace imtservergql
 {
 
 
-static const qint64 s_staleRetryMs = 1000;
-static const qint64 s_unavailableRetryMs = 10000;
+constexpr qint64 s_staleRetryMs = 1000;
+constexpr qint64 s_unavailableRetryMs = 10000;
 
 
 // public methods

@@ -30,6 +30,7 @@ private slots:
 
 	// More connections than the server serves at once: the connections wait in the queue and are served one after another
 	void QueuedConnectionsAreServedTest();
+	void ConnectionsAboveTheLimitAreNotAcceptedTest();
 
 	// The connections share the threads: the open connections of the browsers do not take the threads of the other clients
 	void ManyConnectionsAreServedByFewThreadsTest();

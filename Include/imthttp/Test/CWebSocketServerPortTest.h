@@ -35,7 +35,14 @@ private slots:
 	// The clients share the threads of the server
 	void ManyClientsAreServedByFewThreadsTest();
 	void MessagesOfAClientKeepTheirOrderTest();
+	void MessageWithTheTextOfAnAnswerKeepsItsOrderTest();
+	void AnswerIsFoundByItsTypeTest_data();
+	void AnswerIsFoundByItsTypeTest();
 	void AnswerDoesNotWaitForTheRequestsTest();
+
+	// The IDs of the clients do not decide who gets a response
+	void ClientsWithEqualSubscriptionIdsGetTheirOwnDataTest();
+	void SubscriptionIdDoesNotTakeTheIdOfAnotherClientTest();
 	void StoppedSubscriptionIsReleasedTest();
 	void SubscriptionsAreReleasedWhenClientDisconnectsTest();
 };

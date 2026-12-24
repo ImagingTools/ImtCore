@@ -24,6 +24,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <vector>
 
 
 namespace imtdb
@@ -166,9 +167,21 @@ private:
 	bool AcquireConnection() const;
 
 	/**
-		Get the pool of the database that the settings name now.
+		Get the pool of the database of the settings.
+		\param isUpdated	The settings are read again, otherwise it is the pool of the last reading, \c nullptr if there was none.
 	*/
 	std::shared_ptr<CDatabaseConnectionPool> GetConnectionPool(bool isUpdated) const;
+
+	/**
+		Get the pool that the current thread works with. After a change of the settings it is still the previous one for a work that has
+		begun before, and for an open transaction: their next statements must not go to another database.
+	*/
+	std::shared_ptr<CDatabaseConnectionPool> GetThreadPool() const;
+
+	/**
+		The current thread has a transaction on its connection of the pool, also a lost one.
+	*/
+	static bool HasTransaction(const CDatabaseConnectionPool& pool);
 
 	/**
 		The transaction of the current thread is lost with its connection: the rest of its statements must not be executed one by one.
@@ -220,6 +233,14 @@ private:
 	}
 
 private:
+	struct ReplacedPool
+	{
+		// It lives as long as a thread has a connection of it, or as another engine uses it
+		std::weak_ptr<CDatabaseConnectionPool> poolPtr;
+		// The connections with a smaller number were taken before the change of the settings
+		quint64 replacementNumber = 0;
+	};
+
 	I_REF(imtdb::IDatabaseLoginSettings, m_databaseAccessSettingsCompPtr);
 	I_ATTR(QByteArray, m_dbTypeAttrPtr);
 	I_ATTR(QByteArray, m_dbNameAttrPtr);
@@ -240,6 +261,7 @@ private:
 	mutable std::mutex m_connectionPoolMutex;
 	mutable QString m_connectionPoolKey;
 	mutable std::shared_ptr<CDatabaseConnectionPool> m_connectionPoolPtr;
+	mutable std::vector<ReplacedPool> m_replacedPools;
 
 	// The time of the last message about the exhausted connections, it is not repeated for every waiting thread
 	mutable std::atomic<qint64> m_exhaustedMessageTime{0};

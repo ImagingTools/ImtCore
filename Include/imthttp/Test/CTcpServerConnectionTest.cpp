@@ -30,6 +30,7 @@
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imthttp/CHttpProtocolEngineComp.h>
 #include <imthttp/CHttpRequest.h>
+#include <imthttp/CMultiThreadServer.h>
 #include <imthttp/CTcpServerComp.h>
 #include <imthttp/IHttpRequestBodyPolicy.h>
 #include <imthttp/IHttpRequestBodySink.h>
@@ -41,7 +42,7 @@ namespace
 {
 
 
-const qint64 s_mebibyte = 1024 * 1024;
+constexpr qint64 s_mebibyte = 1024 * 1024;
 
 
 /**
@@ -684,6 +685,46 @@ void CTcpServerConnectionTest::PipelinedRequestsWaitForResponseToBeDeliveredTest
 
 // The server serves one connection at a time, the other connections wait for it. When a connection is closed, the next one is served.
 // The disconnection of such a connection must not break the threads (the warnings of Qt are checked).
+// The clients above the limit take nothing of the server: they wait in the queue of the system
+void CTcpServerConnectionTest::ConnectionsAboveTheLimitAreNotAcceptedTest()
+{
+	SServer server(1, false, true, false, 2);
+	QVERIFY(server.IsListening());
+
+	imthttp::CMultiThreadServer* tcpServerPtr = server.server.findChild<imthttp::CMultiThreadServer*>();
+	QVERIFY(tcpServerPtr != nullptr);
+
+	// The signal comes after every accepted connection
+	int acceptedCount = 0;
+	connect(tcpServerPtr, &QTcpServer::newConnection, tcpServerPtr, [&acceptedCount](){ ++acceptedCount; });
+
+	const int clientCount = 20;
+	std::vector<std::unique_ptr<CClient>> clients;
+	for (int index = 0; index < clientCount; ++index){
+		clients.push_back(std::make_unique<CClient>());
+		QVERIFY(clients.back()->Connect(server.port));
+		clients.back()->SendGet("/c" + QByteArray::number(index));
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetHeld().size(), 2, 5000);
+	QTest::qWait(300);
+	QCOMPARE(acceptedCount, 2);
+	QCOMPARE(tcpServerPtr->GetConnectionCount(), 2);
+
+	// Every closed connection lets the next one in, all of them are served
+	for (int index = 0; index < clientCount; ++index){
+		const auto isAnswered = [&server, &clients, index](){
+			server.RespondToHeld();
+
+			return clients[index]->GetResponseCount() == 1;
+		};
+		QTRY_VERIFY_WITH_TIMEOUT(isAnswered(), 5000);
+		QVERIFY(tcpServerPtr->GetConnectionCount() <= 2);
+		clients[index]->Disconnect();
+	}
+	QCOMPARE(acceptedCount, clientCount);
+}
+
+
 void CTcpServerConnectionTest::QueuedConnectionsAreServedTest()
 {
 	CThreadWarningCatcher warnings;

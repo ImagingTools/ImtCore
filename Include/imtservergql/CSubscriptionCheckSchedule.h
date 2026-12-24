@@ -52,7 +52,8 @@ public:
 	/**
 		The sets due, marked as being checked. The attempt of a set begins here, so only as many are taken as can be checked soon: a set
 		that waits for its turn must not use up its grace period.
-		\param maxCount	The biggest number of the sets, the ones that are due longest are taken first; -1 for all.
+		\param maxCount	The biggest number of the sets, the ones that are due longest are taken first; -1 for all. With 0 none is
+						taken, the time that the due sets wait is counted all the same: it should be called also when nothing can be checked.
 	*/
 	QByteArrayList TakeDue(qint64 nowMs, int maxCount = -1);
 

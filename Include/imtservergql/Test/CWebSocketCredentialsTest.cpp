@@ -653,7 +653,7 @@ private:
 
 
 // The threads of CWebSocketServletComp for the checks
-const int s_poolSize = 16;
+constexpr int s_poolSize = 16;
 
 
 } // namespace
@@ -1201,6 +1201,42 @@ void CWebSocketCredentialsTest::ExhaustedPoolHoldsBackNothing()
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList(s_poolSize, imtservergql::s_subscriptionAuthorizationUnavailableCode), 1000);
 
 	fixture.creator->isUnavailable = nullptr;
+	fixture.creator->duringCheck = nullptr;
+}
+
+
+// All places of the checks are taken by the ones that hang: a subscription that waits for a place is not served for ever without a check
+void CWebSocketCredentialsTest::SubscriptionThatNobodyCanCheckEnds()
+{
+	CSubscriptionFixture fixture(1, 1);
+	CCheckGate gate;
+	fixture.creator->duringCheck = [&gate](const imtgql::IGqlContext::Headers&){ gate.Wait(); };
+
+	std::vector<std::unique_ptr<imthttp::CWebSocketRequest>> requests;
+	const auto subscribe = [&fixture, &requests](int index){
+		requests.push_back(std::make_unique<imthttp::CWebSocketRequest>(fixture.engine));
+		requests.back()->SetConnectionId("connection-" + QByteArray::number(index));
+		CSubscriptionFixture::Prepare(*requests.back(), QStringLiteral("subscription-%1").arg(index), QStringLiteral("user-credential-%1").arg(index));
+		fixture.servlet->RegisterSubscription(*requests.back());
+	};
+
+	// More than the pool gets at once (64)
+	const int hungCount = 64;
+	for (int index = 0; index < hungCount; ++index){
+		subscribe(index);
+	}
+	fixture.ChangeAccess();
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), s_poolSize, 2000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), hungCount, 4000);
+
+	// The checks still hang: due after 1 s, it can wait for its turn for 1 s + 1 s
+	subscribe(hungCount);
+	QCOMPARE(fixture.controller->registrations.load(), hungCount + 1);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), hungCount + 1, 5500);
+	QCOMPARE(fixture.creator->establishedChecks.load(), s_poolSize);
+
+	gate.Release();
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->runningChecks.load(), 0, 2000);
 	fixture.creator->duringCheck = nullptr;
 }
 

@@ -26,12 +26,16 @@ private slots:
 	void MainThreadDoesNotWait();
 	void IdleConnectionsAreClosed();
 	void ForgottenTransactionIsRolledBack();
+	void ConnectionWithFailedRollbackIsNotReused();
 
 	// The engine
 	void WorksOfManyThreadsShareTheConnections();
 	void ThreadWithoutAWorkKeepsTheConnectionUntilItEnds();
 	void TransactionOfAWorkUsesOneConnection();
 	void WorkThatForgetsItsTransactionDoesNotHarmTheNextOne();
+
+	// The settings of the engine are changed while it works
+	void TransactionStaysInItsDatabaseWhenSettingsChange();
+	void OwnTransactionStaysInItsDatabaseWhenSettingsChange();
+	void ThreadWithoutAWorkFollowsTheSettings();
 };
-
-

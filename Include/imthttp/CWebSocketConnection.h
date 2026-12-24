@@ -89,7 +89,7 @@ private:
 	/**
 		The client has stopped a subscription, its request is not needed any more.
 	*/
-	void ReleaseRequest(const QByteArray& requestId);
+	void ReleaseRequest(const QByteArray& subscriptionId);
 
 private:
 	CWebSocketServerComp& m_server;
@@ -115,5 +115,3 @@ typedef std::shared_ptr<CWebSocketConnection> CWebSocketConnectionPtr;
 
 
 } // namespace imthttp
-
-

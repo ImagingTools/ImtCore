@@ -100,8 +100,8 @@ Q_SIGNALS:
 
 public Q_SLOTS:
 	/**
-		Close the connections, stop their threads and wait for them. It can be called again, then it does nothing. The connections that
-		wait to be served are closed, and so are the new ones: the server serves nothing after it.
+		Close the connections, stop their threads and wait for them. It can be called again, then it does nothing. The new connections
+		are closed: the server serves nothing after it.
 	*/
 	void ShutdownServer();
 
@@ -125,7 +125,8 @@ private:
 	QList<QThread*> m_threads;
 	int m_nextThreadIndex = 0;
 	QSet<CTcpConnection*> m_connections;
-	QList<qintptr> m_waitingDescriptors;
+	// The value of QTcpServer for the time when the server accepts the clients
+	const int m_acceptedConnectionsLimit;
 
 	QHash<QByteArray, const CTcpConnection*> m_requestConnections;
 	mutable QReadWriteLock m_requestConnectionsLock;

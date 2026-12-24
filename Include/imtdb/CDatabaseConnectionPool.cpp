@@ -12,18 +12,16 @@
 #include <QtSql/QSqlDriver>
 #include <QtSql/QSqlQuery>
 
+// ImtCore includes
+#include <imtbase/CThreadWorkScope.h>
+
 
 namespace imtdb
 {
 
 
 // A connection that was free for longer is checked before it is used: the server or the network can have closed it
-static const qint64 s_checkAfterMs = 5000;
-
-
-// public static members
-
-const char* const CDatabaseConnectionPool::s_transactionProperty = "imtdbTransactionActive";
+constexpr qint64 s_checkAfterMs = 5000;
 
 
 // public static methods
@@ -42,6 +40,14 @@ std::shared_ptr<CDatabaseConnectionPool> CDatabaseConnectionPool::GetPool(const 
 	}
 
 	return poolPtr;
+}
+
+
+quint64 CDatabaseConnectionPool::GetNextNumber()
+{
+	static std::atomic<quint64> s_counter{0};
+
+	return ++s_counter;
 }
 
 
@@ -73,11 +79,17 @@ CDatabaseConnectionPool::~CDatabaseConnectionPool()
 
 QString CDatabaseConnectionPool::GetConnectionName() const
 {
+	return GetLease().connectionName;
+}
+
+
+CDatabaseConnectionPool::Lease CDatabaseConnectionPool::GetLease() const
+{
 	std::lock_guard lock(m_mutex);
 
 	const auto found = m_leases.constFind(QThread::currentThreadId());
 
-	return ((found != m_leases.cend()) && (found->threadPtr == QThread::currentThread())) ? found->connectionName : QString();
+	return ((found != m_leases.cend()) && (found->threadPtr == QThread::currentThread())) ? *found : Lease();
 }
 
 
@@ -118,7 +130,7 @@ bool CDatabaseConnectionPool::Acquire(bool& isNew)
 
 			lock.lock();
 			if (isUsable){
-				m_leases.insert(threadId, {connection.connectionName, threadPtr});
+				m_leases.insert(threadId, CreateLease(connection.connectionName));
 				isNew = true;
 
 				return true;
@@ -131,7 +143,7 @@ bool CDatabaseConnectionPool::Acquire(bool& isNew)
 
 		if (isMainThread || (m_connectionCount < m_limits.maxConnections)){
 			++m_connectionCount;
-			m_leases.insert(threadId, {CreateConnectionName(), threadPtr});
+			m_leases.insert(threadId, CreateLease(CreateConnectionName()));
 			isNew = true;
 
 			return true;
@@ -158,6 +170,7 @@ bool CDatabaseConnectionPool::Release()
 	}
 
 	bool isTransactionFinished = true;
+	bool isClean = true;
 	bool isKept = false;
 
 	FreeConnection connection;
@@ -168,13 +181,14 @@ bool CDatabaseConnectionPool::Release()
 		if (driverPtr->property(s_transactionProperty).toBool()){
 			isTransactionFinished = false;
 
-			connection.database.rollback();
+			// The next thread must not work inside of a transaction that could not be ended: such a connection is closed
+			isClean = connection.database.rollback();
 			driverPtr->setProperty(s_transactionProperty, false);
 		}
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 		// Without a thread it can be taken by any thread
-		isKept = connection.database.moveToThread(nullptr);
+		isKept = isClean && connection.database.moveToThread(nullptr);
 #endif
 	}
 
@@ -315,6 +329,18 @@ void CDatabaseConnectionPool::RemoveLeased(const QString& connectionName)
 
 // private static methods
 
+CDatabaseConnectionPool::Lease CDatabaseConnectionPool::CreateLease(const QString& connectionName)
+{
+	Lease retVal;
+	retVal.connectionName = connectionName;
+	retVal.threadPtr = QThread::currentThread();
+	retVal.number = GetNextNumber();
+	retVal.isOfWork = imtbase::CThreadWorkScope::IsActive();
+
+	return retVal;
+}
+
+
 bool CDatabaseConnectionPool::TakeOver(FreeConnection& connection)
 {
 	bool isUsable = false;
@@ -351,5 +377,3 @@ void CDatabaseConnectionPool::Remove(FreeConnection& connection)
 
 
 } // namespace imtdb
-
-

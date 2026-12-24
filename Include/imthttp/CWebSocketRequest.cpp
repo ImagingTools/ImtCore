@@ -134,7 +134,7 @@ void CWebSocketRequest::SetBody(const QByteArray &body)
 	const QJsonObject object = QJsonDocument::fromJson(body).object();
 	m_type = s_methodTypes.value(object.value("type").toString(), MT_UNKNOWN);
 
-	m_queryId = m_requestId = object.value("id").toString().toUtf8();
+	m_queryId = object.value("id").toString().toUtf8();
 	m_clientId = object.value("clientid").toString().toUtf8();
 }
 
@@ -160,7 +160,7 @@ void CWebSocketRequest::SetMethodType(MethodType methodType)
 
 QByteArray CWebSocketRequest::GetQueryId() const
 {
-	return m_requestId;
+	return m_queryId;
 }
 
 

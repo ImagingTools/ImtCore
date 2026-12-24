@@ -22,10 +22,10 @@ namespace imthttp
 
 // A thread does only the reading, the parsing and the writing of the data: more of them than cores are useless, but one of them can be
 // busy with the encryption of a big response
-static const int s_minThreadCount = 4;
+constexpr int s_minThreadCount = 4;
 
 // The clients that wait to be accepted: after a restart of the server all of them connect again at once
-static const int s_listenBacklogSize = 1000;
+constexpr int s_listenBacklogSize = 1000;
 
 
 CMultiThreadServer::CMultiThreadServer(CTcpServerComp* rootServer)
@@ -35,6 +35,7 @@ CMultiThreadServer::CMultiThreadServer(CTcpServerComp* rootServer)
 	:QTcpServer(rootServer),
 #endif
 	m_rootServer(*rootServer),
+	m_acceptedConnectionsLimit(maxPendingConnections()),
 	m_isActive(true),
 	m_isSecureConnection(false)
 {
@@ -226,12 +227,6 @@ void CMultiThreadServer::ShutdownServer()
 {
 	m_isActive = false;
 
-	for (qintptr socketDescriptor : std::as_const(m_waitingDescriptors)){
-		CloseSocketDescriptor(socketDescriptor);
-	}
-
-	m_waitingDescriptors.clear();
-
 	// The connections are deleted in their threads, as their sockets need it
 	QHash<QThread*, QList<CTcpConnection*>> connections;
 	for (CTcpConnection* connectionPtr : std::as_const(m_connections)){
@@ -276,19 +271,21 @@ void CMultiThreadServer::ShutdownServer()
 
 void CMultiThreadServer::incomingConnection(qintptr socketDescriptor)
 {
-	if (!m_isActive){
+	// At the limit nothing is accepted, it is checked for the case that Qt does it nevertheless
+	if (!m_isActive || (m_connections.size() >= m_rootServer.GetConnectionsLimit())){
 		CloseSocketDescriptor(socketDescriptor);
 
 		return;
 	}
 
-	if (m_connections.size() >= m_rootServer.GetConnectionsLimit()){
-		m_waitingDescriptors.append(socketDescriptor);
-
-		return;
-	}
-
 	StartConnection(socketDescriptor);
+
+	// The next clients stay in the queue of the system, that is limited (s_listenBacklogSize): they take nothing of this process.
+	// QTcpServer::pauseAccepting() alone does not end the loop of Qt that accepts all waiting clients, the limit of 0 does
+	if (m_connections.size() >= m_rootServer.GetConnectionsLimit()){
+		setMaxPendingConnections(0);
+		pauseAccepting();
+	}
 }
 
 
@@ -317,8 +314,12 @@ void CMultiThreadServer::OnConnectionFinished(CTcpConnection* connectionPtr)
 
 	connectionPtr->deleteLater();
 
-	if (m_isActive && !m_waitingDescriptors.isEmpty() && (m_connections.size() < m_rootServer.GetConnectionsLimit())){
-		StartConnection(m_waitingDescriptors.takeFirst());
+	if ((maxPendingConnections() == 0) && (m_connections.size() < m_rootServer.GetConnectionsLimit())){
+		setMaxPendingConnections(m_acceptedConnectionsLimit);
+
+		if (m_isActive && isListening()){
+			resumeAccepting();
+		}
 	}
 }
 

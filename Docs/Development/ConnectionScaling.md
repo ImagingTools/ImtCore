@@ -12,7 +12,7 @@ What a server spends must depend on the work that is done at the moment, not on 
 | Threads that process HTTP and GraphQL requests | `imthttp::CWorkerManagerComp` | `ThreadsLimit` of `WorkerManager` | set by the composition |
 | Threads that process WebSocket messages | `imthttp::CWebSocketServerComp` | `MessageThreadsLimit` | 32 |
 | Threads that read and write HTTP sockets | `imthttp::CMultiThreadServer` | `ThreadsLimit` of `TcpServer`, at most the number of the cores (or 4) | |
-| Open HTTP connections, the next ones wait | `imthttp::CMultiThreadServer` | `ConnectionsLimit` of `TcpServer` | 10000 |
+| Open HTTP connections. At the limit no more are accepted, the next clients wait in the queue of the system (up to 1000) | `imthttp::CMultiThreadServer` | `ConnectionsLimit` of `TcpServer` | 10000 |
 
 `max_connections` of PostgreSQL must be greater than the sum of `MaxConnections` of all programs that use the server. A database that reads another one through `postgres_fdw` opens up to one more connection there for each of its own: with ProLife and Puma on one PostgreSQL that is 25 (ProLife) + 25 (its foreign tables) + 25 (Puma).
 
@@ -30,9 +30,12 @@ while (WaitForWork()){
 
 - A `QSqlQuery` must not outlive its scope: the connection belongs to another thread then.
 - A transaction ends in the scope that has begun it. A forgotten one is rolled back with an error in the log.
+- After a change of the settings of the database a work that has begun before ends in the previous database, the next work begins in the new one. An open transaction never moves.
 - Do not start other threads that need the database and wait for them inside of a scope: with all connections in use everybody waits for everybody.
 
 **The thread of the server only passes the data.** All WebSocket sockets live there: a handler or an observer that waits in it stops all clients.
+
+**A response is sent by the ID of the request, not by the ID of the client.** `CWebSocketRequest::GetRequestId()` is made by the server and is unique, `IResponseDispatcher::SendResponse()` finds the client by it. `GetQueryId()` is the ID that the client has given to its subscription: it belongs into the message, and two clients can have the same one.
 
 **No search through all clients for one of them.** An operation of one client (subscribe, stop, disconnect) finds its data by a key. With a search in a list the cost of a reconnect of N clients grows as N².
 

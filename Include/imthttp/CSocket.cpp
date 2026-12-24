@@ -21,7 +21,7 @@ namespace
 // a client could fill the memory of the server with the data of the next request, that is not parsed yet and so is not limited by
 // the policy of the body or by the timeouts. With the limit Qt stops reading from the network, and TCP slows the client down. The limit is not exact:
 // the part that is read already stays in the buffer (for TLS it is a whole record or more).
-const qint64 s_busyReadBufferSize = qint64(64) * 1024;
+constexpr qint64 s_busyReadBufferSize = qint64(64) * 1024;
 
 
 } // namespace

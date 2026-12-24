@@ -40,5 +40,3 @@ public:
 
 
 } // namespace imtbase
-
-

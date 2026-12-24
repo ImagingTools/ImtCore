@@ -17,8 +17,8 @@ namespace
 typedef imtservergql::CSubscriptionCheckSchedule Schedule;
 
 const QByteArray s_key = "credentials";
-const qint64 s_control = 300000;
-const qint64 s_grace = 60000;
+constexpr qint64 s_control	= 300000;
+constexpr qint64 s_grace	= 60000;
 
 
 // The first check at t0 does not confirm the access
@@ -379,6 +379,22 @@ void CSubscriptionCheckScheduleTest::WaitingForTheTurnIsLimited()
 	schedule.OnChecked("checked", Schedule::CR_CONFIRMED, s_control + 2);
 
 	const qint64 endMs = s_control + 1 + s_control + s_grace;
+	QVERIFY(schedule.TakeExpired(endMs - 1).isEmpty());
+	QCOMPARE(schedule.TakeExpired(endMs), QByteArrayList({"waiting"}));
+}
+
+
+void CSubscriptionCheckScheduleTest::WaitingIsCountedWhenNothingCanBeChecked()
+{
+	Schedule schedule;
+	schedule.Add("waiting", 0);
+	QVERIFY(schedule.TakeDue(s_control, 0).isEmpty());
+	QVERIFY(schedule.HasWaitingDue());
+
+	// The time counts from the first call
+	QVERIFY(schedule.TakeDue(s_control + 1000, 0).isEmpty());
+
+	const qint64 endMs = s_control + s_control + s_grace;
 	QVERIFY(schedule.TakeExpired(endMs - 1).isEmpty());
 	QCOMPARE(schedule.TakeExpired(endMs), QByteArrayList({"waiting"}));
 }

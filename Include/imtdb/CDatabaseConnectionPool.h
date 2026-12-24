@@ -57,6 +57,19 @@ public:
 	};
 
 	/**
+		The connection that a thread has now.
+	*/
+	struct Lease
+	{
+		QString connectionName;
+		const QThread* threadPtr = nullptr;
+		/// See GetNextNumber().
+		quint64 number = 0;
+		/// It was taken inside of a work (see imtbase::CThreadWorkScope), so it is given back at the end of this work.
+		bool isOfWork = false;
+	};
+
+	/**
 		Get the pool of a database, the same for all users with the same \a key while one of them keeps it.
 		\param key			Everything that makes the connections different: the driver, the server, the database, the user, the options.
 		\param namePrefix	The beginning of the names of the connections.
@@ -73,6 +86,17 @@ public:
 		The name of the connection that the current thread has, empty if it has none.
 	*/
 	QString GetConnectionName() const;
+
+	/**
+		The connection of the current thread with its details, without a name if it has none.
+	*/
+	Lease GetLease() const;
+
+	/**
+		Every lease gets a number that is greater than the ones given before in the process: it tells what was earlier, the lease or
+		another event that has taken a number.
+	*/
+	static quint64 GetNextNumber();
 
 	/**
 		Give the current thread a connection. It waits while all connections are in use.
@@ -106,15 +130,9 @@ public:
 	Limits GetLimits() const;
 
 	/// The property of the driver that tells whether a transaction of the engine is open on the connection.
-	static const char* const s_transactionProperty;
+	static constexpr const char* s_transactionProperty = "imtdbTransactionActive";
 
 private:
-	struct Lease
-	{
-		QString connectionName;
-		const QThread* threadPtr = nullptr;
-	};
-
 	struct FreeConnection
 	{
 		QString connectionName;
@@ -124,6 +142,9 @@ private:
 	};
 
 	QString CreateConnectionName() const;
+
+	/// The lease of a connection that the current thread gets now.
+	static Lease CreateLease(const QString& connectionName);
 
 	/**
 		Move a free connection to the current thread and check that it is alive.
@@ -150,5 +171,3 @@ private:
 
 
 } // namespace imtdb
-
-

@@ -17,16 +17,46 @@ namespace imthttp
 
 
 // The answers of the clients are only handed over to the threads that wait for them
-static const int s_answerThreadsLimit = 4;
+constexpr int s_answerThreadsLimit = 4;
 
 // The clients that wait to be accepted: after a restart of the server all of them connect again at once
-static const int s_listenBacklogSize = 1000;
+constexpr int s_listenBacklogSize = 1000;
 
 
 // Every client gets a ping in this time. The pings are sent in portions: thousands of them at once would stop the thread of the server,
 // that is also the thread of all sockets
-static const int s_pingIntervalMs = 5000;
-static const int s_pingPortionCount = 50;
+constexpr int s_pingIntervalMs		= 5000;
+constexpr int s_pingPortionCount	= 50;
+
+
+/**
+	Get the end of a JSON string.
+	\param position	The opening quote.
+	\return	The position of the closing quote, the end of the text if there is none.
+*/
+static qsizetype FindStringEnd(QStringView text, qsizetype position)
+{
+	for (++position; position < text.size(); ++position){
+		if (text[position] == u'\\'){
+			++position;
+		}
+		else if (text[position] == u'"'){
+			return position;
+		}
+	}
+
+	return text.size();
+}
+
+
+static qsizetype SkipSpaces(QStringView text, qsizetype position)
+{
+	while ((position < text.size()) && text[position].isSpace()){
+		++position;
+	}
+
+	return position;
+}
 
 
 // public methods
@@ -65,7 +95,7 @@ QByteArray CWebSocketServerComp::GetProductId()
 }
 
 
-void CWebSocketServerComp::RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection, bool isSingleResponse)
+void CWebSocketServerComp::RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection)
 {
 	const QSharedPointer<CWebSocketSender>& senderPtr = connection.GetSender();
 
@@ -73,19 +103,14 @@ void CWebSocketServerComp::RegisterSender(const QByteArray& requestId, const CWe
 
 	const auto found = m_senders.constFind(requestId);
 	if (found != m_senders.cend()){
-		if (found->senderPtr == senderPtr){
-			// The ID of a subscription stays the ID of a subscription
-			if (!isSingleResponse){
-				m_senders[requestId].isSingleResponse = false;
-			}
-
+		if (*found == senderPtr){
 			return;
 		}
 
-		RemoveSenderLocked(requestId, found->senderPtr.data());
+		RemoveSenderLocked(requestId, found->data());
 	}
 
-	m_senders.insert(requestId, {senderPtr, isSingleResponse});
+	m_senders.insert(requestId, senderPtr);
 	m_senderIds[senderPtr.data()].insert(requestId);
 }
 
@@ -106,7 +131,38 @@ void CWebSocketServerComp::StartProcessing(std::function<void()> function, bool 
 
 bool CWebSocketServerComp::IsAnswerMessage(const QString& textMessage)
 {
-	return textMessage.contains(QLatin1String("\"query_data\""));
+	const QStringView text(textMessage);
+
+	// Only the strings and the depth matter: the first "type" of the message itself is searched, not the ones in its data
+	int depth = 0;
+	for (qsizetype position = 0; position < text.size(); ++position){
+		const QChar symbol = text[position];
+		if ((symbol == u'{') || (symbol == u'[')){
+			++depth;
+		}
+		else if ((symbol == u'}') || (symbol == u']')){
+			--depth;
+		}
+		else if (symbol == u'"'){
+			const qsizetype keyBegin = position + 1;
+			position = FindStringEnd(text, position);
+			if ((depth != 1) || (text.mid(keyBegin, position - keyBegin) != QLatin1String("type"))){
+				continue;
+			}
+
+			// A value can be "type" as well, it is not followed by a colon
+			qsizetype valueBegin = SkipSpaces(text, position + 1);
+			if ((valueBegin >= text.size()) || (text[valueBegin] != u':')){
+				continue;
+			}
+
+			valueBegin = SkipSpaces(text, valueBegin + 1);
+
+			return text.mid(valueBegin).startsWith(QLatin1String("\"query_data\""));
+		}
+	}
+
+	return false;
 }
 
 
@@ -164,7 +220,7 @@ void CWebSocketServerComp::SendVerboseMessage(const QString& message, const QStr
 
 bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const
 {
-	const QSharedPointer<CWebSocketSender> senderPtr = TakeSender(requestId);
+	const QSharedPointer<CWebSocketSender> senderPtr = GetSender(requestId);
 
 	return !senderPtr.isNull() && senderPtr->SendData(response->GetData());
 }
@@ -172,12 +228,7 @@ bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstRespon
 
 bool CWebSocketServerComp::SendRequest(const QByteArray& requestId, ConstRequestPtr& request) const
 {
-	QSharedPointer<CWebSocketSender> senderPtr;
-	{
-		QReadLocker locker(&m_sendersLock);
-
-		senderPtr = m_senders.value(requestId).senderPtr;
-	}
+	const QSharedPointer<CWebSocketSender> senderPtr = GetSender(requestId);
 
 	return !senderPtr.isNull() && senderPtr->SendData(request->GetBody());
 }
@@ -456,7 +507,7 @@ void CWebSocketServerComp::StopConnectionThreads()
 void CWebSocketServerComp::RemoveSenderLocked(const QByteArray& requestId, const CWebSocketSender* senderPtr) const
 {
 	const auto found = m_senders.constFind(requestId);
-	if ((found == m_senders.cend()) || (found->senderPtr.data() != senderPtr)){
+	if ((found == m_senders.cend()) || (found->data() != senderPtr)){
 		return;
 	}
 
@@ -472,22 +523,11 @@ void CWebSocketServerComp::RemoveSenderLocked(const QByteArray& requestId, const
 }
 
 
-QSharedPointer<CWebSocketSender> CWebSocketServerComp::TakeSender(const QByteArray& requestId) const
+QSharedPointer<CWebSocketSender> CWebSocketServerComp::GetSender(const QByteArray& requestId) const
 {
-	SenderEntry entry;
-	{
-		QReadLocker locker(&m_sendersLock);
+	QReadLocker locker(&m_sendersLock);
 
-		entry = m_senders.value(requestId);
-	}
-
-	if (!entry.senderPtr.isNull() && entry.isSingleResponse){
-		QWriteLocker locker(&m_sendersLock);
-
-		RemoveSenderLocked(requestId, entry.senderPtr.data());
-	}
-
-	return entry.senderPtr;
+	return m_senders.value(requestId);
 }
 
 

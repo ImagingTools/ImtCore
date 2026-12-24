@@ -46,7 +46,7 @@ namespace imtauth
 
 
 // First ImtCore version storing the system infos of a user group (see CUserGroupInfo::Serialize).
-static const quint32 s_minSystemInfoImtCoreVersion = 23950;
+constexpr quint32 s_minSystemInfoImtCoreVersion = 23950;
 
 
 #ifdef Q_OS_WIN

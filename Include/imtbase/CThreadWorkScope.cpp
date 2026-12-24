@@ -59,5 +59,3 @@ void CThreadWorkScope::CallAtEnd(std::function<void()> function)
 
 
 } // namespace imtbase
-
-

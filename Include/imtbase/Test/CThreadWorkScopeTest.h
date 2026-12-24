@@ -23,5 +23,3 @@ private slots:
 	void ScopeOfAThreadIsItsOwn();
 	void ExceptionEndsTheWork();
 };
-
-

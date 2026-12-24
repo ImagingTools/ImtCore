@@ -123,9 +123,10 @@ public:
 
 	/**
 		Send the responses with this ID to the client.
-		\param isSingleResponse	Only one response is expected, the ID is forgotten after it.
+		\param requestId	The ID of a request, it is unique (see CWebSocketRequest::GetQueryId()), or the ID that a client has told about itself.
+							An ID of a subscription or of a query must not be used: another client can have the same one.
 	*/
-	void RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection, bool isSingleResponse);
+	void RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
 	void UnregisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
 
 	/**
@@ -136,8 +137,8 @@ public:
 	void StartProcessing(std::function<void()> function, bool isAnswer);
 
 	/**
-		The message looks like an answer to a request of this server, that a thread waits for. The message is not parsed, the text can be
-		a part of a request as well.
+		The message is an answer to a request of this server, that a thread waits for. Only the type of the message is read, not the
+		whole message: it is called in the thread of all sockets.
 	*/
 	static bool IsAnswerMessage(const QString& textMessage);
 
@@ -225,7 +226,7 @@ private:
 
 	/// Remove an ID of a sender; the lock of the senders is held for writing.
 	void RemoveSenderLocked(const QByteArray& requestId, const CWebSocketSender* senderPtr) const;
-	QSharedPointer<CWebSocketSender> TakeSender(const QByteArray& requestId) const;
+	QSharedPointer<CWebSocketSender> GetSender(const QByteArray& requestId) const;
 
 	/**
 		Listen on another port with the same server object: the sockets of the established connections belong to it.
@@ -252,13 +253,7 @@ protected:
 	// Used only in the thread of the server
 	QHash<QWebSocket*, std::shared_ptr<CWebSocketConnection>> m_connections;
 
-	struct SenderEntry
-	{
-		QSharedPointer<CWebSocketSender> senderPtr;
-		bool isSingleResponse = false;
-	};
-
-	mutable QHash<QByteArray, SenderEntry> m_senders;
+	mutable QHash<QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
 	// The IDs of every sender: a client that disconnects must not search the IDs of all the others
 	mutable QHash<const CWebSocketSender*, QSet<QByteArray>> m_senderIds;
 	QHash<QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;

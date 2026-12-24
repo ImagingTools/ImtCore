@@ -98,5 +98,3 @@ void CThreadWorkScopeTest::ExceptionEndsTheWork()
 
 
 I_ADD_TEST(CThreadWorkScopeTest);
-
-

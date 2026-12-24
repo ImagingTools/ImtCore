@@ -59,7 +59,7 @@ public:
 		I_ASSIGN(m_requestHandlerCompPtr, "RequestHandler", "Request handler registered for the server", true, "RequestHandler");
 		I_ASSIGN(m_protocolEngineCompPtr, "ProtocolEngine", "Protocol engine used in the server", true, "ProtocolEngine");
 		I_ASSIGN(m_threadsLimitAttrPtr, "ThreadsLimit", "Limit of the threads that read and write the data of the connections. A thread serves many connections, not more threads are used than the processor has cores (but up to 4)", true, 5);
-		I_ASSIGN(m_connectionsLimitAttrPtr, "ConnectionsLimit", "Limit of the connections that are served at the same time. The next ones wait until a connection is closed", true, 10000);
+		I_ASSIGN(m_connectionsLimitAttrPtr, "ConnectionsLimit", "Limit of the connections that are served at the same time. At the limit the server accepts no more of them: the next clients wait in the queue of the system until a connection is closed", true, 10000);
 		I_ASSIGN(m_requestInactivityTimeoutAttrPtr, "RequestInactivityTimeoutMs", "Time in milliseconds without any data while a request is received or a response is sent (the incomplete HTTP request is answered with 408). 0 - no limit", true, 30000);
 		I_ASSIGN(m_keepAliveTimeoutAttrPtr, "KeepAliveTimeoutMs", "Time in milliseconds without any activity of an idle connection, before the first request and between the requests. 0 - no limit", true, 15000);
 		I_ASSIGN(m_requestProcessingTimeoutAttrPtr, "RequestProcessingTimeoutMs", "Time in milliseconds that a handler can work on a request. The request that is not answered in time gets 503 and the connection is closed, the handler is not stopped. 0 - no limit (a handler can work long, for example a calculation)", true, 0);

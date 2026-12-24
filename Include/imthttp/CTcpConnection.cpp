@@ -175,5 +175,3 @@ bool CTcpConnection::SendData(const QByteArray& data) const
 
 
 } // namespace imthttp
-
-

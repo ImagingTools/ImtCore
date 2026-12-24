@@ -24,7 +24,7 @@ namespace imthttp
 static const QRegularExpression s_authenticationTokenExpression(QStringLiteral(R"re("(x-authentication-token|x-server-token)"\s*:\s*"[^"]*")re"), QRegularExpression::CaseInsensitiveOption);
 
 // A client with many messages gives its thread to the others after so many of them
-static const int s_maxMessagesAtOnce = 16;
+constexpr int s_maxMessagesAtOnce = 16;
 
 
 static QString GetWebSocketSubprotocol(const QWebSocket& webSocket)
@@ -112,7 +112,13 @@ void CWebSocketConnection::ReleaseRequests()
 	const QList<CWebSocketRequest*> requests = m_subscriptionRequests;
 	m_subscriptionRequests.clear();
 
-	qDeleteAll(requests);
+	for (const CWebSocketRequest* requestPtr : requests){
+		const QByteArray requestId = requestPtr->GetRequestId();
+
+		delete requestPtr;
+
+		m_server.UnregisterSender(requestId, *this);
+	}
 }
 
 
@@ -193,7 +199,7 @@ void CWebSocketConnection::ProcessTextMessage(const QString& textMessage, bool i
 	webSocketRequestPtr->SetSubprotocol(m_subprotocol);
 
 	if (isAnswer && (webSocketRequestPtr->GetMethodType() != CWebSocketRequest::MT_QUERY_DATA)){
-		// The text only looked like an answer: the requests of the client are processed in their queue
+		// The text only looked like an answer (it is no correct JSON): the requests of the client are processed in their queue
 		QMutexLocker lock(&m_queueMutex);
 
 		if (!m_isClosed){
@@ -209,7 +215,6 @@ void CWebSocketConnection::ProcessTextMessage(const QString& textMessage, bool i
 	message.replace(s_authenticationTokenExpression, QStringLiteral("\"\\1\":\"***\""));
 	m_server.SendVerboseMessage(message, "CWebSocketServerComp");
 
-	const QByteArray requestId = webSocketRequestPtr->GetRequestId();
 	ConstResponsePtr responsePtr;
 
 	switch (webSocketRequestPtr->GetMethodType()){
@@ -239,7 +244,7 @@ void CWebSocketConnection::ProcessTextMessage(const QString& textMessage, bool i
 		m_subscriptionRequests.append(webSocketRequestPtr);
 		newRequestPtr.PopPtr();
 
-		m_server.RegisterSender(requestId, *this, false);
+		m_server.RegisterSender(webSocketRequestPtr->GetRequestId(), *this);
 
 		responsePtr = serverHandlerPtr->ProcessRequest(*webSocketRequestPtr);
 		break;
@@ -247,13 +252,13 @@ void CWebSocketConnection::ProcessTextMessage(const QString& textMessage, bool i
 	case CWebSocketRequest::MT_STOP:
 		responsePtr = serverHandlerPtr->ProcessRequest(*webSocketRequestPtr);
 
-		ReleaseRequest(requestId);
+		ReleaseRequest(webSocketRequestPtr->GetQueryId());
 		break;
 
 	case CWebSocketRequest::MT_CONNECTION_INIT:{
 		const QByteArray clientId = webSocketRequestPtr->GetClientId();
 		if (!clientId.isEmpty()){
-			m_server.RegisterSender(clientId, *this, false);
+			m_server.RegisterSender(clientId, *this);
 		}
 		m_server.SetConnectionStatus(clientId);
 
@@ -288,10 +293,7 @@ ConstResponsePtr CWebSocketConnection::ProcessQuery(const CWebSocketRequest& web
 
 	httpRequestPtr->SetRemoteAddress(m_remoteAddress);
 
-	const QByteArray queryRequestId = webSocketRequest.GetRequestId();
-	if (!queryRequestId.isEmpty()){
-		m_server.RegisterSender(queryRequestId, *this, true);
-	}
+	const QByteArray queryRequestId = webSocketRequest.GetQueryId();
 
 	const QJsonObject object = QJsonDocument::fromJson(textMessage.toUtf8()).object();
 	const QByteArray body = object.value("payload").toObject().value("data").toString().toUtf8();
@@ -330,8 +332,6 @@ ConstResponsePtr CWebSocketConnection::ProcessQuery(const CWebSocketRequest& web
 
 	QByteArray data = responsePtr->GetData();
 	if (!queryRequestId.isEmpty()){
-		m_server.UnregisterSender(queryRequestId, *this);
-
 		data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
 					+ queryRequestId
 					+ QByteArrayLiteral("\",\"payload\":")
@@ -345,18 +345,19 @@ ConstResponsePtr CWebSocketConnection::ProcessQuery(const CWebSocketRequest& web
 }
 
 
-void CWebSocketConnection::ReleaseRequest(const QByteArray& requestId)
+void CWebSocketConnection::ReleaseRequest(const QByteArray& subscriptionId)
 {
 	for (int i = int(m_subscriptionRequests.size()) - 1; i >= 0; --i){
-		if (m_subscriptionRequests[i]->GetRequestId() == requestId){
-			delete m_subscriptionRequests.takeAt(i);
+		if (m_subscriptionRequests[i]->GetQueryId() == subscriptionId){
+			const CWebSocketRequest* requestPtr = m_subscriptionRequests.takeAt(i);
+			const QByteArray requestId = requestPtr->GetRequestId();
+
+			delete requestPtr;
+
+			m_server.UnregisterSender(requestId, *this);
 		}
 	}
-
-	m_server.UnregisterSender(requestId, *this);
 }
 
 
 } // namespace imthttp
-
-

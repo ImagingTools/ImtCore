@@ -62,6 +62,11 @@ public:
 	void SetRequestHandler(const IRequestServlet* requestHandlerPtr);
 	MethodType GetMethodType() const;
 	void SetMethodType(MethodType methodType);
+
+	/**
+		The ID that the client has given to the message: of its subscription or its query. Another client can use the same one.
+		The ID of the request (GetRequestId()) is made by the server and is unique: the responses are sent by it.
+	*/
 	QByteArray GetQueryId() const;
 	void RegisterRequestEventHandler(IRequestEventHandler* requestEventHandler);
 	void SetCommandId(const QByteArray& commandId);

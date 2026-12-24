@@ -31,10 +31,10 @@ namespace imtservergql
 {
 
 
-static const int s_maxParallelChecks = 16;
+constexpr int s_maxParallelChecks = 16;
 
 // A check begins its grace period when it is given to the pool: the pool gets only what it can do soon, the rest waits in the schedule
-static const int s_maxStartedChecks = 64;
+constexpr int s_maxStartedChecks = 64;
 
 
 // public methods
@@ -117,7 +117,7 @@ void CWebSocketServletComp::OnRequestDestroyed(imthttp::IRequest* request)
 {
 	const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(request);
 	if (webSocketRequestPtr != nullptr){
-		RemoveTokenSubscriptions(webSocketRequestPtr->GetConnectionId(), webSocketRequestPtr->GetRequestId(), [request](const TokenSubscription& subscription){
+		RemoveTokenSubscriptions(webSocketRequestPtr->GetConnectionId(), webSocketRequestPtr->GetQueryId(), [request](const TokenSubscription& subscription){
 			return subscription.requestPtr == request;
 		});
 	}
@@ -177,7 +177,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imth
 
 	// Capture all data from the request immediately - the CWebSocketRequest belongs to the
 	// connection (CWebSocketConnection) and is destroyed when the client stops the subscription or disconnects.
-	const QByteArray subscriptionId = webSocketRequest->GetRequestId();
+	const QByteArray subscriptionId = webSocketRequest->GetQueryId();
 
 	if (subscriptionId.isEmpty()){
 		return CreateErrorResponse(QByteArrayLiteral("Unable to register subscription with empty subscription-ID"), request);
@@ -403,7 +403,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::UnregisterSubscription(const im
 		return imthttp::ConstResponsePtr();
 	}
 
-	const QByteArray subscriptionId = webSocketRequest->GetRequestId();
+	const QByteArray subscriptionId = webSocketRequest->GetQueryId();
 	const QByteArray connectionId = webSocketRequest->GetConnectionId();
 	Q_ASSERT(!connectionId.isEmpty());
 
@@ -465,7 +465,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::CreateErrorResponse(
 	if (subscriptionId.isEmpty()){
 		auto webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&request);
 		if (webSocketRequestPtr != nullptr){
-			subscriptionId = QString::fromUtf8(webSocketRequestPtr->GetRequestId());
+			subscriptionId = QString::fromUtf8(webSocketRequestPtr->GetQueryId());
 		}
 	}
 
@@ -740,7 +740,8 @@ void CWebSocketServletComp::RunTokenChecks() const
 		// A check may wait for the network: it holds back neither the other checks nor the end of a grace period
 		// A new portion is taken when half of the previous one is done: the schedule is not searched for every single check
 		const bool isPoolReady = m_startedCheckCount <= s_maxStartedChecks / 2;
-		const QByteArrayList dueKeys = isPoolReady ? m_checkSchedule.TakeDue(nowMs, s_maxStartedChecks - m_startedCheckCount) : QByteArrayList();
+		// Without a free place nothing is taken, but the schedule learns since when the sets wait: the checks can hang for ever
+		const QByteArrayList dueKeys = m_checkSchedule.TakeDue(nowMs, isPoolReady ? s_maxStartedChecks - m_startedCheckCount : 0);
 		for (const QByteArray& credentialKey : dueKeys){
 			const auto found = m_tokenSubscriptions.constFind(credentialKey);
 			if (found == m_tokenSubscriptions.cend() || found->isEmpty()){

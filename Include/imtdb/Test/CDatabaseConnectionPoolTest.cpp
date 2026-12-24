@@ -20,10 +20,16 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
+// ACF includes
+#include <icomp/TSimComponentWrap.h>
+#include <istd/CChangeNotifier.h>
+
 // ImtCore includes
 #include <imtbase/CThreadWorkScope.h>
+#include <imtdb/CDatabaseAccessSettingsComp.h>
 #include <imtdb/CDatabaseConnectionPool.h>
 #include <imtdb/CDatabaseEngineComp.h>
+#include <imthttp/Test/TSimModelComponentPtr.h>
 
 // Test includes
 #include "CEngines.h"
@@ -118,6 +124,74 @@ imtdb::CDatabaseEngineComp* GetEngineComp(CEngines& engines)
 {
 	return dynamic_cast<imtdb::CDatabaseEngineComp*>(engines.GetConfiguredEngine());
 }
+
+
+/**
+	An engine whose settings can be changed: it works with one of two databases, both have the table \c a.
+*/
+class CSwitchedEngine
+{
+public:
+	CSwitchedEngine()
+	{
+		for (const QString& name : {QStringLiteral("first"), QStringLiteral("second")}){
+			ExecInFile(name, QStringLiteral("CREATE TABLE a(id INTEGER)"));
+		}
+
+		m_settings->SetIdAttr("DbName", "switched");
+		m_settings->InitComponent();
+		m_settings->SetDatabaseName(QStringLiteral("switched"));
+		m_settings->SetDatabasePath(GetPath(QStringLiteral("first")));
+
+		m_engine.SetIdAttr("DbType", "QSQLITE");
+		m_engine.SetRef("DatabaseAccessSettings", m_settings);
+		m_engine.InitComponent();
+	}
+
+	~CSwitchedEngine()
+	{
+		// As a container of the components does it, see TSimModelComponentPtr
+		m_engine.SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+	}
+
+	imtdb::CDatabaseEngineComp& GetEngine() { return m_engine; }
+
+	void Switch(const QString& name)
+	{
+		istd::CChangeNotifier notifier(&*m_settings);
+
+		m_settings->SetDatabasePath(GetPath(name));
+	}
+
+	/**
+		Read the file with a connection of its own, only what is committed is seen.
+	*/
+	int GetSum(const QString& name) const { return ExecInFile(name, QStringLiteral("SELECT COALESCE(SUM(id), 0) FROM a")); }
+
+private:
+	QString GetPath(const QString& name) const { return m_dir.filePath(name + QStringLiteral(".sqlite")); }
+
+	int ExecInFile(const QString& name, const QString& queryString) const
+	{
+		int retVal = -1;
+		{
+			QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("check"));
+			database.setDatabaseName(GetPath(name));
+			database.open();
+			QSqlQuery query(database);
+			if (query.exec(queryString) && query.next()){
+				retVal = query.value(0).toInt();
+			}
+		}
+		QSqlDatabase::removeDatabase(QStringLiteral("check"));
+
+		return retVal;
+	}
+
+	QTemporaryDir m_dir;
+	TSimModelComponentPtr<imtdb::CDatabaseAccessSettingsComp> m_settings;
+	icomp::TSimComponentWrap<imtdb::CDatabaseEngineComp> m_engine;
+};
 
 
 } // namespace
@@ -374,6 +448,31 @@ void CDatabaseConnectionPoolTest::ForgottenTransactionIsRolledBack()
 }
 
 
+// The state of such a connection is not known, the next thread must not get it
+void CDatabaseConnectionPoolTest::ConnectionWithFailedRollbackIsNotReused()
+{
+	IMT_NEEDS_SHARED_CONNECTIONS();
+
+	QTemporaryDir dir;
+	Pool pool(QStringLiteral("test"), MakeLimits(1));
+
+	bool isNew = false;
+	QVERIFY(pool.Acquire(isNew));
+	QVERIFY(OpenConnection(pool, dir.filePath("test.db")));
+	const QString connectionName = pool.GetConnectionName();
+	{
+		// SQLite refuses to roll back when there is no transaction
+		QSqlDatabase database = QSqlDatabase::database(connectionName);
+		database.driver()->setProperty(Pool::s_transactionProperty, true);
+	}
+	QVERIFY(!pool.Release());
+
+	QCOMPARE(pool.GetState().connectionCount, 0);
+	QCOMPARE(pool.GetState().freeCount, 0);
+	QVERIFY(!QSqlDatabase::contains(connectionName));
+}
+
+
 void CDatabaseConnectionPoolTest::WorksOfManyThreadsShareTheConnections()
 {
 	IMT_NEEDS_SHARED_CONNECTIONS();
@@ -499,6 +598,116 @@ void CDatabaseConnectionPoolTest::WorkThatForgetsItsTransactionDoesNotHarmTheNex
 }
 
 
+// The settings are changed by another thread in the middle of a transaction: nothing of it goes to the new database
+void CDatabaseConnectionPoolTest::TransactionStaysInItsDatabaseWhenSettingsChange()
+{
+	CSwitchedEngine switched;
+	imtdb::CDatabaseEngineComp& engine = switched.GetEngine();
+
+	QSemaphore isBegun;
+	QSemaphore canContinue;
+	bool isCommitted = false;
+	bool isNextSaved = false;
+	QStringList names;
+
+	CThreads threads;
+	threads.Start([&](){
+		{
+			imtbase::CThreadWorkScope workScope;
+			bool isSuccessful = engine.BeginTransaction() && Exec(engine, "INSERT INTO a VALUES(1)");
+			names << engine.GetConnectionName();
+			isBegun.release();
+			canContinue.tryAcquire(1, 10000);
+
+			isSuccessful = Exec(engine, "INSERT INTO a VALUES(2)") && isSuccessful;
+			names << engine.GetConnectionName();
+			isCommitted = isSuccessful && engine.IsTransactionActive() && engine.FinishTransaction();
+
+			// The work has begun with the previous database, it ends with it
+			isCommitted = Exec(engine, "INSERT INTO a VALUES(4)") && isCommitted;
+		}
+
+		imtbase::CThreadWorkScope workScope;
+		isNextSaved = Exec(engine, "INSERT INTO a VALUES(100)");
+	});
+
+	QVERIFY(isBegun.tryAcquire(1, 10000));
+	switched.Switch(QStringLiteral("second"));
+	canContinue.release();
+	QVERIFY(threads.Wait());
+
+	QVERIFY(isCommitted);
+	QCOMPARE(names.last(), names.first());
+	QCOMPARE(switched.GetSum(QStringLiteral("first")), 7);
+	QVERIFY(isNextSaved);
+	QCOMPARE(switched.GetSum(QStringLiteral("second")), 100);
+}
+
+
+// The thread that changes the settings has a transaction itself: the check of the new database does not end it
+void CDatabaseConnectionPoolTest::OwnTransactionStaysInItsDatabaseWhenSettingsChange()
+{
+	CSwitchedEngine switched;
+	imtdb::CDatabaseEngineComp& engine = switched.GetEngine();
+
+	{
+		imtbase::CThreadWorkScope workScope;
+		QVERIFY(engine.BeginTransaction());
+		QVERIFY(Exec(engine, "INSERT INTO a VALUES(1)"));
+
+		switched.Switch(QStringLiteral("second"));
+
+		QVERIFY(engine.IsTransactionActive());
+		QVERIFY(Exec(engine, "INSERT INTO a VALUES(2)"));
+		QVERIFY(engine.FinishTransaction());
+	}
+
+	{
+		imtbase::CThreadWorkScope workScope;
+		QVERIFY(Exec(engine, "INSERT INTO a VALUES(100)"));
+	}
+
+	QCOMPARE(switched.GetSum(QStringLiteral("first")), 3);
+	QCOMPARE(switched.GetSum(QStringLiteral("second")), 100);
+
+	// Back to a database that was used before
+	switched.Switch(QStringLiteral("first"));
+	{
+		imtbase::CThreadWorkScope workScope;
+		QVERIFY(Exec(engine, "INSERT INTO a VALUES(4)"));
+	}
+	QCOMPARE(switched.GetSum(QStringLiteral("first")), 7);
+	QCOMPARE(switched.GetSum(QStringLiteral("second")), 100);
+}
+
+
+// Such a thread keeps its connection until it ends: it must not stay at the previous database for ever
+void CDatabaseConnectionPoolTest::ThreadWithoutAWorkFollowsTheSettings()
+{
+	CSwitchedEngine switched;
+	imtdb::CDatabaseEngineComp& engine = switched.GetEngine();
+
+	QSemaphore isDone;
+	QSemaphore canContinue;
+	bool isSaved = false;
+
+	CThreads threads;
+	threads.Start([&](){
+		isSaved = Exec(engine, "INSERT INTO a VALUES(1)");
+		isDone.release();
+		canContinue.tryAcquire(1, 10000);
+		isSaved = Exec(engine, "INSERT INTO a VALUES(100)") && isSaved;
+	});
+
+	QVERIFY(isDone.tryAcquire(1, 10000));
+	switched.Switch(QStringLiteral("second"));
+	canContinue.release();
+	QVERIFY(threads.Wait());
+
+	QVERIFY(isSaved);
+	QCOMPARE(switched.GetSum(QStringLiteral("first")), 1);
+	QCOMPARE(switched.GetSum(QStringLiteral("second")), 100);
+}
+
+
 I_ADD_TEST(CDatabaseConnectionPoolTest);
-
-

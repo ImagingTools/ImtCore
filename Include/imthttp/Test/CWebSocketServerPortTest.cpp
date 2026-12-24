@@ -12,6 +12,8 @@
 
 // Qt includes
 #include <QtCore/QHash>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QMutex>
 #include <QtCore/QSemaphore>
 #include <QtCore/QSet>
@@ -61,6 +63,7 @@ public:
 	mutable int maxRunningCount = 0;
 	mutable QSet<Qt::HANDLE> threadIds;
 	mutable QHash<QByteArray, QByteArrayList> requestIds; // Connection-ID -> the IDs of its messages in the order of the processing
+	mutable QHash<QByteArray, const imthttp::IRequest*> subscriptionRequests; // Payload of the subscription -> its request
 	mutable QSemaphore answerSemaphore;
 	mutable std::atomic<bool> isAnswered{false};
 
@@ -92,14 +95,14 @@ public:
 
 			maxRunningCount = qMax(maxRunningCount, runningCount);
 			threadIds.insert(QThread::currentThreadId());
-			requestIds[webSocketRequestPtr->GetConnectionId()].append(webSocketRequestPtr->GetRequestId());
+			requestIds[webSocketRequestPtr->GetConnectionId()].append(webSocketRequestPtr->GetQueryId());
 
 			locker.unlock();
 
 			if (webSocketRequestPtr->GetMethodType() == imthttp::CWebSocketRequest::MT_QUERY_DATA){
 				answerSemaphore.release();
 			}
-			else if (webSocketRequestPtr->GetRequestId() == "waiting"){
+			else if (webSocketRequestPtr->GetQueryId() == "waiting"){
 				isAnswered = answerSemaphore.tryAcquire(1, 5000);
 			}
 			else{
@@ -111,6 +114,12 @@ public:
 
 		if ((webSocketRequestPtr != nullptr) && (webSocketRequestPtr->GetMethodType() == imthttp::CWebSocketRequest::MT_START)){
 			const_cast<imthttp::CWebSocketRequest*>(webSocketRequestPtr)->RegisterRequestEventHandler(const_cast<CSubscriptionServletComp*>(this));
+
+			{
+				QMutexLocker locker(&m_mutex);
+
+				subscriptionRequests.insert(QJsonDocument::fromJson(request.GetBody()).object().value("payload").toString().toUtf8(), &request);
+			}
 
 			++subscriptionCount;
 		}
@@ -213,6 +222,17 @@ struct SServer
 		const imtcom::IServer* serverPtr = &server;
 
 		return (port != 0) && (serverPtr->GetServerStatus() == imtcom::IServer::SS_LISTENING);
+	}
+
+	/**
+		Send data to a subscription as a publisher does it.
+	*/
+	bool Publish(const imthttp::IRequest& subscriptionRequest, const QByteArray& data)
+	{
+		imthttp::ConstResponsePtr responsePtr(engine->CreateResponse(subscriptionRequest, imthttp::IProtocolEngine::SC_OK, data, QByteArrayLiteral("application/json")).PopInterfacePtr());
+		const imthttp::IResponseDispatcher* dispatcherPtr = &server;
+
+		return dispatcherPtr->SendResponse(subscriptionRequest.GetRequestId(), responsePtr);
 	}
 
 	int port = 0;
@@ -544,6 +564,132 @@ void CWebSocketServerPortTest::MessagesOfAClientKeepTheirOrderTest()
 	for (const QByteArrayList& ids : std::as_const(server.servlet->requestIds)){
 		QCOMPARE(ids, expectedIds);
 	}
+}
+
+
+// The text of the type of an answer in the data of a request does not make the request an answer: it does not go behind the next ones
+void CWebSocketServerPortTest::MessageWithTheTextOfAnAnswerKeepsItsOrderTest()
+{
+	SServer server(true, 0, false, false, 8);
+	server.servlet->processingTimeMs = 1;
+	QVERIFY(server.IsListening());
+
+	QWebSocket client;
+	client.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+	QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::ConnectedState, 5000);
+
+	const int messageCount = 100;
+	QByteArrayList expectedIds;
+	for (int message = 0; message < messageCount; ++message){
+		expectedIds << QByteArray::number(message);
+		const QString variable = (message % 2 == 0) ? QStringLiteral("query_data") : QStringLiteral("other");
+		client.sendTextMessage(QStringLiteral(R"({"payload": {"type": "%1"}, "type": "stop", "id": "%2"})").arg(variable).arg(message));
+	}
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetRequestCount(), messageCount, 20000);
+
+	QCOMPARE(server.servlet->requestIds.size(), 1);
+	QCOMPARE(*server.servlet->requestIds.cbegin(), expectedIds);
+}
+
+
+void CWebSocketServerPortTest::AnswerIsFoundByItsTypeTest_data()
+{
+	QTest::addColumn<QString>("message");
+	QTest::addColumn<bool>("isAnswer");
+
+	QTest::newRow("answer") << R"({"type":"query_data","id":"1","payload":{}})" << true;
+	QTest::newRow("spaces") << "{ \"type\" \n:\t\"query_data\" }" << true;
+	QTest::newRow("type-is-last") << R"({"id":"1","payload":{"type":"data","list":[{"a":"}\"{"}]},"type":"query_data"})" << true;
+	QTest::newRow("value-named-type") << R"({"id":"type","type":"query_data"})" << true;
+	QTest::newRow("variable") << R"({"type":"query","id":"1","payload":{"data":"query_data"}})" << false;
+	QTest::newRow("nested-type") << R"({"payload":{"type":"query_data"},"type":"query"})" << false;
+	QTest::newRow("type-in-a-string") << R"({"payload":"{\"type\":\"query_data\"}","type":"query"})" << false;
+	QTest::newRow("longer-type") << R"({"type":"query_data_2"})" << false;
+	QTest::newRow("id") << R"({"id":"query_data","type":"start"})" << false;
+	QTest::newRow("not-finished") << R"({"type)" << false;
+	QTest::newRow("without-value") << R"({"type")" << false;
+	QTest::newRow("escape-at-the-end") << R"({"a\)" << false;
+	QTest::newRow("empty") << "" << false;
+}
+
+
+void CWebSocketServerPortTest::AnswerIsFoundByItsTypeTest()
+{
+	QFETCH(QString, message);
+	QFETCH(bool, isAnswer);
+
+	QCOMPARE(imthttp::CWebSocketServerComp::IsAnswerMessage(message), isAnswer);
+}
+
+
+void CWebSocketServerPortTest::ClientsWithEqualSubscriptionIdsGetTheirOwnDataTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	QWebSocket clients[2];
+	QStringList received[2];
+	for (int index = 0; index < 2; ++index){
+		connect(&clients[index], &QWebSocket::textMessageReceived, &clients[index], [&received, index](const QString& message){
+			if (message.contains(QStringLiteral("secret"))){
+				received[index] << message;
+			}
+		});
+		clients[index].open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+		QTRY_COMPARE_WITH_TIMEOUT(clients[index].state(), QAbstractSocket::ConnectedState, 5000);
+		clients[index].sendTextMessage(QStringLiteral(R"({"type": "start", "id": "same", "payload": "client%1"})").arg(index));
+		QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), index + 1, 5000);
+	}
+
+	QVERIFY(server.Publish(*server.servlet->subscriptionRequests.value("client0"), "secret0"));
+	QVERIFY(server.Publish(*server.servlet->subscriptionRequests.value("client1"), "secret1"));
+	QTRY_VERIFY_WITH_TIMEOUT(!received[0].isEmpty() && !received[1].isEmpty(), 5000);
+	QTest::qWait(100);
+
+	for (int index = 0; index < 2; ++index){
+		QCOMPARE(received[index].size(), 1);
+		QVERIFY(received[index].first().contains(QStringLiteral("secret%1").arg(index)));
+	}
+
+	// The end of the subscription of one client leaves the other one its data
+	clients[1].sendTextMessage(QStringLiteral(R"({"type": "stop", "id": "same"})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->releasedCount.load(), 1, 5000);
+	QVERIFY(server.Publish(*server.servlet->subscriptionRequests.value("client0"), "secret2"));
+	QTRY_COMPARE_WITH_TIMEOUT(received[0].size(), 2, 5000);
+	QCOMPARE(received[1].size(), 1);
+}
+
+
+// The requests of the server go to a client by the ID that it has told: a subscription of another client with this ID does not get them
+void CWebSocketServerPortTest::SubscriptionIdDoesNotTakeTheIdOfAnotherClientTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	QWebSocket agent;
+	QWebSocket client;
+	QStringList agentReceived;
+	QStringList clientReceived;
+	connect(&agent, &QWebSocket::textMessageReceived, &agent, [&agentReceived](const QString& message){ agentReceived << message; });
+	connect(&client, &QWebSocket::textMessageReceived, &client, [&clientReceived](const QString& message){ clientReceived << message; });
+	for (QWebSocket* socketPtr : {&agent, &client}){
+		socketPtr->open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(server.port)));
+		QTRY_COMPARE_WITH_TIMEOUT(socketPtr->state(), QAbstractSocket::ConnectedState, 5000);
+	}
+
+	agent.sendTextMessage(QStringLiteral(R"({"type": "connection_init", "clientid": "agent"})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetRequestCount(), 1, 5000);
+	client.sendTextMessage(QStringLiteral(R"({"type": "start", "id": "agent"})"));
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+
+	std::unique_ptr<imthttp::CWebSocketRequest> requestPtr = std::make_unique<imthttp::CWebSocketRequest>(*server.engine);
+	requestPtr->SetBody("secret");
+	imthttp::ConstRequestPtr serverRequestPtr(requestPtr.release());
+	const imthttp::IResponseDispatcher* dispatcherPtr = &server.server;
+	QVERIFY(dispatcherPtr->SendRequest("agent", serverRequestPtr));
+
+	QTRY_VERIFY_WITH_TIMEOUT(agentReceived.contains(QStringLiteral("secret")), 5000);
+	QVERIFY(!clientReceived.contains(QStringLiteral("secret")));
 }
 
 
