@@ -38,6 +38,10 @@
 //		"Interfaces/Interface[Protocol=http]" with "legacyAttribute": "Port". "restart": true when the application takes a
 //		new value only when it is started again (e.g. it reads it once at its start): a running application is
 //		restarted for it (Agentino)
+//		"replacesDefaults": [<value>, ...]: defaults of earlier versions of the schema. The settings file keeps every
+//		value, also a default nobody changed, so a new default would not reach the installed applications: a value
+//		equal to one of these is taken as the old default and replaced by the current one when the settings are
+//		read (the host writes the settings file then). Not for a password; none of them may be the current default
 //
 // Settings file: {"formatVersion": 1, "values": {"<group id>": {"<parameter id>": <value>, ...}, ...}}
 //
@@ -714,7 +718,9 @@ var SettingsModel = (function(){
 	// The values of the settings file, else of the legacy settings, else the defaults. A parameter with a legacy path
 	// missing in the settings file (e.g. new in this version of the schema) is taken from the legacy settings too:
 	// without legacyText its path is in "legacyMissing" (the host reads the legacy settings then and calls again),
-	// with it in "legacyAdded" (the host writes the settings file then, so that it holds the parameter)
+	// with it in "legacyAdded" (the host writes the settings file then, so that it holds the parameter). A value equal
+	// to a former default of its parameter (replacesDefaults) is replaced by the current default; its path is in
+	// "defaultsReplaced" (the host writes the settings file then)
 	function load(schema, args){
 		var values = {};
 		var warnings = [];
@@ -789,7 +795,41 @@ var SettingsModel = (function(){
 			});
 		}
 
-		return {"values": values, "source": source, "warnings": warnings, "legacyMissing": legacyMissing, "legacyAdded": legacyAdded};
+		var defaultsReplaced = source !== "defaults" ? replaceFormerDefaults(schema, values, args) : [];
+
+		return {
+			"values": values,
+			"source": source,
+			"warnings": warnings,
+			"legacyMissing": legacyMissing,
+			"legacyAdded": legacyAdded,
+			"defaultsReplaced": defaultsReplaced
+		};
+	}
+
+	// The values equal to a former default of their parameter (replacesDefaults) get the current default; the paths
+	// of the replaced ones. Both are compared as the settings file keeps them (e.g. a path relative to the settings
+	// location, a start time as yyyy-MM-ddTHH:mm)
+	function replaceFormerDefaults(schema, values, args){
+		var replaced = [];
+		forEachValueNode(schema.parameters || [], "", function(node, path){
+			if (!isStored(node) || !Array.isArray(node.replacesDefaults)){
+				return;
+			}
+
+			var value = getAt(values, path);
+			for (var index = 0; index < node.replacesDefaults.length; ++index){
+				var former = checkValue(node, node.replacesDefaults[index], args);
+				if (former.error === undefined && isSameValue(former.value, value)){
+					setAt(values, path, defaultValue(node));
+					replaced.push(path);
+
+					return;
+				}
+			}
+		});
+
+		return replaced;
 	}
 
 	function serialize(schema, args){
@@ -1161,6 +1201,55 @@ var SettingsModel = (function(){
 		return removeGroup(schema.parameters || [], args.representation);
 	}
 
+	// replacesDefaults of a value node: a list of values of its type, none of them the current default. A value out of
+	// the current limits or options is allowed: the settings file may still keep it
+	function checkFormerDefaults(node, path){
+		if (!isStored(node)){
+			throw new Error("the parameter '" + path + "' has replacesDefaults: a " + node.type + " is not kept in the settings file");
+		}
+
+		if (!Array.isArray(node.replacesDefaults) || node.replacesDefaults.length === 0){
+			throw new Error("the replacesDefaults of '" + path + "' is not a list of values");
+		}
+
+		var current = defaultValue(node);
+		for (var index = 0; index < node.replacesDefaults.length; ++index){
+			var former = node.replacesDefaults[index];
+			var typeError = null;
+			switch (node.type){
+			case "integer":
+				if (typeof former !== "number" || Math.round(former) !== former){
+					typeError = "not an integer";
+				}
+				break;
+			case "boolean":
+				if (typeof former !== "boolean"){
+					typeError = "not a boolean";
+				}
+				break;
+			case "schedule":
+				if (former === null || typeof former !== "object" || Array.isArray(former)){
+					typeError = "not a schedule {\"startTime\", \"interval\"}";
+				}
+				break;
+			default:
+				if (typeof former !== "string"){
+					typeError = "not a text";
+				}
+				break;
+			}
+
+			if (typeError !== null){
+				throw new Error("the former default " + JSON.stringify(former) + " of '" + path + "' is " + typeError);
+			}
+
+			var checked = checkValue(node, former, null);
+			if (checked.error === undefined && isSameValue(checked.value, current)){
+				throw new Error("the former default " + JSON.stringify(former) + " of '" + path + "' is its current default");
+			}
+		}
+	}
+
 	// Checks the schema when a host loads it
 	function describe(schema){
 		var count = 0;
@@ -1169,6 +1258,10 @@ var SettingsModel = (function(){
 
 			if (node.restart !== undefined && typeof node.restart !== "boolean"){
 				throw new Error("the parameter '" + path + "' has the restart '" + node.restart + "', not true or false");
+			}
+
+			if (node.replacesDefaults !== undefined){
+				checkFormerDefaults(node, path);
 			}
 
 			if (node.type === "enum"){

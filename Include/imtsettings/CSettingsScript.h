@@ -68,6 +68,8 @@ public:
 									with them.
 		\param legacyAddedPtr		Parameters missing in the settings file, taken from the legacy settings (or their
 									defaults): the settings file is to be written.
+		\param defaultsReplacedPtr	Parameters whose value was a former default (replacesDefaults of the schema), now
+									the current default: the settings file is to be written.
 	*/
 	bool LoadValues(
 				const QByteArray& fileContent,
@@ -77,7 +79,8 @@ public:
 				QStringList& warnings,
 				QString& errorMessage,
 				QStringList* legacyMissingPtr = nullptr,
-				QStringList* legacyAddedPtr = nullptr) const;
+				QStringList* legacyAddedPtr = nullptr,
+				QStringList* defaultsReplacedPtr = nullptr) const;
 	bool SerializeValues(const QJsonObject& values, QByteArray& fileContent, QString& errorMessage) const;
 	bool SetValue(QJsonObject& values, const QByteArray& path, const QJsonValue& value, QString& errorMessage) const;
 	bool GetParameterInfo(const QByteArray& path, QJsonObject& info, QString& errorMessage) const;

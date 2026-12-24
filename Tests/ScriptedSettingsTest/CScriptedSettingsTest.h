@@ -40,6 +40,7 @@ private slots:
 	void testFileName_ChangeIsNotified();
 	void testScript_Schedule();
 	void testScript_RestartOfTheChanges();
+	void testScript_FormerDefaultsReplaced();
 	void testSchedule_ReadAndDefaults();
 	void testSchedule_ChangedTogether();
 	void testSchedule_SerializedAsSchedulerParams();

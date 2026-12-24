@@ -441,11 +441,12 @@ bool CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 	QStringList warnings;
 	QStringList legacyMissing;
 	QStringList legacyAdded;
+	QStringList defaultsReplaced;
 	{
 		QMutexLocker locker(&m_mutex);
 
 		// Also the content of a file being written in place by another program: it is read again
-		if (!m_script.LoadValues(fileContent, legacyContent, values, source, warnings, errorMessage, &legacyMissing, &legacyAdded)){
+		if (!m_script.LoadValues(fileContent, legacyContent, values, source, warnings, errorMessage, &legacyMissing, &legacyAdded, &defaultsReplaced)){
 			RetryReadSettingsFile(QStringLiteral("Unable to read the settings file '%1', the settings are not changed: %2")
 						.arg(QDir::toNativeSeparators(m_filePath), errorMessage));
 
@@ -464,7 +465,7 @@ bool CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 
 		QMutexLocker locker(&m_mutex);
 
-		if (!m_script.LoadValues(fileContent, legacyContent, values, source, warnings, errorMessage, nullptr, &legacyAdded)){
+		if (!m_script.LoadValues(fileContent, legacyContent, values, source, warnings, errorMessage, nullptr, &legacyAdded, &defaultsReplaced)){
 			RetryReadSettingsFile(QStringLiteral("Unable to read the settings file '%1', the settings are not changed: %2")
 						.arg(QDir::toNativeSeparators(m_filePath), errorMessage));
 
@@ -486,23 +487,33 @@ bool CScriptedSettingsComp::ReadSettingsFile(bool isInitial)
 		m_isFirstReadPending = false;
 		m_isReadRetrying = false;
 
-		if ((source != CSettingsScript::VS_FILE) || !legacyAdded.isEmpty()){
+		if ((source != CSettingsScript::VS_FILE) || !legacyAdded.isEmpty() || !defaultsReplaced.isEmpty()){
 			// The settings file is written at once: from now on it holds the settings
 			QByteArray newContent;
 			if (m_script.SerializeValues(values, newContent, errorMessage) && WriteSettingsFile(newContent, errorMessage)){
-				QString message;
+				QStringList messages;
 				if (source == CSettingsScript::VS_FILE){
-					message = QStringLiteral("The settings %1 were taken from '%2' into '%3'")
-								.arg(legacyAdded.join(QStringLiteral(", ")), QDir::toNativeSeparators(m_legacyFilePath), QDir::toNativeSeparators(m_filePath));
+					if (!legacyAdded.isEmpty()){
+						messages.append(QStringLiteral("The settings %1 were taken from '%2' into '%3'")
+									.arg(legacyAdded.join(QStringLiteral(", ")), QDir::toNativeSeparators(m_legacyFilePath), QDir::toNativeSeparators(m_filePath)));
+					}
 				}
 				else if (source == CSettingsScript::VS_LEGACY){
-					message = QStringLiteral("The settings were taken from '%1' into '%2'").arg(QDir::toNativeSeparators(m_legacyFilePath), QDir::toNativeSeparators(m_filePath));
+					messages.append(QStringLiteral("The settings were taken from '%1' into '%2'").arg(QDir::toNativeSeparators(m_legacyFilePath), QDir::toNativeSeparators(m_filePath)));
 				}
 				else{
-					message = QStringLiteral("The settings file '%1' was created with the defaults").arg(QDir::toNativeSeparators(m_filePath));
+					messages.append(QStringLiteral("The settings file '%1' was created with the defaults").arg(QDir::toNativeSeparators(m_filePath)));
 				}
 
-				SendInfoMessage(0, message, s_messageSource);
+				if (!defaultsReplaced.isEmpty()){
+					// Their former defaults were kept as values: they get the defaults of this version
+					messages.append(QStringLiteral("The defaults of %1 changed in this version: '%2' has the new defaults")
+								.arg(defaultsReplaced.join(QStringLiteral(", ")), QDir::toNativeSeparators(m_filePath)));
+				}
+
+				for (const QString& message : messages){
+					SendInfoMessage(0, message, s_messageSource);
+				}
 			}
 			else{
 				SendWarningMessage(0, QStringLiteral("Unable to write the settings file '%1': %2").arg(QDir::toNativeSeparators(m_filePath), errorMessage), s_messageSource);
