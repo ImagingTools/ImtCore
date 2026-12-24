@@ -50,11 +50,14 @@ private:
 		NetworkOperation(int timeout);
 		~NetworkOperation();
 
-		// QEventLoop only — no QTimer member. A stack QTimer on a worker used to
-		// contribute to affinity warnings when Qt's timer machinery first touched
-		// process-wide objects under QCoreApplication. Timeout uses singleShot
-		// with the loop as context (same thread as the loop).
 		QEventLoop connectionLoop;
+
+	private:
+		/**
+			Ends with the operation. A QTimer::singleShot would run on until the timeout after the answer has come, and
+			Windows limits the number of the timers and windows of a process: a busy server would run out of them.
+		*/
+		QTimer m_timeoutTimer;
 	};
 
 	// Intentionally a raw, never-deleted pointer (not std::unique_ptr): a unique_ptr

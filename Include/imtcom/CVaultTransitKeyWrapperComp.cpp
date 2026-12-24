@@ -338,7 +338,13 @@ CVaultTransitKeyWrapperComp::Response CVaultTransitKeyWrapperComp::ExecuteReques
 	// TLS errors are never ignored: a token must not reach anybody but the Vault server
 	QEventLoop loop;
 	QObject::connect(replyPtr, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-	QTimer::singleShot(*m_timeoutAttrPtr, &loop, &QEventLoop::quit);
+
+	// A timer of its own ends with the request, a QTimer::singleShot would run on until the timeout
+	QTimer timeoutTimer;
+	timeoutTimer.setSingleShot(true);
+	QObject::connect(&timeoutTimer, &QTimer::timeout, &loop, &QEventLoop::quit);
+	timeoutTimer.start(*m_timeoutAttrPtr);
+
 	if (replyPtr->isRunning()){
 		loop.exec(QEventLoop::ExcludeUserInputEvents);
 	}
