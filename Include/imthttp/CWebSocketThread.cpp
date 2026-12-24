@@ -190,6 +190,7 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 			newRequestPtr.PopPtr();
 			isRequestSaved = true;
 			if (m_server != nullptr && !webSocketPtr.isNull()){
+				// Not by the ID of the subscription: it is chosen by the client, two clients can have the same one
 				m_server->RegisterSender(webSocketRequest->GetRequestId(), webSocketPtr.data());
 			}
 		}
@@ -229,7 +230,7 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 					CHttpRequest* newHttpRequestPtr = dynamic_cast<CHttpRequest*>(requestPtr.GetPtr());
 					if (newHttpRequestPtr != nullptr){
 						newHttpRequestPtr->SetRemoteAddress(webSocketPtr->peerAddress());
-						const QByteArray queryId = webSocketRequest->GetRequestId();
+						const QByteArray queryId = webSocketRequest->GetQueryId();
 						if (!queryId.isEmpty() && !webSocketPtr.isNull()){
 							queryRequestId = newHttpRequestPtr->GetRequestId();
 							m_server->RegisterQuery(queryRequestId, queryId, webSocketPtr.data());
