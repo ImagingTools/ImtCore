@@ -10,6 +10,7 @@
 #include <openssl/pem.h>
 #include <openssl/rsa.h>
 #include <openssl/x509.h>
+#include <openssl/x509v3.h>
 
 // Qt includes
 #include <QtNetwork/QSslCertificate>
@@ -34,10 +35,10 @@ namespace
 {
 
 
-constexpr const char* s_host = "127.0.0.1";
-constexpr const char* s_user = "user@example.com";
-constexpr const char* s_password = "test-password";
-constexpr const char* s_recipient = "recipient@example.com";
+constexpr const char* s_host		= "127.0.0.1";
+constexpr const char* s_user		= "user@example.com";
+constexpr const char* s_password	= "test-password";
+constexpr const char* s_recipient	= "recipient@example.com";
 
 
 struct Identity
@@ -68,6 +69,13 @@ Identity CreateIdentity()
 	X509_set_subject_name(certificate.get(), namePtr);
 	X509_set_issuer_name(certificate.get(), namePtr);
 	X509_NAME_free(namePtr);
+
+	// Schannel requires the self-signed certificate passed to setCaCertificates() to be a CA.
+	std::unique_ptr<X509_EXTENSION, decltype(&X509_EXTENSION_free)> constraints(
+				X509V3_EXT_nconf_nid(nullptr, nullptr, NID_basic_constraints, "critical,CA:TRUE"), &X509_EXTENSION_free);
+	if (!constraints || !X509_add_ext(certificate.get(), constraints.get(), -1)){
+		return Identity();
+	}
 
 	if (X509_sign(certificate.get(), key.get(), EVP_sha256()) <= 0 ||
 				PEM_write_bio_X509(certificateBio.get(), certificate.get()) <= 0 ||

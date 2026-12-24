@@ -47,6 +47,8 @@ ControlBase {
 	property bool canResize: false;
 	property bool decoratorVisible: !decorator_ ? true: decorator_.visible;
 	property bool escapeEnabled: true;
+	// Stays usable while the application is paused by a lost connection, see ModalDialogManager.suspended
+	property bool availableWhileSuspended: false;
 
 	property bool closeAfterPause: false;
 	property int displayDuration: 2000;

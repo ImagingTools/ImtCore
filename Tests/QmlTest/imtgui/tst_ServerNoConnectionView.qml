@@ -32,6 +32,21 @@ TestCase {
 		return null
 	}
 
+	// The pages of the application are not seen under the card, at the start and after a lost connection
+	function test_theApplicationIsCovered_data(){
+		return [
+			{"tag": "first connection", "loadingVisible": true},
+			{"tag": "lost connection", "loadingVisible": false}
+		]
+	}
+
+	function test_theApplicationIsCovered(data){
+		const view = createTemporaryObject(viewComp, testCase.parent, {"loadingVisible": data.loadingVisible})
+		verify(view !== null)
+		compare(view.color.a, 1)
+		compare(view.opacity, 1)
+	}
+
 	function test_theIconOfTheStateIsShown(){
 		const view = createTemporaryObject(viewComp, testCase.parent, {"loadingVisible": false})
 		verify(view !== null)
