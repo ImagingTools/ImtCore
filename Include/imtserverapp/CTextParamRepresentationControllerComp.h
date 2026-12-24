@@ -35,6 +35,11 @@ protected:
 	virtual bool GetDataModelFromSdlRepresentation(
 				istd::IChangeable& dataModel,
 				const sdl::V1_0::imtbase::CTextParam& sdlRepresentation) const override;
+	virtual bool CheckSdlRepresentation(
+				const sdl::V1_0::imtbase::CTextParam& sdlRepresentation,
+				const istd::IChangeable& dataModel,
+				QString& errorMessage,
+				const iprm::IParamsSet* paramsPtr) const override;
 
 };
 

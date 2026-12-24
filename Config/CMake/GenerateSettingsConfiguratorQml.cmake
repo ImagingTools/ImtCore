@@ -486,6 +486,28 @@ if(DEFINED CONNECTIONS_ELEMENT AND NOT CONNECTIONS_ELEMENT STREQUAL "")
 			_acc_get_default("${firstElement}" "${lastElement}" "DefaultHttpPort" "0" defaultHttpPort)
 			_acc_get_default("${firstElement}" "${lastElement}" "DefaultWebSocketPort" "0" defaultWebSocketPort)
 
+			# SSL of the connection: the reference ExternalEnableSSL of the server connection
+			# (imtcom::CServerConnectionInterfaceParamComp), relative to the settings document
+			set(securePath "")
+			set(defaultSecure "false")
+			_acc_get_attribute("${firstElement}" "ExternalEnableSSL" sslReference unused)
+			if(sslReference_IS_SET AND NOT sslReference STREQUAL "")
+				_resolve_settings_reference("${sslReference}" securePath sslFirstElement sslLastElement)
+
+				# Default of the enableable parameter, maybe set through its export in the settings document
+				_acc_get_attribute("${sslLastElement}" "DefaultEnabled" sslDefault sslDefaultExportId)
+				if(NOT sslDefaultExportId STREQUAL "" AND NOT sslFirstElement STREQUAL sslLastElement)
+					_acc_get_attribute("${sslFirstElement}" "${sslDefaultExportId}" sslExportedDefault unused)
+					if(sslExportedDefault_IS_SET)
+						set(sslDefault "${sslExportedDefault}")
+						set(sslDefault_IS_SET TRUE)
+					endif()
+				endif()
+				if(sslDefault_IS_SET AND sslDefault STREQUAL "true")
+					set(defaultSecure "true")
+				endif()
+			endif()
+
 			_qml_string_literal("${connectionId}" connectionId)
 			_qml_string_literal("${connectionName}" connectionName)
 			_qml_string_literal("${connectionDescription}" connectionDescription)
@@ -494,6 +516,7 @@ if(DEFINED CONNECTIONS_ELEMENT AND NOT CONNECTIONS_ELEMENT STREQUAL "")
 			_qml_integer("${defaultHttpPort}" 0 defaultHttpPort)
 			_qml_integer("${defaultWebSocketPort}" 0 defaultWebSocketPort)
 			_qml_string_array("${xmlPath}" xmlPath)
+			_qml_string_array("${securePath}" securePath)
 
 			string(CONCAT connectionItem
 				"\t\t{\n"
@@ -505,7 +528,9 @@ if(DEFINED CONNECTIONS_ELEMENT AND NOT CONNECTIONS_ELEMENT STREQUAL "")
 				"\t\t\t\"path\": ${xmlPath},\n"
 				"\t\t\t\"defaultHost\": \"${defaultHost}\",\n"
 				"\t\t\t\"defaultHttpPort\": ${defaultHttpPort},\n"
-				"\t\t\t\"defaultWebSocketPort\": ${defaultWebSocketPort}\n"
+				"\t\t\t\"defaultWebSocketPort\": ${defaultWebSocketPort},\n"
+				"\t\t\t\"securePath\": ${securePath},\n"
+				"\t\t\t\"defaultSecure\": ${defaultSecure}\n"
 				"\t\t}")
 			list(APPEND connectionItems "${connectionItem}")
 		endforeach()

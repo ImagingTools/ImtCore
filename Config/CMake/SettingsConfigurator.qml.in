@@ -46,7 +46,9 @@ QtObject {
 	/*
 		Connections of the service (ConnectionCollection in ACC). The id of a connection is
 		its service type id; connectionType: 0 - input, 1 - output; path - ids of the
-		parameters of the server connection interface in the settings file.
+		parameters of the server connection interface in the settings file; securePath - ids
+		of the parameters of the SSL switch of the connection (ExternalEnableSSL in ACC),
+		empty if the connection has not one; defaultSecure - its default.
 	*/
 	readonly property var connections: @CONFIGURATOR_CONNECTIONS@
 
@@ -187,8 +189,11 @@ QtObject {
 		Connections of the service with the host and the ports from the settings content
 		(as readSettings() gives it); a value the content has not is the default from ACC.
 		Returns [{id, name, description, serviceTypeId, connectionType, host, httpPort,
-		webSocketPort, defaultHost, defaultHttpPort, defaultWebSocketPort, path}]; path is the path
-		of the parameter in the settings file (ids separated by '/', the legacyPath of a schema).
+		webSocketPort, defaultHost, defaultHttpPort, defaultWebSocketPort, path, secure,
+		securePath}]; path is the path of the parameter in the settings file (ids separated by
+		'/', the legacyPath of a schema), securePath - the same of the SSL switch (empty if the
+		connection has not one), secure - its value. The SSL is read only: it is changed in the
+		settings of the service, not with setConnection().
 	*/
 	function getConnections(content){
 		let document = __parseXml(content || "")
@@ -208,7 +213,16 @@ QtObject {
 				"defaultHost": connection.defaultHost,
 				"defaultHttpPort": connection.defaultHttpPort,
 				"defaultWebSocketPort": connection.defaultWebSocketPort,
-				"path": connection.path.join("/")
+				"path": connection.path.join("/"),
+				"secure": connection.defaultSecure === true,
+				"securePath": connection.securePath ? connection.securePath.join("/") : ""
+			}
+
+			if (connection.securePath && connection.securePath.length > 0){
+				let secureNode = __findParameter(document, connection.securePath)
+				if (secureNode && secureNode.attributes["IsEnabled"] !== undefined){
+					item.secure = secureNode.attributes["IsEnabled"].value === "true"
+				}
 			}
 
 			let parameterNode = __findParameter(document, connection.path)

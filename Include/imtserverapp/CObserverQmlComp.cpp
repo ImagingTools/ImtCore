@@ -8,6 +8,9 @@
 // ACF includes
 #include <istd/CChangeGroup.h>
 
+// ImtCore includes
+#include <imtserverapp/IJsonRepresentationValidator.h>
+
 
 namespace imtserverapp
 {
@@ -70,6 +73,18 @@ void CObserverQmlComp::OnSettingsChanged(QString jsonData)
 		return;
 	}
 	
+	// Checked first, as the import of the configurator: the log tells the parameter and the reason of a refusal
+	const IJsonRepresentationValidator* validatorPtr =
+				dynamic_cast<const IJsonRepresentationValidator*>(m_settingsRepresentationControllerCompPtr.GetPtr());
+	QString refusalReason;
+	if ((validatorPtr != nullptr) && !validatorPtr->CheckRepresentation(jsonDocument.object(), *m_settingsCompPtr, refusalReason)){
+		SendErrorMessage(0, QStringLiteral("The settings were not saved: %1").arg(refusalReason));
+
+		QMetaObject::invokeMethod(quickItem, "settingsSaveFailed");
+
+		return;
+	}
+
 	// Params are applied one by one: a refused value must not leave the ones before it applied, the persistence would write them
 	QJsonObject previousRepresentation;
 	const bool hasPreviousRepresentation = m_settingsRepresentationControllerCompPtr->GetRepresentationFromDataModel(*m_settingsCompPtr, previousRepresentation);
@@ -82,7 +97,8 @@ void CObserverQmlComp::OnSettingsChanged(QString jsonData)
 		return;
 	}
 
-	SendErrorMessage(0, QStringLiteral("The settings were not saved: a value was refused"));
+	// The check passed: the application refused a value when it was set
+	SendErrorMessage(0, QStringLiteral("The settings were not saved: the application refused a value"));
 
 	if (!hasPreviousRepresentation || !m_settingsRepresentationControllerCompPtr->GetDataModelFromRepresentation(previousRepresentation, *m_settingsCompPtr)){
 		SendCriticalMessage(0, QStringLiteral("The settings could not be restored after a failed save"));
