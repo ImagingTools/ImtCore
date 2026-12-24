@@ -473,11 +473,17 @@ ACF, AcfSln, ImtCore и Puma собраны в Release (`build-release.bat` в �
 
 ## 10. Как проверялось
 
-- **Юнит-тесты (ImtCore-прототип):** `SettingsModel.test.mjs` — 36/36, `ScriptedSettingsTest` — 28/28,
+- **Юнит-тесты (ImtCore-прототип):** `SettingsModel.test.mjs` — 41/41, `ScriptedSettingsTest` — 32/32,
   `ConnectionSettingsTest` — 16/16, `ServerSettingsTest` — 23/23; `SmtpClientTest` (SMTP-сервер внутри процесса); ACF `AutoPersistenceTest`
   (`ctest` 28/28).
 - **CI-набор Puma для SQLite** на прототипе со свежим main ImtCore и Puma: newman 7570/7570, изоляция договоров
   27/27, contracts-scale 11/11, WebSocket 16/16, центр уведомлений 1237/1237, ошибок базы в журнале нет.
+  Повторено 24.12 после вливания main в Puma, выбора архива и `replacesDefaults`: newman 1813 запросов, 7926/7926
+  проверок, изоляция договоров 27/27, contracts-scale 11/11, WebSocket 16/16, центр уведомлений 1237/1237. В первом
+  прогоне журнал сервера показал одну ошибку базы: «A notification statement failed: database is locked» во время
+  contracts-scale (`imtnotifydb::CSqlNotificationInboxControllerComp`, уведомление не сохранено, при `busy_timeout`
+  5 с); повторный прогон чистый. Код уведомлений — из main, к настройкам не относится; стоит проверить там, нет ли
+  повышения транзакции чтения до записи (SQLite отказывает в нём сразу, без ожидания).
 - **Проверка через агента** (GraphQL): чтение формы, сохранение правок схемы и конфигуратора, пароль, отказы
   (ни один файл не меняется), ручная правка JSON, сервис без конфигуратора.
 - **Проверка в браузере** на своём стенде (сервер Агентино 27111, агент 27222, свои папки данных): навигация,
