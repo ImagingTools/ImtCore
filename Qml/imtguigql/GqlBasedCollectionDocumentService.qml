@@ -11,6 +11,9 @@ DocumentServiceBase {
 	property var permissionPaths: ({})
 	property string collectionId
 
+	// Refused and not sent again: the page would wait for the answer forever
+	readonly property string __sessionRefusedMessage: qsTr("The server refused the request: the session of this page is no longer valid.")
+
 	property CollectionId collectionIdObj: CollectionId{
 		m_collectionId: root.collectionId
 	}
@@ -49,6 +52,10 @@ DocumentServiceBase {
 				root.documentClosed(documentId)
 			}
 			else if (operation === "DocumentRenamed"){
+				root.setDocumentName(documentId, documentName)
+			}
+			else if (operation === "DocumentSaved" && documentName !== ""){
+				// The name follows the saved data, also when the server or another user saved the document
 				root.setDocumentName(documentId, documentName)
 			}
 
@@ -667,6 +674,11 @@ DocumentServiceBase {
 			root.__openingObjectIds = ({})
 			root.openDocumentFailed("", message)
 		}
+
+		function onAuthorizationLost(){
+			root.openDocumentRequest.onError(root.__sessionRefusedMessage, "")
+			root.openDocumentRequest.finished(-1)
+		}
 	}
 
 	// Object ids whose OpenDocument request has been sent and not answered yet, with the acknowledgements of the document
@@ -699,6 +711,11 @@ DocumentServiceBase {
 		function onError(message, type){
 			root.createDocumentFailed(root.createDocumentRequest.typeId, message)
 		}
+
+		function onAuthorizationLost(){
+			root.createDocumentRequest.onError(root.__sessionRefusedMessage, "")
+			root.createDocumentRequest.finished(-1)
+		}
 	}
 
 	property GqlSdlRequestSender saveDocumentRequest: GqlSdlRequestSender {
@@ -722,6 +739,11 @@ DocumentServiceBase {
 
 		function onError(message, type){
 			root.saveDocumentFailed(root.saveDocumentRequest.documentId, message)
+		}
+
+		function onAuthorizationLost(){
+			root.saveDocumentRequest.onError(root.__sessionRefusedMessage, "")
+			root.saveDocumentRequest.finished(-1)
 		}
 	}
 
@@ -781,6 +803,11 @@ DocumentServiceBase {
 		function onError(message, type){
 			root.undoFailed(documentId, message)
 		}
+
+		function onAuthorizationLost(){
+			root.doUndoRequest.onError(root.__sessionRefusedMessage, "")
+			root.doUndoRequest.finished(-1)
+		}
 	}
 
 	property GqlSdlRequestSender doRedoRequest: GqlSdlRequestSender {
@@ -805,6 +832,11 @@ DocumentServiceBase {
 
 		function onError(message, type){
 			root.redoFailed(documentId, message)
+		}
+
+		function onAuthorizationLost(){
+			root.doRedoRequest.onError(root.__sessionRefusedMessage, "")
+			root.doRedoRequest.finished(-1)
 		}
 	}
 

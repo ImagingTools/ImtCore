@@ -20,6 +20,30 @@ CollectionViewCommandsDelegateBase{
 		property var registeredDocumentViews: []
 	}
 
+	ObjectAccessFollower {
+		id: objectAccessFollower
+		collectionView: commandsDelegate.collectionView
+		collectionId: commandsDelegate.collectionId
+		documentManager: commandsDelegate.documentManager
+	}
+
+	// The tab of a removed element has nothing to show and to save any more
+	Connections {
+		target: commandsDelegate.collectionView ? commandsDelegate.collectionView.dataController : null
+		function onElementsRemoved(elementIds){
+			if (!commandsDelegate.documentManager){
+				return
+			}
+
+			for (let i = 0; i < elementIds.length; ++i){
+				let documentId = commandsDelegate.documentManager.getDocumentIdByObjectId(elementIds[i])
+				if (documentId !== ""){
+					commandsDelegate.documentManager.closeDocument(documentId, true)
+				}
+			}
+		}
+	}
+
 	function registerDocumentType(typeId, typeName){
 		if (!typeId){
 			console.error("Cannot register document type with empty ID")
@@ -150,9 +174,7 @@ CollectionViewCommandsDelegateBase{
 
 			let itemId = elementsModel.getData("id", indexes[i]);
 			let typeId = elementsModel.getData("typeId", indexes[i]);
-			let accessLevel = elementsModel.containsKey("sharingAccess", indexes[i]) ? String(elementsModel.getData("sharingAccess", indexes[i])) : ""
-			let isSystem = elementsModel.containsKey("isSystem", indexes[i]) ? elementsModel.getData("isSystem", indexes[i]) === true : false
-			documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
+			objectAccessFollower.applyRow(elementsModel, indexes[i])
 
 			documentManager.openDocument(typeId, itemId)
 		}

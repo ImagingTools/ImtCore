@@ -99,8 +99,6 @@ ControlBase {
     }
 
     onFocusChanged: {
-        console.log("TextArea onFocusChanged", textArea.text, containerTextArea.focus);
-
         if (containerTextArea.focus){
             if (!containerTextArea.readOnly){
                 textArea.selectAll();

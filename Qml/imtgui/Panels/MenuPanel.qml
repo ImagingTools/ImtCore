@@ -19,7 +19,6 @@ Rectangle {
 	property string textColor: Style.textColor;
 	property string fontName: Style.fontFamily;
 	property string activePageId;
-	property string activePageName;
 	property string activeIcon;
 	property string firstElementImageSources: "";
 
@@ -32,6 +31,9 @@ Rectangle {
 
 	// Set while updateGui() falls back to the first page because the stored one is missing.
 	property bool __keepStoredPage: false;
+
+	// The list knows its height only after the new pages are laid out
+	property bool __showActivePageAfterLayout: false;
 
 	property TreeItemModel model: TreeItemModel {};
 
@@ -154,6 +156,10 @@ Rectangle {
 		function onUserModeChanged(userMode){
 			menuPanel.setUserMode(userMode);
 		}
+
+		function onCurrentTenantIdChanged(){
+			NavigationController.clearHistory();
+		}
 	}
 
 	Connections {
@@ -172,13 +178,8 @@ Rectangle {
 		Events.unSubscribeEvent("ExpandMenu", menuPanel.setCollapsed);
 	}
 
-	onActivePageNameChanged: {
-		EntityContext.rememberName(menuPanel.activePageId, menuPanel.activePageName);
-	}
-
 	onActivePageIdChanged: {
 		if(activePageId !== ""){
-			EntityContext.rememberName(activePageId, activePageName);
 			Events.sendEvent("ActivePageIdChanged", activePageId);
 
 			NavigationController.push(activePageId)
@@ -186,6 +187,8 @@ Rectangle {
 	}
 
 	onActivePageIndexChanged: {
+		Qt.callLater(menuPanel.showActivePage);
+
 		if (menuPanel.__keepStoredPage){
 			return;
 		}
@@ -236,6 +239,7 @@ Rectangle {
 				let id = menuPanel.model.getData("id", i);
 				if (pageId == id){
 					menuPanel.model.setData("name", pageName,  i);
+					EntityContext.rememberName(pageId, pageName);
 
 					break;
 				}
@@ -376,6 +380,11 @@ Rectangle {
 			}
 		}
 
+		// The IDs of pages are technical: who names the page the user is on asks for the name of the menu
+		for (let i = 0; i < model.getItemsCount(); i++){
+			EntityContext.rememberName(model.getData("id", i), model.getData("name", i));
+		}
+
 		topPagesModel.clear();
 		bottomPagesModel.clear();
 
@@ -388,6 +397,11 @@ Rectangle {
 			menuPanel.activePageIndex = targetIndex;
 			menuPanel.activePageId = model.getData("id", targetIndex);
 			menuPanel.__keepStoredPage = false;
+
+			// The same page stays shown in another organization: its history starts with it
+			if (NavigationController.currentPath === ""){
+				NavigationController.push(menuPanel.activePageId);
+			}
 		}
 
 		for (let i = 0; i < model.getItemsCount(); i++){
@@ -404,6 +418,7 @@ Rectangle {
 			}
 		}
 
+		menuPanel.__showActivePageAfterLayout = true;
 		allPages.model = model;
 		topAlignmentPages.model = topPagesModel;
 		bottomAlignmentPages.model = bottomPagesModel;
@@ -490,6 +505,14 @@ Rectangle {
 		}
 	}
 
+
+	// The page opened last time or reached by history may lie below the edge of a low window.
+	function showActivePage(){
+		let entry = allPages.itemAt(menuPanel.activePageIndex);
+		if (entry){
+			Functions.showInView(entry, Style.marginXS);
+		}
+	}
 
 	property Component delegate: Component {
 		Column {
@@ -857,106 +880,6 @@ Rectangle {
 		}
 	}
 
-	// Account and settings live at the foot of the rail, where the top-right
-	// corner of the old bar used to put them. Loaded only in rail mode: a second
-	// UserPanel would otherwise sit here invisibly and repeat its organisation
-	// requests alongside the one in TopPanel.
-	Item {
-		id: footer;
-
-		anchors.bottom: parent.bottom;
-		anchors.left: parent.left;
-		anchors.right: parent.right;
-
-		height: menuPanel.railMode ? footerLoader.height + 2 * Style.marginXS : 0;
-
-		visible: menuPanel.railMode;
-		clip: true;
-
-		Rectangle {
-			anchors.top: parent.top;
-			anchors.left: parent.left;
-			anchors.leftMargin: Style.marginS;
-			anchors.right: parent.right;
-			anchors.rightMargin: Style.marginS;
-
-			height: 1;
-			opacity: 0.5;
-			color: Style.borderColor;
-		}
-
-		Loader {
-			id: footerLoader;
-
-			anchors.top: parent.top;
-			anchors.topMargin: Style.marginXS;
-			anchors.left: parent.left;
-
-			width: menuPanel.rowWidth;
-
-			active: menuPanel.railMode;
-			sourceComponent: menuPanel.footerComp;
-		}
-	}
-
-	property Component footerComp: Component {
-		Column {
-			id: footerColumn;
-
-			width: menuPanel.rowWidth;
-
-			// The WorkspaceSwitcher of the rail switches the spaces through it
-			readonly property Item accountPanel: userPanel;
-
-			UserPanel {
-				id: userPanel;
-
-				// The rail shows the spaces in its WorkspaceSwitcher: the menu of the account keeps the account
-				spacesInMenu: false;
-
-				width: parent.width;
-				height: menuPanel.userManagementAvailable ? menuPanel.rowHeight : 0;
-
-				visible: menuPanel.userManagementAvailable;
-
-				collapsed: menuPanel.collapsed;
-				menuPanelRef: menuPanel;
-
-				// Open, the gear rides along on the account row; folded there is no
-				// room for two controls on one line, so it becomes a row of its own.
-				settingsButtonVisible: menuPanel.settingsAvailable && !menuPanel.collapsed;
-
-				onSettingsClicked: {
-					Events.sendEvent("ShowPreferencePage");
-				}
-			}
-
-			MenuPanelButton {
-				id: settingsButton;
-				objectName: "PreferenceButton";
-
-				width: parent.width;
-				height: menuPanel.rowHeight;
-
-				// Without the account row the gear has nowhere to ride along, so it
-				// keeps its own row also when the rail is open.
-				visible: menuPanel.settingsAvailable && (menuPanel.collapsed || !menuPanel.userManagementAvailable);
-
-				text: qsTr("Settings");
-				textColor: Style.textColor;
-				fontName: menuPanel.fontName;
-				menuPanelRef: menuPanel;
-
-				iconSource: highlighted ? "qrc:/" + Style.getIconPath("Icons/Settings", Icon.State.On, Icon.Mode.Selected)
-										: "qrc:/" + Style.getIconPath("Icons/Settings", Icon.State.On, Icon.Mode.Normal);
-
-				onClicked: {
-					Events.sendEvent("ShowPreferencePage");
-				}
-			}
-		}
-	}
-
 	Item {
 		id: contentArea;
 
@@ -984,6 +907,17 @@ Rectangle {
 			contentHeight:  allPagesColumn.height;
 
 			visible: topAlignmentColumn.y + topAlignmentColumn.height > bottomAlignmentColumn.y;
+
+			onHeightChanged: {
+				Qt.callLater(menuPanel.showActivePage);
+			}
+
+			onContentHeightChanged: {
+				if (menuPanel.__showActivePageAfterLayout && allPagesFlick.contentHeight > 0){
+					menuPanel.__showActivePageAfterLayout = false;
+					Qt.callLater(menuPanel.showActivePage);
+				}
+			}
 
 			Column{
 				id: allPagesColumn;
@@ -1022,6 +956,8 @@ anchors.topMargin: menuPanel.railMode ? Style.marginXS
 			// Not "visible": a hidden Column stops updating its height, and the overflow check above reads it.
 			opacity: allPagesFlick.visible ? 0 : 1;
 			enabled: !allPagesFlick.visible;
+			// Below the list that replaces it: disabled items still take the hover, and the buttons under them would get none.
+			z: allPagesFlick.visible ? -1 : 0;
 
 			Repeater{
 				id: topAlignmentPages;
@@ -1094,6 +1030,7 @@ anchors.topMargin: menuPanel.railMode ? Style.marginXS
 			// Not "visible": a hidden Column stops updating its height, and the overflow check above reads it.
 			opacity: allPagesFlick.visible ? 0 : 1;
 			enabled: !allPagesFlick.visible;
+			z: allPagesFlick.visible ? -1 : 0;
 
 			Repeater{
 				id: bottomAlignmentPages;
@@ -1206,6 +1143,107 @@ anchors.topMargin: menuPanel.railMode ? Style.marginXS
 								collapseIcon.mapToItem(menuPanel, 0, collapseIcon.height / 2).y)
 						}
 					}
+				}
+			}
+		}
+	}
+
+	// Account and settings live at the foot of the rail, where the top-right
+	// corner of the old bar used to put them. Loaded only in rail mode: a second
+	// UserPanel would otherwise sit here invisibly and repeat its organisation
+	// requests alongside the one in TopPanel. Behind the pages in the file: Tab goes through the elements in this order.
+	Item {
+		id: footer;
+
+		anchors.bottom: parent.bottom;
+		anchors.left: parent.left;
+		anchors.right: parent.right;
+
+		height: menuPanel.railMode ? footerLoader.height + 2 * Style.marginXS : 0;
+
+		visible: menuPanel.railMode;
+		clip: true;
+
+		Rectangle {
+			anchors.top: parent.top;
+			anchors.left: parent.left;
+			anchors.leftMargin: Style.marginS;
+			anchors.right: parent.right;
+			anchors.rightMargin: Style.marginS;
+
+			height: 1;
+			opacity: 0.5;
+			color: Style.borderColor;
+		}
+
+		Loader {
+			id: footerLoader;
+
+			anchors.top: parent.top;
+			anchors.topMargin: Style.marginXS;
+			anchors.left: parent.left;
+
+			width: menuPanel.rowWidth;
+
+			active: menuPanel.railMode;
+			sourceComponent: menuPanel.footerComp;
+		}
+	}
+
+	property Component footerComp: Component {
+		Column {
+			id: footerColumn;
+
+			width: menuPanel.rowWidth;
+
+			// The WorkspaceSwitcher of the rail switches the spaces through it
+			readonly property Item accountPanel: userPanel;
+
+			UserPanel {
+				id: userPanel;
+
+				// The rail shows the spaces in its WorkspaceSwitcher: the menu of the account keeps the account
+				spacesInMenu: false;
+				spacesSwitcher: workspaceSwitcher;
+
+				width: parent.width;
+				height: menuPanel.userManagementAvailable ? menuPanel.rowHeight : 0;
+
+				visible: menuPanel.userManagementAvailable;
+
+				collapsed: menuPanel.collapsed;
+				menuPanelRef: menuPanel;
+
+				// Open, the gear rides along on the account row; folded there is no
+				// room for two controls on one line, so it becomes a row of its own.
+				settingsButtonVisible: menuPanel.settingsAvailable && !menuPanel.collapsed;
+
+				onSettingsClicked: {
+					Events.sendEvent("ShowPreferencePage");
+				}
+			}
+
+			MenuPanelButton {
+				id: settingsButton;
+				objectName: "PreferenceButton";
+
+				width: parent.width;
+				height: menuPanel.rowHeight;
+
+				// Without the account row the gear has nowhere to ride along, so it
+				// keeps its own row also when the rail is open.
+				visible: menuPanel.settingsAvailable && (menuPanel.collapsed || !menuPanel.userManagementAvailable);
+
+				text: qsTr("Settings");
+				textColor: Style.textColor;
+				fontName: menuPanel.fontName;
+				menuPanelRef: menuPanel;
+
+				iconSource: highlighted ? "qrc:/" + Style.getIconPath("Icons/Settings", Icon.State.On, Icon.Mode.Selected)
+										: "qrc:/" + Style.getIconPath("Icons/Settings", Icon.State.On, Icon.Mode.Normal);
+
+				onClicked: {
+					Events.sendEvent("ShowPreferencePage");
 				}
 			}
 		}

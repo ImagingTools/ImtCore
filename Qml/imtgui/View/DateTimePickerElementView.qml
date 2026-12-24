@@ -60,6 +60,11 @@ ElementView {
 		return datePicker.getDateAsString();
 	}
 	
+	// False while the typed text is not a date
+	function hasValidDate(){
+		return !datePicker || (datePicker.dateStr !== "" && datePicker.inputItem.text === datePicker.dateStr);
+	}
+	
 	function setDate(date){
 		if (datePicker){
 			datePicker.setDate(date);

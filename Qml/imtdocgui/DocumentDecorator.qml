@@ -46,6 +46,10 @@ QtObject {
 			let registeredView = view
 			let connection = {
 				"pendingUpdates": 0,
+				"isRead": false,
+				"reload": function(){
+					root.updateRepresentation(root.registeredViews.indexOf(registeredView))
+				},
 				"updateError": "",
 				"updateStarted": function(updatedDocumentId){
 					if (updatedDocumentId === root.documentId && representationController.waitForUpdatesBeforeSave){
@@ -69,6 +73,9 @@ QtObject {
 				}
 			}
 			representationController.updateRepresentationFailed.connect(connection.representationFailed)
+			if (view.reloadRequested){
+				view.reloadRequested.connect(connection.reload)
+			}
 			representationController.startUpdateDocument.connect(connection.updateStarted)
 			representationController.documentUpdated.connect(connection.updateFinished)
 			representationController.updateDocumentFailed.connect(connection.updateFailed)
@@ -210,6 +217,9 @@ QtObject {
 				registeredViews[i].setBlockingUpdateModel(true)
 				_internal.updateCounters[i] = _internal.updateCounters[i] + 1
 				_internal.failedViews[i] = false
+				if (registeredViews[i].loadError){
+					registeredViews[i].showSkeleton()
+				}
 				break
 			}
 		}
@@ -224,6 +234,7 @@ QtObject {
 
 		for (let i = 0; i < registeredViews.length; ++i){
 			if (registeredViews[i].model === representation){
+				_internal.viewConnections[i].isRead = true
 				_internal.updateCounters[i] = _internal.updateCounters[i] - 1
 				if (_internal.updateCounters[i] <= 0){
 					_internal.updateCounters[i] = 0
@@ -247,6 +258,14 @@ QtObject {
 		if (index >= 0){
 			_internal.updateCounters[index] = 0
 			_internal.failedViews[index] = true
+
+			// Nothing was read yet: the empty view must not be taken for the document or be sent to the server
+			if (!_internal.viewConnections[index].isRead && message !== "" && typeof view.showLoadError === "function"){
+				view.showLoadError(message)
+				documentManager.updateRepresentationFailed(documentId, "")
+				return
+			}
+
 			view.setBlockingUpdateModel(false)
 			if (typeof view.showContent === "function"){
 				view.showContent()
@@ -466,6 +485,9 @@ QtObject {
 		view.guiUpdated.disconnect(onGuiUpdated)
 		view.guiVisibleChanged.disconnect(onGuiVisibleChanged)
 		view.Component.destruction.disconnect(connection.viewDestroyed)
+		if (view.reloadRequested){
+			view.reloadRequested.disconnect(connection.reload)
+		}
 
 		representationController.representationUpdated.disconnect(onRepresentationUpdated)
 		representationController.startUpdateRepresentation.disconnect(onStartUpdateRepresentation)

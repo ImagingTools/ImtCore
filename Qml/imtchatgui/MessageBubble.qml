@@ -37,6 +37,7 @@ Item {
 		// Sender name (only for received messages)
 		Text {
 			visible: !messageBubbleRoot.isOwn && messageBubbleRoot.senderName.length > 0
+			textFormat: Text.PlainText
 			text: messageBubbleRoot.senderName
 			font.pixelSize: Style.fontSizeXS
 			font.bold: true
@@ -57,6 +58,7 @@ Item {
 				anchors.right: parent.right
 				anchors.top: parent.top
 				anchors.margins: Style.paddingM
+				textFormat: Text.PlainText
 				text: messageBubbleRoot.content
 				font.pixelSize: Style.fontSizeS
 				color: messageBubbleRoot.isOwn ? Style.highlightedTextColor : Style.imagingToolsAccentColor
@@ -82,6 +84,7 @@ Item {
 					Text {
 						id: reactionText
 						anchors.centerIn: parent
+						textFormat: Text.PlainText
 						text: modelData
 						font.pixelSize: Style.fontSizeXS
 						color: Style.textColor

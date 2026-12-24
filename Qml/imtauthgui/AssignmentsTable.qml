@@ -475,6 +475,8 @@ Rectangle {
 
 					CheckBox {
 						objectName: "SelectCheckBox"
+						// The keys select the rows of the table
+						activeFocusOnTab: false
 						anchors.fill: parent
 						visible: rowDelegate.isDirect
 						checkState: itemsTable.selectionManager.selectedIds.indexOf(rowDelegate.itemId) >= 0 ? Qt.Checked : Qt.Unchecked

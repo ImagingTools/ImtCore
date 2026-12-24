@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import com.imtcore.imtqml 1.0
 import Acf 1.0
 import imtcontrols 1.0
 
@@ -171,6 +172,12 @@ Item {
 
 	ListModel {
 		id: collapsedModel
+
+		function openHeader(index){
+			if (index >= 0 && index < headersModel.count){
+				root.headerItemClicked(index, headersModel.get(index).id)
+			}
+		}
 	}
 
 	function __openCollapsedMenu(item){
@@ -188,10 +195,8 @@ Item {
 
 		PopupMenuDialog {
 			onFinished: {
-				let index = parseInt(commandId)
-				if (index >= 0 && index < headersModel.count){
-					root.headerItemClicked(index, headersModel.get(index).id)
-				}
+				// "root" is here the dialog manager of the menu, not the header
+				collapsedModel.openHeader(parseInt(commandId))
 			}
 		}
 	}
@@ -233,6 +238,7 @@ Item {
 					id: ancestorMeasure
 					font.pixelSize: Style.fontSizeL
 					font.family: Style.fontFamily
+					textFormat: Text.PlainText
 					text: model.name
 				}
 
@@ -241,6 +247,7 @@ Item {
 					font.pixelSize: Style.fontSizeXL
 					font.family: Style.fontFamily
 					font.bold: true
+					textFormat: Text.PlainText
 					text: model.name
 				}
 			}
@@ -303,7 +310,7 @@ Item {
 							anchors.fill: parent
 							radius: Style.radiusS
 							color: crumbMouse.containsMouse && !crumbDelegate.isCurrent ? Style.menuPanelItemHoverColor : "transparent"
-							border.width: crumb.activeFocus ? 2 : 0
+							border.width: crumb.activeFocus && KeyboardFocus.isShown ? 2 : 0
 							border.color: Style.linkColor
 						}
 
@@ -324,6 +331,7 @@ Item {
 								font.family: Style.fontFamily
 								font.bold: crumbDelegate.isCurrent
 								color: crumbDelegate.isCurrent || crumbMouse.containsMouse ? Style.titleColor : Style.subtitleColor
+								textFormat: Text.PlainText
 								text: crumbDelegate.isEllipsis ? "…" : model.name
 							}
 

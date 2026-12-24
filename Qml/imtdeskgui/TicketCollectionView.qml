@@ -456,6 +456,7 @@ RemoteCollectionView {
 
 					// The context types a new ticket can link to only come with the server representation.
 					requestRepresentationOnCreate: true
+					waitForUpdatesBeforeSave: true
 
 					representationModel: TicketData {
 						m_status: "Open"
@@ -464,6 +465,10 @@ RemoteCollectionView {
 						m_stateReason: "None"
 						m_accessLevel: "FullAccess"
 					}
+
+					// The server refuses a ticket that was shown before, e.g. the user is no longer assigned to it
+					property bool accessLost: false
+					property bool __isShown: false
 
 					function updateRepresentationFromDocument(){
 						startUpdateRepresentation(documentId, representationModel)
@@ -490,6 +495,8 @@ RemoteCollectionView {
 						sdlObjectComp: Component {
 							TicketData {
 								onFinished: {
+									root.__isShown = true
+									root.accessLost = false
 									root.representationModel.copyFrom(this)
 									root.representationUpdated(root.documentId, root.representationModel)
 								}
@@ -497,6 +504,14 @@ RemoteCollectionView {
 						}
 
 						function onError(message, type){
+							// Only an answer of the server has a type, a lost connection says nothing about the access
+							if (root.__isShown && type !== ""){
+								// The editor tells the user
+								root.accessLost = true
+								root.updateRepresentationFailed(root.documentId, "")
+								return
+							}
+
 							root.updateRepresentationFailed(root.documentId, message)
 						}
 					}
@@ -514,6 +529,8 @@ RemoteCollectionView {
 									}
 									else{
 										root.updateDocumentFailed(root.documentId, m_message)
+										// The server refused the change and keeps the ticket as it was
+										root.updateRepresentationFromDocument()
 									}
 								}
 							}
@@ -521,6 +538,10 @@ RemoteCollectionView {
 
 						function onError(message, type){
 							root.updateDocumentFailed(root.documentId, message)
+							// The server refused the change and keeps the ticket as it was
+							if (type !== ""){
+								root.updateRepresentationFromDocument()
+							}
 						}
 					}
 				}

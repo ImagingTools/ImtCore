@@ -167,15 +167,14 @@ QtObject {
     }
 
     function dirtyDocumentsExists(){
-        let typeIds = Object.keys(root.documentManagers);
-        for (let i = 0; i < typeIds.length; i++){
-            let typeId = typeIds[i];
-            let documentManager = root.documentManagers[typeId];
-            if (root.hasUnsavedDocuments(documentManager))
-                return true;
-        }
+        return root.getUnsavedTypeIds().length > 0;
+    }
 
-        return false;
+    // The types of the open documents with unsaved changes
+    function getUnsavedTypeIds(){
+        return Object.keys(root.documentManagers).filter(function(typeId){
+            return root.hasUnsavedDocuments(root.documentManagers[typeId]);
+        });
     }
 
     property var documents;

@@ -356,6 +356,11 @@ QtObject {
 		return json
 	}
 
+	// An enum has no empty value: '' is an enum that was not set, and the server refuses a request with it
+	function isUnsetEnum(key){
+		return this[key] === '' && this.getPropertyType !== undefined && this.getPropertyType(key) === 'enum'
+	}
+
 	function toGraphQL(){
 		let list = getProperties()
 
@@ -366,7 +371,7 @@ QtObject {
 			if (!isArrayValueValid(key, this[key])){
 				return ''
 			}
-			if (this[key] == null && this._internal.containsInRemoved(key)){
+			if ((this[key] == null && this._internal.containsInRemoved(key)) || isUnsetEnum(key)){
 				continue
 			}
 			if (!isFirst) graphQL += ','

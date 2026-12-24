@@ -196,6 +196,16 @@ DocumentViewBase {
 		return false
 	}
 
+	// An editor open in a section (a member, a role, a group) has unsaved changes
+	function hasUnsavedEditors(){
+		for (var i = 0; i < multiPageView.pagesModel.count; i++){
+			var page = multiPageView.getPageByIndex(i)
+			if (page && page.editorOpen === true && MainDocumentService.hasUnsavedDocuments(page.documentManager))
+				return true
+		}
+		return false
+	}
+
 	// Closes the editor open in the section shown, asking about its unsaved changes
 	function __closeCurrentEditor(callback){
 		var page = container.__currentPage()
@@ -372,6 +382,8 @@ DocumentViewBase {
 
 		// Three groups: the organization itself, its people, its links to other organizations
 		function updatePages() {
+			// The page the user is on stays when it is still in the list
+			var shownPageId = multiPageView.currentIndex >= 0 ? multiPageView.pagesModel.get(multiPageView.currentIndex).id : ""
 			multiPageView.clear()
 
 			// The creator picks the permission scope while creating the organization
@@ -458,7 +470,7 @@ DocumentViewBase {
 			}
 
 			container.updateRequestBadges()
-			multiPageView.currentIndex = 0
+			multiPageView.currentIndex = Math.max(0, multiPageView.getIndexById(shownPageId))
 			container.showRequestedContractsPage()
 			container.showRequestedContract()
 			container.showRequestedProposal()
@@ -599,6 +611,22 @@ DocumentViewBase {
 		}
 	}
 
+	// The open editors read their commands again when the rights of the user in the organization change
+	property string __accessKey: ""
+
+	Timer {
+		id: accessTimer
+		interval: 0
+		onTriggered: {
+			if (stateManager_.accessKey === container.__accessKey)
+				return
+			var isFirst = container.__accessKey === ""
+			container.__accessKey = stateManager_.accessKey
+			if (!isFirst)
+				AuthorizationController.organizationAccessChanged()
+		}
+	}
+
 	Connections {
 		target: stateManager_
 		function onIsNewTenantChanged() {
@@ -606,6 +634,9 @@ DocumentViewBase {
 		}
 		function onPagesConfigKeyChanged() {
 			pagesUpdateTimer.restart()
+		}
+		function onAccessKeyChanged() {
+			accessTimer.restart()
 		}
 	}
 
@@ -626,6 +657,20 @@ DocumentViewBase {
 	function __refreshRepresentation() {
 		if (!stateManager_.isNewTenant && container.representationController)
 			representationRefreshTimer.restart()
+	}
+
+	// Several invitations sent at once are told in one message
+	Timer {
+		id: invitationMessageTimer
+
+		property int invitationCount: 0
+
+		interval: 300
+		onTriggered: {
+			let text = invitationCount > 1 ? qsTr("%1 invitations created successfully").arg(invitationCount) : qsTr("Invitation created successfully")
+			invitationCount = 0
+			PopupManager.addSuccessMessage(text, true)
+		}
 	}
 
 	Timer {
@@ -652,7 +697,8 @@ DocumentViewBase {
 		function onSubscriptionConnectionCodesChanged(notification) { addressBookBadgeTimer.restart() }
 		function onSubscriptionsResumed() { addressBookBadgeTimer.restart() }
 		function onInvitationCreated() {
-			PopupManager.addSuccessMessage(qsTr("Invitation created successfully"), true)
+			invitationMessageTimer.invitationCount++
+			invitationMessageTimer.restart()
 		}
 		function onOwnershipTransferred() {
 			PopupManager.addSuccessMessage(qsTr("Ownership transferred successfully"), true)

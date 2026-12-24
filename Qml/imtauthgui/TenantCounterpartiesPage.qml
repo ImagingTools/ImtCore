@@ -22,7 +22,7 @@ SimpleCollectionPage {
 	entityNamePlural: qsTr("Counterparties")
 	descriptionText: qsTr("The organizations you have contracts with. Open one to see the contracts with it.")
 	filterPlaceholder: qsTr("Name of the organization")
-	emptyText: counterpartiesPage.activeOnly ? qsTr("No contract in force binds you to another organization")
+	emptyText: counterpartiesPage.filterText !== "" ? qsTr("No organizations match the filter") : counterpartiesPage.activeOnly ? qsTr("No contract in force binds you to another organization")
 		: qsTr("No contract binds you to another organization yet")
 	showCreateButton: false
 	canOpenItems: true
@@ -86,10 +86,10 @@ SimpleCollectionPage {
 				color: counterpartiesPage.__selectedItem ? Style.linkColor : Style.inactiveTextColor
 				opacity: counterpartiesPage.__selectedItem ? 1.0 : 0.5
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
+					anchors.margins: -Style.spacingXS
 					enabled: counterpartiesPage.__selectedItem !== null
-					cursorShape: counterpartiesPage.__selectedItem ? Qt.PointingHandCursor : Qt.ArrowCursor
 					onClicked: {
 						counterpartiesPage.openItem(counterpartiesPage.__selectedItem.id)
 					}

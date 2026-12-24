@@ -22,6 +22,9 @@ QtObject {
     property bool isSuperuser: false;
     property bool isTokenGlobal: true
 
+    // The last sign-in failed without an answer of the server: nothing is known about the password
+    property bool isServerUnreachable: false;
+
     // Days until the password expires, reported by the last login (0 = no warning)
     property int passwordExpiresInDays: 0;
 
@@ -99,6 +102,7 @@ QtObject {
                     // Credentials were accepted but the account is deactivated: the payload
                     // carries no token, so this must not go through setLoginData().
                     if (m_accountDisabled === true){
+                        container.isServerUnreachable = false;
                         container.failed(qsTr("This account has been deactivated. Please contact your administrator."));
 
                         return;
@@ -124,7 +128,8 @@ QtObject {
         // Suppress the generic ModalDialog error for credential failures.
         // Emit failed so the login page shows a non-modal message near the button.
         function onError(message, type){
-            container.failed(message || "");
+            container.isServerUnreachable = container.request.state === "Error";
+            container.failed(container.isServerUnreachable ? qsTr("The server cannot be reached. Check the connection and try again.") : message || "");
         }
     }
 

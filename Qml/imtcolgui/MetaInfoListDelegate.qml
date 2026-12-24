@@ -131,6 +131,7 @@ MetaInfoViewDelegateBase {
 								font.pixelSize: Style.fontSizeS
 								wrapMode: Text.Wrap
 								color: Style.textColor
+								textFormat: Text.PlainText
 								text: modelData.title
 							}
 
@@ -141,6 +142,7 @@ MetaInfoViewDelegateBase {
 								font.pixelSize: Style.fontSizeXS
 								wrapMode: Text.Wrap
 								color: Style.subtitleColor
+								textFormat: Text.PlainText
 								text: modelData.location
 							}
 						}

@@ -22,6 +22,11 @@ Dialog {
 		addButton(Enums.no, qsTr("No"), true, messageDialog.destructive)
 	}
 
+	// For ModalDialogManager: this singleton cannot import the module of Enums
+	function addCancelButton(text){
+		messageDialog.addButton(Enums.cancel, text, true)
+	}
+
 	Keys.onPressed: {
 		if (event.key === Qt.Key_Return){
 			messageDialog.finished(messageDialog.destructive ? Enums.no : Enums.yes);

@@ -57,6 +57,11 @@ DataModelController {
 	}
 
 	property GqlRequest gqlRequest: GqlRequest {
+		// Refused as Unauthorized and not sent again: the session ended or was replaced
+		function onAuthorizationLost(){
+			root.dataModelSaveFailed(qsTr("The server did not answer. Please check the connection and try again."))
+		}
+
 		onStateChanged: {
 			if (state === "Ready"){
 				let responseObj = null
@@ -107,8 +112,8 @@ DataModelController {
 
 				root.dataModelSaveFailed(message)
 			}
-			else if (state === "Error"){
-				root.dataModelSaveFailed(qsTr("Network error"))
+			else if (state === "Error" || state === "Forbidden"){
+				root.dataModelSaveFailed(qsTr("The server did not answer. Please check the connection and try again."))
 			}
 		}
 	}

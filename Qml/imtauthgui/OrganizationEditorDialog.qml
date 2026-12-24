@@ -43,7 +43,7 @@ Dialog {
 	property string proposalToOpenId: ""
 	property string roleToOpenId: ""
 	property string pageToOpenId: ""
-	// Leaving and removing the organization are offered on its page General only; the row keeps its place
+	// Leaving and removing the organization are offered on its page General only; elsewhere the page takes the whole height
 	property bool __generalPageShown: true
 
 	// Transports; the dialog makes the GQL ones when none is given
@@ -60,6 +60,8 @@ Dialog {
 	signal organizationLeft(string tenantId)
 
 	property Item __shell: null
+	// The TenantEditor shown in the shell
+	property Item __editor: null
 	property bool __closing: false
 	property bool __busy: false
 	property bool __creationHandled: false
@@ -92,8 +94,20 @@ Dialog {
 			dialog.requestClose()
 	}
 
-	// Closes the dialog once the editor is closed; the user keeps it open by keeping the unsaved changes
+	// Closes the dialog once the editors are closed; the user keeps it open by keeping the unsaved changes.
+	// The editors of the sections (a member, a role, a group) hold documents of their own and are asked about first.
 	function requestClose() {
+		if (dialog.__editor && !dialog.__editor.isNewTenant) {
+			dialog.__editor.requestLeave(function(left) {
+				if (left)
+					dialog.__closeShell()
+			})
+			return
+		}
+		dialog.__closeShell()
+	}
+
+	function __closeShell() {
 		if (!dialog.__shell) {
 			dialog.closeNow()
 			return
@@ -104,11 +118,16 @@ Dialog {
 		})
 	}
 
-	// Closes without asking: the document goes with the shell
 	// The editor saved its organization. A dialog opened to create one is done with the first save: a stored
 	// organization is edited only from inside it. The editor may have read the stored organization again before
 	// the save is reported, so the dialog, not the editor, knows that it created the organization.
 	function documentSaved(savedTenantId, tenantName, isActive) {
+		// Deactivated by the user, see TenantGeneralPage: nobody works in it any more. The organizations are read with the new session
+		if (!isActive && dialog.tenantId !== "" && dialog.tenantId === AuthorizationController.currentTenantId) {
+			AuthorizationController.leaveClosedOrganization(dialog.tenantId, "")
+			return
+		}
+
 		// A new or renamed organization shows in the organization switcher
 		AuthorizationController.notifyOrganizationsChanged()
 
@@ -121,6 +140,7 @@ Dialog {
 		dialog.closeNow()
 	}
 
+	// Closes without asking: the document goes with the shell
 	function closeNow() {
 		if (dialog.__closing)
 			return
@@ -176,6 +196,13 @@ Dialog {
 		function onCheckImplicitTenantSwitch(request) {
 			if (dialog.documentService && MainDocumentService.hasUnsavedDocuments(dialog.documentService))
 				request.blocked = true
+			if (dialog.__editor && dialog.__editor.hasUnsavedEditors())
+				request.blocked = true
+		}
+
+		function onTenantRenamed(tenantId, tenantName) {
+			if (tenantId === dialog.tenantId)
+				dialog.tenantName = tenantName
 		}
 
 		function onTenantSelected(tenantId) {
@@ -193,7 +220,7 @@ Dialog {
 		MessageDialog {
 			width: Style.sizeHintM
 			title: qsTr("Leave organization")
-			message: qsTr("Are you sure you want to leave \"%1\"?").arg(dialog.tenantName)
+			message: qsTr("Are you sure you want to leave \"%1\"? You lose access to its documents at once and come back only with a new invitation.").arg(dialog.tenantName)
 			onFinished: {
 				if (buttonId == Enums.yes)
 					dialog.leave()
@@ -208,6 +235,7 @@ Dialog {
 			width: Style.sizeHintM
 			title: qsTr("Remove organization")
 			message: qsTr("Remove the organization \"%1\" with its members, roles, groups and contracts?").arg(dialog.tenantName)
+				+ "\n\n" + qsTr("Nobody can open its documents any more. This cannot be undone.")
 			onFinished: {
 				if (buttonId == Enums.yes)
 					dialog.remove()
@@ -229,6 +257,8 @@ Dialog {
 				anchors.left: parent.left
 				anchors.right: parent.right
 				anchors.bottom: footer.visible ? footer.top : parent.bottom
+				// The rounded corners of the dialog stay free
+				anchors.bottomMargin: Style.radiusM
 
 				active: dialog.__started
 
@@ -265,14 +295,14 @@ Dialog {
 
 				height: visible ? Style.controlHeightM : 0
 				spacing: Style.spacingM
-				visible: dialog.canLeave() || dialog.canRemove()
+				visible: dialog.__generalPageShown && (dialog.canLeave() || dialog.canRemove())
 
 				Button {
 					id: leaveButton
 					objectName: "LeaveOrganizationButton"
 
 					text: qsTr("Leave organization")
-					visible: dialog.canLeave() && dialog.__generalPageShown
+					visible: dialog.canLeave()
 					enabled: !dialog.__busy
 
 					onClicked: {
@@ -285,7 +315,7 @@ Dialog {
 					objectName: "RemoveOrganizationButton"
 
 					text: qsTr("Remove organization")
-					visible: dialog.canRemove() && dialog.__generalPageShown
+					visible: dialog.canRemove()
 					enabled: !dialog.__busy
 
 					onClicked: {
@@ -352,6 +382,12 @@ Dialog {
 				}
 			}
 			commandsPanelVisible: tenantEditor.isNewTenant
+
+			Component.onCompleted: dialog.__editor = tenantEditor
+			Component.onDestruction: {
+				if (dialog && dialog.__editor === tenantEditor)
+					dialog.__editor = null
+			}
 
 			onContractsPageOpenHandled: dialog.openContractsPage = false
 			onContractOpenHandled: dialog.contractToOpenId = ""

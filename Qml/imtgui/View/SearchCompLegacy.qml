@@ -704,6 +704,7 @@ Rectangle{
 					font.bold: false;
 					z:20;
 
+					textFormat: Text.PlainText;
 					text: model[searchContainer.valueName] !== undefined ?
 							model[searchContainer.valueName]: "нет данных";
 				}

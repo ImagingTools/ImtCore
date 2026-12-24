@@ -117,6 +117,12 @@ FocusScope {
 		textField.copy()
 	}
 	
+	onActiveFocusChanged: {
+		if (containerTextField.activeFocus){
+			Functions.showInView(containerTextField, Style.marginM);
+		}
+	}
+	
 	onFocusChanged: {
 		if (containerTextField.focus){
 			if (!containerTextField.readOnly){
@@ -218,6 +224,8 @@ FocusScope {
 		font.family: Style.fontFamily;
 		
 		echoMode: containerTextField.echoMode;
+		// Names, identifiers and search words are no prose: nothing corrects them or marks them as misspelled
+		inputMethodHints: containerTextField.echoMode === TextInput.Password ? Qt.ImhNone : Qt.ImhNoPredictiveText;
 		
 		verticalAlignment: TextInput.AlignVCenter;
 		selectionColor: Style.textSelectedColor;
@@ -239,6 +247,8 @@ FocusScope {
 		}
 		
 		onTextEdited: {
+			// Qt reports the edit before the change of the text
+			containerTextField.text = textField.text;
 			containerTextField.textEdited();
 			
 			editingFinishedTimer.restart();

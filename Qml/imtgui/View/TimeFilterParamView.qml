@@ -121,6 +121,8 @@ PopupView {
 			root.addItem("Month", qsTr("Last Month"), "Last")
 			root.addItem("Year", qsTr("This Year"), "Current")
 			root.addItem("Year", qsTr("Last Year"), "Last")
+			// The filter may have been set before the presets existed
+			root.updateGui()
 		}
 	}
 
@@ -128,9 +130,9 @@ PopupView {
 		id: background;
 		anchors.fill: parent;
 		color: Style.baseColor;
-		radius: Style.buttonRadius;
+		radius: Style.radiusM;
 		border.width: 1;
-		border.color: Style.borderColor;
+		border.color: Style.inputBorderColor;
 	}
 	
 	MouseArea {
@@ -168,7 +170,7 @@ PopupView {
 				model: presetModel
 				delegate: Component {
 					PopupMenuDelegate {
-						height: visible ? Style.controlHeightM : 0
+						height: visible ? Style.controlHeightS + Style.spacingXS : 0
 						text: model.name;
 						highlighted: listView.currentIndex === model.index;
 						selected: mouseArea.containsMouse;
@@ -299,10 +301,10 @@ PopupView {
 		
 		z: background.z-1
 		
-		horizontalOffset: 2;
+		horizontalOffset: 0;
 		verticalOffset: 2;
 		
-		radius: Style.radiusM;
+		radius: Style.radiusL;
 		color: Style.shadowColor;
 		
 		source: background;

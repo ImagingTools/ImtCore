@@ -100,10 +100,8 @@ Item {
 		font.pixelSize: Style.fontSizeS
 		color: Style.linkColor
 
-		MouseArea {
-			objectName: "MouseArea"
+		ClickArea {
 			anchors.fill: parent
-			cursorShape: Qt.PointingHandCursor
 			onClicked: detailsRow.expanded = !detailsRow.expanded
 		}
 	}

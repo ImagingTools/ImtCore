@@ -132,6 +132,17 @@ Item {
 		}
 	}
 
+	// The web application loads its icons from the server: the one of the message about the lost connection is needed without it
+	Image {
+		id: connectionLostIcon
+		visible: false
+		width: Style.iconSizeM
+		height: width
+		sourceSize.width: width
+		sourceSize.height: height
+		source: "../../../" + Style.getIconPath("Icons/Alert", Icon.State.On, Icon.Mode.Normal)
+	}
+
 	Timer {
 		id: statusTimer
 		repeat: false
@@ -648,6 +659,7 @@ Item {
 		// The pages and commands the permissions open are read again; a change that leaves them keeps the open editors
 		function onAccessChanged(){
 			if (thumbnailDecorator.pagesPermissionsChanged()){
+				PopupManager.addInfoMessage(qsTr("Your permissions have been changed. Pages and commands are updated."), true);
 				application.updateAllModels();
 			}
 		}

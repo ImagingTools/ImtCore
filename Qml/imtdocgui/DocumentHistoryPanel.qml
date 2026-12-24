@@ -25,9 +25,7 @@ Rectangle {
 	property alias revisionsPermissionPath: historyView.revisionsPermissionPath
 	property alias contentHeight: historyView.contentHeight
 
-	Component.onCompleted: {
-		historyPanel.visible = PermissionsController.checkPermission(historyPanel.revisionsPermissionPath + "/View")
-	}
+	visible: PermissionsController.checkPermission(historyPanel.revisionsPermissionPath + "/View")
 
 	Rectangle {
 		id: separator

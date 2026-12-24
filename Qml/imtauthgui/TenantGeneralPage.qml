@@ -55,7 +55,10 @@ ViewBase {
 			|| descriptionInput.text !== generalPage.__shownDescription
 			|| isActiveSwitch.checked !== generalPage.__shownIsActive)
 	// The required name is empty in the form, once the form shows the organization
-	readonly property bool nameMissing: generalPage.model !== null && generalPage.model !== undefined && nameInput.text.trim() === ""
+	readonly property bool nameMissing: generalPage.__shown && generalPage.__canEditName && nameInput.text.trim() === ""
+	property bool __shown: false
+	// The user deactivates the organization: the server ends their work in it with the save, perhaps before it answers
+	property bool __deactivating: false
 
 	// Called by the representation controller of a stored organization
 	function setCommandInProgress(value) {
@@ -72,6 +75,12 @@ ViewBase {
 	}
 
 	function updateGui() {
+		// The deactivation was refused: the organization is shown again as it is
+		if (generalPage.__deactivating && generalPage.model.m_isActive) {
+			generalPage.__deactivating = false
+			AuthorizationController.setOrganizationClosedByUser("")
+		}
+
 		// A change of the organization from elsewhere does not overwrite the changes of the form
 		if (generalPage.__isNewTenant) {
 			// The form of a new organization is written to the model while the user types on: a field the user
@@ -95,6 +104,7 @@ ViewBase {
 			ownerSelect.selectedId = generalPage.tenantData.m_ownerId
 			ownerSelect.selectedText = generalPage.tenantData.m_ownerName
 		}
+		generalPage.__shown = true
 	}
 
 	function updateModel() {
@@ -105,6 +115,8 @@ ViewBase {
 
 	// The field the user edited last: the focus comes back to it when the row of the save goes
 	property Item __lastEditedField: null
+	readonly property bool __isFieldFocused: nameInput.controlItem.activeFocus || descriptionInput.controlItem.activeFocus
+		|| isActiveSwitch.controlItem.activeFocus
 
 	function save() {
 		if (!isActiveSwitch.checked && generalPage.__shownIsActive) {
@@ -113,11 +125,18 @@ ViewBase {
 				qsTr("The members cannot work in an inactive organization until it is activated again."),
 				function(result) {
 					if (result === Enums.yes)
-						generalPage.doUpdateModel()
+						generalPage.__deactivate()
 				})
 			return
 		}
 
+		generalPage.doUpdateModel()
+	}
+
+	function __deactivate() {
+		generalPage.__deactivating = true
+		AuthorizationController.setOrganizationClosedByUser(generalPage.tenantData.m_id,
+			qsTr("The organization \"%1\" is inactive now. Choose it in the list of the spaces to activate it again.").arg(nameInput.text))
 		generalPage.doUpdateModel()
 	}
 
@@ -264,12 +283,14 @@ ViewBase {
 				spacing: Style.spacingM
 				visible: generalPage.hasUnsavedChanges || generalPage.__commandInProgress
 
-				// Saved or discarded: the buttons go with the focus they had, the next one of the dialog must not get it
+				// Saved or discarded: the buttons go with the focus they had, the next one of the dialog must not get it.
+				// The text typed may equal the saved one for a moment: a field with the focus is left alone
 				onVisibleChanged: {
-					if (!saveRow.visible && generalPage.visible && generalPage.__lastEditedField) {
+					if (saveRow.visible || !generalPage.visible || !generalPage.__lastEditedField)
+						return
+					if (!generalPage.__isFieldFocused)
 						generalPage.__lastEditedField.forceActiveFocus()
-						generalPage.__lastEditedField = null
-					}
+					generalPage.__lastEditedField = null
 				}
 
 				Text {

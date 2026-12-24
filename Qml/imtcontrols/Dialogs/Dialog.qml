@@ -17,7 +17,7 @@ ControlBase {
 	property string title;
 	property string bodySource;
 	property string topPanelSource;
-	property bool forceFocus: false;
+	property bool forceFocus: true;
 
 	property bool centered: true;
 	property bool pinned: false;

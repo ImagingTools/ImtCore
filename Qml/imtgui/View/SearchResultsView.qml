@@ -280,6 +280,7 @@ Item {
 
 						Text {
 							width: parent.width;
+							textFormat: Text.PlainText;
 							text: model.item.m_resultName;
 							font.family: Style.fontFamily;
 							font.pixelSize: Style.fontSizeM;
@@ -290,6 +291,7 @@ Item {
 						Text {
 							width: parent.width;
 							visible: text !== "";
+							textFormat: Text.PlainText;
 							text: model.item.m_resultDescription ? model.item.m_resultDescription : "";
 							font.family: Style.fontFamily;
 							font.pixelSize: Style.fontSizeS;

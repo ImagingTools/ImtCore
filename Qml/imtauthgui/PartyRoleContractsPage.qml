@@ -289,9 +289,9 @@ Item {
 				font.bold: true
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						contractsPage.clearChecked()
 					}
@@ -309,10 +309,10 @@ Item {
 				color: giveTickedCommand.isActive ? Style.linkColor : Style.inactiveTextColor
 				opacity: giveTickedCommand.isActive ? 1.0 : 0.5
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
+					anchors.margins: -Style.spacingXS
 					enabled: giveTickedCommand.isActive
-					cursorShape: giveTickedCommand.isActive ? Qt.PointingHandCursor : Qt.ArrowCursor
 					onClicked: {
 						contractsPage.giveChecked()
 					}
@@ -330,10 +330,10 @@ Item {
 				color: giveAllCommand.isActive ? Style.linkColor : Style.inactiveTextColor
 				opacity: giveAllCommand.isActive ? 1.0 : 0.5
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
+					anchors.margins: -Style.spacingXS
 					enabled: giveAllCommand.isActive
-					cursorShape: giveAllCommand.isActive ? Qt.PointingHandCursor : Qt.ArrowCursor
 					onClicked: {
 						contractsPage.giveAllMatching()
 					}
@@ -390,9 +390,9 @@ Item {
 				font.pixelSize: Style.fontSizeS
 				color: Style.linkColor
 
-				MouseArea {
+				ClickArea {
 					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
+					anchors.margins: -Style.spacingXS
 					onClicked: {
 						contractsPage.roleView.openTemplatePage()
 					}

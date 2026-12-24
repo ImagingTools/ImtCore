@@ -17,6 +17,7 @@ FilterableSelectPopup {
 	property string title: qsTr("Groups receiving the permissions")
 	// The text of the button dropping the choice; empty hides it
 	property string inheritText: ""
+	property string acceptText: qsTr("Save")
 	property var newSelection: []
 
 	signal saveRequested(var groupIds)
@@ -57,7 +58,7 @@ FilterableSelectPopup {
 			Button {
 				id: saveGroupsButton
 				anchors.right: parent.right
-				text: qsTr("Save")
+				text: receivedGroupsPopup.acceptText
 				variant: "primary"
 				onClicked: {
 					receivedGroupsPopup.saveRequested(receivedGroupsPopup.newSelection)

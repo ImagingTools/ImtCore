@@ -33,7 +33,11 @@ GqlRequest {
 	property string gqlCommandId;
 	property int requestType: 0; // 0 - Query, 1 - Mutation, 2 - Subscription
 	property string permissionPath
-	
+
+	// The user is told that a request ended without an answer: a mutation is an action of the user, a query usually an
+	// update in the background. Set it to false for a mutation in the background
+	property bool reportMissingAnswer: root.requestType === 1
+
 	/**
 		SDL object created from sdlObjectComp
 	*/
@@ -124,6 +128,9 @@ GqlRequest {
 		}
 		else if (type == "Error"){
 			PopupManager.addErrorMessage(message, true);
+		}
+		else if (type === "" && root.reportMissingAnswer){
+			PopupManager.addWarningMessage(message, true);
 		}
 		
 		root.finished(-1);
@@ -237,13 +244,14 @@ GqlRequest {
 		}
 
 		if (state === "Error"){
-			// Transport-level failure (server unreachable, 5xx, empty body). Passing
-			// no type deliberately opens no modal: this state is now reached by every
-			// failed request, including startup polling and background refreshes, and
-			// a critical dialog per attempt would bury the UI. Senders that care
-			// override onError(); everyone else still gets finished(-1).
+			// Transport-level failure (server unreachable, 5xx, empty body). It has no
+			// type: this state is reached by every failed request, including startup
+			// polling and background refreshes, and a message per attempt would bury
+			// the UI. Only an action of the user reports it, see reportMissingAnswer;
+			// every sender gets finished(-1).
 			console.warn("GraphQL request failed:", root.gqlCommandId);
-			root.onError(qsTr("Network error"), "");
+			root.onError(root.httpStatus === 413 ? qsTr("The data is too large for the server. Choose a smaller file.")
+											 : qsTr("The server did not answer. Please check the connection and try again."), "");
 		}
 		else if (state === "Forbidden"){
 			// Not refreshed: the authorization signs out. No modal, the request ends failed

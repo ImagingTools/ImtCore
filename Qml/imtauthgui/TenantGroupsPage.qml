@@ -22,6 +22,7 @@ SimpleCollectionPage {
 	documentManager: apiClient ? apiClient.groupDocumentManager : null
 	objectTypeId: apiClient ? apiClient.groupObjectTypeId : ""
 	dataProvider: apiClient ? apiClient.groupListDataProvider : null
+	deleteNote: qsTr("The members of a deleted group stay in the organization, but lose its roles at once.")
 	columnIds: ["title", "description"]
 	columnNames: [qsTr("Name"), qsTr("Description")]
 	managePermissionIds: ["/OrganizationManagement/Groups/Edit/Change", "/OrganizationManagement/Groups/Edit/Remove", "/OrganizationManagement/Groups/Edit/Add"]

@@ -53,6 +53,7 @@ QtObject {
 	// ObjectId -> true for documents another organization shared for viewing only
 	property var readOnlyObjectIds: ({})
 	property var systemObjectIds: ({})
+	property var ownViewStates: ({}) // DocumentId -> state of the view before its document became read-only
 
 	property Component readOnlyAlertComp: Component {
 		Rectangle {
@@ -94,6 +95,9 @@ QtObject {
 			return
 		}
 
+		let wasReadOnly = isObjectReadOnly(objectId)
+		let wasSystem = isObjectSystem(objectId)
+
 		if (readOnly){
 			documentManager.readOnlyObjectIds[objectId] = true
 		}
@@ -106,6 +110,42 @@ QtObject {
 		}
 		else{
 			delete documentManager.systemObjectIds[objectId]
+		}
+
+		if (wasReadOnly !== isObjectReadOnly(objectId) || wasSystem !== isObjectSystem(objectId)){
+			applyObjectAccess(objectId)
+		}
+	}
+
+	function applyObjectAccess(documentId){
+		let documentData = getDocumentDataById(documentId)
+		if (!documentData || !documentData.view){
+			return
+		}
+
+		let view = documentData.view
+		let ownState = documentManager.ownViewStates[documentId]
+		if (documentManager.isObjectReadOnly(documentId)){
+			if (!ownState){
+				documentManager.ownViewStates[documentId] = {"readOnly": view.readOnly === true, "commandsPanelVisible": view.commandsPanelVisible}
+			}
+			view.readOnly = true
+			if (view.commandsPanelVisible !== undefined){
+				view.commandsPanelVisible = false
+			}
+			if (typeof view.setAlertPanel === "function"){
+				view.setAlertPanel(documentManager.isObjectSystem(documentId) ? documentManager.systemAlertComp : documentManager.readOnlyAlertComp)
+			}
+		}
+		else if (ownState){
+			delete documentManager.ownViewStates[documentId]
+			view.readOnly = ownState.readOnly
+			if (ownState.commandsPanelVisible !== undefined){
+				view.commandsPanelVisible = ownState.commandsPanelVisible
+			}
+			if (typeof view.setAlertPanel === "function"){
+				view.setAlertPanel(undefined)
+			}
 		}
 	}
 
@@ -369,7 +409,7 @@ QtObject {
 	{
 		documentsModel.append({
 								"id": documentId,
-								"name": name,
+								"name": name !== undefined ? name : "",
 								"typeId": documentTypeId,
 								"documentData": documentData,
 								"isNew": documentData.isNew
@@ -639,6 +679,42 @@ QtObject {
 		return result;
 	}
 
+	// The objects stored in the collection, without the new documents
+	function getOpenedObjectIds(){
+		return getOpenedDocumentIds().filter(function(documentId){
+			return !documentIsNew(documentId)
+		})
+	}
+
+	// Another user has changed the object: a document without unsaved changes shows the new state
+	function followSourceRevision(objectId, revision){
+		let documentData = getDocumentDataById(objectId)
+		if (!documentData || documentData.isNew || documentData.isDirty || documentData.isSaving || !documentData.modelInitialized){
+			return
+		}
+
+		let documentDataController = documentData.documentDataController
+		if (documentDataController && documentDataController.followSourceRevision !== undefined){
+			documentDataController.followSourceRevision(revision)
+		}
+	}
+
+	function objectHasUnsavedChanges(objectId){
+		return documentIsDirty(objectId)
+	}
+
+	// Returns the name of the closed document, an empty string if none was open
+	function closeLostObject(objectId){
+		if (getDocumentIndexByDocumentId(objectId) < 0){
+			return ""
+		}
+
+		let documentName = getDocumentName(objectId)
+		closeDocument(objectId, true)
+
+		return documentName ? documentName : defaultDocumentName
+	}
+
 	function setupDocumentView(documentId, view){
 		let documentData = getDocumentDataById(documentId)
 		if (documentData){
@@ -656,15 +732,8 @@ QtObject {
 
 			documentData.view = view;
 
-			if (documentManager.isObjectReadOnly(documentId)){
-				view.readOnly = true;
-				if (view.commandsPanelVisible !== undefined){
-					view.commandsPanelVisible = false;
-				}
-				if (typeof view.setAlertPanel === "function"){
-					view.setAlertPanel(documentManager.isObjectSystem(documentId) ? documentManager.systemAlertComp : documentManager.readOnlyAlertComp);
-				}
-			}
+			delete documentManager.ownViewStates[documentId]
+			applyObjectAccess(documentId)
 
 			if (view.viewRegistered !== undefined){
 				view.viewRegistered();
@@ -908,6 +977,10 @@ QtObject {
 					if (view.commandsController){
 						view.commandsController.setCommandIsEnabled("Save", isDirty);
 					}
+				}
+
+				if (documentDataController && documentDataController.isModelChanged !== undefined){
+					documentDataController.isModelChanged = isDirty
 				}
 
 				documentManager.documentIsDirtyChanged(documentId, isDirty);

@@ -59,9 +59,13 @@ FocusScope {
         textEdit.focus = value;
     }
 
-    onFocusChanged: {
-        console.log("CustomTextEdit onFocusChanged", textEdit.text, containerTextEdit.focus);
+    onActiveFocusChanged: {
+        if (containerTextEdit.activeFocus){
+            Functions.showInView(containerTextEdit, Style.marginM);
+        }
+    }
 
+    onFocusChanged: {
         if (containerTextEdit.focus){
             if (!containerTextEdit.readOnly){
                 textEdit.selectAll();

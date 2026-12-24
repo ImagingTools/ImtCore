@@ -41,9 +41,16 @@ CollectionViewCommandsDelegateBase {
 		}
 	}
 
+	ObjectAccessFollower {
+		id: objectAccessFollower
+		collectionView: collectionViewCommandsDelegateBase.collectionView
+		collectionId: collectionViewCommandsDelegateBase.collectionId
+		documentManager: collectionViewCommandsDelegateBase.documentManager
+	}
+
 	Connections {
 		target: collectionViewCommandsDelegateBase.collectionView && collectionViewCommandsDelegateBase.collectionView.dataController ? collectionViewCommandsDelegateBase.collectionView.dataController : undefined
-		function onRemoved(objectIds){
+		function onElementsRemoved(objectIds){
 			if (collectionViewCommandsDelegateBase.documentManager){
 				for (let i = 0; i < objectIds.length; ++i){
 					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(objectIds[i])
@@ -141,11 +148,7 @@ CollectionViewCommandsDelegateBase {
 				let itemId = elementsModel.getData("id", index);
 				let typeId = elementsModel.getData("typeId", index);
 				let documentName = ""
-				let accessLevel = elementsModel.containsKey("sharingAccess", index) ? String(elementsModel.getData("sharingAccess", index)) : ""
-				let isSystem = elementsModel.containsKey("isSystem", index) ? elementsModel.getData("isSystem", index) === true : false
-				if (collectionViewCommandsDelegateBase.documentManager){
-					collectionViewCommandsDelegateBase.documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
-				}
+				objectAccessFollower.applyRow(elementsModel, index)
 
 				if (elementsModel.containsKey("name", index))
 					documentName = elementsModel.getData("name", index)

@@ -41,6 +41,10 @@
                 <file alias="imtcontrols/Actions/DialogFocusManager.qml">Actions/DialogFocusManager.qml</file>
                 <file alias="imtcontrols/Buttons/Button.qml">Buttons/Button.qml</file>
                 <file alias="imtcontrols/Buttons/TextButton.qml">Buttons/TextButton.qml</file>
+                <file alias="imtcontrols/Buttons/LinkButton.qml">Buttons/LinkButton.qml</file>
+                <file alias="imtcontrols/Buttons/ClickArea.qml">Buttons/ClickArea.qml</file>
+                <file alias="imtcontrols/Base/FocusRing.qml">Base/FocusRing.qml</file>
+                <file alias="imtcontrols/Base/PageLoader.qml">Base/PageLoader.qml</file>
                 <file alias="imtcontrols/Buttons/ButtonDecorator.qml">Buttons/ButtonDecorator.qml</file>
                 <file alias="imtcontrols/Buttons/ExternalSegmentDecorator.qml">Buttons/ExternalSegmentDecorator.qml</file>
                 <file alias="imtcontrols/Buttons/RadioButtonDecorator.qml">Buttons/RadioButtonDecorator.qml</file>

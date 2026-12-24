@@ -51,6 +51,8 @@ ViewBase {
 	property bool __busy: false
 	property int __loadGeneration: 0
 	property bool __resyncAfterReconnect: false
+	// Why the contract could not be read, empty while it is read
+	property string __readError: ""
 
 	// The working copy differs from the contract it was filled from
 	property bool isDirty: false
@@ -78,11 +80,13 @@ ViewBase {
 	readonly property string myPartyState: contractView.myParty ? (contractView.myParty.state || "") : ""
 	readonly property bool myPartyBound: contractView.myParty ? contractView.myParty.isBound === true : false
 
-	readonly property bool canEdit: contractView.__can("canEditContracts")
-	readonly property bool canApprove: contractView.__can("canApproveContracts")
-	readonly property bool canSign: contractView.__can("canSignContracts")
-	readonly property bool canGive: contractView.__can("canGiveContractPermissions")
-	readonly property bool canDistribute: contractView.__can("canDistributeContractPermissions")
+	// Each right is read by its name: a right read by a variable name is not followed when it changes
+	readonly property bool __canAct: !contractView.isMemberView && !!contractView.stateManager && !(contractView.contract && contractView.contract.isReadOnly)
+	readonly property bool canEdit: contractView.__canAct && contractView.stateManager.canEditContracts === true
+	readonly property bool canApprove: contractView.__canAct && contractView.stateManager.canApproveContracts === true
+	readonly property bool canSign: contractView.__canAct && contractView.stateManager.canSignContracts === true
+	readonly property bool canGive: contractView.__canAct && contractView.stateManager.canGiveContractPermissions === true
+	readonly property bool canDistribute: contractView.__canAct && contractView.stateManager.canDistributeContractPermissions === true
 	readonly property string responsibleUserId: contractView.privateInfo ? (contractView.privateInfo.responsibleUserId || "") : ""
 
 	// A contract of the organization with its own groups or a list of users: the server links them, the users accept its terms
@@ -109,11 +113,6 @@ ViewBase {
 		&& (contractView.isNew || contractView.isDirty)
 
 	signal closeRequested()
-
-	function __can(flag) {
-		return !contractView.isMemberView && !(contractView.contract && contractView.contract.isReadOnly)
-			&& !!contractView.stateManager && contractView.stateManager[flag] === true
-	}
 
 	function setResponsibleUser(userId) {
 		if (!contractView.privateInfo || !contractView.canEdit || contractView.__busy || userId === contractView.responsibleUserId)
@@ -229,6 +228,14 @@ ViewBase {
 
 	onCommandsControllerChanged: {
 		contractView.updateCommands()
+	}
+
+	// The server sends the commands of the present rights: the state of the contract decides which of them are shown
+	Connections {
+		target: contractView.commandsController
+		function onCommandsReceived(typeId, commands) {
+			commandsTimer.restart()
+		}
 	}
 
 	onDraftChanged: {
@@ -518,9 +525,11 @@ ViewBase {
 				if (!stillCurrent())
 					return
 				if (!data || !data.contract) {
-					PopupManager.addErrorMessage(errorText || qsTr("Could not load contract"), true)
+					contractView.__readError = errorText || qsTr("Could not load contract")
+					PopupManager.addErrorMessage(contractView.__readError, true)
 					return
 				}
+				contractView.__readError = ""
 				// A member waits for its own restricted result rather than reusing a management result.
 				if (data.contract.id !== contractId || (memberView && (data.privateInfo || data.contract.isReadOnly !== true)))
 					return
@@ -1204,7 +1213,8 @@ ViewBase {
 			parts.push(qsTr("a party asked for changes"))
 		if (contract.supersededBy)
 			parts.push(qsTr("replaced by another contract on %1").arg(ContractTexts.dateText(contract.supersededAt)))
-		return parts.join(" · ")
+		var line = parts.join(" · ")
+		return line.charAt(0).toUpperCase() + line.slice(1)
 	}
 
 	function askReason(command, message, okText, isRequired) {
@@ -1297,10 +1307,10 @@ ViewBase {
 					contractView.__load()
 				return
 			}
-			// Another user changed it: the user is told who
+			// Another user changed it: a colleague working on the same draft is told here, a sent contract tells by its notifications
 			if (sourceUserId !== "" && sourceUserId !== AuthorizationController.getUserId()) {
 				contractView.lastChangedBy = sourceUserName !== "" ? sourceUserName : qsTr("Another user")
-				contractView.__changeNoticePending = true
+				contractView.__changeNoticePending = contractView.contractState === "Draft"
 			}
 			contractView.__load()
 		}
@@ -1607,6 +1617,8 @@ ViewBase {
 			id: groupPartiesPopup
 			dataProvider: contractView.tenantApiClient ? contractView.tenantApiClient.groupsMultiSelectDataProvider : null
 			title: qsTr("Groups bound by the contract")
+			// The draft is saved by the button Save of the card
+			acceptText: qsTr("Apply")
 
 			// The names of the groups ticked in the popup
 			property var groupNames: ({})
@@ -1878,6 +1890,27 @@ ViewBase {
 		}
 	}
 
+	// The empty fields and the state of a new contract are not shown for one that is not read yet
+	Rectangle {
+		anchors.fill: parent
+		z: 1
+		visible: contractView.contractId !== "" && contractView.contract === null
+		color: Style.dialogBackgroundColor
+
+		Loading {
+			anchors.fill: parent
+			visible: contractView.__readError === ""
+		}
+
+		BaseText {
+			anchors.centerIn: parent
+			width: parent.width - 2 * Style.marginXL
+			horizontalAlignment: Text.AlignHCenter
+			wrapMode: Text.WordWrap
+			text: contractView.__readError
+		}
+	}
+
 	Component {
 		id: signDialogComp
 
@@ -1889,7 +1922,8 @@ ViewBase {
 				if (buttonId != Enums.ok || !content)
 					return
 				contractView.__busy = true
-				contractView.contractsApiClient.signContract(contractView.tenantId, contractView.__currentId, contractView.contract.revision || 0, content.position)
+				// The revision the user was shown, not the current one: terms changed meanwhile are refused by the server
+				contractView.contractsApiClient.signContract(contractView.tenantId, contractView.__currentId, signDialog.revision, content.position)
 			}
 		}
 	}

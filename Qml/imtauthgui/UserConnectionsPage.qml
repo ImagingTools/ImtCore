@@ -312,6 +312,9 @@ Item {
 			connectionsPage.apiClient.removeUserConnection(connectionsPage.tenantId, connectionId, callback)
 	}
 
+	// The last proposal the server refused: offered again, so it is not typed twice
+	property var __refusedProposal: null
+
 	function proposeContract(tenantId, name, terms, message) {
 		if (!connectionsPage.canPropose || connectionsPage.busy || tenantId === "" || name.trim() === "")
 			return
@@ -320,6 +323,7 @@ Item {
 			if (!connectionsPage)
 				return
 			connectionsPage.busy = false
+			connectionsPage.__refusedProposal = result ? null : {"tenantId": tenantId, "name": name, "terms": terms, "message": message}
 			if (!result)
 				PopupManager.addErrorMessage(errorText || qsTr("The proposal was not sent"), true)
 			else
@@ -391,9 +395,9 @@ Item {
 			wrapMode: Text.WordWrap
 			text: connectionsPage.isUserSide
 				  ? qsTr("Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.")
-				  : qsTr("Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.")
+				  : qsTr("Users the organization created and users connected to it by a request or an invitation. You may add them to your contracts with people; a connection gives no access to their data.")
 			font.pixelSize: Style.fontSizeM
-			color: Style.textColor
+			color: Style.inactiveTextColor
 		}
 
 		Row {
@@ -764,6 +768,7 @@ Item {
 							TextInputElementView {
 								id: codeInput
 								objectName: "ConnectionsCode"
+								isRequired: true
 								name: qsTr("Connection code")
 								placeHolderText: qsTr("Enter code...")
 
@@ -842,6 +847,7 @@ Item {
 							TextInputElementView {
 								id: identifierInput
 								objectName: "ConnectionsIdentifier"
+								isRequired: true
 								name: qsTr("Login or e-mail")
 								placeHolderText: qsTr("Enter the login or e-mail...")
 
@@ -882,6 +888,9 @@ Item {
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 				if (proposeDialog.buttons)
 					proposeDialog.buttons.setButtonState(Enums.ok, false)
+				var refused = connectionsPage.__refusedProposal
+				if (refused && refused.tenantId === proposeDialog.tenantId)
+					proposeDialog.contentItem.setTexts(refused.name, refused.terms, refused.message)
 			}
 
 			onFinished: {
@@ -900,6 +909,13 @@ Item {
 					readonly property string name: proposalNameInput.text.trim()
 					readonly property string terms: proposalTermsElement.controlItem ? proposalTermsElement.controlItem.text : ""
 					readonly property string message: proposalMessageInput.text.trim()
+
+					function setTexts(name, terms, message) {
+						proposalNameInput.text = name
+						proposalMessageInput.text = message
+						if (proposalTermsElement.controlItem)
+							proposalTermsElement.controlItem.text = terms
+					}
 
 					Column {
 						id: proposeColumn
@@ -927,6 +943,7 @@ Item {
 							TextInputElementView {
 								id: proposalNameInput
 								objectName: "ProposeName"
+								isRequired: true
 								name: qsTr("Name of the contract")
 								placeHolderText: qsTr("Enter name...")
 

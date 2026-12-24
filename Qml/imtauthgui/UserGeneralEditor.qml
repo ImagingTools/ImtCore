@@ -12,6 +12,13 @@ Column {
 	property UserData userData;
 	property bool readOnly: false;
 
+	// The account belongs to another creator: only the roles and groups of the user can be changed here
+	readonly property bool accountReadOnly: container.userData ? container.userData.m_accountReadOnly === true : false;
+
+	// Sign-in through an external system
+	property bool usernameReadOnly: false;
+	property bool passwordReadOnly: false;
+
 	// PasswordPolicyController instance, injected by the owning view.
 	property var passwordPolicy: null;
 
@@ -41,6 +48,8 @@ Column {
 	// Mirrors the server side guard: only the superuser may enable or disable an account,
 	// so for everyone else the switch is absent and the model keeps the stored state.
 	readonly property bool accountEnabledAvailable: container.showAccountEnabled && AuthorizationController.loggedUserIsSuperuser();
+	// The server that stores the accounts ignores the state coming through a connected product, also from the superuser
+	readonly property bool accountStateReadOnly: container.userData ? container.userData.m_accountStateReadOnly === true : false;
 
 	property bool updatingGui: false;
 
@@ -52,12 +61,33 @@ Column {
 		nameInput_.revealError();
 		mailInput_.revealError();
 		if (confirmPassword.visible){
+			passwordInput_.revealError();
 			confirmPassword.revealError();
 			passwordGroup.checkPassword();
 		}
 	}
 
+	// The field to correct after a refused save
+	function focusFirstError(){
+		let inputs = [usernameInput_, nameInput_, mailInput_, passwordInput_, confirmPassword];
+		for (let i = 0; i < inputs.length; i++){
+			if (inputs[i].visible && !inputs[i].acceptableInput){
+				inputs[i].forceActiveFocus();
+				return;
+			}
+		}
+
+		// The two passwords differ or the policy refuses them
+		if (passwordInput_.visible && !container.passwordAccepted()){
+			passwordInput_.forceActiveFocus();
+		}
+	}
+
 	function inputsAcceptable(){
+		if (container.accountReadOnly){
+			return true;
+		}
+
 		return usernameInput_.acceptableInput && nameInput_.acceptableInput && mailInput_.acceptableInput
 				&& (!passwordInput_.visible || container.passwordAccepted());
 	}
@@ -106,7 +136,7 @@ Column {
 		if (passwordInput_.visible){
 			container.userData.m_password = container.passwordAccepted() ? passwordInput_.text : "";
 		}
-		if (container.accountEnabledAvailable){
+		if (container.accountEnabledAvailable && !container.accountStateReadOnly){
 			container.userData.m_enabled = enabledSwitch_.checked;
 		}
 	}
@@ -117,11 +147,20 @@ Column {
 		objectName: "AccountLockBanner";
 		width: parent.width;
 		// Mirrors the server side guard of UnlockUser
-		canUnlock: AuthorizationController.loggedUserIsSuperuser() && !container.readOnly;
+		canUnlock: AuthorizationController.loggedUserIsSuperuser() && !container.readOnly && !container.accountStateReadOnly;
 
 		onUnlockRequested: {
 			container.unlockAccountRequested();
 		}
+	}
+
+	BaseText {
+		objectName: "AccountReadOnlyHint";
+		width: parent.width;
+		visible: container.accountReadOnly;
+		wrapMode: Text.WordWrap;
+		color: Style.inactiveTextColor;
+		text: qsTr("You can change only the roles and groups of this user here. The username, name and email belong to the account and can be changed only by the user or the system administrator.");
 	}
 
 	GroupElementView {
@@ -137,9 +176,9 @@ Column {
 			objectName: "UsernameInput";
 
 			name: qsTr("Username");
-			isRequired: true;
+			isRequired: !container.accountReadOnly;
 			placeHolderText: qsTr("Enter the username");
-			readOnly: container.readOnly;
+			readOnly: container.readOnly || container.accountReadOnly || container.usernameReadOnly;
 			showErrorWhenInvalid: true;
 			deferErrorUntilEdited: container.deferValidationErrors;
 			errorText: qsTr("Please enter the username");
@@ -167,9 +206,9 @@ Column {
 			objectName: "UserNameInput";
 
 			name: qsTr("Name");
-			isRequired: true;
+			isRequired: !container.accountReadOnly;
 			placeHolderText: qsTr("Enter the name");
-			readOnly: container.readOnly;
+			readOnly: container.readOnly || container.accountReadOnly;
 			showErrorWhenInvalid: true;
 			deferErrorUntilEdited: container.deferValidationErrors;
 			errorText: qsTr("Please enter the name");
@@ -197,14 +236,14 @@ Column {
 			objectName: "MailInput";
 
 			name: qsTr("Email Address");
-			isRequired: true;
+			isRequired: !container.accountReadOnly;
 			textInputValidator: mailValid;
 
 			placeHolderText: qsTr("Enter the email");
-			readOnly: container.readOnly;
+			readOnly: container.readOnly || container.accountReadOnly;
 			showErrorWhenInvalid: true;
 			deferErrorUntilEdited: container.deferValidationErrors;
-			errorText: qsTr("Please enter the email");
+			errorText: mailInput_.text.trim() === "" ? qsTr("Please enter the email") : qsTr("Please enter a valid email address");
 			onEditingFinished: {
 				container.emitUpdateModel();
 			}
@@ -218,9 +257,11 @@ Column {
 			objectName: "AccountEnabledSwitch";
 
 			name: qsTr("Account enabled");
-			description: qsTr("Disabled accounts cannot log in");
+			description: container.accountStateReadOnly
+						? qsTr("Can only be changed on the server that manages the accounts")
+						: qsTr("Disabled accounts cannot log in");
 			visible: container.accountEnabledAvailable;
-			readOnly: container.readOnly;
+			readOnly: container.readOnly || container.accountStateReadOnly;
 
 			onCheckedChanged: {
 				if (container.updatingGui){
@@ -235,8 +276,6 @@ Column {
 	GroupElementView {
 		id: passwordGroup;
 		width: parent.width;
-
-		property string policyErrorText: "";
 
 		Connections {
 			target: container.passwordPolicy;
@@ -255,18 +294,6 @@ Column {
 		}
 
 		Component {
-			id: policyErrorComp;
-
-			Text {
-				text: passwordGroup.policyErrorText;
-				wrapMode: Text.WordWrap;
-				color: Style.errorTextColor;
-				font.family: Style.fontFamily;
-				font.pixelSize: Style.fontSizeM;
-			}
-		}
-
-		Component {
 			id: errorComp;
 
 			Text {
@@ -281,30 +308,23 @@ Column {
 			id: emptyPasswordErrorComp;
 
 			Text {
-				text: qsTr("Passwords don't match");
+				text: qsTr("Please confirm the password");
 				color: Style.errorTextColor;
 				font.family: Style.fontFamily;
 				font.pixelSize: Style.fontSizeM;
 			}
 		}
 
-		Component {
-			id: emptyComp;
-
-			BaseText {
-			}
-		}
-
 		function checkPassword(){
-			// No password yet: told after an edit of the confirmation or a save
-			if (passwordInput_.text === ""){
-				confirmPassword.bottomComp = container.deferValidationErrors && !confirmPassword.errorRevealed ? emptyComp : emptyPasswordErrorComp;
+			// Not confirmed yet: told after an edit of the confirmation or a save
+			if (confirmPassword.text === ""){
+				confirmPassword.bottomComp = container.deferValidationErrors && !confirmPassword.errorRevealed ? null : emptyPasswordErrorComp;
 				return;
 			}
 
-			// A sign-up form does not call the passwords different before the confirmation was typed.
-			if (container.deferValidationErrors && confirmPassword.text === "" && !confirmPassword.errorRevealed){
-				confirmPassword.bottomComp = emptyComp;
+			// The password field itself tells that it is empty
+			if (passwordInput_.text === ""){
+				confirmPassword.bottomComp = null;
 				return;
 			}
 
@@ -316,14 +336,12 @@ Column {
 
 			let login = container.userData ? container.userData.m_username : "";
 			let violatedRules = container.passwordPolicy ? container.passwordPolicy.validate(login, passwordInput_.text) : [];
-			if (violatedRules.length > 0){
-				passwordGroup.policyErrorText = container.passwordPolicy.describeFailure(violatedRules, "");
-				confirmPassword.bottomComp = policyErrorComp;
+			confirmPassword.bottomComp = null;
 
+			// The list of the requirements under the password marks the violated ones
+			if (violatedRules.length > 0){
 				return;
 			}
-
-			confirmPassword.bottomComp = emptyComp;
 
 			let oldText = container.userData.m_password;
 			if (oldText && oldText !== passwordInput_.text || !oldText && passwordInput_.text !== ""){
@@ -339,16 +357,33 @@ Column {
 			isRequired: true;
 			placeHolderText: qsTr("Enter the password");
 			bottomComp: Component {
-				PasswordRequirementsView {
+				Column {
 					width: parent.width;
-					policy: container.passwordPolicy;
-					login: usernameInput_.text;
-					password: passwordInput_.text;
+					spacing: Style.marginM;
+
+					Text {
+						visible: passwordInput_.errorShown;
+						text: passwordInput_.errorText;
+						color: Style.errorTextColor;
+						font.family: Style.fontFamily;
+						font.pixelSize: Style.fontSizeM;
+					}
+
+					PasswordRequirementsView {
+						width: parent.width;
+						policy: container.passwordPolicy;
+						login: usernameInput_.text;
+						password: passwordInput_.text;
+					}
 				}
 			}
 			echoMode: TextInput.Password;
-			readOnly: container.readOnly;
+			readOnly: container.readOnly || container.passwordReadOnly;
 			visible: passwordGroup.visible;
+			showErrorWhenInvalid: true;
+			deferErrorUntilEdited: container.deferValidationErrors;
+			errorText: qsTr("Please enter the password");
+			textInputValidator: notEmptyRegexp;
 			onEditingFinished: {
 				passwordGroup.checkPassword();
 			}
@@ -360,14 +395,18 @@ Column {
 			// Test instrumentation - see usernameInput_'s comment above. Inert.
 			objectName: "ConfirmPasswordInput";
 			name: qsTr("Confirm password");
+			isRequired: true;
 			echoMode: TextInput.Password;
 			placeHolderText: qsTr("Confirm password");
 			readOnly: container.readOnly;
 			visible: passwordInput_.visible;
 			showErrorWhenInvalid: true;
 			deferErrorUntilEdited: container.deferValidationErrors;
-			errorText: qsTr("Please enter the password");
+			errorText: qsTr("Please confirm the password");
 			textInputValidator: notEmptyRegexp;
+			onTextEdited: {
+				confirmPassword.bottomComp = null;
+			}
 			onEditingFinished: {
 				passwordGroup.checkPassword();
 			}
@@ -380,8 +419,11 @@ Column {
 
 			controlComp: Component {
 				Button {
-					width: Style.buttonWidthXXL;
-					height: Style.controlHeightM;
+					decorator: Component {
+						ButtonDecorator {
+							widthDefault: Style.buttonWidthXXL
+						}
+					}
 					objectName: "ChangePasswordCommand";
 					text: AuthorizationController.loggedUserIsSuperuser() ? qsTr("Reset password") : qsTr("Change password");
 					onClicked: {
@@ -397,37 +439,6 @@ Column {
 					currentPasswordInputVisible: !AuthorizationController.loggedUserIsSuperuser();
 					login: container.userData ? container.userData.m_username : "";
 					policy: container.passwordPolicy;
-					onFinished: {
-						if (buttonId == Enums.save){
-							passwordChangeConnections.enabled = true;
-							AuthorizationController.changePassword(container.userData.m_username, contentItem.oldPassword, contentItem.newPassword);
-						}
-					}
-				}
-			}
-
-			Connections {
-				id: passwordChangeConnections;
-				target: AuthorizationController;
-				enabled: false;
-
-				function onChangePasswordFailed(message, violatedRules) {
-					passwordChangeConnections.enabled = false;
-
-					let fallback = qsTr("Unable to change the password.");
-					if (AuthorizationController.loggedUserIsSuperuser() && violatedRules && violatedRules.indexOf("InvalidCredentials") >= 0){
-						PopupManager.addErrorMessage(qsTr("The password reset could not be authorized."), true);
-						return;
-					}
-					PopupManager.addErrorMessage(
-								container.passwordPolicy
-									? container.passwordPolicy.describeFailure(violatedRules, fallback)
-									: fallback,
-								true);
-				}
-
-				function onChangePasswordSuccessfully() {
-					passwordChangeConnections.enabled = false;
 				}
 			}
 		}
@@ -441,8 +452,11 @@ Column {
 
 			controlComp: Component {
 				Button {
-					width: Style.buttonWidthXXL;
-					height: Style.controlHeightM;
+					decorator: Component {
+						ButtonDecorator {
+							widthDefault: Style.buttonWidthXXL
+						}
+					}
 					text: qsTr("Reset");
 					onClicked: {
 						ModalDialogManager.showConfirmationDialog(

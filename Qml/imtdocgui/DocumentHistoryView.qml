@@ -245,6 +245,7 @@ Rectangle {
 					Text {
 						anchors.verticalCenter: parent.verticalCenter
 						width: parent.width - (parent.spacing + Style.iconSizeS)
+						textFormat: Text.PlainText
 						text: revisionDelegate.revisionItem ? revisionDelegate.revisionItem.user : ""
 						font.pixelSize: Style.fontSizeM
 						color: Style.inactiveTextColor
@@ -262,11 +263,13 @@ Rectangle {
 				}
 
 				// A description lists every changed part, often on several lines: up to four are shown, the tooltip has all.
+				// The server gives it with markup and escapes the names and values in it.
 				Text {
 					id: descriptionText
 					objectName: "RevisionDescription"
 					anchors.verticalCenter: parent.verticalCenter
 					width: dataRow.columnsWidth * 0.50
+					textFormat: Text.StyledText
 					text: revisionDelegate.revisionItem ? revisionDelegate.revisionItem.description : ""
 					font.pixelSize: Style.fontSizeM
 					color: Style.textColor
@@ -286,6 +289,7 @@ Rectangle {
 						id: descriptionMeasure
 						visible: false
 						width: descriptionText.width
+						textFormat: Text.StyledText
 						text: descriptionText.text
 						font.pixelSize: descriptionText.font.pixelSize
 						wrapMode: descriptionText.wrapMode
@@ -294,6 +298,7 @@ Rectangle {
 					TooltipArea {
 						text: descriptionMeasure.implicitHeight > descriptionText.height + 1 ? descriptionText.text : ""
 						mouseArea: descriptionMouseArea
+						textFormat: Text.StyledText
 					}
 				}
 			}
@@ -307,7 +312,7 @@ Rectangle {
 		// The panel around this view already applies its own margins.
 		maximumWidth: container.width
 		horizontalMargin: 0
-		emptyText: qsTr("No document history yet")
+		emptyText: historyTable.filterText !== "" ? qsTr("No revisions match the filter") : qsTr("No document history yet")
 		filterPlaceholder: qsTr("Filter revisions...")
 		columnHeaderComponent: revisionColumnHeaderComp
 		delegateComponent: revisionRowDelegateComp

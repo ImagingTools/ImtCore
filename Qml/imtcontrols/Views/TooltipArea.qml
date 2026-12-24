@@ -7,6 +7,7 @@ Item {
     id: root;
 
     property alias text: tp.text;
+    property alias textFormat: tp.textFormat;
     property MouseArea mouseArea: null;
     property alias tooltip: tp;
 

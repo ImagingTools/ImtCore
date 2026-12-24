@@ -93,8 +93,6 @@ ControlBase {
     }
 
     onFocusChanged: {
-        console.log("CustomTextEdit onFocusChanged", textEdit.text, containerTextEdit.focus);
-
         if (containerTextEdit.focus){
             if (!containerTextEdit.readOnly){
                 textEdit.selectAll();

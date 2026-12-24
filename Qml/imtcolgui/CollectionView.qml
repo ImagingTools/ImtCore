@@ -104,7 +104,7 @@ Item {
 	}
 	
 	Keys.onPressed: {
-		if (event.key === Qt.Key_Delete){
+		if (event.key === Qt.Key_Delete && root.visible){
 			container.commandsDelegate.commandHandle("Remove");
 		}
 	}

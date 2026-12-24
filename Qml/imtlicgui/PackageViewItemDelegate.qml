@@ -42,6 +42,7 @@ TreeViewItemDelegateBase {
                     color: Style.textColor;
                     elide: Text.ElideRight;
                     visible: !inputName.visible;
+                    textFormat: Text.PlainText;
                     text: packageTreeItemDelegate.featureData ? packageTreeItemDelegate.featureData.m_featureName : "";
                 }
 
@@ -105,6 +106,7 @@ TreeViewItemDelegateBase {
                     color: Style.textColor;
                     visible: !inputId.visible;
                     elide: Text.ElideRight;
+                    textFormat: Text.PlainText;
                     text: packageTreeItemDelegate.featureData ? packageTreeItemDelegate.featureData.m_featureId : "";
                 }
 
@@ -174,6 +176,7 @@ TreeViewItemDelegateBase {
                     color: Style.textColor;
                     visible: !inputDescription.visible;
                     elide: Text.ElideRight;
+                    textFormat: Text.PlainText;
                     text: packageTreeItemDelegate.featureData ? packageTreeItemDelegate.featureData.m_description : "";
                 }
 

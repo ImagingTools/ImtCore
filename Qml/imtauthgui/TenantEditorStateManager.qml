@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import imtauthgui 1.0
+import imtcontrols 1.0
 
 /**
  * TenantEditorStateManager
@@ -33,6 +34,9 @@ QtObject {
 	readonly property var __currentUserOrgPerms: stateManager.tenantData
 		? (stateManager.tenantData.m_currentUserOrganizationPermissions || [])
 		: []
+
+	// The rights as one value: changes only with them, not when the same list is received again
+	readonly property string accessKey: stateManager.isNewTenant ? "" : String(stateManager.tenantData.m_id) + ":" + stateManager.__currentUserOrgPerms.join(";")
 
 	// --- Computed role / permission flags ---
 	readonly property bool isNewTenant: stateManager.tenantData
@@ -161,22 +165,13 @@ QtObject {
 		return false
 	}
 
-	function formatDateTime(value) {
-		if (!value)
-			return ""
-		var date = new Date(value)
-		if (isNaN(date.getTime()))
-			return value
-		return Qt.formatDateTime(date, "dd.MM.yyyy")
-	}
-
 	function displayNameOrId(name, id) {
 		return name ? name : id
 	}
 
 	function formatInvitationInfo(invitedByName, expiresAt) {
 		var byPart = invitedByName ? qsTr("by %1").arg(invitedByName) : ""
-		var expPart = expiresAt ? qsTr("expires %1").arg(stateManager.formatDateTime(expiresAt)) : ""
+		var expPart = expiresAt ? qsTr("expires %1").arg(Functions.dateText(expiresAt)) : ""
 		return byPart && expPart ? byPart + " · " + expPart : byPart + expPart
 	}
 

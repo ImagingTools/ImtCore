@@ -110,38 +110,76 @@ ControlBase {
 		popupMenuContainer.finished('', -1);
 	}
 	
+	// The model is a TreeItemModel, a list of SDL objects or a ListModel
+	function getItemsCount(){
+		return popupMenuContainer.model.getItemsCount ? popupMenuContainer.model.getItemsCount() : popupMenuContainer.model.count;
+	}
+	
+	function getItemValue(key, index){
+		if (popupMenuContainer.model.containsKey){
+			return popupMenuContainer.model.containsKey(key, index) ? popupMenuContainer.model.getData(key, index) : undefined;
+		}
+		
+		let row = popupMenuContainer.model.get(index);
+		
+		return row.item ? row.item["m_" + key] : row[key];
+	}
+	
+	// Not a separator and not disabled
+	function isSelectableItem(index){
+		let isSeparator = getItemValue("id", index) === "" && getItemValue(popupMenuContainer.nameId, index) === "";
+		
+		return !isSeparator && getItemValue("isEnabled", index) !== false;
+	}
+	
+	function moveSelection(step){
+		let itemsCount = getItemsCount();
+		let index = popupMenuContainer.selectedIndex + step;
+		while (index >= 0 && index < itemsCount && !isSelectableItem(index)){
+			index += step;
+		}
+		
+		if (index >= 0 && index < itemsCount){
+			popupMenuContainer.selectedIndex = index;
+			popupMenuContainer.decorator_.contentYCorrection(step > 0);
+		}
+	}
+	
 	function onReturn(){
 		if(popupMenuContainer.selectedIndex >= 0){
-			var id = ""
-			if (popupMenuContainer.model.containsKey("id", popupMenuContainer.selectedIndex)){
-				id = popupMenuContainer.model.getData("id", popupMenuContainer.selectedIndex);
-			}
-			if (popupMenuContainer.model.containsKey("Id", popupMenuContainer.selectedIndex)){
-				id = popupMenuContainer.model.getData("Id", popupMenuContainer.selectedIndex);
-			}
-
+			let id = getItemValue("Id", popupMenuContainer.selectedIndex) || getItemValue("id", popupMenuContainer.selectedIndex) || "";
+			
 			popupMenuContainer.finished(id, popupMenuContainer.selectedIndex);
 		}
 	}
 	
 	function onKeyboardUp(){
-		if(popupMenuContainer.selectedIndex > 0){
-			popupMenuContainer.selectedIndex--;
-			
-			popupMenuContainer.decorator_.contentYCorrection(false);
-		}
+		moveSelection(-1);
 	}
 	
 	function onKeyboardDown(){
-		if(popupMenuContainer.selectedIndex < popupMenuContainer.model.getItemsCount() - 1){
-			popupMenuContainer.selectedIndex++;
-			
-			popupMenuContainer.decorator_.contentYCorrection(true);
-		}
+		moveSelection(1);
 	}
 	
 	Shortcut {
 		sequence: "Escape";
+		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
+		onActivated: {
+			popupMenuContainer.onEscape();
+		}
+	}
+	
+	// Tab closes the menu: the focus stays outside of it and would walk through the page behind
+	Shortcut {
+		sequence: "Tab";
+		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
+		onActivated: {
+			popupMenuContainer.onEscape();
+		}
+	}
+	
+	Shortcut {
+		sequence: "Shift+Tab";
 		enabled: popupMenuContainer.visible && popupMenuContainer.shortcutsEnabled;
 		onActivated: {
 			popupMenuContainer.onEscape();

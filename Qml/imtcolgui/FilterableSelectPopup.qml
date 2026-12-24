@@ -43,7 +43,7 @@ PopupView {
 	objectName: "FilterableSelectPopup"
 
 	width: root.embedded ? (parent ? parent.width : itemWidth) : (itemWidth + 2 * Style.marginL)
-	height: root.embedded ? contentColumn.height : Math.min(contentColumn.height + 2 * Style.marginL, root.__maxPopupHeight)
+	height: root.embedded ? contentColumn.height : Math.min(contentColumn.height + 2 * Style.marginM, root.__maxPopupHeight)
 
 	// --- Data Controller (dependency injection) ---
 	property QtObject dataProvider: null
@@ -210,7 +210,7 @@ PopupView {
 		: Math.max(1, Math.min(root.maxSelectedGroupItems, Math.floor((root.__stageHeight - 3 * root.itemHeight - root.__selectedGroupChromeHeight) / root.itemHeight)))
 
 	// --- Private: everything but the stage; on a short window the list gives way, so the footer (e.g. an apply button) stays reachable ---
-	readonly property int __reservedHeight: 2 * Style.marginL
+	readonly property int __reservedHeight: 2 * Style.marginM
 		+ (headerLoader.visible ? headerLoader.height + contentColumn.spacing : 0)
 		+ filterField.height + contentColumn.spacing
 		+ (footerLoader.visible ? footerLoader.height + contentColumn.spacing : 0)
@@ -1429,6 +1429,11 @@ PopupView {
 			} else if (!filterField.textInputFocus){
 				root.__focusFilter()
 				root.__clearAllFocusIndicators()
+			} else if (root.__footerKeyboardItem()){
+				// Shift+Tab from the filter → the end of the popup: the footer or the last row
+				root.__focusFooter()
+			} else {
+				root.__focusBeforeFooter()
 			}
 		}
 	}
@@ -1526,11 +1531,11 @@ PopupView {
 			// Navigate within main list
 			var itemCount = root.displayItems.length
 			if (root.focusedIndex < 0){
-				// Down from filter → "Clear all" if selected group visible, else first main item
-				if (root.showSelectedGroup && root.__internal.selectedItemsCount > 0){
-					root.__internal.clearAllFocused = true
-				} else if (itemCount > 0){
+				// Down from filter → the first found item, not "Clear all": Space would drop the whole selection
+				if (itemCount > 0){
 					root.focusedIndex = 0
+				} else if (root.showSelectedGroup && root.__internal.selectedItemsCount > 0){
+					root.__internal.clearAllFocused = true
 				}
 				return
 			}

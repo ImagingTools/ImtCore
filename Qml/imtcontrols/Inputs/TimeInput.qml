@@ -30,7 +30,8 @@ Item {
 
 	property bool  isError: false;
 
-	property Item tabKeyItem: null//input;
+	// Gets the focus after Enter; Tab goes on in the usual order
+	property Item tabKeyItem: null;
 
 	property alias inputItem: input;
 
@@ -52,6 +53,19 @@ Item {
 		timeInput.isError = str.match(timeInput.timeRegExpFull) === null;
 
 		return !timeInput.isError;
+	}
+
+	function applyText(){
+		if(!timeInput.checkDateFormat(input.text)){
+			return false;
+		}
+
+		if(input.text !== timeInput.selectedTime){
+			timeInput.selectedTime = input.text;
+			timeInput.timeChanged(input.text);
+		}
+
+		return true;
 	}
 
 	function correctTimeFormat(str){
@@ -81,7 +95,6 @@ Item {
 	}
 
 	function setTime(str){
-		console.log("Set time", str)
 		if(str.match(timeInput.timeRegExpFull) === null){
 			//console.log("Wrong time format!")
 			return false;
@@ -106,7 +119,6 @@ Item {
 		}
 
 		let time  = hours + ":" + minutes;
-		console.log("showCurrentTime:: ", time)
 		setTime(time);
 		timeChanged(time);
 	}
@@ -163,8 +175,6 @@ Item {
 			borderColor: Style.iconColorOnSelected;
 			readOnly: timeInput.readOnly
 
-			KeyNavigation.tab: timeInput.tabKeyItem;
-
 			placeHolderText: timeInput.placeHolderText;
 			placeHolderTextSize: timeInput.fontSize-2;
 
@@ -181,10 +191,7 @@ Item {
 			onFocusChanged: {
 				//console.log("FOCUS:: ", focus)
 				if(!focus){
-					if(timeInput.checkDateFormat(input.text)){
-						timeInput.selectedTime = input.text;
-						timeInput.timeChanged(input.text);
-					}
+					timeInput.applyText();
 					ModalDialogManager.closeByComp(timeInputDialogComp);
 				}
 				else {
@@ -202,13 +209,9 @@ Item {
 				}
 			}
 			onAccepted: {
-				if(timeInput.checkDateFormat(input.text)){
-					timeInput.selectedTime = input.text;
-					timeInput.timeChanged(input.text);
+				if(timeInput.applyText() && timeInput.tabKeyItem){
 					timeInput.tabKeyItem.forceActiveFocus();
-					//ModalDialogManager.closeByComp(timeInputDialogComp);
 				}
-
 			}
 
 			onTextChanged: {
@@ -236,16 +239,22 @@ Item {
 	Component{
 		id: timeInputDialogComp;
 		TimeInputDialog{
+			id: timeInputDialog;
+
+			// The time is typed in the field meanwhile
+			forceFocus: false;
 			width: timeInput.timeInputDialogWidth;
 			height: timeInput.timeInputDialogHeight;
 			readOnly: timeInput.readOnly
-			onTimeChanged: {
-				if(time !== timeInput.selectedTime){
-					timeInput.setTime(time)
-				}
+			onTimeEdited: {
+				input.text = time;
+				timeInput.applyText();
 			}
 			Component.onDestruction:{
-				forFocus.forceActiveFocus()
+				// After a click elsewhere: the next click on the field opens the popup again
+				if(input.activeFocus && !timeInputDialog.isEscaped){
+					forFocus.forceActiveFocus()
+				}
 			}
 		}
 	}

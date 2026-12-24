@@ -10,68 +10,99 @@ Dialog {
 	id: passwordRecoveryDialog;
 
 	property string permissionPath: ""
-	readonly property real availableWidth: ModalDialogManager.activeView ? ModalDialogManager.activeView.width : Style.sizeHintL
-	readonly property real availableHeight: ModalDialogManager.activeView ? ModalDialogManager.activeView.height : Style.sizeHintM
-	// Keep the desktop proportions, but never let the modal extend past the viewport.
-	width: Math.max(0, Math.min(availableWidth - 2 * Style.marginS, Math.max(Style.sizeHintL, Math.min(availableWidth - 100, Style.sizeHintXXL))));
-	height: Math.max(0, Math.min(availableHeight - 2 * Style.marginS, Math.max(Style.sizeHintM, Math.min(availableHeight - 100, Style.sizeHintL))));
+	readonly property real availableWidth: ModalDialogManager.activeView ? ModalDialogManager.activeView.width : Style.sizeHintXL
+
+	width: Math.min(availableWidth - 2 * Style.marginXL, Style.sizeHintXL);
 
 	title: qsTr("Password Recovery");
 	canMove: false;
 	notClosingButtons: Enums.yes;
 
-	property int currentIndex: -1;
+	// 0 - the e-mail, 2 - the code, 3 - the new password
+	property int currentIndex: 0;
+	property Component pageComp: emailPageComp;
+	// The fields of the open page are filled in
+	property bool pageAccepted: false;
+	// The server has not answered yet
+	property bool isWaiting: false;
 
 	property string login: "";
 	property string email: "";
 	property string code: "";
+	property string codeRefusal: "";
 	property string newPassword: "";
 	property int defaultSecs: 60;
 	property int secs: defaultSecs;
 
-	signal refreshSendButton();
+	signal passwordRecovered();
+	// The server does not take the new password
+	signal passwordRefused(string reason);
 
-	onCurrentIndexChanged: {
-		if (!stackView){
-			return;
-		}
-
-		stackView.clear();
-		if (currentIndex === -1){
-			stackView.addPage(loadingPageComp);
-		}
-		else if (currentIndex === 0){
-			passwordRecoveryDialog.setButtonEnabled(Enums.yes, false);
+	function openPage(index){
+		passwordRecoveryDialog.pageAccepted = false;
+		if (index === 0){
 			passwordRecoveryDialog.setButtonName(Enums.yes, qsTr("Check the email"));
-
-			stackView.addPage(pageComp0);
+			passwordRecoveryDialog.pageComp = emailPageComp;
 		}
-		else if (currentIndex === 2){
-			passwordRecoveryDialog.setButtonEnabled(Enums.yes, false);
+		else if (index === 2){
 			passwordRecoveryDialog.setButtonName(Enums.yes, qsTr("Check the code"));
-
-			stackView.addPage(pageComp2);
+			passwordRecoveryDialog.pageComp = codePageComp;
 		}
-		else if (currentIndex === 3){
-			passwordRecoveryDialog.setButtonEnabled(Enums.yes, false);
+		else if (index === 3){
 			passwordRecoveryDialog.setButtonName(Enums.yes, qsTr("Change password"));
-			stackView.addPage(pageComp3);
+			passwordRecoveryDialog.pageComp = passwordPageComp;
+		}
+		passwordRecoveryDialog.currentIndex = index;
+	}
+
+	function refuseCode(){
+		passwordRecoveryDialog.codeRefusal = qsTr("The code is wrong or expired. Check it or send a new code.");
+		if (passwordRecoveryDialog.currentIndex !== 2){
+			passwordRecoveryDialog.openPage(2);
 		}
 	}
 
-	property StackView stackView: null;
+	function updateButton(){
+		passwordRecoveryDialog.setButtonEnabled(Enums.yes, passwordRecoveryDialog.pageAccepted && !passwordRecoveryDialog.isWaiting);
+	}
+
+	onPageAcceptedChanged: {
+		passwordRecoveryDialog.updateButton();
+	}
+
+	onIsWaitingChanged: {
+		passwordRecoveryDialog.updateButton();
+	}
+
+	Keys.onPressed: {
+		if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && passwordRecoveryDialog.buttonIsEnabled(Enums.yes)){
+			event.accepted = true;
+			passwordRecoveryDialog.finished(Enums.yes);
+		}
+	}
 
 	contentComp: Component {
 		Item {
 			width: passwordRecoveryDialog.width;
-			height: passwordRecoveryDialog.height - 40;
-			StackView {
-				id: stackView_;
+			height: pageLoader.height + 2 * Style.marginL;
+
+			Loader {
+				id: pageLoader;
+
+				anchors.top: parent.top;
+				anchors.topMargin: Style.marginL;
+				anchors.left: parent.left;
+				anchors.leftMargin: Style.marginXL;
+				anchors.right: parent.right;
+				anchors.rightMargin: Style.marginXL;
+
+				sourceComponent: passwordRecoveryDialog.pageComp;
+			}
+
+			Loading {
 				anchors.fill: parent;
-				Component.onCompleted: {
-					passwordRecoveryDialog.stackView = stackView_;
-					passwordRecoveryDialog.currentIndex = 0;
-				}
+				visible: passwordRecoveryDialog.isWaiting;
+				background.opacity: 0;
 			}
 		}
 	}
@@ -82,149 +113,102 @@ Dialog {
 	}
 
 	onFinished: {
-		if (buttonId === Enums.yes){
-			if (currentIndex == 0){
-				checkEmailRequestSender.send();
-			}
-			else if (currentIndex == 2){
-				checkEmailCodeRequestSender.send();
-			}
-			else if (currentIndex == 3){
-				changePasswordRequestSender.send();
-			}
-
-			currentIndex = -1;
+		if (buttonId !== Enums.yes || passwordRecoveryDialog.isWaiting){
+			return;
 		}
-		else if (buttonId === Enums.no){
-			PopupManager.addWarningMessage(qsTr("Check the email you entered"), true);
 
-			currentIndex = 0;
-			finished(Enums.cancel);
+		passwordRecoveryDialog.isWaiting = true;
+		if (currentIndex === 0){
+			checkEmailRequestSender.send();
+		}
+		else if (currentIndex === 2){
+			checkEmailCodeRequestSender.send();
+		}
+		else if (currentIndex === 3){
+			changePasswordRequestSender.send();
 		}
 	}
 
 	Component {
-		id: loadingPageComp;
+		id: emailPageComp;
 
-		Loading {
-			anchors.fill: parent;
-		}
-	}
+		GroupElementView {
+			TextInputElementView {
+				id: emailElementView;
+				objectName: "EmailInput"
+				placeHolderText: qsTr("Enter the email");
+				name: qsTr("Email");
+				description: qsTr("Enter the email address that was specified on your account, a code will be sent to it");
+				text: passwordRecoveryDialog.email;
 
-	Component {
-		id: pageComp0;
+				textInputValidator: MailRegExpValidator {}
+				showErrorWhenInvalid: true;
+				deferErrorUntilEdited: true;
+				errorText: qsTr("Please enter the valid email");
 
-		Item {
-			id: firstPage;
+				Component.onCompleted: {
+					passwordRecoveryDialog.pageAccepted = emailElementView.acceptableInput;
+					emailElementView.forceActiveFocus();
+				}
 
-			function checkNextButtonState(){
-				passwordRecoveryDialog.setButtonEnabled(Enums.yes, emailElementView.acceptableInput)
-			}
+				onTextChanged: {
+					passwordRecoveryDialog.email = text;
+				}
 
-			Component.onCompleted: {
-				emailElementView.forceActiveFocus();
-			}
-
-			GroupElementView {
-				id: group;
-
-				anchors.top: parent.top;
-				anchors.topMargin: Style.marginXL;
-				anchors.left: parent.left;
-				anchors.leftMargin: Style.marginXL;
-				anchors.right: parent.right;
-				anchors.rightMargin: Style.marginXL;
-
-				TextInputElementView {
-					id: emailElementView;
-					objectName: "EmailInput"
-					placeHolderText: qsTr("Enter the email");
-					name: qsTr("Email");
-					description: qsTr("Enter the email address that was specified on your account, a code will be sent to it");
-					text: passwordRecoveryDialog.email;
-
-					textInputValidator: MailRegExpValidator {
-						id: mailRegExpValidator;
-					}
-					showErrorWhenInvalid: true;
-					errorText: qsTr("Please enter the valid email");
-
-					onTextChanged: {
-						passwordRecoveryDialog.email = text;
-
-						firstPage.checkNextButtonState();
-					}
+				onAcceptableInputChanged: {
+					passwordRecoveryDialog.pageAccepted = emailElementView.acceptableInput;
 				}
 			}
 		}
 	}
 
 	Component {
-		id: pageComp2;
+		id: codePageComp;
 
-		Item {
-			id: secondPage;
+		GroupElementView {
+			TextInputElementView {
+				id: codeElementView;
+				objectName: "RecoveryCodeInput"
+				placeHolderText: qsTr("Enter the code");
+				name: qsTr("Code");
+				description: qsTr("Please enter the code sent to your email");
+				text: passwordRecoveryDialog.code;
+				refusalText: passwordRecoveryDialog.codeRefusal;
 
-			function checkNextButtonState(){
-				passwordRecoveryDialog.setButtonEnabled(Enums.yes, codeElementView.acceptableInput)
+				Component.onCompleted: {
+					codeElementView.forceActiveFocus();
+				}
+
+				onTextChanged: {
+					passwordRecoveryDialog.code = text;
+					passwordRecoveryDialog.pageAccepted = text !== "";
+				}
+
+				onTextEdited: {
+					passwordRecoveryDialog.codeRefusal = "";
+				}
 			}
 
-			Component.onCompleted: {
-				codeElementView.forceActiveFocus();
+			ButtonElementView {
+				name: qsTr("Send the code again");
+				text: qsTr("Send");
+				description: passwordRecoveryDialog.secs === 0 ? "" : qsTr("A new code can be sent in %1 s").arg(passwordRecoveryDialog.secs);
+				buttonEnabled: passwordRecoveryDialog.secs === 0;
+
+				onClicked: {
+					passwordRecoveryDialog.codeRefusal = "";
+					sendEmailCodeRequestSender.send()
+				}
 			}
 
-			GroupElementView {
-				id: group;
-				anchors.top: parent.top;
-				anchors.topMargin: Style.marginXL;
-				anchors.left: parent.left;
-				anchors.leftMargin: Style.marginXL;
-				anchors.right: parent.right;
-				anchors.rightMargin: Style.marginXL;
+			Timer {
+				interval: 1000;
+				running: passwordRecoveryDialog.secs > 0;
+				repeat: true;
 
-				TextInputElementView {
-					id: codeElementView;
-					placeHolderText: qsTr("Enter the code");
-					name: qsTr("Code");
-					description: qsTr("Please enter the code sent to your email");
-					text: passwordRecoveryDialog.code;
-					onTextChanged: {
-						passwordRecoveryDialog.code = text;
-
-						secondPage.checkNextButtonState();
-					}
-				}
-
-				ButtonElementView {
-					id: button;
-					name: qsTr("Send the code again");
-					text: qsTr("Send");
-					description: passwordRecoveryDialog.secs == 0 ? "" : qsTr("The new code can be obtained via") + " " + passwordRecoveryDialog.secs + " secs";
-					buttonEnabled: passwordRecoveryDialog.secs == 0;
-
-					onClicked: {
-						sendEmailCodeRequestSender.send()
-					}
-				}
-
-				Timer {
-					id: timer;
-					interval: 1000;
-					running: passwordRecoveryDialog.secs > 0;
-					repeat: true;
-
-					onTriggered: {
-						if (passwordRecoveryDialog.secs > 0){
-							passwordRecoveryDialog.secs--;
-						}
-					}
-				}
-
-				Connections {
-					target: passwordRecoveryDialog;
-
-					function onRefreshSendButton(){
-						passwordRecoveryDialog.secs = passwordRecoveryDialog.defaultSecs;
+				onTriggered: {
+					if (passwordRecoveryDialog.secs > 0){
+						passwordRecoveryDialog.secs--;
 					}
 				}
 			}
@@ -232,24 +216,26 @@ Dialog {
 	}
 
 	Component {
-		id: pageComp3;
+		id: passwordPageComp;
 
-		Item {
-			PasswordInput {
-				anchors.top: parent.top;
-				anchors.topMargin: Style.marginXL;
-				anchors.left: parent.left;
-				anchors.leftMargin: Style.marginXL;
-				anchors.right: parent.right;
-				anchors.rightMargin: Style.marginXL;
-				currentPasswordInputVisible: false;
-				login: passwordRecoveryDialog.login;
-				policy: passwordPolicyProvider;
-				onAcceptedChanged: {
-					passwordRecoveryDialog.setButtonEnabled(Enums.yes, accepted);
-				}
-				onNewPasswordChanged: {
-					passwordRecoveryDialog.newPassword = newPassword;
+		PasswordInput {
+			id: passwordInput;
+
+			currentPasswordInputVisible: false;
+			login: passwordRecoveryDialog.login;
+			policy: passwordPolicyProvider;
+			onAcceptedChanged: {
+				passwordRecoveryDialog.pageAccepted = accepted;
+			}
+			onNewPasswordChanged: {
+				passwordRecoveryDialog.newPassword = newPassword;
+			}
+
+			Connections {
+				target: passwordRecoveryDialog;
+
+				function onPasswordRefused(reason){
+					passwordInput.refuseNewPassword(reason);
 				}
 			}
 		}
@@ -269,25 +255,23 @@ Dialog {
 		sdlObjectComp: Component {
 			CheckEmailPayload {
 				onFinished: {
+					passwordRecoveryDialog.isWaiting = false;
 					// The recovery goes on by the e-mail: the server does not tell whether it has an account
 					if (m_success){
 						passwordRecoveryDialog.login = passwordRecoveryDialog.email;
 						sendEmailCodeRequestSender.send();
+						passwordRecoveryDialog.openPage(2);
 					}
-					else{
-						if (m_message !== ""){
-							PopupManager.addErrorMessage(m_message, true);
-						}
+					else if (m_message !== ""){
+						PopupManager.addErrorMessage(m_message, true);
 					}
-
-					passwordRecoveryDialog.currentIndex = m_success ? 2 : 0;
 				}
 			}
 		}
 
 		onFinished: {
 			if (status < 0){
-				passwordRecoveryDialog.currentIndex = 0;
+				passwordRecoveryDialog.isWaiting = false;
 			}
 		}
 	}
@@ -307,14 +291,20 @@ Dialog {
 		sdlObjectComp: Component {
 			CheckEmailCodePayload {
 				onFinished: {
-					passwordRecoveryDialog.currentIndex = m_correctCode ? 3 : 2;
+					passwordRecoveryDialog.isWaiting = false;
+					if (m_correctCode){
+						passwordRecoveryDialog.openPage(3);
+					}
+					else{
+						passwordRecoveryDialog.refuseCode();
+					}
 				}
 			}
 		}
 
 		onFinished: {
 			if (status < 0){
-				passwordRecoveryDialog.currentIndex = 2;
+				passwordRecoveryDialog.isWaiting = false;
 			}
 		}
 	}
@@ -333,7 +323,7 @@ Dialog {
 			SendEmailCodePayload {
 				onFinished: {
 					if (m_success){
-						passwordRecoveryDialog.refreshSendButton();
+						passwordRecoveryDialog.secs = passwordRecoveryDialog.defaultSecs;
 					}
 					else{
 						if (m_message !== ""){
@@ -367,16 +357,20 @@ Dialog {
 		sdlObjectComp: Component {
 			ChangePasswordPayload {
 				onFinished: {
+					passwordRecoveryDialog.isWaiting = false;
 					if (m_success){
 						PopupManager.addSuccessMessage(qsTr("Password changed successfully"), true);
+						passwordRecoveryDialog.passwordRecovered();
 						passwordRecoveryDialog.finished(Enums.cancel)
 					}
+					// Without the old password the only credential is the code: it has expired meanwhile
+					else if (m_violatedRules && m_violatedRules.length > 0 && m_violatedRules[0] === "InvalidCredentials"){
+						passwordRecoveryDialog.refuseCode();
+					}
 					else{
-						PopupManager.addErrorMessage(
-									passwordPolicyProvider.describeFailure(
-										m_violatedRules,
-										qsTr("Unable to change the password.")),
-									true);
+						passwordRecoveryDialog.passwordRefused(passwordPolicyProvider.describeFailure(
+									m_violatedRules,
+									qsTr("Unable to change the password.")));
 					}
 				}
 			}
@@ -384,7 +378,7 @@ Dialog {
 
 		onFinished: {
 			if (status < 0){
-				passwordRecoveryDialog.currentIndex = 2;
+				passwordRecoveryDialog.isWaiting = false;
 			}
 		}
 	}

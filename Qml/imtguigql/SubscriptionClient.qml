@@ -33,6 +33,8 @@ GqlModel {
 	// Messages are delivered only while true, e.g. bound to the visibility of the GUI they update.
 	// Messages arriving meanwhile are dropped; refreshRequired() follows once delivery is enabled again.
 	property bool deliveryEnabled: true
+	// A message was dropped because the delivery is disabled
+	signal messageSkipped()
 	property bool __missedMessages: false
 
 	onDeliveryEnabledChanged: {
@@ -49,6 +51,7 @@ GqlModel {
 		}
 		else{
 			__missedMessages = true
+			messageSkipped()
 		}
 	}
 
@@ -88,6 +91,7 @@ GqlModel {
 	function deliverReady(){
 		if (!container.deliveryEnabled){
 			container.__missedMessages = true
+			container.messageSkipped()
 			return
 		}
 

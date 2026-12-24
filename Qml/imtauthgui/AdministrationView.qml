@@ -74,6 +74,13 @@ Item {
 	}
 
 	Connections {
+		target: AuthorizationController
+		function onAccessChanged() {
+			multiPageView.updateAccess();
+		}
+	}
+
+	Connections {
 		target: administrationContainer.apiClient
 		function onTenantIdChanged() {
 			administrationContainer.apiClient.setRolePermissionsTenantId(administrationContainer.apiClient.tenantId);
@@ -292,6 +299,38 @@ Item {
 			multiPageView.addPage(pageId, pageName, pageComp, pageIcon);
 		}
 
+		// A page appears or disappears with its permission, the other pages and their open documents stay
+		function updateAccess(){
+			multiPageView.block = true;
+
+			let pageIds = ["Roles", "Users", "Groups", "Assistant"];
+			for (let i = 0; i < pageIds.length; ++i){
+				if (!PermissionsController.checkPermission("/Administration/" + pageIds[i] + "/ViewPage")){
+					multiPageView.removePage(pageIds[i]);
+				}
+			}
+
+			multiPageView.addAllowedPages();
+			administrationContainer.multiPageUpdated();
+			if (multiPageView.currentIndex < 0){
+				multiPageView.activatePage(0);
+			}
+
+			multiPageView.block = false;
+			multiPageView.updateNavigationPaths();
+		}
+
+		// addSubPage skips the pages that are already there or not allowed
+		function addAllowedPages(){
+			addSubPage("Roles", qsTr("Roles"), roleCollectionComp, "Icons/Role")
+			addSubPage("Users", qsTr("Users"), userCollectionComp, "Icons/Account")
+			addSubPage("Groups", qsTr("Groups"), userGroupCollectionComp, "Icons/MultipleUser")
+
+			if (administrationContainer.assistantSupported){
+				addSubPage("Assistant", qsTr("Assistant"), assistantSettingsComp, "Icons/Magic")
+			}
+		}
+
 		function updateNavigationPaths(){
 			let pageIds = [];
 			for (let i = 0; i < multiPageView.pagesModel.count; ++i){
@@ -325,13 +364,7 @@ Item {
 			multiPageView.block = true;
 			multiPageView.clear();
 
-			addSubPage("Roles", qsTr("Roles"), roleCollectionComp, "Icons/Role")
-			addSubPage("Users", qsTr("Users"), userCollectionComp, "Icons/Account")
-			addSubPage("Groups", qsTr("Groups"), userGroupCollectionComp, "Icons/MultipleUser")
-
-			if (administrationContainer.assistantSupported){
-				addSubPage("Assistant", qsTr("Assistant"), assistantSettingsComp, "Icons/Magic")
-			}
+			multiPageView.addAllowedPages();
 
 			// Products add their own sub-pages here, so the initial sub-page is chosen among all of them.
 			administrationContainer.multiPageUpdated();

@@ -44,11 +44,10 @@ ElementView {
                     verticalAlignment: Text.AlignVCenter
                     height: parent.height
     
-                    MouseArea {
+                    ClickArea {
                         id: toolbarExpandAllMa
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        anchors.margins: -Style.spacingXS
                         onClicked: checkableTree.expandAll()
                     }
                 }
@@ -60,11 +59,10 @@ ElementView {
                     verticalAlignment: Text.AlignVCenter
                     height: parent.height
     
-                    MouseArea {
+                    ClickArea {
                         id: toolbarCollapseAllMa
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        anchors.margins: -Style.spacingXS
                         onClicked: checkableTree.collapseAll()
                     }
                 }
@@ -77,11 +75,10 @@ ElementView {
                     verticalAlignment: Text.AlignVCenter
                     height: parent.height
     
-                    MouseArea {
+                    ClickArea {
                         id: toolbarCheckAllMa
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        anchors.margins: -Style.spacingXS
                         onClicked: checkableTree.checkAll()
                     }
                 }
@@ -94,11 +91,10 @@ ElementView {
                     verticalAlignment: Text.AlignVCenter
                     height: parent.height
     
-                    MouseArea {
+                    ClickArea {
                         id: toolbarUncheckAllMa
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        anchors.margins: -Style.spacingXS
                         onClicked: checkableTree.uncheckAll()
                     }
                 }

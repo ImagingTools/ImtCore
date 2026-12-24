@@ -308,6 +308,7 @@ Item {
                 Qt.openUrlExternally(link);
             }
 
+            textFormat: Text.PlainText;
             text: delegateContainer.getValue() !== undefined ? delegateContainer.getValue() : "";
             onTextChanged: {
                 // Multiline fit in one line

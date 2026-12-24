@@ -39,6 +39,13 @@ QtObject {
 	// The notifications shown as popups, by popup id: a click opens the one of its popup
 	property var __popupItems: ({})
 
+	// New notifications that came before the first catalog: without it their popups would show the ids of the types
+	property var __waitingItems: []
+
+	// What the application has told itself (event "NotificationTold"): its notification comes within this time without a popup
+	property var __toldNotification: null
+	readonly property int __toldNotificationTime: 15000
+
 	property bool active: false
 	property bool loading: false
 	property int unreadCount: 0
@@ -79,6 +86,8 @@ QtObject {
 	Component.onCompleted: {
 		Events.subscribeEvent("NotificationCenterStateRequested", root.__publishState)
 		Events.subscribeEvent("OnLocalizationChanged", root.__onLocalizationChanged)
+		Events.subscribeEvent("NotificationTold", root.__onNotificationTold)
+		Events.subscribeEvent("NotificationSubjectShown", root.__onSubjectShown)
 	}
 
 	property Connections __popupConnections: Connections {
@@ -106,11 +115,32 @@ QtObject {
 		}
 	}
 
+	// parameters: {"typeId", "subjectId"} of the notification
+	function __onNotificationTold(parameters){
+		root.__toldNotification = {"typeId": parameters.typeId, "subjectId": parameters.subjectId, "until": Date.now() + root.__toldNotificationTime}
+	}
+
+	// For views that do not import this module, see setOpenedSubject().
+	// parameters: {"subjectTypeId", "subjectId", "shown"}; the view that is hidden says false, another one may be shown already
+	function __onSubjectShown(parameters){
+		if (parameters.shown){
+			root.setOpenedSubject(parameters.subjectTypeId, parameters.subjectId)
+		}
+		else if (parameters.subjectTypeId === root.openedSubjectTypeId && parameters.subjectId === root.openedSubjectId){
+			root.setOpenedSubject("", "")
+		}
+	}
+
+	function __isTold(item){
+		return root.__toldNotification !== null && item.typeId === root.__toldNotification.typeId
+			&& item.subjectId === root.__toldNotification.subjectId && Date.now() < root.__toldNotification.until
+	}
+
 	function __publishState(){
 		Events.sendEvent("NotificationCenterActiveChanged", root.active)
 	}
 
-	// The views showing the objects of new notifications read them again: [{"typeId", "subjectTypeId", "subjectId"}]
+	// The views showing the objects of new or withdrawn notifications read them again: [{"typeId", "subjectTypeId", "subjectId"}]
 	function __publishReceived(items){
 		var received = []
 		for (var i = 0; i < items.length; i++){
@@ -155,6 +185,7 @@ QtObject {
 
 		PopupManager.closeMessage(root.__summaryPopupId)
 		root.__popupItems = {}
+		root.__waitingItems = []
 
 		root.active = false
 		root.loading = false
@@ -280,6 +311,20 @@ QtObject {
 	function setOpenedSubject(subjectTypeId, subjectId){
 		root.openedSubjectTypeId = subjectTypeId
 		root.openedSubjectId = subjectId
+		root.__readOpenedSubject()
+	}
+
+	// What the user has in front is no news: the loaded notifications about it are read
+	function __readOpenedSubject(){
+		var ids = []
+		for (var i = 0; i < root.itemsModel.count; i++){
+			var item = root.itemsModel.get(i)
+			if (!item.isRead && root.__isOpened(item)){
+				ids.push(item.id)
+			}
+		}
+
+		root.markReadItems(ids)
 	}
 
 	function __findIndex(notificationId){
@@ -297,6 +342,23 @@ QtObject {
 	}
 
 	function __showPopups(items){
+		if (NotificationTypeRegistry.typesRevision === 0){
+			root.__waitingItems = root.__waitingItems.concat(items)
+
+			return
+		}
+
+		root.__openPopups(items)
+	}
+
+	function __showWaitingPopups(){
+		var items = root.__waitingItems
+		root.__waitingItems = []
+		root.__openPopups(items)
+	}
+
+	function __openPopups(newItems){
+		var items = newItems.filter(function(item){ return !root.__isTold(item) && !root.__isOpened(item) })
 		if (items.length > root.maxPopups){
 			root.__showSummaryPopup(items.length)
 
@@ -406,15 +468,21 @@ QtObject {
 			}
 		}
 		else if (kind === "Removed"){
+			var removedItems = []
 			for (var k = 0; k < ids.length; k++){
 				// Also a row that is not loaded yet, or one this session removed already
 				var removedIndex = root.__findIndex(ids[k])
 				if (removedIndex >= 0){
+					var removedItem = root.itemsModel.get(removedIndex)
+					removedItems.push({"typeId": removedItem.typeId, "subjectTypeId": removedItem.subjectTypeId, "subjectId": removedItem.subjectId})
 					root.itemsModel.remove(removedIndex)
 				}
 
 				root.totalCount = Math.max(0, root.totalCount - 1)
 			}
+
+			// A withdrawn invitation or request must not be offered any more
+			root.__publishReceived(removedItems)
 		}
 
 		if (unreadCount >= 0){
@@ -492,6 +560,7 @@ QtObject {
 
 			root.totalCount = totalCount
 			root.unreadCount = unreadCount
+			root.__readOpenedSubject()
 
 			// Only the newest undelivered ones came: more of them are summed up and acknowledged at once
 			if (undeliveredCount > root.maxPopups){
@@ -554,6 +623,7 @@ QtObject {
 			if (root.active){
 				NotificationTypeRegistry.setTypes(types, objectTypes, languageId)
 				root.typesReceived(types)
+				root.__showWaitingPopups()
 			}
 		}
 
@@ -579,6 +649,8 @@ QtObject {
 
 		function onRequestFailed(message){
 			root.loading = false
+			// The catalog may be what failed: a popup with the bare name of its object is better than none
+			root.__showWaitingPopups()
 			console.warn("NotificationCenter:", message)
 		}
 	}

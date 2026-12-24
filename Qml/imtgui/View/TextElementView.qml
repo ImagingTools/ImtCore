@@ -26,6 +26,7 @@ ElementView {
 
             font.family: Style.fontFamily;
             font.pixelSize: Style.fontSizeM;
+            textFormat: Text.PlainText;
             text: textElementView.text;
 
             Component.onCompleted: {

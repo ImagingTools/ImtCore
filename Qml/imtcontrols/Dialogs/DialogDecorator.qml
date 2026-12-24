@@ -127,41 +127,6 @@ DecoratorBase {
                 movingItem: !dialogContainer.baseElement ? null : dialogContainer.baseElement;
 				globalParent: !baseElement ? ModalDialogManager.activeView : baseElement.dialogManagerView ? baseElement.dialogManagerView : ModalDialogManager.activeView
             }
-
-            Loader {
-                id: loaderTopPanel;
-
-                sourceComponent: dialogContainer.topPanelComp;
-
-                onLoaded:  {
-                    loaderTopPanel.item.width = dialogContainer.width;
-
-                    if(loaderTopPanel.item.title !== undefined){
-                        loaderTopPanel.item.title = dialogContainer.baseElement.title;
-                    }
-
-                    if(loaderTopPanel.item.hasIcon !== undefined){
-                        loaderTopPanel.item.hasIcon = dialogContainer.baseElement.hasIcon;
-                    }
-
-                    loaderTopPanel.width = loaderTopPanel.item.width;
-                    loaderTopPanel.height = loaderTopPanel.item.height;
-
-                    if (loaderTopPanel.item.closeButtonClicked){
-                        loaderTopPanel.item.closeButtonClicked.connect(dialogContainer.baseElement.finished);
-                    }
-                    dialogContainer.baseElement.topPanel = loaderTopPanel.item;
-                }
-                onItemChanged: {
-                    if(loaderTopPanel.item){
-                        loaderTopPanel.item.width = dialogContainer.width;
-                        if(loaderTopPanel.item.title !== undefined){
-                            loaderTopPanel.item.title = dialogContainer.baseElement.title;
-                        }
-                    }
-                }
-            }
-
         }
 
         Loader {
@@ -204,6 +169,41 @@ DecoratorBase {
 
                 onButtonClicked: {
                     dialogContainer.baseElement.finished(buttonId);
+                }
+            }
+        }
+    }
+
+    // Not in the column: the buttons of the title bar are the last ones Tab comes to
+    Loader {
+        id: loaderTopPanel;
+
+        sourceComponent: dialogContainer.topPanelComp;
+
+        onLoaded:  {
+            loaderTopPanel.item.width = dialogContainer.width;
+
+            if(loaderTopPanel.item.title !== undefined){
+                loaderTopPanel.item.title = dialogContainer.baseElement.title;
+            }
+
+            if(loaderTopPanel.item.hasIcon !== undefined){
+                loaderTopPanel.item.hasIcon = dialogContainer.baseElement.hasIcon;
+            }
+
+            loaderTopPanel.width = loaderTopPanel.item.width;
+            loaderTopPanel.height = loaderTopPanel.item.height;
+
+            if (loaderTopPanel.item.closeButtonClicked){
+                loaderTopPanel.item.closeButtonClicked.connect(dialogContainer.baseElement.finished);
+            }
+            dialogContainer.baseElement.topPanel = loaderTopPanel.item;
+        }
+        onItemChanged: {
+            if(loaderTopPanel.item){
+                loaderTopPanel.item.width = dialogContainer.width;
+                if(loaderTopPanel.item.title !== undefined){
+                    loaderTopPanel.item.title = dialogContainer.baseElement.title;
                 }
             }
         }

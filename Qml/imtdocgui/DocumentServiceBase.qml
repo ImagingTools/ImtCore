@@ -152,6 +152,9 @@ QtObject {
 			return
 		}
 
+		let wasReadOnly = isObjectReadOnly(objectId)
+		let wasSystem = isObjectSystem(objectId)
+
 		if (readOnly){
 			__internal.readOnlyObjectIds[objectId] = true
 		}
@@ -164,6 +167,15 @@ QtObject {
 		}
 		else{
 			delete __internal.systemObjectIds[objectId]
+		}
+
+		if (wasReadOnly !== isObjectReadOnly(objectId) || wasSystem !== isObjectSystem(objectId)){
+			for (let i = 0; i < __internal.openedDocuments.length; ++i){
+				let documentData = __internal.openedDocuments[i]
+				if (documentData.objectId === objectId || documentData.id === objectId){
+					documentData.applyObjectAccess()
+				}
+			}
 		}
 	}
 
@@ -326,6 +338,37 @@ QtObject {
 		}
 
 		return retVal
+	}
+
+	// The objects stored in the collection, without the new documents
+	function getOpenedObjectIds(){
+		let retVal = []
+
+		for (let i = 0; i < __internal.openedDocuments.length; ++i){
+			let documentData = __internal.openedDocuments[i]
+			if (!documentData.isNew && documentData.objectId !== ""){
+				retVal.push(documentData.objectId)
+			}
+		}
+
+		return retVal
+	}
+
+	function objectHasUnsavedChanges(objectId){
+		return documentIsDirty(getDocumentIdByObjectId(objectId))
+	}
+
+	// Returns the name of the closed document, an empty string if none was open
+	function closeLostObject(objectId){
+		let documentId = getDocumentIdByObjectId(objectId)
+		if (documentId === ""){
+			return ""
+		}
+
+		let documentName = getDocumentName(documentId)
+		closeDocument(documentId, true)
+
+		return documentName !== "" ? documentName : getDefaultDocumentName()
 	}
 
 	function registerDocumentViewData(documentTypeId, viewTypeId, viewEditorComp, representationControllerComp){
@@ -959,12 +1002,48 @@ QtObject {
 						for (let i = 0; i < viewTypeIds.length; ++i){
 							if (documentData.views[viewTypeIds[i]] === view){
 								delete documentData.views[viewTypeIds[i]]
+								delete documentData.ownViewStates[viewTypeIds[i]]
 							}
 						}
 					}
 				}
 
+				property var ownViewStates: ({}) // ViewTypeId -> state of the view before its document became read-only
+
 				signal viewAdded(string viewTypeId, var view)
+
+				function applyObjectAccess(){
+					let readOnly = root.isObjectReadOnly(objectId) || root.isObjectReadOnly(id)
+					let isSystem = root.isObjectSystem(objectId) || root.isObjectSystem(id)
+
+					let viewTypeIds = Object.keys(views)
+					for (let i = 0; i < viewTypeIds.length; ++i){
+						let view = views[viewTypeIds[i]]
+						let ownState = ownViewStates[viewTypeIds[i]]
+						if (readOnly){
+							if (!ownState){
+								ownViewStates[viewTypeIds[i]] = {"readOnly": view.readOnly === true, "commandsPanelVisible": view.commandsPanelVisible}
+							}
+							view.readOnly = true
+							if (view.commandsPanelVisible !== undefined){
+								view.commandsPanelVisible = false
+							}
+							if (typeof view.setAlertPanel === "function"){
+								view.setAlertPanel(isSystem ? root.systemAlertComp : root.readOnlyAlertComp)
+							}
+						}
+						else if (ownState){
+							delete ownViewStates[viewTypeIds[i]]
+							view.readOnly = ownState.readOnly
+							if (ownState.commandsPanelVisible !== undefined){
+								view.commandsPanelVisible = ownState.commandsPanelVisible
+							}
+							if (typeof view.setAlertPanel === "function"){
+								view.setAlertPanel(undefined)
+							}
+						}
+					}
+				}
 
 				onViewAdded: {
 					let representationControllerFactory = viewTypeId in embeddedControllerComps
@@ -979,15 +1058,7 @@ QtObject {
 					representationController.documentId = id
 					representationController.view = view
 
-					if (root.isObjectReadOnly(objectId) || root.isObjectReadOnly(id)){
-						view.readOnly = true
-						if (view.commandsPanelVisible !== undefined){
-							view.commandsPanelVisible = false
-						}
-						if (typeof view.setAlertPanel === "function"){
-							view.setAlertPanel(root.isObjectSystem(objectId) || root.isObjectSystem(id) ? root.systemAlertComp : root.readOnlyAlertComp)
-						}
-					}
+					applyObjectAccess()
 
 					let viewIndex = documentDecorator.registeredViews.length
 					let required = !isNew || representationController.requestRepresentationOnCreate

@@ -70,8 +70,8 @@ QtObject {
         permissionsProvider.permissionsReceived(requestedTenantId !== "" ? permissionsProvider.tenantPermissions : permissionsProvider.allPermissions, requestedTenantId)
     }
 
+    // The open editors keep showing the old list, the next one that asks reads it again
     function invalidateTenantPermissions() {
-        permissionsProvider.tenantPermissions = []
         permissionsProvider.tenantPermissionsTenantId = ""
     }
 

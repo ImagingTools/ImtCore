@@ -184,7 +184,7 @@ Dialog {
 		}
 
 		onFailed: {
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 		}
 	}
 
@@ -197,7 +197,7 @@ Dialog {
 		}
 
 		onFailed: {
-			PopupManager.addErrorMessage(message)
+			PopupManager.addErrorMessage(message, true)
 			entityTagsDialog.handleRequestDone()
 		}
 	}

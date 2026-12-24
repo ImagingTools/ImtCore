@@ -190,10 +190,11 @@ ParamEditorBase {
 							Rectangle {
 								id: separator
 
-								width: singleParamItem.width
+								// Inset like the separators of GroupElementView
+								x: Style.marginL
+								width: singleParamItem.width - 2 * Style.marginL
 								height: 1
 								visible: false
-								opacity: 0.5
 								color: Style.borderColor
 							}
 
@@ -263,6 +264,10 @@ ParamEditorBase {
 						id: framedLoader
 
 						onLoaded: {
+							if (framedLoader.item.framed !== undefined){
+								framedLoader.item.framed = !composedParamsGui.grouped
+							}
+
 							composedParamsGui.initEditor(framedLoader.item, model.item)
 							framedLoader.item.width = groupItem.width
 

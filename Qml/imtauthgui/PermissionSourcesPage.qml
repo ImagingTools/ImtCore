@@ -11,7 +11,7 @@ Item {
 	property var permissions: null
 	// SDL list of AccessWarning.
 	property var warnings: null
-	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName}]}].
+	// Permission tree of the product [{groupId, groupName, entries: [{permissionId, displayName, requirements}]}].
 	property var permissionGroups: []
 	property string emptyText: qsTr("No permissions are granted.")
 	// The inherited permissions are being recalculated.
@@ -21,21 +21,43 @@ Item {
 
 	onPermissionGroupsChanged: {
 		permissionsPage.updateNameMap()
+		permissionsPage.loadPermissions()
 	}
 
 	onPermissionsChanged: {
-		permissionsTable.loadAssignments(permissionsPage.permissions)
+		permissionsPage.loadPermissions()
 	}
 
 	Component.onCompleted: {
 		permissionsPage.updateNameMap()
-		permissionsTable.loadAssignments(permissionsPage.permissions)
+		permissionsPage.loadPermissions()
 	}
 
 	// The lists are refilled in place, so their properties do not change.
 	function updateGui(){
-		permissionsTable.loadAssignments(permissionsPage.permissions)
+		permissionsPage.loadPermissions()
 		permissionsTable.updateWarnings()
+	}
+
+	// The granted permissions and the ones they require, which are granted with them.
+	function loadPermissions(){
+		permissionsTable.loadAssignments(permissionsPage.permissions)
+
+		let rows = permissionsTable.rows.slice()
+		let rowsById = ({})
+		for (let i = 0; i < rows.length; i++){
+			rowsById[rows[i].id] = rows[i]
+		}
+
+		let requiredBy = PermissionRequirements.requiredBy(Object.keys(rowsById), permissionsPage.permissionGroups)
+		for (let requiredId in requiredBy){
+			if (!rowsById[requiredId]){
+				rowsById[requiredId] = {id: requiredId, title: requiredId, direct: false, paths: []}
+				rows.push(rowsById[requiredId])
+			}
+			rowsById[requiredId].paths.push(permissionsTable.kindText("Requirement") + " " + requiredBy[requiredId].join(", "))
+		}
+		permissionsTable.rows = rows
 	}
 
 	function updateNameMap(){

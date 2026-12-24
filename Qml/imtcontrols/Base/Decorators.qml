@@ -421,6 +421,7 @@ StyleComponents {
 
 				color: !cbMainRect.baseElement ? "transparent" :
 						cbMainRect.baseElement.currentText !== "" ? cbMainRect.baseElement.fontColorTitle : Style.placeHolderTextColor;
+				textFormat: Text.PlainText;
 				text: !cbMainRect.baseElement ? "" : cbMainRect.baseElement.currentText !== "" ? cbMainRect.baseElement.currentText : cbMainRect.baseElement.placeHolderText;
 				font.family: Style.fontFamily;
 				font.pixelSize: !cbMainRect.baseElement ? Style.fontSizeM : cbMainRect.baseElement.textSize;
@@ -440,6 +441,7 @@ StyleComponents {
 			Text {
 				id: textHelper;
 
+				textFormat: Text.PlainText;
 				text: cbTitleTxt.text;
 				font.family: cbTitleTxt.font.family;
 				font.pixelSize: cbTitleTxt.font.pixelSize;

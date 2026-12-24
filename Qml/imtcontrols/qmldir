@@ -43,6 +43,10 @@ DialogFocusManager 1.0 ./Actions/DialogFocusManager.qml
 
 Button 1.0 ./Buttons/Button.qml
 TextButton 1.0 ./Buttons/TextButton.qml
+LinkButton 1.0 ./Buttons/LinkButton.qml
+ClickArea 1.0 ./Buttons/ClickArea.qml
+FocusRing 1.0 ./Base/FocusRing.qml
+PageLoader 1.0 ./Base/PageLoader.qml
 ButtonDecorator 1.0 ./Buttons/ButtonDecorator.qml
 ExternalSegmentDecorator 1.0 ./Buttons/ExternalSegmentDecorator.qml
 RadioButton 1.0 ./Buttons/RadioButton.qml

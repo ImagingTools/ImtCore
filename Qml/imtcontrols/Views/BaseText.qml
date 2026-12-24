@@ -9,6 +9,10 @@ Text {
     font.family: Style.fontFamily;
     font.pixelSize: Style.fontSizeM;
 
+    // The names and descriptions of documents are typed by users: markup in them is not interpreted.
+    // A text with markup of its own sets the format.
+    textFormat: Text.PlainText;
+
     elide: Text.ElideRight;
 
     Component{

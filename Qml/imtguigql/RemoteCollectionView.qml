@@ -40,6 +40,8 @@ CollectionView {
 
 	signal removed(string objectId)
 	signal collectionChanged(var changeInfo)
+	// The collection has changed, also while the view is hidden and does not read it again
+	signal collectionOutdated()
 	signal collectionInserted(var changeInfo)
 	signal collectionUpdated(var changeInfo)
 	signal collectionRemoved(var changeInfo)
@@ -360,11 +362,15 @@ CollectionView {
 
 	function receiveRemoteChanges(){
 		if (hasRemoteChanges){
-			hasRemoteChanges = false;
-
-			root.doUpdateGui();
-			root.setAlertPanel(undefined);
+			root.reloadList();
 		}
+	}
+
+	// The list is read again, so the notice about remote changes has nothing more to offer
+	function reloadList(){
+		root.hasRemoteChanges = false;
+		root.setAlertPanel(undefined);
+		root.doUpdateGui();
 	}
 
 	Connections {
@@ -373,12 +379,17 @@ CollectionView {
 		function onTenantSelected(tenantId){
 			subscriptionRefreshTimer.stop()
 			subscriptionRefreshTimer.refreshPending = false
-			root.doUpdateGui()
+			root.reloadList()
 		}
 
 		function onTenantSwitchInProgressChanged(){
 			if (!AuthorizationController.tenantSwitchInProgress && subscriptionRefreshTimer.refreshPending)
 				subscriptionRefreshTimer.start()
+		}
+
+		// Other permissions may open or close rows, e.g. the documents shared with the organization
+		function onAccessChanged(){
+			collectionChangeListener.markStale()
 		}
 	}
 
@@ -396,7 +407,7 @@ CollectionView {
 		Rectangle {
 			anchors.fill: parent;
 
-			color: Style.selectedColor;
+			color: Style.popupInfoBackgroundColor;
 
 			Image {
 				id: icon;
@@ -463,7 +474,7 @@ CollectionView {
 			return
 
 		subscriptionRefreshTimer.refreshPending = false
-		root.doUpdateGui()
+		root.reloadList()
 	}
 
 	RemoteCollectionChangeListener {
@@ -476,12 +487,18 @@ CollectionView {
 			return root.getHeaders()
 		}
 
+		onMessageSkipped: {
+			root.collectionOutdated()
+		}
+
 		onChanged: {
+			root.collectionOutdated()
 			root.collectionChanged(changeInfo)
 			root.handleSubscription(rawData, changeInfo)
 		}
 
 		onRefreshRequired: {
+			root.collectionOutdated()
 			root.scheduleSubscriptionRefresh()
 		}
 

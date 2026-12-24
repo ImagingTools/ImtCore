@@ -162,7 +162,8 @@ Item {
 			if (documentName === ""){
 				documentName = workspaceView.documentManager.defaultDocumentName
 			}
-			if (workspaceView.visualStatusProvider){
+			// A new document is unknown to the server until it is saved.
+			if (workspaceView.visualStatusProvider && !workspaceView.documentManager.documentIsNew(documentId)){
 				workspaceView.visualStatusProvider.getVisualStatus(documentId, typeId)
 			}
 

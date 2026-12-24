@@ -41,10 +41,9 @@ Item {
 		color: root.hasError ? Style.errorColor : Style.inactiveTextColor
 	}
 
-	MouseArea {
+	ClickArea {
 		anchors.fill: parent
 		enabled: root.hasError && !root.initialLoading
-		cursorShape: Qt.PointingHandCursor
 		onClicked: root.retryRequested()
 	}
 }

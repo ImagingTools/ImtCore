@@ -26,7 +26,7 @@ Item {
 	property string filterId
 	property string name
 	property string mainButtonText: name
-	property int valueTextFormat: Text.AutoText
+	property int valueTextFormat: Text.PlainText
 	property bool isActive: false
 	property bool readOnly: false
 	property FilterMenu filterMenu: null
@@ -235,7 +235,7 @@ Item {
 			font.pixelSize: valueLabel.font.pixelSize
 		}
 
-		MouseArea {
+		ClickArea {
 			id: chipArea
 
 			anchors.left: parent.left
@@ -243,9 +243,8 @@ Item {
 			anchors.bottom: parent.bottom
 			anchors.right: clearArea.visible ? clearArea.left : parent.right
 
-			hoverEnabled: true
+			radius: chip.radius
 			enabled: !filterDelegateBase.readOnly
-			cursorShape: Qt.PointingHandCursor
 
 			onClicked: {
 				filterDelegateBase.openFilter()
@@ -286,16 +285,19 @@ Item {
 					: "qrc:/" + Style.getIconPath("Icons/Close", Icon.State.On, Icon.Mode.Normal)
 			}
 
-			MouseArea {
+			ClickArea {
 				id: clearMouse
 
 				anchors.fill: parent
 
-				hoverEnabled: true
+				radius: chip.radius
 				enabled: !filterDelegateBase.readOnly
-				cursorShape: Qt.PointingHandCursor
 
 				onClicked: {
+					// The button goes away with the value: the focus stays on the filter
+					if (clearMouse.activeFocus){
+						chipArea.forceActiveFocus()
+					}
 					filterDelegateBase.clearFilter(false)
 				}
 			}

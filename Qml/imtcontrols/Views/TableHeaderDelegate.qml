@@ -439,7 +439,7 @@ Item{
 							sortOrder = currentSortOrder == "ASC" ? "DESC" : "ASC";
 						}
 						
-						headerDelegate.tableItem.setSortingInfo(headerDelegate.headerId, sortOrder);
+						headerDelegate.tableItem.changeSortingInfo(headerDelegate.headerId, sortOrder);
 
 						headerDelegate.tableItem.headerClicked(headerDelegate.headerId);
 					}

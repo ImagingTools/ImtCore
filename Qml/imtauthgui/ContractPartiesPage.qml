@@ -59,7 +59,7 @@ Item {
 								: (party.tenantName || party.tenantId) + (isMe ? " " + qsTr("(you)") : "") + (isGroup ? " " + qsTr("(group)") : ""),
 					   "role": isGroup ? qsTr("Not applicable") : (party.roleName || ""),
 					   "state": isAudience ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Each user accepts") : qsTr("Signed automatically, a user may refuse"))
-								: isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Members accept individually") : qsTr("No acceptance required"))
+								: isGroup ? ((contract === null || contract.personalAcceptanceRequired === true) ? qsTr("Each member accepts") : qsTr("No acceptance required"))
 								: partiesPage.editor && partiesPage.editor.isSubmitted ? ContractTexts.partyStateText(facts.state) : qsTr("Not sent yet"),
 					   "signed": partiesPage.__signedText(facts),
 					   "channel": isGroup ? "" : ContractTexts.channelText(party.channel),

@@ -9,6 +9,8 @@ ParamEditorBase {
 	id: schedulerParamEditor
 	
 	property SchedulerParam schedulerParam: editorModel
+	// Off inside a group that has a frame of its own
+	property bool framed: true
 	editorModelComp: Component {
 		SchedulerParam {}
 	}
@@ -28,6 +30,7 @@ ParamEditorBase {
 				GroupElementView {
 					id: group;
 					width: parent.width;
+					border.width: schedulerParamEditor.framed ? 1 : 0;
 		
 					ElementView {
 						id: timePicker;
@@ -38,6 +41,8 @@ ParamEditorBase {
 								property string schedulerStartTime: schedulerParamEditor.schedulerParam ? schedulerParamEditor.schedulerParam.m_startTime : ""
 								
 								hasTitle: false
+								// 00:00 is a time like any other, not a missing one
+								canShowCurrentTime: false
 								
 								onSchedulerStartTimeChanged: {
 									if (schedulerStartTime != ""){

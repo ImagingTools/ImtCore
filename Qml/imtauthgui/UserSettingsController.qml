@@ -88,6 +88,8 @@ ParamsSetController {
 	property GqlSdlRequestSender setSettingsQuery: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
 		requestType: 1
+		// The settings are saved in the background
+		reportMissingAnswer: false
 		gqlCommandId: ImtbaseSettingsSdlCommandIds.s_setSettings
 		inputObjectComp: Component {
 			SetSettingsInput {
@@ -121,6 +123,8 @@ ParamsSetController {
 		
 		permissionPath: root.permissionPath
 		requestType: 1
+		// The settings are saved in the background
+		reportMissingAnswer: false
 		gqlCommandId: ImtbaseSettingsSdlCommandIds.s_setSettings
 		
 		sdlObjectComp: Component {
