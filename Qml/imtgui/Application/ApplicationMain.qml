@@ -54,6 +54,7 @@ Item {
 			APP_SERVER_CONNECTION_ERROR: 3,
 			CONNECTION_SUCCESFUL: 4
 		})
+		readonly property bool isConnected: connectionState.totalStatus === connectionState.status.CONNECTION_SUCCESFUL
 
 		onAppConnectionStateChanged: connectionState.checkState()
 		onAuthConnectionStateChanged: connectionState.checkState()
@@ -263,6 +264,8 @@ Item {
 
 	function reconnect(){
 		application.webSocketPort = -1;
+		// Without a known port the retries are already running, maybe slowed down: the next one comes soon
+		application.timer.interval = application.timer.minInterval;
 	}
 
 	function getHeaders(){
@@ -439,7 +442,7 @@ Item {
 				settingsController.unregisterParamsSetController("General")
 			}
 
-			if (serverSettingsController.available){
+			if (connectionState.isConnected && serverSettingsController.available){
 				settingsController.registerParamsSetController("Server", qsTr("Server"), serverSettingsController)
 				settingsController.registerPageExtension("Server/SmtpServer", testMailPanelComp)
 			}
@@ -471,7 +474,8 @@ Item {
 				finishOne()
 			}
 
-			if (serverSettingsController.available){
+			// Without a connection the settings open at once, not after the timeout of a request
+			if (connectionState.isConnected && serverSettingsController.available){
 				serverSettingsController.load(finishOne)
 			}
 			else{
