@@ -1323,8 +1323,95 @@ var SettingsModel = (function(){
 		}
 	}
 
-	// Checks the schema when a host loads it
+	var nodeTypes = ["group", "integer", "boolean", "text", "enum", "password", "path", "schedule"];
+
+	function isInteger(value){
+		return typeof value === "number" && Math.round(value) === value;
+	}
+
+	// The tree of the nodes: their IDs and types, and the fields every host relies on. True if there is a password
+	function checkStructure(nodes, prefix){
+		if (!Array.isArray(nodes)){
+			throw new Error((prefix === "" ? "the parameters of the schema" : "the parameters of the group '" + prefix + "'") + " are not a list");
+		}
+
+		var hasPassword = false;
+		var ids = {};
+		for (var index = 0; index < nodes.length; ++index){
+			var node = nodes[index];
+			if (node === null || typeof node !== "object" || Array.isArray(node)){
+				throw new Error("the parameter " + (index + 1) + " of " + (prefix === "" ? "the schema" : "'" + prefix + "'") + " is not an object");
+			}
+
+			if (typeof node.id !== "string" || node.id === "" || node.id.indexOf("/") >= 0){
+				throw new Error("the parameter " + (index + 1) + " of " + (prefix === "" ? "the schema" : "'" + prefix + "'") + " has no ID or one with \"/\": " + JSON.stringify(node.id));
+			}
+
+			var path = prefix === "" ? node.id : prefix + "/" + node.id;
+			if (ids.hasOwnProperty(node.id)){
+				throw new Error("there are two parameters '" + path + "'");
+			}
+
+			ids[node.id] = true;
+
+			if (nodeTypes.indexOf(node.type) < 0){
+				throw new Error("the type '" + node.type + "' of '" + path + "' is not supported");
+			}
+
+			switch (node.type){
+			case "group":
+				hasPassword = checkStructure(node.parameters, path) || hasPassword;
+				break;
+			case "password":
+				if (typeof node.secret !== "string" || node.secret === ""){
+					throw new Error("the password '" + path + "' has no secret");
+				}
+
+				hasPassword = true;
+				break;
+			case "integer":
+				var limits = ["min", "max", "default"];
+				for (var limitIndex = 0; limitIndex < limits.length; ++limitIndex){
+					var limit = node[limits[limitIndex]];
+					if (limit !== undefined && !isInteger(limit)){
+						throw new Error("the " + limits[limitIndex] + " of the integer '" + path + "' is not an integer: " + JSON.stringify(limit));
+					}
+				}
+
+				if (node.min !== undefined && node.max !== undefined && node.min > node.max){
+					throw new Error("the integer '" + path + "' has the minimum " + node.min + " above its maximum " + node.max);
+				}
+
+				var integerDefault = defaultValue(node);
+				if ((node.min !== undefined && integerDefault < node.min) || (node.max !== undefined && integerDefault > node.max)){
+					throw new Error("the default " + integerDefault + " of the integer '" + path + "' is out of its limits");
+				}
+				break;
+			case "boolean":
+				if (node.default !== undefined && typeof node.default !== "boolean"){
+					throw new Error("the default of the boolean '" + path + "' is not true or false: " + JSON.stringify(node.default));
+				}
+				break;
+			case "text":
+				if (node.default !== undefined && typeof node.default !== "string"){
+					throw new Error("the default of the text '" + path + "' is not a text: " + JSON.stringify(node.default));
+				}
+				break;
+			}
+		}
+
+		return hasPassword;
+	}
+
+	// Checks the schema when a host loads it, and when the settings resources of an application are built
 	function describe(schema){
+		var hasPassword = checkStructure(schema.parameters === undefined ? [] : schema.parameters, "");
+		var secretStore = schema.secretStore;
+		if (hasPassword && (secretStore === null || typeof secretStore !== "object" || typeof secretStore.storeFile !== "string"
+					|| secretStore.storeFile === "" || typeof secretStore.masterKeyFile !== "string" || secretStore.masterKeyFile === "")){
+			throw new Error("the schema has passwords, but no secretStore with storeFile and masterKeyFile");
+		}
+
 		var count = 0;
 		forEachValueNode(schema.parameters || [], "", function(node, path){
 			++count;

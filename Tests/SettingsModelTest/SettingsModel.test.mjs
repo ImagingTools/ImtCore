@@ -699,7 +699,8 @@ test("describe refuses replacesDefaults that is no list of former values of the 
 	assert.match(invoke("describe", withEnum({"replacesDefaults": [1]}), {}).message, /is not a text/);
 
 	// A password is not kept in the settings file
-	const password = {"schemaVersion": 1, "parameters": [{"id": "Password", "type": "password", "secret": "Password", "replacesDefaults": [""]}]};
+	const password = {"schemaVersion": 1, "secretStore": {"storeFile": "Secrets/secrets.json", "masterKeyFile": "Keys/master.key"},
+				"parameters": [{"id": "Password", "type": "password", "secret": "Password", "replacesDefaults": [""]}]};
 	assert.match(invoke("describe", password, {}).message, /the parameter 'Password' has replacesDefaults: a password is not kept in the settings file/);
 });
 
@@ -811,4 +812,37 @@ test("describe refuses a requiredWhen that is no boolean parameter or not on a t
 	assert.match(withRequired("SslConfiguration/LocalCert/FilePath").message, /is not the path of a boolean parameter/);
 	assert.match(withRequired(true).message, /is not the path of a boolean parameter: true/);
 	assert.match(withRequired("SslConfiguration/EnableSsl", "integer").message, /the parameter 'SslConfiguration\/Note' has requiredWhen: only a text or a path can be required/);
+});
+
+test("describe refuses a tree of nodes the hosts cannot work with", () => {
+	const describeNodes = (parameters, extra) => invoke("describe", Object.assign({"schemaVersion": 1, "parameters": parameters}, extra || {}), {});
+	const group = (parameters) => ({"id": "Group", "name": "Group", "type": "group", "parameters": parameters});
+
+	assert.equal(describeNodes([group([{"id": "Port", "type": "integer", "min": 1, "max": 65535, "default": 80}])]).successful, true);
+	assert.equal(describeNodes([group([])]).successful, true);
+
+	assert.match(describeNodes([group([{"id": "Color", "type": "colour"}])]).message, /the type 'colour' of 'Group\/Color' is not supported/);
+	assert.match(describeNodes([group([{"id": "Color"}])]).message, /the type 'undefined' of 'Group\/Color' is not supported/);
+	assert.match(describeNodes([group([{"type": "text"}])]).message, /the parameter 1 of 'Group' has no ID or one with "\/": undefined/);
+	assert.match(describeNodes([{"id": "A/B", "type": "text"}]).message, /the parameter 1 of the schema has no ID or one with "\/": "A\/B"/);
+	assert.match(describeNodes([group([{"id": "Name", "type": "text"}, {"id": "Name", "type": "integer"}])]).message, /there are two parameters 'Group\/Name'/);
+	assert.match(describeNodes([{"id": "Group", "type": "group"}]).message, /the parameters of the group 'Group' are not a list/);
+	assert.match(describeNodes({"id": "Group"}).message, /the parameters of the schema are not a list/);
+	assert.match(describeNodes([group(["text"])]).message, /the parameter 1 of 'Group' is not an object/);
+
+	assert.match(describeNodes([{"id": "Port", "type": "integer", "default": "80"}]).message, /the default of the integer 'Port' is not an integer: "80"/);
+	assert.match(describeNodes([{"id": "Port", "type": "integer", "min": 1.5}]).message, /the min of the integer 'Port' is not an integer: 1.5/);
+	assert.match(describeNodes([{"id": "Port", "type": "integer", "min": 10, "max": 1}]).message, /the integer 'Port' has the minimum 10 above its maximum 1/);
+	assert.match(describeNodes([{"id": "Port", "type": "integer", "min": 1, "max": 10, "default": 80}]).message, /the default 80 of the integer 'Port' is out of its limits/);
+	assert.match(describeNodes([{"id": "On", "type": "boolean", "default": "true"}]).message, /the default of the boolean 'On' is not true or false: "true"/);
+	assert.match(describeNodes([{"id": "Name", "type": "text", "default": 5}]).message, /the default of the text 'Name' is not a text: 5/);
+
+	// A password needs its secret and the secret store of the schema
+	const store = {"secretStore": {"storeFile": "Secrets/secrets.json", "masterKeyFile": "Keys/master.key"}};
+	assert.equal(describeNodes([group([{"id": "Password", "type": "password", "secret": "group/password"}])], store).successful, true);
+	assert.match(describeNodes([{"id": "Password", "type": "password"}], store).message, /the password 'Password' has no secret/);
+	assert.match(describeNodes([group([{"id": "Password", "type": "password", "secret": "group/password"}])]).message,
+				/the schema has passwords, but no secretStore with storeFile and masterKeyFile/);
+	assert.match(describeNodes([{"id": "Password", "type": "password", "secret": "password"}], {"secretStore": {"storeFile": "Secrets/secrets.json"}}).message,
+				/no secretStore with storeFile and masterKeyFile/);
 });

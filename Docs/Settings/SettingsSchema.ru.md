@@ -273,11 +273,15 @@ on»): его могли записать вручную или по одном�
 `text` — пустая строка, у `enum` — первый вариант. У `path` без `default` умолчание — пустой путь, и тогда нужен
 `allowEmpty`. У `schedule` — выключенное расписание без времени старта.
 
-**Проверка при загрузке.** `ScriptedSettings` и агент при загрузке схемы вызывают `describe` из
-`SettingsModel.js`. У `enum` он проверяет, что варианты есть, их `id` непусты и уникальны, а `default` — один из
-вариантов. У `path` — что `pathType` равен `file` или `directory`, а `default` допустим по правилам узла. У
-`schedule` — что `maxInterval` целое неотрицательное, а `default` допустим. Ошибка
-в схеме делает настройки недоступными (раздел 13).
+**Проверка при загрузке и при сборке.** `ScriptedSettings` и агент при загрузке схемы вызывают `describe` из
+`SettingsModel.js`, сборка архива settingsResources — тоже (раздел 7). Он проверяет дерево узлов: у каждого `id`
+непуст, без `/` и не повторяется в группе, `type` — один из известных, у группы `parameters` — список, у пароля
+есть `secret`, а у схемы с паролями — `secretStore` с `storeFile` и `masterKeyFile`. У `integer` `min`, `max` и
+`default` целые, `min` не больше `max`, умолчание в пределах; у `boolean` и `text` `default` своего типа. У
+`enum` — что варианты есть, их `id` непусты и уникальны, а `default` — один из вариантов. У `path` — что
+`pathType` равен `file` или `directory`, а `default` допустим по правилам узла. У `schedule` — что
+`maxInterval` целое неотрицательное, а `default` допустим. И ещё `restart`, `replacesDefaults` и
+`requiredWhen`. Ошибка в схеме делает настройки недоступными (раздел 13), а при сборке останавливает её.
 
 Для параметров, которые показываются в конфигураторе через адаптер `ScriptedNumericParam`, задавайте у `integer`
 и `min`, и `max`: контроллер представления ConstrainedIntegerParam без пределов параметр не покажет.
@@ -806,6 +810,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ImtCore::imtsettings ...)
 
 - `SETTINGS_SCHEMA` кладёт в архив `settings/schema.json` (копию схемы) и `settings/SettingsModel.js` из
   ImtCore. При изменении схемы или модуля архив пересобирается.
+- Схема приложения (с умолчаниями `SETTINGS_DEFAULTS`) проверяется при сборке архива тем же `describe` (раздел 4.2),
+  его запускает Node.js (`Config/CMake/CheckSettingsSchema.js`). Ошибка останавливает сборку с сообщением вида
+  `…/PumaSettings.schema.json: error: the settings schema of PumaServerSl is not valid: the type 'timetable' of
+  'Backup/SchedulerParams' is not supported`. Node.js — `NODE_EXE`, иначе `3rdParty/nodejs/node.exe` ImtCore на
+  Windows, иначе `node` из PATH; без него схема при сборке не проверяется (предупреждение при конфигурации), но
+  проверяется при загрузке.
 - `ImtCore::imtsettings` нужен **каждой** цели, ACC которой включает ACC настроек: иначе код, сгенерированный
   ARXC для `ImtSettingsPck`, не слинкуется. У Puma это PumaServerPg, PumaServerSl, их тестовые варианты,
   PumaServerConfigurator и PumaSettingsPlugin.
@@ -1035,6 +1045,9 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 | ...: the interval X is negative / is greater than the maximal interval N / '...' is not an integer | Недопустимый интервал `schedule` |
 | ...: the start time '...' is neither yyyy-MM-ddTHH:mm nor dd-MM-yyyy HH:mm | Время старта `schedule` не в формате или несуществующая дата |
 | ... the schedule '<путь>' has the maximal interval '...' / the default of the schedule '<путь>' is not allowed: ... | Ошибка в `schedule` схемы, найдена при загрузке (`describe`) |
+| ... the type '...' of '<путь>' is not supported / ... has no ID ... / there are two parameters '<путь>' / the password '<путь>' has no secret / the schema has passwords, but no secretStore ... / ... of the integer '<путь>' ... | Ошибка в дереве узлов схемы (`describe`, раздел 4.2) |
+| <схема>: error: the settings schema of <цель> is not valid: ... | Сборка: схема приложения не прошла `describe` (раздел 7); архив не собран |
+| imt_add_settings_resources: Node.js was not found ... | Конфигурация: Node.js не найден, схемы при сборке не проверяются |
 | Unable to read the settings file '...', the settings are not changed: ... | JSON повреждён или более новой версии формата (после повторов в течение 2 с) |
 | Unable to read '...': ..., the settings are not changed | JSON занят другим процессом дольше 2 с; значения прочитаются при следующем изменении файла |
 | Unable to read '...xml': ..., the settings are not taken from it | Старый XML занят при переносе дольше 2 с; JSON не создан, перенос повторится при следующем изменении папки или запуске |
@@ -1087,8 +1100,9 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
   нет в `GetServerSettings` / `SetServerSettings` самого сервера (не было и раньше).
 - **Умолчание на приложение.** Умолчания приложения задаёт `SETTINGS_DEFAULTS` при сборке архива (раздел 7). Значение
   адаптера без настроек (`DefaultValue`, атрибуты) по-прежнему задаёт ACC.
-- **Проверка схемы.** При загрузке проверяются корректность JSON, `schemaVersion` и узлы `enum` и `path`. Неизвестный тип
-  или другая ошибка в узле обнаружится при первом построении GUI, а не при сборке.
+- **Проверка схемы.** При сборке и загрузке проверяются дерево узлов, их типы и умолчания (раздел 4.2). Не
+  проверяется то, что зависит от машины: существование файлов путей, доступность хранилища секретов. Без Node.js
+  схема при сборке не проверяется.
 - **Дублирование.** Путь и умолчание записаны и в схеме, и в адаптере (`DefaultValue`). Имена и описания — и в
   схеме, и в композите ACC.
 - **Без архива.** Параметры схемы недоступны: адаптеры отдают `DefaultValue`, а конфигуратор не показывает их
