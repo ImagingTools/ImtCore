@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtNetwork/QSslConfiguration>
 #include <QtWebSockets/QWebSocket>
+#include <QtCore/QHash>
 #include <QtCore/QSharedPointer>
 
 // STL includes
@@ -94,12 +95,30 @@ public:
 				int flags = 0) const;
 
 	void SendVerboseMessage(const QString& message, const QString& messageSource = QString()) const;
-	void RegisterSender(const QByteArray& clientId, QWebSocket* webSocketPtr);
 
+	/**
+		Remember the connection that has sent the request. Called in the thread of the connection.
+
+		The ID of a request is chosen by the client, so several connections can use the same one, and it never names the client that gets
+		the requests of the server. SendResponseToRequest finds the connection by the ID of the connection; SendResponse, which knows the
+		ID of the request only, takes the connection that has used it first.
+	*/
+	void RegisterSender(const QByteArray& requestId, const QByteArray& connectionId, QWebSocket* webSocketPtr);
+
+	/**
+		Remember the connection as the one of the client, it gets the requests for it (see SendRequest). Called in the thread of the
+		connection.
+
+		The ID of a connected client is not given to another connection: that one goes on without it and is closed when the ID becomes
+		free, so its client connects again with it. A connection has one client-ID.
+		\return	\c false if the connection does not have the ID; its client is not announced as connected then.
+	*/
+	bool RegisterClient(const QByteArray& clientId, QWebSocket* webSocketPtr);
 
 	// reimplemented (imthttp::IResponseDispatcher)
 	virtual bool SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const override;
-	virtual bool SendRequest(const QByteArray& requestId, ConstRequestPtr& request) const override;
+	virtual bool SendResponseToRequest(const IRequest& request, ConstResponsePtr& response) const override;
+	virtual bool SendRequest(const QByteArray& clientId, ConstRequestPtr& request) const override;
 
 protected:
 	// reimplemented (imod::CMultiModelDispatcherBase)
@@ -169,6 +188,11 @@ private:
 	void MoveToConfiguredPort();
 
 	/**
+		Abort the connection if its peer does not answer a ping: a lost network does not disconnect the socket at once.
+	*/
+	void ProbeConnection(QWebSocket* webSocketPtr);
+
+	/**
 		Stop the threads of the connections and wait for them: they use the component.
 	*/
 	void StopConnectionThreads();
@@ -189,7 +213,13 @@ protected:
 	QTimer m_timer;
 	istd::TDelPtr<QWebSocketServer> m_webSocketServerPtr;
 	QList<CWebSocketThread*> m_webSocketThreadList;
+	// By the connection-ID and by the client-ID; they, the requests and the waiting connections are under m_sendersLock
 	QMap <QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
+	QMap <QByteArray, QSharedPointer<CWebSocketSender>> m_clientSenders;
+	// The IDs of the connections that use the request ID, in the order of their registration
+	QHash <QByteArray, QByteArrayList> m_requestConnectionIds;
+	// The connections that named the ID of another connected client
+	QHash <QWebSocket*, QByteArray> m_waitingClientIds;
 	QMap <QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
 	mutable QReadWriteLock m_sendersLock;
 private:

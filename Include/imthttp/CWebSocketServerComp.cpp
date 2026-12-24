@@ -16,6 +16,31 @@ namespace imthttp
 {
 
 
+namespace
+{
+
+
+// As long as a client waits for a message of the server by default (SilenceTimeout of CWebSocketClientComp)
+constexpr int s_clientProbeTimeoutMs = 30000;
+
+
+QSharedPointer<CWebSocketSender> CreateSender(QWebSocket* webSocketPtr)
+{
+	// The last reference can be dropped in the thread of a connection, while the sender works in the main thread
+	QSharedPointer<CWebSocketSender> retVal(new CWebSocketSender(webSocketPtr), &QObject::deleteLater);
+	QThread* mainThread = QCoreApplication::instance()->thread();
+	if (mainThread == nullptr){
+		Q_ASSERT(false);
+	}
+	retVal->moveToThread(mainThread);
+
+	return retVal;
+}
+
+
+} // anonymous namespace
+
+
 // public methods
 
 IProtocolEngine* CWebSocketServerComp::GetProtocolEngine()
@@ -52,18 +77,84 @@ QByteArray CWebSocketServerComp::GetProductId()
 }
 
 
-void CWebSocketServerComp::RegisterSender(const QByteArray& clientId, QWebSocket* webSocketPtr)
+void CWebSocketServerComp::RegisterSender(const QByteArray& requestId, const QByteArray& connectionId, QWebSocket* webSocketPtr)
 {
-	QWriteLocker locker(&m_sendersLock);
+	QPointer<QWebSocket> holderPtr;
+	{
+		QWriteLocker locker(&m_sendersLock);
 
-	QSharedPointer<CWebSocketSender> socketSender(new CWebSocketSender(webSocketPtr));
-	QThread* mainThread = QCoreApplication::instance()->thread();
-	if (mainThread == nullptr){
-		Q_ASSERT(false);
+		// The disconnection may be handled already, then nothing would remove the entries
+		if (webSocketPtr == nullptr || !webSocketPtr->isValid()){
+			return;
+		}
+
+		if (!m_senders.contains(connectionId)){
+			m_senders.insert(connectionId, CreateSender(webSocketPtr));
+		}
+
+		QByteArrayList& connectionIds = m_requestConnectionIds[requestId];
+		if (connectionIds.contains(connectionId)){
+			return;
+		}
+
+		if (!connectionIds.isEmpty()){
+			const QSharedPointer<CWebSocketSender> holderSenderPtr = m_senders.value(connectionIds.first());
+			if (!holderSenderPtr.isNull()){
+				holderPtr = holderSenderPtr->GetSocket();
+			}
+		}
+
+		connectionIds.append(connectionId);
 	}
-	socketSender->moveToThread(mainThread);
 
-	m_senders.insert(clientId, socketSender);
+	// A client that connects again uses its IDs again, while its lost connection may still be here and get the responses by the ID
+	if (!holderPtr.isNull()){
+		QMetaObject::invokeMethod(this, [this, holderPtr](){ ProbeConnection(holderPtr.data()); }, Qt::QueuedConnection);
+	}
+}
+
+
+bool CWebSocketServerComp::RegisterClient(const QByteArray& clientId, QWebSocket* webSocketPtr)
+{
+	QPointer<QWebSocket> holderPtr;
+	{
+		QWriteLocker locker(&m_sendersLock);
+
+		// The disconnection may be handled already, then nothing would remove the entry
+		if (clientId.isEmpty() || webSocketPtr == nullptr || !webSocketPtr->isValid()){
+			return false;
+		}
+
+		// A connection is one client: it neither collects the IDs of others nor waits for them
+		if (m_waitingClientIds.contains(webSocketPtr)){
+			return false;
+		}
+		for (auto it = m_clientSenders.cbegin(); it != m_clientSenders.cend(); ++it){
+			if (it.value()->GetSocket().data() == webSocketPtr){
+				return it.key() == clientId;
+			}
+		}
+
+		const QSharedPointer<CWebSocketSender> holderSenderPtr = m_clientSenders.value(clientId);
+		if (!holderSenderPtr.isNull()){
+			holderPtr = holderSenderPtr->GetSocket();
+		}
+
+		if (holderPtr.isNull() || !holderPtr->isValid()){
+			m_clientSenders.insert(clientId, CreateSender(webSocketPtr));
+
+			return true;
+		}
+
+		m_waitingClientIds.insert(webSocketPtr, clientId);
+	}
+
+	SendWarningMessage(0, QStringLiteral("The client-ID '%1' is used by another connection, it stays with that connection").arg(QString::fromUtf8(clientId)), "CWebSocketServerComp");
+
+	// The holder may be lost without a disconnection, then the ID must become free. The sockets work in the thread of the server
+	QMetaObject::invokeMethod(this, [this, holderPtr](){ ProbeConnection(holderPtr.data()); }, Qt::QueuedConnection);
+
+	return false;
 }
 
 
@@ -117,22 +208,40 @@ bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstRespon
 {
 	QReadLocker locker(&m_sendersLock);
 
-	CWebSocketSender* sender = m_senders.value(requestId).data();
-	if (sender != nullptr){
-		QByteArray data = response->GetData();
-
-		return sender->SendData(data);
+	const QByteArrayList connectionIds = m_requestConnectionIds.value(requestId);
+	for (const QByteArray& connectionId : connectionIds){
+		const QSharedPointer<CWebSocketSender> senderPtr = m_senders.value(connectionId);
+		if (!senderPtr.isNull() && senderPtr->SendData(response->GetData())){
+			return true;
+		}
 	}
 
 	return false;
 }
 
 
-bool CWebSocketServerComp::SendRequest(const QByteArray& requestId, ConstRequestPtr& request) const
+bool CWebSocketServerComp::SendResponseToRequest(const IRequest& request, ConstResponsePtr& response) const
+{
+	// A query of a client is handled as an HTTP request: its response is not a message of the protocol and is not sent as it is
+	const CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const CWebSocketRequest*>(&request);
+	const QByteArray connectionId = webSocketRequestPtr != nullptr ? webSocketRequestPtr->GetConnectionId() : QByteArray();
+	if (connectionId.isEmpty()){
+		return SendResponse(request.GetRequestId(), response);
+	}
+
+	QReadLocker locker(&m_sendersLock);
+
+	const QSharedPointer<CWebSocketSender> senderPtr = m_senders.value(connectionId);
+
+	return !senderPtr.isNull() && senderPtr->SendData(response->GetData());
+}
+
+
+bool CWebSocketServerComp::SendRequest(const QByteArray& clientId, ConstRequestPtr& request) const
 {
 	QReadLocker locker(&m_sendersLock);
 
-	CWebSocketSender* sender = m_senders.value(requestId).data();
+	CWebSocketSender* sender = m_clientSenders.value(clientId).data();
 	if (sender != nullptr){
 		QByteArray data = request->GetBody();
 
@@ -383,6 +492,29 @@ void CWebSocketServerComp::MoveToConfiguredPort()
 }
 
 
+void CWebSocketServerComp::ProbeConnection(QWebSocket* webSocketPtr)
+{
+	const QString timerName = QStringLiteral("ConnectionProbe");
+	if (webSocketPtr == nullptr || !webSocketPtr->isValid() || webSocketPtr->findChild<QTimer*>(timerName, Qt::FindDirectChildrenOnly) != nullptr){
+		return;
+	}
+
+	QTimer* timerPtr = new QTimer(webSocketPtr);
+	timerPtr->setObjectName(timerName);
+	timerPtr->setSingleShot(true);
+
+	connect(webSocketPtr, &QWebSocket::pong, timerPtr, [timerPtr](){
+		timerPtr->stop();
+		timerPtr->setObjectName(QString());
+		timerPtr->deleteLater();
+	});
+	connect(timerPtr, &QTimer::timeout, webSocketPtr, &QWebSocket::abort);
+
+	timerPtr->start(s_clientProbeTimeoutMs);
+	webSocketPtr->ping();
+}
+
+
 void CWebSocketServerComp::StopConnectionThreads()
 {
 	for (CWebSocketThread* webSocketThreadPtr : std::as_const(m_webSocketThreadList)){
@@ -554,14 +686,33 @@ void CWebSocketServerComp::OnSocketDisconnected()
 	// faulting instruction `lock xadd [rax]` with rax = 0xdddddddd..., the MSVC freed-heap fill).
 	// Take the write lock (exclusive against both readers and RegisterSender) while removing the
 	// disconnecting socket's entries, matching how every other m_senders accessor is guarded.
-	QList<QByteArray> removedKeys;
+	QList<QByteArray> removedClientIds;
+	QList<QPointer<QWebSocket>> waitingSockets;
 	{
 		QWriteLocker locker(&m_sendersLock);
-		for (const QByteArray& key: m_senders.keys()){
-			if (socketObjectPtr == m_senders[key]->GetSocket().data()){
-				m_senders.remove(key);
-				m_senderLoginStatusMap.remove(key);
-				removedKeys.append(key);
+		for (const QByteArray& connectionId: m_senders.keys()){
+			if (socketObjectPtr == m_senders[connectionId]->GetSocket().data()){
+				m_senders.remove(connectionId);
+
+				for (auto it = m_requestConnectionIds.begin(); it != m_requestConnectionIds.end();){
+					it.value().removeOne(connectionId);
+					it = it.value().isEmpty() ? m_requestConnectionIds.erase(it) : std::next(it);
+				}
+			}
+		}
+
+		for (const QByteArray& clientId: m_clientSenders.keys()){
+			if (socketObjectPtr == m_clientSenders[clientId]->GetSocket().data()){
+				m_clientSenders.remove(clientId);
+				m_senderLoginStatusMap.remove(clientId);
+				removedClientIds.append(clientId);
+			}
+		}
+
+		m_waitingClientIds.remove(static_cast<QWebSocket*>(socketObjectPtr));
+		for (auto it = m_waitingClientIds.cbegin(); it != m_waitingClientIds.cend(); ++it){
+			if (removedClientIds.contains(it.value())){
+				waitingSockets.append(it.key());
 			}
 		}
 	}
@@ -569,10 +720,17 @@ void CWebSocketServerComp::OnSocketDisconnected()
 	// Announce the logout status change AFTER releasing the lock: CChangeNotifier fires observer
 	// callbacks synchronously, and an observer that calls back into SendResponse()/RegisterSender()
 	// would re-enter the (non-recursive) m_sendersLock and deadlock.
-	for (const QByteArray& key: removedKeys){
+	for (const QByteArray& clientId: removedClientIds){
 		istd::IChangeable::ChangeSet loginChangeSet(imtcom::IConnectionStatusProvider::CS_UNKNOWN, QStringLiteral("Logout"));
-		loginChangeSet.SetChangeInfo("ClientId", key);
+		loginChangeSet.SetChangeInfo("ClientId", clientId);
 		istd::CChangeNotifier notifier(this, &loginChangeSet);
+	}
+
+	// The ID is free: a client that was refused it connects again and names it again, as after every lost connection
+	for (const QPointer<QWebSocket>& waitingSocketPtr: waitingSockets){
+		if (!waitingSocketPtr.isNull()){
+			waitingSocketPtr->close(QWebSocketProtocol::CloseCodeGoingAway, QStringLiteral("The client-ID is free again"));
+		}
 	}
 
 	socketObjectPtr->deleteLater();

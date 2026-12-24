@@ -44,7 +44,7 @@ void CWorker::ProcessRequest(const IRequest* request, const QByteArray& subComma
 		}
 
 		if (responsePtr.IsValid()){
-			m_workerThread->SendResponse(request->GetRequestId(), responsePtr);
+			m_workerThread->SendResponse(*request, responsePtr);
 		}
 	}
 

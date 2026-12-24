@@ -76,7 +76,10 @@ private:
 		The statement run only on a table of its own, not on a foreign table.
 	*/
 	QString OnOwnTable(const QString& statement) const;
-	void EnsureLoginIndex() const;
+	/**
+		Index a text field of the user document, so a selection by it does not read every user.
+	*/
+	void EnsureDocumentFieldIndex(const QString& fieldName, const QString& indexSuffix) const;
 	void EnsureNameIndex() const;
 
 private:

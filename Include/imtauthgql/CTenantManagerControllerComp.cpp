@@ -3,7 +3,7 @@
 #include <imtauthgql/imtauthgql.h>
 #include <imtauthgql/TenantAccess.h>
 #include <imtauthgql/AuditLogAccess.h>
-#include <imtauthgql/ReadObjectsById.h>
+#include <imtcol/ReadObjectsById.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
@@ -1507,7 +1507,7 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGet
 			}
 		}
 
-		const auto users = ReadObjectsById(*m_userCollectionCompPtr, ids.values());
+		const auto users = imtcol::ReadObjectsById(*m_userCollectionCompPtr, ids.values());
 		for (auto it = users.cbegin(); it != users.cend(); ++it){
 			const auto* userPtr = dynamic_cast<const imtauth::IUserInfo*>(it.value().GetPtr());
 			if (userPtr != nullptr){

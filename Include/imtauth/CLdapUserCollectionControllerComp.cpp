@@ -17,7 +17,6 @@
 #endif
 
 // ACF includes
-#include <istd/CChangeGroup.h>
 #include <istd/TSingleFactory.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CIdParam.h>
@@ -183,6 +182,63 @@ QString CLdapUserCollectionControllerComp::GetEmailForUser(const QByteArray& use
 
 // protected methods
 
+bool CLdapUserCollectionControllerComp::ReadLdapUserIds(QSet<QByteArray>& userIds) const
+{
+	userIds.clear();
+
+#ifdef Q_OS_WIN
+	DWORD resumeHandle = 0;
+	DWORD status = ERROR_MORE_DATA;
+	while (status == ERROR_MORE_DATA){
+		USER_INFO_3* userInfosPtr = NULL;
+		DWORD readCount = 0;
+		DWORD totalCount = 0;
+		status = NetUserEnum(NULL, 3, 0, (LPBYTE*)&userInfosPtr, MAX_PREFERRED_LENGTH, &readCount, &totalCount, &resumeHandle);
+		if (status != ERROR_SUCCESS && status != ERROR_MORE_DATA){
+			SendWarningMessage(0, QStringLiteral("The LDAP users could not be read, error %1").arg(status), "CLdapUserCollectionControllerComp");
+
+			return false;
+		}
+
+		for (DWORD i = 0; i < readCount; i++){
+			if ((userInfosPtr[i].usri3_flags & UF_ACCOUNTDISABLE) == 0){
+				userIds.insert(QString::fromWCharArray(userInfosPtr[i].usri3_name).toUtf8());
+			}
+		}
+
+		if (userInfosPtr != NULL){
+			NetApiBufferFree(userInfosPtr);
+		}
+	}
+
+	return true;
+#else
+	return false;
+#endif
+}
+
+
+void CLdapUserCollectionControllerComp::RemoveMissingLdapUsers()
+{
+	QSet<QByteArray> ldapUserIds;
+	if (!ReadLdapUserIds(ldapUserIds)){
+		return;
+	}
+
+	imtbase::ICollectionInfo::Ids removedUserIds;
+	const imtbase::ICollectionInfo::Ids userIds = GetElementIds();
+	for (const QByteArray& userId : userIds){
+		if (!ldapUserIds.contains(userId)){
+			removedUserIds << userId;
+		}
+	}
+
+	if (!removedUserIds.isEmpty()){
+		RemoveElements(removedUserIds);
+	}
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CLdapUserCollectionControllerComp::OnComponentCreated()
@@ -216,33 +272,6 @@ CLdapUserCollectionControllerComp::CheckLdapUsersThread::CheckLdapUsersThread(CL
 void CLdapUserCollectionControllerComp::CheckLdapUsersThread::Start()
 {
 	QThread::start();
-}
-
-
-QByteArrayList CLdapUserCollectionControllerComp::CheckLdapUsersThread::GetLdapUserIds() const
-{
-	QByteArrayList result;
-
-#ifdef Q_OS_WIN
-	_USER_INFO_3* l_pUserInfo = NULL;
-	DWORD l_dwentriesread = 0;
-	DWORD l_dwtotalentries = 0;
-
-	NetUserEnum(NULL, 3, 0, (LPBYTE*)&l_pUserInfo, MAX_PREFERRED_LENGTH, &l_dwentriesread, &l_dwtotalentries, NULL);
-
-	for(DWORD i = 0; i < l_dwentriesread; i++){
-		if(l_pUserInfo[i].usri3_flags & UF_ACCOUNTDISABLE){
-			continue;
-		}
-
-		QByteArray userId = QString::fromWCharArray((l_pUserInfo+i)->usri3_name).toUtf8();
-		result.append(userId);
-	}
-
-	NetApiBufferFree(l_pUserInfo);
-#endif
-
-	return result;
 }
 
 
@@ -309,20 +338,7 @@ void CLdapUserCollectionControllerComp::CheckLdapUsersThread::run()
 	int interval = m_parent.m_checkIntervalAttrPtr.IsValid() ? *m_parent.m_checkIntervalAttrPtr : 60;
 
 	while (!isInterruptionRequested()){
-		QByteArrayList expectedUserIds = GetLdapUserIds();
-		imtbase::ICollectionInfo::Ids actualUserIds = m_parent.GetElementIds();
-
-		{
-			istd::CChangeGroup changeGroup(&m_parent);
-
-			for (const QByteArray& userId : actualUserIds){
-				if (!expectedUserIds.contains(userId)){
-					imtbase::ICollectionInfo::Ids elementIds;
-					elementIds << userId;
-					m_parent.RemoveElements(elementIds);
-				}
-			}
-		}
+		m_parent.RemoveMissingLdapUsers();
 
 		int count = interval;
 		while (count-- > 0){

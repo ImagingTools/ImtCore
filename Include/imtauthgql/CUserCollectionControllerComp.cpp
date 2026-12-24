@@ -16,7 +16,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtauthgql/ReadObjectsById.h>
+#include <imtcol/ReadObjectsById.h>
 #include <imtcol/imtcol.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
@@ -895,7 +895,7 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
 	const QSet<QByteArray> uniqueIds(elementIds.cbegin(), elementIds.cend());
-	const auto usersById = ReadObjectsById(*m_objectCollectionCompPtr, uniqueIds.values());
+	const auto usersById = imtcol::ReadObjectsById(*m_objectCollectionCompPtr, uniqueIds.values());
 	for (const QByteArray& userId : elementIds){
 		const imtbase::IObjectCollection::DataPtr dataPtr = usersById.value(userId);
 		const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
@@ -960,7 +960,7 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 			}
 		}
 
-		const auto invitationsById = ReadObjectsById(*m_invitationCollectionCompPtr, candidateIds.values());
+		const auto invitationsById = imtcol::ReadObjectsById(*m_invitationCollectionCompPtr, candidateIds.values());
 
 		QByteArrayList sentIds;
 		QSet<QByteArray> includedIds;

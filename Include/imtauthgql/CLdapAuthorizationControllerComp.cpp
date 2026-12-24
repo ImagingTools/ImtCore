@@ -19,6 +19,7 @@
 #include <iprm/CEnableableParam.h>
 
 // ImtCore includes
+#include <imtauth/CollectionSelection.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauth/CRoleDocumentValidatorComp.h>
 #include <imtauth/CUserInfo.h>
@@ -36,24 +37,39 @@ namespace imtauthgql
 
 QByteArray CLdapAuthorizationControllerComp::CheckExistsRole(const QByteArray& productId, RoleType roleType) const
 {
-	if (m_roleCollectionCompPtr.IsValid()){
-		imtbase::IObjectCollection::Ids roleIds = m_roleCollectionCompPtr->GetElementIds();
-		for (const QByteArray& roleId : roleIds){
-			imtbase::IObjectCollection::DataPtr roleDataPtr;
-			if (m_roleCollectionCompPtr->GetObjectData(roleId, roleDataPtr)){
-				const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(roleDataPtr.GetPtr());
-				if (roleInfoPtr != nullptr){
-					QByteArray roleProductId = roleInfoPtr->GetProductId();
-					if (roleType == RT_DEFAULT && roleInfoPtr->IsDefault() && roleProductId == productId ||
-						roleType == RT_GUEST && roleInfoPtr->IsGuest() && roleProductId == productId){
-						return roleId;
-					}
-				}
-			}
-		}
+	if (!m_roleCollectionCompPtr.IsValid()){
+		return QByteArray();
 	}
 
-	return QByteArray();
+	const QByteArray productColumn = QByteArrayLiteral("ProductId");
+	const QByteArray roleTypeColumn = roleType == RT_DEFAULT ? QByteArrayLiteral("IsDefault") : QByteArrayLiteral("IsGuest");
+
+	imtauth::CollectionSelection::FilterExpression expression = imtauth::CollectionSelection::ColumnEquals(productColumn, productId);
+	expression.fieldFilters << imtauth::CollectionSelection::FieldFilter(roleTypeColumn, true);
+
+	QByteArray retVal;
+	const bool isRead = imtauth::CollectionSelection::ReadObjects(
+				*m_roleCollectionCompPtr,
+				expression,
+				[&](const QByteArray& roleId, const imtbase::IObjectCollection::DataPtr& roleDataPtr){
+					const imtauth::IRole* roleInfoPtr = dynamic_cast<const imtauth::IRole*>(roleDataPtr.GetPtr());
+					if (roleInfoPtr == nullptr){
+						return false;
+					}
+
+					const bool isOfType = roleType == RT_DEFAULT ? roleInfoPtr->IsDefault() : roleInfoPtr->IsGuest();
+					if (retVal.isEmpty() && isOfType && roleInfoPtr->GetProductId() == productId){
+						retVal = roleId;
+					}
+
+					return true;
+				},
+				{productColumn, roleTypeColumn});
+	if (!isRead && retVal.isEmpty()){
+		SendWarningMessage(0, QStringLiteral("The LDAP system roles could not be read"), "CLdapAuthorizationControllerComp");
+	}
+
+	return retVal;
 }
 
 
@@ -196,24 +212,40 @@ istd::TUniqueInterfacePtr<imtauth::IUserInfo> CLdapAuthorizationControllerComp::
 }
 
 
-QByteArray CLdapAuthorizationControllerComp::GetUserObjectIdBySid(const QByteArray& sid) const
+QByteArray CLdapAuthorizationControllerComp::GetUserObjectIdBySid(const QByteArray& sid, bool* isReadPtr) const
 {
+	if (isReadPtr != nullptr){
+		*isReadPtr = true;
+	}
+
 	if (sid.isEmpty()){
 		return QByteArray();
 	}
 
-	imtbase::IObjectCollection::Ids userIds = m_userCollectionCompPtr->GetElementIds();
-	for (const QByteArray& userId : userIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		if (m_userCollectionCompPtr->GetObjectData(userId, dataPtr)){
-			const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
-			if (userInfoPtr != nullptr && userInfoPtr->GetSid() == sid){
-				return userId;
-			}
-		}
+	const QByteArray sidColumn = QByteArrayLiteral("Sid");
+
+	QByteArray retVal;
+	const bool isRead = imtauth::CollectionSelection::ReadObjects(
+				*m_userCollectionCompPtr,
+				imtauth::CollectionSelection::ColumnEquals(sidColumn, sid),
+				[&](const QByteArray& userId, const imtbase::IObjectCollection::DataPtr& dataPtr){
+					const imtauth::IUserInfo* userInfoPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
+					if (userInfoPtr == nullptr){
+						return false;
+					}
+
+					if (retVal.isEmpty() && userInfoPtr->GetSid() == sid){
+						retVal = userId;
+					}
+
+					return true;
+				},
+				{sidColumn});
+	if (isReadPtr != nullptr){
+		*isReadPtr = isRead || !retVal.isEmpty();
 	}
 
-	return QByteArray();
+	return retVal;
 }
 
 
@@ -254,19 +286,25 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 				password = inputArgument.password->toUtf8();
 			}
 
-			QByteArray userObjectId = GetUserObjectId(login);
-
-			// If user not found by login name, try to find by SID
-			// This handles the case where user logged in with a different login format
-			if (userObjectId.isEmpty()){
-				QByteArray sid = imtauth::CLdapUserCollectionControllerComp::GetSidForUser(login);
-				if (!sid.isEmpty()){
-					userObjectId = GetUserObjectIdBySid(sid);
-				}
-			}
-
 			bool ok = CheckCredential(*m_systemIdAttrPtr, login, password);
 			if (ok){
+				// Only after the password: a sign-in with a wrong one must not search the users by SID
+				QByteArray userObjectId = GetUserObjectId(login);
+
+				// If user not found by login name, try to find by SID
+				// This handles the case where user logged in with a different login format
+				if (userObjectId.isEmpty()){
+					bool isRead = true;
+					userObjectId = GetUserObjectIdBySid(imtauth::CLdapUserCollectionControllerComp::GetSidForUser(login), &isRead);
+					if (!isRead){
+						// Unknown is not "no such user": the sign-in would create a second account
+						errorMessage = QStringLiteral("The user cannot be read at the moment. Please try again later.");
+						SendWarningMessage(0, QStringLiteral("The LDAP sign-in was refused because the users could not be read"), "CLdapAuthorizationControllerComp");
+
+						return sdl::V1_0::imtauth::CAuthorizationPayload();
+					}
+				}
+
 				EnsureRoleExists(productId, RT_GUEST, "Guest", "Guest", "Guest role");
 
 				QByteArray defaultRoleId = EnsureRoleExists(productId, RT_DEFAULT, "Default", "Default", "Default role");
@@ -301,7 +339,10 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 					systemInfo.systemName = "LDAP";
 					userInfoPtr->AddToSystem(systemInfo);
 
-					userInfoPtr->AddRole(productId, defaultRoleId);
+					// Without the role the user has no product yet, so the next sign-in assigns it
+					if (!defaultRoleId.isEmpty()){
+						userInfoPtr->AddRole(productId, defaultRoleId);
+					}
 
 					QByteArray retVal = m_userCollectionCompPtr->InsertNewObject("User", userInfoPtr->GetName(), "", userInfoPtr.GetPtr(), userObjectId);
 					if (retVal.isEmpty()){
@@ -352,8 +393,13 @@ sdl::V1_0::imtauth::CAuthorizationPayload CLdapAuthorizationControllerComp::OnAu
 								}
 							}
 
+							// Stored by earlier versions when the default role could not be created: it kept the user without the role
+							if (userInfoPtr->RemoveRole(productId, QByteArray())){
+								needsUpdate = true;
+							}
+
 							QByteArrayList products = userInfoPtr->GetProducts();
-							if (!products.contains(productId)){
+							if (!products.contains(productId) && !defaultRoleId.isEmpty()){
 								userInfoPtr->AddRole(productId, defaultRoleId);
 								needsUpdate = true;
 							}

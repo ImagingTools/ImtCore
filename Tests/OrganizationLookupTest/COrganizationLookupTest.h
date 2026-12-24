@@ -121,6 +121,7 @@ private slots:
 	void testRemoveVerificationData_EndsTheVerification();
 	void testVerifyUser_CodeThatCannotBeRemovedStaysBlocked();
 	void testGenerateVerificationData_FailsWhileTheOldCodeStays();
+	void testExpiredVerifications_AreRemovedTogether();
 
 	// Documents of the personal spaces given under contracts with people
 	void testPersonalShare_GivesTheDocumentToTheOrganizationBindingTheUser();
