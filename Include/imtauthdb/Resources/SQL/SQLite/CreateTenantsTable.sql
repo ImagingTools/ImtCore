@@ -11,3 +11,6 @@ CREATE TABLE IF NOT EXISTS "Tenants"
     "ParentTenantId" TEXT DEFAULT NULL,
     "CreatorTenantId" TEXT DEFAULT NULL
 );
+CREATE INDEX IF NOT EXISTS "IX_Tenants_CreatorTenantId" ON "Tenants" ("CreatorTenantId");
+
+CREATE TABLE IF NOT EXISTS "Tenants_ReservedIds" ("Id" TEXT PRIMARY KEY);

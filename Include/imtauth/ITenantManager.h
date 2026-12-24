@@ -72,6 +72,17 @@ public:
 	virtual bool SetTenantPermissions(const QByteArray& tenantId, const QByteArrayList& permissions) = 0;
 
 	/**
+		Report a successful write of the organization itself separately from the result of the cascade.
+		An implementation that stores everything together reports the same result for both.
+	*/
+	virtual bool SetTenantPermissionsWithStatus(const QByteArray& tenantId, const QByteArrayList& permissions, bool& rootStored)
+	{
+		rootStored = SetTenantPermissions(tenantId, permissions);
+
+		return rootStored;
+	}
+
+	/**
 		Get the System-Tenant ID.
 		Returns the well-known System-Tenant ID constant.
 	*/

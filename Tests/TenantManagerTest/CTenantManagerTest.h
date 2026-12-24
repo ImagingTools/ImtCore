@@ -241,6 +241,7 @@ private Q_SLOTS:
 	void testCreatorCanChangePermissions();
 	void testSubOrganizationOwnerCanChangePermissions();
 	void testPartnerOrganizationScopeBelongsToCreatorOrganization();
+	void testPartnerDocument_ValidatesRestoredPermissionsAtSave();
 	void testCreatorOrganizationIsKept();
 
 private:

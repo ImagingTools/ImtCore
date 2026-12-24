@@ -305,7 +305,8 @@ bool CheckPartnerTenantPermissions(
 	}
 
 	if (!creatorTenantPtr.IsValid()){
-		return true;
+		errorMessage = QStringLiteral("The organization that set this one up no longer exists");
+		return false;
 	}
 
 	const QByteArrayList creatorPermissions = creatorTenantPtr->GetTenantPermissions();

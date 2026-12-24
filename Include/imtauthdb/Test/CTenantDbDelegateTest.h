@@ -29,6 +29,7 @@ private slots:
 
 	void NewOrganizationStoresCreatorOrganizationTest();
 	void ChangeOfOrganizationLeavesCreatorOrganizationTest();
+	void DeletionReservesPreviousIdsTest();
 
 private:
 	using DelegateComp = icomp::TSimComponentWrap<imtauthdb::CTenantDbDelegateComp>;

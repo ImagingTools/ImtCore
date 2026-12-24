@@ -47,6 +47,15 @@ bool CSimNameTableBuilderComp::MapRow(const imtbase::IObjectCollectionIterator& 
 }
 
 
+bool CSimNameTableBuilderComp::RemoveDeletedRows(
+			imtduckdb::IDuckConnection& connection,
+			const QDateTime& lastSourceUpdateTime,
+			BuildResult& result) const
+{
+	return !failAfterMerge && BaseClass::RemoveDeletedRows(connection, lastSourceUpdateTime, result);
+}
+
+
 // private slots of the class CRemoteSourceTableBuilderTest
 
 void CRemoteSourceTableBuilderTest::init()
@@ -172,6 +181,69 @@ void CRemoteSourceTableBuilderTest::UpdateTakesTheLastStateOfAChangedObjectTest(
 				QStringLiteral("1:newest"), QStringLiteral("2:new"), QStringLiteral("3:new"), QStringLiteral("4:old"), QStringLiteral("5:old")}));
 	QCOMPARE(result.rowsWritten, 3);
 	QCOMPARE(result.lastSourceUpdateTime, GetTime(20));
+}
+
+
+void CRemoteSourceTableBuilderTest::UpdateRemovesRowsLostBetweenPagesTest()
+{
+	const imtcache::ICacheTableBuilder::BuildResult built = m_builderPtr->Rebuild(*m_connectionPtr);
+	QVERIFY2(built.isOk, qPrintable(built.errorMessage));
+
+	// Both objects lose their names after the first page. There is nothing left to upsert.
+	m_collectionPtr->SetItem(GetItemId(1), QStringLiteral("changed"), GetTime(11));
+	m_collectionPtr->SetItem(GetItemId(2), QStringLiteral("changed"), GetTime(12));
+	bool isChanged = false;
+	m_collectionPtr->onPageGiven = [this, &isChanged](int /*pageCount*/){
+		if (!isChanged){
+			isChanged = true;
+			m_collectionPtr->SetItem(GetItemId(1), QString(), GetTime(21));
+			m_collectionPtr->SetItem(GetItemId(2), QString(), GetTime(22));
+		}
+	};
+
+	const imtcache::ICacheTableBuilder::BuildResult result = m_builderPtr->ApplyChanges(*m_connectionPtr, built.lastSourceUpdateTime);
+
+	QVERIFY2(result.isOk, qPrintable(result.errorMessage));
+	QVERIFY(!result.wasFullRebuild);
+	QCOMPARE(GetCachedNames(*m_connectionPtr), QStringList({QStringLiteral("3:old"), QStringLiteral("4:old"), QStringLiteral("5:old")}));
+	QCOMPARE(result.rowsWritten, 0);
+	QCOMPARE(result.rowsDeleted, 2);
+	QCOMPARE(result.lastSourceUpdateTime, GetTime(22));
+
+	QSqlQuery changes = m_connectionPtr->ExecSqlQuery(QByteArrayLiteral(
+				R"(SELECT "KeyId" FROM "CacheChange" WHERE "TableName" = 'Names' AND "KeyId" IS NOT NULL ORDER BY "KeyId")"));
+	QVERIFY(changes.next());
+	QCOMPARE(changes.value(0).toInt(), 1);
+	QVERIFY(changes.next());
+	QCOMPARE(changes.value(0).toInt(), 2);
+	QVERIFY(!changes.next());
+}
+
+
+void CRemoteSourceTableBuilderTest::FailedUpdateRollsBackLostRowsTest()
+{
+	const imtcache::ICacheTableBuilder::BuildResult built = m_builderPtr->Rebuild(*m_connectionPtr);
+	QVERIFY2(built.isOk, qPrintable(built.errorMessage));
+	const QStringList initialNames = GetCachedNames(*m_connectionPtr);
+
+	m_collectionPtr->SetItem(GetItemId(1), QStringLiteral("changed"), GetTime(11));
+	m_collectionPtr->SetItem(GetItemId(2), QStringLiteral("changed"), GetTime(12));
+	m_collectionPtr->onPageGiven = [this](int /*pageCount*/){
+		m_collectionPtr->SetItem(GetItemId(1), QString(), GetTime(21));
+	};
+
+	// Simulate failure after merging an upsert and a removal.
+	m_builderPtr->failAfterMerge = true;
+	const imtcache::ICacheTableBuilder::BuildResult result = m_builderPtr->ApplyChanges(*m_connectionPtr, built.lastSourceUpdateTime);
+
+	QVERIFY(!result.isOk);
+	QCOMPARE(result.rowsWritten, 1);
+	QCOMPARE(result.rowsDeleted, 1);
+	QCOMPARE(GetCachedNames(*m_connectionPtr), initialNames);
+	QSqlQuery changes = m_connectionPtr->ExecSqlQuery(QByteArrayLiteral(
+				R"(SELECT count(*) FROM "CacheChange" WHERE "TableName" = 'Names' AND "KeyId" IS NOT NULL)"));
+	QVERIFY(changes.next());
+	QCOMPARE(changes.value(0).toInt(), 0);
 }
 
 

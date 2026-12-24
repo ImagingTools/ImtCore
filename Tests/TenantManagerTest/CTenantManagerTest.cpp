@@ -3,12 +3,75 @@
 
 
 // ACF includes
+#include <icomp/TSimComponentWrap.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/CTenantDocumentValidatorComp.h>
 #include <imtauth/CTenantInfo.h>
+#include <imtauth/CUserInfo.h>
 #include <imtauth/imtauth.h>
+#include <imtbase/CObjectCollectionBase.h>
+#include <imtbase/COperationContext.h>
+#include <imtdoc/imtdoc.h>
+
+
+namespace
+{
+
+
+class CAdminUserInfo: public imtauth::CUserInfo
+{
+public:
+	virtual bool IsAdmin() const override
+	{
+		return true;
+	}
+};
+
+
+// Two stored organizations, a superuser and no other organization with the name of the document.
+class CValidationCollectionComp:
+			public icomp::CComponentBase,
+			public imtbase::CObjectCollectionBase
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CValidationCollectionComp);
+		I_REGISTER_INTERFACE(imtbase::IObjectCollection);
+	I_END_COMPONENT;
+
+	imtauth::CTenantInfo partner;
+	imtauth::CTenantInfo creator;
+
+	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* /*dataConfigurationPtr*/) const override
+	{
+		if (objectId == partner.GetTenantId()){
+			dataPtr.FromUnique(partner.CloneMe());
+		}
+		else if (objectId == creator.GetTenantId()){
+			dataPtr.FromUnique(creator.CloneMe());
+		}
+		else if (objectId == QByteArrayLiteral("su")){
+			dataPtr.FromUnique(istd::IChangeableUniquePtr(new CAdminUserInfo));
+		}
+		else{
+			return false;
+		}
+
+		return dataPtr.IsValid();
+	}
+
+protected:
+	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
+	{
+		return nullptr;
+	}
+};
+
+
+} // namespace
 
 
 void CTenantManagerTest::init()
@@ -387,6 +450,52 @@ void CTenantManagerTest::testPartnerOrganizationScopeBelongsToCreatorOrganizatio
 				persistedPermissions,
 				"owner",
 				false));
+}
+
+
+void CTenantManagerTest::testPartnerDocument_ValidatesRestoredPermissionsAtSave()
+{
+	const QByteArrayList narrow = {QByteArrayLiteral("/Orders/View")};
+	const QByteArrayList wide = {QByteArrayLiteral("/Orders/View"), QByteArrayLiteral("/Orders/Edit")};
+	icomp::TSimSharedComponentPtr<CValidationCollectionComp> collection;
+	collection->InitComponent();
+	collection->creator.SetTenantId("utility");
+	collection->creator.SetTenantPermissions(wide);
+	collection->partner.SetTenantId("partner");
+	collection->partner.SetTenantName(QStringLiteral("Partner"));
+	collection->partner.SetCreatorTenantId("utility");
+	collection->partner.SetTenantPermissions(narrow);
+
+	icomp::TSimComponentWrap<imtauth::CTenantDocumentValidatorComp> validator;
+	validator.SetRef("TenantCollection", collection);
+	validator.SetRef("UserCollection", collection);
+	validator.InitComponent();
+	const iprm::IParamsSetUniquePtr paramsPtr = imtdoc::CreateObjectSourceParams(collection->partner.GetTenantId());
+	imtbase::COperationContext context;
+	context.SetOperationOwnerId({QByteArrayLiteral("su")});
+
+	// A restored document can predate the creator field. Only the stored creator counts.
+	imtauth::CTenantInfo document;
+	QVERIFY(document.CopyFrom(collection->partner));
+	document.SetCreatorTenantId(QByteArray());
+	document.SetTenantPermissions(wide);
+	QString error;
+	QVERIFY2(validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context), qPrintable(error));
+	collection->creator.SetTenantPermissions(narrow);
+	QVERIFY(!validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context));
+	QVERIFY(error.contains(QStringLiteral("/Orders/Edit")));
+
+	collection->creator.SetTenantId(QByteArray());
+	error.clear();
+	QVERIFY(!validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context));
+	QVERIFY(!error.isEmpty());
+
+	// The creator is needed only for a scope change. Reordering the same set changes nothing.
+	collection->partner.SetTenantPermissions(wide);
+	document.SetTenantPermissions({QByteArrayLiteral("/Orders/Edit"), QByteArrayLiteral("/Orders/View")});
+	document.SetTenantDescription(QStringLiteral("New description"));
+	error.clear();
+	QVERIFY2(validator.ValidateDocumentData(document, error, paramsPtr.GetPtr(), &context), qPrintable(error));
 }
 
 

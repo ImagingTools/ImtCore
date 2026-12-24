@@ -27,10 +27,16 @@ public:
 	I_BEGIN_COMPONENT(CSimNameTableBuilderComp)
 	I_END_COMPONENT;
 
+	bool failAfterMerge = false;
+
 protected:
 	// reimplemented (imtcache::CSourceCollectionCacheTableBuilderCompBase)
 	virtual QStringList GetColumnNames() const override;
 	virtual bool MapRow(const imtbase::IObjectCollectionIterator& iterator, QVariantList& rowValues) const override;
+	virtual bool RemoveDeletedRows(
+				imtduckdb::IDuckConnection& connection,
+				const QDateTime& lastSourceUpdateTime,
+				BuildResult& result) const override;
 };
 
 
@@ -49,6 +55,8 @@ private slots:
 	void RebuildLeavesOutAnObjectThatLostItsRowTest();
 	void RebuildSucceedsWhileTheCacheIsReadTest();
 	void UpdateTakesTheLastStateOfAChangedObjectTest();
+	void UpdateRemovesRowsLostBetweenPagesTest();
+	void FailedUpdateRollsBackLostRowsTest();
 
 private:
 	/**

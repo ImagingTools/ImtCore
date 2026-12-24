@@ -96,7 +96,7 @@ private:
 	/// Add the columns a table made by an earlier version lacks
 	bool EnsureColumns();
 	bool CreateAuxTableIfNeeded(bool autoCreate, const QString& tableName, const QByteArray& scriptPath);
-	QByteArrayList LoadTenantPermissions(const QByteArray& tenantId) const;
+	bool LoadTenantPermissions(const QByteArray& tenantId, QByteArrayList& permissions) const;
 	QByteArray CreatePermissionsInsertQuery(const QByteArray& tenantId, const QByteArrayList& permissions) const;
 	QByteArray CreatePermissionsDeleteQuery(const QByteArray& tenantId) const;
 

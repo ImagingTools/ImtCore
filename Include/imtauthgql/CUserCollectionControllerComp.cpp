@@ -707,15 +707,7 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromReques
 			return nullptr;
 		}
 
-		// The check of the permissions knows neither what the groups give in the other products nor the groups that cannot be read
-		if (		!isMember
-					&& !CheckJoinedUserGroups(
-								gqlRequest.GetRequestContext(),
-								m_userGroupInfoProviderCompPtr.GetPtr(),
-								QByteArrayList(),
-								userInfoPtr->GetGroups(),
-								errorMessage,
-								isMember)){
+		if (!isMember && !CheckExternalUserGroups(gqlRequest.GetRequestContext(), userInfoPtr->GetGroups(), errorMessage)){
 			return nullptr;
 		}
 
@@ -1306,6 +1298,121 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 
 
 // private methods
+
+bool CUserCollectionControllerComp::CheckExternalUserGroups(
+			const imtgql::IGqlContext* contextPtr,
+			const QByteArrayList& groups,
+			QString& errorMessage) const
+{
+	if (groups.isEmpty()){
+		return true;
+	}
+
+	const imtauth::IUserInfo* callerPtr = contextPtr != nullptr ? contextPtr->GetUserInfo() : nullptr;
+	if (callerPtr == nullptr){
+		errorMessage = QStringLiteral("The caller of the request is required");
+
+		return false;
+	}
+
+	// Read the groups with their roles at the source. A group can grant a product the user itself does not name.
+	const TenantUserSources sources{
+		m_objectCollectionCompPtr.GetPtr(),
+		m_roleCollectionCompPtr.GetPtr(),
+		m_userGroupCollectionCompPtr.GetPtr(),
+		m_bindingManagerCompPtr.GetPtr(),
+		m_delegatedAccessCompPtr.GetPtr()
+	};
+	imtservergql::CAuthorizationSnapshot snapshot(nullptr, sources.roleCollectionPtr, sources.groupCollectionPtr);
+	QHash<QByteArray, QByteArrayList> grants;
+	const bool complete = CheckJoinedUserGroupsWith(&snapshot, {}, groups, errorMessage, [&](const imtauth::IUserGroupInfo& group){
+		for (const QByteArray& productId : group.GetProducts()){
+			const QByteArrayList permissions = group.GetPermissions(productId);
+			if (!permissions.isEmpty()){
+				grants[productId] += permissions;
+			}
+		}
+
+		return true;
+	});
+	if (!complete || !snapshot.IsComplete(errorMessage)){
+		return false;
+	}
+
+	if (!CheckGrantedPermissions(contextPtr, {}, grants.take(contextPtr->GetProductId()), errorMessage, false)){
+		return false;
+	}
+	if (grants.isEmpty() || (callerPtr->IsAdmin() && !contextPtr->HasPermissionBoundary())){
+		return true;
+	}
+
+	// A personal token or a server token limits this request to its own product.
+	if (contextPtr->HasPermissionBoundary()){
+		errorMessage = QStringLiteral("The token does not allow grants in another product");
+
+		return false;
+	}
+
+	const QByteArray tenantId = contextPtr->GetTenantId();
+	const QByteArray userId = contextPtr->GetUserId();
+	QByteArrayList scope;
+	bool isOwner = false;
+	bool delegatedOnly = false;
+	if (!tenantId.isEmpty()){
+		bool isRead = false;
+		const imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr.IsValid()
+					? m_tenantManagerCompPtr->GetTenant(tenantId, &isRead) : imtauth::ITenantInfoUniquePtr();
+		if (!isRead || !tenantPtr.IsValid() || !tenantPtr->IsActive() || userId.isEmpty() || sources.bindingManagerPtr == nullptr){
+			errorMessage = QStringLiteral("The organization of the caller could not be verified");
+
+			return false;
+		}
+
+		isOwner = contextPtr->IsTenantOwner() && tenantPtr->GetOwnerId() == userId;
+		scope = imtauth::RestrictPermissions(tenantPtr->GetTenantPermissions(), contextPtr->GetTenantPermissions());
+		delegatedOnly = !imtauth::IsOrganizationMember(
+					tenantId, tenantPtr->GetOwnerId(), tenantPtr->GetCreatorId(), userId, m_membershipManagerCompPtr.GetPtr(), nullptr, &isRead);
+		if (!isRead){
+			errorMessage = QStringLiteral("The membership of the caller could not be read");
+
+			return false;
+		}
+	}
+
+	// ComputeTenantUser detaches its providers after resolving one product. The other entries in the request user
+	// can still hold personal permissions and cannot resolve the organization's roles. Compute each product once.
+	for (auto it = grants.cbegin(); it != grants.cend(); ++it){
+		const QByteArray& productId = it.key();
+		QByteArrayList heldPermissions;
+		if (tenantId.isEmpty()){
+			heldPermissions = callerPtr->GetPermissions(productId);
+		}
+		else if (isOwner){
+			heldPermissions = scope;
+		}
+		else{
+			istd::IChangeableUniquePtr userPtr;
+			if (ComputeTenantUser(sources, userId, tenantId, productId, userPtr, errorMessage, delegatedOnly) != imtservergql::CAuthorizationSnapshot::RS_READ){
+				if (errorMessage.isEmpty()){
+					errorMessage = QStringLiteral("The permissions of the caller could not be read");
+				}
+
+				return false;
+			}
+			const imtauth::IUserInfo& user = dynamic_cast<const imtauth::IUserInfo&>(*userPtr);
+			if (user.IsEnabled()){
+				heldPermissions = imtauth::RestrictPermissions(user.GetPermissions(productId), scope);
+			}
+		}
+
+		if (!CheckGroupPermissions(productId, heldPermissions, it.value(), errorMessage)){
+			return false;
+		}
+	}
+
+	return true;
+}
+
 
 bool CUserCollectionControllerComp::CheckUserGrants(
 			const imtgql::CGqlRequest& gqlRequest,

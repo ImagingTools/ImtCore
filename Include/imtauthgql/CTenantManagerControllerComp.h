@@ -181,7 +181,7 @@ private:
 				QString& errorMessage) const;
 
 	/**
-		Connect the two organizations and conclude the contract; the actor signs for both. A contract that could not be concluded is withdrawn.
+		Connect the two organizations and store the agreement with both signatures in one write.
 		\return The contract, empty when it was not concluded.
 	*/
 	QByteArray ConcludePartnerContract(
@@ -198,9 +198,6 @@ private:
 	I_REF(imtauth::IAddressBookProvider, m_addressBookProviderCompPtr);
 	I_REF(imtauth::IContractManager, m_contractManagerCompPtr);
 	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
-
-	// A repeated request waits for the first one: a contract being concluded is not visible to it yet
-	mutable QMutex m_partnerSetupMutex;
 };
 
 

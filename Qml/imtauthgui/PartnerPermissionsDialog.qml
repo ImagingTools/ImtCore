@@ -55,7 +55,7 @@ Dialog {
 	}
 
 	onFinished: {
-		if (buttonId == Enums.save && !permissionsDialog.isSaving)
+		if (buttonId == Enums.save && !permissionsDialog.isSaving && permissionsDialog.isChanged())
 			permissionsDialog.save()
 	}
 
@@ -63,9 +63,16 @@ Dialog {
 		// The answer can come after the dialog is closed
 		if (!permissionsDialog)
 			return
-		permissionsDialog.readError = partner ? "" : errorText
-		permissionsDialog.appliedIds = partner ? permissionsDialog.__toStrings(partner.tenantPermissions) : []
-		permissionsDialog.availableIds = partner ? permissionsDialog.__toStrings(partner.availablePermissions) : []
+		// Treating an absent list as an empty scope could revoke every permission.
+		if (!partner || !partner.tenantPermissions || !partner.availablePermissions) {
+			permissionsDialog.readError = errorText || qsTr("Could not load the permissions of the partner")
+			permissionsDialog.isRead = true
+			permissionsDialog.updateButtons()
+			return
+		}
+		permissionsDialog.readError = ""
+		permissionsDialog.appliedIds = permissionsDialog.__toStrings(partner.tenantPermissions)
+		permissionsDialog.availableIds = permissionsDialog.__toStrings(partner.availablePermissions)
 		permissionsDialog.isRead = true
 		permissionsDialog.__rebuild()
 	}
@@ -103,8 +110,12 @@ Dialog {
 	}
 
 	function isChanged() {
+		if (!permissionsDialog.isRead || permissionsDialog.readError !== "" || !permissionsDialog.contentItem)
+			return false
+		// Revoking permissions the creator has lost may be the only change, even with no visible rows.
 		var checkedIds = permissionsDialog.contentItem.permissionsView.getCheckedIds()
-		return permissionsDialog.__without(checkedIds, permissionsDialog.shownIds).length > 0
+		return permissionsDialog.__without(permissionsDialog.appliedIds, permissionsDialog.availableIds).length > 0
+			|| permissionsDialog.__without(checkedIds, permissionsDialog.shownIds).length > 0
 			|| permissionsDialog.__without(permissionsDialog.shownIds, checkedIds).length > 0
 	}
 

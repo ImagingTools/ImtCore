@@ -19,7 +19,6 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/ICollectionInfo.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcache/CCacheChangeLog.h>
 #include <imtcache/CLoadProgress.h>
 #include <imtdb/imtdb.h>
 
@@ -42,6 +41,19 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRows(
 			const QDateTime& since,
 			BuildResult& result) const
 {
+	QStringList removedIds;
+
+	return StageChanges(connection, tableName, since, result, removedIds);
+}
+
+
+bool CSourceCollectionCacheTableBuilderCompBase::StageChanges(
+			imtduckdb::IDuckConnection& connection,
+			const QString& tableName,
+			const QDateTime& since,
+			BuildResult& result,
+			QStringList& removedIds) const
+{
 	if (!m_sourceCollectionCompPtr.IsValid()){
 		result.errorMessage = QStringLiteral("Invalid component configuration: SourceCollection reference missing");
 
@@ -62,7 +74,8 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRows(
 					*appenderPtr,
 					tableName,
 					since,
-					result);
+					result,
+					removedIds);
 	}
 
 	return LoadLocalRows(*appenderPtr, tableName, since, result);
@@ -149,7 +162,8 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRemoteRows(
 			imtduckdb::IDuckAppender& appender,
 			const QString& tableName,
 			const QDateTime& since,
-			BuildResult& result) const
+			BuildResult& result,
+			QStringList& removedIds) const
 {
 	QElapsedTimer readTimer;
 	readTimer.start();
@@ -215,7 +229,7 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRemoteRows(
 		return false;
 	}
 
-	if (!changedRows.isEmpty() && !ReplaceRows(connection, tableName, changedRows, result)){
+	if (!changedRows.isEmpty() && !ReplaceRows(connection, tableName, changedRows, result, removedIds)){
 		return false;
 	}
 
@@ -229,7 +243,8 @@ bool CSourceCollectionCacheTableBuilderCompBase::ReplaceRows(
 			imtduckdb::IDuckConnection& connection,
 			const QString& tableName,
 			const QHash<QByteArray, QVariantList>& changedRows,
-			BuildResult& result) const
+			BuildResult& result,
+			QStringList& removedIds) const
 {
 	const QString deletionQuery = QStringLiteral(R"(DELETE FROM %1 WHERE %2 IN (%3))")
 				.arg(imtdb::QuoteIdentifier(tableName), imtdb::QuoteIdentifier(GetObjectIdColumn()), imtdb::SqlValueList(changedRows.keys()));
@@ -251,8 +266,14 @@ bool CSourceCollectionCacheTableBuilderCompBase::ReplaceRows(
 		return false;
 	}
 
-	for (const QVariantList& rowValues : changedRows){
+	for (auto iter = changedRows.cbegin(); iter != changedRows.cend(); ++iter){
+		const QVariantList& rowValues = iter.value();
 		if (rowValues.isEmpty()){
+			// A rebuild swaps the whole table. A merge must also remove the previous live row in its transaction.
+			if (!result.wasFullRebuild){
+				removedIds.append(QString::fromUtf8(iter.key()));
+			}
+
 			continue;
 		}
 
@@ -535,43 +556,6 @@ bool CSourceCollectionCacheTableBuilderCompBase::RemoveRowsMissingFromSource(
 	}
 
 	return DeleteRowsById(connection, removedIds, result);
-}
-
-
-bool CSourceCollectionCacheTableBuilderCompBase::DeleteRowsById(
-			imtduckdb::IDuckConnection& connection,
-			const QStringList& documentIds,
-			BuildResult& result) const
-{
-	QByteArrayList ids;
-	ids.reserve(documentIds.size());
-	for (const QString& documentId : documentIds){
-		ids.append(documentId.toUtf8());
-	}
-
-	const QString quotedIds = imtdb::SqlValueList(ids);
-	const QString removedCondition = QStringLiteral(R"(%1 IN (%2))")
-										 .arg(imtdb::QuoteIdentifier(GetObjectIdColumn()), quotedIds);
-	QString logError;
-	if (!CCacheChangeLog::RecordRemoved(connection, GetCacheTableName(), GetKeyColumn(), removedCondition, logError)){
-		result.errorMessage = QStringLiteral("Unable to log the removed rows of %1. Error: %2").arg(GetCacheTableName(), logError);
-
-		return false;
-	}
-
-	const QString deletionQuery = QStringLiteral(R"(DELETE FROM %1 WHERE %2)")
-									.arg(imtdb::QuoteIdentifier(GetCacheTableName()), removedCondition);
-	QSqlError sqlError;
-	connection.ExecSqlQuery(deletionQuery.toUtf8(), &sqlError);
-	if (sqlError.type() != QSqlError::NoError){
-		result.errorMessage = QStringLiteral("Unable to delete removed rows from %1. Error: %2").arg(GetCacheTableName(), sqlError.text());
-
-		return false;
-	}
-
-	result.rowsDeleted = documentIds.count();
-
-	return true;
 }
 
 

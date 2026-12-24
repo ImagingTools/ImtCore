@@ -69,6 +69,12 @@ protected:
 				const QString& tableName,
 				const QDateTime& since,
 				BuildResult& result) const override;
+	virtual bool StageChanges(
+				imtduckdb::IDuckConnection& connection,
+				const QString& tableName,
+				const QDateTime& since,
+				BuildResult& result,
+				QStringList& removedIds) const override;
 	virtual bool RemoveDeletedRows(
 				imtduckdb::IDuckConnection& connection,
 				const QDateTime& lastSourceUpdateTime,
@@ -92,7 +98,8 @@ private:
 				imtduckdb::IDuckAppender& appender,
 				const QString& tableName,
 				const QDateTime& since,
-				BuildResult& result) const;
+				BuildResult& result,
+				QStringList& removedIds) const;
 
 	/**
 		Maps the row the iterator points at and appends it. Returns false when the row was not written.
@@ -112,7 +119,8 @@ private:
 				imtduckdb::IDuckConnection& connection,
 				const QString& tableName,
 				const QHash<QByteArray, QVariantList>& changedRows,
-				BuildResult& result) const;
+				BuildResult& result,
+				QStringList& removedIds) const;
 
 	/**
 		Moves the time of the last change of the source in \a result forward to \a modificationTime.
@@ -143,11 +151,6 @@ private:
 		Finds removals as cache rows whose id is not among the active source rows.
 	*/
 	bool RemoveRowsMissingFromSource(imtduckdb::IDuckConnection& connection, BuildResult& result) const;
-
-	/**
-		Deletes the cache rows with the given normalized document ids.
-	*/
-	bool DeleteRowsById(imtduckdb::IDuckConnection& connection, const QStringList& documentIds, BuildResult& result) const;
 
 	/**
 		Selects the source rows changed after \a since, or all of them when \a since is not set.

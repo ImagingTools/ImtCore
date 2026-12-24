@@ -49,6 +49,7 @@ private slots:
 	void testOrganizationMembers_OnlyMembersOrOnlyTheChosenUsers();
 	void testOrganizationMembers_NoOrganizationNoPeople();
 	void testOrganizationMembers_SqliteTablesAreIndexed();
+	void testTenantPermissions_FailedReadIsNotAnEmptyList();
 	void testExternalUsers_CreatedByTheOrganization();
 	void testAddressBook_RequestsThenPartners();
 	void testAddressBook_PortionsSearchAndChosenPartners();

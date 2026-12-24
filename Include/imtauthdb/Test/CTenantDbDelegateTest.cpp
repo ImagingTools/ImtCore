@@ -43,6 +43,7 @@ void CTenantDbDelegateTest::NewOrganizationStoresCreatorOrganizationTest()
 				&tenant,
 				nullptr).query;
 
+	QVERIFY(query.startsWith(QStringLiteral(R"(INSERT INTO "Tenants_ReservedIds" ("Id") VALUES ('supplier');)")));
 	QVERIFY(query.contains(QStringLiteral(R"("ParentTenantId", "CreatorTenantId"))")));
 	QVERIFY(query.contains(QStringLiteral("'Parent', 'Utility');")));
 }
@@ -63,6 +64,17 @@ void CTenantDbDelegateTest::ChangeOfOrganizationLeavesCreatorOrganizationTest()
 
 	QVERIFY(query.contains(QStringLiteral(R"(UPDATE "Tenants")")));
 	QVERIFY(!query.contains(QStringLiteral("CreatorTenantId")));
+}
+
+
+void CTenantDbDelegateTest::DeletionReservesPreviousIdsTest()
+{
+	const imtbase::CObjectCollection collection;
+	const QByteArray query = m_delegatePtr->CreateDeleteObjectsQuery(collection, {"Alpha", "Beta"}, nullptr);
+
+	QVERIFY(query.startsWith(R"(INSERT INTO "Tenants_ReservedIds" ("Id") SELECT LOWER(CAST("Id" AS TEXT)) FROM "Tenants")"));
+	QVERIFY(query.contains(R"(ON CONFLICT ("Id") DO NOTHING;)"));
+	QVERIFY(query.contains(R"(DELETE FROM "Tenants" WHERE "Id" IN)"));
 }
 
 

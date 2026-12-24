@@ -152,15 +152,32 @@ TestCase {
 		compare(ModalDialogManager.count, 2, "The confirmation is asked")
 	}
 
-	// A permission the product has no name for stays with the partner; one the organization lost cannot be given any more
+	// A permission the product has no name for stays with the partner.
 	function test_permissionsWithoutARow() {
 		const client = buildClient()
 		const dialog = open(client)
-		client.reads[0].respond({tenantPermissions: ["/Devices/View", "/Hidden/View", "/Lost/View"],
+		client.reads[0].respond({tenantPermissions: ["/Devices/View", "/Hidden/View"],
 			availablePermissions: ["/Devices/View", "/Devices/Edit", "/Hidden/View"]}, "")
 		verify(!dialog.buttons.getButtonState(Enums.save), "The hidden permissions are no change of the user")
 		dialog.contentItem.permissionsView.checkAll()
 		compare(dialog.chosenIds().sort(), ["/Devices/Edit", "/Devices/View", "/Hidden/View"])
+	}
+
+	function test_revokeOnlyLostPermissions_data() {
+		return [
+			{tag: "keep visible and unknown", available: ["/Devices/View", "/Hidden/View"]},
+			{tag: "no permissions left", available: []}
+		]
+	}
+
+	function test_revokeOnlyLostPermissions(data) {
+		const client = buildClient()
+		const dialog = open(client)
+		verify(!dialog.buttons.getButtonState(Enums.save))
+		client.reads[0].respond({tenantPermissions: ["/Devices/View", "/Hidden/View", "/Devices/Edit"],
+			availablePermissions: data.available}, "")
+		verify(dialog.buttons.getButtonState(Enums.save), "No other change is needed")
+		compare(dialog.chosenIds().sort(), data.available)
 		dialog.finished(Enums.save)
 		compare(client.commands.length, 0, "The lost permission is taken, which is confirmed")
 		compare(ModalDialogManager.count, 2)
@@ -181,6 +198,17 @@ TestCase {
 		client.allPermissionsReceived()
 		compare(table.getCheckedIds(), [], "The choice stays")
 		verify(dialog.buttons.getButtonState(Enums.save))
+	}
+
+	function test_missingScopeCannotRevokePermissions() {
+		const client = buildClient()
+		const dialog = open(client)
+		client.reads[0].respond({tenantPermissions: ["/Devices/View"]}, "")
+		verify(dialog.readError !== "")
+		verify(!dialog.buttons.getButtonState(Enums.save))
+		dialog.finished(Enums.save)
+		compare(ModalDialogManager.count, 1)
+		compare(client.commands.length, 0)
 	}
 
 	function test_aFailedReadIsShown() {

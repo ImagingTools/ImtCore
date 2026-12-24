@@ -17,6 +17,7 @@
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
+#include <QtSql/QSqlRecord>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
@@ -38,6 +39,7 @@
 #include <imtauth/ContractState.h>
 #include <imtauth/CTenantDirectoryProfile.h>
 #include <imtauth/CTenantInfo.h>
+#include <imtauth/CTenantInfoComp.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantDirectory.h>
 #include <imtauth/ITenantInvitation.h>
@@ -53,6 +55,7 @@
 #include <imtauthdb/CContractPartyCandidateProviderComp.h>
 #include <imtauthdb/CCounterpartyProviderComp.h>
 #include <imtauthdb/CTenantConnectionRequestManagerComp.h>
+#include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CUserContractProviderComp.h>
 #include <imtauthdb/CUserTenantConnectionsComp.h>
 #include <imtauthdb/CUserContractProposalsComp.h>
@@ -1932,6 +1935,51 @@ QStringList UsersSeenBy(const CTestUserDelegateComp& delegate, int tenantNumber,
 
 
 } // anonymous namespace
+
+
+void CContractSqlTest::testTenantPermissions_FailedReadIsNotAnEmptyList()
+{
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenantPermissions" ("TenantId" TEXT, "PermissionId" TEXT))")));
+
+	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauthdb::CTenantDbDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("TenantFactory", &tenantFactory);
+	delegate->SetIdAttr("TableName", "TestTenants");
+	delegate->SetIdAttr("ObjectIdColumn", "Id");
+	delegate->SetIdAttr("PermissionsTableName", "TestTenantPermissions");
+	delegate->SetBoolAttr("AutoCreateTable", false);
+	delegate->SetBoolAttr("AutoCreatePermissionsTable", false);
+	delegate->SetBoolAttr("AutoCreateMembershipsTable", false);
+	delegate->SetBoolAttr("AutoCreateInvitationsTable", false);
+	delegate->SetBoolAttr("AutoCreateConnectionsTable", false);
+	delegate->InitComponent();
+
+	QSqlQuery query = s_enginePtr->ExecSqlQuery(R"(SELECT 'A' AS "Id")");
+	QVERIFY(query.next());
+	const QSqlRecord record = query.record();
+	query.finish();
+	QVERIFY(delegate->CreateObjectFromRecord(record).IsValid());
+
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "TestTenantPermissions" VALUES ('A', '/Devices/View'))")));
+	s_enginePtr->SetFailingQuery("SELECT", "TestTenantPermissions");
+	QVERIFY(!delegate->CreateObjectFromRecord(record).IsValid());
+	s_enginePtr->SetFailingQuery(QByteArray(), QByteArray());
+
+	const istd::IChangeableUniquePtr dataPtr = delegate->CreateObjectFromRecord(record);
+	const auto* tenantPtr = dynamic_cast<const imtauth::ITenantInfo*>(dataPtr.GetPtr());
+	QVERIFY(tenantPtr != nullptr);
+	QCOMPARE(tenantPtr->GetTenantPermissions(), QByteArrayList({"/Devices/View"}));
+
+	if (s_enginePtr->GetDatabaseDriverId() == "QSQLITE"){
+		// SQLite reports this overflow only when fetching the second row.
+		QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TestTenantPermissions")")));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP VIEW "TestTenantPermissions" AS
+					SELECT 'A' AS "TenantId", '/Devices/View' AS "PermissionId"
+					UNION ALL SELECT 'A', abs(-9223372036854775808))")));
+		QVERIFY(!delegate->CreateObjectFromRecord(record).IsValid());
+	}
+}
 
 
 void CContractSqlTest::testExternalUsers_CreatedByTheOrganization()

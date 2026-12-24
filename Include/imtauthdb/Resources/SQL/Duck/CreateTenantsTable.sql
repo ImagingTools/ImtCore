@@ -16,4 +16,6 @@ CREATE INDEX IF NOT EXISTS "IX_Tenants_OwnerId" ON "${TableScheme}"."Tenants" ("
 CREATE INDEX IF NOT EXISTS "IX_Tenants_CreatorId" ON "${TableScheme}"."Tenants" ("CreatorId");
 CREATE INDEX IF NOT EXISTS "IX_Tenants_IsActive" ON "${TableScheme}"."Tenants" ("IsActive");
 CREATE INDEX IF NOT EXISTS "IX_Tenants_ParentTenantId" ON "${TableScheme}"."Tenants" ("ParentTenantId");
+CREATE INDEX IF NOT EXISTS "IX_Tenants_CreatorTenantId" ON "${TableScheme}"."Tenants" ("CreatorTenantId");
 
+CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tenants_ReservedIds" ("Id" TEXT PRIMARY KEY);

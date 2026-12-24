@@ -13,6 +13,8 @@
 #include <imtbase/CObjectCollectionBase.h>
 #include <imtcrypt/CMD5HashCalculator.h>
 #include <imtauth/CRole.h>
+#include <imtauth/CTenantInfoComp.h>
+#include <imtauth/CTenantManagerComp.h>
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
@@ -33,7 +35,7 @@ namespace
 
 const QByteArray s_productId = QByteArrayLiteral("Product");
 const QByteArray s_otherProductId = QByteArrayLiteral("OtherProduct");
-const QByteArray s_tenantId = QByteArrayLiteral("A");
+const QByteArray s_tenantId = QByteArrayLiteral("11111111-1111-4111-8111-111111111111");
 const QByteArray s_userId = QByteArrayLiteral("carol");
 
 
@@ -94,8 +96,18 @@ public:
 	}
 
 protected:
-	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& /*typeId*/) const override
+	virtual istd::IChangeableUniquePtr CreateObjectInstance(const QByteArray& typeId) const override
 	{
+		if (typeId == QByteArrayLiteral("Tenant")){
+			return new imtauth::CIdentifiableTenantInfo;
+		}
+		if (typeId == QByteArrayLiteral("Role")){
+			return new imtauth::CIdentifiableRoleInfo;
+		}
+		if (typeId == QByteArrayLiteral("Group")){
+			return new imtauth::CIdentifiableUserGroupInfo;
+		}
+
 		return new imtauth::CIdentifiableUserInfo;
 	}
 };
@@ -221,20 +233,26 @@ private:
 
 
 class CTestGroupProviderComp:
-			public icomp::CComponentBase,
+			public CTestUserCollectionComp,
 			virtual public imtauth::IUserGroupInfoProvider
 {
 public:
-	typedef icomp::CComponentBase BaseClass;
+	typedef CTestUserCollectionComp BaseClass;
 
 	I_BEGIN_COMPONENT(CTestGroupProviderComp);
 		I_REGISTER_INTERFACE(imtauth::IUserGroupInfoProvider);
 	I_END_COMPONENT;
 
-	virtual const imtbase::ICollectionInfo& GetUserGroupList() const override { return m_groupList; }
+	virtual const imtbase::ICollectionInfo& GetUserGroupList() const override { return *this; }
 	virtual imtauth::IUserGroupInfoSharedPtr GetUserGroup(const QByteArray& groupId, const iprm::IParamsSet* /*paramsPtr*/) const override
 	{
-		return m_groups.value(groupId);
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		imtauth::IUserGroupInfoSharedPtr groupPtr;
+		if (GetObjectData(groupId, dataPtr)){
+			groupPtr.SetCastedPtr(dataPtr);
+		}
+
+		return groupPtr;
 	}
 
 	void AddGroup(
@@ -243,20 +261,17 @@ public:
 				const QByteArrayList& permissions,
 				const QByteArray& parentGroupId = QByteArray())
 	{
-		imtauth::IUserGroupInfoSharedPtr groupPtr(new imtauth::CIdentifiableUserGroupInfo);
+		imtauth::CIdentifiableUserGroupInfo group;
+		group.SetObjectUuid(groupId);
 		if (!productId.isEmpty()){
-			groupPtr->SetLocalPermissions(productId, permissions);
+			group.SetLocalPermissions(productId, permissions);
 		}
 		if (!parentGroupId.isEmpty()){
-			groupPtr->AddParentGroup(parentGroupId);
+			group.AddParentGroup(parentGroupId);
 		}
 
-		m_groups.insert(groupId, groupPtr);
+		InsertNewObject("Group", QString::fromUtf8(groupId), QString(), &group, groupId);
 	}
-
-private:
-	imtbase::CCollectionInfo m_groupList;
-	QHash<QByteArray, imtauth::IUserGroupInfoSharedPtr> m_groups;
 };
 
 
@@ -284,6 +299,11 @@ public:
 	CFixture()
 	{
 		users->InitComponent();
+		roleCollection->InitComponent();
+		tenants->InitComponent();
+		tenantManager->SetRef("TenantCollection", tenants);
+		tenantManager->SetFactory("TenantFactory", &tenantFactory);
+		tenantManager->InitComponent();
 		bindings->m_boundIds = {QByteArrayLiteral("roleA1"), QByteArrayLiteral("roleA2"), QByteArrayLiteral("groupA")};
 		bindings->InitComponent();
 		memberships->InitComponent();
@@ -294,6 +314,9 @@ public:
 
 		controller->SetIdAttr("CollectionId", "Users");
 		controller->SetRef("ObjectCollection", users);
+		controller->SetRef("RoleCollection", roleCollection);
+		controller->SetRef("UserGroupCollection", groups);
+		controller->SetRef("TenantManager", tenantManager);
 		controller->SetRef("BindingManager", bindings);
 		controller->SetRef("MembershipManager", memberships);
 		controller->SetRef("RoleInfoProvider", roles);
@@ -305,6 +328,36 @@ public:
 		user.SetObjectUuid(s_userId);
 		user.SetId(s_userId);
 		user.SetName(QStringLiteral("Carol"));
+	}
+
+	// Anna created the organization. In the other product only the role of the organization gives her /Read.
+	// /Write is a personal grant, present in both the stored user and the request user.
+	void PrepareOtherProduct()
+	{
+		imtauth::CIdentifiableTenantInfo tenant;
+		tenant.SetTenantId(s_tenantId);
+		tenant.SetCreatorId("anna");
+		tenant.SetOwnerId("owner");
+		tenant.SetActive(true);
+		tenant.SetTenantPermissions({"/Read", "/Write"});
+		QCOMPARE(tenants->InsertNewObject("Tenant", QStringLiteral("A"), QString(), &tenant, s_tenantId), s_tenantId);
+
+		const QByteArray roleId = QByteArrayLiteral("otherReader");
+		imtauth::CIdentifiableRoleInfo role;
+		role.SetObjectUuid(roleId);
+		role.SetRoleId(roleId);
+		role.SetProductId(s_otherProductId);
+		role.SetLocalPermissions({"/Read"});
+		QCOMPARE(roleCollection->InsertNewObject("Role", QStringLiteral("Reader"), QString(), &role, roleId), roleId);
+		bindings->m_boundIds.insert(roleId);
+
+		const QByteArray callerId = QByteArrayLiteral("anna");
+		imtauth::CIdentifiableUserInfo storedCaller;
+		storedCaller.SetObjectUuid(callerId);
+		storedCaller.SetId(callerId);
+		storedCaller.SetRoles(s_otherProductId, {roleId});
+		storedCaller.SetLocalPermissions(s_otherProductId, {"/Write"});
+		QCOMPARE(users->InsertNewObject("User", QStringLiteral("Anna"), QString(), &storedCaller, callerId), callerId);
 	}
 
 	/**
@@ -356,7 +409,7 @@ public:
 	}
 
 	/**
-		UserAdd of the user in the organization A by its member who may read and write both products.
+		UserAdd in organization A. Only the current product is resolved in the request user.
 		\param tenantPermissions	The scope of the organization.
 		\return The error, empty when the user was created.
 	*/
@@ -397,7 +450,7 @@ public:
 		imtauth::CIdentifiableUserInfo caller;
 		caller.SetId(QByteArrayLiteral("anna"));
 		caller.SetLocalPermissions(s_productId, {QByteArrayLiteral("/Read"), QByteArrayLiteral("/Write")});
-		caller.SetLocalPermissions(s_otherProductId, {QByteArrayLiteral("/Read"), QByteArrayLiteral("/Write")});
+		caller.SetLocalPermissions(s_otherProductId, {QByteArrayLiteral("/Write")});
 
 		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
 		contextPtr->SetUserId(QByteArrayLiteral("anna"));
@@ -405,6 +458,9 @@ public:
 		contextPtr->SetTenantId(s_tenantId);
 		contextPtr->SetTenantPermissions(tenantPermissions);
 		contextPtr->SetProductId(s_productId);
+		if (hasTokenBoundary){
+			contextPtr->SetPermissionBoundary({QByteArrayLiteral("/Read")});
+		}
 		gqlRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 
 		QString errorMessage;
@@ -429,7 +485,12 @@ public:
 		return dynamic_cast<const imtauth::IUserInfo*>(storedUserPtr.GetPtr());
 	}
 
+	bool hasTokenBoundary = false;
 	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> users;
+	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> roleCollection;
+	icomp::TSimSharedComponentPtr<CTestUserCollectionComp> tenants;
+	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauth::CTenantManagerComp> tenantManager;
 	icomp::TSimSharedComponentPtr<CTestBindingManagerComp> bindings;
 	icomp::TSimSharedComponentPtr<CTestMembershipManagerComp> memberships;
 	icomp::TSimSharedComponentPtr<CTestRoleProviderComp> roles;
@@ -623,20 +684,27 @@ void CUserCollectionControllerTest::testAddWithoutMembership_AGroupGivesOnlyWhat
 	const QByteArrayList scope({QByteArrayLiteral("/Read")});
 
 	CFixture fixture;
+	fixture.PrepareOtherProduct();
 	fixture.groups->AddGroup("readers", s_otherProductId, {QByteArrayLiteral("/Read")});
 	fixture.groups->AddGroup("writers", s_otherProductId, {QByteArrayLiteral("/Write")});
 	fixture.groups->AddGroup("rulers", s_otherProductId, {QByteArrayLiteral("/Rule")});
 	fixture.groups->AddGroup("subrulers", QByteArray(), {}, "rulers");
 	fixture.groups->AddGroup("orphans", QByteArray(), {}, "removed");
 
-	// The caller does not hold it at all, or holds it outside of the scope of the organization
+	// The caller does not hold it in the organization, or it is outside of the scope of the organization
 	const QString refusal = QStringLiteral("The group gives permissions in the product 'OtherProduct' that you do not hold");
 	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("rulers")}, scope), refusal);
 	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("writers")}, scope), refusal);
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("writers")}), refusal);
+	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers")}, {}), refusal);
 	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers"), QByteArrayLiteral("subrulers")}, scope), refusal);
 	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("orphans")}, scope), QStringLiteral("Unable to read the group 'removed'"));
 	QVERIFY(fixture.GetStoredUser() == nullptr);
 
+	fixture.hasTokenBoundary = true;
+	QVERIFY(!fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers")}, scope).isEmpty());
+	QVERIFY(fixture.GetStoredUser() == nullptr);
+	fixture.hasTokenBoundary = false;
 	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers")}, scope), QString());
 	QVERIFY(fixture.GetStoredUser() != nullptr);
 
@@ -645,6 +713,23 @@ void CUserCollectionControllerTest::testAddWithoutMembership_AGroupGivesOnlyWhat
 	member.bindings->m_boundIds.insert(QByteArrayLiteral("writers"));
 	member.groups->AddGroup("writers", s_otherProductId, {QByteArrayLiteral("/Write")});
 	QCOMPARE(member.Add(true, std::nullopt, {}, {QByteArrayLiteral("writers")}, scope), QString());
+}
+
+
+void CUserCollectionControllerTest::testAddWithoutMembership_ChecksCurrentProductAndIncompleteReads()
+{
+	CFixture fixture;
+	fixture.groups->AddGroup("writers", s_productId, {"/Write"});
+	fixture.groups->AddGroup("child", QByteArray(), {}, "writers");
+	fixture.groups->AddGroup("readers", s_otherProductId, {"/Read"});
+	QVERIFY(fixture.Add(false, std::nullopt, {}, {"child"}, {"/Read"}).contains(QStringLiteral("/Write")));
+	QVERIFY(!fixture.Add(false, std::nullopt, {}, {"readers"}).isEmpty());
+	QVERIFY(fixture.GetStoredUser() == nullptr);
+
+	fixture.PrepareOtherProduct();
+	fixture.bindings->m_boundIds.remove("otherReader");
+	QVERIFY(!fixture.Add(false, std::nullopt, {}, {"readers"}).isEmpty());
+	QVERIFY(fixture.GetStoredUser() == nullptr);
 }
 
 
