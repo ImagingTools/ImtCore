@@ -42,10 +42,8 @@ constexpr unsigned long s_writeRetryDelay = 50;
 
 // reimplemented (imtbase::ICommandLineHandler)
 
-bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& arguments, int& exitCode, bool& isStoreNeeded)
+bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& arguments, int& exitCode)
 {
-	isStoreNeeded = false;
-
 	QString filePath;
 	const Command command = GetCommand(arguments, filePath);
 	if (command == C_NONE){
@@ -81,7 +79,7 @@ bool CSettingsCommandLineHandlerComp::HandleCommandLine(const QStringList& argum
 		if (ReadJsonFile(filePath, input, errorMessage)){
 			const QJsonValue settings = input.value(QStringLiteral("settings"));
 			if (settings.isObject()){
-				isSuccessful = ImportSettings(settings.toObject(), result, isStoreNeeded);
+				isSuccessful = ImportSettings(settings.toObject(), result);
 			}
 			else{
 				result[QStringLiteral("message")] = QStringLiteral("The file '%1' has no settings").arg(filePath);
@@ -183,7 +181,7 @@ bool CSettingsCommandLineHandlerComp::ExportSettings(QJsonObject& result) const
 }
 
 
-bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings, QJsonObject& result, bool& isStoreNeeded)
+bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings, QJsonObject& result)
 {
 	if (!m_settingsCompPtr.IsValid() || !m_settingsRepresentationControllerCompPtr.IsValid()){
 		result[QStringLiteral("message")] = QStringLiteral("The application has no settings to import");
@@ -229,10 +227,6 @@ bool CSettingsCommandLineHandlerComp::ImportSettings(const QJsonObject& settings
 
 			return false;
 		}
-	}
-	else{
-		// Only the persistence of the application can store them, when it exits
-		isStoreNeeded = true;
 	}
 
 	// The settings as they are now: the application may correct the given values

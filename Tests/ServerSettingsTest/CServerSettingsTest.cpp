@@ -671,11 +671,11 @@ public:
 		return WriteParameter("Note", TextData(text));
 	}
 
-	bool Handle(const QString& option, int& exitCode, bool& isStoreNeeded)
+	bool Handle(const QString& option, int& exitCode)
 	{
 		imtbase::ICommandLineHandler& handler = *m_handlerPtr;
 
-		return handler.HandleCommandLine(QStringList{"Test", option + "=" + GetCommandFilePath()}, exitCode, isStoreNeeded);
+		return handler.HandleCommandLine(QStringList{"Test", option + "=" + GetCommandFilePath()}, exitCode);
 	}
 
 	/// The answer of the last command
@@ -1261,10 +1261,8 @@ void CServerSettingsTest::testCommandLine_ExportStoresNothing()
 	QVERIFY(WriteTestFile(commandLine.settingsFilePath, "changed by the service"));
 
 	int exitCode = -1;
-	bool isStoreNeeded = true;
-	QVERIFY(commandLine.Handle("--settings-export", exitCode, isStoreNeeded));
+	QVERIFY(commandLine.Handle("--settings-export", exitCode));
 	QCOMPARE(exitCode, 0);
-	QVERIFY(!isStoreNeeded);
 
 	const QJsonObject result = commandLine.ReadResult();
 	QVERIFY(result.value("successful").toBool());
@@ -1284,12 +1282,10 @@ void CServerSettingsTest::testCommandLine_ImportWritesSettingsFile()
 		QVERIFY(commandLine.WriteNote(note));
 
 		int exitCode = -1;
-		bool isStoreNeeded = true;
-		QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+		QVERIFY(commandLine.Handle("--settings-import", exitCode));
 		const QJsonObject result = commandLine.ReadResult();
 		QVERIFY2(result.value("successful").toBool(), qPrintable(result.value("message").toString()));
 		QCOMPARE(exitCode, 0);
-		QVERIFY(!isStoreNeeded);
 		QCOMPARE(fixture.note->GetText(), note);
 		QVERIFY(ReadTestFile(commandLine.settingsFilePath).contains(note.toUtf8()));
 	}
@@ -1306,18 +1302,16 @@ void CServerSettingsTest::testCommandLine_ImportReportsUnwrittenFile()
 	QVERIFY(WriteTestFile(commandLine.settingsFilePath, "of the service"));
 
 	int exitCode = -1;
-	bool isStoreNeeded = true;
 	{
 		// As ifile::CAutoPersistenceComp of the service
 		QLockFile lockFile(commandLine.settingsFilePath + ".lock");
 		QVERIFY(lockFile.tryLock());
 
 		QVERIFY(commandLine.WriteNote("second"));
-		QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+		QVERIFY(commandLine.Handle("--settings-import", exitCode));
 	}
 
 	QCOMPARE(exitCode, 1);
-	QVERIFY(!isStoreNeeded);
 	QJsonObject result = commandLine.ReadResult();
 	QVERIFY(!result.value("successful").toBool());
 	QVERIFY2(result.value("message").toString().contains("is locked by another program"), qPrintable(result.value("message").toString()));
@@ -1330,9 +1324,8 @@ void CServerSettingsTest::testCommandLine_ImportReportsUnwrittenFile()
 	QVERIFY(QFile::remove(commandLine.settingsFilePath));
 	QVERIFY(QDir().mkpath(commandLine.settingsFilePath));
 	QVERIFY(commandLine.WriteNote("second"));
-	QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	QVERIFY(commandLine.Handle("--settings-import", exitCode));
 	QCOMPARE(exitCode, 1);
-	QVERIFY(!isStoreNeeded);
 	result = commandLine.ReadResult();
 	QVERIFY(!result.value("successful").toBool());
 	QVERIFY2(result.value("message").toString().contains("unable to write"), qPrintable(result.value("message").toString()));
@@ -1348,18 +1341,15 @@ void CServerSettingsTest::testCommandLine_ImportWithoutPersistence()
 	// The persistence of the application stores the settings when it exits
 	QVERIFY(commandLine.WriteNote("second"));
 	int exitCode = -1;
-	bool isStoreNeeded = false;
-	QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	QVERIFY(commandLine.Handle("--settings-import", exitCode));
 	QCOMPARE(exitCode, 0);
-	QVERIFY(isStoreNeeded);
 	QCOMPARE(fixture.note->GetText(), QString("second"));
 	QVERIFY(!QFile::exists(commandLine.settingsFilePath));
 
 	// Nothing to store after a refused value
 	QVERIFY(commandLine.WriteParameter("SessionLifetime", IntegerData(5)));
-	QVERIFY(commandLine.Handle("--settings-import", exitCode, isStoreNeeded));
+	QVERIFY(commandLine.Handle("--settings-import", exitCode));
 	QCOMPARE(exitCode, 1);
-	QVERIFY(!isStoreNeeded);
 	QCOMPARE(fixture.Lifetime(), 3600);
 }
 

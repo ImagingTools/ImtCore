@@ -26,10 +26,10 @@ namespace imtserverapp
 
 	The settings are represented as the GUI of the configurator gets them (Configurator.qml, CObserverQmlComp): the
 	JSON of the representation controller. They are read from the settings file by the persistence of the settings of
-	the application, as in the GUI. An export does not write the file. An import writes it itself, with
-	SettingsPersistence, before it gives its result: the result tells whether the settings are in the file. Without
-	SettingsPersistence or SettingsFilePath the persistence of the application stores them when it exits, and a failure
-	is only logged.
+	the application, as in the GUI. An export does not change the settings, so ifile::CAutoPersistenceComp has nothing
+	to store when the application exits. An import writes the file itself, with SettingsPersistence, before it gives its
+	result: the result tells whether the settings are in the file. Without SettingsPersistence or SettingsFilePath the
+	persistence of the application stores them when it exits, and a failure is only logged.
 
 	Commands (the file is UTF-8 JSON):
 	- \c --settings-export=<file>	writes {"successful": true, "settings": <representation>, "qml": <main QML>,
@@ -67,7 +67,7 @@ public:
 	I_END_COMPONENT;
 
 	// reimplemented (imtbase::ICommandLineHandler)
-	virtual bool HandleCommandLine(const QStringList& arguments, int& exitCode, bool& isStoreNeeded) override;
+	virtual bool HandleCommandLine(const QStringList& arguments, int& exitCode) override;
 
 private:
 	enum Command
@@ -80,7 +80,7 @@ private:
 	static Command GetCommand(const QStringList& arguments, QString& filePath);
 
 	bool ExportSettings(QJsonObject& result) const;
-	bool ImportSettings(const QJsonObject& settings, QJsonObject& result, bool& isStoreNeeded);
+	bool ImportSettings(const QJsonObject& settings, QJsonObject& result);
 	/**
 		Writes the settings to the settings file, unless the persistence of the application has just written them.
 	*/
