@@ -263,6 +263,21 @@ private:
 typedef icomp::TMakeComponentWrap<imtcrypt::CMD5HashCalculator, imtcrypt::IHashGenerator> CHashCalculatorComp;
 
 
+class CAdminUserInfo: public imtauth::CIdentifiableUserInfo
+{
+public:
+	virtual bool IsAdmin() const override
+	{
+		return true;
+	}
+
+	virtual istd::IChangeableUniquePtr CloneMe(CompatibilityMode /*mode*/) const override
+	{
+		return new CAdminUserInfo;
+	}
+};
+
+
 class CFixture
 {
 public:
@@ -293,9 +308,15 @@ public:
 	}
 
 	/**
-		UserUpdate of the user with the given roles and groups, by the superuser in \a tenantId.
+		UserUpdate of the user with the given roles and groups in \a tenantId.
+		\param callerPtr	[optional] The superuser, or a user without permissions when it is not given.
+		\return The error, empty when the update was accepted.
 	*/
-	void Update(const QByteArray& tenantId, const QByteArrayList& roleIds, const QByteArrayList& groupIds)
+	QString Update(
+				const QByteArray& tenantId,
+				const QByteArrayList& roleIds,
+				const QByteArrayList& groupIds,
+				const imtauth::IUserInfo* callerPtr = nullptr)
 	{
 		sdl::V1_0::imtauth::CUserData userData;
 		userData.productId = s_productId;
@@ -312,19 +333,26 @@ public:
 		arguments.input->item = userData;
 
 		imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_MUTATION);
-		QVERIFY(sdl::V1_0::imtauth::CUserUpdateGqlRequest::SetupGqlRequest(gqlRequest, arguments));
+		if (!sdl::V1_0::imtauth::CUserUpdateGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+			return QStringLiteral("The request could not be made");
+		}
 
 		imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
-		contextPtr->SetUserId(QByteArrayLiteral("su"));
+		contextPtr->SetUserId(QByteArrayLiteral("caller"));
+		contextPtr->SetUserInfo(callerPtr);
 		contextPtr->SetTenantId(tenantId);
 		contextPtr->SetProductId(s_productId);
 		gqlRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 
 		const sdl::V1_0::imtauth::CUserUpdateGqlRequest updateRequest(gqlRequest, false);
 
-		// The grants of the request are another check: only the assignments it leaves on the user are looked at here
 		QString errorMessage;
-		controller->UpdateObjectFromRepresentationRequest(gqlRequest, updateRequest, user, errorMessage);
+		const bool isAccepted = controller->UpdateObjectFromRepresentationRequest(gqlRequest, updateRequest, user, errorMessage);
+		if (!isAccepted && errorMessage.isEmpty()){
+			return QStringLiteral("The update was refused and no error was given");
+		}
+
+		return errorMessage;
 	}
 
 	/**
@@ -446,6 +474,41 @@ void CUserCollectionControllerTest::testUpdateInOrganization_KeepsTheGroupsOutsi
 }
 
 
+void CUserCollectionControllerTest::testUpdateInOrganization_GivesNothingFromOutsideOfIt()
+{
+	const QByteArray reader = QByteArrayLiteral("reader");
+	const QByteArray writer = QByteArrayLiteral("writer");
+	const QByteArray group = QByteArrayLiteral("globalGroup");
+
+	CFixture fixture;
+	fixture.groups->AddGroup(group, s_productId, {QByteArrayLiteral("/Write")});
+	fixture.groups->AddGroup("groupA", s_productId, {QByteArrayLiteral("/Write")});
+	fixture.user.SetRoles(s_productId, {reader});
+
+	QVERIFY(fixture.Update(s_tenantId, {writer}, {}).contains(writer));
+
+	CFixture groupFixture;
+	groupFixture.groups->AddGroup(group, s_productId, {QByteArrayLiteral("/Write")});
+	QVERIFY(groupFixture.Update(s_tenantId, {}, {group}).contains(group));
+
+	// The user keeps what it has from outside, and gets what belongs to the organization
+	CFixture kept;
+	kept.bindings->m_boundIds.insert(writer);
+	kept.groups->AddGroup(group, s_productId, {QByteArrayLiteral("/Read")});
+	kept.groups->AddGroup("groupA", s_productId, {QByteArrayLiteral("/Write")});
+	kept.user.SetRoles(s_productId, {reader});
+	kept.user.AddToGroup(group);
+	QCOMPARE(kept.Update(s_tenantId, {reader, writer}, {group, QByteArrayLiteral("groupA")}), QString());
+	QCOMPARE(ToSet(kept.user.GetRoles(s_productId)), QSet<QByteArray>({reader, writer}));
+
+	// The superuser may give everything
+	const CAdminUserInfo admin;
+	CFixture superuser;
+	superuser.groups->AddGroup(group, s_productId, {QByteArrayLiteral("/Write")});
+	QCOMPARE(superuser.Update(s_tenantId, {writer}, {group}, &admin), QString());
+}
+
+
 void CUserCollectionControllerTest::testUpdateWithoutRoles_KeepsTheDirectPermissions()
 {
 	const QByteArrayList permissions({QByteArrayLiteral("/Product/View")});
@@ -486,6 +549,28 @@ void CUserCollectionControllerTest::testAdd_MakesTheUserAMember()
 }
 
 
+/**
+	The role also acts outside of the organization, where its scope bounds nobody.
+*/
+void CUserCollectionControllerTest::testAdd_GivesNothingFromOutsideOfTheOrganization()
+{
+	const QByteArray writer = QByteArrayLiteral("writer");
+	const QByteArray group = QByteArrayLiteral("globalGroup");
+
+	CFixture refused;
+	refused.groups->AddGroup(group, s_productId, {QByteArrayLiteral("/Write")});
+	QVERIFY(refused.Add(std::nullopt, std::nullopt, {writer}).contains(writer));
+	QVERIFY(refused.Add(true, std::nullopt, {}, {group}).contains(group));
+	QVERIFY(refused.GetStoredUser() == nullptr);
+
+	CFixture bound;
+	bound.bindings->m_boundIds.insert(writer);
+	bound.groups->AddGroup("groupA", s_productId, {QByteArrayLiteral("/Write")});
+	QCOMPARE(bound.Add(std::nullopt, std::nullopt, {writer}, {QByteArrayLiteral("groupA")}), QString());
+	QVERIFY(bound.GetStoredUser() != nullptr);
+}
+
+
 void CUserCollectionControllerTest::testAddWithoutMembership_LeavesTheUserOutside()
 {
 	CFixture fixture;
@@ -514,8 +599,9 @@ void CUserCollectionControllerTest::testAddWithoutMembership_GivesOnlyWhatTheCal
 	QVERIFY(userPtr != nullptr);
 	QCOMPARE(userPtr->GetRoles(s_productId), QByteArrayList({QByteArrayLiteral("reader")}));
 
-	// A member is bounded by the scope itself
+	// A member with a role of the organization is bounded by the scope itself
 	CFixture member;
+	member.bindings->m_boundIds.insert(QByteArrayLiteral("writer"));
 	QCOMPARE(member.Add(true, std::nullopt, {QByteArrayLiteral("writer")}, {}, scope), QString());
 }
 
@@ -554,8 +640,9 @@ void CUserCollectionControllerTest::testAddWithoutMembership_AGroupGivesOnlyWhat
 	QCOMPARE(fixture.Add(false, std::nullopt, {}, {QByteArrayLiteral("readers")}, scope), QString());
 	QVERIFY(fixture.GetStoredUser() != nullptr);
 
-	// A member is bounded by the scope itself
+	// A member in a group of the organization is bounded by the scope itself
 	CFixture member;
+	member.bindings->m_boundIds.insert(QByteArrayLiteral("writers"));
 	member.groups->AddGroup("writers", s_otherProductId, {QByteArrayLiteral("/Write")});
 	QCOMPARE(member.Add(true, std::nullopt, {}, {QByteArrayLiteral("writers")}, scope), QString());
 }

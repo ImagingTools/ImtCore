@@ -1232,6 +1232,56 @@ inline bool CheckGrantedPermissions(
 
 
 /**
+	Check that a change made inside an organization gives a user no role and no group from outside of it. Such an assignment
+	acts in the personal space or in another organization, where the permission scope of this one bounds nothing. What the
+	user already holds stays. The administrator gives everything, and so does everyone outside of organizations.
+	\param previousPtr	[optional] The stored state, null for a new user.
+*/
+inline bool CheckAssignmentsOfOrganization(
+			const imtgql::IGqlContext* gqlContextPtr,
+			imtauth::ITenantEntityBindingManager* bindingManagerPtr,
+			const imtauth::IUserInfo* previousPtr,
+			const imtauth::IUserInfo& user,
+			QString& errorMessage)
+{
+	if (gqlContextPtr == nullptr || gqlContextPtr->GetTenantId().isEmpty()){
+		return true;
+	}
+
+	bool isGrantingAdmin = false;
+	QByteArrayList grantingPermissions;
+	const bool hasGrantingAuthority = gqlContextPtr->GetGrantingAuthority(isGrantingAdmin, grantingPermissions);
+	const imtauth::IUserInfo* callerPtr = gqlContextPtr->GetUserInfo();
+	if (hasGrantingAuthority ? isGrantingAdmin : (callerPtr != nullptr && callerPtr->IsAdmin())){
+		return true;
+	}
+
+	const QByteArray tenantId = gqlContextPtr->GetTenantId();
+	for (const QByteArray& productId : user.GetProducts()){
+		const imtauth::IPrincipal::RoleIds previousRoles = previousPtr != nullptr ? previousPtr->GetRoles(productId) : imtauth::IPrincipal::RoleIds();
+		for (const QByteArray& roleId : user.GetRoles(productId)){
+			if (!previousRoles.contains(roleId) && !IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("Roles"), roleId)){
+				errorMessage = QStringLiteral("The role '%1' does not belong to this organization").arg(QString::fromUtf8(roleId));
+
+				return false;
+			}
+		}
+	}
+
+	const imtauth::IUserGroupInfo::GroupIds previousGroups = previousPtr != nullptr ? previousPtr->GetGroups() : imtauth::IUserGroupInfo::GroupIds();
+	for (const QByteArray& groupId : user.GetGroups()){
+		if (!previousGroups.contains(groupId) && !IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("UserGroups"), groupId)){
+			errorMessage = QStringLiteral("The group '%1' does not belong to this organization").arg(QString::fromUtf8(groupId));
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+/**
 	Check a change of the account of a user, which acts in all products: the caller needs the permission
 	in every product where the user has a role. One's own account and the inside of an organization are not bound.
 */

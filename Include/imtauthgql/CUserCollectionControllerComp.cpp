@@ -695,7 +695,19 @@ istd::IChangeableUniquePtr CUserCollectionControllerComp::CreateObjectFromReques
 			return nullptr;
 		}
 
-		// The check above knows neither what the groups give in the other products nor the groups that cannot be read
+		// Without the membership the user gets only what the caller holds, wherever the role or the group belongs
+		imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
+		if (		isMember
+					&& !CheckAssignmentsOfOrganization(
+								gqlRequest.GetRequestContext(),
+								bindingManagerPtr,
+								nullptr,
+								*userInfoPtr,
+								errorMessage)){
+			return nullptr;
+		}
+
+		// The check of the permissions knows neither what the groups give in the other products nor the groups that cannot be read
 		if (		!isMember
 					&& !CheckJoinedUserGroups(
 								gqlRequest.GetRequestContext(),
@@ -1315,6 +1327,16 @@ bool CUserCollectionControllerComp::CheckUserGrants(
 
 	if (!CheckOtherProductsUnchanged(gqlContextPtr, previousPtr, user, errorMessage)
 				|| !CheckAddedRolesOfProducts(m_roleInfoProviderCompPtr.GetPtr(), previousPtr, user, errorMessage)){
+		return false;
+	}
+
+	imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
+	if (!CheckAssignmentsOfOrganization(
+				gqlContextPtr,
+				bindingManagerPtr,
+				previousPtr,
+				user,
+				errorMessage)){
 		return false;
 	}
 
