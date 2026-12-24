@@ -58,7 +58,6 @@ private:
 		application thread, once the application is running.
 	*/
 	void StartInApplicationThread();
-	static void StartPendingComponents();
 	static void StartBackup(QFutureWatcher<bool>& watcher, CDatabaseAutomaticBackupComp* componentPtr);
 
 	bool Backup();

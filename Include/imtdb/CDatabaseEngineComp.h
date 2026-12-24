@@ -123,6 +123,11 @@ protected:
 
 private:
 	/**
+		Opens the database (creates it and executes the patches, if needed) and takes the access settings.
+	*/
+	void SetUpDatabase(const imtdb::IDatabaseLoginSettings& databaseAccessSettings);
+
+	/**
 		Opens a connection of its own to the maintenance database of the server and runs \a query there.
 		\param hasRow	Set to whether the query returned a row.
 		\return	\c false if the server cannot be connected or the query fails; the reason is in \a errorMessage.
@@ -204,6 +209,9 @@ private:
 	mutable std::mutex m_connectedThreadsMutex;
 	mutable std::set<quintptr> m_connectedThreads;
 	mutable std::atomic<bool> m_shuttingDown{false};
+
+	// The database is set up when the application runs, see OnDatabaseAccessChanged
+	std::atomic<bool> m_isSetUpPending{false};
 };
 
 

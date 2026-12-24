@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDataStream>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
@@ -12,7 +13,9 @@
 #include <QtSql/QSqlDriver>
 
 // ImtCore includes
+#include <imtbase/CApplicationThreadCalls.h>
 #include <imtdb/imtdb.h>
+#include <imtdb/CScriptedDatabaseAccessSettingsComp.h>
 
 
 namespace imtdb
@@ -480,12 +483,43 @@ void CDatabaseEngineComp::OnDatabaseAccessChanged(
 		const istd::IChangeable::ChangeSet& /*changeSet*/,
 		const imtdb::IDatabaseLoginSettings* databaseAccessSettingsPtr)
 {
+	Q_ASSERT(databaseAccessSettingsPtr != nullptr);
+	if (databaseAccessSettingsPtr == nullptr){
+		EnsureDatabaseCreated();
+
+		return;
+	}
+
+	/*
+		The settings described by a schema are read only once QCoreApplication exists: before it they give their defaults,
+		and the database would be opened by them, or even created and patched (another database, server or user).
+		Usually the engine is created by the application; when it is created before (e.g. through a component created
+		with the composite, also in another thread), the database is set up in the thread of the application, as soon
+		as it runs. The settings of other kinds are taken at once, as before.
+	*/
+	if ((QCoreApplication::instance() == nullptr) && (dynamic_cast<const CScriptedDatabaseAccessSettingsComp*>(databaseAccessSettingsPtr) != nullptr)){
+		if (!m_isSetUpPending.exchange(true)){
+			imtbase::CApplicationThreadCalls::Post(this, [this](){
+				m_isSetUpPending = false;
+
+				if (!m_shuttingDown && m_databaseAccessSettingsCompPtr.IsValid()){
+					SetUpDatabase(*m_databaseAccessSettingsCompPtr);
+				}
+			});
+		}
+
+		return;
+	}
+
+	SetUpDatabase(*databaseAccessSettingsPtr);
+}
+
+
+void CDatabaseEngineComp::SetUpDatabase(const imtdb::IDatabaseLoginSettings& databaseAccessSettings)
+{
 	EnsureDatabaseCreated();
 
-	Q_ASSERT(databaseAccessSettingsPtr != nullptr);
-	if (databaseAccessSettingsPtr != nullptr){
-		m_workingAccessSettings.CopyFrom(*databaseAccessSettingsPtr);
-	}
+	m_workingAccessSettings.CopyFrom(databaseAccessSettings);
 }
 
 
@@ -534,6 +568,8 @@ void CDatabaseEngineComp::OnComponentCreated()
 void CDatabaseEngineComp::OnComponentDestroyed()
 {
 	m_shuttingDown = true;
+
+	imtbase::CApplicationThreadCalls::Cancel(this);
 
 	m_databaseAccessObserver.UnregisterAllObjects();
 

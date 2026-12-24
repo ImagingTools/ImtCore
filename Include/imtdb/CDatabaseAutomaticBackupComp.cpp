@@ -4,10 +4,6 @@
 
 // Qt includes
 #include <QtCore/QCoreApplication>
-#include <QtCore/QMutex>
-#include <QtCore/QMutexLocker>
-#include <QtCore/QThread>
-#include <QtCore/QVector>
 #include <QtCore/QProcess>
 #include <QtCore/QDateTime>
 #include <QtCore/QDebug>
@@ -18,22 +14,11 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
+#include <imtbase/CApplicationThreadCalls.h>
 
 
 namespace imtdb
 {
-
-
-namespace
-{
-
-
-QMutex s_pendingComponentsMutex;
-QVector<CDatabaseAutomaticBackupComp*> s_pendingComponents;
-bool s_isPreRoutineAdded = false;
-
-
-} // namespace
 
 
 // reimplemented (icomp::CComponentBase)
@@ -52,34 +37,13 @@ void CDatabaseAutomaticBackupComp::OnComponentCreated()
 		return;
 	}
 
-	bool isApplicationCreated = false;
-	{
-		QMutexLocker locker(&s_pendingComponentsMutex);
-
-		s_pendingComponents.append(this);
-
-		isApplicationCreated = (QCoreApplication::instance() != nullptr);
-		if (!isApplicationCreated && !s_isPreRoutineAdded){
-			s_isPreRoutineAdded = true;
-
-			// Called at the end of the QCoreApplication construction, or right now if it was created meanwhile
-			qAddPreRoutine(&CDatabaseAutomaticBackupComp::StartPendingComponents);
-		}
-	}
-
-	if (isApplicationCreated){
-		StartPendingComponents();
-	}
+	imtbase::CApplicationThreadCalls::Post(this, [this](){ StartInApplicationThread(); });
 }
 
 
 void CDatabaseAutomaticBackupComp::OnComponentDestroyed()
 {
-	{
-		QMutexLocker locker(&s_pendingComponentsMutex);
-
-		s_pendingComponents.removeAll(this);
-	}
+	imtbase::CApplicationThreadCalls::Cancel(this);
 
 	if (m_timerPtr){
 		m_timerPtr->stop();
@@ -105,8 +69,10 @@ void CDatabaseAutomaticBackupComp::OnComponentDestroyed()
 
 void CDatabaseAutomaticBackupComp::StartInApplicationThread()
 {
+	// In the thread that runs the event loop of the application. Not compared with QCoreApplication::thread(): the thread
+	// objects of Qt may differ there (in the Puma servers QThread::currentThread() is not QCoreApplication::thread()
+	// and QThread::isMainThread() is false)
 	Q_ASSERT(QCoreApplication::instance() != nullptr);
-	Q_ASSERT(QThread::currentThread() == QCoreApplication::instance()->thread());
 
 	m_timerPtr = std::make_unique<QTimer>();
 	m_backupWatcherPtr = std::make_unique<QFutureWatcher<bool>>();
@@ -124,29 +90,6 @@ void CDatabaseAutomaticBackupComp::StartInApplicationThread()
 	else{
 		StartBackup(*m_backupWatcherPtr, this);
 	}
-}
-
-
-void CDatabaseAutomaticBackupComp::StartPendingComponents()
-{
-	QCoreApplication* applicationPtr = QCoreApplication::instance();
-	if (applicationPtr == nullptr){
-		return;
-	}
-
-	// Executed in the application thread, as soon as its event loop runs
-	QMetaObject::invokeMethod(applicationPtr, [](){
-		QVector<CDatabaseAutomaticBackupComp*> components;
-		{
-			QMutexLocker locker(&s_pendingComponentsMutex);
-
-			components.swap(s_pendingComponents);
-		}
-
-		for (CDatabaseAutomaticBackupComp* componentPtr : std::as_const(components)){
-			componentPtr->StartInApplicationThread();
-		}
-	}, Qt::QueuedConnection);
 }
 
 
