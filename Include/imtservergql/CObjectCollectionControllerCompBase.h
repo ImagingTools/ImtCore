@@ -64,6 +64,7 @@ public:
 		I_ASSIGN(m_spaceAccessProviderCompPtr, "SpaceAccessProvider", "Access of the user to the spaces the documents are transferred between", false, "SpaceAccessProvider");
 		I_ASSIGN_MULTI_0(m_headerFilterHeaderIdsAttrPtr, "HeaderFilterHeaderIds", "Request headers that restrict a list to one value of a field (e.g. a page showing one product category)", false);
 		I_ASSIGN_MULTI_0(m_headerFilterFieldIdsAttrPtr, "HeaderFilterFieldIds", "Fields restricted by the headers of HeaderFilterHeaderIds, in the same order", false);
+		I_ASSIGN_MULTI_0(m_searchHeaderValuesAttrPtr, "SearchHeaderValues", "Values of the headers of HeaderFilterHeaderIds for the search over all collections, which has no page to send them", false);
 	I_END_COMPONENT
 
 protected:
@@ -75,6 +76,7 @@ protected:
 	I_REF(imtauthgql::ISpaceAccessProvider, m_spaceAccessProviderCompPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterHeaderIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_headerFilterFieldIdsAttrPtr);
+	I_MULTIATTR(QByteArray, m_searchHeaderValuesAttrPtr);
 };
 
 
@@ -261,6 +263,7 @@ protected:
 		HeaderFilterHeaderIds headers sent with it, and to the fixed filters of the collection (AddFixedFilters).
 		The restriction is AND-ed with the client's own filter.
 	*/
+	void SetSearchHeaders(imtgql::CGqlRequest& gqlRequest) const;
 	void ApplyHeaderFilters(const imtgql::CGqlRequest& gqlRequest, iprm::CParamsSet& filterParams) const;
 
 	/**

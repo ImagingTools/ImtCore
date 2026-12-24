@@ -82,7 +82,8 @@ QString CDocumentChangeGeneratorCompBase::FindObjectName(const imtbase::ICollect
 
 	const QString name = collectionPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 
-	return name.isEmpty() ? QString::fromUtf8(objectId) : name;
+	// The ID of a removed object tells the reader nothing
+	return name.isEmpty() ? QStringLiteral("no longer available") : name;
 }
 
 

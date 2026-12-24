@@ -118,6 +118,7 @@ Item {
 				internal.loadingVisible = false
 			}
 			else if (totalStatus == status.CONNECTION_SUCCESFUL){
+				let isRestored = connectionState.wasConnected
 				connectionState.wasConnected = true
 				statusTimer.stop()
 				thumbnailDecorator.stackView.clear();
@@ -125,6 +126,9 @@ Item {
 				Events.sendEvent("SearchVisible", true);
 				Events.sendEvent("SetUserPanelEnabled", true);
 				application.firstModelsInit()
+				if (isRestored){
+					Events.sendEvent("ServerConnectionRestored")
+				}
 				return
 			}
 

@@ -368,6 +368,7 @@ int CObjectCollectionControllerCompBase::GetMatchCount(const QString& text) cons
 			gqlContextPtr.MoveCastedPtr(gqlRequestPtr->GetRequestContext()->CloneMe());
 			if (gqlContextPtr.IsValid()){
 				gqlRequest.SetGqlContext(gqlContextPtr.PopInterfacePtr());
+				SetSearchHeaders(gqlRequest);
 			}
 		}
 	}
@@ -431,6 +432,7 @@ const imtbase::ISearchResults* CObjectCollectionControllerCompBase::Search(
 			}
 
 			gqlRequest.SetGqlContext(gqlContextPtr.PopInterfacePtr());
+			SetSearchHeaders(gqlRequest);
 		}
 	}
 
@@ -4251,6 +4253,16 @@ void CObjectCollectionControllerCompBase::PrepareFilters(
 	}
 
 	ApplyHeaderFilters(gqlRequest, filterParams);
+}
+
+
+void CObjectCollectionControllerCompBase::SetSearchHeaders(imtgql::CGqlRequest& gqlRequest) const
+{
+	const int count = qMin(m_headerFilterHeaderIdsAttrPtr.GetCount(), m_searchHeaderValuesAttrPtr.GetCount());
+	for (int i = 0; i < count; ++i){
+		// The headers of a request are kept in lower case
+		gqlRequest.SetHeader(QByteArray(m_headerFilterHeaderIdsAttrPtr[i]).toLower(), m_searchHeaderValuesAttrPtr[i]);
+	}
 }
 
 

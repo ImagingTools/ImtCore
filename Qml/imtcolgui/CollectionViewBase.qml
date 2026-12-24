@@ -54,6 +54,8 @@ ViewBase {
 	
 	signal selectionChanged(var ids, var indexes);
 	signal checkedItemsChanged();
+	// The list could not be loaded, the user asks to load it again
+	signal retryRequested();
 	signal rightButtonMouseClicked(int mouseX, int mouseY);
 	signal doubleClicked(string id, int index);
 
@@ -500,6 +502,18 @@ ViewBase {
 				text: emptyState.getDescription();
 				color: Style.subtitleColor;
 				wrapMode: Text.WordWrap;
+			}
+
+			Button {
+				anchors.horizontalCenter: parent.horizontalCenter;
+
+				visible: emptyState.failed;
+				text: qsTr("Try again");
+				widthFromDecorator: true;
+
+				onClicked: {
+					collectionViewBaseContainer.retryRequested();
+				}
 			}
 
 			// Offered only when the filters are what emptied the list - the way
