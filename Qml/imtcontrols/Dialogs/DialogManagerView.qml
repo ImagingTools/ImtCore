@@ -10,8 +10,8 @@ Item {
 	property bool isMainView: true
 
 	// The main view hides the dialogs while the application is paused, so the message of the lost connection is not under them
-	visible: !container.isMainView || !ModalDialogManager.suspended
-	
+	property bool dialogsHidden: container.isMainView && ModalDialogManager.suspended
+
 	property ListModel dialogsModel: isMainView ? ModalDialogManager.modalDialogModels : localViewModel
 	// A local view (one per ViewBase) must never render the global list: a dialog holding a ViewBase recreated itself endlessly.
 	property bool completed: false
@@ -25,6 +25,17 @@ Item {
 	}
 
 	ListModel{id: localViewModel; dynamicRoles: true}
+
+	// A dialog opened over an available one, such as its popup or its error message, is available too
+	function isAvailableWhileSuspended(index, dialog){
+		if (dialog.availableWhileSuspended === true){
+			return true;
+		}
+
+		let dialogBelow = index > 0 ? modalDialogs.itemAt(index - 1) : null;
+
+		return dialogBelow !== null && dialogBelow.availableWhileSuspended;
+	}
 	
 	Repeater {
 		id: modalDialogs;
@@ -38,7 +49,10 @@ Item {
 		delegate: Item {
 			id: dialogDelegate;
 			
+			property bool availableWhileSuspended: false
+
 			anchors.fill: modalDialogs;
+			visible: !container.dialogsHidden || dialogDelegate.availableWhileSuspended
 	
 			Rectangle {
 				id: background;
@@ -156,6 +170,8 @@ Item {
 				}
 				
 				onLoaded: {
+					dialogDelegate.availableWhileSuspended = container.isAvailableWhileSuspended(model.index, dialogLoader.item);
+
 					ModalDialogManager.topItem = dialogLoader.item;
 					ModalDialogManager.backgroundItem = background;
 					
