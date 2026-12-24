@@ -45,6 +45,14 @@ QtObject {
 	signal documentOpened(string documentId)
 	signal documentOpeningFailed(string documentId, string message)
 	
+	// A document that could not be saved stays open, also after its next save
+	onDocumentSavingFailed: {
+		let index = internal.m_closingDocuments.indexOf(documentId)
+		if (index !== -1){
+			internal.m_closingDocuments.splice(index, 1)
+		}
+	}
+
 	// callback(undefined) - cancel, callback(false) - close, callback(true) - save and close
 	signal tryCloseDirtyDocument(string documentId, var callback)
 
@@ -802,7 +810,9 @@ QtObject {
 
 			property Component viewComp;
 			property ViewBase view;
+			// Changes of an invalid document are unsaved ones too: it only cannot be saved yet
 			property bool isDirty: false;
+			property bool isValid: true;
 			property bool modelReceived: false;
 			property bool modelInitialized: false;
 			property bool viewRegistered: false;
@@ -895,7 +905,7 @@ QtObject {
 				}
 
 				let commandsController = singleDocumentData.view.commandsController
-				commandsController.setCommandIsEnabled("Save", singleDocumentData.isDirty)
+				commandsController.setCommandIsEnabled("Save", singleDocumentData.isDirty && singleDocumentData.isValid)
 				commandsController.setCommandIsEnabled("Undo", singleDocumentData.undoManager.getAvailableUndoSteps() > 0)
 				commandsController.setCommandIsEnabled("Redo", singleDocumentData.undoManager.getAvailableRedoSteps() > 0)
 			}
@@ -951,7 +961,11 @@ QtObject {
 					if (singleDocumentData.undoManager && singleDocumentData.undoManager.isTransaction()){
 						return;
 					}
-					singleDocumentData.isDirty = documentManager.documentIsValid(singleDocumentData);
+					// A document stays unsaved until it is saved or its changes are undone: its content is compared once
+					singleDocumentData.isValid = documentManager.documentIsValid(singleDocumentData)
+					if (!singleDocumentData.isDirty){
+						singleDocumentData.checkDocumentModel()
+					}
 				}
 			}
 
@@ -972,12 +986,18 @@ QtObject {
 				}
 			}
 
-			onIsDirtyChanged: {
-				if (view){
-					if (view.commandsController){
-						view.commandsController.setCommandIsEnabled("Save", isDirty);
-					}
+			function updateSaveCommand(){
+				if (view && view.commandsController){
+					view.commandsController.setCommandIsEnabled("Save", isDirty && isValid);
 				}
+			}
+
+			onIsValidChanged: {
+				updateSaveCommand()
+			}
+
+			onIsDirtyChanged: {
+				updateSaveCommand()
 
 				if (documentDataController && documentDataController.isModelChanged !== undefined){
 					documentDataController.isModelChanged = isDirty
@@ -1022,8 +1042,8 @@ QtObject {
 					return
 				}
 
+				isValid = documentManager.documentIsValid(singleDocumentData)
 				isDirty = undoManager.isModifiedFrom(documentModel)
-						&& documentManager.documentIsValid(singleDocumentData);
 			}
 		}
 	}

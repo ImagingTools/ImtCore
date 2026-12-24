@@ -393,7 +393,7 @@ Item {
 			return false
 		}
 
-		return model.toJson() !== internal.m_standardStateModel
+		return !hasSameContent(model.toJson(), internal.m_standardStateModel)
 	}
 
 
