@@ -779,7 +779,9 @@ PumaServerSl и тестовых серверов. У тестовых серв�
   странице Service Settings Агентино.
 - **На лету.** Порт, изменённый в JSON, работающий сервер подхватывает: `CTcpServerComp` и `CWebSocketServerComp`
   слушают новый порт. Адаптер БД уведомляет только об изменении группы `Database`, поэтому правка других
-  настроек не переподключает движок БД (проверено юнит-тестом, на стенде с PostgreSQL ещё нет).
+  настроек не переподключает движок БД (проверено юнит-тестом). Новые соединения берут новые параметры БД сразу
+  (проверено 24.12 с PostgreSQL), но таблицы и миграции сервер создаёт только при запуске. Поэтому у Puma все
+  параметры группы `Database` помечены `restart`.
 
 У Puma сервер — композит `PumaVoce/PumaServerConnection` (набор `ServerConnectionInterface`, `Host`, `HttpPort`,
 `WebSocketPort` с экспортом `ServerConnectionInterface`). Поэтому ссылки `Server/ServerConnectionInterface` в
@@ -1098,9 +1100,10 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 - **Типы.** Только `integer`, `boolean`, `text`, `enum`, `password`, `path`, `schedule` и `group`. Нет дробных
   чисел. Соединения — группы из `text` и `integer` (раздел 6.11); список соединений и их тип по-прежнему даёт
   SettingsConfigurator.qml.
-- **Соединения.** При смене пароля БД движок не переподключается (как и раньше): сервис перезапускают. Пути и флаги
-  соединения не настройки: после перезапуска они снова из ACC. Пароль БД и пароль ключа SSL помечены `restart`: Service Settings
-  ради них перезапускает сервис. Флаг
+- **Соединения.** Открытые соединения с БД при смене её параметров остаются прежними; новые берут новый пароль после
+  кэша секрета (до 60 с), остальные параметры — сразу, но таблицы и миграции сервер создаёт только при запуске. Пути
+  и флаги соединения не настройки: после перезапуска они снова из ACC. Все параметры группы `Database` у Puma и
+  пароль ключа SSL помечены `restart`: Service Settings ради них перезапускает сервис. Флаг
   «Secure Connection» в редакторе сервиса Агентино не следует за SSL сервиса.
 - **Адаптеры.** Есть `ScriptedNumericParam`, `ScriptedEnableableParam`, `ScriptedTextParam`,
   `ScriptedSelectionParam`, `ScriptedTracingConfiguration`, `ScriptedFileNameParam` и `ScriptedSchedulerParams`.
