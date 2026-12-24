@@ -37,8 +37,21 @@ QStringList CSimNameTableBuilderComp::GetColumnNames() const
 }
 
 
+bool CSimNameTableBuilderComp::PreparePage(const imtbase::IObjectCollection& page, QString& errorMessage) const
+{
+	calls << QStringLiteral("page:%1").arg(page.GetElementsCount());
+	if (isPreparationFailing){
+		errorMessage = QStringLiteral("no answer");
+	}
+
+	return !isPreparationFailing;
+}
+
+
 bool CSimNameTableBuilderComp::MapRow(const imtbase::IObjectCollectionIterator& iterator, QVariantList& rowValues) const
 {
+	calls << QStringLiteral("row");
+
 	const QByteArray itemId = iterator.GetObjectId();
 	const QString name = iterator.GetElementInfo(imtbase::ICollectionInfo::EIT_NAME).toString();
 	rowValues = {itemId.right(12).toULongLong(), QString::fromUtf8(itemId), name};
@@ -77,18 +90,7 @@ void CRemoteSourceTableBuilderTest::init()
 		m_collectionPtr->SetItem(GetItemId(number), QStringLiteral("old"), GetTime(number));
 	}
 
-	m_builderPtr.reset(new icomp::TSimComponentWrap<CSimNameTableBuilderComp>);
-	m_builderPtr->SetRef("SourceCollection", m_collectionPtr);
-	m_builderPtr->SetIdAttr("TableName", QByteArrayLiteral("Names"));
-	m_builderPtr->SetIdAttr("CreateTableScriptPath", scriptPath.toUtf8());
-	m_builderPtr->SetIdAttr("ObjectIdColumn", QByteArrayLiteral("DocumentId"));
-	m_builderPtr->SetIdAttr("ModificationTimeField", QByteArrayLiteral("LastModified"));
-	m_builderPtr->SetIdAttr("SourceIdField", QByteArrayLiteral("Id"));
-	m_builderPtr->SetIdAttr("StateFilterParamId", QByteArrayLiteral("State"));
-	m_builderPtr->SetIntAttr("RemoteSourcePageSize", s_pageSize);
-	m_builderPtr->SetBoolAttr("ReconcileDeletions", false);
-	m_builderPtr->SetBoolAttr("DetectDeletions", false);
-	m_builderPtr->InitComponent();
+	InitBuilder(false);
 }
 
 
@@ -247,7 +249,86 @@ void CRemoteSourceTableBuilderTest::FailedUpdateRollsBackLostRowsTest()
 }
 
 
+void CRemoteSourceTableBuilderTest::EachPageIsPreparedBeforeItsRowsTest()
+{
+	const imtcache::ICacheTableBuilder::BuildResult result = m_builderPtr->Rebuild(*m_connectionPtr);
+
+	QVERIFY2(result.isOk, qPrintable(result.errorMessage));
+	QCOMPARE(m_builderPtr->calls, QStringList({
+				QStringLiteral("page:2"), QStringLiteral("row"), QStringLiteral("row"),
+				QStringLiteral("page:2"), QStringLiteral("row"), QStringLiteral("row"),
+				QStringLiteral("page:1"), QStringLiteral("row")}));
+}
+
+
+void CRemoteSourceTableBuilderTest::FailedPreparationFailsTheBuildTest()
+{
+	m_builderPtr->isPreparationFailing = true;
+
+	const imtcache::ICacheTableBuilder::BuildResult result = m_builderPtr->Rebuild(*m_connectionPtr);
+
+	QVERIFY(!result.isOk);
+	QVERIFY2(result.errorMessage.contains(QStringLiteral("no answer")), qPrintable(result.errorMessage));
+	QVERIFY(!m_builderPtr->calls.contains(QStringLiteral("row")));
+}
+
+
+/**
+	The rows of removed objects are found by the ids of the source: an update without changes reads the one empty page of the
+	changes and no page of the whole collection.
+*/
+void CRemoteSourceTableBuilderTest::UpdateRemovesRowsMissingFromSourceByIdsTest()
+{
+	InitBuilder(true);
+	const imtcache::ICacheTableBuilder::BuildResult built = m_builderPtr->Rebuild(*m_connectionPtr);
+	QVERIFY2(built.isOk, qPrintable(built.errorMessage));
+
+	m_collectionPtr->RemoveItem(GetItemId(2));
+	m_collectionPtr->RemoveItem(GetItemId(4));
+	const int pageCount = m_collectionPtr->GetPageCount();
+
+	const imtcache::ICacheTableBuilder::BuildResult result = m_builderPtr->ApplyChanges(*m_connectionPtr, built.lastSourceUpdateTime);
+
+	QVERIFY2(result.isOk, qPrintable(result.errorMessage));
+	QCOMPARE(GetCachedNames(*m_connectionPtr), QStringList({
+				QStringLiteral("1:old"), QStringLiteral("3:old"), QStringLiteral("5:old")}));
+	QCOMPARE(m_collectionPtr->GetPageCount() - pageCount, 1);
+}
+
+
+void CRemoteSourceTableBuilderTest::UpdateKeepsRowsIfTheIdsCannotBeReadTest()
+{
+	InitBuilder(true);
+	const imtcache::ICacheTableBuilder::BuildResult built = m_builderPtr->Rebuild(*m_connectionPtr);
+	QVERIFY2(built.isOk, qPrintable(built.errorMessage));
+
+	m_collectionPtr->isIdReadFailing = true;
+
+	const imtcache::ICacheTableBuilder::BuildResult result = m_builderPtr->ApplyChanges(*m_connectionPtr, built.lastSourceUpdateTime);
+
+	QVERIFY(!result.isOk);
+	QCOMPARE(GetCachedNames(*m_connectionPtr).size(), s_itemCount);
+}
+
+
 // private methods
+
+void CRemoteSourceTableBuilderTest::InitBuilder(bool areDeletionsDetected)
+{
+	m_builderPtr.reset(new icomp::TSimComponentWrap<CSimNameTableBuilderComp>);
+	m_builderPtr->SetRef("SourceCollection", m_collectionPtr);
+	m_builderPtr->SetIdAttr("TableName", QByteArrayLiteral("Names"));
+	m_builderPtr->SetIdAttr("CreateTableScriptPath", m_scriptDir.filePath(QStringLiteral("CreateTable.sql")).toUtf8());
+	m_builderPtr->SetIdAttr("ObjectIdColumn", QByteArrayLiteral("DocumentId"));
+	m_builderPtr->SetIdAttr("ModificationTimeField", QByteArrayLiteral("LastModified"));
+	m_builderPtr->SetIdAttr("SourceIdField", QByteArrayLiteral("Id"));
+	m_builderPtr->SetIdAttr("StateFilterParamId", QByteArrayLiteral("State"));
+	m_builderPtr->SetIntAttr("RemoteSourcePageSize", s_pageSize);
+	m_builderPtr->SetBoolAttr("ReconcileDeletions", areDeletionsDetected);
+	m_builderPtr->SetBoolAttr("DetectDeletions", areDeletionsDetected);
+	m_builderPtr->InitComponent();
+}
+
 
 QStringList CRemoteSourceTableBuilderTest::GetCachedNames(imtduckdb::IDuckConnection& connection) const
 {

@@ -29,8 +29,15 @@ public:
 
 	bool failAfterMerge = false;
 
+	/// What happened, in its order: "page:N" for a page of N objects and "row" for a row.
+	mutable QStringList calls;
+
+	/// What the objects of a page refer to cannot be read.
+	bool isPreparationFailing = false;
+
 protected:
 	// reimplemented (imtcache::CSourceCollectionCacheTableBuilderCompBase)
+	virtual bool PreparePage(const imtbase::IObjectCollection& page, QString& errorMessage) const override;
 	virtual QStringList GetColumnNames() const override;
 	virtual bool MapRow(const imtbase::IObjectCollectionIterator& iterator, QVariantList& rowValues) const override;
 	virtual bool RemoveDeletedRows(
@@ -57,8 +64,17 @@ private slots:
 	void UpdateTakesTheLastStateOfAChangedObjectTest();
 	void UpdateRemovesRowsLostBetweenPagesTest();
 	void FailedUpdateRollsBackLostRowsTest();
+	void EachPageIsPreparedBeforeItsRowsTest();
+	void FailedPreparationFailsTheBuildTest();
+	void UpdateRemovesRowsMissingFromSourceByIdsTest();
+	void UpdateKeepsRowsIfTheIdsCannotBeReadTest();
 
 private:
+	/**
+		\param areDeletionsDetected - An update removes the rows of the objects the source does not have any more.
+	*/
+	void InitBuilder(bool areDeletionsDetected);
+
 	/**
 		The names in the cache by the numbers of the objects, as "1:name", in the order of the numbers.
 	*/

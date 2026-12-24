@@ -6,6 +6,7 @@
 #include <algorithm>
 
 // ACF includes
+#include <ilog/CMessage.h>
 #include <iprm/CNameParam.h>
 #include <iprm/TParamsPtr.h>
 #include <istd/TSingleFactory.h>
@@ -24,6 +25,20 @@ void CSimPagedCollectionComp::SetItem(const QByteArray& itemId, const QString& n
 	std::sort(m_items.begin(), m_items.end(), [](const Item& left, const Item& right){
 		return left.changedAt != right.changedAt ? left.changedAt < right.changedAt : left.id < right.id;
 	});
+}
+
+
+void CSimPagedCollectionComp::RemoveItem(const QByteArray& itemId)
+{
+	m_items.removeIf([&itemId](const Item& item){
+		return item.id == itemId;
+	});
+}
+
+
+int CSimPagedCollectionComp::GetPageCount() const
+{
+	return m_pageCount;
 }
 
 
@@ -77,6 +92,33 @@ imtbase::IObjectCollectionUniquePtr CSimPagedCollectionComp::CreateSubCollection
 int CSimPagedCollectionComp::GetElementsCount(const iprm::IParamsSet* /*selectionParamsPtr*/, ilog::IMessageConsumer* /*logPtr*/) const
 {
 	return m_items.size();
+}
+
+
+imtbase::ICollectionInfo::Ids CSimPagedCollectionComp::GetElementIds(
+			int /*offset*/,
+			int /*count*/,
+			const iprm::IParamsSet* /*selectionParamsPtr*/,
+			ilog::IMessageConsumer* logPtr) const
+{
+	Ids retVal;
+	if (isIdReadFailing){
+		if (logPtr != nullptr){
+			logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(
+						istd::IInformationProvider::IC_ERROR,
+						0,
+						QStringLiteral("The element list could not be read"),
+						QStringLiteral("CSimPagedCollectionComp"))));
+		}
+
+		return retVal;
+	}
+
+	for (const Item& item : m_items){
+		retVal.push_back(item.id);
+	}
+
+	return retVal;
 }
 
 

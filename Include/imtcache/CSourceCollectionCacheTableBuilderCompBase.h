@@ -63,6 +63,14 @@ protected:
 	*/
 	const imtbase::IObjectCollection* GetSourceCollection() const;
 
+	/**
+		Called with each page of a remote source before MapRow gets its objects, so that a subclass can read what they refer
+		to with one request instead of one for each object. The page is gone after its last row. The builds of one table do
+		not run at the same time.
+		\return false when what the page refers to could not be read, leaving \a errorMessage set. The build fails then.
+	*/
+	virtual bool PreparePage(const imtbase::IObjectCollection& page, QString& errorMessage) const;
+
 	// reimplemented (imtcache::CCacheTableBuilderCompBase)
 	virtual bool LoadRows(
 				imtduckdb::IDuckConnection& connection,

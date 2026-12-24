@@ -12,6 +12,7 @@
 
 // ACF includes
 #include <idoc/IDocumentMetaInfo.h>
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
 #include <istd/TInterfacePtr.h>
 
@@ -32,6 +33,12 @@ namespace imtcache
 const imtbase::IObjectCollection* CSourceCollectionCacheTableBuilderCompBase::GetSourceCollection() const
 {
 	return m_sourceCollectionCompPtr.GetPtr();
+}
+
+
+bool CSourceCollectionCacheTableBuilderCompBase::PreparePage(const imtbase::IObjectCollection& /*page*/, QString& /*errorMessage*/) const
+{
+	return true;
 }
 
 
@@ -365,6 +372,10 @@ bool CSourceCollectionCacheTableBuilderCompBase::ReadRemoteRows(
 			return false;
 		}
 
+		if (!disabledOnly && !PreparePage(*pagePtr, errorMessage)){
+			return false;
+		}
+
 		istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr(pagePtr->CreateObjectCollectionIterator());
 		if (!iteratorPtr.IsValid()){
 			errorMessage = QStringLiteral("a page of the source collection cannot be iterated");
@@ -481,8 +492,8 @@ bool CSourceCollectionCacheTableBuilderCompBase::RemoveRowsMissingFromSource(
 			BuildResult& result) const
 {
 	QSet<QString> activeIds;
-	const auto collectActive = [&](const imtbase::IObjectCollectionIterator& iterator){
-		const QUuid documentUuid = QUuid(iterator.GetObjectId());
+	const auto collectActive = [&activeIds](const QByteArray& objectId){
+		const QUuid documentUuid = QUuid(objectId);
 		if (documentUuid.isNull()){
 			return;
 		}
@@ -491,22 +502,26 @@ bool CSourceCollectionCacheTableBuilderCompBase::RemoveRowsMissingFromSource(
 	};
 
 	if (*m_remoteSourcePageSizeAttrPtr > 0){
-		QString readError;
-		const bool isRead = ReadRemoteRows(
-					QDateTime(),
-					false,
-					[&](const imtbase::IObjectCollectionIterator& iterator, const QDateTime&){
-						collectActive(iterator);
-					},
-					readError
-		);
-		if (!isRead){
+		/**
+			The ids alone, in one request: the pages would bring every object of the source with its data.
+		*/
+		ilog::CMessageContainer selectionLog;
+		const imtbase::ICollectionInfo::Ids sourceIds = m_sourceCollectionCompPtr->GetElementIds(
+					0,
+					-1,
+					nullptr,
+					&selectionLog);
+		if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
 			/**
 				Deleting on the strength of a failed read would empty the table.
 			*/
-			result.errorMessage = QStringLiteral("Unable to read the active rows of %1. Error: %2").arg(GetCacheTableName(), readError);
+			result.errorMessage = QStringLiteral("Unable to read the ids of the active rows of %1").arg(GetCacheTableName());
 
 			return false;
+		}
+
+		for (const QByteArray& sourceId : sourceIds){
+			collectActive(sourceId);
 		}
 	}
 	else{
@@ -524,7 +539,7 @@ bool CSourceCollectionCacheTableBuilderCompBase::RemoveRowsMissingFromSource(
 		}
 
 		while (iteratorPtr->Next()){
-			collectActive(*iteratorPtr);
+			collectActive(iteratorPtr->GetObjectId());
 		}
 	}
 

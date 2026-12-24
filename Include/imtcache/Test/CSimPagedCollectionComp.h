@@ -37,6 +37,13 @@ public:
 	*/
 	void SetItem(const QByteArray& itemId, const QString& name, const QDateTime& changedAt);
 
+	void RemoveItem(const QByteArray& itemId);
+
+	/**
+		The number of the pages given so far.
+	*/
+	int GetPageCount() const;
+
 	// reimplemented (imtbase::IObjectCollection)
 	virtual imtbase::IObjectCollectionUniquePtr CreateSubCollection(
 				int offset = 0,
@@ -47,9 +54,17 @@ public:
 	virtual int GetElementsCount(
 				const iprm::IParamsSet* selectionParamsPtr = nullptr,
 				ilog::IMessageConsumer* logPtr = nullptr) const override;
+	virtual Ids GetElementIds(
+				int offset = 0,
+				int count = -1,
+				const iprm::IParamsSet* selectionParamsPtr = nullptr,
+				ilog::IMessageConsumer* logPtr = nullptr) const override;
 
 	/// Called after a page was given, with the number of the pages given so far.
 	std::function<void(int)> onPageGiven;
+
+	/// The ids cannot be read, as from a server that does not respond.
+	bool isIdReadFailing = false;
 
 private:
 	struct Item
