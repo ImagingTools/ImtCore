@@ -10,6 +10,7 @@ FilterDelegateBase {
 
 	property bool canTimeRangeEdit: true
 	property bool showFilterDetails: false
+	maximumValueWidth: showFilterDetails ? Style.sizeHintXS : Style.sizeHintXXXS
 
 	property TimeFilter timeFilter: TimeFilter{}
 
@@ -133,7 +134,8 @@ FilterDelegateBase {
 					timeDelegateFilter.mainButtonText = baseText + " (" + range.begin.getFullYear() + ")"
 				}
 				else{
-					let startStr = _internal.formatShortMonth(range.begin)
+					let isSameMonth = range.begin.getMonth() === range.end.getMonth()
+					let startStr = isSameMonth ? String(range.begin.getDate()).padStart(2, '0') : _internal.formatShortMonth(range.begin)
 					let endStr = _internal.formatShortMonth(range.end)
 		
 					timeDelegateFilter.mainButtonText = baseText + " (" + startStr + " - " + endStr + ")"
@@ -171,7 +173,7 @@ FilterDelegateBase {
 			if (unit === "Week" && mode === "For"){
 				let end = new Date(now)
 				let begin = new Date(now)
-				begin.setDate(begin.getDate() - 7)
+				begin.setDate(begin.getDate() - 6) // today is one of the 7 days, as on the server
 				return{ begin: begin, end: end }
 			}
 	

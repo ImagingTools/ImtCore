@@ -217,6 +217,35 @@ TestCase {
 		compare(document.service.calls, [["undo", "doc", 1], ["redo", "doc", 1]])
 	}
 
+	// The change sent just before is a step of its own: Undo waits until the document has it
+	function test_undoWaitsForTheUpdate(){
+		let document = openDocument("Name", false)
+		let controller = controllerOf(document.service)
+		controller.waitForUpdatesBeforeSave = true
+
+		document.views[0].doUpdateModel()
+		compare(controller.updateCount, 1)
+		document.views[0].commandActivated("Undo")
+		compare(document.service.calls, [])
+
+		controller.documentUpdated("doc")
+		compare(document.service.calls, [["undo", "doc", 1]])
+	}
+
+	function test_undoIsDroppedWhenTheUpdateFailed(){
+		let document = openDocument("Name", false)
+		let controller = controllerOf(document.service)
+		controller.waitForUpdatesBeforeSave = true
+
+		document.views[0].doUpdateModel()
+		document.views[0].commandActivated("Undo")
+		controller.updateDocumentFailed("doc", "refused")
+		compare(document.service.calls, [])
+
+		document.views[0].commandActivated("Undo")
+		compare(document.service.calls, [["undo", "doc", 1]])
+	}
+
 	function notifyChanged(service, sourceId, changeIds){
 		service.documentManagerChanged(EDocumentOperationEnum.s_documentChanged, "obj", "doc", "Name", sourceId, changeIds)
 	}

@@ -115,6 +115,18 @@ ControlBase {
     }
 
 
+    // Gives what was typed at once, without waiting for the pause after typing (event "CommitInput")
+    function commitInput(){
+        if (editingFinishedTimer.running){
+            editingFinishedTimer.stop();
+            containerTextEdit.editingFinished();
+        }
+    }
+
+    Component.onDestruction: {
+        Events.unSubscribeEvent("CommitInput", containerTextEdit.commitInput);
+    }
+
     Timer {
         id: editingFinishedTimer;
         interval: 1000;
@@ -255,6 +267,7 @@ ControlBase {
                 containerTextEdit.textEdited();
 
                 editingFinishedTimer.restart();
+                Events.subscribeEvent("CommitInput", containerTextEdit.commitInput);
                 console.log("CustomTextEdit onTextEdited");
             }
         }

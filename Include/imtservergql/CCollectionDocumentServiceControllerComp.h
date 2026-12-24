@@ -127,6 +127,7 @@ private:
 				const QByteArray& workspaceId,
 				const QByteArray& documentId,
 				imtbase::IOperationContext& operationContext) const;
+	QString GetObjectTypeName(const QByteArray& typeId) const;
 	void CreateUserActionLog(
 				const QByteArray& workspaceId,
 				const QByteArray& documentId,

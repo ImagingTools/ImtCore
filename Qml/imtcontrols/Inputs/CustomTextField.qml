@@ -92,6 +92,18 @@ FocusScope {
 		textField.text = text;// for web TEMP!!!
 	}
 	
+	// Gives what was typed at once, without waiting for the pause after typing (event "CommitInput")
+	function commitInput(){
+		if (editingFinishedTimer.running && containerTextField.autoEditingFinished){
+			editingFinishedTimer.stop();
+			containerTextField.editingFinished();
+		}
+	}
+
+	Component.onDestruction: {
+		Events.unSubscribeEvent("CommitInput", containerTextField.commitInput);
+	}
+
 	function select(from, to){
 		textField.select(from, to)
 	}
@@ -252,6 +264,7 @@ FocusScope {
 			containerTextField.textEdited();
 			
 			editingFinishedTimer.restart();
+			Events.subscribeEvent("CommitInput", containerTextField.commitInput);
 		}
 		
 		onEditingFinished: {

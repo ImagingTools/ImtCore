@@ -916,6 +916,21 @@ void CCollectionDocumentServiceControllerComp::GenerateDocumentChanges(
 }
 
 
+QString CCollectionDocumentServiceControllerComp::GetObjectTypeName(const QByteArray& typeId) const
+{
+	const iprm::IOptionsList* typesPtr = m_objectCollectionCompPtr.IsValid() ? m_objectCollectionCompPtr->GetObjectTypesInfo() : nullptr;
+	if (typesPtr != nullptr){
+		for (int i = 0; i < typesPtr->GetOptionsCount(); ++i){
+			if (typesPtr->GetOptionId(i) == typeId){
+				return typesPtr->GetOptionName(i);
+			}
+		}
+	}
+
+	return QString::fromUtf8(typeId);
+}
+
+
 void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 			const QByteArray& workspaceId,
 			const QByteArray& documentId,
@@ -936,7 +951,7 @@ void CCollectionDocumentServiceControllerComp::CreateUserActionLog(
 	for (const imtdoc::IDocumentService::DocumentListItem& documentItem : documentList){
 		if (documentItem.documentId == documentId){
 			targetInfo.typeId = documentItem.typeId;
-			targetInfo.typeName = QString::fromUtf8(documentItem.typeId);
+			targetInfo.typeName = GetObjectTypeName(documentItem.typeId);
 			break;
 		}
 	}

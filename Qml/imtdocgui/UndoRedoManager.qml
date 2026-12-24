@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Acf 1.0
 import com.imtcore.imtqml 1.0
+import imtcontrols 1.0
 
 // Undo history for a document model.
 //
@@ -72,8 +73,9 @@ Item {
 
 		// Anything still waiting is a step of its own, and it has to land before
 		// this one is taken back - otherwise the edit being undone was never
-		// recorded and undo would jump past it.
-		flushSnapshot()
+		// recorded and undo would jump past it. That holds for text still being
+		// typed as well.
+		commitPendingEdits()
 
 		if (internal.m_undoStack.length === 0){
 			return
@@ -102,7 +104,7 @@ Item {
 			return
 		}
 
-		flushSnapshot()
+		commitPendingEdits()
 
 		if (internal.m_redoStack.length === 0){
 			return
@@ -267,6 +269,13 @@ Item {
 	}
 
 
+	function commitPendingEdits()
+	{
+		Events.sendEvent("CommitInput")
+		flushSnapshot()
+	}
+
+
 	// Records the step the pending edits belong to, if there is one waiting.
 	function flushSnapshot()
 	{
@@ -383,7 +392,7 @@ Item {
 		sequence: "Ctrl+Z"
 		enabled: true
 		onActivated: {
-			undoRedoManager.flushSnapshot()
+			undoRedoManager.commitPendingEdits()
 
 			if (undoRedoManager.getAvailableUndoSteps() > 0){
 				undoRedoManager.commandHandle("Undo")
@@ -395,7 +404,7 @@ Item {
 		sequence: "Ctrl+Shift+Z"
 		enabled: true
 		onActivated: {
-			undoRedoManager.flushSnapshot()
+			undoRedoManager.commitPendingEdits()
 
 			if (undoRedoManager.getAvailableRedoSteps() > 0){
 				undoRedoManager.commandHandle("Redo")

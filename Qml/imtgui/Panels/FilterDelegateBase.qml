@@ -27,6 +27,8 @@ Item {
 	property string name
 	property string mainButtonText: name
 	property int valueTextFormat: Text.PlainText
+	// A longer value is cut on the chip
+	property int maximumValueWidth: Style.sizeHintXXXS
 	property bool isActive: false
 	property bool readOnly: false
 	property FilterMenu filterMenu: null
@@ -192,7 +194,7 @@ Item {
 				anchors.verticalCenter: parent.verticalCenter
 
 				visible: filterDelegateBase.valueText !== ""
-				width: valueLabel.visible ? Math.min(valueMetrics.width, Style.sizeHintXXXS) : 0
+				width: valueLabel.visible ? Math.min(valueMetrics.width, filterDelegateBase.maximumValueWidth) : 0
 				text: filterDelegateBase.valueText
 				textFormat: filterDelegateBase.valueTextFormat
 				font.family: Style.fontFamilyBold
