@@ -162,6 +162,16 @@ class Item extends QtObject {
         engine.markDirty(this, ALL)
     }
 
+    // The CSS filter of an effect. WebKit does not repaint what a shadow or a blur paints outside the box when an ancestor
+    // moves and leaves traces of it; in a compositing layer of its own the element is moved with all it paints.
+    // Only there: the other browsers repaint it right, and a layer costs memory and can blur scaled content.
+    static $setFilter(dom, filter){
+        let outside = filter.includes('drop-shadow(') || filter.includes('blur(')
+        let isWebKit = typeof navigator !== 'undefined' && !!navigator && /^Apple/.test(String(navigator.vendor || ''))
+        dom.style.filter = filter
+        dom.style.willChange = outside && isWebKit ? 'transform' : ''
+    }
+
     // QQuickItemPrivate::setEffectiveEnableRecur: enabled reads false below a disabled item; each item whose effective value
     // changes emits enabledChanged. The focus is updated once, from the item whose own value changed.
     $setOwnEnabled(value){
