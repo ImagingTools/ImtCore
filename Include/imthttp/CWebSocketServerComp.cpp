@@ -2,13 +2,17 @@
 #include <imthttp/CWebSocketServerComp.h>
 
 
+// Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <iprm/IEnableableParam.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
-#include <imthttp/CHttpResponse.h>
 #include <imthttp/CWebSocketRequest.h>
 #include <imthttp/CWebSocketThread.h>
 
@@ -57,16 +61,15 @@ void CWebSocketServerComp::RegisterSender(const QByteArray& clientId, QWebSocket
 {
 	QWriteLocker locker(&m_sendersLock);
 
-	// The sender lives in the main thread, but it can be released in another one (SendResponse of a worker): it is deleted in its thread,
-	// after the data it has queued for sending
-	QSharedPointer<CWebSocketSender> socketSender(new CWebSocketSender(webSocketPtr), &QObject::deleteLater);
-	QThread* mainThread = QCoreApplication::instance()->thread();
-	if (mainThread == nullptr){
-		Q_ASSERT(false);
-	}
-	socketSender->moveToThread(mainThread);
+	m_senders.insert(clientId, CreateSender(webSocketPtr));
+}
 
-	m_senders.insert(clientId, socketSender);
+
+void CWebSocketServerComp::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, QWebSocket* webSocketPtr)
+{
+	QWriteLocker locker(&m_sendersLock);
+
+	m_pendingQueries.insert(requestId, PendingQuery{queryId, CreateSender(webSocketPtr)});
 }
 
 
@@ -122,43 +125,29 @@ bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstRespon
 		return false;
 	}
 
-	// A GraphQL query that a client sends over its socket ("type": "query") is processed by a worker as an HTTP request
-	// (CWebSocketThread::ProcessTextMessage), whose ID is not the ID of the query: the socket is registered by the ID of the query,
-	// which the response carries in its header "id". The client waits for the answer as "query_data" with this ID.
-	QByteArray queryId;
-	if (dynamic_cast<const CHttpResponse*>(response.GetPtr()) != nullptr){
-		queryId = response->GetHeaders().value(QByteArrayLiteral("id"));
-	}
-
-	if (queryId.isEmpty()){
-		QReadLocker locker(&m_sendersLock);
-
-		CWebSocketSender* sender = m_senders.value(requestId).data();
-		if (sender != nullptr){
-			QByteArray data = response->GetData();
-
-			return sender->SendData(data);
-		}
-
-		return false;
-	}
-
-	const QByteArray payload = response->GetData();
-	const QByteArray data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
-				+ queryId
-				+ QByteArrayLiteral("\",\"payload\":")
-				+ (payload.isEmpty() ? QByteArrayLiteral("{}") : payload)
-				+ QByteArrayLiteral("}");
-
-	// A query is answered once: its sender is not kept until the connection is closed
-	QSharedPointer<CWebSocketSender> senderPtr;
+	// A GraphQL query of a client is processed by a worker as an HTTP request, the client waits for the answer as "query_data". A query is
+	// answered once: it is not kept until the connection is closed
+	PendingQuery query;
 	{
 		QWriteLocker locker(&m_sendersLock);
 
-		senderPtr = m_senders.take(queryId);
+		query = m_pendingQueries.take(requestId);
 	}
 
-	return !senderPtr.isNull() && senderPtr->SendData(data);
+	if (!query.senderPtr.isNull()){
+		return query.senderPtr->SendData(CreateQueryDataMessage(query.queryId, *response));
+	}
+
+	QReadLocker locker(&m_sendersLock);
+
+	CWebSocketSender* sender = m_senders.value(requestId).data();
+	if (sender != nullptr){
+		QByteArray data = response->GetData();
+
+		return sender->SendData(data);
+	}
+
+	return false;
 }
 
 
@@ -443,6 +432,56 @@ bool CWebSocketServerComp::ListenAgain(quint16 port)
 }
 
 
+QSharedPointer<CWebSocketSender> CWebSocketServerComp::CreateSender(QWebSocket* webSocketPtr)
+{
+	// The sender lives in the main thread, but it can be released in another one (SendResponse of a worker): it is deleted in its thread,
+	// after the data it has queued for sending
+	QSharedPointer<CWebSocketSender> senderPtr(new CWebSocketSender(webSocketPtr), &QObject::deleteLater);
+	QThread* mainThread = QCoreApplication::instance()->thread();
+	if (mainThread == nullptr){
+		Q_ASSERT(false);
+	}
+	senderPtr->moveToThread(mainThread);
+
+	return senderPtr;
+}
+
+
+QByteArray CWebSocketServerComp::CreateQueryDataMessage(const QByteArray& queryId, const IResponse& response)
+{
+	QByteArray payload = response.GetData();
+
+	QJsonObject envelope;
+	envelope.insert(QStringLiteral("type"), QStringLiteral("query_data"));
+	envelope.insert(QStringLiteral("id"), QString::fromUtf8(queryId));
+
+	int httpStatus = 0;
+	QByteArray statusText;
+	const bool hasStatus = response.GetProtocolEngine().GetProtocolStatusCode(response.GetStatusCode(), httpStatus, statusText);
+	if (hasStatus && httpStatus >= 400){
+		envelope.insert(QStringLiteral("status"), httpStatus);
+
+		// The body of a failure can be empty (401) or a text
+		if (!QJsonDocument::fromJson(payload).isObject()){
+			QJsonObject error;
+			error.insert(QStringLiteral("message"), QString::fromUtf8(statusText));
+			error.insert(QStringLiteral("extensions"), QJsonObject{{QStringLiteral("type"), QStringLiteral("Error")}});
+
+			payload = QJsonDocument(QJsonObject{{QStringLiteral("errors"), QJsonArray{error}}}).toJson(QJsonDocument::Compact);
+		}
+	}
+	else if (payload.isEmpty()){
+		payload = QByteArrayLiteral("{}");
+	}
+
+	// The payload is JSON already and can be large: it is not parsed to be written again
+	QByteArray message = QJsonDocument(envelope).toJson(QJsonDocument::Compact);
+	message.chop(1);
+
+	return message + QByteArrayLiteral(",\"payload\":") + payload + QByteArrayLiteral("}");
+}
+
+
 bool CWebSocketServerComp::EnsureServerStarted()
 {
 	bool retVal = false;
@@ -597,6 +636,10 @@ void CWebSocketServerComp::OnSocketDisconnected()
 				m_senderLoginStatusMap.remove(key);
 				removedKeys.append(key);
 			}
+		}
+
+		for (auto queryIter = m_pendingQueries.begin(); queryIter != m_pendingQueries.end();){
+			queryIter = (socketObjectPtr == queryIter->senderPtr->GetSocket().data()) ? m_pendingQueries.erase(queryIter) : std::next(queryIter);
 		}
 	}
 
