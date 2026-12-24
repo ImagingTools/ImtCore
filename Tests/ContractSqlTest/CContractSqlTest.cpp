@@ -1878,9 +1878,9 @@ public:
 	I_BEGIN_COMPONENT(CTestUserDelegateComp);
 	I_END_COMPONENT;
 
-	QString GetTenantFilter(const QByteArray& tenantId) const
+	QString GetTenantFilter(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode) const
 	{
-		return CreateTenantBindingFilterQuery(tenantId);
+		return CreateTenantBindingFilterQuery(tenantId, filterMode);
 	}
 
 	QByteArray GetBindingInsert(const QByteArray& tenantId, const QByteArray& userId, const imtbase::IOperationContext* operationContextPtr) const
@@ -1915,11 +1915,11 @@ bool CreateUserIn(CTestUserDelegateComp& delegate, int tenantNumber, int userNum
 }
 
 
-// The users the organization sees, by their numbers
-QStringList UsersSeenBy(const CTestUserDelegateComp& delegate, int tenantNumber)
+// The users the organization sees, or those hidden from it with TFM_EXCLUDE, by their numbers
+QStringList UsersSeenBy(const CTestUserDelegateComp& delegate, int tenantNumber, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE)
 {
-	const QString filter = delegate.GetTenantFilter(TenantId(tenantNumber));
-	const QStringList ids = SelectStrings(QStringLiteral(R"(SELECT root."DocumentId" FROM "Users" root WHERE root."State" = 'Active' AND %1)").arg(filter));
+	const QString filter = delegate.GetTenantFilter(TenantId(tenantNumber), filterMode);
+	const QStringList ids = SelectStrings(QStringLiteral(R"(SELECT CAST(root."DocumentId" AS TEXT) FROM "Users" root WHERE root."State" = 'Active' AND %1)").arg(filter));
 
 	QStringList retVal;
 	for (const QString& id : ids){
@@ -2004,6 +2004,11 @@ void CContractSqlTest::testExternalUsers_CreatedByTheOrganization()
 				QStringLiteral("1"), QStringLiteral("13"), QStringLiteral("2"), QStringLiteral("3"), QStringLiteral("4"),
 				QStringLiteral("5"), QStringLiteral("6"), QStringLiteral("9")}));
 	QCOMPARE(UsersSeenBy(delegate.GetImpl(), 2), QStringList({QStringLiteral("7"), QStringLiteral("9")}));
+
+	// Every active user is either seen or hidden
+	const int activeUserCount = SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Users" WHERE "State" = 'Active')")).size();
+	QCOMPARE(UsersSeenBy(delegate.GetImpl(), 1).size() + UsersSeenBy(delegate.GetImpl(), 1, imtauth::TFM_EXCLUDE).size(), activeUserCount);
+	QCOMPARE(UsersSeenBy(delegate.GetImpl(), 2).size() + UsersSeenBy(delegate.GetImpl(), 2, imtauth::TFM_EXCLUDE).size(), activeUserCount);
 
 	// A deleted user loses his creator, and only that binding
 	QVERIFY(Exec(QString::fromUtf8(delegate->GetBindingDelete({UserId(13)}))));

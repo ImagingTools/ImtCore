@@ -386,34 +386,43 @@ QString CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery(const QByteArr
 				? QStringLiteral(R"(%1."Tenants")").arg(QString::fromUtf8(*m_tableSchemaAttrPtr))
 				: QStringLiteral(R"("Tenants")");
 
-	const QString membershipLookup = IsSQLite()
-				? QStringLiteral(R"(SELECT 1 FROM %1 memberships WHERE memberships."UserId" = %2 AND memberships."TenantId" = '%3' AND memberships."IsActive" = 1)")
-				: QStringLiteral(R"(SELECT 1 FROM %1 memberships WHERE memberships."UserId"::text = %2 AND memberships."TenantId"::text = '%3' AND memberships."IsActive")");
-	const QString creatorLookup = IsSQLite()
-				? QStringLiteral(R"(SELECT 1 FROM %1 tenants WHERE tenants."CreatorId" = %2 AND tenants."Id" = '%3')")
-				: QStringLiteral(R"(SELECT 1 FROM %1 tenants WHERE tenants."CreatorId"::text = %2 AND tenants."Id"::text = '%3')");
-
-	// The unique key (TenantId, EntityType, EntityId) of the bindings serves this lookup
-	const QString createdLookup = QStringLiteral(R"(SELECT 1 FROM %1 created WHERE created."EntityType" = '%2' AND created."EntityId" = %3 AND created."TenantId" = '%4')");
-
+	/**
+		The ids of the visible users are selected as sets, so that the database reads each of them once and joins it with the
+		users. A UNION ALL inside of EXISTS is executed again for every user, and the list of a large installation does not
+		finish in time.
+	*/
 	const QString encodedTenantId = SqlEncode(QString::fromUtf8(tenantId));
-	QString query = membershipLookup.arg(membershipsTableName, GetDocumentIdTextExpression(), encodedTenantId)
-				+ QStringLiteral(" UNION ALL ")
-				+ creatorLookup.arg(tenantsTableName, GetDocumentIdTextExpression(), encodedTenantId);
+	const QString memberSelection = IsSQLite()
+				? QStringLiteral(R"(SELECT memberships."UserId" AS "VisibleId" FROM %1 memberships WHERE memberships."TenantId" = '%2' AND memberships."IsActive" = 1)")
+				: QStringLiteral(R"(SELECT memberships."UserId"::text AS "VisibleId" FROM %1 memberships WHERE memberships."TenantId"::text = '%2' AND memberships."IsActive")");
+	const QString creatorSelection = IsSQLite()
+				? QStringLiteral(R"(SELECT tenants."CreatorId" AS "VisibleId" FROM %1 tenants WHERE tenants."Id" = '%2')")
+				: QStringLiteral(R"(SELECT tenants."CreatorId"::text AS "VisibleId" FROM %1 tenants WHERE tenants."Id"::text = '%2')");
+
+	QStringList visibleIdSelections;
+	visibleIdSelections << memberSelection.arg(membershipsTableName, encodedTenantId);
+	visibleIdSelections << creatorSelection.arg(tenantsTableName, encodedTenantId);
 
 	const QByteArray creatorEntityType = GetCreatorBindingEntityType();
 	if (!creatorEntityType.isEmpty()){
-		query += QStringLiteral(" UNION ALL ")
-					+ createdLookup.arg(
+		visibleIdSelections << QStringLiteral(R"(SELECT created."EntityId" AS "VisibleId" FROM %1 created WHERE created."EntityType" = '%2' AND created."TenantId" = '%3')")
+					.arg(
 								CreateTenantBindingTableName(),
 								SqlEncode(QString::fromUtf8(creatorEntityType)),
-								GetDocumentIdTextExpression(),
 								encodedTenantId);
 	}
 
-	return filterMode == imtauth::TFM_EXCLUDE
-				? QStringLiteral("NOT EXISTS (%1)").arg(query)
-				: QStringLiteral("EXISTS (%1)").arg(query);
+	if (filterMode != imtauth::TFM_EXCLUDE){
+		return QStringLiteral("%1 IN (%2)").arg(GetDocumentIdTextExpression(), visibleIdSelections.join(QStringLiteral(" UNION ALL ")));
+	}
+
+	// NOT IN is no join: a set that does not fit into the memory of the query is searched through for every user
+	QStringList hiddenConditions;
+	for (const QString& visibleIdSelection : std::as_const(visibleIdSelections)){
+		hiddenConditions << QStringLiteral(R"(NOT EXISTS (SELECT 1 FROM (%1) visible WHERE visible."VisibleId" = %2))").arg(visibleIdSelection, GetDocumentIdTextExpression());
+	}
+
+	return hiddenConditions.join(QStringLiteral(" AND "));
 }
 
 
