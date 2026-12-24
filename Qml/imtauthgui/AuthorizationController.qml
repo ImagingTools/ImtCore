@@ -138,6 +138,7 @@ QtObject {
 	property bool __followDeferred: false
 	readonly property string __followDeferredMessageId: "SessionReplacedInAnotherTab"
 	readonly property string __organizationClosedMessageId: "OrganizationClosed"
+	readonly property string __sessionEndedMessageId: "SessionEnded"
 	property var __pendingRetryQueue: []
 	// Part of the lifetime of an access token after which it is refreshed ahead
 	property real refreshAheadRatio: 0.8
@@ -271,6 +272,7 @@ QtObject {
 	}
 
 	onLoggedIn: {
+		PopupManager.closeMessage(root.__sessionEndedMessageId)
 		root.__clearPreparedLogins()
 		root.__startTenantTracking()
 		root.__accessSubscription.registerSubscription()
@@ -1512,8 +1514,11 @@ QtObject {
 		let ownsSettings = ownsSession && (!root.storage.value("Login_storedRefreshToken", "") || root.rememberMe)
 		root.__endSessionWork()
 		PopupManager.closeMessage(root.__organizationClosedMessageId)
+		// Stays until the next sign-in: the session may end while nobody looks at the screen
 		if (reasonMessage && reasonMessage !== ""){
-			PopupManager.addWarningMessage(reasonMessage, true)
+			let message = root.canSwitchTenantImplicitly(false) ? reasonMessage
+					: reasonMessage + " " + qsTr("Changes that were not saved may be lost.")
+			PopupManager.addWarningMessage(message, false, root.__sessionEndedMessageId)
 		}
 
 		userTokenProvider.login = ""

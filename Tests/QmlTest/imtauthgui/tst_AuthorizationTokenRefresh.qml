@@ -641,6 +641,37 @@ TestCase {
 		compare(popupContainer.findMessage(AuthorizationController.__followDeferredMessageId), -1)
 	}
 
+	function textsOf(item){
+		let texts = item.text !== undefined ? [String(item.text)] : []
+		for (let i = 0; i < item.children.length; ++i)
+			texts = texts.concat(textsOf(item.children[i]))
+		return texts
+	}
+
+	// The reason of an ended session is still there when the user comes back, and names the lost changes
+	function test_reasonOfTheEndedSessionStays_data(){
+		return [
+			{tag: "unsaved work", unsaved: true, message: "Ended. Changes that were not saved may be lost."},
+			{tag: "nothing unsaved", unsaved: false, message: "Ended."}
+		]
+	}
+
+	function test_reasonOfTheEndedSessionStays(data){
+		PopupManager.popupContainer = popupContainer
+		testCase.hasUnsavedWork = data.unsaved
+
+		AuthorizationController.logoutForce("Ended.")
+
+		verify(popupContainer.findMessage(AuthorizationController.__sessionEndedMessageId) >= 0, "The reason is shown")
+		tryVerify(function(){ return textsOf(popupContainer).indexOf(data.message) >= 0 })
+		wait(400)
+		verify(popupContainer.findMessage(AuthorizationController.__sessionEndedMessageId) >= 0, "Not closed by a timer")
+
+		testCase.hasUnsavedWork = false
+		AuthorizationController.loggedIn()
+		compare(popupContainer.findMessage(AuthorizationController.__sessionEndedMessageId), -1, "Gone with the next sign-in")
+	}
+
 	// A save refused in the closed session ends: the document is not left behind its loading indicator
 	function test_refusedSaveOfADocumentEnds_data(){
 		return [{tag: "unauthorized", status: 401}, {tag: "forbidden", status: 403}]
