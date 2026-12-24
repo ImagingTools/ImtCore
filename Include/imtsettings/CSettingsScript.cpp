@@ -100,7 +100,8 @@ bool CSettingsScript::LoadValues(
 			QStringList& warnings,
 			QString& errorMessage,
 			QStringList* legacyMissingPtr,
-			QStringList* legacyAddedPtr) const
+			QStringList* legacyAddedPtr,
+			QStringList* defaultsReplacedPtr) const
 {
 	QJsonValue result;
 	const QJsonObject arguments{
@@ -136,6 +137,14 @@ bool CSettingsScript::LoadValues(
 		const QJsonArray addedItems = resultObject.value(QStringLiteral("legacyAdded")).toArray();
 		for (const QJsonValue& item : addedItems){
 			legacyAddedPtr->append(item.toString());
+		}
+	}
+
+	if (defaultsReplacedPtr != nullptr){
+		defaultsReplacedPtr->clear();
+		const QJsonArray replacedItems = resultObject.value(QStringLiteral("defaultsReplaced")).toArray();
+		for (const QJsonValue& item : replacedItems){
+			defaultsReplacedPtr->append(item.toString());
 		}
 	}
 

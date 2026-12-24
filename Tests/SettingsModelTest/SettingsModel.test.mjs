@@ -588,3 +588,117 @@ test("describe refuses a restart that is not true or false", () => {
 	assert.match(invoke("describe", withEnum({"restart": "yes"}), {}).message, /the parameter 'TracingLevel' has the restart 'yes'/);
 	assert.equal(invoke("describe", withEnum({"restart": true}), {}).successful, true);
 });
+
+// Defaults changed in a new version of the schema (replacesDefaults)
+
+const sessionLifetime = {
+	"id": "SessionLifetime",
+	"name": "Session lifetime (s)",
+	"type": "integer",
+	"default": 28800,
+	"min": 60,
+	"max": 31536000,
+	"replacesDefaults": [86400],
+	"legacyPath": "Sessions/SessionLifetime"
+};
+
+function withSessions(...nodes){
+	return {"schemaVersion": 1, "parameters": [{"id": "Sessions", "type": "group", "parameters": nodes}]};
+}
+
+function sessionsFile(values){
+	return JSON.stringify({"formatVersion": 1, "values": {"Sessions": values}});
+}
+
+test("a value equal to a former default gets the current default, other values are kept", () => {
+	const accessTokenLifetime = {"id": "AccessTokenLifetime", "type": "integer", "default": 3600, "replacesDefaults": [1800]};
+	const sessions = withSessions(sessionLifetime, accessTokenLifetime);
+
+	const former = result("load", sessions, {"fileText": sessionsFile({"SessionLifetime": 86400, "AccessTokenLifetime": 1800})});
+	assert.equal(former.source, "file");
+	assert.deepEqual(former.values.Sessions, {"SessionLifetime": 28800, "AccessTokenLifetime": 3600});
+	assert.deepEqual(former.defaultsReplaced, ["Sessions/SessionLifetime", "Sessions/AccessTokenLifetime"]);
+	assert.deepEqual(former.warnings, []);
+
+	// Changed by the user: kept
+	const changed = result("load", sessions, {"fileText": sessionsFile({"SessionLifetime": 7200, "AccessTokenLifetime": 3600})});
+	assert.deepEqual(changed.values.Sessions, {"SessionLifetime": 7200, "AccessTokenLifetime": 3600});
+	assert.deepEqual(changed.defaultsReplaced, []);
+
+	// Written with the new defaults: nothing is replaced any more
+	const written = result("serialize", sessions, {"values": former.values});
+	const again = result("load", sessions, {"fileText": written});
+	assert.deepEqual(again.values.Sessions, former.values.Sessions);
+	assert.deepEqual(again.defaultsReplaced, []);
+});
+
+test("without a settings file nothing is replaced: the defaults are the current ones", () => {
+	const loaded = result("load", withSessions(sessionLifetime), {});
+	assert.equal(loaded.source, "defaults");
+	assert.equal(loaded.values.Sessions.SessionLifetime, 28800);
+	assert.deepEqual(loaded.defaultsReplaced, []);
+});
+
+test("a value of the legacy settings equal to a former default gets the current default", () => {
+	const legacy = `<?xml version="1.0"?><Acf><Parameters><Parameter Id="Sessions"><Parameters><Parameter Id="SessionLifetime" Value="86400"/></Parameters></Parameter></Parameters></Acf>`;
+
+	// All the settings from the legacy file
+	const all = result("load", withSessions(sessionLifetime), {"legacyText": legacy});
+	assert.equal(all.source, "legacy");
+	assert.equal(all.values.Sessions.SessionLifetime, 28800);
+	assert.deepEqual(all.defaultsReplaced, ["Sessions/SessionLifetime"]);
+
+	// A parameter missing in the settings file, taken from the legacy file
+	const missing = result("load", withSessions(sessionLifetime), {"fileText": sessionsFile({}), "legacyText": legacy});
+	assert.deepEqual(missing.legacyAdded, ["Sessions/SessionLifetime"]);
+	assert.deepEqual(missing.defaultsReplaced, ["Sessions/SessionLifetime"]);
+	assert.equal(missing.values.Sessions.SessionLifetime, 28800);
+});
+
+test("former defaults are compared as the settings file keeps the values", () => {
+	// A schedule with the start time in the other form and another order of its keys
+	const schedule = withSchedule({
+		"default": {"startTime": "2020-01-01T02:00", "interval": 604800},
+		"replacesDefaults": [{"interval": 86400, "startTime": "01-01-2020 04:00"}]
+	});
+	const scheduleFile = JSON.stringify({"formatVersion": 1, "values": {"Backup": {"SchedulerParams": {"startTime": "2020-01-01T04:00", "interval": 86400}}}});
+	const loadedSchedule = result("load", schedule, {"fileText": scheduleFile});
+	assert.deepEqual(loadedSchedule.values.Backup.SchedulerParams, {"startTime": "2020-01-01T02:00", "interval": 604800});
+	assert.deepEqual(loadedSchedule.defaultsReplaced, ["Backup/SchedulerParams"]);
+
+	// A path with \ and a trailing / against the path kept relative to the settings location
+	const folder = withPath({"default": "Puma/Backups", "replacesDefaults": ["Puma\\Puma Server\\Backups\\"]});
+	const folderFile = JSON.stringify({"formatVersion": 1, "values": {"Backup": {"BackupFolder": "Puma/Puma Server/Backups"}}});
+	const loadedFolder = result("load", folder, {"fileText": folderFile, "dataLocation": dataLocation});
+	assert.equal(loadedFolder.values.Backup.BackupFolder, "Puma/Backups");
+	assert.deepEqual(loadedFolder.defaultsReplaced, ["Backup/BackupFolder"]);
+
+	// An enum by its option ID
+	const level = withEnum({"default": "operations", "replacesDefaults": ["off"]});
+	const loadedLevel = result("load", level, {"fileText": JSON.stringify({"formatVersion": 1, "values": {"TracingLevel": "off"}})});
+	assert.equal(loadedLevel.values.TracingLevel, "operations");
+	assert.deepEqual(loadedLevel.defaultsReplaced, ["TracingLevel"]);
+});
+
+test("describe refuses replacesDefaults that is no list of former values of the type", () => {
+	const describeSessions = (changes) => invoke("describe", withSessions(Object.assign({}, sessionLifetime, changes)), {});
+
+	assert.equal(describeSessions({}).successful, true);
+	assert.match(describeSessions({"replacesDefaults": 86400}).message, /the replacesDefaults of 'Sessions\/SessionLifetime' is not a list of values/);
+	assert.match(describeSessions({"replacesDefaults": []}).message, /is not a list of values/);
+	assert.match(describeSessions({"replacesDefaults": ["86400"]}).message, /the former default "86400" of 'Sessions\/SessionLifetime' is not an integer/);
+	assert.match(describeSessions({"replacesDefaults": [86400, 28800]}).message, /the former default 28800 of 'Sessions\/SessionLifetime' is its current default/);
+
+	// Out of the current limits: allowed, the settings file may still keep it
+	assert.equal(describeSessions({"replacesDefaults": [10]}).successful, true);
+
+	// The current default in another form
+	const schedule = withSchedule({"replacesDefaults": [{"startTime": "01-01-2020 04:00", "interval": 86400}]});
+	assert.match(invoke("describe", schedule, {}).message, /is its current default/);
+	assert.match(invoke("describe", withSchedule({"replacesDefaults": [86400]}), {}).message, /is not a schedule/);
+	assert.match(invoke("describe", withEnum({"replacesDefaults": [1]}), {}).message, /is not a text/);
+
+	// A password is not kept in the settings file
+	const password = {"schemaVersion": 1, "parameters": [{"id": "Password", "type": "password", "secret": "Password", "replacesDefaults": [""]}]};
+	assert.match(invoke("describe", password, {}).message, /the parameter 'Password' has replacesDefaults: a password is not kept in the settings file/);
+});

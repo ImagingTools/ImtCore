@@ -1041,6 +1041,53 @@ void CScriptedSettingsTest::testScript_RestartOfTheChanges()
 }
 
 
+void CScriptedSettingsTest::testScript_FormerDefaultsReplaced()
+{
+	QFile scriptFile(QStringLiteral(SETTINGS_MODEL_SCRIPT_PATH));
+	QVERIFY2(scriptFile.open(QIODevice::ReadOnly), SETTINGS_MODEL_SCRIPT_PATH);
+
+	// The default of the session lifetime changed in this version of the schema from a day to eight hours
+	const QByteArray schema = R"({"schemaVersion": 1, "file": "Product/Server/Settings.json", "parameters": [
+		{"id": "Sessions", "type": "group", "parameters": [
+			{"id": "SessionLifetime", "type": "integer", "default": 28800, "min": 60, "replacesDefaults": [86400]},
+			{"id": "AccessTokenLifetime", "type": "integer", "default": 3600, "min": 60}
+		]}
+	]})";
+
+	imtsettings::CSettingsScript script;
+	QString errorMessage;
+	QVERIFY2(script.SetScripts(QString::fromUtf8(scriptFile.readAll()), schema, errorMessage), qPrintable(errorMessage));
+
+	const QByteArray formerFile = R"({"formatVersion": 1, "values": {"Sessions": {"SessionLifetime": 86400, "AccessTokenLifetime": 1800}}})";
+	QJsonObject values;
+	imtsettings::CSettingsScript::ValuesSource source = imtsettings::CSettingsScript::VS_DEFAULTS;
+	QStringList warnings;
+	QStringList legacyAdded;
+	QStringList defaultsReplaced;
+	QVERIFY2(script.LoadValues(formerFile, QByteArray(), values, source, warnings, errorMessage, nullptr, &legacyAdded, &defaultsReplaced), qPrintable(errorMessage));
+	QCOMPARE(source, imtsettings::CSettingsScript::VS_FILE);
+	QCOMPARE(defaultsReplaced, QStringList{QStringLiteral("Sessions/SessionLifetime")});
+	QCOMPARE(values.value("Sessions").toObject().value("SessionLifetime").toInt(), 28800);
+	QCOMPARE(values.value("Sessions").toObject().value("AccessTokenLifetime").toInt(), 1800);
+
+	// The file written with them: nothing to replace any more
+	QByteArray writtenFile;
+	QVERIFY2(script.SerializeValues(values, writtenFile, errorMessage), qPrintable(errorMessage));
+	QVERIFY2(script.LoadValues(writtenFile, QByteArray(), values, source, warnings, errorMessage, nullptr, &legacyAdded, &defaultsReplaced), qPrintable(errorMessage));
+	QVERIFY(defaultsReplaced.isEmpty());
+	QCOMPARE(values.value("Sessions").toObject().value("SessionLifetime").toInt(), 28800);
+
+	// A former default that is the current one: the schema is refused
+	const QByteArray wrongSchema = R"({"schemaVersion": 1, "parameters": [
+		{"id": "SessionLifetime", "type": "integer", "default": 28800, "replacesDefaults": [28800]}
+	]})";
+	imtsettings::CSettingsScript wrongScript;
+	scriptFile.seek(0);
+	QVERIFY(!wrongScript.SetScripts(QString::fromUtf8(scriptFile.readAll()), wrongSchema, errorMessage));
+	QVERIFY2(errorMessage.contains(QStringLiteral("is its current default")), qPrintable(errorMessage));
+}
+
+
 void CScriptedSettingsTest::testSchedule_ReadAndDefaults()
 {
 	ScheduleSettingsPtr settingsPtr;
