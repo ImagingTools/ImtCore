@@ -3,6 +3,11 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
+#include <QtCore/QThread>
+#include <QtCore/QVector>
 #include <QtCore/QProcess>
 #include <QtCore/QDateTime>
 #include <QtCore/QDebug>
@@ -17,6 +22,18 @@
 
 namespace imtdb
 {
+
+
+namespace
+{
+
+
+QMutex s_pendingComponentsMutex;
+QVector<CDatabaseAutomaticBackupComp*> s_pendingComponents;
+bool s_isPreRoutineAdded = false;
+
+
+} // namespace
 
 
 // reimplemented (icomp::CComponentBase)
@@ -35,39 +52,113 @@ void CDatabaseAutomaticBackupComp::OnComponentCreated()
 		return;
 	}
 
-	connect(&m_backupWatcher, &QFutureWatcher<bool>::finished, this, &CDatabaseAutomaticBackupComp::OnBackupFinished);
-	connect(&m_timer, &QTimer::timeout, this, &CDatabaseAutomaticBackupComp::OnTimeout);
+	bool isApplicationCreated = false;
+	{
+		QMutexLocker locker(&s_pendingComponentsMutex);
 
-	m_timer.setInterval(*m_checkIntervalAttrPtr);
+		s_pendingComponents.append(this);
 
-	iprm::TParamsPtr<imtapp::ISchedulerParams> schedulerParamPtr(m_backupSettingsCompPtr.GetPtr(), QByteArrayLiteral("SchedulerParams"));
-	if (!*m_backupOnStartAttrPtr || !schedulerParamPtr.IsValid() || schedulerParamPtr->GetInterval() <= 0){
-		m_timer.start();
+		isApplicationCreated = (QCoreApplication::instance() != nullptr);
+		if (!isApplicationCreated && !s_isPreRoutineAdded){
+			s_isPreRoutineAdded = true;
+
+			// Called at the end of the QCoreApplication construction, or right now if it was created meanwhile
+			qAddPreRoutine(&CDatabaseAutomaticBackupComp::StartPendingComponents);
+		}
 	}
-	else{
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-		m_backupWatcher.setFuture(QtConcurrent::run(this, &CDatabaseAutomaticBackupComp::Backup));
-#else
-		m_backupWatcher.setFuture(QtConcurrent::run(&CDatabaseAutomaticBackupComp::Backup, this));
-#endif
+
+	if (isApplicationCreated){
+		StartPendingComponents();
 	}
 }
 
 
 void CDatabaseAutomaticBackupComp::OnComponentDestroyed()
 {
-	m_backupWatcher.disconnect(this);
+	{
+		QMutexLocker locker(&s_pendingComponentsMutex);
 
-	if (m_backupWatcher.isStarted()){
-		m_backupWatcher.cancel();
-		m_backupWatcher.waitForFinished();
+		s_pendingComponents.removeAll(this);
 	}
+
+	if (m_timerPtr){
+		m_timerPtr->stop();
+	}
+
+	if (m_backupWatcherPtr){
+		m_backupWatcherPtr->disconnect();
+
+		if (m_backupWatcherPtr->isStarted()){
+			m_backupWatcherPtr->cancel();
+			m_backupWatcherPtr->waitForFinished();
+		}
+	}
+
+	m_timerPtr.reset();
+	m_backupWatcherPtr.reset();
 
 	BaseClass::OnComponentDestroyed();
 }
 
 
 // private methods
+
+void CDatabaseAutomaticBackupComp::StartInApplicationThread()
+{
+	Q_ASSERT(QCoreApplication::instance() != nullptr);
+	Q_ASSERT(QThread::currentThread() == QCoreApplication::instance()->thread());
+
+	m_timerPtr = std::make_unique<QTimer>();
+	m_backupWatcherPtr = std::make_unique<QFutureWatcher<bool>>();
+
+	// The component itself lives in the creation thread, so the timer and the watcher are the receivers
+	connect(m_backupWatcherPtr.get(), &QFutureWatcher<bool>::finished, m_backupWatcherPtr.get(), [this](){ OnBackupFinished(); });
+	connect(m_timerPtr.get(), &QTimer::timeout, m_timerPtr.get(), [this](){ OnTimeout(); });
+
+	m_timerPtr->setInterval(*m_checkIntervalAttrPtr);
+
+	iprm::TParamsPtr<imtapp::ISchedulerParams> schedulerParamPtr(m_backupSettingsCompPtr.GetPtr(), QByteArrayLiteral("SchedulerParams"));
+	if (!*m_backupOnStartAttrPtr || !schedulerParamPtr.IsValid() || schedulerParamPtr->GetInterval() <= 0){
+		m_timerPtr->start();
+	}
+	else{
+		StartBackup(*m_backupWatcherPtr, this);
+	}
+}
+
+
+void CDatabaseAutomaticBackupComp::StartPendingComponents()
+{
+	QCoreApplication* applicationPtr = QCoreApplication::instance();
+	if (applicationPtr == nullptr){
+		return;
+	}
+
+	// Executed in the application thread, as soon as its event loop runs
+	QMetaObject::invokeMethod(applicationPtr, [](){
+		QVector<CDatabaseAutomaticBackupComp*> components;
+		{
+			QMutexLocker locker(&s_pendingComponentsMutex);
+
+			components.swap(s_pendingComponents);
+		}
+
+		for (CDatabaseAutomaticBackupComp* componentPtr : std::as_const(components)){
+			componentPtr->StartInApplicationThread();
+		}
+	}, Qt::QueuedConnection);
+}
+
+
+void CDatabaseAutomaticBackupComp::StartBackup(QFutureWatcher<bool>& watcher, CDatabaseAutomaticBackupComp* componentPtr)
+{
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+	watcher.setFuture(QtConcurrent::run(componentPtr, &CDatabaseAutomaticBackupComp::Backup));
+#else
+	watcher.setFuture(QtConcurrent::run(&CDatabaseAutomaticBackupComp::Backup, componentPtr));
+#endif
+}
+
 
 bool CDatabaseAutomaticBackupComp::Backup()
 {
@@ -183,7 +274,11 @@ QStringList CDatabaseAutomaticBackupComp::GetPrevBackupsList(const QString& back
 
 void CDatabaseAutomaticBackupComp::OnBackupFinished()
 {
-	bool backupSuccess = m_backupWatcher.result();
+	if (!m_backupWatcherPtr || !m_timerPtr){
+		return;
+	}
+
+	bool backupSuccess = m_backupWatcherPtr->result();
 	if(backupSuccess){
 		SendInfoMessage(0, QStringLiteral("Database backup completed successfully"), QStringLiteral("CDatabaseAutomaticBackupComp"));
 	}
@@ -191,8 +286,8 @@ void CDatabaseAutomaticBackupComp::OnBackupFinished()
 		SendWarningMessage(0, QStringLiteral("Database backup failed"), QStringLiteral("CDatabaseAutomaticBackupComp"));
 	}
 
-	if (!m_timer.isActive()){
-		m_timer.start();
+	if (!m_timerPtr->isActive()){
+		m_timerPtr->start();
 	}
 }
 
@@ -205,7 +300,11 @@ void CDatabaseAutomaticBackupComp::OnTimeout()
 		return;
 	}
 
-	if(m_backupWatcher.isRunning()){
+	if (!m_backupWatcherPtr || !m_timerPtr){
+		return;
+	}
+
+	if(m_backupWatcherPtr->isRunning()){
 		return;
 	}
 
@@ -270,13 +369,9 @@ void CDatabaseAutomaticBackupComp::OnTimeout()
 	if (shouldBackup){
 		SendInfoMessage(0, QStringLiteral("Starting database backup..."), QStringLiteral("CDatabaseAutomaticBackupComp"));
 
-		m_timer.stop();
+		m_timerPtr->stop();
 
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-		m_backupWatcher.setFuture(QtConcurrent::run(this, &CDatabaseAutomaticBackupComp::Backup));
-#else
-		m_backupWatcher.setFuture(QtConcurrent::run(&CDatabaseAutomaticBackupComp::Backup, this));
-#endif
+		StartBackup(*m_backupWatcherPtr, this);
 	}
 }
 

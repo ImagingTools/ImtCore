@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <memory>
+
 // Qt includes
 #include <QtCore/QDir>
 #include <QtCore/QTimer>
@@ -47,6 +50,17 @@ protected:
 	virtual void OnComponentDestroyed() override;
 
 private:
+	/**
+		Components are created in a separate thread that has no running event loop, often before
+		QCoreApplication exists. Timers and future watchers created there never fire, and settings
+		that are read through the application (for example settings by schema) are not available yet.
+		Therefore the component only registers itself on creation and starts its work in the
+		application thread, once the application is running.
+	*/
+	void StartInApplicationThread();
+	static void StartPendingComponents();
+	static void StartBackup(QFutureWatcher<bool>& watcher, CDatabaseAutomaticBackupComp* componentPtr);
+
 	bool Backup();
 	void CleanupOldBackups(const QString& backupFolderPath);
 	QStringList GetPrevBackupsList(const QString& backupFolderPath, const QDir::SortFlags& sortFlags = QDir::Time | QDir::Reversed);
@@ -54,9 +68,6 @@ private:
 private Q_SLOTS:
 	void OnTimeout();
 	void OnBackupFinished();
-
-protected:
-	QTimer m_timer;
 
 protected:
 	I_REF(imtdb::IDatabaseLoginSettings, m_databaseLoginSettingsCompPtr);
@@ -69,7 +80,9 @@ protected:
 private:
 	QDateTime m_lastBackupDateTime;
 
-	QFutureWatcher<bool> m_backupWatcher;
+	// Both objects live in the application thread, see StartInApplicationThread()
+	std::unique_ptr<QTimer> m_timerPtr;
+	std::unique_ptr<QFutureWatcher<bool>> m_backupWatcherPtr;
 };
 
 
