@@ -40,4 +40,5 @@ private slots:
 	void TransactionStaysInItsDatabaseWhenSettingsChange();
 	void OwnTransactionStaysInItsDatabaseWhenSettingsChange();
 	void ThreadWithoutAWorkFollowsTheSettings();
+	void FailedCancelAfterAChangeOfSettingsClosesThePreviousConnection();
 };

@@ -68,6 +68,13 @@ public:
 		The ID of the request (GetRequestId()) is made by the server and is unique: the responses are sent by it.
 	*/
 	QByteArray GetQueryId() const;
+
+	/**
+		Create the message (type query_data) that answers a query.
+		\param queryId	The ID that the other side has given to its query (see GetQueryId()), any text.
+		\param payload	The data of the answer, a JSON value. An empty one becomes an empty object.
+	*/
+	static QByteArray CreateQueryAnswer(const QByteArray& queryId, const QByteArray& payload);
 	void RegisterRequestEventHandler(IRequestEventHandler* requestEventHandler);
 	void SetCommandId(const QByteArray& commandId);
 	QByteArray GetConnectionId() const;

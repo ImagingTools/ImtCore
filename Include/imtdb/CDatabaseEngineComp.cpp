@@ -106,6 +106,9 @@ bool CDatabaseEngineComp::CancelTransaction() const
 		return false;
 	}
 
+	// Taken before the rollback: after a change of the settings only the transaction holds a thread at the previous database
+	const std::shared_ptr<CDatabaseConnectionPool> poolPtr = GetThreadPool();
+
 	bool isRolledBack = false;
 	bool isStateKnown = true;
 	{
@@ -122,7 +125,7 @@ bool CDatabaseEngineComp::CancelTransaction() const
 
 	// The transaction can still be open there: neither this work nor the next thread may use such a connection
 	if (!isStateKnown){
-		GetThreadPool()->Discard();
+		poolPtr->Discard();
 	}
 
 	return isRolledBack;

@@ -158,6 +158,23 @@ void CWebSocketRequest::SetMethodType(MethodType methodType)
 }
 
 
+QByteArray CWebSocketRequest::CreateQueryAnswer(const QByteArray& queryId, const QByteArray& payload)
+{
+	QJsonObject envelope;
+	envelope.insert(QStringLiteral("type"), QStringLiteral("query_data"));
+	envelope.insert(QStringLiteral("id"), QString::fromUtf8(queryId));
+
+	// The payload can be big: it is added as it is, without parsing it
+	QByteArray retVal = QJsonDocument(envelope).toJson(QJsonDocument::Compact);
+	retVal.chop(1);
+	retVal += QByteArrayLiteral(",\"payload\":");
+	retVal += payload.isEmpty() ? QByteArrayLiteral("{}") : payload;
+	retVal += '}';
+
+	return retVal;
+}
+
+
 QByteArray CWebSocketRequest::GetQueryId() const
 {
 	return m_queryId;

@@ -770,4 +770,48 @@ void CDatabaseConnectionPoolTest::ThreadWithoutAWorkFollowsTheSettings()
 }
 
 
+// Without a work only the transaction holds the thread at the previous database: its connection is closed, not the one of the new database
+void CDatabaseConnectionPoolTest::FailedCancelAfterAChangeOfSettingsClosesThePreviousConnection()
+{
+	CSwitchedEngine switched;
+	imtdb::CDatabaseEngineComp& engine = switched.GetEngine();
+
+	QSemaphore isBegun;
+	QSemaphore canContinue;
+	bool isCancelled = true;
+	bool isRemoved = false;
+	bool isNextSaved = false;
+	QString name;
+	QString nameAfterChange;
+
+	CThreads threads;
+	threads.Start([&](){
+		engine.BeginTransaction();
+		name = engine.GetConnectionName();
+		isBegun.release();
+		canContinue.tryAcquire(1, 10000);
+		nameAfterChange = engine.GetConnectionName();
+
+		// The transaction is ended behind the engine: SQLite refuses the rollback
+		Exec(engine, "ROLLBACK");
+		isCancelled = engine.CancelTransaction();
+		isRemoved = !QSqlDatabase::contains(name);
+
+		isNextSaved = Exec(engine, "INSERT INTO a VALUES(100)");
+	});
+
+	QVERIFY(isBegun.tryAcquire(1, 10000));
+	switched.Switch(QStringLiteral("second"));
+	canContinue.release();
+	QVERIFY(threads.Wait());
+
+	QVERIFY(!name.isEmpty());
+	QCOMPARE(nameAfterChange, name);
+	QVERIFY(!isCancelled);
+	QVERIFY(isRemoved);
+	QVERIFY(isNextSaved);
+	QCOMPARE(switched.GetSum(QStringLiteral("second")), 100);
+}
+
+
 I_ADD_TEST(CDatabaseConnectionPoolTest);

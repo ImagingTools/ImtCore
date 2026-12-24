@@ -378,7 +378,12 @@ struct SQueryServer
 
 QString MakeQuery(const QString& id, const QString& text)
 {
-	return QStringLiteral(R"({"type": "query", "id": "%1", "payload": {"data": "%2"}})").arg(id, text);
+	const QJsonObject query{
+		{QStringLiteral("type"), QStringLiteral("query")},
+		{QStringLiteral("id"), id},
+		{QStringLiteral("payload"), QJsonObject{{QStringLiteral("data"), text}}}};
+
+	return QString::fromUtf8(QJsonDocument(query).toJson(QJsonDocument::Compact));
 }
 
 
@@ -916,6 +921,34 @@ void CWebSocketServerPortTest::QueriesAreAnsweredByWorkersTest()
 		QCOMPARE(first.answers.value(QString::number(index)), QStringList(QStringLiteral("first%1").arg(index)));
 		QCOMPARE(second.answers.value(QString::number(index)), QStringList(QStringLiteral("second%1").arg(index)));
 	}
+}
+
+
+void CWebSocketServerPortTest::AnswerKeepsTheIdOfTheQueryTest_data()
+{
+	QTest::addColumn<QString>("id");
+
+	QTest::newRow("quote") << QStringLiteral("a\"b");
+	QTest::newRow("backslash") << QStringLiteral("a\\b");
+	QTest::newRow("line-feed") << QStringLiteral("a\nb");
+	QTest::newRow("not-latin") << QString::fromUtf8("\xD0\xB8\xD0\xB4");
+	QTest::newRow("json") << QStringLiteral(R"(1","payload":{"text":"other"},"x":")");
+}
+
+
+// The ID is any text of the client: the answer is a correct JSON and has the same ID
+void CWebSocketServerPortTest::AnswerKeepsTheIdOfTheQueryTest()
+{
+	QFETCH(QString, id);
+
+	SQueryServer server;
+	SQueryClient client(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::ConnectedState, 5000);
+
+	client.socket.sendTextMessage(MakeQuery(id, QStringLiteral("answer")));
+
+	QTRY_COMPARE_WITH_TIMEOUT(client.answers.value(id), QStringList(QStringLiteral("answer")), 3000);
+	QCOMPARE(client.answers.size(), 1);
 }
 
 

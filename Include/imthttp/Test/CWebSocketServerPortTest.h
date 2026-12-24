@@ -48,6 +48,8 @@ private slots:
 
 	// The queries are processed by the real manager of the workers
 	void QueriesAreAnsweredByWorkersTest();
+	void AnswerKeepsTheIdOfTheQueryTest_data();
+	void AnswerKeepsTheIdOfTheQueryTest();
 	void FailedQueryIsAnsweredTest();
 	void QueryOfAGoneClientIsDroppedTest();
 };

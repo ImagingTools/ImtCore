@@ -253,11 +253,7 @@ bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstRespon
 	QByteArray data = response->GetData();
 	if (!queryId.isEmpty()){
 		// The client (CWebSocketClientComp) waits for type=query_data with the ID of its query
-		data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
-					+ queryId
-					+ QByteArrayLiteral("\",\"payload\":")
-					+ (data.isEmpty() ? QByteArrayLiteral("{}") : data)
-					+ QByteArrayLiteral("}");
+		data = CWebSocketRequest::CreateQueryAnswer(queryId, data);
 	}
 
 	return senderPtr->SendData(data);
