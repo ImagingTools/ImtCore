@@ -19,4 +19,11 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 file(TO_CMAKE_PATH "${IMTCOREDIR}" SETTINGS_TEST_IMTCOREDIR)
 target_compile_definitions(${PROJECT_NAME} PRIVATE SETTINGS_MODEL_SCRIPT_PATH="${SETTINGS_TEST_IMTCOREDIR}/Include/imtsettings/Js/SettingsModel.js")
 
-deploy_qt(TARGET ${PROJECT_NAME})
+if (WIN32)
+	# The test uses Qt QML without Qt GUI, but the QML debugging plugins need Qt GUI: without --gui
+	# windeployqt fails with "Unable to find the platform plugin", unless QML modules of another
+	# application are already in the common output directory
+	deploy_qt(TARGET ${PROJECT_NAME} OPTIONS --gui)
+else()
+	deploy_qt(TARGET ${PROJECT_NAME})
+endif()
