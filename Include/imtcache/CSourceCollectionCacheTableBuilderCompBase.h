@@ -4,6 +4,7 @@
 
 // Qt includes
 #include <QtCore/QDateTime>
+#include <QtCore/QHash>
 
 // STL includes
 #include <functional>
@@ -30,7 +31,8 @@ namespace imtcache
 	all of it would run past the request time limit, so when RemoteSourcePageSize is set it is read
 	through CreateSubCollection, a page at a time, in (modification time, id) order. Each page starts
 	after the last row of the previous one, so rows changed while the read is going on cannot shift
-	the pages and make it skip a row.
+	the pages and make it skip a row. An object changed after its page was read comes again in a later
+	page, and its last state is the one that stays.
 
 	A subclass supplies the entity-specific parts only: the column list and MapRow().
 */
@@ -86,6 +88,7 @@ private:
 		The loop over the remote source, page by page.
 	*/
 	bool LoadRemoteRows(
+				imtduckdb::IDuckConnection& connection,
 				imtduckdb::IDuckAppender& appender,
 				const QString& tableName,
 				const QDateTime& since,
@@ -100,6 +103,21 @@ private:
 				const QString& tableName,
 				const QDateTime& modificationTime,
 				BuildResult& result) const;
+
+	/**
+		Replaces the rows of \a tableName by those of \a changedRows, which are kept by the ids of their objects. An object
+		with an empty row has none any more. The appender that wrote \a tableName has to be closed.
+	*/
+	bool ReplaceRows(
+				imtduckdb::IDuckConnection& connection,
+				const QString& tableName,
+				const QHash<QByteArray, QVariantList>& changedRows,
+				BuildResult& result) const;
+
+	/**
+		Moves the time of the last change of the source in \a result forward to \a modificationTime.
+	*/
+	static void UpdateLastSourceTime(const QDateTime& modificationTime, BuildResult& result);
 
 	/**
 		Calls \a onObject for the remote source rows after \a since, in pages, ending with the last. When

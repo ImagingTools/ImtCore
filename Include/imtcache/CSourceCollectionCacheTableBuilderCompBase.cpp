@@ -57,7 +57,12 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRows(
 	}
 
 	if (*m_remoteSourcePageSizeAttrPtr > 0){
-		return LoadRemoteRows(*appenderPtr, tableName, since, result);
+		return LoadRemoteRows(
+					connection,
+					*appenderPtr,
+					tableName,
+					since,
+					result);
 	}
 
 	return LoadLocalRows(*appenderPtr, tableName, since, result);
@@ -140,6 +145,7 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadLocalRows(
 
 
 bool CSourceCollectionCacheTableBuilderCompBase::LoadRemoteRows(
+			imtduckdb::IDuckConnection& connection,
 			imtduckdb::IDuckAppender& appender,
 			const QString& tableName,
 			const QDateTime& since,
@@ -162,6 +168,13 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRemoteRows(
 
 	CLoadProgress progress(tableName, qMax(m_sourceCollectionCompPtr->GetElementsCount(countParamsPtr), 0), readTimer.elapsed());
 
+	/**
+		An object changed after its page was read comes again in a later page. A second row with its key would fail the whole
+		table, so the last state of such objects is kept until the first ones are written.
+	*/
+	QSet<QByteArray> writtenIds;
+	QHash<QByteArray, QVariantList> changedRows;
+
 	QString readError;
 	const bool isRead = ReadRemoteRows(
 				since,
@@ -169,9 +182,22 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRemoteRows(
 				[&](const imtbase::IObjectCollectionIterator& iterator, const QDateTime& modificationTime){
 					progress.RowProcessed();
 
+					const QByteArray objectId = iterator.GetObjectId();
+					if (writtenIds.contains(objectId)){
+						QVariantList rowValues;
+						changedRows[objectId] = MapRow(iterator, rowValues) ? rowValues : QVariantList();
+						UpdateLastSourceTime(modificationTime, result);
+
+						return;
+					}
+
 					if (!AppendRow(iterator, appender, tableName, modificationTime, result)){
 						progress.RowSkipped();
+
+						return;
 					}
+
+					writtenIds.insert(objectId);
 				},
 				readError
 	);
@@ -189,7 +215,61 @@ bool CSourceCollectionCacheTableBuilderCompBase::LoadRemoteRows(
 		return false;
 	}
 
+	if (!changedRows.isEmpty() && !ReplaceRows(connection, tableName, changedRows, result)){
+		return false;
+	}
+
 	progress.Finish(result.rowsWritten);
+
+	return true;
+}
+
+
+bool CSourceCollectionCacheTableBuilderCompBase::ReplaceRows(
+			imtduckdb::IDuckConnection& connection,
+			const QString& tableName,
+			const QHash<QByteArray, QVariantList>& changedRows,
+			BuildResult& result) const
+{
+	const QString deletionQuery = QStringLiteral(R"(DELETE FROM %1 WHERE %2 IN (%3))")
+				.arg(imtdb::QuoteIdentifier(tableName), imtdb::QuoteIdentifier(GetObjectIdColumn()), imtdb::SqlValueList(changedRows.keys()));
+	QSqlError sqlError;
+	connection.ExecSqlQuery(deletionQuery.toUtf8(), &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		result.errorMessage = QStringLiteral("Unable to replace the changed rows of %1. Error: %2").arg(tableName, sqlError.text());
+
+		return false;
+	}
+
+	result.rowsWritten -= changedRows.count();
+
+	QString appenderError;
+	const std::unique_ptr<imtduckdb::IDuckAppender> appenderPtr = connection.CreateAppender(tableName, QString(), &appenderError);
+	if (!appenderPtr){
+		result.errorMessage = QStringLiteral("Unable to create an appender for the changed rows of %1. Error: %2").arg(tableName, appenderError);
+
+		return false;
+	}
+
+	for (const QVariantList& rowValues : changedRows){
+		if (rowValues.isEmpty()){
+			continue;
+		}
+
+		if (!appenderPtr->AppendRow(rowValues)){
+			result.errorMessage = QStringLiteral("Unable to append a changed row to %1. Error: %2").arg(tableName, appenderPtr->GetLastError());
+
+			return false;
+		}
+
+		++result.rowsWritten;
+	}
+
+	if (!appenderPtr->Close()){
+		result.errorMessage = QStringLiteral("Unable to flush the changed rows of %1. Error: %2").arg(tableName, appenderPtr->GetLastError());
+
+		return false;
+	}
 
 	return true;
 }
@@ -213,16 +293,19 @@ bool CSourceCollectionCacheTableBuilderCompBase::AppendRow(
 		return false;
 	}
 
-	const bool isModificationTimeValid	= modificationTime.isValid();
-	const bool isLastUpdateTimeValid	= result.lastSourceUpdateTime.isValid();
-	const bool isNewer					= modificationTime > result.lastSourceUpdateTime;
-	if (isModificationTimeValid && (!isLastUpdateTimeValid || isNewer)){
-		result.lastSourceUpdateTime = modificationTime;
-	}
+	UpdateLastSourceTime(modificationTime, result);
 
 	++result.rowsWritten;
 
 	return true;
+}
+
+
+void CSourceCollectionCacheTableBuilderCompBase::UpdateLastSourceTime(const QDateTime& modificationTime, BuildResult& result)
+{
+	if (modificationTime.isValid() && (!result.lastSourceUpdateTime.isValid() || modificationTime > result.lastSourceUpdateTime)){
+		result.lastSourceUpdateTime = modificationTime;
+	}
 }
 
 
@@ -329,10 +412,7 @@ bool CSourceCollectionCacheTableBuilderCompBase::RemoveRowsDeletedSince(
 		}
 
 		deletedIds << documentUuid.toString(QUuid::WithoutBraces);
-
-		if (lastModified.isValid() && (!result.lastSourceUpdateTime.isValid() || lastModified > result.lastSourceUpdateTime)){
-			result.lastSourceUpdateTime = lastModified;
-		}
+		UpdateLastSourceTime(lastModified, result);
 	};
 
 	if (*m_remoteSourcePageSizeAttrPtr > 0){
