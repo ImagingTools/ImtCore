@@ -39,6 +39,12 @@
 #       composite of another package is looked up in
 #       <PARTITURA_DIRS>/<PackageId>.arp/<ComponentId>.acc.
 #
+#   APPLICATION_ACC / APPLICATION_ELEMENT: SqlLogFilePath, LogLocationType (optional)
+#       SQLite log of the application (ImtCoreVoce ConsoleApplicationSqlLogFramework,
+#       ServiceApplicationFramework): path relative to the system location and its
+#       type. Agentino reads the log of the service from it. Both must be set on the
+#       element; without LogLocationType the log is not given (a warning).
+#
 #   PARTITURA_DIRS (optional) - directories of the ACC packages, separated by '|'.
 #   SERVICE_VERSION (optional) - version of the service.
 #   TEMPLATE - SettingsConfigurator.qml.in, OUTPUT - the generated file.
@@ -435,6 +441,20 @@ if(locationType EQUAL 104 OR locationType EQUAL 105)
 	endif()
 endif()
 
+# SQLite log of the application
+_acc_get_attribute("${applicationElement}" "SqlLogFilePath" serviceLogPath unused)
+_acc_get_attribute("${applicationElement}" "LogLocationType" serviceLogLocationType unused)
+if(NOT serviceLogPath_IS_SET OR serviceLogPath STREQUAL "")
+	set(serviceLogPath "")
+	set(serviceLogLocationType -1)
+elseif(NOT serviceLogLocationType_IS_SET OR NOT serviceLogLocationType MATCHES "^[0-9]+$")
+	message(WARNING "GenerateSettingsConfiguratorQml: SqlLogFilePath of '${APPLICATION_ELEMENT}' in ${APPLICATION_ACC} is set without LogLocationType: the log is not given to Agentino")
+	set(serviceLogPath "")
+	set(serviceLogLocationType -1)
+elseif((serviceLogLocationType EQUAL 104 OR serviceLogLocationType EQUAL 105) AND companyName STREQUAL "")
+	message(FATAL_ERROR "GenerateSettingsConfiguratorQml: LogLocationType ${serviceLogLocationType} needs CompanyName of '${APPLICATION_ELEMENT}' in ${APPLICATION_ACC}")
+endif()
+
 # Connections of the service
 set(serviceTypeId "")
 set(connectionItems "")
@@ -557,6 +577,8 @@ _qml_string_literal("${serviceTypeId}" CONFIGURATOR_SERVICE_TYPE_ID)
 _qml_string_literal("${SERVICE_VERSION}" CONFIGURATOR_SERVICE_VERSION)
 set(CONFIGURATOR_LOCATION_TYPE "${locationType}")
 set(CONFIGURATOR_DEFAULT_TRACING_LEVEL "${defaultTracingLevel}")
+_qml_string_literal("${serviceLogPath}" CONFIGURATOR_SERVICE_LOG_RELATIVE_PATH)
+set(CONFIGURATOR_SERVICE_LOG_LOCATION_TYPE "${serviceLogLocationType}")
 _qml_string_array("${tracingLevelPath}" CONFIGURATOR_TRACING_LEVEL_PATH)
 
 list(LENGTH connectionItems generatedConnectionCount)
@@ -568,7 +590,7 @@ else()
 endif()
 
 # Qt.labs.platform only for the user dependent locations (QStandardPaths)
-if(locationType LESS 100)
+if(locationType LESS 100 OR (serviceLogLocationType GREATER_EQUAL 0 AND serviceLogLocationType LESS 100))
 	set(CONFIGURATOR_PLATFORM_IMPORT "import Qt.labs.platform 1.1")
 else()
 	set(CONFIGURATOR_PLATFORM_IMPORT "")
@@ -603,4 +625,4 @@ if(DEFINED DEPFILE AND NOT DEPFILE STREQUAL "")
 	file(WRITE "${DEPFILE}" "${depFileContent}\n")
 endif()
 
-message(STATUS "Generated ${OUTPUT}: LocationType=${locationType}, path=\"${settingsPath}\", company=\"${companyName}\", connections=${generatedConnectionCount}")
+message(STATUS "Generated ${OUTPUT}: LocationType=${locationType}, path=\"${settingsPath}\", company=\"${companyName}\", connections=${generatedConnectionCount}, log=\"${serviceLogPath}\" (LocationType ${serviceLogLocationType})")

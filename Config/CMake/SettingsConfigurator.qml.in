@@ -23,7 +23,8 @@ import QtQml 2.12
 	The connections of the service and its tracing level (as the ConnectionCollection
 	of the ACC describes them) are read from and changed in the content of the file
 	with getConnections(), setConnection(), getTracingLevel() and setTracingLevel():
-	Agentino gets the settings of the service with them.
+	Agentino gets the settings of the service with them. getServiceLogPath() gives
+	the SQLite log of the service: Agentino reads it for the Service Log page.
 */
 QtObject {
 	id: configurator
@@ -56,6 +57,14 @@ QtObject {
 	readonly property var tracingLevelPath: @CONFIGURATOR_TRACING_LEVEL_PATH@
 	readonly property int defaultTracingLevel: @CONFIGURATOR_DEFAULT_TRACING_LEVEL@
 
+	/*
+		SQLite log of the service: its path relative to the system location of
+		serviceLogLocationType (SqlLogFilePath and LogLocationType of the application
+		element in ACC); empty and -1 if the ACC gives no SQLite log.
+	*/
+	readonly property string serviceLogRelativePath: "@CONFIGURATOR_SERVICE_LOG_RELATIVE_PATH@"
+	readonly property int serviceLogLocationType: @CONFIGURATOR_SERVICE_LOG_LOCATION_TYPE@
+
 	signal settingsRead(string content)
 	signal settingsReadFailed(string errorMessage)
 	signal settingsWritten()
@@ -78,25 +87,54 @@ QtObject {
 		Directory the settings path is relative to: the system location of locationType.
 	*/
 	function getSettingsLocation(){
+		return __systemLocation(locationType, "")
+	}
+
+	/*
+		Absolute path of the SQLite log of the service, with '/' as separator; empty if the
+		service has none or its location is not available here. executablePath - the binary
+		of the service, for the locations depending on it (LogLocationType 101..103); empty:
+		the binary of this application.
+	*/
+	function getServiceLogPath(executablePath){
+		if (serviceLogRelativePath === ""){
+			return ""
+		}
+
+		let basePath = __systemLocation(serviceLogLocationType, executablePath)
+		if (basePath === ""){
+			return ""
+		}
+
+		return __cleanPath(basePath + "/" + serviceLogRelativePath)
+	}
+
+	/*
+		System location of the type, like ifile::CSystemLocationComp gives it for the
+		application info of the service. executablePath - the binary of the service;
+		empty: the binary of this application.
+	*/
+	function __systemLocation(type, executablePath){
 		let isWindows = Qt.platform.os === "windows"
 		let publicSharedFolder = isWindows ? "C:/Users/Public" : "/Users/Shared"
+		let executable = (executablePath !== undefined && executablePath !== "") ? __cleanPath(String(executablePath)) : __executablePath()
 
-		switch (locationType){
+		switch (type){
 		case 100: // working directory: not available in QML
 			console.warn("SettingsConfigurator: the working directory (LocationType 100) is not supported")
 			return ""
 
 		case 101: // directory of the executable
 		case 103: { // content folder of the application
-			let executableDir = __parentPath(__executablePath())
-			if (locationType === 103 && executableDir.indexOf(".app/Contents/MacOS") >= 0){
+			let executableDir = __parentPath(executable)
+			if (type === 103 && executableDir.indexOf(".app/Contents/MacOS") >= 0){
 				executableDir = __cleanPath(executableDir + "/../..")
 			}
 			return executableDir
 		}
 
 		case 102: // executable file
-			return __executablePath()
+			return executable
 
 		case 104: // user independent company data folder
 			return __joinPath([publicSharedFolder, companyName])
@@ -105,17 +143,17 @@ QtObject {
 			return __joinPath([publicSharedFolder, companyName, productName, applicationName])
 
 		default: // QStandardPaths::StandardLocation, depends on the user
-			if (locationType >= 0 && locationType < 100){
+			if (type >= 0 && type < 100){
 				// Qt.labs.platform is imported for these location types only
 				if (typeof StandardPaths === "undefined"){
 					console.warn("SettingsConfigurator: StandardPaths of Qt.labs.platform is not available")
 					return ""
 				}
 
-				return __urlToLocalPath(StandardPaths.writableLocation(locationType))
+				return __urlToLocalPath(StandardPaths.writableLocation(type))
 			}
 
-			console.warn("SettingsConfigurator: unknown LocationType", locationType)
+			console.warn("SettingsConfigurator: unknown LocationType", type)
 			return ""
 		}
 	}

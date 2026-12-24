@@ -996,6 +996,17 @@ ACF до исправления `CAutoPersistenceComp` (ветка `fix/autopers
 Агентино следует за ним; изменить SSL из редактора нельзя — он включается в настройках сервиса (Service Settings).
 Архив без `securePath` оставляет флаг таким, каким его задал редактор, как раньше.
 
+**Журнал сервиса (Service Log).** Генератор берёт у элемента приложения в ACC (`APPLICATION_ELEMENT`, у Puma —
+`ConsoleApplicationSqlLogFramework`) атрибуты `SqlLogFilePath` и `LogLocationType` и пишет в
+`SettingsConfigurator.qml` путь SQLite-журнала (`serviceLogRelativePath`, `serviceLogLocationType`).
+`getServiceLogPath(<бинарник сервиса>)` даёт полный путь по тем же правилам, что `getSettingsPath()`; расположения
+101–103 считаются от бинарника сервиса, а не агента. Агент читает журнал своим репозиторием (`ServiceLogRepository`
+в `Partitura/AgentinoAgentVoce.arp`, атрибут `ServiceLogRepositoryFactory` у страницы журнала, подписчика журнала
+и `ServiceController`) и плагин сервиса не загружает. Пока сервис журнал не записал, страница пуста, а агент файл не
+создаёт. Если `SqlLogFilePath` задан без `LogLocationType`, генератор предупреждает и журнал в архив не пишет.
+Архив без журнала (собранный раньше или у сервиса без SQLite-журнала) — журнал читается плагином `ServiceLog`,
+как раньше.
+
 **Файл настроек сервиса.** Соединения и уровень трассировки агент читает и пишет в файле `SettingsPath` сервиса,
 а JSON схемы ищет рядом с ним. `getSettingsPath()` конфигуратора берётся, только если у сервиса нет
 `SettingsPath`. Раньше агент всегда брал `getSettingsPath()`. Тогда сервис, зарегистрированный с другим файлом
