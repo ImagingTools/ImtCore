@@ -235,7 +235,7 @@ void CWebSocketConnection::ProcessTextMessage(const QString& textMessage, bool i
 	}
 
 	case CWebSocketRequest::MT_QUERY:
-		responsePtr = ProcessQuery(*webSocketRequestPtr, textMessage);
+		ProcessQuery(*webSocketRequestPtr, textMessage);
 		break;
 
 	case CWebSocketRequest::MT_START:
@@ -277,18 +277,18 @@ void CWebSocketConnection::ProcessTextMessage(const QString& textMessage, bool i
 }
 
 
-ConstResponsePtr CWebSocketConnection::ProcessQuery(const CWebSocketRequest& webSocketRequest, const QString& textMessage)
+void CWebSocketConnection::ProcessQuery(const CWebSocketRequest& webSocketRequest, const QString& textMessage)
 {
 	IRequestServlet* serverHandlerPtr = m_server.GetRequestServerServlet();
 	IProtocolEngine* httpEnginePtr = m_server.GetHttpProtocolEngine();
 	if (httpEnginePtr == nullptr){
-		return ConstResponsePtr();
+		return;
 	}
 
 	IRequestUniquePtr requestPtr = httpEnginePtr->CreateRequest(*serverHandlerPtr);
 	CHttpRequest* httpRequestPtr = dynamic_cast<CHttpRequest*>(requestPtr.GetPtr());
 	if (httpRequestPtr == nullptr){
-		return ConstResponsePtr();
+		return;
 	}
 
 	httpRequestPtr->SetRemoteAddress(m_remoteAddress);
@@ -314,8 +314,6 @@ ConstResponsePtr CWebSocketConnection::ProcessQuery(const CWebSocketRequest& web
 		httpRequestPtr->SetHeader(QByteArrayLiteral("x-forwarded-for"), m_forwardedFor);
 	}
 
-	// Correlate the HTTP response with the WS query id (agent CWebSocketClientComp
-	// waits for type=query_data with this id).
 	if (!queryRequestId.isEmpty()){
 		httpRequestPtr->SetHeader(QByteArrayLiteral("id"), queryRequestId);
 	}
@@ -324,24 +322,15 @@ ConstResponsePtr CWebSocketConnection::ProcessQuery(const CWebSocketRequest& web
 	httpRequestPtr->SetMethodType(CHttpRequest::MT_POST);
 	httpRequestPtr->SetCommandId("/" + m_server.GetProductId() + "/graphql");
 
+	// Registered before the processing: a worker can answer before the handler returns, and the request can be gone then
+	const QByteArray requestId = httpRequestPtr->GetRequestId();
+	m_server.RegisterQuery(requestId, queryRequestId, *this);
+
 	// The request belongs to the handler
-	const ConstResponsePtr responsePtr = serverHandlerPtr->ProcessRequest(*requestPtr.PopInterfacePtr());
-	if (!responsePtr.IsValid()){
-		return ConstResponsePtr();
+	ConstResponsePtr responsePtr = serverHandlerPtr->ProcessRequest(*requestPtr.PopInterfacePtr());
+	if (responsePtr.IsValid()){
+		m_server.SendResponse(requestId, responsePtr);
 	}
-
-	QByteArray data = responsePtr->GetData();
-	if (!queryRequestId.isEmpty()){
-		data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
-					+ queryRequestId
-					+ QByteArrayLiteral("\",\"payload\":")
-					+ (data.isEmpty() ? QByteArrayLiteral("{}") : data)
-					+ QByteArrayLiteral("}");
-	}
-
-	m_senderPtr->SendData(data);
-
-	return ConstResponsePtr();
 }
 
 

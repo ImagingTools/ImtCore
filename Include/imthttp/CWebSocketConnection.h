@@ -84,7 +84,11 @@ private:
 	void ScheduleLocked(MessageQueue& queue);
 	void ProcessQueue(MessageQueue& queue);
 	void ProcessTextMessage(const QString& textMessage, bool isAnswer);
-	imthttp::ConstResponsePtr ProcessQuery(const CWebSocketRequest& webSocketRequest, const QString& textMessage);
+
+	/**
+		The answer is sent when the response is ready: at once, or later by a worker that processes the request.
+	*/
+	void ProcessQuery(const CWebSocketRequest& webSocketRequest, const QString& textMessage);
 
 	/**
 		The client has stopped a subscription, its request is not needed any more.

@@ -33,6 +33,8 @@ private slots:
 	void ThreadWithoutAWorkKeepsTheConnectionUntilItEnds();
 	void TransactionOfAWorkUsesOneConnection();
 	void WorkThatForgetsItsTransactionDoesNotHarmTheNextOne();
+	void ConnectionWithFailedCancelIsNotReused();
+	void CancelWithoutATransactionKeepsTheConnection();
 
 	// The settings of the engine are changed while it works
 	void TransactionStaysInItsDatabaseWhenSettingsChange();

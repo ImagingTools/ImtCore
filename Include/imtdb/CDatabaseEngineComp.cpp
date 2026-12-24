@@ -106,9 +106,24 @@ bool CDatabaseEngineComp::CancelTransaction() const
 		return false;
 	}
 
-	QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
-	const bool isRolledBack = database.rollback();
-	database.driver()->setProperty(s_transactionActive, false);
+	bool isRolledBack = false;
+	bool isStateKnown = true;
+	{
+		QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
+		const bool wasActive = database.driver()->property(s_transactionActive).toBool();
+
+		isRolledBack = database.rollback();
+		database.driver()->setProperty(s_transactionActive, false);
+
+		// SQLite also refuses a rollback without a transaction, a database server only when something is wrong with the connection
+		const bool isSqlite = GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+		isStateKnown = isRolledBack || (isSqlite && !wasActive);
+	}
+
+	// The transaction can still be open there: neither this work nor the next thread may use such a connection
+	if (!isStateKnown){
+		GetThreadPool()->Discard();
+	}
 
 	return isRolledBack;
 }

@@ -35,7 +35,7 @@ while (WaitForWork()){
 
 **The thread of the server only passes the data.** All WebSocket sockets live there: a handler or an observer that waits in it stops all clients.
 
-**A response is sent by the ID of the request, not by the ID of the client.** `CWebSocketRequest::GetRequestId()` is made by the server and is unique, `IResponseDispatcher::SendResponse()` finds the client by it. `GetQueryId()` is the ID that the client has given to its subscription: it belongs into the message, and two clients can have the same one.
+**A response is sent by the ID of the request, not by the ID of the client.** `CWebSocketRequest::GetRequestId()` is made by the server and is unique, `IResponseDispatcher::SendResponse()` finds the client by it. `GetQueryId()` is the ID that the client has given to its subscription: it belongs into the message, and two clients can have the same one. A `query` is registered with both (`CWebSocketServerComp::RegisterQuery()`): a worker answers it later by the ID of the server, the client gets the answer with its own ID.
 
 **No search through all clients for one of them.** An operation of one client (subscribe, stop, disconnect) finds its data by a key. With a search in a list the cost of a reconnect of N clients grows as N².
 

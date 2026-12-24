@@ -127,6 +127,14 @@ public:
 							An ID of a subscription or of a query must not be used: another client can have the same one.
 	*/
 	void RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
+
+	/**
+		Send the response with this ID to the client as the answer to its query. The registration ends with the response.
+		\param requestId	The unique ID of the request that is made for the query.
+		\param queryId		The ID that the client has given to the query, it finds the answer by it. Without it the client gets the data
+							of the response alone.
+	*/
+	void RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, const CWebSocketConnection& connection);
 	void UnregisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
 
 	/**
@@ -224,6 +232,9 @@ private:
 	*/
 	void StopConnectionThreads();
 
+	/// Add an ID of a sender; the lock of the senders is held for writing.
+	void InsertSenderLocked(const QByteArray& requestId, const QSharedPointer<CWebSocketSender>& senderPtr);
+
 	/// Remove an ID of a sender; the lock of the senders is held for writing.
 	void RemoveSenderLocked(const QByteArray& requestId, const CWebSocketSender* senderPtr) const;
 	QSharedPointer<CWebSocketSender> GetSender(const QByteArray& requestId) const;
@@ -256,6 +267,8 @@ protected:
 	mutable QHash<QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
 	// The IDs of every sender: a client that disconnects must not search the IDs of all the others
 	mutable QHash<const CWebSocketSender*, QSet<QByteArray>> m_senderIds;
+	// The queries that wait for a response: the ID of the request -> the ID that the client has given. Their senders are in m_senders
+	mutable QHash<QByteArray, QByteArray> m_queryIds;
 	QHash<QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
 	mutable QReadWriteLock m_sendersLock;
 private:

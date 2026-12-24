@@ -26,13 +26,17 @@
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
+#include <icomp/TSimComponentsFactory.h>
 #include <istd/CChangeNotifier.h>
 
 // ImtCore includes
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
+#include <imthttp/CHttpProtocolEngineComp.h>
+#include <imthttp/CHttpResponse.h>
 #include <imthttp/CWebSocketProtocolEngineComp.h>
 #include <imthttp/CWebSocketRequest.h>
 #include <imthttp/CWebSocketServerComp.h>
+#include <imthttp/CWorkerManagerComp.h>
 #include <imthttp/IRequestServlet.h>
 
 
@@ -139,6 +143,83 @@ private:
 };
 
 
+/**
+	Servlet of a worker: it answers a query with the text of the query. "fail" gets no response, "slow" gets it after a while.
+*/
+class CQueryServletComp: public icomp::CComponentBase, virtual public imthttp::IRequestServlet
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CQueryServletComp);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
+	I_END_COMPONENT;
+
+	static std::atomic<int> s_startedCount;
+	static std::atomic<int> s_finishedCount;
+
+	// reimplemented (imthttp::IRequestServlet)
+	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
+	{
+		return true;
+	}
+
+	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& /*subCommandId*/) const override
+	{
+		++s_startedCount;
+
+		const QByteArray body = request.GetBody();
+		if (body == "slow"){
+			QThread::msleep(500);
+		}
+
+		++s_finishedCount;
+
+		if (body == "fail"){
+			return {};
+		}
+
+		return imthttp::ConstResponsePtr(new imthttp::CHttpResponse(imthttp::IProtocolEngine::SC_OK, "{\"text\":\"" + body + "\"}", "application/json", request.GetProtocolEngine()));
+	}
+};
+
+
+std::atomic<int> CQueryServletComp::s_startedCount{0};
+std::atomic<int> CQueryServletComp::s_finishedCount{0};
+
+
+/**
+	Servlet that hands a request over to the manager of the workers and returns no response, as CWebSocketServletComp does.
+*/
+class CWorkerServletComp: public icomp::CComponentBase, virtual public imthttp::IRequestServlet
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CWorkerServletComp);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
+	I_END_COMPONENT;
+
+	const imthttp::IRequestServlet* workerManagerPtr = nullptr;
+
+	// reimplemented (imthttp::IRequestServlet)
+	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
+	{
+		return true;
+	}
+
+	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& /*subCommandId*/) const override
+	{
+		// Only the queries have a request of HTTP
+		if ((workerManagerPtr != nullptr) && (dynamic_cast<const imthttp::CWebSocketRequest*>(&request) == nullptr)){
+			workerManagerPtr->ProcessRequest(request);
+		}
+
+		return {};
+	}
+};
+
+
 typedef icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> Engine;
 typedef icomp::TSimSharedComponentPtr<CSubscriptionServletComp> Servlet;
 // A model, as the package of the component makes it: the server follows the changes of its port
@@ -242,6 +323,83 @@ struct SServer
 	SslParams sslParams;
 	SslManager sslManager;
 	WebSocketServer server;
+};
+
+
+/**
+	The server with the manager of the workers, connected as in the composition WebSocketServerFramework.
+*/
+struct SQueryServer
+{
+	explicit SQueryServer(int workerLimit = 4)
+		:port(FindFreePort())
+	{
+		CQueryServletComp::s_startedCount = 0;
+		CQueryServletComp::s_finishedCount = 0;
+
+		engine->InitComponent();
+		httpEngine->InitComponent();
+		servlet->InitComponent();
+		connection->SetIntAttr("DefaultWebSocketPort", port);
+		connection->InitComponent();
+
+		server->SetBoolAttr("StartServerOnCreate", true);
+		server->SetRef("ProtocolEngine", engine);
+		server->SetRef("HttpProtocolEngine", httpEngine);
+		server->SetRef("RequestServerHandler", servlet);
+		server->SetRef("WebServerConnectionInterface", connection);
+		server->InitComponent();
+
+		manager.SetFactory("RequestHandler", &workerServletFactory);
+		manager.SetRef("RequestManager", server);
+		manager.SetIntAttr("ThreadsLimit", workerLimit);
+		manager.InitComponent();
+		servlet->workerManagerPtr = &manager;
+	}
+
+	~SQueryServer()
+	{
+		servlet->workerManagerPtr = nullptr;
+
+		// The workers end as at the end of the application
+		QMetaObject::invokeMethod(&manager, "AboutToQuit", Qt::DirectConnection);
+	}
+
+	int port = 0;
+	Engine engine;
+	icomp::TSimSharedComponentPtr<imthttp::CHttpProtocolEngineComp> httpEngine;
+	icomp::TSimSharedComponentPtr<CWorkerServletComp> servlet;
+	Connection connection;
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketServerComp> server;
+	icomp::TSimComponentsFactory<CQueryServletComp> workerServletFactory;
+	icomp::TSimComponentWrap<imthttp::CWorkerManagerComp> manager;
+};
+
+
+QString MakeQuery(const QString& id, const QString& text)
+{
+	return QStringLiteral(R"({"type": "query", "id": "%1", "payload": {"data": "%2"}})").arg(id, text);
+}
+
+
+/**
+	A client that keeps the answers to its queries.
+*/
+struct SQueryClient
+{
+	explicit SQueryClient(int port)
+	{
+		QObject::connect(&socket, &QWebSocket::textMessageReceived, &socket, [this](const QString& message){
+			const QJsonObject object = QJsonDocument::fromJson(message.toUtf8()).object();
+			if (object.value("type").toString() == QStringLiteral("query_data")){
+				answers[object.value("id").toString()] << object.value("payload").toObject().value("text").toString();
+			}
+		});
+		socket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(port)));
+	}
+
+	QHash<QString, QStringList> answers;
+	QWebSocket socket;
 };
 
 
@@ -731,6 +889,69 @@ void CWebSocketServerPortTest::StoppedSubscriptionIsReleasedTest()
 	QTest::qWait(100);
 	QCOMPARE(server.servlet->releasedCount.load(), 1);
 	QCOMPARE(client.state(), QAbstractSocket::ConnectedState);
+}
+
+
+// The response of a worker comes after the message was processed: every client gets the answers to its own queries, also when the
+// clients give them the same IDs
+void CWebSocketServerPortTest::QueriesAreAnsweredByWorkersTest()
+{
+	SQueryServer server;
+	SQueryClient first(server.port);
+	SQueryClient second(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(first.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(second.socket.state(), QAbstractSocket::ConnectedState, 5000);
+
+	constexpr int queryCount = 20;
+	for (int index = 0; index < queryCount; ++index){
+		first.socket.sendTextMessage(MakeQuery(QString::number(index), QStringLiteral("first%1").arg(index)));
+		second.socket.sendTextMessage(MakeQuery(QString::number(index), QStringLiteral("second%1").arg(index)));
+	}
+
+	QTRY_COMPARE_WITH_TIMEOUT(first.answers.size(), queryCount, 10000);
+	QTRY_COMPARE_WITH_TIMEOUT(second.answers.size(), queryCount, 10000);
+	QTest::qWait(100);
+
+	for (int index = 0; index < queryCount; ++index){
+		QCOMPARE(first.answers.value(QString::number(index)), QStringList(QStringLiteral("first%1").arg(index)));
+		QCOMPARE(second.answers.value(QString::number(index)), QStringList(QStringLiteral("second%1").arg(index)));
+	}
+}
+
+
+// The client does not wait for its timeout when the servlet has failed
+void CWebSocketServerPortTest::FailedQueryIsAnsweredTest()
+{
+	SQueryServer server;
+	SQueryClient client(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::ConnectedState, 5000);
+
+	client.socket.sendTextMessage(MakeQuery(QStringLiteral("failed"), QStringLiteral("fail")));
+
+	QTRY_COMPARE_WITH_TIMEOUT(client.answers.value(QStringLiteral("failed")).size(), 1, 5000);
+}
+
+
+// The client disconnects while a worker processes its query: the response is dropped, the others are served
+void CWebSocketServerPortTest::QueryOfAGoneClientIsDroppedTest()
+{
+	SQueryServer server;
+	SQueryClient gone(server.port);
+	SQueryClient other(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(gone.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	QTRY_COMPARE_WITH_TIMEOUT(other.socket.state(), QAbstractSocket::ConnectedState, 5000);
+
+	gone.socket.sendTextMessage(MakeQuery(QStringLiteral("same"), QStringLiteral("slow")));
+	QTRY_COMPARE_WITH_TIMEOUT(CQueryServletComp::s_startedCount.load(), 1, 5000);
+	gone.socket.close();
+	QTRY_COMPARE_WITH_TIMEOUT(server.server->GetConnectionCount(), 1, 5000);
+
+	other.socket.sendTextMessage(MakeQuery(QStringLiteral("same"), QStringLiteral("other")));
+	QTRY_COMPARE_WITH_TIMEOUT(CQueryServletComp::s_finishedCount.load(), 2, 5000);
+	QTRY_VERIFY_WITH_TIMEOUT(!other.answers.isEmpty(), 5000);
+	QTest::qWait(100);
+
+	QCOMPARE(other.answers.value(QStringLiteral("same")), QStringList(QStringLiteral("other")));
 }
 
 

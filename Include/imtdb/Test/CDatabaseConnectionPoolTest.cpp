@@ -598,6 +598,66 @@ void CDatabaseConnectionPoolTest::WorkThatForgetsItsTransactionDoesNotHarmTheNex
 }
 
 
+// An explicit rollback that fails: the transaction can still be open, so the connection is closed at once
+void CDatabaseConnectionPoolTest::ConnectionWithFailedCancelIsNotReused()
+{
+	CEngines engines;
+	imtdb::CDatabaseEngineComp* enginePtr = GetEngineComp(engines);
+	QVERIFY(enginePtr != nullptr);
+	QVERIFY(Exec(*enginePtr, "CREATE TABLE a(id INTEGER)"));
+
+	bool isBegun = false;
+	bool isCancelled = true;
+	bool isRemoved = false;
+	bool isTransactionActive = true;
+	bool isNextSaved = false;
+	QString brokenName;
+	QString nextName;
+	CThreads threads;
+	threads.Start([&](){
+		imtbase::CThreadWorkScope workScope;
+		isBegun = enginePtr->BeginTransaction();
+		brokenName = enginePtr->GetConnectionName();
+
+		// The transaction is ended behind the engine: SQLite refuses the rollback
+		Exec(*enginePtr, "ROLLBACK");
+		isCancelled = enginePtr->CancelTransaction();
+		isRemoved = !QSqlDatabase::contains(brokenName);
+
+		// The same work goes on with another connection
+		isTransactionActive = enginePtr->IsTransactionActive();
+		isNextSaved = enginePtr->BeginTransaction() && Exec(*enginePtr, "INSERT INTO a VALUES(2)") && enginePtr->FinishTransaction();
+		nextName = enginePtr->GetConnectionName();
+	});
+	QVERIFY(threads.Wait());
+
+	QVERIFY(isBegun);
+	QVERIFY(!isCancelled);
+	QVERIFY(isRemoved);
+	QVERIFY(!isTransactionActive);
+	QVERIFY(isNextSaved);
+	QVERIFY(nextName != brokenName);
+	QCOMPARE(GetValue(*enginePtr, "SELECT SUM(id) FROM a"), 2);
+}
+
+
+void CDatabaseConnectionPoolTest::CancelWithoutATransactionKeepsTheConnection()
+{
+	CEngines engines;
+	imtdb::CDatabaseEngineComp* enginePtr = GetEngineComp(engines);
+	QVERIFY(enginePtr != nullptr);
+
+	imtbase::CThreadWorkScope workScope;
+	QCOMPARE(GetValue(*enginePtr, "SELECT 1"), 1);
+	const QString connectionName = enginePtr->GetConnectionName();
+
+	QVERIFY(!enginePtr->CancelTransaction());
+
+	QCOMPARE(enginePtr->GetConnectionName(), connectionName);
+	QVERIFY(QSqlDatabase::contains(connectionName));
+}
+
+
 // The settings are changed by another thread in the middle of a transaction: nothing of it goes to the new database
 void CDatabaseConnectionPoolTest::TransactionStaysInItsDatabaseWhenSettingsChange()
 {

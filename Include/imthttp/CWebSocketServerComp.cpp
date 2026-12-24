@@ -97,21 +97,19 @@ QByteArray CWebSocketServerComp::GetProductId()
 
 void CWebSocketServerComp::RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection)
 {
-	const QSharedPointer<CWebSocketSender>& senderPtr = connection.GetSender();
-
 	QWriteLocker locker(&m_sendersLock);
 
-	const auto found = m_senders.constFind(requestId);
-	if (found != m_senders.cend()){
-		if (*found == senderPtr){
-			return;
-		}
+	InsertSenderLocked(requestId, connection.GetSender());
+}
 
-		RemoveSenderLocked(requestId, found->data());
-	}
 
-	m_senders.insert(requestId, senderPtr);
-	m_senderIds[senderPtr.data()].insert(requestId);
+void CWebSocketServerComp::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, const CWebSocketConnection& connection)
+{
+	QWriteLocker locker(&m_sendersLock);
+
+	InsertSenderLocked(requestId, connection.GetSender());
+
+	m_queryIds.insert(requestId, queryId);
 }
 
 
@@ -220,9 +218,49 @@ void CWebSocketServerComp::SendVerboseMessage(const QString& message, const QStr
 
 bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const
 {
-	const QSharedPointer<CWebSocketSender> senderPtr = GetSender(requestId);
+	QSharedPointer<CWebSocketSender> senderPtr;
+	bool isQuery = false;
+	{
+		QReadLocker locker(&m_sendersLock);
 
-	return !senderPtr.isNull() && senderPtr->SendData(response->GetData());
+		senderPtr = m_senders.value(requestId);
+		isQuery = m_queryIds.contains(requestId);
+	}
+
+	if (senderPtr.isNull()){
+		return false;
+	}
+
+	if (!isQuery){
+		return senderPtr->SendData(response->GetData());
+	}
+
+	QByteArray queryId;
+	{
+		QWriteLocker locker(&m_sendersLock);
+
+		// A query has one answer
+		const auto found = m_queryIds.constFind(requestId);
+		if (found == m_queryIds.cend()){
+			return false;
+		}
+
+		queryId = *found;
+
+		RemoveSenderLocked(requestId, senderPtr.data());
+	}
+
+	QByteArray data = response->GetData();
+	if (!queryId.isEmpty()){
+		// The client (CWebSocketClientComp) waits for type=query_data with the ID of its query
+		data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
+					+ queryId
+					+ QByteArrayLiteral("\",\"payload\":")
+					+ (data.isEmpty() ? QByteArrayLiteral("{}") : data)
+					+ QByteArrayLiteral("}");
+	}
+
+	return senderPtr->SendData(data);
 }
 
 
@@ -501,6 +539,23 @@ void CWebSocketServerComp::StopConnectionThreads()
 
 	m_senders.clear();
 	m_senderIds.clear();
+	m_queryIds.clear();
+}
+
+
+void CWebSocketServerComp::InsertSenderLocked(const QByteArray& requestId, const QSharedPointer<CWebSocketSender>& senderPtr)
+{
+	const auto found = m_senders.constFind(requestId);
+	if (found != m_senders.cend()){
+		if (*found == senderPtr){
+			return;
+		}
+
+		RemoveSenderLocked(requestId, found->data());
+	}
+
+	m_senders.insert(requestId, senderPtr);
+	m_senderIds[senderPtr.data()].insert(requestId);
 }
 
 
@@ -520,6 +575,7 @@ void CWebSocketServerComp::RemoveSenderLocked(const QByteArray& requestId, const
 	}
 
 	m_senders.erase(found);
+	m_queryIds.remove(requestId);
 }
 
 
@@ -711,6 +767,7 @@ void CWebSocketServerComp::OnSocketDisconnected(QWebSocket* webSocketPtr)
 		removedKeys = m_senderIds.take(connectionPtr->GetSender().data());
 		for (const QByteArray& key : std::as_const(removedKeys)){
 			m_senders.remove(key);
+			m_queryIds.remove(key);
 			m_senderLoginStatusMap.remove(key);
 		}
 	}

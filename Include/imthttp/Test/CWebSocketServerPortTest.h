@@ -45,6 +45,11 @@ private slots:
 	void SubscriptionIdDoesNotTakeTheIdOfAnotherClientTest();
 	void StoppedSubscriptionIsReleasedTest();
 	void SubscriptionsAreReleasedWhenClientDisconnectsTest();
+
+	// The queries are processed by the real manager of the workers
+	void QueriesAreAnsweredByWorkersTest();
+	void FailedQueryIsAnsweredTest();
+	void QueryOfAGoneClientIsDroppedTest();
 };
 
 
