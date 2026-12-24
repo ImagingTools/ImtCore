@@ -96,10 +96,11 @@ public:
 	void SendVerboseMessage(const QString& message, const QString& messageSource = QString()) const;
 
 	/**
-		Remember the socket for SendResponse and SendRequest, until it is disconnected.
+		Remember the socket for SendResponse and SendRequest, until UnregisterSender is called or the socket is disconnected.
 		\param	senderId	ID of the client, or ID of the request (\c CWebSocketRequest::GetRequestId) of a subscription.
 	*/
 	void RegisterSender(const QByteArray& senderId, QWebSocket* webSocketPtr);
+	void UnregisterSender(const QByteArray& senderId);
 
 	/**
 		Remember the socket that waits for the answer to a GraphQL query ("type": "query"), until SendResponse is called for the request.

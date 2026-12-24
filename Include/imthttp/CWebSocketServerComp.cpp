@@ -65,6 +65,14 @@ void CWebSocketServerComp::RegisterSender(const QByteArray& senderId, QWebSocket
 }
 
 
+void CWebSocketServerComp::UnregisterSender(const QByteArray& senderId)
+{
+	QWriteLocker locker(&m_sendersLock);
+
+	m_senders.remove(senderId);
+}
+
+
 void CWebSocketServerComp::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, QWebSocket* webSocketPtr)
 {
 	QWriteLocker locker(&m_sendersLock);

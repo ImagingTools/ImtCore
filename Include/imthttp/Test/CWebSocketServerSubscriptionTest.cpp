@@ -89,6 +89,13 @@ public:
 		return int(m_subscriptions.size());
 	}
 
+	QByteArray GetRequestId(int index) const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		return index < m_subscriptions.size() ? m_subscriptions[index]->GetRequestId() : QByteArray();
+	}
+
 	bool IsClientKnown(const QByteArray& clientId) const
 	{
 		QMutexLocker locker(&m_mutex);
@@ -148,6 +155,12 @@ struct SServer
 		return servlet->Publish(server, index, data);
 	}
 
+	/** Check if the server keeps a route by the ID. A message is sent by it, if there is one. */
+	bool HasRoute(const QByteArray& senderId)
+	{
+		return SendToClient(senderId, "route");
+	}
+
 	/** Send a request to the client, as the subscription manager of the server does. */
 	bool SendToClient(const QByteArray& clientId, const QByteArray& data)
 	{
@@ -189,6 +202,11 @@ struct SClient
 	}
 
 	void Subscribe(const QString& subscriptionId, const QString& type = QStringLiteral("start"))
+	{
+		socket.sendTextMessage(QStringLiteral(R"({"type":"%1","id":"%2"})").arg(type, subscriptionId));
+	}
+
+	void Stop(const QString& subscriptionId, const QString& type = QStringLiteral("stop"))
 	{
 		socket.sendTextMessage(QStringLiteral(R"({"type":"%1","id":"%2"})").arg(type, subscriptionId));
 	}
@@ -316,6 +334,73 @@ void CWebSocketServerSubscriptionTest::DisconnectedClientTest()
 
 	QVERIFY(server.Publish(0, "data"));
 	QTRY_COMPARE_WITH_TIMEOUT(first.payloads, QStringList{"data"}, 5000);
+}
+
+
+void CWebSocketServerSubscriptionTest::StoppedSubscriptionIsReleasedTest_data()
+{
+	QTest::addColumn<QString>("startType");
+	QTest::addColumn<QString>("stopType");
+
+	QTest::newRow("stop") << "start" << "stop";
+	QTest::newRow("complete") << "subscribe" << "complete";
+}
+
+
+// The stopped subscription is not kept until the client is gone. The other subscriptions stay, also the one of another client with its ID
+void CWebSocketServerSubscriptionTest::StoppedSubscriptionIsReleasedTest()
+{
+	QFETCH(QString, startType);
+	QFETCH(QString, stopType);
+
+	SServer server;
+	SClient client(server);
+	SClient other(server);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected() && other.IsConnected(), 5000);
+
+	client.Init("client");
+	client.Subscribe("same", startType);
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 1, 5000);
+	client.Subscribe("second", startType);
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 2, 5000);
+	other.Subscribe("same", startType);
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 3, 5000);
+
+	const QByteArray stoppedRequestId = server.servlet->GetRequestId(0);
+	QVERIFY(server.HasRoute(stoppedRequestId));
+	client.Stop("same", stopType);
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 2, 5000);
+	QTRY_VERIFY_WITH_TIMEOUT(!server.HasRoute(stoppedRequestId), 5000);
+
+	QTRY_VERIFY_WITH_TIMEOUT(client.payloads.contains("route"), 5000);
+	client.payloads.clear();
+	QVERIFY(server.Publish(0, "for second"));
+	QVERIFY(server.Publish(1, "for other"));
+	QVERIFY(server.SendToClient("client", "request"));
+	QTRY_VERIFY_WITH_TIMEOUT(client.payloads.contains("request") && !other.payloads.isEmpty(), 5000);
+	QVERIFY(client.payloads.contains("for second"));
+	QVERIFY(!client.payloads.contains("for other"));
+	QCOMPARE(other.payloads, QStringList{"for other"});
+}
+
+
+void CWebSocketServerSubscriptionTest::SubscribeAgainWithSameIdTest()
+{
+	SServer server;
+	SClient client(server);
+	QTRY_VERIFY_WITH_TIMEOUT(client.IsConnected(), 5000);
+
+	client.Subscribe("same");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->GetSubscriptionCount(), 1, 5000);
+	const QByteArray firstRequestId = server.servlet->GetRequestId(0);
+
+	client.Stop("same");
+	client.Subscribe("same");
+	QTRY_VERIFY_WITH_TIMEOUT(server.servlet->GetSubscriptionCount() == 1 && server.servlet->GetRequestId(0) != firstRequestId, 5000);
+
+	QVERIFY(!server.HasRoute(firstRequestId));
+	QVERIFY(server.Publish(0, "data"));
+	QTRY_COMPARE_WITH_TIMEOUT(client.payloads, QStringList{"data"}, 5000);
 }
 
 

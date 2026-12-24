@@ -268,6 +268,9 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 			}
 			else{
 				responsePtr = m_requestServerHandlerPtr->ProcessRequest(*webSocketRequest);
+				if (methodType == CWebSocketRequest::MT_STOP){
+					ReleaseSubscription(webSocketRequest->GetQueryId());
+				}
 			}
 		}
 
@@ -348,6 +351,24 @@ void CWebSocketThread::ReleaseRequests()
 	// Their destructors call OnRequestDestroyed on publishers, cleanly unregistering subscriptions
 	qDeleteAll(m_requestList);
 	m_requestList.clear();
+}
+
+
+void CWebSocketThread::ReleaseSubscription(const QByteArray& subscriptionId)
+{
+	// A start refused for an ID already in use leaves a second request with the same ID
+	for (qsizetype index = m_requestList.size() - 1; index >= 0; --index){
+		if (m_requestList[index]->GetQueryId() != subscriptionId){
+			continue;
+		}
+
+		CWebSocketRequest* requestPtr = m_requestList.takeAt(index);
+		const QByteArray requestId = requestPtr->GetRequestId();
+
+		// The destructor waits for a publisher that is sending to the subscription: the route is removed after it
+		delete requestPtr;
+		m_server->UnregisterSender(requestId);
+	}
 }
 
 

@@ -24,6 +24,9 @@ private slots:
 	void SubscriptionIdOfAnotherClientIdTest();
 	void ClientIdOfAnotherSubscriptionIdTest();
 	void DisconnectedClientTest();
+	void StoppedSubscriptionIsReleasedTest_data();
+	void StoppedSubscriptionIsReleasedTest();
+	void SubscribeAgainWithSameIdTest();
 };
 
 

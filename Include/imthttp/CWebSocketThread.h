@@ -80,6 +80,11 @@ private:
 	*/
 	void ReleaseRequests();
 
+	/**
+		Release the subscription that the client has stopped, with its route. A client can subscribe many times over one connection.
+	*/
+	void ReleaseSubscription(const QByteArray& subscriptionId);
+
 	CWebSocketServerComp* m_server;
 	imthttp::IProtocolEngine* m_enginePtr;
 	mutable QMutex m_socketDescriptorMutex;
