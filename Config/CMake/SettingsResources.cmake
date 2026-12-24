@@ -44,6 +44,12 @@
 # other packages are looked up in PARTITURA_DIRS (default: the Partitura of
 # SETTINGS_ACC and of ImtCore).
 #
+# The schema of the application is checked when the archive is created, by describe() of
+# SettingsModel.js run with Node.js (CheckSettingsSchema.js): an error in it stops the build,
+# as it would stop the application when it loads its settings. Node.js is NODE_EXE, else
+# 3rdParty/nodejs/node.exe of ImtCore on Windows, else node on the PATH; without it the schema
+# is not checked (a warning at the configuration).
+#
 # The archive is created again when one of the ACC files (also of the composites
 # read from PARTITURA_DIRS), VIEW_QML, SETTINGS_SCHEMA, SettingsModel.js, the
 # template or the generator changes. With INSTALL_DESTINATION
@@ -73,6 +79,42 @@
 cmake_policy(SET CMP0116 NEW)
 
 set(IMT_SETTINGS_RESOURCES_DIR "${CMAKE_CURRENT_LIST_DIR}")
+
+# Node.js for the check of the schemas (CheckSettingsSchema.js): IMT_SETTINGS_SCHEMA_NODE, empty if there is none
+function(imt_find_settings_schema_node)
+	if(IMT_SETTINGS_SCHEMA_NODE AND EXISTS "${IMT_SETTINGS_SCHEMA_NODE}")
+		return()
+	endif()
+
+	set(candidates)
+	if(NODE_EXE)
+		list(APPEND candidates "${NODE_EXE}")
+	endif()
+	if(WIN32)
+		get_filename_component(bundledNode "${IMT_SETTINGS_RESOURCES_DIR}/../../3rdParty/nodejs/node.exe" ABSOLUTE)
+		list(APPEND candidates "${bundledNode}")
+	endif()
+	find_program(IMT_SETTINGS_SCHEMA_NODE_ON_PATH NAMES node)
+	if(IMT_SETTINGS_SCHEMA_NODE_ON_PATH)
+		list(APPEND candidates "${IMT_SETTINGS_SCHEMA_NODE_ON_PATH}")
+	endif()
+
+	# A Git LFS pointer instead of node.exe does not run
+	foreach(candidate ${candidates})
+		execute_process(COMMAND "${candidate}" --version RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
+		if(result EQUAL 0)
+			set(IMT_SETTINGS_SCHEMA_NODE "${candidate}" CACHE INTERNAL "Node.js checking the settings schemas")
+			return()
+		endif()
+	endforeach()
+
+	get_property(isWarned GLOBAL PROPERTY IMT_SETTINGS_SCHEMA_NODE_WARNED)
+	if(NOT isWarned)
+		set_property(GLOBAL PROPERTY IMT_SETTINGS_SCHEMA_NODE_WARNED TRUE)
+		message(WARNING "imt_add_settings_resources: Node.js was not found (NODE_EXE, 3rdParty/nodejs of ImtCore, node on the PATH): "
+			"the settings schemas are not checked when the settings resources are built")
+	endif()
+endfunction()
 
 function(imt_add_settings_resources)
 	cmake_parse_arguments(ARG
@@ -193,9 +235,21 @@ function(imt_add_settings_resources)
 					"-DCONFIGURATOR_QML=${configuratorQml}"
 					"-DOUTPUT=${contentDir}/settings/schema.json" -P "${defaultsScript}")
 
+		# The schema of the application, with its defaults, as the application will load it
+		set(checkSchemaCommand "")
+		imt_find_settings_schema_node()
+		if(IMT_SETTINGS_SCHEMA_NODE)
+			set(checkScript "${IMT_SETTINGS_RESOURCES_DIR}/CheckSettingsSchema.js")
+			list(APPEND archiveDepends "${checkScript}")
+			set(checkSchemaCommand
+				COMMAND "${IMT_SETTINGS_SCHEMA_NODE}" "${checkScript}" "${settingsModel}" "${contentDir}/settings/schema.json"
+						"${settingsSchema}" "${ARG_TARGET}")
+		endif()
+
 		set(copySchemaCommand
 			COMMAND "${CMAKE_COMMAND}" -E make_directory "${contentDir}/settings"
 			${copySchemaFileCommand}
+			${checkSchemaCommand}
 			COMMAND "${CMAKE_COMMAND}" -E copy "${settingsModel}" "${contentDir}/settings/SettingsModel.js")
 	elseif(ARG_SETTINGS_DEFAULTS)
 		message(FATAL_ERROR "imt_add_settings_resources: SETTINGS_DEFAULTS needs SETTINGS_SCHEMA")

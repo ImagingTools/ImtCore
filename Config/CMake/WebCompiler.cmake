@@ -164,6 +164,20 @@ function(jq_compile_web)
 			message(WARNING "JQML: the qml files of ${inputjs} are not known (see the message above), a changed qml file does not rebuild the web client of ${PROJECT_NAME}")
 		endif()
 		list(APPEND _jqml_qml_depends ${_jqml_qml_files} ${startqml} ${inputjs})
+
+		# The .js files next to them: a qml file imports them by a relative path (import "X.js" as Y), but --list-qml
+		# lists only qml files, so a changed .js did not compile the client again. CONFIGURE_DEPENDS: a new one is seen too.
+		set(_jqml_qml_dirs)
+		foreach(_jqml_qml_file ${_jqml_qml_files} ${startqml})
+			get_filename_component(_jqml_qml_dir "${_jqml_qml_file}" DIRECTORY)
+			get_filename_component(_jqml_qml_dir "${_jqml_qml_dir}" ABSOLUTE)
+			list(APPEND _jqml_qml_dirs "${_jqml_qml_dir}")
+		endforeach()
+		list(REMOVE_DUPLICATES _jqml_qml_dirs)
+		foreach(_jqml_qml_dir ${_jqml_qml_dirs})
+			file(GLOB _jqml_js_files CONFIGURE_DEPENDS "${_jqml_qml_dir}/*.js")
+			list(APPEND _jqml_qml_depends ${_jqml_js_files})
+		endforeach()
 	endif()
 
 	# The .ts files served at Translations/, where the v5 runtime loads them from (v4 embeds the translation_dir
