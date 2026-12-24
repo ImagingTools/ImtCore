@@ -29,6 +29,7 @@ private slots:
 	void testContracts_TemplateGivenToManyFollowsTheRole();
 	void testContracts_TemplateIsGivenOnSigning();
 	void testContracts_TemplateGivesTheRolesOfTheOrganization();
+	void testContracts_ProductWithoutPublishedPermissionsIsTold();
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheFrameworkFirst();
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();

@@ -7611,6 +7611,19 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Produkten har ännu inte skickat sina behörigheter till auktoriseringsservern. Aktivera servertoken i auktoriseringsserverns inställningar och auktorisera produktens server där</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Produktens behörigheter kunde inte läsas</translation>
+    </message>
+</context>
+<context>
     <name>CCustomLayoutSettings</name>
     <message>
         <location filename="../../../Include/imtgui/CCustomLayoutSettings.ui" line="+14"/>

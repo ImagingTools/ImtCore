@@ -794,7 +794,7 @@ sdlauth::CGetContractGrantablePermissionsPayload CContractControllerComp::OnGetC
 
 	QByteArrayList permissionIds;
 	if (!m_contractManagerCompPtr->GetGrantablePermissions(actor, permissionIds, error)){
-		response.errorMessage = error;
+		response.errorMessage = TranslateContractManagerMessage(m_translationManagerCompPtr.GetPtr(), gqlRequest, error);
 
 		return response;
 	}

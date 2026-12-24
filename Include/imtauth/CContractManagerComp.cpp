@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QSet>
 #include <QtCore/QJsonDocument>
@@ -4484,9 +4485,18 @@ bool CContractManagerComp::ReadAllocationScope(const QByteArray& productId, cons
 		imtbase::IObjectCollection::DataPtr snapshotData;
 		const CProductPermissionSnapshot* snapshotPtr = m_snapshotCollectionCompPtr.IsValid()
 					? GetProductPermissionSnapshot(*m_snapshotCollectionCompPtr, productId, snapshotData, &isTreeRead) : nullptr;
+		if (isTreeRead && snapshotPtr == nullptr){
+			errorMessage = QString::fromUtf8(QT_TRANSLATE_NOOP(
+						"CContractManagerComp",
+						"The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there"));
+
+			return false;
+		}
+
 		const QJsonDocument tree = snapshotPtr != nullptr ? QJsonDocument::fromJson(snapshotPtr->GetTree()) : QJsonDocument();
 		if (!isTreeRead || !tree.isObject()){
-			errorMessage = QStringLiteral("The permission tree of the product could not be read");
+			errorMessage = QString::fromUtf8(QT_TRANSLATE_NOOP("CContractManagerComp", "The permissions of the product could not be read"));
+
 			return false;
 		}
 

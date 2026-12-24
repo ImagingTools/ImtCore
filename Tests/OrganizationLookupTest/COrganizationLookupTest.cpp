@@ -4293,6 +4293,34 @@ void COrganizationLookupTest::testContracts_TemplateGivesTheRolesOfTheOrganizati
 }
 
 
+/**
+	The server of a product publishes its permissions only with a server token: with the tokens switched off nothing can be
+	given in a contract. The administrator is told what to do, unlike when the published permissions cannot be read.
+*/
+void COrganizationLookupTest::testContracts_ProductWithoutPublishedPermissionsIsTold()
+{
+	CContractFixture fixture;
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+
+	imtauth::ContractGrantableRoles roles;
+	QByteArrayList permissionIds;
+	QString error;
+	QVERIFY(!fixture.manager->GetGrantableRoles(actor, roles, error));
+	QVERIFY2(error.contains(QStringLiteral("Enable the server tokens")), qPrintable(error));
+	QVERIFY(!fixture.manager->GetGrantablePermissions(actor, permissionIds, error));
+	QVERIFY2(error.contains(QStringLiteral("Enable the server tokens")), qPrintable(error));
+
+	fixture.AddSnapshot("ProLife");
+	fixture.snapshots->SetSelectionFailing(true);
+	QVERIFY(!fixture.manager->GetGrantableRoles(actor, roles, error));
+	QCOMPARE(error, QStringLiteral("The permissions of the product could not be read"));
+
+	fixture.snapshots->SetSelectionFailing(false);
+	QVERIFY2(fixture.manager->GetGrantableRoles(actor, roles, error), qPrintable(error));
+}
+
+
 void COrganizationLookupTest::testContracts_TemplateFollowsTheRolesOfTheOrganization()
 {
 	CContractFixture fixture;

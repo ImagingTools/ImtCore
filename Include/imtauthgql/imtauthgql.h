@@ -497,6 +497,24 @@ inline QByteArray GetRequestServerProductId(const imtgql::CGqlRequest& gqlReques
 
 
 /**
+	A message of the contract manager in the language of the caller. A message without a translation, and any message for a
+	caller without a language, stays English.
+*/
+inline QString TranslateContractManagerMessage(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QString& message)
+{
+	const QByteArray languageId = imtgql::GetRequestLanguageId(gqlRequest);
+	if (languageId.isEmpty()){
+		return message;
+	}
+
+	return iqt::GetTranslation(translationManagerPtr, message.toUtf8(), languageId, QByteArrayLiteral("CContractManagerComp"));
+}
+
+
+/**
 	Remove the password hash and the hashes of the earlier passwords from a user copy that leaves the server.
 */
 /**
