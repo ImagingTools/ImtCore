@@ -3488,8 +3488,9 @@ public:
 
 	/**
 		An offer of the organization to the partner, sent and not signed.
+		\param otherPartnerId - Another partner that is a party too.
 	*/
-	QByteArray SendOffer(const QByteArray& partnerTenantId)
+	QByteArray SendOffer(const QByteArray& partnerTenantId, const QByteArray& otherPartnerId = QByteArray())
 	{
 		const imtauth::ContractActor actor = GetActor(administratorId, s_tenantId);
 		connectionManager->EnsureConnection(s_tenantId, partnerTenantId);
@@ -3508,6 +3509,16 @@ public:
 		draft.SetName(QStringLiteral("Offer"));
 		draft.SetParties({ownParty, partnerParty});
 		draft.SetLinks({link});
+		if (!otherPartnerId.isEmpty()){
+			connectionManager->EnsureConnection(s_tenantId, otherPartnerId);
+
+			imtauth::IContractInfo::Party otherParty = partnerParty;
+			otherParty.tenantId = otherPartnerId;
+			imtauth::IContractInfo::Link otherLink = link;
+			otherLink.tenantBId = otherPartnerId;
+			draft.SetParties({ownParty, partnerParty, otherParty});
+			draft.SetLinks({link, otherLink});
+		}
 
 		QString error;
 		const QByteArray contractId = contracts.manager->CreateContract(actor, draft, error);
@@ -3517,6 +3528,21 @@ public:
 		}
 
 		return contractId;
+	}
+
+	/**
+		The offer is signed by the organization and by its partners.
+	*/
+	void SignOffer(const QByteArray& contractId, const QByteArrayList& partnerTenantIds)
+	{
+		const imtauth::IContractInfoUniquePtr contractPtr = contracts.manager->GetContract(contractId);
+		QVERIFY(contractPtr.IsValid());
+
+		QString error;
+		QVERIFY2(contracts.manager->SignContract(GetActor(administratorId, s_tenantId), contractId, contractPtr->GetRevision(), {}, error), qPrintable(error));
+		for (const QByteArray& partnerTenantId : partnerTenantIds){
+			QVERIFY2(contracts.manager->SignContract(GetActor(partnerOwnerId, partnerTenantId), contractId, contractPtr->GetRevision(), {}, error), qPrintable(error));
+		}
 	}
 
 	void AddUser(const QByteArray& userId, const QString& name)
@@ -5270,6 +5296,51 @@ void COrganizationLookupTest::testPartners_ARegularAgreementIsNotTheSetupContrac
 	QVERIFY(repeated.contractId.isEmpty());
 	QCOMPARE(fixture.contracts.contracts->GetElementsCount(), 1);
 	QVERIFY(fixture.auditLog->eventIds.isEmpty());
+}
+
+
+void COrganizationLookupTest::testPartners_ALaterContractReplacesTheSetupContractThatIsOver()
+{
+	CPartnerFixture fixture;
+	const CPartnerFixture::Answer other = fixture.Create(
+				fixture.MakeInput(QStringLiteral("Other supplier"), {"/Devices/View"}), fixture.administratorId);
+	QCOMPARE(other.errorMessage, QString());
+
+	const QByteArray id = NewId();
+	const sdl::V1_0::imtauth::CCreatePartnerTenantInput input = fixture.MakeInput(QStringLiteral("Supplier"), {"/Devices/View"}, id);
+	const CPartnerFixture::Answer first = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(first.errorMessage, QString());
+
+	// The setup contract counts as long as it is in force
+	const QByteArray laterId = fixture.SendOffer(id);
+	QVERIFY(!laterId.isEmpty());
+	fixture.SignOffer(laterId, {id});
+	QCOMPARE(fixture.Create(input, fixture.administratorId).contractId, first.contractId);
+
+	// The contract with a third organization would let that one in as well
+	const QByteArray sharedId = fixture.SendOffer(id, other.tenantId);
+	QVERIFY(!sharedId.isEmpty());
+	fixture.SignOffer(sharedId, {id, other.tenantId});
+
+	QString error;
+	const imtauth::ContractActor partnerActor = fixture.GetActor(fixture.partnerOwnerId, id);
+	QVERIFY2(fixture.contracts.manager->GiveNotice(partnerActor, first.contractId, QStringLiteral("Replaced"), true, error), qPrintable(error));
+	const CPartnerFixture::Answer repeated = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(repeated.errorMessage, QString());
+	QCOMPARE(repeated.tenantId, id);
+	QCOMPARE(repeated.contractId, laterId);
+
+	// Another role is another agreement
+	sdl::V1_0::imtauth::CCreatePartnerTenantInput otherRole = input;
+	otherRole.partnerRoleId = QByteArrayLiteral("anotherRole");
+	QVERIFY(fixture.Create(otherRole, fixture.administratorId).contractId.isEmpty());
+
+	// The partner left that one too, and an offer it has not signed does not count
+	QVERIFY2(fixture.contracts.manager->GiveNotice(partnerActor, laterId, QStringLiteral("Breach"), true, error), qPrintable(error));
+	QVERIFY(!fixture.SendOffer(id).isEmpty());
+	const CPartnerFixture::Answer refused = fixture.Create(input, fixture.administratorId);
+	QCOMPARE(refused.errorMessage, QStringLiteral("The organization is set up already, but has no such contract in force. Offer it a contract."));
+	QVERIFY(refused.contractId.isEmpty());
 }
 
 

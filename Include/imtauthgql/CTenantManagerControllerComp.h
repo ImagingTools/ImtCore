@@ -156,8 +156,9 @@ private:
 	imtauth::ITenantInfoUniquePtr ReadPartnerTenant(const QByteArray& creatorTenantId, const QByteArray& tenantId, QString& errorMessage) const;
 
 	/**
-		The contract of an organization set up by an earlier request. One that has other contracts is not bound again, as it
-		decides on its contracts itself; an offer withdrawn without a refusal of the partner does not count.
+		The contract of an organization set up by an earlier request: the setup contract or, once that one is over, the last one
+		in force the two organizations made instead of it for the same product and role. One that has other contracts is not
+		bound again, as it decides on its contracts itself; an offer withdrawn without a refusal of the partner does not count.
 		\param contractId	The contract, empty when the earlier request did not come to it and the setup is to be completed.
 		\return False when the contracts could not be read or the organization is not bound again.
 	*/

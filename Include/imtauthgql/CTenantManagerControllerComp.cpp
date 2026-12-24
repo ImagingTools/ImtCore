@@ -1988,6 +1988,8 @@ bool CTenantManagerControllerComp::FindPartnerContract(
 
 	const QByteArray setupId = imtauth::GetPartnerSetupContractId(partnerTenantId);
 	bool isBound = false;
+	bool isSetupOver = false;
+	imtauth::IContractInfoSharedPtr laterContractPtr;
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	for (const imtauth::IContractInfoSharedPtr& contractPtr : contracts){
 		const imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
@@ -1997,14 +1999,24 @@ bool CTenantManagerControllerComp::FindPartnerContract(
 		}
 
 		const imtauth::IContractInfo::Party& partner = parties[partnerIndex];
-		if (contractPtr->GetContractId() == setupId
-					&& contractPtr->GetInitiatorTenantId() == actor.tenantId
+		const bool isSetup = contractPtr->GetContractId() == setupId;
+		const bool isInForce = imtauth::IsContractInForce(*contractPtr, now);
+		const bool isRequested = contractPtr->GetInitiatorTenantId() == actor.tenantId
 					&& contractPtr->GetProductId() == actor.productId
-					&& partner.roleId == partnerRoleId
-					&& imtauth::IsContractInForce(*contractPtr, now)){
-			contractId = contractPtr->GetContractId();
+					&& partner.roleId == partnerRoleId;
+		if (isSetup && isInForce && isRequested){
+			contractId = setupId;
 
 			return true;
+		}
+
+		if (isSetup){
+			isSetupOver = contractPtr->GetSignedAt().isValid() && !isInForce;
+		}
+		else if (isInForce && isRequested && parties.size() == 2
+					&& imtauth::FindContractParty(parties, actor.tenantId) >= 0
+					&& (!laterContractPtr.IsValid() || laterContractPtr->GetSignedAt() < contractPtr->GetSignedAt())){
+			laterContractPtr = contractPtr;
 		}
 
 		// What a failed setup withdrew; an offer the partner refused stays refused
@@ -2012,6 +2024,13 @@ bool CTenantManagerControllerComp::FindPartnerContract(
 		if (!contractPtr->GetCancelledAt().isValid() || isRefused){
 			isBound = true;
 		}
+	}
+
+	// The parties replaced the setup contract that is over with one both of them signed
+	if (isSetupOver && laterContractPtr.IsValid()){
+		contractId = laterContractPtr->GetContractId();
+
+		return true;
 	}
 
 	if (isBound){
