@@ -302,7 +302,7 @@ void CScriptedSettingsComp::Load()
 }
 
 
-QString CScriptedSettingsComp::FindArchive() const
+QString CScriptedSettingsComp::FindArchive(QString& warningMessage) const
 {
 	const QDir executableDir(QCoreApplication::applicationDirPath());
 
@@ -326,23 +326,32 @@ QString CScriptedSettingsComp::FindArchive() const
 	}
 
 	// A configurator has no settings resources of its own: those of its application
-	const QStringList archives = executableDir.entryList(QStringList() << QStringLiteral("*.settingsResources.zip"), QDir::Files, QDir::Name);
-	for (const QString& archive : archives){
-		const QString archivePath = executableDir.absoluteFilePath(archive);
-		QByteArray schema;
-		QString errorMessage;
-		if (CSettingsResources::ReadArchiveFile(archivePath, CSettingsScript::s_schemaFileName, schema, errorMessage) == CSettingsResources::RR_FOUND){
-			return archivePath;
-		}
+	const QStringList archives = CSettingsResources::FindArchivesInFolder(executableDir.absolutePath(), CSettingsScript::s_schemaFileName);
+	if (archives.isEmpty()){
+		return ownArchivePath;
 	}
 
-	return ownArchivePath;
+	if (archives.count() > 1){
+		QStringList applications;
+		for (const QString& archive : archives){
+			applications.append(CSettingsResources::GetArchiveApplicationName(archive));
+		}
+
+		warningMessage = QStringLiteral("The folder has the settings of several applications (%1): those of %2 are used, %3 <executable> chooses the application")
+					.arg(applications.join(QStringLiteral(", ")), applications.first(), imtbase::CCommandLineTools::s_settingsServiceOption);
+	}
+
+	return archives.first();
 }
 
 
 bool CScriptedSettingsComp::LoadScripts(QString& errorMessage)
 {
-	const QString archivePath = FindArchive();
+	QString warningMessage;
+	const QString archivePath = FindArchive(warningMessage);
+	if (!warningMessage.isEmpty()){
+		SendWarningMessage(0, warningMessage, s_messageSource);
+	}
 
 	QByteArray modelScript;
 	CSettingsResources::ReadResult result = CSettingsResources::ReadArchiveFile(archivePath, CSettingsScript::s_modelFileName, modelScript, errorMessage);

@@ -48,6 +48,9 @@ private slots:
 	void testSettings_ExternalChangeKeptBySetValue();
 	void testSettings_UnreadableFileNotWrittenOver();
 	void testSettings_FolderCreatedAtTheStartIsWatched();
+	void testArchives_OfTheApplicationsInTheFolder();
+	void testArchives_AllWithoutApplications();
+	void testArchives_OnlyWithTheFile();
 };
 
 
