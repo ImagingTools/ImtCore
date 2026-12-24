@@ -218,6 +218,11 @@ class BaseClass extends QtObject {
         return json + '}'
     }
 
+    // An enum has no empty value: '' is an enum that was not set, and the server refuses a request with it
+    isUnsetEnum(key){
+        return this[key] === '' && !!this.getPropertyType && this.getPropertyType(key) === 'enum'
+    }
+
     // Returns '' if a required array is null or has null elements; scalars are not validated
     toGraphQL(){
         let graphQL = '{'
@@ -228,6 +233,7 @@ class BaseClass extends QtObject {
                 if(!this.isArrayValueValid(key, value)) return ''
                 if(this._internal.containsInRemoved(key)) continue
             }
+            if(this.isUnsetEnum(key)) continue
             if(!isFirst) graphQL += ','
             isFirst = false
             if(typeof value === 'object'){

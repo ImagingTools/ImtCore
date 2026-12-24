@@ -550,7 +550,11 @@ function listen(element){
         // the second press of a double click also delivers MouseButtonDblClick to the grabber. The press goes down
         // the scene as in Qt: when it reaches the TextInput of the native control under it, that control takes it
         let native = isNative(e) ? e.target.$item : null
-        if(press(p.x, p.y, DOM_BUTTON[e.button] || LeftButton, e.buttons, modifiersOf(e), e.detail === 2, native)) return
+        if(press(p.x, p.y, DOM_BUTTON[e.button] || LeftButton, e.buttons, modifiersOf(e), e.detail === 2, native)){
+            // only now: a control behind other items (a dialog) must not take the focus by a press on them
+            engine.batch(() => native.$mouseDown(e))
+            return
+        }
         // the browser would blur the focused input and start a text selection; in Qt a press moves focus only
         // when QML asks for it (forceActiveFocus, activeFocusOnPress)
         e.preventDefault()

@@ -96,6 +96,7 @@ const { FileIO } = require('./ImtCore/FileIO')
 const { Process } = require('./ImtCore/Process')
 const { RemoteFileController } = require('./ImtCore/RemoteFileController')
 const { NavigationHistory } = require('./ImtCore/NavigationHistory')
+const { KeyboardFocus } = require('./ImtCore/KeyboardFocus')
 
 require('./Core/ValueTypes').installConsole()
 
@@ -526,7 +527,7 @@ const JQ = {
         Translate: require('./QtQuick/Transform').Translate, Scale: require('./QtQuick/Transform').Scale, Rotation: require('./QtQuick/Transform').Rotation, Matrix4x4: require('./QtQuick/Transform').Matrix4x4,
         LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy, FlexboxLayout,
         WorkerScript: require('./QtQml/WorkerScript').WorkerScript, Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
-        BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory,
+        BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, NavigationHistory, KeyboardFocus,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
         Locale: require('./Qt/Locale').Locale,
         ...require('./QtPositioning/Coordinate'),
