@@ -218,7 +218,7 @@ SimpleCollectionPage {
 			id: permissionsDialog
 			title: qsTr("Organization Permissions") + " - " + (membersPage.__permissionsMember.name || membersPage.__permissionsMember.id || "")
 			width: Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXXL)
-			height: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintXXXL))
+			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintXXXL))
 			backgroundColor: Style.baseColor
 			// Open until the server has stored the permissions: a refusal does not cost the choice
 			notClosingButtons: Enums.apply

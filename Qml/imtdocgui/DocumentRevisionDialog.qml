@@ -18,7 +18,7 @@ Dialog {
 	// content below - matching ProfileTokensPage's addDialog, which is what
 	// actually keeps this reactive to live window resizes.
 	width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXXXL));
-	height: Math.max(Style.sizeHintXL, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintXXL));
+	height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, Style.sizeHintXXL));
 
 	notClosingButtons: Enums.no | Enums.save;
 

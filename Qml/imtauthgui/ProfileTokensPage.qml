@@ -370,7 +370,7 @@ ViewBase {
 			id: addDialog
 			title: qsTr("New Personal Access Token")
 			width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, 780))
-			height: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.height - 100, 900))
+			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, 900))
 			backgroundColor: Style.baseColor
 			// Open until the server has created the token: a refusal does not cost the typed data
 			notClosingButtons: Enums.apply

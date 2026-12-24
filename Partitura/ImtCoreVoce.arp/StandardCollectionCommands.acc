@@ -287,7 +287,7 @@
                         <Data IsEnabled="true" Value="New"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Priority" Type="Integer" ExportId="NewPriority">
-                        <Data IsEnabled="true" Value="1"/>
+                        <Data IsEnabled="true" Value="6"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Status" Type="Text" ExportId="NewStatus">
                         <Data IsEnabled="false"/>

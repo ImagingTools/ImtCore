@@ -121,7 +121,7 @@ Item {
 			id: authorizeDialog
 			title: authorizeDialog.isAuthorized ? qsTr("Permissions of the server") : qsTr("Authorize the server")
 			width: Math.max(Style.sizeHintXXL, Math.min(ModalDialogManager.activeView.width - 100, 900))
-			height: Math.max(Style.sizeHintL, Math.min(ModalDialogManager.activeView.height - 100, 900))
+			height: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.height - 100, 900))
 			backgroundColor: Style.baseColor
 
 			// Set by openDialog after the dialog is created
