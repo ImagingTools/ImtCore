@@ -300,14 +300,15 @@ TestCase {
 	function test_theTermsNotChangedStayWithEachShare() {
 		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([], 0))
 		GqlTestTransport.queueResponse("GetOrganizationDocumentShares", answer([
-			share("o1", {"validUntil": "2027-01-31T00:00:00.000Z", "message": "For Alpha"}),
+			share("o1", {"validUntil": "2027-01-31T12:00:00.000Z", "message": "For Alpha"}),
 			share("o2", {"accessLevel": "Edit", "message": "For Alpha"}),
-			share("o3", {"validUntil": "2027-01-31T00:00:00.000Z", "message": "For Alpha"})], 3))
+			share("o3", {"validUntil": "2027-01-31T12:00:00.000Z", "message": "For Alpha"})], 3))
 		const ctx = build()
 		tryVerify(function() { return ctx.outgoing.model.length === 3 }, 3000)
 		const rows = ctx.outgoing.model
 		compare(rows[0].message, "For Alpha")
-		compare(rows[0].validUntilValue, "2027-01-31T00:00:00.000Z")
+		compare(rows[0].state, "Active, until 31.01.2027", "The date is written as everywhere in the contracts")
+		compare(rows[0].validUntilValue, "2027-01-31T12:00:00.000Z")
 		compare(rows[1].validUntilValue, "")
 
 		// Only the access changed: the shares with the same validity go together, each keeps its note
@@ -315,7 +316,7 @@ TestCase {
 		compare(updates.length, 2)
 		compare(updates[0].shareIds, ["o1", "o3"])
 		compare(updates[0].accessLevel, "Edit")
-		compare(updates[0].validUntil, "2027-01-31T00:00:00.000Z")
+		compare(updates[0].validUntil, "2027-01-31T12:00:00.000Z")
 		compare(updates[0].message, "For Alpha")
 		compare(updates[1].shareIds, ["o2"])
 		compare(updates[1].validUntil, "")

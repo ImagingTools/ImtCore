@@ -535,6 +535,12 @@ void CTestRelationshipProviderComp::SetPartialRead(bool isPartial)
 }
 
 
+void CTestRelationshipProviderComp::SetNamesHidden(bool areHidden)
+{
+	m_areNamesHidden = areHidden;
+}
+
+
 void CTestRelationshipProviderComp::SetAudienceContract(const QByteArray& tenantId, const QByteArray& contractId, bool isInForce)
 {
 	AudienceContract& contract = m_audienceContracts[contractId];
@@ -607,6 +613,7 @@ imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetRelatedTenants(con
 		if (partnerIndex < 0){
 			imtauth::RelatedTenantInfo relatedTenant;
 			relatedTenant.tenantId = partnerId;
+			relatedTenant.tenantName = m_areNamesHidden ? QString() : QString::fromUtf8(partnerId);
 			relatedTenant.relatedSince = relationship.relatedSince;
 			relatedTenant.isEffective = false;
 			retVal.append(relatedTenant);

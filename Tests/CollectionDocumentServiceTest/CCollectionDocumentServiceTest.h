@@ -17,6 +17,7 @@
 
 // ImtCore includes
 #include <imtbase/IObjectCollection.h>
+#include <imtbase/IRevisionStateProvider.h>
 #include <imtdoc/CCollectionDocumentServiceBase.h>
 #include <imtdoc/CDocumentServiceCompBase.h>
 #include <imtdoc/IDocumentServiceEventHandler.h>
@@ -171,7 +172,7 @@ private:
 	Mock object collection for testing the document manager.
 	Stores objects in memory and provides all the collection operations.
 */
-class CMockObjectCollection: public imtbase::IObjectCollection
+class CMockObjectCollection: public imtbase::IObjectCollection, virtual public imtbase::IRevisionStateProvider
 {
 public:
 	struct ObjectEntry
@@ -218,6 +219,20 @@ public:
 	const QMap<QByteArray, ObjectEntry>& GetObjects() const { return m_objects; }
 
 	QByteArray GetLastInsertedId() const { return m_lastInsertedId; }
+
+	/**
+		Gives the object a revision, which every SetObjectData() increments. Without it the collection has no revisions.
+	*/
+	void SetObjectRevision(const QByteArray& objectId, qint64 revision) { m_revisions[objectId] = revision; }
+
+	// reimplemented (imtbase::IRevisionStateProvider)
+	virtual bool GetRevisionState(const QByteArray& objectId, imtbase::IUpdateRevisionBase::RevisionState& state) const override
+	{
+		state.currentRevision = m_revisions.value(objectId, -1);
+		state.lastRevision = state.currentRevision;
+
+		return true;
+	}
 
 	// reimplemented (imtbase::IObjectCollectionInfo)
 	virtual const iprm::IOptionsList* GetObjectTypesInfo() const override { return nullptr; }
@@ -414,6 +429,10 @@ public:
 			return false;
 		}
 
+		if (m_revisions.contains(objectId)) {
+			++m_revisions[objectId];
+		}
+
 		if (m_objects[objectId].dataPtr.IsValid()) {
 			return m_objects[objectId].dataPtr->CopyFrom(object);
 		}
@@ -438,6 +457,7 @@ public:
 
 private:
 	QMap<QByteArray, ObjectEntry> m_objects;
+	QMap<QByteArray, qint64> m_revisions;
 	QByteArray m_lastInsertedId;
 	bool m_insertShouldFail;
 	bool m_setObjectDataShouldFail;
@@ -566,6 +586,7 @@ public:
 	using imtdoc::CDocumentServiceBase::m_workspaceDocumentIds;
 	using imtdoc::CDocumentServiceBase::m_mutex;
 	using imtdoc::CDocumentServiceBase::GetDocumentWorkspaceIds;
+	using imtdoc::CCollectionDocumentServiceBase::OnCollectionObjectChanged;
 
 protected:
 	// reimplemented (CCollectionDocumentServiceBase)
@@ -757,6 +778,11 @@ private slots:
 	void SaveDocumentNewDocumentTest();
 	void SaveDocumentExistingDocumentTest();
 	void SaveDocumentSaveAsTest();
+	void SaveOutdatedDocumentIsRefusedTest();
+	void SaveDocumentTwiceTest();
+	void ChangedObjectUpdatesUnchangedDocumentTest();
+	void ChangedObjectWithoutRevisionsUpdatesUnchangedDocumentTest();
+	void ChangedObjectKeepsUnsavedChangesTest();
 	void SaveDocumentNewDocumentUpdatesSourceRefTest();
 	void SaveDocumentSaveAsUpdatesSourceRefTest();
 	void SaveDocumentInvalidUserTest();
@@ -832,6 +858,7 @@ private slots:
 
 	// State file tests
 	void StateFileWorkspacesRoundTripTest();
+	void StateFileKeepsSourceRevisionTest();
 	void StateFileOfOlderFormatIsNotRestoredTest();
 	void DocumentStateIsStoredBeforeContextTest();
 
@@ -866,5 +893,8 @@ private:
 		const QString& name = QString());
 
 private:
+	imtdoc::IDocumentService::TaskResult SaveDocument(const QByteArray& userId, const QByteArray& documentId);
+	QByteArray GetDocumentContent(const QByteArray& userId, const QByteArray& documentId);
+
 	CTestableDocumentService* m_managerPtr;
 };

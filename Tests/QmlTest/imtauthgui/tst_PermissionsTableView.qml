@@ -189,6 +189,24 @@ TestCase {
 		compare(view.__visibleRows.length, 3, "a matching group shows all its permissions")
 	}
 
+	// The selected permissions are named as in the tree and stand in its order; the path is still found
+	function test_selectedPermissionsAreNamed(){
+		let view = createView()
+		view.applySelection(["/Users/View", "/Sensors/View", "/Sensors/Bind"])
+		view.selectedOnly = true
+		view.updateSelectedRows()
+		let names = function(){ return view.__selectedRows.map(function(row){ return row.fullName }) }
+		compare(names(), ["Sensor Management / View sensors", "Sensor Management / Bind sensors", "Users / View users"])
+
+		view.__filterText = "/sensors/bi"
+		view.updateSelectedRows()
+		compare(names(), ["Sensor Management / Bind sensors"])
+
+		view.__filterText = "sensor management"
+		view.updateSelectedRows()
+		compare(names().length, 2, "a matching group shows all its permissions")
+	}
+
 	function test_expandAndCollapseKeepModelInSync(){
 		let view = createView()
 		let groupRow = rowOf(view, "__group__:Sensors")

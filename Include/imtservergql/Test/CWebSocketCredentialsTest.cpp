@@ -193,6 +193,28 @@ public:
 };
 
 
+class CObservedBridgeComp: public imtservergql::CPublisherSubscriberBridgeComp
+{
+public:
+	using BaseClass = imtservergql::CPublisherSubscriberBridgeComp;
+
+	I_BEGIN_COMPONENT(CObservedBridgeComp)
+	I_END_COMPONENT
+
+	std::function<void(const QByteArray&)> onChanged;
+
+protected:
+	// reimplemented (istd::IChangeable)
+	void OnEndChanges(const ChangeSet& changeSet) override
+	{
+		// A change set without a flag reaches no observer
+		if (!changeSet.IsEmpty()){
+			onChanged(changeSet.GetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED).toByteArray());
+		}
+	}
+};
+
+
 class CUpstreamHttpRefusalComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
 {
 public:
@@ -373,6 +395,7 @@ public:
 	mutable QByteArray error;
 	mutable QByteArray errorCode;
 	mutable QByteArrayList droppedCodes;
+	mutable QList<bool> endedFlags;
 	mutable QMutex errorMutex;
 
 protected:
@@ -381,12 +404,13 @@ protected:
 		response = data;
 		return imthttp::ConstResponsePtr();
 	}
-	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray& message, const imthttp::IRequest&, bool, const QByteArray& reasonCode) const override
+	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray& message, const imthttp::IRequest&, bool, const QByteArray& reasonCode, bool isEnded) const override
 	{
 		QMutexLocker locker(&errorMutex);
 		error = message;
 		errorCode = reasonCode;
 		droppedCodes << reasonCode;
+		endedFlags << isEnded;
 		return imthttp::ConstResponsePtr();
 	}
 };
@@ -876,7 +900,7 @@ void CWebSocketCredentialsTest::RegistrationRefusalIsTyped_data()
 
 	QTest::newRow("unavailable") << int(Creator::AS_UNAVAILABLE) << int(Creator::CCS_INTERNAL_ERROR) << imtservergql::s_subscriptionAuthorizationUnavailableCode;
 	QTest::newRow("unauthorized") << int(Creator::AS_DENIED) << int(Creator::CCS_UNAUTHORIZED) << imtservergql::s_subscriptionUnauthorizedCode;
-	QTest::newRow("forbidden") << int(Creator::AS_DENIED) << int(Creator::CCS_FORBIDDEN) << imtservergql::s_subscriptionForbiddenCode;
+	QTest::newRow("forbidden") << int(Creator::AS_DENIED) << int(Creator::CCS_FORBIDDEN) << imtservergql::s_subscriptionSessionForbiddenCode;
 }
 
 
@@ -917,6 +941,11 @@ void CWebSocketCredentialsTest::ChangeOfTheAccessChecksAgain()
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionPermissionsChangedCode}, 1000);
+
+	// The client tells the end of the accepted subscription from the answer to a later start
+	fixture.creator->renewState = imtgql::IGqlContextCreator::AS_DENIED;
+	fixture.servlet->RegisterSubscription(fixture.request);
+	QCOMPARE(fixture.servlet->endedFlags, QList<bool>({true, false}));
 }
 
 
@@ -1591,7 +1620,7 @@ void CWebSocketCredentialsTest::RecipientChannelEndsWhenRefused()
 	fixture.creator->renewState = Creator::AS_DENIED;
 	fixture.ChangeAccess();
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.controller->removals.load(), 1, 2000);
-	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionForbiddenCode}, 1000);
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.DroppedCodes(), QByteArrayList{imtservergql::s_subscriptionSessionForbiddenCode}, 1000);
 }
 
 
@@ -2107,7 +2136,8 @@ void CWebSocketCredentialsTest::ForwardedRefusalKeepsItsCode()
 	QVERIFY2(bridge->RegisterSubscription("client", gqlRequest, request, errorMessage), qPrintable(errorMessage));
 	QVERIFY(transport->clientPtr != nullptr);
 
-	for (const QByteArray& code : {imtservergql::s_subscriptionPermissionsChangedCode, imtservergql::s_subscriptionAuthorizationUnavailableCode, QByteArray()}){
+	for (const QByteArray& code : {imtservergql::s_subscriptionPermissionsChangedCode, imtservergql::s_subscriptionAuthorizationUnavailableCode,
+				imtservergql::s_subscriptionSessionForbiddenCode, QByteArray()}){
 		sent.clear();
 		QJsonObject extensions{{"type", "Warning"}};
 		if (!code.isEmpty()){
@@ -2120,7 +2150,49 @@ void CWebSocketCredentialsTest::ForwardedRefusalKeepsItsCode()
 		const QJsonObject forwarded = QJsonDocument::fromJson(data.mid(data.indexOf('{'))).object();
 		QCOMPARE(forwarded.value("id").toString(), QString("client"));
 		const QJsonObject forwardedExtensions = forwarded.value("payload").toArray().first().toObject().value("extensions").toObject();
-		QCOMPARE(forwardedExtensions.value("code").toString().toUtf8(), code);
+		// The session refused by the server behind is the one of this server: the client keeps its own
+		const QByteArray expectedCode = code == imtservergql::s_subscriptionSessionForbiddenCode ? imtservergql::s_subscriptionForbiddenCode : code;
+		QCOMPARE(forwardedExtensions.value("code").toString().toUtf8(), expectedCode);
+	}
+}
+
+
+void CWebSocketCredentialsTest::BridgeTellsTheAccessChangeBeforeItsMessage()
+{
+	icomp::TSimSharedComponentPtr<CCacheSubscriptionManagerComp> transport;
+	transport->InitComponent();
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
+	QStringList events;
+	dispatcher->onResponse = [&events](const QByteArray&){ events << QStringLiteral("message"); };
+	dispatcher->InitComponent();
+	icomp::TSimSharedComponentPtr<CObservedBridgeComp> bridge;
+	bridge->onChanged = [&events](const QByteArray& userId){ events << QString::fromUtf8(userId); };
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnAccess"));
+	bridge->InsertMultiAttr("CommandIds", QByteArray("OnOther"));
+	bridge->InsertMultiAttr("AccessCommandIds", QByteArray("OnAccess"));
+	bridge->SetRef("SubscriptionManager", transport);
+	bridge->SetRef("RequestManager", dispatcher);
+	bridge->InitComponent();
+
+	imthttp::CWebSocketProtocolEngineComp engine;
+	for (const QByteArray& commandId : {QByteArray("OnAccess"), QByteArray("OnOther")}){
+		events.clear();
+		imthttp::CWebSocketRequest request(engine);
+		request.SetConnectionId("connection");
+		request.SetBody(QByteArray(R"({"id":"client-)") + commandId + QByteArray(R"(","type":"start"})"));
+		imtgql::CGqlRequest gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION, commandId);
+		imtgql::CGqlFieldObject field;
+		field.InsertField("id");
+		gqlRequest.AddField("data", field);
+		imtgql::IGqlContextSharedPtr contextPtr(new imtgql::CGqlContext);
+		contextPtr->SetUserId("user");
+		gqlRequest.SetGqlContext(contextPtr);
+		QString errorMessage;
+		QVERIFY2(bridge->RegisterSubscription(QByteArray("client-") + commandId, gqlRequest, request, errorMessage), qPrintable(errorMessage));
+
+		transport->clientPtr->OnResponseReceived("subscription", QByteArray(R"({")") + commandId + QByteArray(R"(":{"id":"object"}})"));
+		QCOMPARE(events, commandId == "OnAccess" ? (QStringList{"user", "message"}) : QStringList{"message"});
+		QVERIFY(bridge->UnregisterSubscription("connection", QByteArray("client-") + commandId));
 	}
 }
 
@@ -2245,6 +2317,7 @@ void CWebSocketCredentialsTest::EndedForChangedAccessStartsAgainAtOnce_data()
 	QTest::addColumn<bool>("isStartedAgain");
 	QTest::newRow("permissions changed") << imtservergql::s_subscriptionPermissionsChangedCode << true;
 	QTest::newRow("forbidden") << imtservergql::s_subscriptionForbiddenCode << false;
+	QTest::newRow("session forbidden") << imtservergql::s_subscriptionSessionForbiddenCode << false;
 	QTest::newRow("unauthorized") << imtservergql::s_subscriptionUnauthorizedCode << false;
 }
 

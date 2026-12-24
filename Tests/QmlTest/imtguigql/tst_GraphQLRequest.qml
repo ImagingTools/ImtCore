@@ -2,6 +2,7 @@ import QtQuick 2.12
 import QtTest 1.12
 import imtguigql 1.0
 import imtqmltest 1.0
+import imtbaseComplexCollectionFilterSdl 1.0
 
 TestCase {
 	id: testCase
@@ -30,6 +31,10 @@ TestCase {
 		function toGraphQL(){
 			return '{id:"x",tags:["a"]}'
 		}
+	}
+
+	GroupFilter {
+		id: sdlInput
 	}
 
 	function createBody(query){
@@ -354,6 +359,21 @@ TestCase {
 
 		request.Clear()
 		compare(request.GetQuery(), createBody("mutation Second {Second {}}"))
+	}
+
+	// The server refuses a request with "" as an enum
+	function test_unsetEnumIsLeftOut(){
+		verify(sdlInput.createFromJson('{"fieldFilters":[],"groupFilters":[],"logicalOperation":""}'))
+
+		let input = Gql.GqlObject("input")
+		input.fromObject(sdlInput)
+		compare(input.GetFieldIds().indexOf("logicalOperation"), -1)
+		verify(input.GetFieldIds().indexOf("fieldFilters") >= 0)
+
+		sdlInput.m_logicalOperation = "Or"
+		input = Gql.GqlObject("input")
+		input.fromObject(sdlInput)
+		compare(input.GetFieldArgumentValue("logicalOperation"), "Or")
 	}
 
 	function test_fromJson(){

@@ -379,7 +379,7 @@ protected:
 		m_responses << data;
 		return imthttp::ConstResponsePtr();
 	}
-	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray&, const imthttp::IRequest&, bool, const QByteArray& reasonCode) const override
+	imthttp::ConstResponsePtr CreateErrorResponse(const QByteArray&, const imthttp::IRequest&, bool, const QByteArray& reasonCode, bool) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		m_errorCodes << reasonCode;
@@ -1009,7 +1009,7 @@ void CSessionTokenExpiryTest::RemoteSourceAsksForANewToken()
 	UserSession disabledSession;
 	QVERIFY(disabledFixture.Login(disabledSession));
 	QVERIFY(!disabledFixture.Start("subscription", disabledSession.accessToken));
-	QCOMPARE(disabledFixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionForbiddenCode});
+	QCOMPARE(disabledFixture.servlet->ErrorCodes(), QByteArrayList{imtservergql::s_subscriptionSessionForbiddenCode});
 }
 
 

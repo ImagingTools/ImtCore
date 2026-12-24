@@ -21,6 +21,11 @@ private slots:
 	void testUpdateInOrganization_KeepsTheGroupsOutsideOfIt();
 	void testUpdateWithoutRoles_KeepsTheDirectPermissions();
 	void testUpdateInPersonalSpace_SetsAllRoles();
+	void testSavedDocumentOutsideOfOrganizations_KeepsTheAssignmentsOfOrganizations();
+	void testAccountChangeInOrganization_data();
+	void testAccountChangeInOrganization();
+	void testAccountChangeInOrganization_AcceptsRolesOfEveryUser();
+	void testAccountChangeInOrganization_RefusesWithoutBindings();
 };
 
 

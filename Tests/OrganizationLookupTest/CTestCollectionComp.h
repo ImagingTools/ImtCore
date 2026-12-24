@@ -202,6 +202,8 @@ public:
 	int GetBoundAudienceReadCount() const;
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
+	/// A guest under a contract reads the partners of the organization without their names
+	void SetNamesHidden(bool areHidden);
 	int GetReadCount() const;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
@@ -243,6 +245,7 @@ private:
 	mutable int m_boundAudienceReadCount = 0;
 	bool m_isReadable = true;
 	bool m_isPartialRead = false;
+	bool m_areNamesHidden = false;
 	mutable int m_readCount = 0;
 };
 

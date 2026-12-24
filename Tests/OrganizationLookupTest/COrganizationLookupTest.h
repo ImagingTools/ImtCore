@@ -31,6 +31,7 @@ private slots:
 	void testContracts_TemplateGivesTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheFrameworkFirst();
+	void testContracts_ContractEndsWithItsFramework();
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
 	void testContracts_SystemRoleHasTheTemplateOfEachOrganization();
 	void testContracts_SystemTypeTakesTheRolesOfTheOrganization();
@@ -71,8 +72,11 @@ private slots:
 	void testFindTenantIdsByName_SemicolonAndBackslashStayOutOfTheSelection();
 	void testChildTenantIds_ReportsAFailedRead();
 	void testOwnedOrCreated_ReportsAFailedRead();
+	void testUserOrganizations_AnInactiveOneForThoseWhoActivateIt();
 	void testRemoveMembership_RefusedWhenItCannotBeRead();
+	void testRemoveMembership_TakesTheRolesAndGroupsOfTheOrganization();
 	void testRemoveTenant_TheMembersAreToldTheirMembershipEnded();
+	void testUpdateTenant_ANewNameIsTold();
 	void testRemoveVerificationData_UnreadableCodeIsRemovedAnyway();
 	void testConsumeVerification_OnlyOneConcurrentCallerSucceeds();
 	void testRevokeInvitationsSentBy_ReportsAnUnreadInvitation();
@@ -84,6 +88,7 @@ private slots:
 	void testShareDocument_BindsTheShareMadeBeforeTheContracts();
 	void testShareDocument_RefusesAContractNotAllowingToShare();
 	void testShareDocument_KeepsTheRefusalOfTheTarget();
+	void testShareDocument_RefusesAnOrganizationTheUserMayNotKnow();
 	void testGetEffectiveAccessLevel_HighestOfTheEffectiveShares();
 	void testGetEffectiveAccessLevel_FollowsTheDistribution();
 	void testGetEffectiveShareKeys_ChangeOfTheManagerReadsThemAgain();

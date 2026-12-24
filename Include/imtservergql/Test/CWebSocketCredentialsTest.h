@@ -60,6 +60,7 @@ private slots:
 	void CollectionNotificationContainsOnlyIdentifiers();
 	void ReconnectInvalidatesCacheAndRechecksAccess();
 	void ForwardedRefusalKeepsItsCode();
+	void BridgeTellsTheAccessChangeBeforeItsMessage();
 	void SharedBridgeSubscriptionsDeliverOnceAndStopAtLastRelease();
 	void EndedForChangedAccessStartsAgainAtOnce_data();
 	void EndedForChangedAccessStartsAgainAtOnce();

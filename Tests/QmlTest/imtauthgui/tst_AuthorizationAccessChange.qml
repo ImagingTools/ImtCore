@@ -156,6 +156,19 @@ TestCase {
 		AuthorizationController.__membershipSubscription.messageReceived(data)
 	}
 
+	// Notes the messages instead of showing them
+	Component {
+		id: popupContainerComp
+
+		PopupContainer {
+			property var messages: []
+
+			function addMessage(type, text, autoClose, id){
+				messages.push([type, text, autoClose])
+			}
+		}
+	}
+
 	function test_leavingTheCurrentOrganizationSwitchesToNone_data(){
 		return [
 			{"tag": "the user left the current organization", "tenantId": "org-1", "userId": "user-id", "switches": 1},
@@ -192,5 +205,57 @@ TestCase {
 		compare(AuthorizationController.organizationClosedByUser, "org-1")
 		AuthorizationController.logoutForce()
 		compare(AuthorizationController.organizationClosedByUser, "")
+	}
+
+	// The documents close with the organization: who had unsaved changes there is told that they are lost
+	function test_theLostChangesAreTold_data(){
+		return [
+			{"tag": "nothing unsaved", "hasUnsavedWork": false, "type": "info", "autoClose": true, "told": "You are no longer a member of \"Alpha\". You work in your personal space now."},
+			{"tag": "unsaved changes", "hasUnsavedWork": true, "type": "warning", "autoClose": false,
+				"told": "You are no longer a member of \"Alpha\". You work in your personal space now. The changes you had not saved there are lost."}
+		]
+	}
+
+	function test_theLostChangesAreTold(data){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		AuthorizationController.currentTenantName = "Alpha"
+		let container = createTemporaryObject(popupContainerComp, testCase)
+		let previous = PopupManager.popupContainer
+		PopupManager.registerPopupContainer(container)
+		let answer = function(request){ request.blocked = data.hasUnsavedWork }
+		AuthorizationController.checkImplicitTenantSwitch.connect(answer)
+
+		membershipRemoved("org-1", "user-id")
+
+		AuthorizationController.checkImplicitTenantSwitch.disconnect(answer)
+		PopupManager.registerPopupContainer(previous)
+		compare(container.messages, [[data.type, data.told, data.autoClose]])
+		AuthorizationController.logoutForce()
+	}
+
+	function test_whatIsToldAboutTheClosedOrganization_data(){
+		return [
+			{"tag": "refused", "closedByUser": "", "message": "", "isLeaving": true, "isRefused": true,
+				"told": "The organization \"Alpha\" is no longer open to you. You work in your personal space now."},
+			{"tag": "its notification told it", "closedByUser": "", "message": "", "isLeaving": true, "isRefused": false, "told": ""},
+			{"tag": "left by the user", "closedByUser": "org-1", "message": "", "isLeaving": true, "isRefused": false, "told": ""},
+			{"tag": "deactivated by the user, refused before the answer", "closedByUser": "org-1", "message": "Inactive now", "isLeaving": true, "isRefused": false,
+				"told": "Inactive now"},
+			{"tag": "deactivated by the user, told by a refresh", "closedByUser": "org-1", "message": "Inactive now", "isLeaving": false, "isRefused": false,
+				"told": "Inactive now"}
+		]
+	}
+
+	function test_whatIsToldAboutTheClosedOrganization(data){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		AuthorizationController.currentTenantName = "Alpha"
+		AuthorizationController.setOrganizationClosedByUser(data.closedByUser, data.message)
+		AuthorizationController.__tenantRemovalSwitchInProgress = data.isLeaving
+		AuthorizationController.__organizationRefused = data.isRefused
+
+		compare(AuthorizationController.__getClosedOrganizationMessage(), data.told)
+		AuthorizationController.logoutForce()
 	}
 }

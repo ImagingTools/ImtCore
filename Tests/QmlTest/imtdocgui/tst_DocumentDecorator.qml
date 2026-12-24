@@ -351,6 +351,29 @@ TestCase {
 		compare(controller.requestCount, 3, "A view whose read failed is read again")
 	}
 
+	// The empty form is neither shown as the document nor sent to the server; it can be read again
+	function test_firstReadFailed(){
+		let service = createTemporaryObject(serviceComp, testCase)
+		service.registerDocumentViewData(typeId, viewTypeId, viewComp, controllerComp)
+		service.handleDocumentOpened("doc", "obj", typeId, "Name", false, false)
+		let view = addView(service)
+		service.setDocumentIsLoading("doc", false)
+		let controller = controllerOf(service)
+
+		controller.updateRepresentationFailed("doc", "The server did not answer")
+		compare(view.loadError, "The server did not answer")
+		view.doUpdateModel()
+		compare(controller.updateCount, 0, "Nothing is sent")
+
+		view.reloadRequested()
+		compare(controller.requestCount, 2)
+		compare(view.loadError, "")
+
+		controller.respond()
+		controller.updateRepresentationFailed("doc", "Error")
+		compare(view.loadError, "", "A document that was read stays on the screen")
+	}
+
 	function test_notificationsForOtherDocumentsAreIgnored(){
 		let document = openDocument("Name", false)
 

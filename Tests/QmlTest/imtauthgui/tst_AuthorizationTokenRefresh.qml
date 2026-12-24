@@ -112,6 +112,38 @@ TestCase {
 	}
 
 	Component {
+		id: documentControllerComp
+
+		GqlRequestDocumentDataController {
+			id: documentController
+
+			property var errors: []
+			property int savedCount: 0
+
+			documentId: "doc"
+			documentModel: LogoutPayload {}
+			gqlUpdateCommandId: "AccountUpdate"
+			updatePermissionPath: "/Accounts"
+
+			onError: {
+				let errors = documentController.errors.slice()
+				errors.push(message)
+				documentController.errors = errors
+			}
+
+			onSaved: {
+				documentController.savedCount++
+			}
+		}
+	}
+
+	PopupContainer {
+		id: popupContainer
+
+		autoCloseInterval: 100
+	}
+
+	Component {
 		id: contextModelComp
 
 		GqlModel {}
@@ -588,6 +620,45 @@ TestCase {
 		testCase.hasUnsavedWork = false
 		tryCompare(AuthorizationController, "currentTenantId", "other-org", 5000, "Followed once the work is closed")
 		verify(!AuthorizationController.__followDeferred)
+		compare(testCase.loggedOutCount, 0)
+	}
+
+	// The user may return to this tab much later: the warning stays until the tab goes on
+	function test_warningStaysWhileUnsavedWorkIsOpen(){
+		PopupManager.popupContainer = popupContainer
+		shareBrowserSession()
+		testCase.hasUnsavedWork = true
+		storeInAnotherTab("next", "other-org", 200, "refresh-other")
+
+		AuthorizationController.__checkBrowserSession()
+
+		verify(popupContainer.findMessage(AuthorizationController.__followDeferredMessageId) >= 0, "The user is warned")
+		wait(400)
+		verify(popupContainer.findMessage(AuthorizationController.__followDeferredMessageId) >= 0, "Not closed by a timer")
+
+		testCase.hasUnsavedWork = false
+		tryCompare(AuthorizationController, "currentTenantId", "other-org")
+		compare(popupContainer.findMessage(AuthorizationController.__followDeferredMessageId), -1)
+	}
+
+	// A save refused in the closed session ends: the document is not left behind its loading indicator
+	function test_refusedSaveOfADocumentEnds_data(){
+		return [{tag: "unauthorized", status: 401}, {tag: "forbidden", status: 403}]
+	}
+
+	function test_refusedSaveOfADocumentEnds(data){
+		shareBrowserSession()
+		testCase.hasUnsavedWork = true
+		storeInAnotherTab("next", "other-org", 200, "refresh-other")
+		GqlTestTransport.queueStatus("AccountUpdate", data.status)
+		let controller = createTemporaryObject(documentControllerComp, testCase)
+
+		controller.saveDocument()
+
+		tryVerify(function(){ return controller.errors.length === 1 }, 5000, "The save fails")
+		verify(controller.errors[0] !== "")
+		compare(controller.savedCount, 0)
+		compare(AuthorizationController.currentTenantId, "org", "The unsaved work stays where it is")
 		compare(testCase.loggedOutCount, 0)
 	}
 

@@ -101,7 +101,7 @@ BaseClass {
 		switch (propertyId){
 			case 'm_fieldFilters': return 'BaseModel'
 			case 'm_groupFilters': return 'BaseModel'
-			case 'm_logicalOperation': return 'string'
+			case 'm_logicalOperation': return 'enum'
 		}
 	}
 }

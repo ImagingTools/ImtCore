@@ -254,8 +254,8 @@ TestCase {
 
 	// The organizations of the user as the panel keeps them; the current one first
 	function organizations(scope){
-		return [{"id": "tenant-id", "name": "Old name", "role": "", "scope": scope, "isDelegated": scope === "Delegated"},
-				{"id": "other-id", "name": "Other", "role": "", "scope": "Owner", "isDelegated": false}]
+		return [{"id": "tenant-id", "name": "Old name", "role": "", "scope": scope, "isDelegated": scope === "Delegated", "isActive": true},
+				{"id": "other-id", "name": "Other", "role": "", "scope": "Owner", "isDelegated": false, "isActive": true}]
 	}
 
 	// The organizations as the server listed them: the current one, if there, is the one the menu knows
@@ -515,7 +515,7 @@ TestCase {
 		let panel = createTemporaryObject(panelComp, testCase)
 		let list = organizations("Owner")
 		for (let i = 0; i < 10; i++)
-			list.push({"id": "test-" + i, "name": "Team " + i, "role": "Member"})
+			list.push({"id": "test-" + i, "name": "Team " + i, "role": "Member", "isActive": true})
 		useOrganizations(panel, list)
 		panel.__organizationsTotalCount = list.length
 		let switcher = createTemporaryObject(switcherComp, testCase.parent, {"userPanel": panel, "y": 75})
@@ -541,6 +541,40 @@ TestCase {
 		compare(AuthorizationController.currentTenantId, "tenant-id")
 		verify(!AuthorizationController.tenantSwitchInProgress)
 		compare(panel.__chosenSpace, null)
+	}
+
+	// Listed for its owner only to be activated again: chosen, it asks, then it is activated and worked in
+	function test_anInactiveOrganizationIsActivatedFromTheList_data(){
+		return [
+			{"tag": "yes", "answer": Enums.yes, "commands": ["SetTenantActive", "SelectTenant"]},
+			{"tag": "no", "answer": Enums.no, "commands": []}
+		]
+	}
+
+	function test_anInactiveOrganizationIsActivatedFromTheList(data){
+		AuthorizationController.currentTenantId = ""
+		let panel = createTemporaryObject(panelComp, testCase)
+		wait(300)
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetUserOrganizations", JSON.stringify({"data": {"GetUserOrganizations": {"totalCount": 1, "organizations": [
+			{"id": "other-id", "name": "Other", "isActive": false, "isOwner": true, "role": "Owner", "isDelegated": false}]}}}))
+		AuthorizationController.notifyOrganizationsChanged()
+		tryVerify(function(){ return panel.__organizationsList.length === 1 }, 3000)
+		panel.fillOrganizationsModel()
+		compare(panel.__findOrganization("other-id").isActive, false)
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("SetTenantActive", JSON.stringify({"data": {"SetTenantActive": {"success": true}}}))
+		GqlTestTransport.queueResponse("SelectTenant", JSON.stringify({"data": {"SelectTenant": {"ok": true, "userSession": {
+			"userId": "user-id", "tenantId": "other-id", "tenantName": "Other", "accessToken": "selected-access", "refreshToken": "selected-refresh"}}}}))
+		panel.__chooseSpace("Organization:other-id")
+		compare(ModalDialogManager.count, 1, "Asked first")
+		compare(GqlTestTransport.requestedCommands(), [])
+
+		ModalDialogManager.topItem.finished(data.answer)
+		wait(300)
+		let commands = GqlTestTransport.requestedCommands().filter(function(command){ return command === "SetTenantActive" || command === "SelectTenant" })
+		compare(commands, data.commands)
 	}
 
 	Component {
@@ -656,6 +690,12 @@ TestCase {
 		compare(dialog.relationScope, "Owner")
 		verify(!dialog.openContractsPage)
 		compare(dialog.contractToOpenId, "")
+		verify(dialog.canRemove() && !dialog.canLeave())
+
+		// The ownership goes to another member while the dialog is open
+		useOrganizations(panel, organizations("Member"))
+		compare(dialog.relationScope, "Member")
+		verify(!dialog.canRemove() && dialog.canLeave())
 		closeDialogs()
 	}
 
@@ -715,6 +755,36 @@ TestCase {
 		panel.openOrganizationPath(["Tenant", "tenant-id"])
 		AuthorizationController.tenantSelectionFailed("Access denied")
 		verify(panel.__pathAfterSwitch === null)
+		closeDialogs()
+	}
+
+	// The notification of an invitation opens the invitations: the user cannot switch to that organization yet
+	function test_aLinkOfAnInvitationOpensTheInvitations(){
+		let panel = createTemporaryObject(panelComp, testCase)
+		useOrganizations(panel, organizations("Member"))
+		AuthorizationController.pendingInvitations = [{"id": "invitation-id", "tenantId": "new-id", "tenantName": "IronBit"}]
+		GqlTestTransport.reset()
+
+		panel.openOrganizationPath(["Tenant", "new-id"])
+		compare(requestCount("SelectTenant"), 0)
+		compare(menuRow("invitation-id").name, "IronBit")
+		let menu = ModalDialogManager.topItem
+		compare(menu.selectableIds(), ["BackToSpaces", "Accept:invitation-id", "Reject:invitation-id"])
+		menu.onKeyboardDown()
+		menu.onKeyboardDown()
+		compare(menu.selectedId, "Accept:invitation-id")
+		menu.onReturn()
+		compare(requestCount("AcceptTenantInvitation"), 1)
+		compare(ModalDialogManager.topItem, menu, "The menu stays for the next invitation")
+		menu.onKeyboardDown()
+		menu.onReturn()
+		compare(requestCount("RejectTenantInvitation"), 1)
+		closeDialogs()
+
+		// Answered meanwhile: the organization is one of the user's
+		AuthorizationController.pendingInvitations = []
+		panel.openOrganizationPath(["Tenant", "new-id"])
+		compare(requestCount("SelectTenant"), 1)
 		closeDialogs()
 	}
 

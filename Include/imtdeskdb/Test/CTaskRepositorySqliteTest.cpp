@@ -129,7 +129,18 @@ public:
 		return query.value(0).toInt();
 	}
 
-	QByteArrayList SelectVisibleTasks(const QByteArray& userId) const
+	int CountVisibleTasks(const QByteArray& userId) const
+	{
+		imtauth::CUserGroupFilter groupFilter;
+		groupFilter.SetUserId(userId);
+
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter("GroupFilter", &groupFilter);
+
+		return GetTasks()->GetElementsCount(&filterParams);
+	}
+
+	QByteArrayList SelectVisibleTasks(const QByteArray& userId, int offset = 0, int count = -1) const
 	{
 		istd::TDelPtr<imtauth::CUserGroupFilter> groupFilterPtr(new imtauth::CUserGroupFilter());
 		groupFilterPtr->SetUserId(userId);
@@ -137,7 +148,7 @@ public:
 		iprm::CParamsSet filterParams;
 		filterParams.SetEditableParameter("GroupFilter", groupFilterPtr.PopPtr(), true);
 
-		QByteArrayList taskIds = GetTasks()->GetElementIds(0, -1, &filterParams);
+		QByteArrayList taskIds = GetTasks()->GetElementIds(offset, count, &filterParams);
 		std::sort(taskIds.begin(), taskIds.end());
 
 		return taskIds;
@@ -337,6 +348,39 @@ void CTaskRepositorySqliteTest::VisibilityFilterSelectsTasksOfUserTest()
 
 	// Without the filter every task is selected
 	QCOMPARE(repository.GetTasks()->GetElementIds().size(), 4);
+}
+
+
+void CTaskRepositorySqliteTest::PagesAndCountHoldVisibleTasksOnlyTest()
+{
+	CRepository repository;
+	QVERIFY(repository.IsValid());
+
+	const QByteArray userId = CreateId();
+	const QByteArray otherUserId = CreateId();
+
+	// The tasks of the user lie between those of another one
+	imtdesk::CTask task;
+	QByteArrayList ownIds;
+	for (int i = 0; i < 6; ++i){
+		const bool isOwn = i % 3 == 2;
+		task.SetTitle(QStringLiteral("Task %1").arg(i));
+		task.SetAssigneeId(isOwn ? userId : otherUserId);
+		const QByteArray taskId = repository.Insert(task);
+		QVERIFY(!taskId.isEmpty());
+		if (isOwn){
+			ownIds << taskId;
+		}
+	}
+	std::sort(ownIds.begin(), ownIds.end());
+
+	QCOMPARE(repository.CountVisibleTasks(userId), 2);
+	QCOMPARE(repository.CountVisibleTasks(CreateId()), 0);
+	QCOMPARE(repository.CountVisibleTasks(QByteArray()), 0);
+
+	// The first page is full although foreign tasks come first
+	QCOMPARE(repository.SelectVisibleTasks(userId, 0, 2), ownIds);
+	QVERIFY(repository.SelectVisibleTasks(userId, 2, 2).isEmpty());
 }
 
 

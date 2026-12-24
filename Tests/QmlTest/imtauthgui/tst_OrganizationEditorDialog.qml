@@ -123,6 +123,23 @@ TestCase {
 		verify(dialog.title !== "")
 	}
 
+	// Another member renames the organization: the message names it, nothing is read again
+	function test_theTitleFollowsTheName(){
+		let dialog = openDialog({"tenantId": "tenant-id", "tenantName": "Alpha", "relationScope": "Member"})
+		let previousName = AuthorizationController.currentTenantName
+		let message = function(values){
+			return {"containsKey": function(key){ return key in values }, "getData": function(key){ return values[key] }}
+		}
+
+		AuthorizationController.__organizationMembersSubscription.messageReceived(message({"tenantId": "tenant-id", "tenantName": "Alpha Works"}))
+		compare(dialog.title, "Alpha Works")
+		compare(AuthorizationController.currentTenantName, "Alpha Works")
+
+		AuthorizationController.__organizationMembersSubscription.messageReceived(message({"tenantId": "tenant-id"}))
+		compare(dialog.title, "Alpha Works", "A change of the members has no name")
+		AuthorizationController.currentTenantName = previousName
+	}
+
 	// A member leaves, the owner removes; a new organization offers neither
 	function test_leaveAndRemoveFollowTheRelation_data(){
 		return [
@@ -213,6 +230,64 @@ TestCase {
 		tryCompare(ModalDialogManager, "count", 0, 3000)
 	}
 
+	// The editors of the sections (a member, a role, a group) hold documents of their own
+	Component {
+		id: fakeEditorComp
+
+		Item {
+			id: fakeEditor
+
+			property bool isNewTenant: false
+			property bool unsaved: true
+			property var pendingCallback: null
+
+			function requestLeave(callback){
+				fakeEditor.pendingCallback = callback
+			}
+
+			function hasUnsavedEditors(){
+				return fakeEditor.unsaved
+			}
+		}
+	}
+
+	function test_theCloseAsksTheEditorsOfTheSectionsFirst(){
+		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": "Member"})
+		let fakeShell = createTemporaryObject(fakeShellComp, testCase)
+		let fakeEditor = createTemporaryObject(fakeEditorComp, testCase)
+		dialog.__shell = fakeShell
+		dialog.__editor = fakeEditor
+
+		dialog.finished(Enums.cancel)
+		verify(fakeEditor.pendingCallback !== null, "The editors of the sections are asked")
+		compare(fakeShell.shellView.pendingCallback, null, "The organization is not closed before the answer")
+		fakeEditor.pendingCallback(false)
+		wait(50)
+		compare(ModalDialogManager.topItem, dialog, "The changes are kept: the dialog stays")
+		compare(fakeShell.shellView.pendingCallback, null)
+
+		dialog.finished(Enums.cancel)
+		fakeEditor.pendingCallback(true)
+		verify(fakeShell.shellView.pendingCallback !== null, "Then the organization is closed")
+		fakeShell.shellView.pendingCallback(true)
+		tryCompare(ModalDialogManager, "count", 0, 3000)
+	}
+
+	function test_unsavedEditorsOfTheSectionsBlockTheImplicitSwitch(){
+		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": "Member"})
+		let fakeEditor = createTemporaryObject(fakeEditorComp, testCase)
+		dialog.__editor = fakeEditor
+
+		let request = {"blocked": false}
+		AuthorizationController.checkImplicitTenantSwitch(request)
+		verify(request.blocked, "An unsaved member, role or group is not lost by the switch")
+
+		fakeEditor.unsaved = false
+		request = {"blocked": false}
+		AuthorizationController.checkImplicitTenantSwitch(request)
+		verify(!request.blocked)
+	}
+
 	// A dialog opened to create an organization is done with its first save, even when the editor already
 	// read the stored organization; the save reported again creates nothing more
 	function test_theFirstSaveOfANewOrganizationClosesTheDialog(){
@@ -255,6 +330,22 @@ TestCase {
 		dialog.documentSaved("tenant-id", "Alpha", true)
 		compare(spy.count, 0)
 		compare(ModalDialogManager.topItem, dialog)
+	}
+
+	// Switched off by the user: the session leaves the organization, nobody works in an inactive one
+	function test_theDeactivatedCurrentOrganizationIsLeft(){
+		let previousTenantId = AuthorizationController.currentTenantId
+		AuthorizationController.currentTenantId = "tenant-id"
+		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": "Owner"})
+		GqlTestTransport.reset()
+		dialog.documentSaved("tenant-id", "Alpha", false)
+		let commands = GqlTestTransport.requestedCommands()
+		let isLeaving = AuthorizationController.__tenantRemovalSwitchInProgress
+		AuthorizationController.__tenantRemovalSwitchInProgress = false
+		AuthorizationController.__refreshInProgress = false
+		AuthorizationController.currentTenantId = previousTenantId
+		verify(isLeaving)
+		compare(commands, ["RefreshToken"], "The session goes on without the organization")
 	}
 
 	// The dialog manager gives the parameters after building the dialog: the editor opens the organization it

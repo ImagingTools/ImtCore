@@ -86,6 +86,7 @@ TestCase {
 			function createContract(tenantId, draft){ lastCommand = "CreateContract"; lastDraft = draft }
 			function updateContract(tenantId, contractId, revision, draft){ lastCommand = "UpdateContract"; lastDraft = draft; lastRevision = revision }
 			function runCommand(command, tenantId, contractId, revision, comment){ lastCommand = command }
+			function signContract(tenantId, contractId, revision, position){ lastCommand = "SignContract"; lastRevision = revision }
 			function answerContract(tenantId, contractId, revision, isAccepted, comment){ lastCommand = "AnswerContract"; lastAnswer = {"isAccepted": isAccepted, "comment": comment} }
 		}
 	}
@@ -107,6 +108,16 @@ TestCase {
 			function hasAnyPermission(permissionIds) {
 				return canViewContracts
 			}
+		}
+	}
+
+	// Every command is offered
+	Component {
+		id: commandsComp
+
+		CommandsController {
+			function commandIsEnabled(commandId){ return true }
+			function getCommandProperty(commandId, propertyId){ return true }
 		}
 	}
 
@@ -655,6 +666,61 @@ TestCase {
 
 		view.run("ApproveContract", "")
 		compare(client.lastCommand, "ApproveContract")
+	}
+
+	// The terms change while the signature is asked for: the signature stays with the terms the user was shown
+	// A right taken or given while the contract is open: the fields and the commands follow
+	function test_theRightsAreFollowedWhileTheContractIsOpen(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {"canEditContracts": false, "canSignContracts": false})
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "me", "state": "Negotiation", "revision": 1,
+			"submittedAt": "2026-01-01T00:00:00Z",
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Reviewing"},
+				{"tenantId": "other", "tenantName": "Other", "state": "Reviewing"}], "links": []}
+		tryCompare(client, "contractReads", 1)
+		client.deliverContract()
+		verify(!view.isEditable)
+		verify(!view.canSign)
+
+		view.stateManager.canEditContracts = true
+		view.stateManager.canSignContracts = true
+		verify(view.isEditable)
+		verify(view.canSign)
+
+		view.stateManager.canEditContracts = false
+		verify(!view.isEditable)
+	}
+
+	function test_theSignatureIsForTheShownTerms(){
+		let previousDialogDecorator = Style.dialogDecorator
+		let previousButtonDecorator = Style.buttonDecorator
+		Style.dialogDecorator = dialogDecoratorComp
+		Style.buttonDecorator = buttonDecoratorComp
+		let dialogView = createTemporaryObject(dialogViewComp, testCase.parent)
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		view.commandsController = createTemporaryObject(commandsComp, testCase)
+		let contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "other", "state": "Signing", "revision": 5,
+			"parties": [{"tenantId": "other", "tenantName": "Other", "state": "Approved"},
+				{"tenantId": "me", "tenantName": "Me", "state": "Approved"}], "links": []}
+		client.contract = contract
+		tryCompare(client, "contractReads", 1)
+		client.deliverContract()
+
+		view.commandActivated("Sign")
+		tryVerify(function(){ return ModalDialogManager.topItem !== null && ModalDialogManager.topItem.revision === 5 }, 3000, "The signature is asked for")
+		let dialog = ModalDialogManager.topItem
+		tryVerify(function(){ return dialog.contentItem !== null })
+
+		view.contract = Object.assign({}, contract, {"revision": 6})
+		dialog.finished(Enums.ok)
+		compare(client.lastCommand, "SignContract")
+		compare(client.lastRevision, 5)
+
+		while (ModalDialogManager.count > 0)
+			ModalDialogManager.closeDialog()
+		Style.dialogDecorator = previousDialogDecorator
+		Style.buttonDecorator = previousButtonDecorator
 	}
 
 	// A party is offered the templates of its roles towards the organization only: its role in the link, then in the contract

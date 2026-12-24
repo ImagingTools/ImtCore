@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
 import imtgui 1.0
+import imtcontrols 1.0
 import imtbaseCommandsSdl 1.0
 
 TestCase {
@@ -139,6 +140,57 @@ TestCase {
 			result.push(prefix + i)
 		}
 		return result
+	}
+
+	// The owner takes the panel away when all its commands are hidden, and shows it again with the first one
+	function test_hasVisibleCommands(){
+		let panel = createPanel([group("L", 1, 2), group("R", 2, 1)])
+		verify(panel.hasVisibleCommands)
+		let commands = [commandButton(panel, "L0").element, commandButton(panel, "L1").element, commandButton(panel, "R0").element]
+		commands[0].m_visible = false
+		commands[1].m_visible = false
+		verify(panel.hasVisibleCommands, "One command is still visible")
+		commands[2].m_visible = false
+		tryCompare(panel, "hasVisibleCommands", false)
+		commands[0].m_visible = true
+		tryCompare(panel, "hasVisibleCommands", true)
+	}
+
+	Component {
+		id: controllerComp
+
+		CommandsController {
+			typeId: "Test"
+
+			// The commands are set by the test
+			function getCommands(){}
+		}
+	}
+
+	Component {
+		id: viewComp
+
+		ViewBase {
+			width: 1600
+			height: 400
+			commandsControllerComp: controllerComp
+		}
+	}
+
+	// A view without a visible command gives the place of the panel to its content
+	function test_viewWithoutCommandsHasNoPanel(){
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		verify(view.commandsController !== null)
+		let container = createTemporaryObject(containerComp, testCase)
+		verify(container.createFromJson(JSON.stringify({"elements": [group("L", 1, 2)]})))
+		view.commandsController.commands = container
+		view.commandsController.commandsReceived("Test", container)
+		tryVerify(function(){ return view.viewContentY >= view.commandsPanelHeight }, 3000, "The panel is shown")
+		view.commandsController.setCommandVisible("L0", false)
+		view.commandsController.setCommandVisible("L1", false)
+		tryCompare(view, "viewContentY", 0)
+		view.commandsController.setCommandVisible("L0", true)
+		tryVerify(function(){ return view.viewContentY >= view.commandsPanelHeight }, 3000, "The panel is back")
 	}
 
 	function test_wideShowsAll(){

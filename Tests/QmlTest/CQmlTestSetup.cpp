@@ -18,6 +18,7 @@
 #include <imtqml/CFileIO.h>
 #include <imtqml/CGqlModel.h>
 #include <imtqml/CGqlRequest.h>
+#include <imtqml/CKeyboardFocus.h>
 #include <imtqml/CNetworkEventInterceptor.h>
 #include <imtqml/CQmlProcess.h>
 #include <imtqml/CQmlWebSocket.h>
@@ -88,6 +89,7 @@ void CQmlTestSetup::applicationAvailable()
 	qmlRegisterType<imtqml::CDocumentServiceController>("com.imtcore.imtqml", 1, 0, "DocumentServiceController");
 	qmlRegisterType<imtqml::CDataModelController>("com.imtcore.imtqml", 1, 0, "DataModelController");
 	RegisterSingleton("com.imtcore.imtqml", "NetworkEventInterceptor", imtqml::CNetworkEventInterceptor::Instance());
+	RegisterSingleton("com.imtcore.imtqml", "KeyboardFocus", imtqml::CKeyboardFocus::Instance());
 
 	qmlRegisterModule("QtGraphicalEffects", 1, 12);
 	qmlRegisterModule("QtGraphicalEffects", 1, 0);
