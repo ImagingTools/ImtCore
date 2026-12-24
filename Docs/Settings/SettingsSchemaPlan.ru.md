@@ -496,6 +496,7 @@ ACF, AcfSln, ImtCore и Puma собраны в Release (`build-release.bat` в �
 | Release-сервер Агентино из пакета не выполнял миграции базы («Migration dir does not exist»), так же в main при сборке с `AGENTINODIR_BUILD` | CMake сервера копировал `Migrations` в `Bin` исходников, а не к exe; в Debug папку приносил тестовый сервер | копия в папку вывода цели (`RUNTIME_OUTPUT_DIRECTORY`); сервер из пакета выполнил миграции 0–4 |
 | Ошибка в схеме (неизвестный тип узла, неверный `requiredWhen` и т. п.) видна только у пользователя: при загрузке настроек или при первом построении GUI | `describe` проверял не всё, при сборке схема не проверялась | `describe` проверяет дерево узлов (`id`, тип, `parameters`, `secret` и `secretStore`, пределы и умолчания `integer`, умолчания `boolean` и `text`); сборка архива settingsResources запускает его через Node.js (`CheckSettingsSchema.js`) и останавливается с именем схемы, приложения и причиной; без Node.js — предупреждение при конфигурации. Тесты SettingsModel 47/47, C++ тесты настроек проходят; в Puma неверный `requiredWhen` и неизвестный тип остановили сборку |
 | Смена только уровня трассировки в редакторе сервиса перезапускала работающий сервис (так же в main) | `CServiceCollectionControllerComp` при любом изменении уровня или соединений останавливал сервис, записывал значения и запускал снова | если изменён только уровень, а у его параметра в схеме нет `restart`, агент только пишет JSON (`CSettingsConfiguratorConnectionCollection::IsTracingLevelTakenLive`), сервис применяет уровень сам. Проверено 24.12 на Release-агенте с Release PumaServerSl: уровни 1, 5 (записан `details`) и -1 без перезапуска, PID тот же, Puma перечитал JSON; смена порта по-прежнему перезапускает сервис |
+| Правка настроек сервиса через Агентино нигде не записывалась с автором: событие `ConfigurationChanged` сервиса без автора (агент и сервис пользователя не знают) | сервер Агентино пересылал `UpdateServiceConfiguratorSettings` и `ImportServiceMasterKeyRecovery` агенту без записи в свой журнал аудита | по решению пользователя (24.12) автора пишет сервер Агентино (`CServiceControllerProxyComp`, как `ServiceVersionApproved`): `ConfigurationChanged` — сервис, агент, пользователь, изменённые параметры (их отправляет страница) без значений, при отказе — причина; `ServiceMasterKeyImported` — ключ или причина отказа, без пароля файла. Повторный запрос после вопроса о перезапуске пишется один раз. Проверено 24.12 на Release-стенде (журнал сервера в папке стенда): сохранение, отказ, неверный пароль файла и восстановление ключа дали события с `actor: su`, значения и пароли в журнал не попали |
 | Отказ конфигуратора сообщал только «The settings were not saved: a value was refused», без параметра и причины (так же в main) | импорт конфигуратора (`CSettingsCommandLineHandlerComp`) и сохранение из его GUI (`CObserverQmlComp`) не вызывали проверку представления (`IJsonRepresentationValidator`), а булев, текстовый и целый параметры отклоняли пустое значение только при применении | импорт и GUI сначала проверяют представление, как `SetServerSettings` сервера: «The settings were not saved: Server Tokens / Enable server tokens: The value is missing», ничего не записано; если проверка прошла, а значение отклонил сам параметр — «the application refused a value». `CheckSdlRepresentation` с «The value is missing» у `EnableableParam`, `TextParam` и `IntegerParam`. Проверено 24.12: импорт конфигуратора на копии настроек (предел, вариант выбора, порт, пустой булев), через агента (Service Settings) — причина в ответе, файлы не изменены; ServerSettingsTest 23/23 (новая проверка), ConnectionSettingsTest 16/16, ScriptedSettingsTest 32/32 |
 | Изменённый `.js` не пересобирал веб-клиент (так же в main, у всех продуктов) | зависимости веб-клиента — QML из `--list-qml` компилятора JQML, а он выдаёт только `.qml`; `.js`, импортируемые из QML (6 в ImtCore, 3 в Агентино), не учитывались | `jq_compile_web` (ImtCore `WebCompiler.cmake`) добавляет `.js` из папок QML клиента, `CONFIGURE_DEPENDS`; правка `.js` Агентино и ImtCore пересобирает клиенты сервера и агента (v5 и v4), без правок веб-компиляции нет |
 
@@ -599,7 +600,6 @@ ACF, AcfSln, ImtCore и Puma собраны в Release (`build-release.bat` в �
 - Раздел Log в GraphQL самого сервера Puma: нет контроллера представления для `ITracingConfiguration` (не было и
   раньше; по желанию).
 - DEPENDS в CMake не видит вложенные ACC (Puma после правки композитов ImtCoreVoce собирается с `RECONFIGURE=1`).
-- Нет автора у событий аудита при правке через агента.
 - XML-копия для отката может отставать от JSON, если не работают ни сервис, ни конфигуратор.
 - Дублирование: путь и умолчание параметра — и в схеме, и в адаптере (`DefaultValue`); имена и описания — и в
   схеме, и в ACC.
@@ -641,6 +641,14 @@ Service Settings и Secret Store покажут другую машину, со�
   дублях id сервисов. Отдельной защиты новых операций не нужно: агент, которого сервер не пускает, их не получит.
 - После вливания main в ветку прототипа: проверить с двумя агентами (в том числе с одинаковым `ClientId` в
   файле), что Service Settings, сохранение, Secret Store и импорт файла восстановления относятся к своей машине.
+
+**Сервер Агентино отвечает на запросы без токена (24.12, найдено на стенде, решение за пользователем).** На
+Release-стенде прототипа сервер выполнил без заголовка `x-authentication-token` запросы `AgentsList`, `ServicesList`,
+`GetService`, `GetServiceConfigurator`, `GetServiceSecretStore`, а также `UpdateServiceConfiguratorSettings` и
+`ImportServiceMasterKeyRecovery` (запрос к агенту — с заголовком `clientid`). Настройка прав в ACC
+(`Pages.acc`, `ServerBase.acc`, `Handlers.acc`) отличается от main только новыми командами прототипа, поэтому так,
+вероятно, и в main, в том числе для `UpdateService`, `StartService` и `StopService`. Событие аудита такого запроса
+идёт без автора. Нужно проверить на main и закрыть команды страниц и прокси для запросов без пользователя.
 
 ### 12.6. После вливания
 
