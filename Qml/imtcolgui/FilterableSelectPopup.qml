@@ -109,6 +109,8 @@ PopupView {
 	// --- Filter field placeholder ---
 	property string filterPlaceholder: qsTr("Filter...")
 	property string emptyText: qsTr("No items found")
+	// Shown instead while no filter is typed
+	property string nothingToChooseText: ""
 
 	// --- Corner radius of the filter field ---
 	property int filterRadius: Style.radiusL
@@ -1010,7 +1012,7 @@ PopupView {
 						wrapMode: Text.WordWrap
 						font.pixelSize: root.textSize
 						color: root.fontColor
-						text: root.emptyText
+						text: root.nothingToChooseText !== "" && filterField.text === "" ? root.nothingToChooseText : root.emptyText
 					}
 				}
 

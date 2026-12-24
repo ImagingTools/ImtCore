@@ -145,6 +145,8 @@ Dialog {
 		if (dialog.__closing)
 			return
 		dialog.__closing = true
+		// The dialogs opened from the editor work with its transports
+		ModalDialogManager.closeAbove(dialog.uuid)
 		dialog.notClosingButtons = 0
 		dialog.finished(Enums.cancel)
 	}

@@ -44,6 +44,10 @@ ParamEditorBase {
 								// 00:00 is a time like any other, not a missing one
 								canShowCurrentTime: false
 								
+								onIsErrorChanged: {
+									timePicker.description = isError ? qsTr("Enter a time from 00:00 to 23:59") : ""
+								}
+								
 								onSchedulerStartTimeChanged: {
 									if (schedulerStartTime != ""){
 										let parts = schedulerStartTime.split(" ")

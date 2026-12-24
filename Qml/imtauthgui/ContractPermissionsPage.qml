@@ -440,7 +440,7 @@ Item {
 																  function(result) {
 																	  if (result === Enums.yes)
 																		  permissionsPage.editor.withdrawPermissions(allocationId)
-																  })
+																  }, true)
 					}
 				}
 			}

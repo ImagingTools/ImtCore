@@ -239,7 +239,7 @@ Rectangle {
 				textFormat: Text.PlainText
 				anchors.verticalCenter: parent.verticalCenter
 				width: parent.width
-				color: Style.inactiveTextColor
+				color: Style.subtitleColor
 				font.family: Style.fontFamily
 				font.pixelSize: Style.fontSizeM
 				wrapMode: Text.WordWrap

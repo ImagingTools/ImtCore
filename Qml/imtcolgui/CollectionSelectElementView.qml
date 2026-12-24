@@ -66,6 +66,8 @@ ElementView {
 	property string missingItemText: qsTr("No longer available")
 	readonly property string __emptyText: collectionSelectView.selectedId !== "" ? collectionSelectView.missingItemText : collectionSelectView.placeHolderText
 	property string filterPlaceholder: qsTr("Search")
+	// What to do when there is nothing to choose from yet; a filter that finds nothing says so itself
+	property string nothingToChooseText: ""
 	property bool changeable: true
 	property bool clearable: false
 	property bool isSelectionRequired: false
@@ -301,6 +303,7 @@ ElementView {
 			showSelectedGroup: collectionSelectView.clearable
 			maxSelectedGroupItems: 1
 			filterPlaceholder: collectionSelectView.filterPlaceholder
+			nothingToChooseText: collectionSelectView.nothingToChooseText
 			preselectedIds: collectionSelectView.selectedId !== "" ? [collectionSelectView.selectedId] : []
 			knownItems: collectionSelectView.selectedId !== "" ? [{ "id": collectionSelectView.selectedId, "title": collectionSelectView.selectedText }] : []
 

@@ -1342,7 +1342,8 @@ ViewBase {
 							// given sub-features, so the page says so where they are
 							// rather than leaving the reader to infer it from a command
 							// that never lights up.
-							name: qsTr("Feature Name") + " *"
+							name: qsTr("Feature Name")
+							isRequired: true
 							description: featureNameInput.text === "" ? qsTr("Required. A feature needs a name before it can have sub-features.") : ""
 							descriptionColor: Style.errorTextColor
 							placeHolderText: qsTr("Enter the feature name")
@@ -1363,7 +1364,8 @@ ViewBase {
 						TextInputElementView {
 							id: featureIdInput
 							objectName: "FeatureIdInput"
-							name: qsTr("Feature ID") + " *"
+							name: qsTr("Feature ID")
+							isRequired: true
 							description: rootFeatureGroup.idValidationMessage
 							descriptionColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : Style.descriptionColor
 							borderColor: rootFeatureGroup.idValidationMessage !== "" ? Style.errorTextColor : ""

@@ -372,6 +372,32 @@ TestCase {
 	}
 
 	// Another organization is worked in: the dialog of the former one closes; the same one keeps it
+	// A dialog that ends closes itself, not the one above it
+	function test_aDialogBelowClosesItself(){
+		let below = openDialog({"tenantId": "tenant-id", "tenantName": "Below", "relationScope": "Member"})
+		ModalDialogManager.showConfirmationDialog("Above", "", undefined, true)
+		tryCompare(ModalDialogManager, "count", 2)
+		let above = ModalDialogManager.topItem
+		verify(above !== below)
+
+		below.notClosingButtons = 0
+		below.__closing = true
+		below.finished(Enums.cancel)
+		tryCompare(ModalDialogManager, "count", 1)
+		compare(above.title, "Above")
+		above.finished(Enums.no)
+		tryCompare(ModalDialogManager, "count", 0)
+	}
+
+	// The organization was closed in another browser: the dialogs opened from its editor go with it
+	function test_theDialogsAboveGoWithTheEditor(){
+		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": "Member"})
+		ModalDialogManager.showConfirmationDialog("Above", "", undefined, true)
+		tryCompare(ModalDialogManager, "count", 2)
+		dialog.closeNow()
+		tryCompare(ModalDialogManager, "count", 0)
+	}
+
 	function test_aSwitchClosesTheDialog(){
 		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": "Member"})
 		AuthorizationController.tenantSelected("tenant-id")

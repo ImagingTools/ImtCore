@@ -181,6 +181,18 @@ Item {
 		return false;
 	}
 	
+	// Closes the dialogs above the given one, the last opened first
+	function closeAbove(uuid){
+		let index = itemUuidList.indexOf(uuid)
+		if (index < 0){
+			return
+		}
+
+		while (modalDialogModels.count > index + 1){
+			closeDialog()
+		}
+	}
+
 	function dialogIsOpened(dialogComp, parentWindow){
 		let dialogModel
 		if(!parentWindow){

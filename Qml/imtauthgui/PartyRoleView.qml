@@ -175,7 +175,7 @@ Item {
 												  function(result) {
 													  if (result === Enums.yes)
 														  partyRoleView.organizationRoleCreationRequested(knownRoleIds)
-												  })
+												  }, true)
 	}
 
 	// The template is chosen in an own role and in a system role; a role of another organization has none to show
@@ -254,7 +254,7 @@ Item {
 			ModalDialogManager.showConfirmationDialog(qsTr("Take back roles"), takeBackText, function(result) {
 				if (result === Enums.yes)
 					partyRoleView.__send()
-			})
+			}, true)
 			return false
 		}
 		partyRoleView.__send()

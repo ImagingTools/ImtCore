@@ -359,7 +359,7 @@ ViewBase {
 			ModalDialogManager.showConfirmationDialog(qsTr("Remove draft"), qsTr("Remove the draft? It was never sent, so the parties do not see it."), function(result) {
 				if (result === Enums.yes)
 					contractView.run("RemoveContract", "")
-			})
+			}, true)
 		else if (commandId === "Withdraw")
 			contractView.askReason("CancelContract", qsTr("The parties are told the offer is withdrawn."), qsTr("Withdraw"), false)
 		else if (commandId === "Approve")
@@ -379,7 +379,7 @@ ViewBase {
 				qsTr("Stop the renewal? The contract then ends on its last day for every party. This cannot be taken back."), function(result) {
 					if (result === Enums.yes)
 						contractView.run("GiveContractNonRenewalNotice", "")
-				})
+				}, true)
 		}
 	}
 
@@ -1369,7 +1369,7 @@ ViewBase {
 			wrapMode: Text.WordWrap
 			text: contractView.__periodLine(contractView.contract)
 			font.pixelSize: Style.fontSizeS
-			color: Style.inactiveTextColor
+			color: Style.subtitleColor
 		}
 
 		BaseText {
@@ -1765,7 +1765,7 @@ ViewBase {
 					width: parent.width
 					wrapMode: Text.WordWrap
 					font.pixelSize: Style.fontSizeS
-					color: Style.inactiveTextColor
+					color: Style.subtitleColor
 					text: qsTr("Contract notifications for this organization go to the responsible person. If nobody is assigned, the organization owner receives them.")
 				}
 

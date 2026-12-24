@@ -143,7 +143,7 @@ SimpleCollectionPage {
 				if (rolesPage.selectionManager)
 					rolesPage.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	Connections {

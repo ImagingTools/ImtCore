@@ -16,11 +16,13 @@ Item {
 		id: documentModel
 
 		property string name: ""
+		// A property that is missing in the state until an editor writes it
+		property var note: undefined
 
 		signal modelChanged(var changeSet)
 
 		function toJson(){
-			return JSON.stringify({"name": documentModel.name})
+			return JSON.stringify({"name": documentModel.name, "note": documentModel.note})
 		}
 
 		function createFromJson(json){
@@ -61,6 +63,7 @@ Item {
 
 		function init(){
 			documentModel.name = "a"
+			documentModel.note = undefined
 			nameField.text = "a"
 			undoRedoManager.registerModel(documentModel)
 			nameField.forceActiveFocus()
@@ -92,6 +95,20 @@ Item {
 
 			undoRedoManager.commandHandle("Redo")
 			compare(documentModel.name, "abc")
+		}
+
+		function test_anEmptyValueWrittenIsNoStep(){
+			documentModel.note = ""
+			documentModel.modelChanged(null)
+			undoRedoManager.flushSnapshot()
+			compare(undoRedoManager.getAvailableUndoSteps(), 0)
+			verify(!undoRedoManager.isModifiedFrom(documentModel))
+
+			documentModel.note = "text"
+			documentModel.modelChanged(null)
+			undoRedoManager.flushSnapshot()
+			compare(undoRedoManager.getAvailableUndoSteps(), 1)
+			verify(undoRedoManager.isModifiedFrom(documentModel))
 		}
 
 		function test_redoRightAfterTypingKeepsTheText(){

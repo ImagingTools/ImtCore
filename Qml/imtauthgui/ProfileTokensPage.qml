@@ -134,7 +134,7 @@ ViewBase {
 			function(result) {
 				if (result === Enums.yes && tokensPage.apiClient)
 					tokensPage.apiClient.revokeToken(tokenId)
-			}
+			}, true
 		)
 	}
 
@@ -146,7 +146,7 @@ ViewBase {
 			function(result) {
 				if (result === Enums.yes && tokensPage.apiClient)
 					tokensPage.apiClient.deleteToken(tokenId)
-			}
+			}, true
 		)
 	}
 

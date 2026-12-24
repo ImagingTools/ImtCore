@@ -51,16 +51,8 @@ SimpleCollectionPage {
 	columnIds: ["name", "kindText", "contractsText", "statusText", "sinceText", "addressBookText"]
 	columnNames: [qsTr("Name"), qsTr("Kind"), qsTr("Contracts"), qsTr("Status"), qsTr("Since"), qsTr("Address book")]
 
-	listOptionsComponent: activeOnlyFilterComponent
-	Component {
-		id: activeOnlyFilterComponent
-		CheckBox {
-			objectName: "CounterpartiesActiveOnlyFilter"
-			text: qsTr("Contracts in force only")
-			checkState: counterpartiesPage.activeOnly ? Qt.Checked : Qt.Unchecked
-			onCheckStateChanged: counterpartiesPage.activeOnly = checkState === Qt.Checked
-		}
-	}
+	// The numbers of the contracts are the longest text
+	columnWidthPercents: [20, 13, 30, 13, 12, 12]
 
 	headerButtonsComponent: counterpartyButtonsComp
 
@@ -76,10 +68,21 @@ SimpleCollectionPage {
 			width: Math.min(counterpartiesPage.commandsLineWidth(counterpartyButtons), counterpartiesPage.contentWidth)
 			spacing: Style.marginL
 
+			CheckBox {
+				id: activeOnlyFilter
+				objectName: "CounterpartiesActiveOnlyFilter"
+				text: qsTr("Contracts in force only")
+				checkState: counterpartiesPage.activeOnly ? Qt.Checked : Qt.Unchecked
+				onCheckStateChanged: counterpartiesPage.activeOnly = checkState === Qt.Checked
+			}
+
 			Text {
 				objectName: "CounterpartyContractsButton"
 				text: qsTr("Contracts")
 				width: Math.min(implicitWidth, counterpartiesPage.contentWidth)
+				// Stands in the middle of the filter beside it
+				height: Math.max(implicitHeight, activeOnlyFilter.height)
+				verticalAlignment: Text.AlignVCenter
 				elide: Text.ElideRight
 				font.pixelSize: Style.fontSizeM
 				font.bold: true

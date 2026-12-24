@@ -72,6 +72,12 @@ Item {
 		id: navigableItem
 		// The rest of the path is the document id, consumed here.
 		forwardRest: false
+		// The page itself is asked for: its collection tab
+		onParentActivated: {
+			if (restPath.length === 0){
+				tabView.currentIndex = 0
+			}
+		}
 		onActivated: {
 			if (workspaceView.documentManager){
 				if (restPath.length >= 1){

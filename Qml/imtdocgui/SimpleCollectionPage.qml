@@ -161,7 +161,7 @@ ViewBase {
 				if (root.selectionManager)
 					root.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	// Row of the standard table for a list item; null takes the item's own fields of the columns
@@ -633,7 +633,7 @@ ViewBase {
 		visible: root.__onListPage && root.descriptionText.length > 0
 		text: root.descriptionText
 		font.pixelSize: Style.fontSizeM
-		color: Style.inactiveTextColor
+		color: Style.subtitleColor
 		wrapMode: Text.WordWrap
 	}
 

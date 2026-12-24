@@ -39,7 +39,7 @@ Item {
 			function(result) {
 				if (result === Enums.yes)
 					userPanel.__endSession()
-			})
+			}, true)
 	}
 
 	function __endSession() {
@@ -60,7 +60,7 @@ Item {
 					return
 				userPanel.__chosenSpace = tenantId
 				AuthorizationController.activateTenant(tenantId)
-			})
+			}, true)
 	}
 
 	property string permissionPath: ""

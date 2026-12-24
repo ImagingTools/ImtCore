@@ -96,7 +96,7 @@ SimpleCollectionPage {
 					var tid = membersPage.model ? membersPage.model.m_id : ""
 					membersPage.apiClient.transferOwnership(tid, memberActionMenu.targetUserId)
 				}
-			}
+			}, true
 		)
 	}
 
@@ -163,7 +163,7 @@ SimpleCollectionPage {
 				membersPage.removeItem(ids[i])
 			if (membersPage.selectionManager)
 				membersPage.selectionManager.clear()
-		})
+		}, true)
 	}
 
 	function confirmRevokeInvitation(invitationId, userName) {
@@ -173,7 +173,7 @@ SimpleCollectionPage {
 			function(result) {
 				if (result === Enums.yes && membersPage.apiClient)
 					membersPage.apiClient.revokeInvitation(invitationId)
-			}
+			}, true
 		)
 	}
 
@@ -186,7 +186,7 @@ SimpleCollectionPage {
 					var tid = membersPage.model ? membersPage.model.m_id : ""
 					membersPage.apiClient.removeMember(tid, memberActionMenu.targetUserId)
 				}
-			}
+			}, true
 		)
 	}
 

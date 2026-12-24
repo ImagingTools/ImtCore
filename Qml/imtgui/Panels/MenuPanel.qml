@@ -573,6 +573,12 @@ Rectangle {
 				property string pageId: model["id"];
 
 				onClicked: {
+					// The page that is open already goes back to its list
+					if (pageButton.selected){
+						NavigationController.navigate(pageButton.pageId, {})
+						return
+					}
+
 					menuPanel.setActivePage(model.id)
 				}
 

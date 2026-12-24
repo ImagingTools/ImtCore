@@ -296,7 +296,7 @@ DocumentViewBase {
 			qsTr("The changes of the organization are not saved."),
 			function(result){
 				callback(result === Enums.yes)
-			})
+			}, true)
 	}
 
 	// The General page of a stored organization is a view of the document with its own representation

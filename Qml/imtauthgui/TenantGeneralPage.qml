@@ -126,7 +126,7 @@ ViewBase {
 				function(result) {
 					if (result === Enums.yes)
 						generalPage.__deactivate()
-				})
+				}, true)
 			return
 		}
 

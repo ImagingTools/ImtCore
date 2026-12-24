@@ -291,9 +291,64 @@ Item {
 			return
 		}
 
+		// An editor that is left without an edit writes its empty fields into a new document: no step to take back
+		if (internal.m_undoStack.length === 0){
+			let state = internal.m_observedModel.toJson()
+			if (hasSameContent(internal.m_beginStateModel, state)){
+				if (internal.m_standardStateModel === internal.m_beginStateModel){
+					internal.m_standardStateModel = state
+				}
+				internal.m_beginStateModel = state
+
+				return
+			}
+		}
+
 		makeChanges()
 
 		internal.m_beginStateModel = internal.m_observedModel.toJson()
+	}
+
+
+	// True if two states differ at most in values that are empty in one of them and missing in the other
+	function hasSameContent(stateJson, otherStateJson)
+	{
+		if (stateJson === otherStateJson){
+			return true
+		}
+
+		if (stateJson === "" || otherStateJson === ""){
+			return false
+		}
+
+		return JSON.stringify(getContent(JSON.parse(stateJson))) === JSON.stringify(getContent(JSON.parse(otherStateJson)))
+	}
+
+
+	function getContent(value)
+	{
+		if (Array.isArray(value)){
+			// The place of an item counts, an empty one too
+			let items = value.map(function(item){
+				let content = getContent(item)
+				return content === undefined ? null : content
+			})
+			return items.length > 0 ? items : undefined
+		}
+
+		if (value && typeof value === "object"){
+			let content = {}
+			let keys = Object.keys(value).sort()
+			for (let i = 0; i < keys.length; i++){
+				let itemContent = getContent(value[keys[i]])
+				if (itemContent !== undefined){
+					content[keys[i]] = itemContent
+				}
+			}
+			return Object.keys(content).length > 0 ? content : undefined
+		}
+
+		return value ? value : undefined
 	}
 
 

@@ -466,7 +466,7 @@ Column {
 										if (result === Enums.yes){
 											container.resetMfaRequested();
 										}
-									});
+									}, true);
 					}
 				}
 			}

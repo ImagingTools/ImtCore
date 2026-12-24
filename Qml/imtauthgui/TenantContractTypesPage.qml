@@ -120,7 +120,7 @@ SimpleCollectionPage {
 				if (typesPage.selectionManager)
 					typesPage.selectionManager.clear()
 			}
-		})
+		}, true)
 	}
 
 	Connections {
