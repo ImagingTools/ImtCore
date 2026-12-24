@@ -374,8 +374,13 @@ ViewBase {
 			ModalDialogManager.openDialog(noticeDialogComp, {"message": contractView.__noticeText(false), "immediateMessage": contractView.__noticeText(true)})
 		else if (commandId === "RevokeNotice")
 			contractView.run("RevokeContractNotice", "")
-		else if (commandId === "StopRenewal")
-			contractView.run("GiveContractNonRenewalNotice", "")
+		else if (commandId === "StopRenewal") {
+			ModalDialogManager.showConfirmationDialog(qsTr("Stop renewal"),
+				qsTr("Stop the renewal? The contract then ends on its last day for every party. This cannot be taken back."), function(result) {
+					if (result === Enums.yes)
+						contractView.run("GiveContractNonRenewalNotice", "")
+				})
+		}
 	}
 
 	// A contract is sent once it has a party besides the organization
@@ -645,6 +650,12 @@ ViewBase {
 				termsPage.revealErrors()
 			PopupManager.addWarningMessage(isNamed ? qsTr("Correct the fields marked on the page Terms.") : qsTr("A contract needs a name."), true)
 			multiPageView.activatePage(multiPageView.getIndexById("Terms"))
+			return
+		}
+		var periodPage = multiPageView.getPageById("Period")
+		if (periodPage && !periodPage.isValid()) {
+			PopupManager.addWarningMessage(qsTr("The page Period has a date that does not exist or is missing. Enter it as dd.mm.yyyy."), true)
+			multiPageView.activatePage(multiPageView.getIndexById("Period"))
 			return
 		}
 		contractView.__busy = true

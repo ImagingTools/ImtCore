@@ -361,12 +361,15 @@ Item {
 			let actionsIndex = allocationsTable.getHeaderIndex("actions")
 			let groupsIndex = allocationsTable.getHeaderIndex("groups")
 			let stateIndex = allocationsTable.getHeaderIndex("state")
-			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0 && stateIndex >= 0
-					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex, stateIndex)){
+			let untilIndex = allocationsTable.getHeaderIndex("validUntil")
+			if (permissionsIndex >= 0 && actionsIndex >= 0 && groupsIndex >= 0 && stateIndex >= 0 && untilIndex >= 0
+					&& allocationsTable.widthDecorator.getItemsCount() > Math.max(permissionsIndex, actionsIndex, groupsIndex, stateIndex, untilIndex)){
 				allocationsTable.widthDecorator.setData("WidthPercent", 20, permissionsIndex)
 				allocationsTable.widthDecorator.setData("WidthPercent", 18, stateIndex)
 				// The groups name where the choice comes from
 				allocationsTable.widthDecorator.setData("WidthPercent", 20, groupsIndex)
+				// A date is never shortened
+				allocationsTable.widthDecorator.setData("WidthPercent", 11, untilIndex)
 				allocationsTable.widthDecorator.setData("Width", Style.sizeHintXXS + Style.marginXL, actionsIndex)
 				allocationsTable.widthDecorator.setData("WidthPercent", -1, actionsIndex)
 				allocationsTable.setWidth()

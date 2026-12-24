@@ -5364,7 +5364,7 @@ bool CObjectCollectionControllerCompBase::CreateUserActionLog(
 	}
 	else if (actionTypeId == imtauth::IUserRecentAction::s_deleteActionTypeId){
 		actionTypeInfo.name = QT_TR_NOOP(QStringLiteral("Delete"));
-		actionTypeInfo.description = QT_TR_NOOP(QStringLiteral("Objects was deleted"));
+		actionTypeInfo.description = QT_TR_NOOP(QStringLiteral("Object deleted"));
 	}
 
 	imtauth::IUserRecentAction::UserInfo userInfo;

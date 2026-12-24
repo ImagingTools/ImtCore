@@ -755,6 +755,17 @@ TestCase {
 			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "a"}]}
 	}
 
+	// The first item under the given one that has the given function or property and passes the check
+	function findItem(item, member, check){
+		for (let i = 0; i < item.children.length; i++){
+			let child = item.children[i]
+			let found = child[member] !== undefined && check(child) ? child : findItem(child, member, check)
+			if (found)
+				return found
+		}
+		return null
+	}
+
 	function loadEditable(client, revision){
 		let view = createView(client, "c1")
 		tryCompare(client, "contractReads", 1)
@@ -822,6 +833,31 @@ TestCase {
 		view.save()
 		compare(client.lastCommand, "UpdateContract")
 		compare(client.lastRevision, 3)
+	}
+
+	// A last day that does not exist is not sent as a contract without an end
+	function test_aWrongDateIsNotSaved(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		client.contract = Object.assign(testCase.editableContract(3), {"validUntil": "2027-01-31T12:00:00.000Z", "termDays": 0})
+		client.deliverContract()
+		let pages = findChild(view, "contractPages")
+		pages.activatePage(pages.getIndexById("Period"))
+		tryVerify(function(){ return pages.getPageById("Period") !== null })
+		let page = pages.getPageById("Period")
+		verify(page.isValid())
+		// The page filled its fields: the changes count from here
+		wait(50)
+		verify(!view.isDirty)
+		let input = findItem(page, "applyText", function(item){ return item.dateStr === "31.01.2027" })
+		verify(input)
+		input.inputItem.text = "31.02.2027"
+		verify(!input.applyText())
+		verify(!page.isValid())
+		tryCompare(view, "canSave", true)
+		view.save()
+		compare(client.lastCommand, "")
 	}
 
 	// The others go on while the user edits: their steps show at once, the edits stay

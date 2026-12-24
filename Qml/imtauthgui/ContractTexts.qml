@@ -407,6 +407,16 @@ QtObject {
 		return texts.isoOfDate(picker.getDateAsString())
 	}
 
+	// The time of the API of the end of the date of the field: a last day is in force until midnight. Empty for none
+	function pickerEndIso(picker) {
+		var start = texts.pickerIso(picker)
+		if (start === "")
+			return ""
+		var date = new Date(start)
+		date.setHours(23, 59, 59, 0)
+		return date.toISOString()
+	}
+
 	// --- The choices of the enumerations: [{id, name}] ---
 
 	function referenceTypeItems() {

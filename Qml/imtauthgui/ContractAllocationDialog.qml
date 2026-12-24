@@ -76,7 +76,7 @@ Dialog {
 
 	function __updateOk(content) {
 		if (allocationDialog.buttons)
-			allocationDialog.buttons.setButtonState(Enums.ok, content.granteeTenantId !== "" && (content.templateRoleId !== "" || content.permissionIds.length > 0))
+			allocationDialog.buttons.setButtonState(Enums.ok, content.granteeTenantId !== "" && !content.isDateWrong && (content.templateRoleId !== "" || content.permissionIds.length > 0))
 	}
 
 	contentComp: Component {
@@ -100,9 +100,12 @@ Dialog {
 			property var permissionIds: []
 			readonly property string comment: commentInput.text.trim()
 
+			// A text that is no date would give the permissions without an end
+			readonly property bool isDateWrong: untilInput.isDateWrong
+
 			// The time of the API of the end, empty while the contract is in force
 			function validUntil() {
-				return ContractTexts.pickerIso(untilInput)
+				return ContractTexts.pickerEndIso(untilInput)
 			}
 
 			function templateOf(roleId) {
@@ -162,6 +165,10 @@ Dialog {
 			}
 
 			onPermissionIdsChanged: {
+				allocationDialog.__updateOk(allocationContent)
+			}
+
+			onIsDateWrongChanged: {
 				allocationDialog.__updateOk(allocationContent)
 			}
 

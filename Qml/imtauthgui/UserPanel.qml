@@ -90,7 +90,7 @@ Item {
 	readonly property string currentSpaceName: userPanel.personalSpace ? qsTr("Personal space")
 		: (AuthorizationController.currentTenantName || qsTr("Organization"));
 	readonly property string currentSpaceRole: userPanel.personalSpace ? qsTr("My documents and contracts")
-		: userPanel.__currentOrganization ? userPanel.__currentOrganization.role : "";
+		: userPanel.__currentOrganization ? userPanel.__roleText(userPanel.__currentOrganization.scope) : "";
 	// An invitation to answer, or something waiting in the personal space, wherever the user works
 	readonly property bool somethingWaits: AuthorizationController.tenantsEnabled && (AuthorizationController.pendingInvitationsCount > 0
 		|| userPanel.personalPendingCount > 0);
@@ -737,7 +737,7 @@ Item {
 				"isEnabled": !isCurrent,
 				"checked": isCurrent,
 				"badge": false,
-				"detail": orgData.isActive ? orgData.role : qsTr("Inactive")
+				"detail": orgData.isActive ? userPanel.__roleText(orgData.scope) : qsTr("Inactive")
 			});
 		}
 	}
@@ -746,13 +746,13 @@ Item {
 		id: organizationsModel;
 	}
 
-	// The server names the relation in English: Owner, Creator, Member, Delegated Member
-	function __roleText(role, isDelegated){
-		if (isDelegated)
+	// The scope of an organization in English: Owner, Creator, Member, Delegated. Asked when it is shown, so it follows the language
+	function __roleText(scope){
+		if (scope === "Delegated")
 			return qsTr("Delegated")
-		if (role === "Owner")
+		if (scope === "Owner")
 			return qsTr("Owner")
-		if (role === "Creator")
+		if (scope === "Creator")
 			return qsTr("Creator")
 		return qsTr("Member")
 	}
@@ -791,7 +791,6 @@ Item {
 								list.push({
 									id: org.m_id || "",
 									name: org.m_name || org.m_id || "",
-									role: userPanel.__roleText(String(org.m_role || ""), isDelegated),
 									scope: isDelegated ? "Delegated" : String(org.m_role || ""),
 									isDelegated: isDelegated,
 									isActive: org.m_isActive === true
@@ -1023,7 +1022,7 @@ Item {
 				contextMenuModel.appendRow("space", "SwitchSpace",
 					isPersonal ? qsTr("Personal space") : (AuthorizationController.currentTenantName || qsTr("Organization")),
 					"", true, false, !isPersonal && userPanel.personalPendingCount > 0,
-					!isPersonal && current ? current.role : "");
+					!isPersonal && current ? userPanel.__roleText(current.scope) : "");
 				contextMenuModel.appendRow("separator", "", "", "", false, false, false, "");
 
 				if (userPanel.canEditCurrentOrganization()){

@@ -3831,6 +3831,18 @@ bool CContractManagerComp::CheckSendable(const IContractInfo& contract, QString&
 		return false;
 	}
 
+	// Only a renewed contract goes on after its first end
+	QDateTime firstEnd = contract.GetValidUntil();
+	if (!firstEnd.isValid() && contract.GetEffectiveFrom().isValid() && contract.GetTermDays() > 0){
+		firstEnd = contract.GetEffectiveFrom().addDays(contract.GetTermDays());
+	}
+
+	if (!contract.IsAutoRenew() && firstEnd.isValid() && firstEnd <= QDateTime::currentDateTimeUtc()){
+		errorMessage = QStringLiteral("The last day of the contract has passed. The organization that offers the contract must choose a later one");
+
+		return false;
+	}
+
 	const IContractInfo::Parties parties = contract.GetParties();
 	if (parties.size() < 2){
 		errorMessage = QStringLiteral("Add at least one more party");

@@ -19,6 +19,8 @@ ElementView {
 	property bool canShowCurrentDate: true;
 	property string placeHolderText: qsTr("dd.mm.yyyy");
 	property DateInput datePicker: null;
+	// True while the field holds a text that is no date; it reads as empty then
+	readonly property bool isDateWrong: datePicker ? datePicker.isError || datePicker.isMonthError || datePicker.isDayError : false;
 
 	// A date set before the input exists
 	property string __pendingDate: "";
