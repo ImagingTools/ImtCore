@@ -26,11 +26,57 @@ const QString s_archiveSuffix = QStringLiteral(".settingsResources.zip");
 const qint64 s_maxFileSize = 4 * 1024 * 1024;
 
 
+bool HasBinary(const QDir& folder, const QString& applicationName)
+{
+	// On Windows with ".exe", on Linux without an extension
+	return QFileInfo(folder.absoluteFilePath(applicationName + QStringLiteral(".exe"))).isFile()
+				|| QFileInfo(folder.absoluteFilePath(applicationName)).isFile();
+}
+
+
 } // namespace
 
 
 const QString CSettingsResources::s_settingsConfiguratorFileName = QStringLiteral("SettingsConfigurator.qml");
 const QString CSettingsResources::s_settingsViewFileName = QStringLiteral("settingsViewMain.qml");
+
+
+QStringList CSettingsResources::FindArchivesInFolder(const QString& folderPath, const QString& fileName)
+{
+	const QDir folder(folderPath);
+	const QStringList archiveNames = folder.entryList(QStringList() << QStringLiteral("*") + s_archiveSuffix, QDir::Files, QDir::Name);
+
+	QStringList withBinary;
+	QStringList withoutBinary;
+	for (const QString& archiveName : archiveNames){
+		const QString archivePath = folder.absoluteFilePath(archiveName);
+		QByteArray data;
+		QString errorMessage;
+		if (ReadArchiveFile(archivePath, fileName, data, errorMessage) != RR_FOUND){
+			continue;
+		}
+
+		if (HasBinary(folder, GetArchiveApplicationName(archivePath))){
+			withBinary.append(archivePath);
+		}
+		else{
+			withoutBinary.append(archivePath);
+		}
+	}
+
+	return withBinary.isEmpty() ? withoutBinary : withBinary;
+}
+
+
+QString CSettingsResources::GetArchiveApplicationName(const QString& archivePath)
+{
+	QString name = QFileInfo(archivePath).fileName();
+	if (name.endsWith(s_archiveSuffix, Qt::CaseInsensitive)){
+		name.chop(s_archiveSuffix.size());
+	}
+
+	return name;
+}
 
 
 QString CSettingsResources::GetArchivePath(const QString& binaryPath)

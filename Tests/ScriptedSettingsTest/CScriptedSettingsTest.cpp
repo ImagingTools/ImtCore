@@ -7,6 +7,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QTemporaryDir>
 
 // ACF includes
 #include <icomp/CComponentBase.h>
@@ -24,8 +25,14 @@
 #include <istd/CChangeNotifier.h>
 #include <itest/CStandardTestExecutor.h>
 
+// QuaZip includes
+#include <quazip/quazip.h>
+#include <quazip/quazipfile.h>
+#include <quazip/quazipnewinfo.h>
+
 // ImtCore includes
 #include <imtapp/CSchedulerParams.h>
+#include <imtsettings/CSettingsResources.h>
 #include <imtsettings/CScriptedFileNameParamComp.h>
 #include <imtsettings/CScriptedSchedulerParamsComp.h>
 #include <imtsettings/CScriptedSelectionParamComp.h>
@@ -1156,6 +1163,109 @@ void CScriptedSettingsTest::testSchedule_ChangeIsNotified()
 	QCOMPARE(schedulePtr->GetInterval(), 0);
 
 	modelPtr->DetachObserver(&counter);
+}
+
+
+namespace
+{
+
+
+const QString s_schemaFileName = QStringLiteral("settings/schema.json");
+
+
+// Settings resources <application>.settingsResources.zip in the folder with the given files
+bool WriteArchive(const QDir& folder, const QString& application, const QStringList& fileNames)
+{
+	QuaZip zip(folder.absoluteFilePath(application + QStringLiteral(".settingsResources.zip")));
+	if (!zip.open(QuaZip::mdCreate)){
+		return false;
+	}
+
+	for (const QString& fileName : fileNames){
+		QuaZipFile file(&zip);
+		if (!file.open(QIODevice::WriteOnly, QuaZipNewInfo(fileName))){
+			return false;
+		}
+
+		file.write("{}");
+		file.close();
+	}
+
+	zip.close();
+
+	return zip.getZipError() == 0;
+}
+
+
+bool WriteBinary(const QDir& folder, const QString& fileName)
+{
+	QFile file(folder.absoluteFilePath(fileName));
+
+	return file.open(QIODevice::WriteOnly) && file.write("binary") > 0;
+}
+
+
+QStringList ApplicationNames(const QStringList& archives)
+{
+	QStringList names;
+	for (const QString& archive : archives){
+		names.append(imtsettings::CSettingsResources::GetArchiveApplicationName(archive));
+	}
+
+	return names;
+}
+
+
+} // namespace
+
+
+void CScriptedSettingsTest::testArchives_OfTheApplicationsInTheFolder()
+{
+	// A package of one server with the archives of all servers of the build folder: that of the server is taken
+	QTemporaryDir folderDir;
+	QVERIFY(folderDir.isValid());
+	const QDir folder(folderDir.path());
+	QVERIFY(WriteArchive(folder, "ServerPg", {s_schemaFileName}));
+	QVERIFY(WriteArchive(folder, "ServerSl", {s_schemaFileName}));
+	QVERIFY(WriteArchive(folder, "ServerSlTest", {s_schemaFileName}));
+	QVERIFY(WriteBinary(folder, "ServerSl.exe"));
+	QVERIFY(WriteBinary(folder, "Configurator.exe"));
+
+	QCOMPARE(ApplicationNames(imtsettings::CSettingsResources::FindArchivesInFolder(folder.path(), s_schemaFileName)), QStringList({"ServerSl"}));
+
+	// The build folder: all servers are there, by name; a binary without extension (Linux) counts too
+	QVERIFY(WriteBinary(folder, "ServerPg"));
+	QCOMPARE(ApplicationNames(imtsettings::CSettingsResources::FindArchivesInFolder(folder.path(), s_schemaFileName)), QStringList({"ServerPg", "ServerSl"}));
+}
+
+
+void CScriptedSettingsTest::testArchives_AllWithoutApplications()
+{
+	// A package of the configurator alone: no server binary, the archives are taken as before
+	QTemporaryDir folderDir;
+	QVERIFY(folderDir.isValid());
+	const QDir folder(folderDir.path());
+	QVERIFY(WriteArchive(folder, "ServerSl", {s_schemaFileName}));
+	QVERIFY(WriteArchive(folder, "ServerPg", {s_schemaFileName}));
+	QVERIFY(WriteBinary(folder, "Configurator.exe"));
+
+	QCOMPARE(ApplicationNames(imtsettings::CSettingsResources::FindArchivesInFolder(folder.path(), s_schemaFileName)), QStringList({"ServerPg", "ServerSl"}));
+	QVERIFY(imtsettings::CSettingsResources::FindArchivesInFolder(folder.path() + "/missing", s_schemaFileName).isEmpty());
+}
+
+
+void CScriptedSettingsTest::testArchives_OnlyWithTheFile()
+{
+	// An archive without a schema is not one of the settings by schema, even with its binary
+	QTemporaryDir folderDir;
+	QVERIFY(folderDir.isValid());
+	const QDir folder(folderDir.path());
+	QVERIFY(WriteArchive(folder, "Agent", {"SettingsConfigurator.qml"}));
+	QVERIFY(WriteBinary(folder, "Agent.exe"));
+	QVERIFY(WriteArchive(folder, "Server", {"SettingsConfigurator.qml", s_schemaFileName}));
+
+	QCOMPARE(ApplicationNames(imtsettings::CSettingsResources::FindArchivesInFolder(folder.path(), s_schemaFileName)), QStringList({"Server"}));
+	QCOMPARE(ApplicationNames(imtsettings::CSettingsResources::FindArchivesInFolder(folder.path(), "SettingsConfigurator.qml")), QStringList({"Agent"}));
 }
 
 

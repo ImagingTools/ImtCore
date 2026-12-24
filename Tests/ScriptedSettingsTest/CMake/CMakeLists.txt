@@ -4,6 +4,8 @@ project(ScriptedSettingsTest)
 include(${ACFDIR}/Config/CMake/ApplicationConfig.cmake)
 include(${ACFDIR}/Config/CMake/DeployQt.cmake)
 include(${IMTCOREDIR}/Config/CMake/ImtCore.cmake)
+# The test writes settings resources (zip archives) with QuaZip
+include(${IMTCOREDIR}/Config/CMake/Quazip.cmake)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
 	imtsettings

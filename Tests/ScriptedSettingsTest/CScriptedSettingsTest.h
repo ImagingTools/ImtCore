@@ -43,6 +43,9 @@ private slots:
 	void testSchedule_SerializedAsSchedulerParams();
 	void testSchedule_CopyFrom();
 	void testSchedule_ChangeIsNotified();
+	void testArchives_OfTheApplicationsInTheFolder();
+	void testArchives_AllWithoutApplications();
+	void testArchives_OnlyWithTheFile();
 };
 
 

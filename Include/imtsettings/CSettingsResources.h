@@ -6,6 +6,7 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 
 namespace imtsettings
@@ -54,6 +55,18 @@ public:
 		Reads a file of the archive into \a data.
 	*/
 	static ReadResult ReadArchiveFile(const QString& archivePath, const QString& fileName, QByteArray& data, QString& errorMessage);
+
+	/**
+		Archives of the folder holding \a fileName, sorted by name: those whose binary is in the folder too or, if
+		there are none, all of them. So a configurator takes the archive of its application: an archive of another
+		application, e.g. one of the build folder in a package of one application, has no binary there.
+	*/
+	static QStringList FindArchivesInFolder(const QString& folderPath, const QString& fileName);
+
+	/**
+		Name of the application of the archive: the binary name without ".exe".
+	*/
+	static QString GetArchiveApplicationName(const QString& archivePath);
 };
 
 
