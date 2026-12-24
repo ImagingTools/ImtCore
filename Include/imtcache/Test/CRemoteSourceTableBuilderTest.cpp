@@ -94,6 +94,18 @@ void CRemoteSourceTableBuilderTest::init()
 }
 
 
+/**
+	The test object lives until the process exits, and DuckDB must not be closed as late as that.
+*/
+void CRemoteSourceTableBuilderTest::cleanup()
+{
+	m_builderPtr.reset();
+	m_collectionPtr.reset();
+	m_connectionPtr.reset();
+	m_providerPtr.reset();
+}
+
+
 void CRemoteSourceTableBuilderTest::RebuildTakesTheLastStateOfAChangedObjectTest()
 {
 	// The first object is changed twice, each time after the page it was in

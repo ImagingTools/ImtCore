@@ -57,6 +57,7 @@ class CRemoteSourceTableBuilderTest: public QObject
 
 private slots:
 	void init();
+	void cleanup();
 
 	void RebuildTakesTheLastStateOfAChangedObjectTest();
 	void RebuildLeavesOutAnObjectThatLostItsRowTest();
