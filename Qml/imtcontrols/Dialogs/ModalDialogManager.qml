@@ -18,7 +18,8 @@ Item {
 	property var itemUuidList: []
 	
 	property var dialogCallback: ({})
-	// The application is paused (the connection is lost): the dialogs are hidden, not closed, and come back with the connection
+	// The application is paused (the connection is lost): the dialogs are hidden, not closed, and come back with the connection.
+	// A dialog with availableWhileSuspended stays usable
 	property bool suspended: false
 	// The page on display: the keyboard focus goes to it when a dialog is closed and its opener is gone
 	property Item shownPage: null

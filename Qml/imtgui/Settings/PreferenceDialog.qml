@@ -15,6 +15,9 @@ Dialog {
 	
 	notClosingButtons: Enums.apply;
 	
+	// The address of the server is corrected here when there is no connection
+	availableWhileSuspended: true
+	
 	property ParamsSet paramsSet: ParamsSet {}
 	property SettingsController settingsController: SettingsController {}
 	
