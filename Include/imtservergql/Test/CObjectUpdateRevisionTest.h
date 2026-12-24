@@ -19,6 +19,8 @@ private slots:
 	void UpdateFromTheStoredRevisionTellsTheNewOneTest();
 	void UpdateFromAnOlderRevisionIsRefusedTest();
 	void UpdateWithoutARevisionIsWrittenTest();
+	void RenamingUpdateIsOneRevisionTest_data();
+	void RenamingUpdateIsOneRevisionTest();
 };
 
 

@@ -1177,7 +1177,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRevisionInfoQuery(
 
 		const QByteArray json = imtbase::COperationChanges::ToJson(operationContextPtr, m_versionInfoCompPtr.GetPtr());
 
-		paramMap[s_operationDescriptionKey] = SqlEncode(json);
+		paramMap[s_operationDescriptionKey] = json;
 	}
 
 	QString revisionInfo = CreateJsonBuildObjectQuery(paramMap);

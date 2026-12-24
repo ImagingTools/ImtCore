@@ -100,6 +100,7 @@ Dialog {
 	GqlSdlRequestSender {
 		permissionPath: documentRevisionDialog.permissionPath
 		id: deleteRevisionRequest;
+		requestType: 1;
 		gqlCommandId: ImtbaseDocumentRevisionSdlCommandIds.s_deleteRevision;
 		inputObjectComp: Component {
 			DeleteRevisionInput {

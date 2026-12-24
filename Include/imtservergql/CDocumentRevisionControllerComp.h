@@ -35,6 +35,7 @@ protected:
 	virtual bool IsCollectionSupported(const QByteArray& typeId) const;
 	virtual imtbase::IObjectCollection* FindObjectCollection(const QByteArray& typeId) const;
 	virtual imtbase::IDocumentChangeGenerator* FindDocumentChangeGenerator(const QByteArray& typeId) const;
+	const IObjectChangeChecker* FindObjectChangeChecker(const QByteArray& collectionId) const;
 	bool CheckRevisionChange(
 				const ::imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& collectionId,

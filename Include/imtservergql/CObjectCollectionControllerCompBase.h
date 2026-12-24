@@ -235,6 +235,10 @@ public:
 	virtual bool IsRequestSupported(const imtgql::CGqlRequest& gqlRequest) const override;
 
 	// reimplemented (IObjectChangeChecker)
+	virtual bool CheckObjectRead(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& objectId,
+				QString& errorMessage) const override;
 	virtual bool CheckObjectChange(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArray& objectId,
@@ -598,6 +602,11 @@ protected:
 		no separate history entry is created for the description, so the history stays free of duplicates.
 	*/
 	virtual bool IsDescriptionStoredInDocument() const;
+
+	/**
+		Check whether the changes of the operation include the attribute \a key, so the revision of the operation tells it already.
+	*/
+	bool IsChangeRecorded(imtbase::IOperationContext* operationContextPtr, const QByteArray& key) const;
 
 	/**
 		Create an optionally adapted copy of the collection object before it is serialized

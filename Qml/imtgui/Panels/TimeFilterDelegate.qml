@@ -100,8 +100,8 @@ FilterDelegateBase {
 			timeDelegateFilter.isActive = true
 		
 			if (timeDelegateFilter.timeFilter.hasTimeRange()){
-				let begin = new Date(timeDelegateFilter.timeFilter.m_timeRange.m_begin)
-				let end = new Date(timeDelegateFilter.timeFilter.m_timeRange.m_end)
+				let begin = _internal.dayFromText(timeDelegateFilter.timeFilter.m_timeRange.m_begin)
+				let end = _internal.dayFromText(timeDelegateFilter.timeFilter.m_timeRange.m_end)
 				timeDelegateFilter.mainButtonText = _internal.formatShortMonth(begin) + " - " + _internal.formatShortMonth(end)
 				return
 			}
@@ -141,6 +141,12 @@ FilterDelegateBase {
 					timeDelegateFilter.mainButtonText = baseText + " (" + startStr + " - " + endStr + ")"
 				}
 			}
+		}
+
+		// A bound of the range is a calendar day, its text has no meaning in another time zone
+		function dayFromText(text){
+			let parts = text.split("T")[0].split("-")
+			return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
 		}
 
 		function formatShortMonth(date){
