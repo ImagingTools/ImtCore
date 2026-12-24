@@ -166,6 +166,18 @@ QtObject {
         return typeof documentManager.dirtyDocumentsExists === "function" && documentManager.dirtyDocumentsExists();
     }
 
+    // The browser asks before the page with unsaved changes is closed or loaded again
+    Component.onCompleted: {
+        if (Qt.platform.os === "web"){
+            window.addEventListener("beforeunload", function(event){
+                if (root.dirtyDocumentsExists()){
+                    event.preventDefault();
+                    event.returnValue = "";
+                }
+            });
+        }
+    }
+
     function dirtyDocumentsExists(){
         return root.getUnsavedTypeIds().length > 0;
     }

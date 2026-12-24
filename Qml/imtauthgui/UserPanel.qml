@@ -28,6 +28,26 @@ Item {
 		return false
 	}
 
+	function __logout() {
+		if (!MainDocumentService.dirtyDocumentsExists()) {
+			userPanel.__endSession()
+			return
+		}
+		ModalDialogManager.showConfirmationDialog(
+			qsTr("Logout"),
+			qsTr("There are documents with unsaved changes. Log out and lose these changes?"),
+			function(result) {
+				if (result === Enums.yes)
+					userPanel.__endSession()
+			})
+	}
+
+	function __endSession() {
+		// The messages of this user are not for the next one
+		PopupManager.closeAllMessages()
+		AuthorizationController.logout()
+	}
+
 	// Nobody works in an inactive organization: its owner or creator activates it and works in it at once
 	function __askToActivate(tenantId, tenantName) {
 		if (!userPanel.__canLeaveSpace())
@@ -238,7 +258,7 @@ Item {
 
 	function openMenu(){
 		if (userPanel.isExitButton){
-			AuthorizationController.logout();
+			userPanel.__logout();
 			return;
 		}
 
@@ -1735,7 +1755,7 @@ Item {
 					}
 				}
 				else if (commandId == "Logout"){
-					AuthorizationController.logout();
+					userPanel.__logout();
 				}
 				else if (commandId == "Profile"){
 					userPanel.openProfile("");

@@ -51,6 +51,14 @@ ControlBase {
 	property int selectedIndex: -1;
 	property bool hoverBlocked: true;
 	
+	// The names without an icon stand under the names with one
+	property bool hasIcons: false;
+	readonly property int iconlessLeftMargin: Style.marginM + Style.iconSizeS + Style.marginM / 2;
+
+	onModelChanged: {
+		popupMenuContainer.updateHasIcons();
+	}
+
 	// ID for display in combo box delegates
 	property string nameId: "name";
 
@@ -61,6 +69,7 @@ ControlBase {
 		text: model[popupMenuContainer.nameId];
 		icon.source: model.icon === "" || model.icon == undefined ? "" :  enabled ? "../../../../" + Style.getIconPath(model.icon, Icon.State.On, Icon.Mode.Normal) :
 														"../../../../" + Style.getIconPath(model.icon, Icon.State.Off, Icon.Mode.Disabled);
+		contentLeftMargin: popupMenuContainer.hasIcons && !model.icon ? popupMenuContainer.iconlessLeftMargin : Style.marginM;
 		enabled: model.isEnabled != null && model.isEnabled != undefined ? model.isEnabled : true;
 		
 		selected: popupMenuContainer.selectedIndex == model.index;
@@ -123,6 +132,17 @@ ControlBase {
 		let row = popupMenuContainer.model.get(index);
 		
 		return row.item ? row.item["m_" + key] : row[key];
+	}
+	
+	function updateHasIcons(){
+		let hasIcons = false;
+		if (popupMenuContainer.model && (popupMenuContainer.model.getItemsCount || popupMenuContainer.model.get)){
+			for (let i = 0; i < getItemsCount() && !hasIcons; i++){
+				hasIcons = !!getItemValue("icon", i);
+			}
+		}
+		
+		popupMenuContainer.hasIcons = hasIcons;
 	}
 	
 	// Not a separator and not disabled

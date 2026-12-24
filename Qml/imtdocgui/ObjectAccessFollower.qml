@@ -17,6 +17,9 @@ Item {
 	// Only the lists of documents which can be shared give the access of their rows
 	property bool accessKnown: false
 
+	// The server refused the question itself, e.g. it does not know the command
+	property bool isRefused: false
+
 	Connections {
 		target: objectAccessFollower.collectionView
 		ignoreUnknownSignals: true
@@ -47,7 +50,13 @@ Item {
 	}
 
 	function requestAccess(){
-		if (!objectAccessFollower.accessKnown || !objectAccessFollower.documentManager){
+		if (!objectAccessFollower.documentManager || objectAccessFollower.isRefused){
+			return
+		}
+
+		// A document service of the server follows the stored documents itself and asks for the access only
+		let followsRevisions = objectAccessFollower.documentManager.followSourceRevision !== undefined
+		if (!objectAccessFollower.accessKnown && !followsRevisions){
 			return
 		}
 
@@ -74,7 +83,6 @@ Item {
 		}
 	}
 
-	// A document service of the server keeps its open documents up to date itself
 	function followRevision(objectId, sourceRevision){
 		if (objectAccessFollower.documentManager.followSourceRevision !== undefined){
 			objectAccessFollower.documentManager.followSourceRevision(objectId, sourceRevision)
@@ -104,6 +112,8 @@ Item {
 
 		// The server checks the access again when the document is saved
 		function onError(message, type){
+			// Without a type the request ended without an answer
+			objectAccessFollower.isRefused = type !== ""
 			console.warn("The access to the open documents of '" + objectAccessFollower.collectionId + "' could not be read:", message)
 		}
 	}
