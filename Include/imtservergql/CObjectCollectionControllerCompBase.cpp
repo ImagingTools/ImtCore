@@ -1469,7 +1469,15 @@ sdl::V1_0::imtbase::CGetElementIdsPayload CObjectCollectionControllerCompBase::O
 	AddAccessFilters(gqlRequest, imtgql::CGqlParamObject(), filterParams);
 	ApplyHeaderFilters(gqlRequest, filterParams);
 
-	imtbase::IObjectCollection::Ids ids = m_objectCollectionCompPtr->GetElementIds(offset, count, &filterParams);
+	// A failed query is not an empty collection: a caller could take all objects for removed
+	ilog::CMessageContainer selectionLog;
+	const imtbase::IObjectCollection::Ids ids = m_objectCollectionCompPtr->GetElementIds(offset, count, &filterParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		errorMessage = QStringLiteral("Unable to get element IDs for collection '%1'. Error: The objects could not be selected").arg(*m_collectionIdAttrPtr);
+
+		return sdl::V1_0::imtbase::CGetElementIdsPayload();
+	}
+
 	response.elementIds.Emplace();
 	response.elementIds->FromList(ids);
 
