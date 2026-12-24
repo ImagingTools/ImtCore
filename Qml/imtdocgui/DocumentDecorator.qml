@@ -250,6 +250,11 @@ QtObject {
 		documentManager.documentRepresentationUpdated(documentId, representation)
 	}
 
+	// True if a view says itself why its content could not be read: no message beside it
+	function isLoadErrorShown(){
+		return registeredViews.some(function(view){ return view && view.loadError !== undefined && view.loadError !== "" })
+	}
+
 	function onUpdateRepresentationFailed(view, documentId, message){
 		if (root.documentId !== documentId){
 			return
@@ -263,7 +268,7 @@ QtObject {
 			// Nothing was read yet: the empty view must not be taken for the document or be sent to the server
 			if (!_internal.viewConnections[index].isRead && message !== "" && typeof view.showLoadError === "function"){
 				view.showLoadError(message)
-				documentManager.updateRepresentationFailed(documentId, "")
+				documentManager.updateRepresentationFailed(documentId, message)
 				return
 			}
 

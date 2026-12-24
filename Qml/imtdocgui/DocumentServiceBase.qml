@@ -633,6 +633,14 @@ QtObject {
 		return __internal.openedDocuments[index].isClosing
 	}
 
+	// A view of the document shows the reason why it could not be read
+	function isLoadErrorShown(documentId){
+		let index = getDocumentIndexByDocumentId(documentId)
+		let decorator = index >= 0 ? __internal.openedDocuments[index].documentDecorator : null
+
+		return !!decorator && decorator.isLoadErrorShown()
+	}
+
 	function documentIsLoading(documentId){
 		let index = getDocumentIndexByDocumentId(documentId)
 		if (index < 0){

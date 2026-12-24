@@ -105,7 +105,7 @@ Item {
 			tryCompare(ModalDialogManager, "count", 1)
 			compare(page.apiClient.revokedIds, [])
 			let dialog = ModalDialogManager.topItem
-			tryVerify(function(){ return dialog.buttonIsEnabled(Enums.cancel) })
+			tryVerify(function(){ return dialog.buttonIsEnabled(Enums.no) })
 			dialog.finished(Enums.yes)
 			compare(page.apiClient.revokedIds, ["t1"])
 		}

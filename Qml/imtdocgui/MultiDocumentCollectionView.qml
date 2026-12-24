@@ -333,7 +333,7 @@ Item {
 
 		function onUpdateRepresentationFailed(documentId, message){
 			tabView.setTabLoading(documentId, false)
-			if(message !==""){
+			if (message !== "" && !workspaceView.documentManager.isLoadErrorShown(documentId)){
 				PopupManager.addErrorMessage(message, true)
 			}
 			if (!workspaceView.documentManager.documentIsLoading(documentId)){

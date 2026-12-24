@@ -69,9 +69,10 @@ TestCase {
 	}
 
 	function test_bufferRepaintedOnViewChange(){
+		// The key is the one of the moment of the paint
 		graphicsView.updateDrawBuffer()
+		tryVerify(function(){ return graphicsView.drawBufferCanvas.paintedKey !== "" })
 		let key = graphicsView.drawBufferCanvas.paintedKey
-		verify(key !== "")
 
 		// Nothing changed
 		graphicsView.updateDrawBuffer()
@@ -80,13 +81,13 @@ TestCase {
 		// Moved view
 		graphicsView.deltaX = 25
 		graphicsView.updateDrawBuffer()
-		verify(graphicsView.drawBufferCanvas.paintedKey !== key)
+		tryVerify(function(){ return graphicsView.drawBufferCanvas.paintedKey !== key })
 		key = graphicsView.drawBufferCanvas.paintedKey
 
 		// Changed content of a buffered layer
 		graphicsView.invalidateDrawBuffer()
 		graphicsView.updateDrawBuffer()
-		verify(graphicsView.drawBufferCanvas.paintedKey !== key)
+		tryVerify(function(){ return graphicsView.drawBufferCanvas.paintedKey !== key })
 
 		graphicsView.isDrawBufferEnabled = false
 		graphicsView.updateDrawBuffer()
