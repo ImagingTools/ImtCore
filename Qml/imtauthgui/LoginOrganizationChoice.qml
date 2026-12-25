@@ -15,7 +15,8 @@ import imtcontrols 1.0
 QtObject {
 	id: root
 
-	property ProfileApiClient profileApiClient: null
+	// ProfileApiClient contract
+	property var profileApiClient: null
 
 	property bool __waiting: false
 
