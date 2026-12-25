@@ -229,6 +229,9 @@
                     <AttributeInfo Id="ProductFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="ConnectedProduct"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                 </AttributeInfoMap>
             </Data>
         </Element>

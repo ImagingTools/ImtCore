@@ -3318,6 +3318,46 @@
         <source>Group-ID</source>
         <translation>Топ ID</translation>
     </message>
+    <message>
+        <source>Product</source>
+        <translation>Өнім</translation>
+    </message>
+    <message>
+        <source>Version</source>
+        <translation>Нұсқа</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>Хост</translation>
+    </message>
+    <message>
+        <source>Last request</source>
+        <translation>Соңғы сұрау</translation>
+    </message>
+    <message>
+        <source>Token last used</source>
+        <translation>Токен соңғы рет қолданылған</translation>
+    </message>
+    <message>
+        <source>Registered</source>
+        <translation>Тіркелген</translation>
+    </message>
+    <message>
+        <source>Verification code</source>
+        <translation>Растау коды</translation>
+    </message>
+    <message>
+        <source>Product-ID</source>
+        <translation>Өнім ID-і</translation>
+    </message>
+    <message>
+        <source>Token issued</source>
+        <translation>Токен берілген</translation>
+    </message>
+    <message>
+        <source>Last used</source>
+        <translation>Соңғы рет қолданылған</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationController</name>
@@ -11220,6 +11260,33 @@ Input-ID: </source>
         <location line="+5"/>
         <source>Removed from product &apos;%1&apos;</source>
         <translation>Өнімнен жойылды: &apos;%1&apos;</translation>
+    </message>
+</context>
+<context>
+    <name>imtauthgql::CConnectedProductCollectionControllerComp</name>
+    <message>
+        <source>This server</source>
+        <translation>Осы сервер</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Токен жоқ</translation>
+    </message>
+    <message>
+        <source>Never connected</source>
+        <translation>Ешқашан қосылмаған</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>Желіде</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Желіде емес</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Белгісіз</translation>
     </message>
 </context>
 <context>

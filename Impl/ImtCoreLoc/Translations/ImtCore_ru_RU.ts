@@ -24950,6 +24950,33 @@ ID входных данных: </translation>
     </message>
 </context>
 <context>
+    <name>imtauthgql::CConnectedProductCollectionControllerComp</name>
+    <message>
+        <source>This server</source>
+        <translation>Этот сервер</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Нет токена</translation>
+    </message>
+    <message>
+        <source>Never connected</source>
+        <translation>Не подключался</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+</context>
+<context>
     <name>imtauthgql::CRoleCollectionControllerComp</name>
     <message>
         <location filename="../../../Include/imtauthgql/CRoleCollectionControllerComp.cpp" line="+142"/>
