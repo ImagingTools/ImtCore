@@ -33,6 +33,21 @@ TestCase {
 		OrganizationChoiceDialog {}
 	}
 
+	// The sign-in page with the client an application gives it (ThumbnailDecorator)
+	Component {
+		id: signInPageComp
+
+		AuthorizationPage {
+			width: 600
+			height: 700
+			profileApiClient: profileApiClient
+
+			GqlBasedProfileApiClient {
+				id: profileApiClient
+			}
+		}
+	}
+
 	Component {
 		id: popupDecoratorComp
 		PopupDecorator {}
@@ -574,6 +589,22 @@ TestCase {
 		dialog.searchText = "unknown"
 		compare(dialog.shownRows.length, 1)
 		compare(dialog.chosenTenantId, "")
+	}
+
+	// The page takes the client of the application: without it the user enters the personal space and is not asked
+	function test_signInAsksForTheOrganization(){
+		AuthorizationController.forgetLoginOrganization()
+		let page = createTemporaryObject(signInPageComp, testCase.parent)
+		verify(page.profileApiClient !== null, "The page has the client")
+		let tenants = [{"id": "other-id", "name": "Other organization", "role": "Member", "isActive": true}]
+		GqlTestTransport.queueResponse("GetUserOrganizations", JSON.stringify({"data": {"GetUserOrganizations": {"organizations": tenants, "totalCount": 1}}}))
+
+		AuthorizationController.organizationChooser.chooseOrganization("user-id")
+
+		tryCompare(ModalDialogManager, "count", 1, 3000, "The user is asked where to work")
+		let dialog = ModalDialogManager.topItem
+		tryVerify(function(){ return dialog.shownRows.length === 2 })
+		compare(dialog.shownRows[1].id, "other-id")
 	}
 
 	// The settings of the personal space open only in it, on the page asked for; a switch to an organization closes them
