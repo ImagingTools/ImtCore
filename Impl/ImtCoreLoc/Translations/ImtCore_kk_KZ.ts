@@ -3444,8 +3444,8 @@
         <translation>Құпия сөзді өзгерту мүмкін болмады.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>Құпия сөздің мерзімі аяқталды</translation>
+        <source>Set a new password</source>
+        <translation>Жаңа құпия сөз орнатыңыз</translation>
     </message>
     <message>
         <source>Unable to register the user</source>

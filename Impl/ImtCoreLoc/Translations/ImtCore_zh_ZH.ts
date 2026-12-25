@@ -3646,8 +3646,8 @@
         <translation>无法修改密码。</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>您的密码已过期</translation>
+        <source>Set a new password</source>
+        <translation>请设置新密码</translation>
     </message>
     <message>
         <source>Unable to register the user</source>

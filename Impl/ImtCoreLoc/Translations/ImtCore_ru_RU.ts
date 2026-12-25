@@ -7338,8 +7338,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Срок действия пароля истёк</translation>
+        <source>Set a new password</source>
+        <translation>Задайте новый пароль</translation>
     </message>
     <message>
         <location line="+78"/>

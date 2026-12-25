@@ -3646,8 +3646,8 @@
         <translation>Nie udało się zmienić hasła.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>Hasło wygasło</translation>
+        <source>Set a new password</source>
+        <translation>Ustaw nowe hasło</translation>
     </message>
     <message>
         <source>Unable to register the user</source>

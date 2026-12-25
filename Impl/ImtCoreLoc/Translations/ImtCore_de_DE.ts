@@ -7194,8 +7194,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Ihr Passwort ist abgelaufen</translation>
+        <source>Set a new password</source>
+        <translation>Legen Sie ein neues Passwort fest</translation>
     </message>
     <message>
         <location line="+78"/>

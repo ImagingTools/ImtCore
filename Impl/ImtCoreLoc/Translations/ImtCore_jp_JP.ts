@@ -3646,8 +3646,8 @@
         <translation>パスワードを変更できませんでした。</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>パスワードの有効期限が切れました</translation>
+        <source>Set a new password</source>
+        <translation>新しいパスワードを設定してください</translation>
     </message>
     <message>
         <source>Unable to register the user</source>

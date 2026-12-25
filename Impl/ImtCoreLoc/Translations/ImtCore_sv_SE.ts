@@ -7202,8 +7202,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Ditt lösenord har gått ut</translation>
+        <source>Set a new password</source>
+        <translation>Ange ett nytt lösenord</translation>
     </message>
     <message>
         <location line="+78"/>

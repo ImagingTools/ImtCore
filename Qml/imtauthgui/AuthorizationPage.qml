@@ -845,7 +845,8 @@ Rectangle {
 	Component {
 		id: expiredPasswordDialogComp;
 		ChangePasswordDialog {
-			title: qsTr("Your password has expired");
+			// Neutral: the password may be expired as well as one that was given out for the first login
+			title: qsTr("Set a new password");
 			currentPasswordInputVisible: false;
 			login: loginTextInput.text;
 			policy: authPageContainer.passwordPolicy;
