@@ -10,6 +10,29 @@
 include(${ACFDIR}/Config/CMake/AcfTestRegistration.cmake)
 
 
+# set_tests_environment()
+#
+# Prepares the tests registered in the current directory for a parallel run by CTest. Call it after the last of them.
+# - Each test gets its own temp folder: components clean up shared subfolders of the temp folder.
+# - No test opens a window.
+# - The test programs print to the output that CTest captures. On Windows Qt sends the test log to the debugger otherwise,
+#   and a failed test shows nothing.
+function(set_tests_environment)
+	get_property(testNames DIRECTORY PROPERTY TESTS)
+	foreach(testName IN LISTS testNames)
+		set(tempDir "${CMAKE_BINARY_DIR}/Testing/Temp/${testName}")
+		file(MAKE_DIRECTORY "${tempDir}")
+		set_property(TEST ${testName} APPEND PROPERTY ENVIRONMENT
+			"TMPDIR=${tempDir}"
+			"TEMP=${tempDir}"
+			"TMP=${tempDir}"
+			"QT_QPA_PLATFORM=offscreen"
+			"QT_FORCE_STDERR_LOGGING=1"
+		)
+	endforeach()
+endfunction()
+
+
 # add_qml_tests(<name> DIRECTORY <dir> [IMPORT_DIRS <dir>...] [LABEL <label>] [TIMEOUT <seconds>])
 #
 # Registers the Qt Quick Tests (tst_*.qml) of DIRECTORY. They are run from their sources by the Qt Quick Test program of

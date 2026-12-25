@@ -2,6 +2,11 @@
 #include <imthttp/CWebSocketServerComp.h>
 
 
+// Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <iprm/IEnableableParam.h>
@@ -52,18 +57,27 @@ QByteArray CWebSocketServerComp::GetProductId()
 }
 
 
-void CWebSocketServerComp::RegisterSender(const QByteArray& clientId, QWebSocket* webSocketPtr)
+void CWebSocketServerComp::RegisterSender(const QByteArray& senderId, QWebSocket* webSocketPtr)
 {
 	QWriteLocker locker(&m_sendersLock);
 
-	QSharedPointer<CWebSocketSender> socketSender(new CWebSocketSender(webSocketPtr));
-	QThread* mainThread = QCoreApplication::instance()->thread();
-	if (mainThread == nullptr){
-		Q_ASSERT(false);
-	}
-	socketSender->moveToThread(mainThread);
+	m_senders.insert(senderId, CreateSender(webSocketPtr));
+}
 
-	m_senders.insert(clientId, socketSender);
+
+void CWebSocketServerComp::UnregisterSender(const QByteArray& senderId)
+{
+	QWriteLocker locker(&m_sendersLock);
+
+	m_senders.remove(senderId);
+}
+
+
+void CWebSocketServerComp::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, QWebSocket* webSocketPtr)
+{
+	QWriteLocker locker(&m_sendersLock);
+
+	m_pendingQueries.insert(requestId, PendingQuery{queryId, CreateSender(webSocketPtr)});
 }
 
 
@@ -115,6 +129,23 @@ void CWebSocketServerComp::SendVerboseMessage(const QString& message, const QStr
 
 bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const
 {
+	if (!response.IsValid()){
+		return false;
+	}
+
+	// A GraphQL query of a client is processed by a worker as an HTTP request, the client waits for the answer as "query_data". A query is
+	// answered once: it is not kept until the connection is closed
+	PendingQuery query;
+	{
+		QWriteLocker locker(&m_sendersLock);
+
+		query = m_pendingQueries.take(requestId);
+	}
+
+	if (!query.senderPtr.isNull()){
+		return query.senderPtr->SendData(CreateQueryDataMessage(query.queryId, *response));
+	}
+
 	QReadLocker locker(&m_sendersLock);
 
 	CWebSocketSender* sender = m_senders.value(requestId).data();
@@ -409,6 +440,56 @@ bool CWebSocketServerComp::ListenAgain(quint16 port)
 }
 
 
+QSharedPointer<CWebSocketSender> CWebSocketServerComp::CreateSender(QWebSocket* webSocketPtr)
+{
+	// The sender lives in the main thread, but it can be released in another one (SendResponse of a worker): it is deleted in its thread,
+	// after the data it has queued for sending
+	QSharedPointer<CWebSocketSender> senderPtr(new CWebSocketSender(webSocketPtr), &QObject::deleteLater);
+	QThread* mainThread = QCoreApplication::instance()->thread();
+	if (mainThread == nullptr){
+		Q_ASSERT(false);
+	}
+	senderPtr->moveToThread(mainThread);
+
+	return senderPtr;
+}
+
+
+QByteArray CWebSocketServerComp::CreateQueryDataMessage(const QByteArray& queryId, const IResponse& response)
+{
+	QByteArray payload = response.GetData();
+
+	QJsonObject envelope;
+	envelope.insert(QStringLiteral("type"), QStringLiteral("query_data"));
+	envelope.insert(QStringLiteral("id"), QString::fromUtf8(queryId));
+
+	int httpStatus = 0;
+	QByteArray statusText;
+	const bool hasStatus = response.GetProtocolEngine().GetProtocolStatusCode(response.GetStatusCode(), httpStatus, statusText);
+	if (hasStatus && httpStatus >= 400){
+		envelope.insert(QStringLiteral("status"), httpStatus);
+
+		// The body of a failure can be empty (401) or a text
+		if (!QJsonDocument::fromJson(payload).isObject()){
+			QJsonObject error;
+			error.insert(QStringLiteral("message"), QString::fromUtf8(statusText));
+			error.insert(QStringLiteral("extensions"), QJsonObject{{QStringLiteral("type"), QStringLiteral("Error")}});
+
+			payload = QJsonDocument(QJsonObject{{QStringLiteral("errors"), QJsonArray{error}}}).toJson(QJsonDocument::Compact);
+		}
+	}
+	else if (payload.isEmpty()){
+		payload = QByteArrayLiteral("{}");
+	}
+
+	// The payload is JSON already and can be large: it is not parsed to be written again
+	QByteArray message = QJsonDocument(envelope).toJson(QJsonDocument::Compact);
+	message.chop(1);
+
+	return message + QByteArrayLiteral(",\"payload\":") + payload + QByteArrayLiteral("}");
+}
+
+
 bool CWebSocketServerComp::EnsureServerStarted()
 {
 	bool retVal = false;
@@ -563,6 +644,10 @@ void CWebSocketServerComp::OnSocketDisconnected()
 				m_senderLoginStatusMap.remove(key);
 				removedKeys.append(key);
 			}
+		}
+
+		for (auto queryIter = m_pendingQueries.begin(); queryIter != m_pendingQueries.end();){
+			queryIter = (socketObjectPtr == queryIter->senderPtr->GetSocket().data()) ? m_pendingQueries.erase(queryIter) : std::next(queryIter);
 		}
 	}
 

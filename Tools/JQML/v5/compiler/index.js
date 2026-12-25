@@ -91,6 +91,8 @@ function readQrcDir(dir){
     let urls = new Map()
     // every resource the .qrc files of the dir declare: its path (without qrc:/) -> the file
     urls.$resources = new Map()
+    // every key of a file: one listed under several aliases is served at each of them
+    urls.$all = new Map()
     qrcDirs.set(dirKey, urls)
     let names = []
     try {
@@ -109,29 +111,46 @@ function readQrcDir(dir){
             let file = m[3].trim()
             let alias = (m[2].match(/\balias\s*=\s*"([^"]*)"/) || [])[1]
             let resource = normalizeResource((prefix ? prefix + '/' : '') + (alias || file))
-            if(!urls.$resources.has(resource)) urls.$resources.set(resource, path.resolve(dir, file))
             let fileKey = pathKey(path.resolve(dir, file))
             let previous = urls.get(fileKey)
             let underQml = resource.startsWith('qml/')
-            if(!previous || (underQml && previous.startsWith('qrc:/'))){
-                urls.set(fileKey, underQml ? resource.slice(4) : 'qrc:/' + resource)
+            let url = underQml ? resource.slice(4) : 'qrc:/' + resource
+            if(!urls.$resources.has(resource)){
+                urls.$resources.set(resource, path.resolve(dir, file))
+                if(!urls.$all.has(fileKey)) urls.$all.set(fileKey, [])
+                urls.$all.get(fileKey).push(url)
             }
+            if(!previous || (underQml && previous.startsWith('qrc:/'))) urls.set(fileKey, url)
         }
     }
     return urls
 }
 
-// The url of a file as a .qrc of its dir or of a dir above declares it, or null
-function qrcUrl(fileName){
+// The .qrc files of the dir of a file, or of the nearest dir above, that declare it, or null
+function qrcOf(fileName){
     let key = pathKey(fileName)
     let dir = path.dirname(path.resolve(fileName))
     while(true){
-        let url = readQrcDir(dir).get(key)
-        if(url) return url
+        let urls = readQrcDir(dir)
+        if(urls.has(key)) return urls
         let parent = path.dirname(dir)
         if(parent === dir) return null
         dir = parent
     }
+}
+
+// The url of a file as a .qrc of its dir or of a dir above declares it, or null
+function qrcUrl(fileName){
+    let urls = qrcOf(fileName)
+    return urls && urls.get(pathKey(fileName))
+}
+
+// The other urls the same .qrc files declare for it
+function qrcAliases(fileName){
+    let urls = qrcOf(fileName)
+    if(!urls) return []
+    let key = pathKey(fileName)
+    return (urls.$all.get(key) || []).filter(url => url !== urls.get(key))
 }
 
 // The file of a resource url (qrc:/LayoutManager.js) as a .qrc of the dir of fileName, or of a dir above, declares it
@@ -191,6 +210,7 @@ function addDir(files, dir, module, modules, entryDir, all = false){
         model.module = module ? module.name : ''
         let relative = path.relative(holder ? holder.root : entryDir, fileName).split(path.sep).join('/')
         model.url = qrcUrl(fileName) || (holder ? holder.name + '/' + relative : relative)
+        model.urlAliases = qrcAliases(fileName)
         model.fromModule = !!module
         files.set(model.url, model)
         if(module){

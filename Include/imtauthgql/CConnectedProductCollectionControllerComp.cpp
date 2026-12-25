@@ -12,6 +12,7 @@
 #include <imtauthgql/imtauthgql.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtcol/imtcol.h>
+#include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ConnectedProducts.h>
 
 
@@ -333,24 +334,29 @@ void CConnectedProductCollectionControllerComp::FillServerState(
 		representationObject.lastUsedAt = imtcol::CCollectionRepresentationConverter::ToIsoUtcText(lastUsedTime);
 	}
 	if (requestInfo.items.isStatusRequested){
-		QString status;
+		QByteArray status;
 		if (!GetOwnProductId().isEmpty() && productId == GetOwnProductId()){
-			status = QStringLiteral("This server");
+			status = QT_TR_NOOP("This server");
 		}
 		else if (!areTokensRead){
-			status = QStringLiteral("Unknown");
+			status = QT_TR_NOOP("Unknown");
 		}
 		else if (!hasActiveToken){
-			status = QStringLiteral("No token");
+			status = QT_TR_NOOP("No token");
 		}
 		else if (!lastUsedTime.isValid()){
-			status = QStringLiteral("Never connected");
+			status = QT_TR_NOOP("Never connected");
 		}
 		else{
-			status = lastUsedTime.secsTo(QDateTime::currentDateTimeUtc()) < s_onlineSeconds ? QStringLiteral("Online") : QStringLiteral("Offline");
+			status = lastUsedTime.secsTo(QDateTime::currentDateTimeUtc()) < s_onlineSeconds ? QT_TR_NOOP("Online") : QT_TR_NOOP("Offline");
 		}
 
-		representationObject.status = status;
+		representationObject.status = imtgql::GetTranslation(
+					m_translationManagerCompPtr.GetPtr(),
+					listRequest.GetRequestContext(),
+					status,
+					QByteArrayLiteral("imtauthgql::CConnectedProductCollectionControllerComp")
+		);
 	}
 }
 

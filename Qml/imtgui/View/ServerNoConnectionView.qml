@@ -7,13 +7,14 @@ import imtcontrols 1.0
 /**
 	Shown while a server the application cannot work without is unreachable.
 
-	The application stays in place under a dimmed backdrop - the open page and documents are kept -
-	and a dialog-like card says what is missing, that the connection is being restored and for how long.
+	The application is covered by an empty backdrop, the same before the first connection and after a lost one.
+	The open page and documents are kept under it. A dialog-like card says what is missing, that the connection is being restored and for how long.
 */
 Rectangle {
 	id: container;
 
-	color: "transparent";
+	// Not transparent: the pages under it do not work without the server
+	color: Style.backgroundColor;
 
 	// Headline of the card (kept as "text" for existing callers).
 	property alias text: titleText.text;

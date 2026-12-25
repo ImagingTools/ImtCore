@@ -1466,6 +1466,10 @@ class Codegen {
             // most types of a bundle are never used: the registries hold the accessor, the class is made on the first use
             this.out.push('let ' + className + '=null;function ' + className + '$(){return ' + className + '||' + className + '$init()}' + className + '$.$lazy=true;')
             if(!file.inlineOf) this.out.push('JQ.files[' + url + ']=' + className + '$;')
+            // the other aliases of the file in its .qrc; the own url of another file wins
+            for(let alias of file.urlAliases || []){
+                if(!this.files.has(alias)) this.out.push('JQ.files[' + JSON.stringify(alias) + ']=' + className + '$;')
+            }
             if(file.module && !file.inlineOf) this.out.push(className + '$.$qmlModule=' + JSON.stringify(file.module) + ';' + className + '$.$qmlName=' + JSON.stringify(file.name) + ';' + className + '$.$qmlVersion=' + JSON.stringify(file.qmlVersion) + ';')
             if(file.module && !file.inlineOf) this.out.push('JQ.qmlModule(' + JSON.stringify(file.module) + ')[' + JSON.stringify(file.name) + ']=' + className + '$;')
         }
