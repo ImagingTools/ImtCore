@@ -174,10 +174,10 @@ CRequestSender::NetworkOperation::NetworkOperation(int timeout)
 	// If the application will be finished, the internal event loop will be also finished:
 	QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, &connectionLoop, &QEventLoop::quit);
 
-	// Timeout: singleShot parented to the loop (same thread) — not a free QTimer
-	// and not qApp, so no cross-thread child-of-QCoreApplication warning.
 	if (timeout > 0){
-		QTimer::singleShot(timeout, &connectionLoop, &QEventLoop::quit);
+		m_timeoutTimer.setSingleShot(true);
+		QObject::connect(&m_timeoutTimer, &QTimer::timeout, &connectionLoop, &QEventLoop::quit);
+		m_timeoutTimer.start(timeout);
 	}
 }
 

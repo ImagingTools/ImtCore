@@ -11,6 +11,7 @@
 
 // ACF includes
 #include <ilog/TLoggerCompWrap.h>
+#include <iprm/IEnableableParam.h>
 
 // ImtCore includes
 #include <imtauth/ITenantConnectionRequestManager.h>
@@ -40,9 +41,12 @@ public:
 		I_ASSIGN(m_databaseEngineCompPtr, "DatabaseEngine", "Database of the organizations", true, "DatabaseEngine");
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations a request is made between", true, "TenantManager");
 		I_ASSIGN(m_directoryCompPtr, "TenantDirectory", "Directory of the organizations that want to be found; without it nobody connects to an organization by its ID", false, "TenantDirectory");
+		I_ASSIGN(m_connectionCodesEnabledAttrPtr, "ConnectionCodesEnabled", "Whether the organizations have connection codes; without them no code is given or accepted", true, true);
+		I_ASSIGN(m_connectionCodesEnabledParamCompPtr, "ConnectionCodesEnabledParam", "Setting of the server overriding ConnectionCodesEnabled", false, "ConnectionCodesEnabledParam");
 	I_END_COMPONENT;
 
 	// reimplemented (imtauth::ITenantConnectionRequestManager)
+	virtual bool AreConnectionCodesEnabled() const override;
 	virtual QString GetConnectionCode(const QByteArray& tenantId) override;
 	virtual bool GetAllowConnectionsByCode(const QByteArray& tenantId) override;
 	virtual QString RegenerateConnectionCode(const QByteArray& tenantId) override;
@@ -81,7 +85,7 @@ private:
 
 	/**
 		The code of the organization, made at its first use.
-		\return False if it could not be made or read.
+		\return False if it could not be made or read, or if the connection codes are switched off.
 	*/
 	bool ReadConnectionCode(const QByteArray& tenantId, QString& connectionCode, bool& isAllowed) const;
 
@@ -117,6 +121,8 @@ private:
 	I_REF(imtdb::IDatabaseEngine, m_databaseEngineCompPtr);
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantDirectory, m_directoryCompPtr);
+	I_ATTR(bool, m_connectionCodesEnabledAttrPtr);
+	I_REF(iprm::IEnableableParam, m_connectionCodesEnabledParamCompPtr);
 
 	// The requests and the connections are looked for and written by one change at a time
 	QMutex m_changeMutex;

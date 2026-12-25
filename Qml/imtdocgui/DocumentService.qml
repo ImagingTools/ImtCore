@@ -263,7 +263,8 @@ QtObject {
 			return false;
 		}
 
-		addDocumentToModel(documentId, name, documentTypeId, documentData);
+		// The commands of a list create a document without a name
+		addDocumentToModel(documentId, name ? name : "", documentTypeId, documentData);
 
 		if (documentData.documentDataController){
 			documentData.documentDataController.createDocumentModel();

@@ -89,7 +89,8 @@ QtObject {
 	readonly property bool canEditOrganizationMemberPermissions: stateManager.hasPermission("/OrganizationManagement/Permissions/Change")
 
 	readonly property bool canViewOrganizationConnections: stateManager.hasPermission("/OrganizationManagement/Connections/View")
-	readonly property bool canViewOrganizationConnectionCode: stateManager.hasPermission("/OrganizationManagement/Connections/ViewCode")
+	readonly property bool canViewOrganizationConnectionCode: AuthorizationController.connectionCodesEnabled
+		&& stateManager.hasPermission("/OrganizationManagement/Connections/ViewCode")
 	readonly property bool canConnectOrganization: stateManager.hasPermission("/OrganizationManagement/Connections/Edit/Connect")
 	readonly property bool canRemoveOrganizationConnection: stateManager.hasPermission("/OrganizationManagement/Connections/Edit/Remove")
 	readonly property bool canManageOrganizationConnections: stateManager.hasAnyPermission(["/OrganizationManagement/Connections/Edit/Connect", "/OrganizationManagement/Connections/Edit/Remove"])

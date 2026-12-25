@@ -40,6 +40,8 @@ Item {
 
 	readonly property bool isUserSide: connectionsPage.side === "User"
 	readonly property bool canConnect: connectionsPage.isUserSide ? true : (connectionsPage.stateManager ? connectionsPage.stateManager.canConnectOrganization : false)
+	// The user connects by the code of an organization, the organization invites a user
+	readonly property bool canAdd: connectionsPage.canConnect && (!connectionsPage.isUserSide || AuthorizationController.connectionCodesEnabled)
 	readonly property bool canRemove: connectionsPage.isUserSide ? true : (connectionsPage.stateManager ? connectionsPage.stateManager.canRemoveOrganizationConnection : false)
 	readonly property bool canPropose: connectionsPage.isUserSide && connectionsPage.proposalsApiClient !== null
 
@@ -349,10 +351,8 @@ Item {
 
 	// The user connects by a code, the organization invites a user
 	function openAddDialog() {
-		if (connectionsPage.isUserSide)
-			ModalDialogManager.openDialog(connectDialogComp, {})
-		else if (connectionsPage.canConnect)
-			ModalDialogManager.openDialog(inviteDialogComp, {})
+		if (connectionsPage.canAdd)
+			ModalDialogManager.openDialog(connectionsPage.isUserSide ? connectDialogComp : inviteDialogComp, {})
 	}
 
 	// The search waits until the user stops typing
@@ -413,7 +413,7 @@ Item {
 			Button {
 				objectName: "ConnectionsAddButton"
 				text: connectionsPage.isUserSide ? qsTr("Connect to an organization") : qsTr("Invite a user")
-				visible: connectionsPage.canConnect
+				visible: connectionsPage.canAdd
 				enabled: !connectionsPage.busy && connectionsPage.apiClient !== null
 				onClicked: {
 					connectionsPage.openAddDialog()

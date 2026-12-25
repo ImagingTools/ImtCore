@@ -74,7 +74,10 @@ public:
 				const QByteArrayList& initiatorTenantIds,
 				const QByteArrayList& partyIds,
 				bool* isReadPtr = nullptr) const override;
-	virtual QByteArrayList GetOfferingContractIds(const QByteArrayList& initiatorTenantIds, bool* isReadPtr = nullptr) const override;
+	virtual QByteArrayList GetOfferingContractIds(
+				const QByteArrayList& initiatorTenantIds,
+				const QByteArrayList& userIds = QByteArrayList(),
+				bool* isReadPtr = nullptr) const override;
 	virtual bool ListContracts(const ContractListRequest& request, ContractListPage& page) const override;
 	virtual bool ListUserContracts(const UserContractListRequest& request, UserContractPage& page) const override;
 	virtual ContractInfoList GetContractsGivingTo(
@@ -94,6 +97,13 @@ public:
 
 	// reimplemented (imtauth::IContractManager)
 	virtual QByteArray CreateContract(const ContractActor& actor, const IContractInfo& draft, QString& errorMessage) override;
+	virtual QMutex& GetPartnerSetupMutex() override;
+	virtual QByteArray ConcludePartnerContract(
+				const ContractActor& actor,
+				const IContractInfo& draft,
+				const QByteArray& partnerTenantId,
+				const ContractSignatureRequest& partnerSignature,
+				QString& errorMessage) override;
 	virtual bool UpdateContract(const ContractActor& actor, const IContractInfo& draft, int expectedRevision, QString& errorMessage) override;
 	virtual bool AddPartyByCode(
 				const ContractActor& actor,
@@ -131,7 +141,7 @@ public:
 				QString& errorMessage) override;
 	virtual bool OfferTermsToMember(const QByteArray& userId) override;
 	virtual bool OfferTermsOfGroup(const QByteArray& groupId) override;
-	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId) override;
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId, const QByteArrayList& userIds) override;
 	virtual bool GiveNotice(const ContractActor& actor, const QByteArray& contractId, const QString& reason, bool isImmediate, QString& errorMessage) override;
 	virtual bool RevokeNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
 	virtual bool GiveNonRenewalNotice(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) override;
@@ -209,6 +219,17 @@ private:
 		// Unknown organizations the change invites: counted once it is stored
 		int unknownInvitations = 0;
 	};
+
+	/// Prepare the same transitions for individual commands and for the single write of a partner contract.
+	IContractInfoUniquePtr PrepareDraft(const ContractActor& actor, const IContractInfo& draft, const QByteArray& contractId, QString& errorMessage);
+	bool PrepareSubmission(const ContractActor& actor, IContractInfo& contract, int expectedRevision, ChangeRecord& record, QString& error);
+	bool ApplySignature(
+				const ContractActor& actor,
+				IContractInfo& contract,
+				int expectedRevision,
+				const ContractSignatureRequest& signature,
+				ChangeRecord& record,
+				QString& error);
 
 	typedef std::function<bool(IContractInfo& contract, ChangeRecord& record, QString& errorMessage)> ContractChange;
 
@@ -435,6 +456,7 @@ private:
 	bool ReadMemberGroupIds(const QByteArray& userId, const QByteArray& tenantId, QByteArrayList& groupIds) const;
 
 	// One change of the contracts at a time: a check and its change must see the same contract
+	QMutex m_partnerSetupMutex;
 	QMutex m_changeMutex;
 
 	// What was read or written, given out as copies. Bounded by CacheSize: the least recently used goes first

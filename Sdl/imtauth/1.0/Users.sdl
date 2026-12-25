@@ -77,6 +77,10 @@ input UserDataInput {
 	item: UserData!
 	name: String
 	description: String
+	# UserAdd only: false creates the user without a membership in the organization of the request. True by default.
+	membership: Boolean
+	# UserAdd only: true makes the user change the password at the first sign-in. False by default.
+	mustChangePassword: Boolean
 }
 
 input UserItemInput {
@@ -220,21 +224,21 @@ type UserObjectId {
 }
 
 type Query {
-	UsersList (input:UsersListInput): UsersListPayload!
-	UserItem (input: UserItemInput): UserData!
-	CheckEmail (input: CheckEmailInput): CheckEmailPayload!
-	SendEmailCode (input: SendEmailCodeInput): SendEmailCodePayload!
-	CheckEmailCode (input: CheckEmailCodeInput): CheckEmailCodePayload!
+	UsersList (input:UsersListInput!): UsersListPayload!
+	UserItem (input: UserItemInput!): UserData!
+	CheckEmail (input: CheckEmailInput!): CheckEmailPayload!
+	SendEmailCode (input: SendEmailCodeInput!): SendEmailCodePayload!
+	CheckEmailCode (input: CheckEmailCodeInput!): CheckEmailCodePayload!
 	CheckSuperuserExists (input: CheckSuperuserInput): CheckSuperuserPayload!
 	GetUserObjectId (input: UserLogin): UserObjectId!
 	GetPasswordPolicy (input: PasswordPolicyInput): PasswordPolicyPayload!
 }
 
 type Mutation {
-	UserUpdate (input: UserDataInput): UpdatedNotificationPayload!
+	UserUpdate (input: UserDataInput!): UpdatedNotificationPayload!
 	UserAdd (input: UserDataInput): AddedNotificationPayload!
 	ChangePassword (input: ChangePasswordInput): ChangePasswordPayload!
-	RegisterUser (input: RegisterUserInput): RegisterUserPayload!
+	RegisterUser (input: RegisterUserInput!): RegisterUserPayload!
 	ConfirmRegistration (input: ConfirmRegistrationInput): ConfirmRegistrationPayload!
 	CreateSuperuser (input: CreateSuperuserInput): CreateSuperuserPayload!
 	UnlockUser (input: UnlockUserInput): UnlockUserPayload!

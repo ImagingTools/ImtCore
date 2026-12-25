@@ -76,7 +76,6 @@ protected:
 				const imtgql::CGqlRequest& gqlRequest,
 				const imtgql::CGqlParamObject& viewParamsGql,
 				iprm::CParamsSet* filterParamsPtr) const override;
-	virtual bool OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const override;
 	virtual istd::IChangeableUniquePtr CreateObjectFromRequest(const imtgql::CGqlRequest& gqlRequest, QByteArray& newObjectId, QString& errorMessage) const override;
 	virtual bool CheckObjectData(const imtgql::CGqlRequest& gqlRequest, const QByteArray& objectId, const istd::IChangeable& object, QString& errorMessage) const override;
 	virtual bool CheckObjectAccess(

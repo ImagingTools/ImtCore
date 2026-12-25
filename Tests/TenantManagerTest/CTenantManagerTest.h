@@ -240,6 +240,9 @@ private Q_SLOTS:
 	void testOwnerCannotRestoreCreatorRevokedPermissions();
 	void testCreatorCanChangePermissions();
 	void testSubOrganizationOwnerCanChangePermissions();
+	void testPartnerOrganizationScopeBelongsToCreatorOrganization();
+	void testPartnerDocument_ValidatesRestoredPermissionsAtSave();
+	void testCreatorOrganizationIsKept();
 
 private:
 	imtauth::CMockTenantManager* m_managerPtr = nullptr;

@@ -57,6 +57,21 @@ protected:
 				const QDateTime& since,
 				BuildResult& result) const = 0;
 	/**
+		Loads the staging table and collects ids of objects whose final state has no row.
+		The merge logs and deletes those ids in the same transaction as the upserts.
+	*/
+	virtual bool StageChanges(
+				imtduckdb::IDuckConnection& connection,
+				const QString& tableName,
+				const QDateTime& since,
+				BuildResult& result,
+				QStringList& removedIds) const;
+	/**
+		Deletes the cache rows with the given normalized document ids.
+	*/
+	bool DeleteRowsById(imtduckdb::IDuckConnection& connection, const QStringList& documentIds, BuildResult& result) const;
+
+	/**
 		Removes cache rows whose source row is gone. The default removes nothing.
 	*/
 	virtual bool RemoveDeletedRows(

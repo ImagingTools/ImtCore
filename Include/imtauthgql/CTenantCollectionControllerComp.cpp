@@ -201,11 +201,6 @@ bool CTenantCollectionControllerComp::CheckObjectAccess(
 
 bool CTenantCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
-	// RemoveElementSet selects by the filter of the request without the access check of RemoveElements
-	if (!CheckObjectAccess(gqlRequest, elementIds, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)){
-		return false;
-	}
-
 	for (const QByteArray& tenantId : elementIds){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		const imtauth::ITenantInfo* tenantPtr = m_objectCollectionCompPtr->GetObjectData(tenantId, dataPtr) ? dynamic_cast<const imtauth::ITenantInfo*>(dataPtr.GetPtr()) : nullptr;

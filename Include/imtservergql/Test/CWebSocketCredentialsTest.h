@@ -50,6 +50,7 @@ private slots:
 	void RecipientChannelEndsWhenRefused();
 	void RecipientChannelEndsWithTheGrace();
 	void RecipientChannelsAreDeclaredByCommand();
+	void RefusalOfTheFirstControllerIsFinal();
 	void MoreAccessDuringTheRegistration();
 	void RecipientChannelEndsForAnotherRecipient();
 	void DataSpaceCollectionNotifications_data();

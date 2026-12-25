@@ -2478,8 +2478,8 @@
         <translation>تعذر تغيير كلمة المرور.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>انتهت صلاحية كلمة المرور</translation>
+        <source>Set a new password</source>
+        <translation>عيّن كلمة مرور جديدة</translation>
     </message>
     <message>
         <source>Unable to register the user</source>

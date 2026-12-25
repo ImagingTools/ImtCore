@@ -17,6 +17,7 @@
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
+#include <QtSql/QSqlRecord>
 
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
@@ -24,6 +25,7 @@
 #include <iser/CJsonMemReadArchive.h>
 #include <iser/CJsonMemWriteArchive.h>
 #include <iser/CPrimitiveTypesSerializer.h>
+#include <iprm/CEnableableParamComp.h>
 #include <iprm/CParamsSet.h>
 #include <iprm/CTextParam.h>
 #include <itest/CStandardTestExecutor.h>
@@ -37,6 +39,8 @@
 #include <imtauth/ContractState.h>
 #include <imtauth/CTenantDirectoryProfile.h>
 #include <imtauth/CTenantInfo.h>
+#include <imtauth/CTenantInfoComp.h>
+#include <imtauth/CTenantManagerComp.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantDirectory.h>
 #include <imtauth/ITenantInvitation.h>
@@ -52,6 +56,7 @@
 #include <imtauthdb/CContractPartyCandidateProviderComp.h>
 #include <imtauthdb/CCounterpartyProviderComp.h>
 #include <imtauthdb/CTenantConnectionRequestManagerComp.h>
+#include <imtauthdb/CTenantDbDelegateComp.h>
 #include <imtauthdb/CUserContractProviderComp.h>
 #include <imtauthdb/CUserTenantConnectionsComp.h>
 #include <imtauthdb/CUserContractProposalsComp.h>
@@ -1877,9 +1882,9 @@ public:
 	I_BEGIN_COMPONENT(CTestUserDelegateComp);
 	I_END_COMPONENT;
 
-	QString GetTenantFilter(const QByteArray& tenantId) const
+	QString GetTenantFilter(const QByteArray& tenantId, imtauth::TenantFilterMode filterMode) const
 	{
-		return CreateTenantBindingFilterQuery(tenantId);
+		return CreateTenantBindingFilterQuery(tenantId, filterMode);
 	}
 
 	QByteArray GetBindingInsert(const QByteArray& tenantId, const QByteArray& userId, const imtbase::IOperationContext* operationContextPtr) const
@@ -1914,11 +1919,11 @@ bool CreateUserIn(CTestUserDelegateComp& delegate, int tenantNumber, int userNum
 }
 
 
-// The users the organization sees, by their numbers
-QStringList UsersSeenBy(const CTestUserDelegateComp& delegate, int tenantNumber)
+// The users the organization sees, or those hidden from it with TFM_EXCLUDE, by their numbers
+QStringList UsersSeenBy(const CTestUserDelegateComp& delegate, int tenantNumber, imtauth::TenantFilterMode filterMode = imtauth::TFM_INCLUDE)
 {
-	const QString filter = delegate.GetTenantFilter(TenantId(tenantNumber));
-	const QStringList ids = SelectStrings(QStringLiteral(R"(SELECT root."DocumentId" FROM "Users" root WHERE root."State" = 'Active' AND %1)").arg(filter));
+	const QString filter = delegate.GetTenantFilter(TenantId(tenantNumber), filterMode);
+	const QStringList ids = SelectStrings(QStringLiteral(R"(SELECT CAST(root."DocumentId" AS TEXT) FROM "Users" root WHERE root."State" = 'Active' AND %1)").arg(filter));
 
 	QStringList retVal;
 	for (const QString& id : ids){
@@ -1931,6 +1936,120 @@ QStringList UsersSeenBy(const CTestUserDelegateComp& delegate, int tenantNumber)
 
 
 } // anonymous namespace
+
+
+void CContractSqlTest::testTenantPermissions_FailedReadIsNotAnEmptyList()
+{
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenantPermissions" ("TenantId" TEXT, "PermissionId" TEXT))")));
+
+	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauthdb::CTenantDbDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("TenantFactory", &tenantFactory);
+	delegate->SetIdAttr("TableName", "TestTenants");
+	delegate->SetIdAttr("ObjectIdColumn", "Id");
+	delegate->SetIdAttr("PermissionsTableName", "TestTenantPermissions");
+	delegate->SetBoolAttr("AutoCreateTable", false);
+	delegate->SetBoolAttr("AutoCreatePermissionsTable", false);
+	delegate->SetBoolAttr("AutoCreateMembershipsTable", false);
+	delegate->SetBoolAttr("AutoCreateInvitationsTable", false);
+	delegate->SetBoolAttr("AutoCreateConnectionsTable", false);
+	delegate->InitComponent();
+
+	QSqlQuery query = s_enginePtr->ExecSqlQuery(R"(SELECT 'A' AS "Id")");
+	QVERIFY(query.next());
+	const QSqlRecord record = query.record();
+	query.finish();
+	QVERIFY(delegate->CreateObjectFromRecord(record).IsValid());
+
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "TestTenantPermissions" VALUES ('A', '/Devices/View'))")));
+	s_enginePtr->SetFailingQuery("SELECT", "TestTenantPermissions");
+	QVERIFY(!delegate->CreateObjectFromRecord(record).IsValid());
+	s_enginePtr->SetFailingQuery(QByteArray(), QByteArray());
+
+	const istd::IChangeableUniquePtr dataPtr = delegate->CreateObjectFromRecord(record);
+	const auto* tenantPtr = dynamic_cast<const imtauth::ITenantInfo*>(dataPtr.GetPtr());
+	QVERIFY(tenantPtr != nullptr);
+	QCOMPARE(tenantPtr->GetTenantPermissions(), QByteArrayList({"/Devices/View"}));
+
+	if (s_enginePtr->GetDatabaseDriverId() == "QSQLITE"){
+		// SQLite reports this overflow only when fetching the second row.
+		QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TestTenantPermissions")")));
+		QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP VIEW "TestTenantPermissions" AS
+					SELECT 'A' AS "TenantId", '/Devices/View' AS "PermissionId"
+					UNION ALL SELECT 'A', abs(-9223372036854775808))")));
+		QVERIFY(!delegate->CreateObjectFromRecord(record).IsValid());
+	}
+}
+
+
+void CContractSqlTest::testRemovedTenant_ItsIdIsKnown()
+{
+	QVERIFY(Exec(QStringLiteral(
+				R"(CREATE TEMP TABLE "TestTenants" ("Id" UUID PRIMARY KEY, "Name" TEXT, "Description" TEXT, "OwnerId" TEXT, "CreatorId" TEXT, )"
+				R"("IsActive" BOOLEAN, "CreatedAt" TIMESTAMP, "UpdatedAt" TIMESTAMP, "ParentTenantId" TEXT, "CreatorTenantId" TEXT))")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenants_ReservedIds" ("Id" TEXT PRIMARY KEY))")));
+	QVERIFY(Exec(QStringLiteral(R"(CREATE TEMP TABLE "TestTenantPermissions" ("TenantId" TEXT, "ProductId" TEXT, "PermissionId" TEXT))")));
+
+	icomp::TSimComponentsFactory<imtauth::CTenantInfoComp> tenantFactory;
+	icomp::TSimSharedComponentPtr<imtauthdb::CTenantDbDelegateComp> delegate;
+	delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	delegate->SetFactory("TenantFactory", &tenantFactory);
+	delegate->SetIdAttr("TableName", "TestTenants");
+	delegate->SetIdAttr("ObjectIdColumn", "Id");
+	delegate->SetIdAttr("PermissionsTableName", "TestTenantPermissions");
+	delegate->SetBoolAttr("AutoCreateTable", false);
+	delegate->SetBoolAttr("AutoCreatePermissionsTable", false);
+	delegate->SetBoolAttr("AutoCreateMembershipsTable", false);
+	delegate->SetBoolAttr("AutoCreateInvitationsTable", false);
+	delegate->SetBoolAttr("AutoCreateConnectionsTable", false);
+	delegate->InitComponent();
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", delegate);
+	collection->InitComponent();
+
+	icomp::TSimSharedComponentPtr<imtauth::CTenantManagerComp> manager;
+	manager->SetRef("TenantCollection", collection);
+	manager->SetFactory("TenantFactory", &tenantFactory);
+	manager->InitComponent();
+
+	const QByteArray utilityId = "11111111-1111-4111-8111-111111111111";
+	const QByteArray supplierId = "abcdef01-abcd-4321-8765-1234abcdef01";
+	const auto createSupplier = [&](){
+		return manager->CreatePartnerTenant(
+					supplierId,
+					QStringLiteral("Supplier"),
+					QString(),
+					QByteArrayLiteral("owner"),
+					utilityId,
+					{"/Devices/View"});
+	};
+
+	bool isRead = false;
+	QVERIFY(!manager->IsRemovedTenantId(supplierId, &isRead));
+	QVERIFY(isRead);
+	QCOMPARE(createSupplier(), supplierId);
+
+	// The ID is reserved from the creation on, but it counts as removed only once the organization is gone
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "TestTenants_ReservedIds")")), QStringList({QString(supplierId)}));
+	QVERIFY(!manager->IsRemovedTenantId(supplierId, &isRead));
+	QVERIFY(isRead);
+
+	QVERIFY(manager->RemoveTenant(supplierId));
+	QVERIFY(manager->IsRemovedTenantId("{" + supplierId.toUpper() + "}", &isRead));
+	QVERIFY(isRead);
+	QVERIFY(!manager->IsRemovedTenantId(utilityId, &isRead));
+	QVERIFY(isRead);
+	QVERIFY(createSupplier().isEmpty());
+
+	// A failed read is not an answer
+	s_enginePtr->SetFailingQuery("SELECT", "TestTenants_ReservedIds");
+	QVERIFY(!manager->IsRemovedTenantId(supplierId, &isRead));
+	QVERIFY(!isRead);
+	s_enginePtr->SetFailingQuery(QByteArray(), QByteArray());
+}
 
 
 void CContractSqlTest::testExternalUsers_CreatedByTheOrganization()
@@ -2004,6 +2123,11 @@ void CContractSqlTest::testExternalUsers_CreatedByTheOrganization()
 				QStringLiteral("5"), QStringLiteral("6"), QStringLiteral("9")}));
 	QCOMPARE(UsersSeenBy(delegate.GetImpl(), 2), QStringList({QStringLiteral("7"), QStringLiteral("9")}));
 
+	// Every active user is either seen or hidden
+	const int activeUserCount = SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Users" WHERE "State" = 'Active')")).size();
+	QCOMPARE(UsersSeenBy(delegate.GetImpl(), 1).size() + UsersSeenBy(delegate.GetImpl(), 1, imtauth::TFM_EXCLUDE).size(), activeUserCount);
+	QCOMPARE(UsersSeenBy(delegate.GetImpl(), 2).size() + UsersSeenBy(delegate.GetImpl(), 2, imtauth::TFM_EXCLUDE).size(), activeUserCount);
+
 	// A deleted user loses his creator, and only that binding
 	QVERIFY(Exec(QString::fromUtf8(delegate->GetBindingDelete({UserId(13)}))));
 	QCOMPARE(Members(provider, MemberRequest(1, QStringLiteral("Kira"))), QStringList({QStringLiteral("0")}));
@@ -2041,12 +2165,20 @@ bool InsertAddressBookConnection(int number, int tenantANumber, int tenantBNumbe
 }
 
 
+bool SetCreatorTenant(int tenantNumber, int creatorTenantNumber)
+{
+	return Exec(QStringLiteral(R"(UPDATE "Tenants" SET "CreatorTenantId" = '%1' WHERE "Id" = '%2')")
+				.arg(QString::fromUtf8(TenantId(creatorTenantNumber)), QString::fromUtf8(TenantId(tenantNumber))));
+}
+
+
 /**
 	The address book of the organization 1 (Alpha) in the tables of the product scripts:
 	- requests to it: Golf (7) and Hotel (8) pending, Juliet (10) rejected;
 	- requests from it: Delta 100 (4) and the organization 12 without a name pending, Foxtrot (6) cancelled;
 	- partners: Beta GmbH (2), Gamma_100% (3, on the other side) and Kilo's (11) active, India (9) suspended, Epsilon (5) removed;
-	- of others: Beta asks Gamma, Delta and Foxtrot are partners.
+	- of others: Beta asks Gamma, Delta and Foxtrot are partners;
+	- Alpha set up Gamma, and Beta set up Alpha.
 */
 bool SeedAddressBook(AddressBookProviderPtr& provider)
 {
@@ -2059,7 +2191,7 @@ bool SeedAddressBook(AddressBookProviderPtr& provider)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantConnectionRequests")") + cascade)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "TenantConnections")") + cascade)
 				&& Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "Tenants")") + cascade)
-				&& Exec(QStringLiteral(R"(CREATE TABLE "Tenants" ("Id" %1 PRIMARY KEY, "Name" TEXT NOT NULL, "IsActive" %2 NOT NULL))")
+				&& Exec(QStringLiteral(R"(CREATE TABLE "Tenants" ("Id" %1 PRIMARY KEY, "Name" TEXT NOT NULL, "IsActive" %2 NOT NULL, "CreatorTenantId" TEXT DEFAULT NULL))")
 							.arg(idType, isPostgres ? QStringLiteral("BOOLEAN") : QStringLiteral("INTEGER")))
 				&& ExecScript(isPostgres ? QStringLiteral(":/SQL/Postgres/CreateTenantConnectionsTable.sql") : QStringLiteral(":/SQL/SQLite/CreateTenantConnectionsTable.sql"));
 	if (!isCreated){
@@ -2093,7 +2225,9 @@ bool SeedAddressBook(AddressBookProviderPtr& provider)
 				&& InsertAddressBookConnection(3, 1, 11, Connection::S_ACTIVE, 12)
 				&& InsertAddressBookConnection(4, 1, 9, Connection::S_SUSPENDED, 13)
 				&& InsertAddressBookConnection(5, 5, 1, Connection::S_REMOVED, 14)
-				&& InsertAddressBookConnection(6, 4, 6, Connection::S_ACTIVE, 15);
+				&& InsertAddressBookConnection(6, 4, 6, Connection::S_ACTIVE, 15)
+				&& SetCreatorTenant(3, 1)
+				&& SetCreatorTenant(1, 2);
 	if (!isSeeded){
 		return false;
 	}
@@ -2174,6 +2308,18 @@ void CContractSqlTest::testAddressBook_RequestsThenPartners()
 	QVERIFY(page.entries.first().requestId.isEmpty());
 	QCOMPARE(page.entries.first().partnerId, TenantId(3));
 	QCOMPARE(page.entries.first().since, AddressBookTime(11));
+
+	// Alpha set up Gamma and changes its permissions; Beta did not set up Alpha's other partners, nor Alpha Beta
+	QVERIFY(page.entries.first().isSetUpByOrganization);
+	QVERIFY(provider->ListAddressBook(AddressBookRequest(1, QStringLiteral("beta")), page));
+	QCOMPARE(page.entries.size(), 1);
+	QVERIFY(!page.entries.first().isSetUpByOrganization);
+	QVERIFY(provider->ListAddressBook(AddressBookRequest(3, QStringLiteral("alpha")), page));
+	QCOMPARE(page.entries.size(), 1);
+	QVERIFY(!page.entries.first().isSetUpByOrganization);
+	QVERIFY(provider->ListAddressBook(AddressBookRequest(2, QStringLiteral("alpha")), page));
+	QCOMPARE(page.entries.size(), 1);
+	QVERIFY(page.entries.first().isSetUpByOrganization);
 
 	// From the other sides
 	QCOMPARE(AddressBook(provider, AddressBookRequest(2)), QStringList({
@@ -2289,6 +2435,13 @@ public:
 				const QByteArray& /*ownerId*/ = QByteArray(),
 				const QByteArray& /*creatorId*/ = QByteArray(),
 				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArray& /*creatorTenantId*/,
+				const QByteArrayList& /*permissions*/) override { return {}; }
 	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool UpdateTenant(
 				const QByteArray& /*tenantId*/,
@@ -2386,6 +2539,9 @@ struct CConnectionManagerFixture
 		manager->SetRef("DatabaseEngine", s_fixturePtr->engine);
 		manager->SetRef("TenantManager", tenants);
 		manager->SetRef("TenantDirectory", directory);
+		codesEnabled->InitComponent();
+		codesEnabled->SetEnabled(true);
+		manager->SetRef("ConnectionCodesEnabledParam", codesEnabled);
 		manager->InitComponent();
 
 		return true;
@@ -2402,6 +2558,7 @@ struct CConnectionManagerFixture
 	AddressBookProviderPtr addressBook;
 	icomp::TSimSharedComponentPtr<CTestTenantManagerComp> tenants;
 	icomp::TSimSharedComponentPtr<CTestDirectoryComp> directory;
+	icomp::TSimSharedComponentPtr<iprm::CEnableableParamComp> codesEnabled;
 	icomp::TSimSharedComponentPtr<CTestConnectionManagerComp> manager;
 };
 
@@ -2469,6 +2626,38 @@ void CContractSqlTest::testConnectionManager_TheCodeOfAnOrganization()
 	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "TenantConnectionCodes")")));
 	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
 	QVERIFY(fixture.manager->RegenerateConnectionCode(TenantId(1)).isEmpty());
+}
+
+
+void CContractSqlTest::testConnectionManager_TheCodesSwitchedOffForTheInstallation()
+{
+	CConnectionManagerFixture fixture;
+	QVERIFY(fixture.Init());
+
+	const QString code = fixture.manager->GetConnectionCode(TenantId(1));
+	QVERIFY(!code.isEmpty());
+	QVERIFY(fixture.manager->AreConnectionCodesEnabled());
+
+	// The code given before works no more, and nobody gets a new one
+	fixture.codesEnabled->SetEnabled(false);
+	QVERIFY(!fixture.manager->AreConnectionCodesEnabled());
+	QVERIFY(fixture.manager->FindTenantByConnectionCode(code).isEmpty());
+	QVERIFY(fixture.manager->GetConnectionCode(TenantId(1)).isEmpty());
+	QVERIFY(!fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
+	QVERIFY(fixture.manager->RegenerateConnectionCode(TenantId(1)).isEmpty());
+	QVERIFY(!fixture.manager->SetAllowConnectionsByCode(TenantId(1), false));
+	QVERIFY(fixture.manager->GetConnectionCode(TenantId(9)).isEmpty());
+
+	QString error;
+	QVERIFY(fixture.manager->CreateConnectionRequest(TenantId(9), code, QString(), &error).isEmpty());
+	QCOMPARE(error, QStringLiteral("Connection codes are switched off"));
+
+	// The organizations still connect by their contracts
+	QVERIFY(!fixture.manager->EnsureConnection(TenantId(1), TenantId(9)).isEmpty());
+
+	fixture.codesEnabled->SetEnabled(true);
+	QCOMPARE(fixture.manager->GetConnectionCode(TenantId(1)), code);
+	QVERIFY(fixture.manager->GetAllowConnectionsByCode(TenantId(1)));
 }
 
 
@@ -3383,6 +3572,48 @@ void CContractSqlTest::testAudienceFilter_TheConcludedContractsWithAList()
 	// The time ends a contract without a save: its schedule, not its stored state, tells it
 	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantContracts" SET "EndsAt" = '%1' WHERE "Id" = 'a5')").arg(now.addDays(-1).toString(Qt::ISODateWithMs))));
 	QCOMPARE(SelectIds(CFilter().Set("AudienceTenantId", QStringLiteral("X")).Set("ProductId", QString::fromUtf8(s_productId))), QStringList({"a1"}));
+}
+
+
+void CContractSqlTest::testOfferingUsersFilter_OnlyTheContractsThatCanConcernThem()
+{
+	auto insertList = [this](const QByteArray& contractId, bool isAcceptanceRequired){
+		imtauth::CIdentifiableContractInfo contract;
+		FillInternalContract(contract, contractId, "X", "G1", true);
+		imtauth::IContractInfo::Parties parties = contract.GetParties();
+		parties[1] = MakeParty(imtauth::GetAudiencePartyId(contractId), imtauth::IContractInfo::PK_AUDIENCE, true);
+		contract.SetParties(parties);
+		contract.SetPersonalAcceptanceRequired(isAcceptanceRequired);
+
+		return Insert(contract);
+	};
+	auto addUser = [this](const QString& contractId, const QString& userId, const QString& removedAt){
+		return Exec(QStringLiteral(R"(INSERT INTO "ContractAudience" ("ContractId", "UserId", "Source", "RemovedAt") VALUES ('%1', '%2', 0, %3))").arg(contractId, userId, removedAt));
+	};
+
+	QVERIFY(insertList("l1", false));
+	QVERIFY(insertList("l2", false));
+	QVERIFY(insertList("l3", false));
+	QVERIFY(insertList("l4", true));
+	QVERIFY(addUser(QStringLiteral("l1"), QStringLiteral("u1"), QStringLiteral("NULL")));
+	QVERIFY(addUser(QStringLiteral("l2"), QStringLiteral("u2"), QStringLiteral("NULL")));
+	QVERIFY(addUser(QStringLiteral("l3"), QStringLiteral("u1"), QStringLiteral("'2026-01-01T00:00:00'")));
+
+	// A group contract asking for the acceptance may have any user, one that asks for nothing offers nothing
+	imtauth::CIdentifiableContractInfo asking;
+	FillInternalContract(asking, "g1", "X", "G1", true);
+	imtauth::CIdentifiableContractInfo silent;
+	FillInternalContract(silent, "g2", "X", "G1", true);
+	silent.SetPersonalAcceptanceRequired(false);
+	QVERIFY(Insert(asking));
+	QVERIFY(Insert(silent));
+
+	const QString offering = QStringLiteral("1");
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering)), QStringList({"g1", "l1", "l2", "l3", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("u1"))), QStringList({"g1", "l1", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("u1,u2"))), QStringList({"g1", "l1", "l2", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("new"))), QStringList({"g1", "l4"}));
+	QCOMPARE(SelectIds(CFilter().Set("OfferingOnly", offering).Set("OfferingUserIds", QStringLiteral("u' OR '1' = '1"))), QStringList({"g1", "l4"}));
 }
 
 

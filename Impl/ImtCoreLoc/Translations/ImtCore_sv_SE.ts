@@ -7202,8 +7202,8 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Ditt lösenord har gått ut</translation>
+        <source>Set a new password</source>
+        <translation>Ange ett nytt lösenord</translation>
     </message>
     <message>
         <location line="+78"/>
@@ -7608,6 +7608,19 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Gata</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Produkten har ännu inte skickat sina behörigheter till auktoriseringsservern. Aktivera servertoken i auktoriseringsserverns inställningar och auktorisera produktens server där</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Produktens behörigheter kunde inte läsas</translation>
     </message>
 </context>
 <context>

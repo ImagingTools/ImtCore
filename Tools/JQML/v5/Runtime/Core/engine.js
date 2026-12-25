@@ -1110,8 +1110,9 @@ function completionOrder(current){
         }
         if(!pending.size) break
     }
+    // an object is listed once per Component.onCompleted: of its type and of the place it is used at
     for(let obj of current.completed){
-        if(pending.has(obj)) order.push(obj)
+        if(pending.delete(obj)) order.push(obj)
     }
     return order
 }

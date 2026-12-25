@@ -45,6 +45,7 @@
 #include <imtservergql/CObjectCollectionChangeNotifierComp.h>
 #include <imtservergql/CGqlPublisherCompBase.h>
 #include <imtservergql/CPublisherSubscriberBridgeComp.h>
+#include <imtservergql/CSlaveSubscriberControllerComp.h>
 
 
 namespace
@@ -1691,6 +1692,46 @@ void CWebSocketCredentialsTest::RecipientChannelsAreDeclaredByCommand()
 	const QByteArray connectionId = networkRequest.GetConnectionId();
 	Q_ASSERT(!connectionId.isEmpty());
 	QVERIFY(!controller.UnregisterSubscription(connectionId, "restricted"));
+}
+
+
+void CWebSocketCredentialsTest::RefusalOfTheFirstControllerIsFinal()
+{
+	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> delivery;
+	delivery->InitComponent();
+	icomp::TSimSharedComponentPtr<CPlainPublisherComp> restricted;
+	restricted->SetRef("RequestManager", delivery);
+	restricted->InsertMultiAttr("CommandIds", QByteArray("OnPlainChanged"));
+	restricted->InsertMultiAttr("ReadPermissions", QByteArray("/Read"));
+	restricted->InitComponent();
+	icomp::TSimSharedComponentPtr<CSubscriptionControllerComp> open;
+	open->InitComponent();
+
+	icomp::TSimSharedComponentPtr<imtservergql::CSlaveSubscriberControllerComp> joined;
+	joined->InsertMultiRef("SubscriberController", restricted);
+	joined->InsertMultiRef("SubscriberController", open);
+	joined->InitComponent();
+	imtgql::IGqlSubscriberController& controller = *joined;
+
+	imthttp::CWebSocketProtocolEngineComp engine;
+	imthttp::CWebSocketRequest networkRequest(engine);
+	networkRequest.SetConnectionId("connection");
+	const auto createRequest = [](const QByteArray& commandId){
+		imtgql::CGqlRequest retVal(imtgql::IGqlRequest::RT_SUBSCRIPTION, commandId);
+		retVal.AddField("status", imtgql::CGqlFieldObject());
+
+		return retVal;
+	};
+
+	// The second controller answers every command, but the first one of this command has refused the subscriber
+	QString error;
+	QVERIFY(!controller.RegisterSubscription("refused", createRequest("OnPlainChanged"), networkRequest, error));
+	QVERIFY(!error.isEmpty());
+	QCOMPARE(open->registrations.load(), 0);
+
+	// A command the first controller does not support still reaches the second one
+	QVERIFY(controller.RegisterSubscription("accepted", createRequest("OnOtherChanged"), networkRequest, error));
+	QCOMPARE(open->registrations.load(), 1);
 }
 
 

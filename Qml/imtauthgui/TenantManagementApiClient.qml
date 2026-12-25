@@ -171,9 +171,16 @@ QtObject {
 	// --- Address book: the requests and the partners, a portion at a time ---
 	// request: {text, partnerIds, offset, count}; callback(data, errorText) with data {entries, totalCount,
 	// incomingRequestCount} (the entries as GetAddressBook gives them: id, kind IncomingRequest, OutgoingRequest or
-	// Partner, requestId, connectionId, partnerId, partnerName, message, since), or null and the error.
+	// Partner, requestId, connectionId, partnerId, partnerName, isSetUpByOrganization, message, since), or null and the error.
 	// count 0 reads the counts only.
 	function fetchAddressBookPage(tenantId, request, callback) {}
+
+	// --- The partners the organization of the session set up ---
+	// callback(data, errorText) with data {id, name, description, ownerId, ownerName, isActive, tenantPermissions,
+	// availablePermissions}, or null and the error
+	function fetchPartnerTenant(partnerId, callback) {}
+	// Replaces the permission scope of the partner; callback(data, errorText), data is null on failure
+	function setPartnerTenantPermissions(partnerId, permissionIds, callback) {}
 
 	// --- Connection Requests ---
 	// By the connection code of the organization, or to an organization of the directory by its id

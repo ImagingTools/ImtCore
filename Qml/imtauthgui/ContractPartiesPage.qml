@@ -104,7 +104,9 @@ Item {
 							   ? qsTr("Save the draft, then open Permissions to choose what each group receives.")
 							   : qsTr("Open Permissions to see or change what each group receives."))))
 					  : partiesPage.__isEditable && partiesPage.partyRows.length < 2
-					  ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.")
+					  ? (AuthorizationController.connectionCodesEnabled
+						 ? qsTr("Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.")
+						 : qsTr("Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users."))
 					  : qsTr("The organizations bound by the contract. Each one signs it for itself: one signature of a user with the right to sign is enough.")
 				font.pixelSize: Style.fontSizeS
 				color: Style.inactiveTextColor
@@ -133,8 +135,9 @@ Item {
 				}
 
 				Button {
+					objectName: "ContractAddPartyByCode"
 					text: qsTr("Add by code")
-					visible: partiesPage.__isEditable && !partiesPage.editor.isNew && !partiesPage.editor.isInternal
+					visible: AuthorizationController.connectionCodesEnabled && partiesPage.__isEditable && !partiesPage.editor.isNew && !partiesPage.editor.isInternal
 					onClicked: {
 						partiesPage.addPartyByCodeRequested()
 					}

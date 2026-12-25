@@ -142,6 +142,28 @@ public:
 	using BaseClass::OnGetDocumentAccess;
 	using BaseClass::OnRemoveElementSet;
 	using BaseClass::OnRestoreObjects;
+
+	/**
+		The document that the list shows and this controller does not let anybody change.
+	*/
+	QByteArray refusedId;
+
+protected:
+	// reimplemented (imtservergql::CObjectCollectionControllerCompBase)
+	bool CheckObjectAccess(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+				QString& errorMessage) const override
+	{
+		if (accessLevel == imtauth::IDocumentShareInfo::DAL_OWNER && objectIds.contains(refusedId)){
+			errorMessage = QStringLiteral("The document may not be changed");
+
+			return false;
+		}
+
+		return BaseClass::CheckObjectAccess(gqlRequest, objectIds, accessLevel, errorMessage);
+	}
 };
 
 
@@ -284,6 +306,19 @@ void CSystemDocumentRemovalTest::SetRemovalIsRefusedWithoutTheSpacesTest()
 	QString errorMessage;
 	QVERIFY(!fixture.RemoveSet(errorMessage));
 	QVERIFY(errorMessage.contains(QStringLiteral("could not be read")));
+	QVERIFY(fixture.collection->removedIds.isEmpty());
+}
+
+
+void CSystemDocumentRemovalTest::SetRemovalChecksTheAccessToTheObjectsTest()
+{
+	CFixture fixture;
+	fixture.collection->selectedIds = {QByteArrayLiteral("own-doc"), QByteArrayLiteral("refused-doc")};
+	fixture.controller->refusedId = QByteArrayLiteral("refused-doc");
+
+	QString errorMessage;
+	QVERIFY(!fixture.RemoveSet(errorMessage));
+	QCOMPARE(errorMessage, QStringLiteral("The document may not be changed"));
 	QVERIFY(fixture.collection->removedIds.isEmpty());
 }
 

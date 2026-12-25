@@ -96,6 +96,7 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("GrantorTenantId"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("AudienceTenantId"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("OfferingOnly"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("OfferingUserIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("InitiatorTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("LastNumberPrefix"))
@@ -172,8 +173,10 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 					.arg(QString::fromUtf8(*m_partiesTableNameAttrPtr), table, TextLiteral(QString::fromUtf8(imtauth::GetAudiencePartyId(QByteArray())))));
 	}
 
-	// The lists of the IDs separated by commas: no ID selects nothing
+	// The lists of the IDs separated by commas: no ID selects nothing. The groups of a contract that needs the acceptance may
+	// have any user, the other offering contracts concern only the users of their lists
 	const QList<QPair<QByteArray, QString>> idLists = {
+				{QByteArrayLiteral("OfferingUserIds"), QStringLiteral(R"(("PersonalAcceptanceRequired" = 1 OR "Id" IN (SELECT "ContractId" FROM "%1" WHERE "UserId" IN (%2) AND "RemovedAt" IS NULL)))").arg(QString::fromUtf8(*m_audienceTableNameAttrPtr))},
 				{QByteArrayLiteral("InitiatorTenantIds"), QStringLiteral(R"("InitiatorTenantId" IN (%1))")},
 				{QByteArrayLiteral("PartyTenantIds"), QStringLiteral(R"("Id" IN (SELECT "ContractId" FROM "%1" WHERE "TenantId" IN (%2)))").arg(QString::fromUtf8(*m_partiesTableNameAttrPtr))}};
 	for (const QPair<QByteArray, QString>& idList : idLists){

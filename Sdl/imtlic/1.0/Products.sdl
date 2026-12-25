@@ -90,11 +90,11 @@ type ProductExportResponse {
 
 type Query {
 	ProductsList (input:ProductsListInput): ProductsListPayload!
-	ProductItem (input: ProductItemInput): ProductData!
+	ProductItem (input: ProductItemInput!): ProductData!
 }
 
 type Mutation {
-	ProductUpdate (input: ProductDataInput): UpdatedNotificationPayload!
+	ProductUpdate (input: ProductDataInput!): UpdatedNotificationPayload!
 	ProductAdd (input: ProductDataInput): AddedNotificationPayload!
 }
 

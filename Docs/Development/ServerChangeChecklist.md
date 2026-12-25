@@ -59,6 +59,7 @@ If you add a helper, such as a selection by columns, an access check or an event
 - Never keep a raw pointer into a `DataPtr` that goes out of scope. Copy the data or keep the `DataPtr`.
 - Do not add "fallback" lookups that query the same key as the direct lookup. Such a fallback is dead code that hides real errors.
 - A full scan of a collection (`GetElementIds()` without a filter) is not acceptable in a request path. Select by indexed columns.
+- Declare the `input` of a command as required (`input: CreateTenantInput!`) when its handler reads it. The generated request refuses a call without it, whereas with an optional `input` the handler dereferences an empty value and the server crashes.
 
 ## 7. A read that can fail must say so before anything destructive or trusting
 

@@ -116,6 +116,8 @@ Item {
 		case "ConnectionRemoved": return qsTr("Connection removed")
 		case "ConnectionCodeRenewed": return qsTr("Connection code renewed")
 		case "ConnectionsByCodeChanged": return qsTr("Connecting by code changed")
+		case "PartnerOrganizationCreated": return qsTr("Partner organization created")
+		case "PartnerPermissionsChanged": return qsTr("Permissions of a partner organization changed")
 		case "SignIn": return qsTr("Sign-in")
 		case "SignInDenied": return qsTr("Sign-in denied")
 		case "SignOut": return qsTr("Sign-out")
