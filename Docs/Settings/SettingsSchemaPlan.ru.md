@@ -906,13 +906,30 @@ Service Settings и Secret Store покажут другую машину, со�
 - После вливания main в ветку прототипа: проверить с двумя агентами (в том числе с одинаковым `ClientId` в
   файле), что Service Settings, сохранение, Secret Store и импорт файла восстановления относятся к своей машине.
 
-**Сервер Агентино отвечает на запросы без токена (24.12, найдено на стенде, решение за пользователем).** На
+**Сервер Агентино отвечает на запросы без токена (24.12, найдено на стенде; в main так же, решено 25.12 пока не исправлять).** На
 Release-стенде прототипа сервер выполнил без заголовка `x-authentication-token` запросы `AgentsList`, `ServicesList`,
 `GetService`, `GetServiceConfigurator`, `GetServiceSecretStore`, а также `UpdateServiceConfiguratorSettings` и
 `ImportServiceMasterKeyRecovery` (запрос к агенту — с заголовком `clientid`). Настройка прав в ACC
 (`Pages.acc`, `ServerBase.acc`, `Handlers.acc`) отличается от main только новыми командами прототипа, поэтому так,
 вероятно, и в main, в том числе для `UpdateService`, `StartService` и `StopService`. Событие аудита такого запроса
-идёт без автора. Нужно проверить на main и закрыть команды страниц и прокси для запросов без пользователя.
+идёт без автора.
+
+- **В main так же (проверено по коду 25.12).** Права команд проверяет `CheckRequestPermissions` ImtCore
+  (`imtservergql.h`): если у обработчика в ACC не задан `CommandPermissions`, запрос проходит, и отказ «the caller
+  is not authenticated» до него не доходит. Код тот же в main ImtCore; изменения main после ветки (WebSocket-запросы,
+  аудит настроек) общей проверки токена для HTTP не добавляют. В ACC сервера Агентино main `CommandPermissions` есть
+  только у `TerminalControllerProxy` и `SettingsController` хранилища версий; без него — `AgentCollectionController`
+  (`AgentsList`, `AgentAdd`, `AgentUpdate`, `AgentsRemove`…), `EnrollmentGqlController` (`ApproveAgent`,
+  `RejectAgent`, `RevokeAgent`, `SuspendAgent`…), `ServiceControllerProxy` (`AddService`, `UpdateService`,
+  `StartService`, `StopService`, `ServicesRemove`, `UpdateServiceSettings`, `UpdateServiceVersion`…),
+  `AgentinoGqlRequestRedirector` (`RequestRedirection`), `TopologyController`, `ServiceVersionCollectionController`,
+  `ServiceAutoUpdateController`, подписки, `AgentinoGqlRemoteRepresentationController` (команды пользователей,
+  которые, вероятно, проверяет сервер авторизации — не проверялось). Своих проверок пользователя в C++ у этих
+  классов нет. Ветка отличается от main только новыми командами прототипа в `ServiceControllerProxy`. На
+  работающем сервере main не проверялось (сборка main ImtCore и Агентино не делалась).
+- **Решение 25.12:** пока не исправлять. Если понадобится — отдельной задачей в main: задать `CommandPermissions`
+  обработчикам сервера Агентино или отказывать запросам без пользователя в `CheckRequestPermissions`, когда
+  поставщика прав нет.
 
 ### 12.7. После вливания
 
@@ -940,6 +957,7 @@ Release-стенде прототипа сервер выполнил без з�
 | 24.12 | Агент выгружает файл восстановления мастер-ключа и меняет ключ (как конфигуратор и `SecretStoreTool` в main); раздел Log в собственном UI Puma не нужен, как в main |
 | 25.12 | Пересборку после правки `.sdl` в сборках Ninja пока не исправлять: в main так же |
 | 25.12 | Принудительную остановку сервиса агентом на Windows (без `StoreOnEnd`) оставить как в main |
+| 25.12 | Запросы к серверу Агентино без токена (нет `CommandPermissions` у большинства обработчиков) — в main так же, пока не исправлять |
 | 25.12 | Исправление ACF (PR #321, рост путей `RelativeFileNameParam` у служб под LocalSystem) — общий вопрос main, не зависимость вливания прототипа; сейчас им не занимаемся |
 
 **Открытые вопросы**
