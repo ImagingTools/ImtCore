@@ -2,10 +2,8 @@
 #include <imtauthgql/CRemoteTenantCollectionDocumentServiceControllerComp.h>
 
 
-// ACF includes
-#include <istd/CChangeNotifier.h>
-
 // ImtCore includes
+#include <imtauthgql/TenantAccess.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/TenantCollectionDocumentService.h>
 
 
@@ -32,7 +30,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRemoteTenantCollectionDocumentServ
 		const ::imtgql::CGqlRequest& gqlRequest,
 		QString& errorMessage) const
 {
-	return SendOrganizationChange(gqlRequest, errorMessage);
+	// Its permissions narrow the ones of the sub-organizations
+	return SendOrganizationChange(gqlRequest, QByteArray(), errorMessage);
 }
 
 
@@ -50,7 +49,10 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRemoteTenantCollectionDocumentServ
 		const ::imtgql::CGqlRequest& gqlRequest,
 		QString& errorMessage) const
 {
-	return SendOrganizationChange(gqlRequest, errorMessage);
+	// A stored organization is edited only in a session of it
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+
+	return SendOrganizationChange(gqlRequest, gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray(), errorMessage);
 }
 
 
@@ -58,11 +60,12 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CRemoteTenantCollectionDocumentServ
 
 sdl::V1_0::imtbase::CDocumentOperationStatus CRemoteTenantCollectionDocumentServiceControllerComp::SendOrganizationChange(
 		const ::imtgql::CGqlRequest& gqlRequest,
+		const QByteArray& tenantId,
 		QString& errorMessage) const
 {
 	const sdl::V1_0::imtbase::CDocumentOperationStatus response = SendModelRequest<sdl::V1_0::imtbase::CDocumentOperationStatus>(gqlRequest, errorMessage);
 	if (response.status && *response.status == sdl::V1_0::imtbase::EDocumentOperationStatus::Success && m_tenantManagerCompPtr.IsValid()){
-		istd::CChangeNotifier changeNotifier(m_tenantManagerCompPtr.GetPtr());
+		NotifyTenantChanged(*m_tenantManagerCompPtr, tenantId);
 	}
 
 	return response;

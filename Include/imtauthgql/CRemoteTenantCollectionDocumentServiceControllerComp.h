@@ -44,8 +44,11 @@ protected:
 				QString& errorMessage) const override;
 
 private:
-	/// Forwards a change of an organization; a saved one is notified by the organizations.
-	sdl::V1_0::imtbase::CDocumentOperationStatus SendOrganizationChange(const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const;
+	/**
+		Forwards a change of an organization; a saved one is notified by the organizations.
+		\param tenantId	Empty when the change may concern other organizations too.
+	*/
+	sdl::V1_0::imtbase::CDocumentOperationStatus SendOrganizationChange(const ::imtgql::CGqlRequest& gqlRequest, const QByteArray& tenantId, QString& errorMessage) const;
 
 private:
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);

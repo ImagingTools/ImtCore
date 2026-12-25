@@ -58,6 +58,7 @@ private:
 
 	QTimer m_timer;
 	QTimer m_timeChangesTimer;
+	QTimer m_frameworkTimer;
 	QDateTime m_announcedUntil;
 };
 

@@ -3068,10 +3068,12 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 		return QJsonObject();
 	}
 
+	const QSet<QByteArray> recordedKeys = GetRecordedChangeKeys(operationContextPtr.GetPtr());
+
 	if (name.length() > 0){
 		QString currentName = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_NAME).toString();
 		if (currentName != name){
-			if (m_objectCollectionCompPtr->SetElementName(objectId, name) && !IsChangeRecorded(operationContextPtr.GetPtr(), "Name")){
+			if (m_objectCollectionCompPtr->SetElementName(objectId, name) && !recordedKeys.contains("Name")){
 				CreateElementAttributeHistoryEntry(objectId, "Rename", "Name", QT_TRANSLATE_NOOP("Attribute", "Name"), currentName, name);
 			}
 		}
@@ -3080,7 +3082,7 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 	QString currentDescription = m_objectCollectionCompPtr->GetElementInfo(objectId, imtbase::ICollectionInfo::EIT_DESCRIPTION).toString();
 	if (currentDescription != description){
 		if (m_objectCollectionCompPtr->SetElementDescription(objectId, description) && !IsDescriptionStoredInDocument()
-					&& !IsChangeRecorded(operationContextPtr.GetPtr(), "Description")){
+					&& !recordedKeys.contains("Description")){
 			CreateElementAttributeHistoryEntry(objectId, "", "Description", QT_TRANSLATE_NOOP("Attribute", "Description"), currentDescription, description);
 		}
 	}
@@ -4478,11 +4480,13 @@ bool CObjectCollectionControllerCompBase::IsDescriptionStoredInDocument() const
 }
 
 
-bool CObjectCollectionControllerCompBase::IsChangeRecorded(imtbase::IOperationContext* operationContextPtr, const QByteArray& key) const
+QSet<QByteArray> CObjectCollectionControllerCompBase::GetRecordedChangeKeys(imtbase::IOperationContext* operationContextPtr) const
 {
+	QSet<QByteArray> retVal;
+
 	const imtbase::IObjectCollection* changesPtr = operationContextPtr != nullptr ? operationContextPtr->GetChangesCollection() : nullptr;
 	if (changesPtr == nullptr){
-		return false;
+		return retVal;
 	}
 
 	const imtbase::ICollectionInfo::Ids changeIds = changesPtr->GetElementIds();
@@ -4490,13 +4494,13 @@ bool CObjectCollectionControllerCompBase::IsChangeRecorded(imtbase::IOperationCo
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		if (changesPtr->GetObjectData(changeId, dataPtr)){
 			const auto* descriptionPtr = dynamic_cast<const imtbase::IOperationDescription*>(dataPtr.GetPtr());
-			if (descriptionPtr != nullptr && descriptionPtr->GetKey() == key){
-				return true;
+			if (descriptionPtr != nullptr){
+				retVal.insert(descriptionPtr->GetKey());
 			}
 		}
 	}
 
-	return false;
+	return retVal;
 }
 
 
@@ -4926,8 +4930,14 @@ QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql
 		return QByteArrayList();
 	}
 
+	// Mostly all of them are own ones: one query tells it
+	const QByteArrayList uniqueIds = UniqueIds(objectIds);
+	if (CheckObjectAccessInScope(gqlRequest, uniqueIds, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER)){
+		return uniqueIds;
+	}
+
 	QByteArrayList retVal;
-	for (const QByteArray& objectId : UniqueIds(objectIds)){
+	for (const QByteArray& objectId : uniqueIds){
 		if (CheckObjectAccessInScope(gqlRequest, {objectId}, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER)){
 			retVal.append(objectId);
 		}

@@ -321,7 +321,26 @@ Item {
 			return false
 		}
 
-		return JSON.stringify(getContent(JSON.parse(stateJson))) === JSON.stringify(getContent(JSON.parse(otherStateJson)))
+		return getComparedState(stateJson) === getComparedState(otherStateJson)
+	}
+
+
+	// The state without its empty values. The one of the saved state is kept: it is compared after every edit
+	function getComparedState(stateJson)
+	{
+		let isStandard = stateJson === internal.m_standardStateModel
+		if (isStandard && internal.m_comparedStandardSource === stateJson){
+			return internal.m_comparedStandardState
+		}
+
+		let content = JSON.stringify(getContent(JSON.parse(stateJson)))
+		let state = content === undefined ? "" : content
+		if (isStandard){
+			internal.m_comparedStandardSource = stateJson
+			internal.m_comparedStandardState = state
+		}
+
+		return state
 	}
 
 
@@ -412,6 +431,8 @@ Item {
 		property var m_observedModel: null
 		property string m_beginStateModel
 		property string m_standardStateModel
+		property string m_comparedStandardSource
+		property string m_comparedStandardState
 
 		property bool m_pendingSnapshot: false
 

@@ -134,7 +134,8 @@ protected:
 				QString& errorMessage) const override;
 
 private:
-	void NotifyOrganizationChanged() const;
+	/// \param tenantId	Empty when the change may concern other organizations too
+	void NotifyOrganizationChanged(const QByteArray& tenantId) const;
 
 private:
 	I_FACT(imtauth::ITenantInfo, m_tenantFactoryCompPtr);

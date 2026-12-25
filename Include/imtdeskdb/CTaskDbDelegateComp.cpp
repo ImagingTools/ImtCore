@@ -273,6 +273,25 @@ QString CTaskDbDelegateComp::GetCreationTimeColumn() const
 }
 
 
+bool CTaskDbDelegateComp::CreateTableIfNeeded()
+{
+	if (!BaseClass::CreateTableIfNeeded()){
+		return false;
+	}
+
+	// The tables created before the index
+	if (m_databaseEngineCompPtr.IsValid() && TableExists(QStringLiteral("Tasks"))){
+		QSqlError indexError;
+		m_databaseEngineCompPtr->ExecSqlQuery(R"(CREATE INDEX IF NOT EXISTS "IX_Tasks_CreatorId" ON "Tasks" ("CreatorId");)", &indexError);
+		if (indexError.type() != QSqlError::NoError){
+			SendErrorMessage(0, QStringLiteral("Tasks index could not be created: %1").arg(indexError.text()));
+		}
+	}
+
+	return true;
+}
+
+
 bool CTaskDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const
 {
 	if (imtbase::HasParameterOfAnotherType<imtauth::IUserGroupFilter>(filterParams, QByteArrayLiteral("GroupFilter"))){
@@ -377,9 +396,10 @@ QString CTaskDbDelegateComp::CreateVisibilityCondition(const QByteArray& userId)
 		return QString();
 	}
 
+	// A UNION, not an OR: every part is selected by its own index
 	return QStringLiteral(
-				R"(("AssigneeId"=%1 OR "CreatorId"=%1 )"
-				R"(OR "Id" IN (SELECT "TaskId" FROM "TaskWatchers" WHERE "UserId"=%1)))")
+				R"("Id" IN (SELECT "Id" FROM "Tasks" WHERE "AssigneeId"=%1 UNION SELECT "Id" FROM "Tasks" WHERE "CreatorId"=%1 )"
+				R"(UNION SELECT "TaskId" FROM "TaskWatchers" WHERE "UserId"=%1))")
 				.arg(userIdSql);
 }
 

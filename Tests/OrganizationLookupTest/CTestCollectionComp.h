@@ -87,6 +87,8 @@ public:
 	void SetWrongTypeIds(const QSet<QByteArray>& objectIds);
 	void SetRemovalFailing(bool isFailing);
 	void SetStoreFailing(bool isFailing);
+	/// Only this object cannot be stored; empty for none
+	void SetFailingStoreId(const QByteArray& objectId);
 
 	/**
 		Runs once, right after the next object is loaded: a change of another request between two reads of the caller.
@@ -152,6 +154,7 @@ private:
 	QSet<QByteArray> m_wrongTypeIds;
 	bool m_isRemovalFailing = false;
 	bool m_isStoreFailing = false;
+	QByteArray m_failingStoreId;
 	mutable std::function<void()> m_afterLoadHook;
 	UniqueKeyGetter m_uniqueKeyGetter;
 };

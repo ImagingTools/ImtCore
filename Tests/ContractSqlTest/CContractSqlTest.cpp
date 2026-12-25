@@ -4902,6 +4902,14 @@ void CContractSqlTest::testFrameworkIds_SelectTheContractsUnderIt()
 	selected.sort();
 	QCOMPARE(selected, QStringList({"childA", "childB"}));
 	QCOMPARE(SelectIds(CFilter().Set("FrameworkIds", QString()), 0, -1, false), QStringList());
+
+	// The ends of a framework contract that the contracts under it do not have yet
+	QCOMPARE(SelectIds(CFilter().Set("PendingEndsOnly", QStringLiteral("1")), 0, -1, false), QStringList());
+	imtauth::CIdentifiableContractInfo waiting;
+	FillContract(waiting, "waiting", {"A", "B"});
+	waiting.SetPendingEndTenantIds({"A"});
+	QVERIFY(Insert(waiting));
+	QCOMPARE(SelectIds(CFilter().Set("PendingEndsOnly", QStringLiteral("1")), 0, -1, false), QStringList({"waiting"}));
 }
 
 

@@ -436,6 +436,9 @@
                             </Values>
                         </Data>
                     </AttributeInfo>
+                    <AttributeInfo Id="OrganizationModel" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PumaClientEngine/RemoteTenantController"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="RequestRateLimitEnabled" Type="Boolean" ExportId="RequestRateLimitEnabled">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

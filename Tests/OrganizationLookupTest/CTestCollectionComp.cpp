@@ -121,6 +121,12 @@ void CTestCollectionComp::SetStoreFailing(bool isFailing)
 }
 
 
+void CTestCollectionComp::SetFailingStoreId(const QByteArray& objectId)
+{
+	m_failingStoreId = objectId;
+}
+
+
 void CTestCollectionComp::SetAfterLoadHook(const std::function<void()>& hook)
 {
 	m_afterLoadHook = hook;
@@ -187,7 +193,7 @@ bool CTestCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::I
 
 bool CTestCollectionComp::SetObjectData(const Id& objectId, const istd::IChangeable& object, CompatibilityMode mode, const imtbase::IOperationContext* operationContextPtr)
 {
-	if (m_isStoreFailing || !IsUnique(object, objectId)){
+	if (m_isStoreFailing || (!m_failingStoreId.isEmpty() && objectId == m_failingStoreId) || !IsUnique(object, objectId)){
 		return false;
 	}
 

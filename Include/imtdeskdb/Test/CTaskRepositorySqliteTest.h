@@ -27,6 +27,8 @@ private slots:
 	void VisibilityFilterSelectsTasksOfUserTest();
 	void PagesAndCountHoldVisibleTasksOnlyTest();
 	void UnreadableWatchersFailTheLoadTest();
+	void TicketsOfTheReporterTheAssigneesAndTheirColleaguesTest();
+	void AssigneesOfOlderTicketsAreAddedTest();
 };
 
 

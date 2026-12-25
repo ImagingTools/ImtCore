@@ -20,5 +20,6 @@ CREATE TABLE IF NOT EXISTS "Tasks"
 CREATE INDEX IF NOT EXISTS "IX_Tasks_TicketId" ON "Tasks" ("TicketId");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_ProjectId" ON "Tasks" ("ProjectId");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_AssigneeId" ON "Tasks" ("AssigneeId");
+CREATE INDEX IF NOT EXISTS "IX_Tasks_CreatorId" ON "Tasks" ("CreatorId");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_Status" ON "Tasks" ("Status");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_DueDate" ON "Tasks" ("DueDate");

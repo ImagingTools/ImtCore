@@ -4278,9 +4278,21 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 		return fixture.manager->GetContract(contractId)->GetParties()[index];
 	};
 
+	// The contracts under a contract under the framework follow in the background
+	const auto finishFrameworkChanges = [&](){
+		int count = 0;
+		while (count < 100 && fixture.manager->ChangeNextContractsUnderFrameworks()){
+			++count;
+		}
+
+		return count < 100;
+	};
+
 	// The organization leaves the framework with a notice: it leaves the contracts under it on the same day
 	QString error;
 	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QVERIFY(imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+	QVERIFY(finishFrameworkChanges());
 	const QDateTime end = getParty(framework, 0).withdrawAt;
 	QVERIFY(end.isValid());
 	for (const QByteArray& contractId : {child, grandchild}){
@@ -4295,19 +4307,37 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 	// The end that comes from the framework is revoked there only
 	QVERIFY(!fixture.manager->RevokeNotice(actor, child, error));
 	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
 	for (const QByteArray& contractId : {child, grandchild}){
 		QCOMPARE(int(getParty(contractId, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
 		QVERIFY(!imtauth::GetPartyLeaveTime(getParty(contractId, 0)).isValid());
 	}
 
-	// A contract under it cannot be stored: the framework is not changed either, and the notice can be given again
+	// The framework itself cannot be stored: nothing is changed
 	fixture.contracts->SetStoreFailing(true);
 	QVERIFY(!fixture.manager->GiveNotice(actor, framework, QString(), false, error));
 	fixture.contracts->SetStoreFailing(false);
 	QCOMPARE(int(getParty(framework, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
+	QVERIFY(!imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+
+	// A contract under it cannot be stored: the notice stands, and the contract follows later
+	fixture.contracts->SetFailingStoreId(child);
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QVERIFY(!imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+	// Without one of its two parties the framework ends for the other one too
+	QByteArrayList pendingIds = fixture.manager->GetContract(framework)->GetPendingEndTenantIds();
+	std::sort(pendingIds.begin(), pendingIds.end());
+	QCOMPARE(pendingIds, QByteArrayList({tenantId, "partner"}));
+	fixture.contracts->SetFailingStoreId(QByteArray());
+	QVERIFY(finishFrameworkChanges());
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child, 0)), getParty(framework, 0).withdrawAt);
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(grandchild, 0)), getParty(framework, 0).withdrawAt);
+	QVERIFY(fixture.manager->GetContract(framework)->GetPendingEndTenantIds().isEmpty());
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
 
 	// The framework is left at once: nothing under it works any more
 	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QStringLiteral("Breach"), true, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	for (const QByteArray& contractId : {framework, child, grandchild}){
 		QVERIFY(!imtauth::IsContractInForce(*fixture.manager->GetContract(contractId), now));

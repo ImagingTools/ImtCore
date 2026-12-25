@@ -553,25 +553,32 @@ void CWebSocketServletComp::OnComponentDestroyed()
 
 // reimplemented (imod::CMultiModelObserverBase)
 
-void CWebSocketServletComp::OnUpdate(imod::IModel* /*modelPtr*/, const istd::IChangeable::ChangeSet& changeSet)
+void CWebSocketServletComp::OnUpdate(imod::IModel* modelPtr, const istd::IChangeable::ChangeSet& changeSet)
 {
 	QMutexLocker locker(&m_tokenSubscriptionsMutex);
 
 	++m_accessChangeGeneration;
 
-	// The changed data of a subscribed user concern its subscriptions only; any other change may concern everybody
-	const QByteArray objectId = changeSet.GetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED).toByteArray();
+	// The changed data of a subscribed user concern its subscriptions only, a changed organization the subscriptions in it:
+	// the access outside of organizations comes from the memberships. Any other change may concern everybody
+	const QSet<QByteArray> changedIds = GetChangedElementIds(changeSet);
+	const bool isOrganizationChange = !changedIds.isEmpty() && modelPtr != nullptr && modelPtr == m_organizationModelCompPtr.GetPtr();
 	const qint64 nowMs = m_clock.elapsed();
 	bool isUserChange = false;
-	if (!objectId.isEmpty()){
+	if (!changedIds.isEmpty()){
 		for (auto it = m_tokenSubscriptions.cbegin(); it != m_tokenSubscriptions.cend(); ++it){
-			if (!it->isEmpty() && it->first().registeredAccess.userId == objectId){
+			if (it->isEmpty()){
+				continue;
+			}
+
+			const AuthorizationData& access = it->first().registeredAccess;
+			if (changedIds.contains(isOrganizationChange ? access.tenantId : access.userId)){
 				m_checkSchedule.OnAccessChanged(nowMs, it.key());
-				isUserChange = true;
+				isUserChange = !isOrganizationChange;
 			}
 		}
 	}
-	if (!isUserChange){
+	if (!isUserChange && !isOrganizationChange){
 		m_checkSchedule.OnAccessChanged(nowMs);
 	}
 
@@ -580,6 +587,25 @@ void CWebSocketServletComp::OnUpdate(imod::IModel* /*modelPtr*/, const istd::ICh
 
 
 // private methods
+
+QSet<QByteArray> CWebSocketServletComp::GetChangedElementIds(const istd::IChangeable::ChangeSet& changeSet)
+{
+	QSet<QByteArray> retVal;
+	for (const QByteArray& key : {QByteArray(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED), QByteArray(imtbase::ICollectionInfo::CN_ELEMENT_INSERTED)}){
+		const QByteArray objectId = changeSet.GetChangeInfo(key).toByteArray();
+		if (!objectId.isEmpty()){
+			retVal.insert(objectId);
+		}
+	}
+
+	const auto removeInfo = changeSet.GetChangeInfo(imtbase::ICollectionInfo::CN_ELEMENTS_REMOVED).value<imtbase::ICollectionInfo::ElementsRemoveInfo>();
+	for (const QByteArray& objectId : removeInfo.elementIds){
+		retVal.insert(objectId);
+	}
+
+	return retVal;
+}
+
 
 imtgql::IGqlContextUniquePtr CWebSocketServletComp::CreateCurrentContext(
 			const imtgql::IGqlContext::Headers& headers,

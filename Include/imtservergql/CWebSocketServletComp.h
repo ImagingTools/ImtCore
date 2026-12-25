@@ -9,6 +9,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
+#include <QtCore/QSet>
 #include <QtCore/QThread>
 #include <QtCore/QThreadPool>
 #include <QtCore/QWaitCondition>
@@ -52,6 +53,7 @@ public:
 		I_ASSIGN(m_isAnonymousDeniedAttrPtr, "DenyAnonymousSubscriptions", "Only channels declared open take a subscriber who has not logged in. For a server with authorization", true, false);
 		I_ASSIGN(m_isUndeclaredUserChannelDeniedAttrPtr, "DenyUndeclaredUserSubscriptions", "A user subscribes only to channels that declare who reads them", true, false);
 		I_ASSIGN_MULTI_0(m_accessModelsCompPtr, "AccessModels", "Models whose changes may change the access of subscriptions: the subscriptions with credentials are checked again. Only models a check does not change", false);
+		I_ASSIGN(m_organizationModelCompPtr, "OrganizationModel", "The one of the access models whose elements are organizations: a change that names its organization checks the subscriptions in this organization only", false, "OrganizationModel");
 		I_ASSIGN(m_serverTokenReceiverCompPtr, "ServerTokenReceiver", "Server tokens issued by this server: a change of one checks the subscriptions again. While they are disabled, no subscription is denied for its kind", false, "ServerTokenReceiver");
 		I_ASSIGN(m_maxCheckIntervalAttrPtr, "MaxCheckInterval", "Seconds after which the access of a subscription with credentials is checked again without a change; a change without an event is found this late", true, 300);
 		I_ASSIGN(m_gracePeriodAttrPtr, "GracePeriod", "Seconds a subscription waits for its access to be confirmed once a check could not confirm it; then it is closed as temporarily unavailable", true, 60);
@@ -118,6 +120,9 @@ private:
 
 	bool IsSubscriberAllowed(const imtgql::IGqlSubscriberController& controller, const imtgql::CGqlRequest& gqlRequest) const;
 
+	/// The elements a change of a collection names; none when it does not name them
+	static QSet<QByteArray> GetChangedElementIds(const istd::IChangeable::ChangeSet& changeSet);
+
 	/**
 		The context of a subscription built afresh; a check the access changed during is repeated until \c AccessCheckTimeout passes.
 		\return Null when the access is refused or nothing is known; \c error tells which.
@@ -168,6 +173,7 @@ private:
 	I_ATTR(bool, m_isAnonymousDeniedAttrPtr);
 	I_ATTR(bool, m_isUndeclaredUserChannelDeniedAttrPtr);
 	I_MULTIREF(imod::IModel, m_accessModelsCompPtr);
+	I_REF(imod::IModel, m_organizationModelCompPtr);
 	I_REF(IServerTokenReceiver, m_serverTokenReceiverCompPtr);
 	I_ATTR(int, m_maxCheckIntervalAttrPtr);
 	I_ATTR(int, m_gracePeriodAttrPtr);

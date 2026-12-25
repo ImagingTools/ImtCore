@@ -102,7 +102,8 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("LastNumberPrefix"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TimeChangesWithin"))
-				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("FrameworkIds")))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("FrameworkIds"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PendingEndsOnly")))
 	{
 		return false;
 	}
@@ -249,6 +250,12 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 		conditions.append(frameworkIds.isEmpty() ? QStringLiteral("1 = 0") : QStringLiteral(R"("FrameworkId" IN (%1))").arg(frameworkIds.join(QLatin1Char(','))));
 	}
 
+	// The contracts with an end that the contracts under them do not have yet
+	iprm::TParamsPtr<iprm::ITextParam> pendingEndsParamPtr(&filterParams, "PendingEndsOnly", false);
+	if (pendingEndsParamPtr.IsValid() && pendingEndsParamPtr->GetText() == QStringLiteral("1")){
+		conditions.append(QStringLiteral(R"("PendingEnds" = 1)"));
+	}
+
 	// The contracts that asked their users for the acceptance and have ended by now: their offers are withdrawn
 	iprm::TParamsPtr<iprm::ITextParam> endedParamPtr(&filterParams, "EndedOffersOnly", false);
 	if (endedParamPtr.IsValid() && endedParamPtr->GetText() == QStringLiteral("1")){
@@ -303,6 +310,8 @@ CContractDbDelegateComp::Columns CContractDbDelegateComp::GetStateColumns(const 
 		{QStringLiteral("EndsAt"), TimeLiteral(schedule.endsAt)},
 		{QStringLiteral("EndState"), NumberLiteral(int(schedule.endState))},
 		{QStringLiteral("Renewing"), NumberLiteral(imtauth::IsContractRenewing(contract) ? 1 : 0)},
+		// NULL in a contract stored before the column: nothing waits there
+		{QStringLiteral("PendingEnds"), NumberLiteral(contract.GetPendingEndTenantIds().isEmpty() ? 0 : 1)},
 		// Only a contract with groups or a list of users asks its users: the flag of another one selects nothing
 		{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral((imtauth::IsInternalContract(contract) && contract.IsPersonalAcceptanceRequired()) ? 1 : 0)}};
 }
@@ -329,7 +338,8 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndState"), QStringLiteral("INTEGER"))
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("Renewing"), QStringLiteral("INTEGER"))
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"))
-				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("FrameworkId"), QStringLiteral("TEXT"));
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("FrameworkId"), QStringLiteral("TEXT"))
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PendingEnds"), QStringLiteral("INTEGER"));
 	if (!isAdded){
 		SendErrorMessage(0, QStringLiteral("The columns of the schedule of the contracts could not be added"));
 
@@ -344,7 +354,9 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsStartsAt" ON %1 ("StartsAt"))").arg(table),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsEndsAt" ON %1 ("EndsAt"))").arg(table),
-				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsFrameworkId" ON %1 ("FrameworkId"))").arg(table),
+				// The contracts under a framework are read in portions by their IDs
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsFrameworkIdId" ON %1 ("FrameworkId", "Id"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsPendingEnds" ON %1 ("Id") WHERE "PendingEnds" = 1)").arg(table),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidFrom" ON "%1" ("ValidFrom"))").arg(allocationsTable),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidUntil" ON "%1" ("ValidUntil"))").arg(allocationsTable)};
 	for (const QString& index : indexes){

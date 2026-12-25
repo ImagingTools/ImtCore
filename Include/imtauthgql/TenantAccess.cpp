@@ -8,6 +8,7 @@
 #include <QtCore/QSet>
 
 // ACF includes
+#include <istd/CChangeNotifier.h>
 #include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
 #include <ilog/CMessageContainer.h>
@@ -169,6 +170,18 @@ QSet<QByteArray> FilterUsersHolding(
 	}
 
 	return retVal;
+}
+
+
+void NotifyTenantChanged(istd::IChangeable& model, const QByteArray& tenantId)
+{
+	istd::IChangeable::ChangeSet changeSet(istd::IChangeable::CF_ANY);
+	if (!tenantId.isEmpty()){
+		changeSet += imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED;
+		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, tenantId);
+	}
+
+	istd::CChangeNotifier changeNotifier(&model, &changeSet);
 }
 
 

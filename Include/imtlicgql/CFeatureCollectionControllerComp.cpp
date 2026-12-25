@@ -3,6 +3,9 @@
 #include <GeneratedFiles/imtlicsdl/SDL/1.0/CPP/Features.h>
 
 
+// STL includes
+#include <algorithm>
+
 // ACF includes
 #include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
@@ -273,10 +276,8 @@ bool CFeatureCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayLi
 
 void CFeatureCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& elementIds, const imtgql::CGqlRequest& /*gqlRequest*/) const
 {
-	for (const QByteArray& elementId : elementIds){
-		SynchronizeProducts(elementId);
-		SynchronizeLicenses(elementId);
-	}
+	SynchronizeProducts(elementIds);
+	SynchronizeLicenses(elementIds);
 }
 
 
@@ -527,8 +528,8 @@ bool CFeatureCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 		return false;
 	}
 
-	SynchronizeProducts(featureId, featureInfoPtr);
-	SynchronizeLicenses(featureId, featureInfoPtr);
+	SynchronizeProducts({featureId}, featureInfoPtr);
+	SynchronizeLicenses({featureId}, featureInfoPtr);
 
 	return true;
 }
@@ -621,13 +622,15 @@ bool CFeatureCollectionControllerComp::GetFeaturesWithRequirements(
 }
 
 
-void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr) const
+void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArrayList& featureIds, const imtlic::IFeatureInfo* featureInfoPtr) const
 {
 	if (!m_productCollectionCompPtr.IsValid()){
 		return;
 	}
 
-	// Written after the reading: the collection is not changed under its iterator
+	// Every product is read once, whatever the number of the features. Written after the reading: the collection is not
+	// changed under its iterator
+	const QSet<QByteArray> changedIds(featureIds.cbegin(), featureIds.cend());
 	QList<QPair<QByteArray, imtbase::IObjectCollection::DataPtr>> products;
 	const bool isRead = imtauth::CollectionSelection::ReadObjects(
 				*m_productCollectionCompPtr,
@@ -635,7 +638,9 @@ void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArray& fea
 				[&](const QByteArray& productId, imtbase::IObjectCollection::DataPtr& dataPtr){
 					imtlic::IProductInfo* productInfoPtr = dynamic_cast<imtlic::IProductInfo*>(dataPtr.GetPtr());
 					imtbase::IObjectCollection* featureCollectionPtr = productInfoPtr != nullptr ? productInfoPtr->GetFeatures() : nullptr;
-					if (featureCollectionPtr != nullptr && featureCollectionPtr->GetElementIds().contains(featureId)){
+					const imtbase::ICollectionInfo::Ids productFeatureIds = featureCollectionPtr != nullptr ? featureCollectionPtr->GetElementIds() : imtbase::ICollectionInfo::Ids();
+					const bool isAffected = std::any_of(productFeatureIds.cbegin(), productFeatureIds.cend(), [&changedIds](const QByteArray& id){ return changedIds.contains(id); });
+					if (isAffected){
 						products.append(qMakePair(productId, dataPtr));
 					}
 
@@ -644,7 +649,7 @@ void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArray& fea
 	if (!isRead){
 		SendErrorMessage(
 					0,
-					QStringLiteral("Not all products could be read, the change of the feature '%1' may be missing in some of them").arg(QString::fromUtf8(featureId)),
+					QStringLiteral("Not all products could be read, the change of the features '%1' may be missing in some of them").arg(QString::fromUtf8(featureIds.join(", "))),
 					"CFeatureCollectionControllerComp");
 	}
 
@@ -655,25 +660,31 @@ void CFeatureCollectionControllerComp::SynchronizeProducts(const QByteArray& fea
 		// Removing the feature drops the optional parts that the product takes from it: a changed feature keeps them
 		const imtlic::IProductInfo::OptionalFeatureInfos optionalFeatures = productInfoPtr->GetOptionalFeatures();
 
-		productInfoPtr->RemoveFeature(featureId);
+		const imtbase::ICollectionInfo::Ids productFeatureIds = productInfoPtr->GetFeatures()->GetElementIds();
+		for (const QByteArray& featureId : productFeatureIds){
+			if (!changedIds.contains(featureId)){
+				continue;
+			}
 
-		if (featureInfoPtr != nullptr){
-			productInfoPtr->AddFeature(featureId, *featureInfoPtr);
-			productInfoPtr->SetOptionalFeatures(optionalFeatures);
+			productInfoPtr->RemoveFeature(featureId);
+			if (featureInfoPtr != nullptr){
+				productInfoPtr->AddFeature(featureId, *featureInfoPtr);
+				productInfoPtr->SetOptionalFeatures(optionalFeatures);
+			}
 		}
 
 		if (!m_productCollectionCompPtr->SetObjectData(product.first, *productInfoPtr)){
 			SendErrorMessage(
 						0,
-						QStringLiteral("The change of the feature '%1' could not be written into the product '%2'")
-									.arg(QString::fromUtf8(featureId), QString::fromUtf8(product.first)),
+						QStringLiteral("The change of the features '%1' could not be written into the product '%2'")
+									.arg(QString::fromUtf8(featureIds.join(", ")), QString::fromUtf8(product.first)),
 						"CFeatureCollectionControllerComp");
 		}
 	}
 }
 
 
-void CFeatureCollectionControllerComp::SynchronizeLicenses(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr) const
+void CFeatureCollectionControllerComp::SynchronizeLicenses(const QByteArrayList& featureIds, const imtlic::IFeatureInfo* featureInfoPtr) const
 {
 	if (!m_licenseCollectionCompPtr.IsValid()){
 		return;
@@ -685,7 +696,9 @@ void CFeatureCollectionControllerComp::SynchronizeLicenses(const QByteArray& fea
 				imtauth::CollectionSelection::FilterExpression(),
 				[&](const QByteArray& licenseId, imtbase::IObjectCollection::DataPtr& dataPtr){
 					const imtlic::CLicenseDefinition* licenseDefinitionPtr = dynamic_cast<const imtlic::CLicenseDefinition*>(dataPtr.GetPtr());
-					if (licenseDefinitionPtr != nullptr && licenseDefinitionPtr->ContainsFeature(featureId)){
+					const bool isAffected = licenseDefinitionPtr != nullptr
+								&& std::any_of(featureIds.cbegin(), featureIds.cend(), [licenseDefinitionPtr](const QByteArray& id){ return licenseDefinitionPtr->ContainsFeature(id); });
+					if (isAffected){
 						licenses.append(qMakePair(licenseId, dataPtr));
 					}
 
@@ -694,7 +707,7 @@ void CFeatureCollectionControllerComp::SynchronizeLicenses(const QByteArray& fea
 	if (!isRead){
 		SendErrorMessage(
 					0,
-					QStringLiteral("Not all licenses could be read, the change of the feature '%1' may be missing in some of them").arg(QString::fromUtf8(featureId)),
+					QStringLiteral("Not all licenses could be read, the change of the features '%1' may be missing in some of them").arg(QString::fromUtf8(featureIds.join(", "))),
 					"CFeatureCollectionControllerComp");
 	}
 
@@ -702,20 +715,25 @@ void CFeatureCollectionControllerComp::SynchronizeLicenses(const QByteArray& fea
 		imtlic::CLicenseDefinition* licenseDefinitionPtr = dynamic_cast<imtlic::CLicenseDefinition*>(license.second.GetPtr());
 		Q_ASSERT(licenseDefinitionPtr != nullptr);
 
-		licenseDefinitionPtr->RemoveFeature(featureId);
+		for (const QByteArray& featureId : featureIds){
+			if (!licenseDefinitionPtr->ContainsFeature(featureId)){
+				continue;
+			}
 
-		if (featureInfoPtr != nullptr){
-			imtlic::ILicenseDefinition::FeatureInfo featureInfo;
-			featureInfo.id = featureId;
-			featureInfo.name = featureInfoPtr->GetFeatureName();
-			licenseDefinitionPtr->AddFeature(featureInfo);
+			licenseDefinitionPtr->RemoveFeature(featureId);
+			if (featureInfoPtr != nullptr){
+				imtlic::ILicenseDefinition::FeatureInfo featureInfo;
+				featureInfo.id = featureId;
+				featureInfo.name = featureInfoPtr->GetFeatureName();
+				licenseDefinitionPtr->AddFeature(featureInfo);
+			}
 		}
 
 		if (!m_licenseCollectionCompPtr->SetObjectData(license.first, *licenseDefinitionPtr)){
 			SendErrorMessage(
 						0,
-						QStringLiteral("The change of the feature '%1' could not be written into the license '%2'")
-									.arg(QString::fromUtf8(featureId), QString::fromUtf8(license.first)),
+						QStringLiteral("The change of the features '%1' could not be written into the license '%2'")
+									.arg(QString::fromUtf8(featureIds.join(", ")), QString::fromUtf8(license.first)),
 						"CFeatureCollectionControllerComp");
 		}
 	}

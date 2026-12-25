@@ -638,14 +638,19 @@ bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& p
 }
 
 
-QDateTime GetPartyEnd(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& now)
+QHash<QByteArray, QDateTime> GetPartyEnds(const IContractInfo& contract, const QDateTime& now)
 {
-	QDateTime retVal = GetPartyLeaveTime(party);
+	QDateTime contractEnd;
 	const bool isRenewing = IsContractRenewing(contract);
 	for (const ContractEnd& end : GetContractEnds(contract, now)){
 		if (end.state != CS_SUPERSEDED && (end.state != CS_EXPIRED || !isRenewing)){
-			retVal = EarlierOf(retVal, end.time);
+			contractEnd = EarlierOf(contractEnd, end.time);
 		}
+	}
+
+	QHash<QByteArray, QDateTime> retVal;
+	for (const IContractInfo::Party& party : contract.GetParties()){
+		retVal.insert(party.tenantId, EarlierOf(GetPartyLeaveTime(party), contractEnd));
 	}
 
 	return retVal;

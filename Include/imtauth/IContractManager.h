@@ -325,9 +325,16 @@ public:
 	/**
 		Tell the parties of the contracts that changed by the time alone: after \c from and not later than \c to a contract
 		started or ended, or permissions given in it started or ended. Nobody saves a contract at these times.
-		\return False when the contracts could not be read: the same times are announced again then.
+		\return False when the contracts could not be selected: the same times are announced again then.
 	*/
 	virtual bool AnnounceTimeChanges(const QDateTime& from, const QDateTime& to) = 0;
+
+	/**
+		Carry the changed end of a framework contract into the next portion of the contracts under it. One that could not be
+		changed is tried again some minutes later.
+		\return False when nothing waits: to be asked again later.
+	*/
+	virtual bool ChangeNextContractsUnderFrameworks() = 0;
 };
 
 

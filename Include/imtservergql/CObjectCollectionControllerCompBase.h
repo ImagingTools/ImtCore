@@ -4,6 +4,9 @@
 #include <memory>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include <iprm/CParamsSet.h>
 
@@ -594,9 +597,9 @@ protected:
 	virtual bool IsDescriptionStoredInDocument() const;
 
 	/**
-		Check whether the changes of the operation include the attribute \a key, so the revision of the operation tells it already.
+		The attributes in the changes of the operation: the revision of the operation tells of them already.
 	*/
-	bool IsChangeRecorded(imtbase::IOperationContext* operationContextPtr, const QByteArray& key) const;
+	QSet<QByteArray> GetRecordedChangeKeys(imtbase::IOperationContext* operationContextPtr) const;
 
 	/**
 		Create an optionally adapted copy of the collection object before it is serialized

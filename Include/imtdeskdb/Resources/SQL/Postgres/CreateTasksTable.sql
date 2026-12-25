@@ -20,5 +20,6 @@ CREATE TABLE IF NOT EXISTS "${TableScheme}"."Tasks"
 CREATE INDEX IF NOT EXISTS "IX_Tasks_TicketId" ON "${TableScheme}"."Tasks" ("TicketId");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_ProjectId" ON "${TableScheme}"."Tasks" ("ProjectId");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_AssigneeId" ON "${TableScheme}"."Tasks" ("AssigneeId");
+CREATE INDEX IF NOT EXISTS "IX_Tasks_CreatorId" ON "${TableScheme}"."Tasks" ("CreatorId");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_Status" ON "${TableScheme}"."Tasks" ("Status");
 CREATE INDEX IF NOT EXISTS "IX_Tasks_DueDate" ON "${TableScheme}"."Tasks" ("DueDate");

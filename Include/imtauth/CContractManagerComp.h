@@ -179,6 +179,7 @@ public:
 				QString& errorMessage) override;
 	virtual bool RecordReminder(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& reminderKey) override;
 	virtual bool AnnounceTimeChanges(const QDateTime& from, const QDateTime& to) override;
+	virtual bool ChangeNextContractsUnderFrameworks() override;
 
 protected:
 	// reimplemented (icomp::CComponentBase)
@@ -240,6 +241,8 @@ private:
 	IContractPartyPrivateInfoUniquePtr ReadPrivateInfo(const QByteArray& contractId, const QByteArray& tenantId) const;
 	bool StorePrivateInfo(const IContractPartyPrivateInfo& privateInfo);
 	void Announce(const IContractInfo& contract, const ChangeRecord& record);
+	/// \return The events of the change, to be published
+	QList<QVariantMap> WriteJournal(const IContractInfo& contract, const ChangeRecord& record) const;
 
 	/**
 		Take the terms, the parties and the links of the draft into the contract.
@@ -384,24 +387,54 @@ private:
 	/// After the concluded contract was stored: it replaces the contracts it supersedes, its parties get connected
 	void CompleteConclusion(const IContractInfo& contract);
 	/**
-		The time the framework contract of the contract, or the replacement of it, ends for the organization. Invalid
-		without a framework contract or while no end of it is fixed.
+		The ends of the framework contract of the contract, or of the replacement of it, by its parties.
+		\return False without a framework contract.
 	*/
-	QDateTime GetFrameworkEnd(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& now, QString& frameworkName) const;
+	bool ReadFrameworkEnds(const IContractInfo& contract, const QDateTime& now, QHash<QByteArray, QDateTime>& ends, QString& frameworkName) const;
 	/**
 		A contract under a framework ends with it: the parties leave a contract concluded for a longer time then.
 	*/
 	bool ApplyFrameworkEnd(IContractInfo& contract, QString& errorMessage) const;
 	/**
-		Called before the contract that changed from \a previous is stored. The parties it ends for leave the contracts
-		under it at the same time; where it does not end any more, they stay.
-		\return False when a contract could not be read or stored: nothing may be stored then, a repetition goes on.
+		Note in the contract the parties whose end changed since \a previous, if contracts are under it.
+		\param isConcluded	The contract replaces the ones it supersedes: their ends are compared too.
+		\return False when a replaced contract could not be read.
 	*/
-	bool ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework);
-	/// The contracts under the ones that the concluded contract replaces are under it from now on
-	bool ChangeContractsUnderReplaced(const IContractInfo& contract);
+	bool NotePendingEnds(const IContractInfo& previous, IContractInfo& contract, bool isConcluded) const;
+	/// The framework contract and the ones it replaced: the contracts under them still name these
+	bool GetFrameworkIds(const IContractInfo& framework, QByteArrayList& frameworkIds) const;
+	bool HasContractsUnder(const IContractInfo& framework) const;
+	/// A contract whose changed ends wait to be carried into the contracts under it; empty without one
+	QByteArray FindFrameworkToPassOn() const;
+
+	/// The way through the contracts under one framework contract
+	struct FrameworkPass
+	{
+		QByteArray frameworkId;
+		/// The change of the framework contract that is carried
+		QDateTime updatedAt;
+		QByteArray cursor;
+		/// A contract could not be changed: the framework contract stays noted
+		bool isFailed = false;
+	};
+	struct FrameworkRetry
+	{
+		QDateTime time;
+		int intervalSecs = 0;
+	};
+	/**
+		Carry the changed ends into the next portion of the contracts under the framework contract: a contract that has them
+		already is not touched, so the pass may be repeated. Called under the mutex of the changes.
+		\return True when the pass is over.
+	*/
+	bool ChangePortionUnder(FrameworkPass& pass);
+	bool ClearPendingEnds(const IContractInfo& framework);
 	/// \param frameworkEnds	The new end of the framework contract by the party, invalid where it goes on
-	bool ChangeEndsUnderFramework(const IContractInfo& contract, const QHash<QByteArray, QDateTime>& frameworkEnds, const QString& frameworkName);
+	bool ChangeEndsUnderFramework(
+				const IContractInfo& contract,
+				const QHash<QByteArray, QDateTime>& frameworkEnds,
+				const QString& frameworkName,
+				QList<QVariantMap>& events);
 
 	/**
 		How the initiator knows an organization: false when it does not.
@@ -456,6 +489,9 @@ private:
 
 	// One change of the contracts at a time: a check and its change must see the same contract
 	QMutex m_changeMutex;
+	// The pass in the background and the framework contracts it failed for
+	FrameworkPass m_frameworkPass;
+	QHash<QByteArray, FrameworkRetry> m_frameworkRetries;
 
 	// What was read or written, given out as copies. Bounded by CacheSize: the least recently used goes first
 	static constexpr qsizetype s_partyContractIdsPerCacheEntry = 100;

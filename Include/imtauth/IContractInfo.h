@@ -360,6 +360,13 @@ public:
 	virtual QDateTime GetSupersededAt() const = 0;
 	virtual void SetSupersededAt(const QDateTime& value) = 0;
 
+	/**
+		The parties whose end in this contract changed while the contracts under it still have the former one: it is
+		carried into them after the change was stored. Empty when nothing waits.
+	*/
+	virtual QByteArrayList GetPendingEndTenantIds() const = 0;
+	virtual void SetPendingEndTenantIds(const QByteArrayList& value) = 0;
+
 	virtual QDateTime GetCreatedAt() const = 0;
 	virtual void SetCreatedAt(const QDateTime& value) = 0;
 

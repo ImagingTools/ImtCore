@@ -30,6 +30,7 @@ private slots:
 	void AccessChangeIsToldBothWays();
 	void SameAccessIsNotTold();
 	void ChangeOfAUserChecksItsSubscriptionsOnly();
+	void ChangeOfAnOrganizationChecksItsSubscriptionsOnly();
 	void ChangesDuringACheckCoalesce();
 	void CheckDoesNotTriggerItself();
 	void GraceEndsAsTemporarilyUnavailable();

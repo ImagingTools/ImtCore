@@ -42,6 +42,18 @@ void CContractReminderComp::OnComponentCreated()
 
 	QObject::connect(&m_timeChangesTimer, &QTimer::timeout, [this](){
 		AnnounceTimeChanges();
+
+		if (!m_frameworkTimer.isActive()){
+			m_frameworkTimer.start(0);
+		}
+	});
+
+	// Portion by portion, so everything else goes on in between
+	m_frameworkTimer.setSingleShot(true);
+	QObject::connect(&m_frameworkTimer, &QTimer::timeout, [this](){
+		if (m_contractManagerCompPtr->ChangeNextContractsUnderFrameworks()){
+			m_frameworkTimer.start(0);
+		}
 	});
 
 	m_announcedUntil = QDateTime::currentDateTimeUtc();
@@ -53,6 +65,7 @@ void CContractReminderComp::OnComponentDestroyed()
 {
 	m_timer.stop();
 	m_timeChangesTimer.stop();
+	m_frameworkTimer.stop();
 
 	BaseClass::OnComponentDestroyed();
 }

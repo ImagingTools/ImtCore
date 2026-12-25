@@ -1727,18 +1727,22 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 		// Members from LDAP follow the directory, other members assigned by an administrator are kept.
 		if (userCollectionPtr != nullptr){
 			const QByteArrayList memberUserIds = memberUserIdsMap.value(groupChange.groupId);
+			const QSet<QByteArray> memberUserIdSet(memberUserIds.cbegin(), memberUserIds.cend());
 			const IUserGroupInfo::UserIds storedUserIds = CUserGroupInfo::GetOwnUsers(*groupInfoPtr);
 
 			IUserGroupInfo::UserIds userIds;
+			QSet<QByteArray> keptUserIds;
 			for (const QByteArray& userId : storedUserIds){
-				if (!managedUserIds.contains(userId) || memberUserIds.contains(userId)){
+				if (!managedUserIds.contains(userId) || memberUserIdSet.contains(userId)){
 					userIds << userId;
+					keptUserIds.insert(userId);
 				}
 			}
 
 			for (const QByteArray& userId : memberUserIds){
-				if (!userIds.contains(userId)){
+				if (!keptUserIds.contains(userId)){
 					userIds << userId;
+					keptUserIds.insert(userId);
 				}
 			}
 

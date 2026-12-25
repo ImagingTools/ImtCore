@@ -17,8 +17,11 @@ Item {
 	// Only the lists of documents which can be shared give the access of their rows
 	property bool accessKnown: false
 
-	// The open documents whose access may have changed, until the server has answered
+	// The open documents whose access may have changed and is not asked yet
 	property var __pendingIds: []
+
+	// The documents of the request under way: a newer request takes them over, after an error they wait again
+	property var __requestedIds: []
 
 	Connections {
 		target: objectAccessFollower.collectionView
@@ -67,10 +70,12 @@ Item {
 	}
 
 	function requestAccess(){
-		let pendingIds = objectAccessFollower.__pendingIds
+		let askedIds = objectAccessFollower.__pendingIds.concat(objectAccessFollower.__requestedIds)
 		let objectIds = objectAccessFollower.documentManager ? objectAccessFollower.documentManager.getOpenedObjectIds().filter(function(objectId){
-			return pendingIds.indexOf(objectId) >= 0
+			return askedIds.indexOf(objectId) >= 0
 		}) : []
+		objectAccessFollower.__pendingIds = []
+		objectAccessFollower.__requestedIds = objectIds
 		if (objectIds.length > 0){
 			accessInput.m_objectIds = objectIds
 			accessRequest.send(accessInput)
@@ -107,7 +112,7 @@ Item {
 		sdlObjectComp: Component {
 			GetDocumentAccessPayload {
 				onFinished: {
-					objectAccessFollower.__pendingIds = []
+					objectAccessFollower.__requestedIds = []
 					for (let i = 0; m_items && i < m_items.count; ++i){
 						let item = m_items.get(i).item
 						objectAccessFollower.applyAccess(item.m_objectId, item.m_accessLevel, item.m_isSystem === true)
@@ -118,6 +123,8 @@ Item {
 
 		// Asked again with the next change of the list, and the server checks the access when the document is saved
 		function onError(message, type){
+			objectAccessFollower.__pendingIds = objectAccessFollower.__pendingIds.concat(objectAccessFollower.__requestedIds)
+			objectAccessFollower.__requestedIds = []
 			console.warn("The access to the open documents of '" + objectAccessFollower.collectionId + "' could not be read:", message)
 		}
 	}

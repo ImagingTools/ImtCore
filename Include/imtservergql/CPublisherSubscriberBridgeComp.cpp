@@ -178,13 +178,16 @@ void CPublisherSubscriberBridgeComp::OnResponseReceived(
 
 	QMutexLocker bridgeLocker(&m_bridgeMutex);
 	QMutexLocker locker(&m_mutex);
-	const QList<ClientSubscription> clients = m_upstreamToClientsMap.value(subscriptionId);
+	const QList<ClientSubscription> clientList = m_upstreamToClientsMap.value(subscriptionId);
 	bridgeLocker.unlock();
-	for (const ClientSubscription& client : clients){
-		for (const RequestNetworks& entry : m_registeredSubscribers){
-			for (const imthttp::IRequest* requestPtr : entry.networkRequests.value(client.second)){
-				if (requestPtr != nullptr && GetConnectionId(*requestPtr) == client.first){
-					PushDataToSubscriber(client.second, commandId.isEmpty() ? entry.gqlRequest.GetCommandId() : commandId, payload, *requestPtr);
+
+	// One way through the subscribers: many clients may share the subscription
+	const QSet<ClientSubscription> clients(clientList.cbegin(), clientList.cend());
+	for (const RequestNetworks& entry : m_registeredSubscribers){
+		for (auto it = entry.networkRequests.cbegin(); it != entry.networkRequests.cend(); ++it){
+			for (const imthttp::IRequest* requestPtr : it.value()){
+				if (requestPtr != nullptr && clients.contains(ClientSubscription(GetConnectionId(*requestPtr), it.key()))){
+					PushDataToSubscriber(it.key(), commandId.isEmpty() ? entry.gqlRequest.GetCommandId() : commandId, payload, *requestPtr);
 				}
 			}
 		}
@@ -260,11 +263,22 @@ void CPublisherSubscriberBridgeComp::NotifyAccessChanged(const QByteArray& upstr
 	{
 		QMutexLocker bridgeLocker(&m_bridgeMutex);
 		QMutexLocker locker(&m_mutex);
+		QSet<QByteArray> clientSubscriptionIds;
 		for (const ClientSubscription& client : m_upstreamToClientsMap.value(upstreamSubscriptionId)){
-			for (const RequestNetworks& entry : m_registeredSubscribers){
-				const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
-				if (contextPtr != nullptr && !contextPtr->GetUserId().isEmpty() && entry.networkRequests.contains(client.second)){
+			clientSubscriptionIds.insert(client.second);
+		}
+
+		for (const RequestNetworks& entry : m_registeredSubscribers){
+			const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
+			if (contextPtr == nullptr || contextPtr->GetUserId().isEmpty()){
+				continue;
+			}
+
+			for (auto it = entry.networkRequests.cbegin(); it != entry.networkRequests.cend(); ++it){
+				if (clientSubscriptionIds.contains(it.key())){
 					userIds.insert(contextPtr->GetUserId());
+
+					break;
 				}
 			}
 		}

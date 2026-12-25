@@ -1060,6 +1060,40 @@ TestCase {
 		compare(document.service.closedDocumentId, "")
 	}
 
+	// The answer of the first request knows nothing of the document that changed while it was under way
+	function test_aChangeDuringTheRequestIsAskedToo(){
+		let document = followedDocument()
+		let otherView = openReadOnlyView(document.service, "otherDoc", "otherObj")
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueDelay("GetDocumentAccess", 100)
+		queueAccess("Edit")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+
+		GqlTestTransport.queueResponse("GetDocumentAccess", JSON.stringify({"data": {"GetDocumentAccess": {"items": [{"objectId": "otherObj", "accessLevel": "View", "isSystem": false}]}}}))
+		document.follower.collectionView.collectionOutdated({"itemIds": ["otherObj"]})
+		tryVerify(function(){ return otherView.readOnly })
+		verify(!document.view.readOnly)
+		compare(document.follower.__pendingIds.length + document.follower.__requestedIds.length, 0)
+	}
+
+	// The document of the failed request is asked with the next change, whatever changed
+	function test_theDocumentsOfAFailedRequestWaitForTheNextOne(){
+		let document = followedDocument()
+		openReadOnlyView(document.service, "otherDoc", "otherObj")
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+		tryVerify(function(){ return document.follower.__pendingIds.length === 1 })
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["otherObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+	}
+
 	// A change of another document says nothing about the open ones
 	function test_onlyTheChangedDocumentsAreAsked(){
 		let document = followedDocument()

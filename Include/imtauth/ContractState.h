@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QHash>
 #include <QtCore/QSet>
 
 // ImtCore includes
@@ -241,10 +242,10 @@ QDateTime GetPartyLeaveTime(const IContractInfo::Party& party);
 bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& time);
 
 /**
-	The time the contract ends for the party as it is known at \c now: it leaves, or the contract ends. Invalid while no
-	end is fixed. A replacement is no end: the new contract goes on for the parties.
+	The time the contract ends for each of its parties as it is known at \c now: the party leaves, or the contract ends.
+	Invalid while no end is fixed. A replacement is no end: the new contract goes on for the parties.
 */
-QDateTime GetPartyEnd(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& now);
+QHash<QByteArray, QDateTime> GetPartyEnds(const IContractInfo& contract, const QDateTime& now);
 
 ContractStateInfo ComputeContractState(const IContractInfo& contract, const QDateTime& now);
 

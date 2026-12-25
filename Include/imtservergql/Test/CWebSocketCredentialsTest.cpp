@@ -78,6 +78,8 @@ public:
 	QByteArray userId = "user";
 	// Credentials of other users, by access token
 	QHash<QByteArray, QByteArray> userOfToken;
+	// The organizations the credentials are used in, by access token
+	QHash<QByteArray, QByteArray> tenantOfToken;
 	// Credentials an established check cannot confirm, as if its source did not answer
 	std::function<bool(const imtgql::IGqlContext::Headers&)> isUnavailable;
 	mutable std::atomic<int> runningChecks{0};
@@ -140,7 +142,10 @@ public:
 			error.message = QStringLiteral("Credential refused");
 			return nullptr;
 		}
-		return CreateAccessContext(accessAtStart, userOfToken.value(headers.value(imtbase::s_authenticationTokenHeaderId), userId));
+		const QByteArray token = headers.value(imtbase::s_authenticationTokenHeaderId);
+		auto contextPtr = CreateAccessContext(accessAtStart, userOfToken.value(token, userId));
+		contextPtr->SetTenantId(tenantOfToken.value(token));
+		return contextPtr;
 	}
 
 	qint64 GetAuthorizationGeneration() const override
@@ -314,6 +319,17 @@ public:
 	void DetachObserver(imod::IObserver* observerPtr) override { collection.DetachObserver(observerPtr); }
 	void DetachAllObservers() override { collection.DetachAllObservers(); }
 	bool IsAttached(const imod::IObserver* observerPtr) const override { return collection.IsAttached(observerPtr); }
+};
+
+
+// The organizations as a collection component: it notifies as itself
+class COrganizationModelComp: public icomp::CComponentBase, public imod::TModelWrap<imtbase::CObjectCollection>
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(COrganizationModelComp)
+		I_REGISTER_INTERFACE(imod::IModel);
+	I_END_COMPONENT
 };
 
 
@@ -581,6 +597,7 @@ struct CSubscriptionFixture
 	icomp::TSimSharedComponentPtr<CResponseDispatcherComp> dispatcher;
 	// A model of the access: a collection the authorization reads, changed when the access changes
 	icomp::TSimSharedComponentPtr<CAccessModelComp> users;
+	icomp::TSimSharedComponentPtr<COrganizationModelComp> organizations;
 	icomp::TSimSharedComponentPtr<CObservableTokenManagerComp> serverTokens;
 	icomp::TSimSharedComponentPtr<CTokenReceiverComp> receiver;
 	icomp::TSimSharedComponentPtr<CTestableWebSocketServlet> servlet;
@@ -603,6 +620,7 @@ struct CSubscriptionFixture
 		accessChanges->InsertMultiAttr("CommandIds", QByteArray("OnAccessChanged"));
 		accessChanges->InitComponent();
 		users->InitComponent();
+		organizations->InitComponent();
 		serverTokens->InitComponent();
 		receiver->managerPtr = &*serverTokens;
 		receiver->InitComponent();
@@ -617,6 +635,8 @@ struct CSubscriptionFixture
 			servlet->InsertMultiRef("GqlSubscriberControllers", controller);
 		}
 		servlet->InsertMultiRef("AccessModels", users);
+		servlet->InsertMultiRef("AccessModels", organizations);
+		servlet->SetRef("OrganizationModel", organizations);
 		if (cachePtr != nullptr){
 			servlet->InsertMultiRef("AccessModels", *cachePtr);
 		}
@@ -1025,6 +1045,51 @@ void CWebSocketCredentialsTest::ChangeOfAUserChecksItsSubscriptionsOnly()
 
 	// An object that is no subscribed user, a role for example: everybody
 	changeObject("role");
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 3, 2000);
+	QCOMPARE(fixture.controller->removals.load(), 0);
+}
+
+
+void CWebSocketCredentialsTest::ChangeOfAnOrganizationChecksItsSubscriptionsOnly()
+{
+	CSubscriptionFixture fixture(300);
+	fixture.creator->tenantOfToken.insert("user-credential", "tenant");
+	fixture.creator->tenantOfToken.insert("user-credential-2", "other-tenant");
+	fixture.servlet->RegisterSubscription(fixture.request);
+	QVERIFY(fixture.servlet->response.contains("start_ack"));
+	fixture.servlet->RegisterSubscription(fixture.otherRequest);
+	QVERIFY(fixture.servlet->response.contains("start_ack"));
+
+	QMutex mutex;
+	QByteArrayList checkedTokens;
+	fixture.creator->duringCheck = [&mutex, &checkedTokens](const imtgql::IGqlContext::Headers& headers){
+		QMutexLocker locker(&mutex);
+		checkedTokens << headers.value(imtbase::s_authenticationTokenHeaderId);
+	};
+	auto changeOrganization = [&fixture](const QByteArray& tenantId){
+		istd::IChangeable::ChangeSet changeSet(imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED);
+		if (!tenantId.isEmpty()){
+			changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, tenantId);
+		}
+		imtbase::CObjectCollection* collectionPtr = &*fixture.organizations;
+		istd::CChangeNotifier notifier(collectionPtr, &changeSet);
+	};
+
+	// Nobody works in it here
+	changeOrganization("third-tenant");
+	QTest::qWait(500);
+	QCOMPARE(fixture.creator->establishedChecks.load(), 0);
+
+	changeOrganization("other-tenant");
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 1, 2000);
+	QTest::qWait(500);
+	{
+		QMutexLocker locker(&mutex);
+		QCOMPARE(checkedTokens, QByteArrayList{"user-credential-2"});
+	}
+
+	// Not told which one: everybody
+	changeOrganization(QByteArray());
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 3, 2000);
 	QCOMPARE(fixture.controller->removals.load(), 0);
 }

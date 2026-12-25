@@ -261,10 +261,16 @@ void CContractNotificationPublisherComp::PushChange(
 		// The personal space lists the contracts of the user too: only who the contract addresses is told there
 		QSet<QByteArray> addressedIds;
 		if (groupOnly){
-			const QByteArrayList subscriberIds = GetSubscriberUserIds(commandId, isOfTenant);
-			const QByteArrayList personalIds = GetSubscriberUserIds(commandId, isPersonal);
-			QByteArrayList connectedIds = subscriberIds;
-			connectedIds.append(personalIds);
+			QSet<QByteArray> subscriberIds;
+			const QByteArrayList connectedIds = GetSubscriberUserIds(commandId, [&](const imtgql::CGqlRequest& gqlRequest){
+				if (isOfTenant(gqlRequest)){
+					subscriberIds.insert(gqlRequest.GetRequestContext()->GetUserId());
+
+					return true;
+				}
+
+				return isPersonal(gqlRequest);
+			});
 			if (connectedIds.isEmpty()){
 				continue;
 			}

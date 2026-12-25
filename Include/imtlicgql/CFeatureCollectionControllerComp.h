@@ -75,8 +75,8 @@ private:
 				const QByteArrayList& excludedUuids,
 				const imtgql::CGqlRequest& gqlRequest,
 				QStringList& featureNames) const;
-	void SynchronizeProducts(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
-	void SynchronizeLicenses(const QByteArray& featureId, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
+	void SynchronizeProducts(const QByteArrayList& featureIds, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
+	void SynchronizeLicenses(const QByteArrayList& featureIds, const imtlic::IFeatureInfo* featureInfoPtr = nullptr) const;
 
 private:
 	I_FACT(imtlic::IFeatureInfo, m_featureInfoFactCompPtr);

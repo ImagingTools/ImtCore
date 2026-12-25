@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QSet>
 #include <QtCore/QUuid>
 
 // ACF includes
@@ -48,14 +49,18 @@ void CDocumentChangeGeneratorCompBase::GenerateChanges(
 	QByteArrayList& addedValueList,
 	QByteArrayList& removedValueList) const
 {
+	// A list may have very many values, the users of a group for example
+	const QSet<QByteArray> oldValues(oldValueList.cbegin(), oldValueList.cend());
+	const QSet<QByteArray> newValues(newValueList.cbegin(), newValueList.cend());
+
 	for (const QByteArray& valueId : oldValueList){
-		if (!newValueList.contains(valueId)){
+		if (!newValues.contains(valueId)){
 			removedValueList << valueId;
 		}
 	}
 
 	for (const QByteArray& valueId : newValueList){
-		if (!oldValueList.contains(valueId)){
+		if (!oldValues.contains(valueId)){
 			addedValueList << valueId;
 		}
 	}

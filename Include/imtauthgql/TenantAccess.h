@@ -119,6 +119,12 @@ QSet<QByteArray> FilterUsersHolding(
 			const QByteArrayList& requestedPermissions);
 
 /**
+	Notify a change of an organization as a collection notifies the change of an element.
+	\param tenantId	Empty when the change may concern other organizations too.
+*/
+void NotifyTenantChanged(istd::IChangeable& model, const QByteArray& tenantId);
+
+/**
 	Access to the data of the organization: system administrators, and otherwise
 	the organization of the request context, or (without a context) its owner, creator and members.
 */

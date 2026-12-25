@@ -3,7 +3,7 @@
 
 
 // Qt includes
-#include <QtCore/QJsonDocument>
+#include <QtCore/QSet>
 
 // ACF includes
 #include <iprm/IIdParam.h>
@@ -21,6 +21,9 @@
 
 namespace imtauthdb
 {
+
+
+static const QString s_descriptionColumn = QStringLiteral("DocumentDescription");
 
 
 // public methods
@@ -96,18 +99,20 @@ QByteArray CUserGroupDatabaseDelegateComp::CreateUpdateObjectQuery(
 	if (useExternDelegate){
 		imtauth::IUserGroupInfo::UserIds oldUserIds = imtauth::CUserGroupInfo::GetOwnUsers(*oldGroupInfoPtr);
 		imtauth::IUserGroupInfo::UserIds newUserIds = imtauth::CUserGroupInfo::GetOwnUsers(*newGroupInfoPtr);
+		const QSet<QByteArray> oldUserIdSet(oldUserIds.cbegin(), oldUserIds.cend());
+		const QSet<QByteArray> newUserIdSet(newUserIds.cbegin(), newUserIds.cend());
 		
 		imtauth::IUserGroupInfo::UserIds addedUsers;
 		imtauth::IUserGroupInfo::UserIds removedUsers;
 		
 		for (const QByteArray& userId : newUserIds){
-			if (!oldUserIds.contains(userId)){
+			if (!oldUserIdSet.contains(userId)){
 				addedUsers.append(userId);
 			}
 		}
 		
 		for (const QByteArray& userId : oldUserIds){
-			if (!newUserIds.contains(userId)){
+			if (!newUserIdSet.contains(userId)){
 				removedUsers.append(userId);
 			}
 		}
@@ -211,15 +216,20 @@ bool CUserGroupDatabaseDelegateComp::SetCollectionItemMetaInfoFromRecord(const Q
 		return false;
 	}
 
-	// The description is stored only in the document, the table of the groups has no column for it.
-	if (record.contains(QStringLiteral("Document"))){
-		const QJsonDocument document = QJsonDocument::fromJson(record.value(QStringLiteral("Document")).toByteArray());
-		if (document.isObject()){
-			metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, document[QStringLiteral("Description")].toString());
-		}
+	if (record.contains(s_descriptionColumn)){
+		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_DESCRIPTION, record.value(s_descriptionColumn).toString());
 	}
 
 	return true;
+}
+
+
+// The description is stored only in the document, which holds the users of the group too: the database takes it out
+QByteArray CUserGroupDatabaseDelegateComp::GetCustomColumnsQuery() const
+{
+	const QString value = IsSQLite() ? QStringLiteral(R"(json_extract(root."Document", '$.Description'))") : QStringLiteral(R"(root."Document"->>'Description')");
+
+	return (value + QStringLiteral(R"( AS "%1")").arg(s_descriptionColumn)).toUtf8();
 }
 
 

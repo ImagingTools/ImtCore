@@ -967,6 +967,18 @@ void CContractInfo::SetSupersededAt(const QDateTime& value)
 }
 
 
+QByteArrayList CContractInfo::GetPendingEndTenantIds() const
+{
+	return m_pendingEndTenantIds;
+}
+
+
+void CContractInfo::SetPendingEndTenantIds(const QByteArrayList& value)
+{
+	AssignValue(*this, m_pendingEndTenantIds, value);
+}
+
+
 QDateTime CContractInfo::GetCreatedAt() const
 {
 	return m_createdAt;
@@ -1240,6 +1252,22 @@ bool CContractInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, m_supersededAt);
 	retVal = retVal && archive.EndTag(supersededAtTag);
 
+	// In a contract stored before nothing waits
+	iser::CArchiveTag pendingEndTenantIdsTag("PendingEndTenantIds", "Pending end tenant IDs", iser::CArchiveTag::TT_LEAF);
+	QByteArray pendingEndTenantIds = m_pendingEndTenantIds.join(',');
+	if (archive.IsStoring() || archive.BeginTag(pendingEndTenantIdsTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(pendingEndTenantIdsTag));
+		retVal = retVal && archive.Process(pendingEndTenantIds);
+		retVal = retVal && archive.EndTag(pendingEndTenantIdsTag);
+	}
+	else{
+		pendingEndTenantIds.clear();
+	}
+
+	if (!archive.IsStoring()){
+		m_pendingEndTenantIds = pendingEndTenantIds.isEmpty() ? QByteArrayList() : pendingEndTenantIds.split(',');
+	}
+
 	iser::CArchiveTag createdAtTag("CreatedAt", "Created at", iser::CArchiveTag::TT_LEAF);
 	retVal = retVal && archive.BeginTag(createdAtTag);
 	retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, m_createdAt);
@@ -1299,6 +1327,7 @@ bool CContractInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode
 	m_terminationReason = sourcePtr->GetTerminationReason();
 	m_supersededBy = sourcePtr->GetSupersededBy();
 	m_supersededAt = sourcePtr->GetSupersededAt();
+	m_pendingEndTenantIds = sourcePtr->GetPendingEndTenantIds();
 	m_createdAt = sourcePtr->GetCreatedAt();
 	m_updatedAt = sourcePtr->GetUpdatedAt();
 
@@ -1347,6 +1376,7 @@ bool CContractInfo::IsEqual(const IChangeable& object) const
 				&& m_terminationReason == otherPtr->GetTerminationReason()
 				&& m_supersededBy == otherPtr->GetSupersededBy()
 				&& m_supersededAt == otherPtr->GetSupersededAt()
+				&& m_pendingEndTenantIds == otherPtr->GetPendingEndTenantIds()
 				&& m_createdAt == otherPtr->GetCreatedAt()
 				&& m_updatedAt == otherPtr->GetUpdatedAt();
 }
@@ -1401,6 +1431,7 @@ bool CContractInfo::ResetData(CompatibilityMode /*mode*/)
 	m_terminationReason = QString();
 	m_supersededBy = QByteArray();
 	m_supersededAt = QDateTime();
+	m_pendingEndTenantIds.clear();
 	m_createdAt = QDateTime();
 	m_updatedAt = QDateTime();
 
