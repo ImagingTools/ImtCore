@@ -324,14 +324,18 @@ jobs:
       - name: Run ImtCore tests
         timeout-minutes: 60
         shell: pwsh
-        run: ImtCore/Build/CI/Invoke-Tests.ps1 -BinDir "$env:IMTCOREDIR/Bin/Release_Qt6_VC17_x64" -LogDir "$env:GITHUB_WORKSPACE/TestLogs"
+        run: >
+          ctest --test-dir "$env:IMTCOREDIR/Build/CMake/build-release" -L "unit|qml" --parallel $env:NUMBER_OF_PROCESSORS
+          --no-tests=error --output-on-failure --output-junit Testing/tests.xml --test-output-size-failed 10000000
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: imtcore-test-reports-windows
-          path: TestLogs
+          path: |
+            ImtCore/Build/CMake/build-release/Testing/tests.xml
+            ImtCore/Build/CMake/build-release/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
 
       - name: Name the marker of this build
@@ -551,14 +555,18 @@ jobs:
 
       - name: Run ImtCore tests
         timeout-minutes: 60
-        run: ImtCore/Build/CI/run-tests.sh "$IMTCOREDIR/Bin" "$GITHUB_WORKSPACE/TestLogs"
+        run: >
+          ctest --test-dir "$IMTCOREDIR/Build/CMake/build-release" -L "unit|qml" --parallel "$(nproc)"
+          --no-tests=error --output-on-failure --output-junit Testing/tests.xml --test-output-size-failed 10000000
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: imtcore-test-reports-linux
-          path: TestLogs
+          path: |
+            ImtCore/Build/CMake/build-release/Testing/tests.xml
+            ImtCore/Build/CMake/build-release/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
 
       - name: Name the marker of this build

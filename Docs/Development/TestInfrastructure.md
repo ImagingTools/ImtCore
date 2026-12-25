@@ -15,6 +15,7 @@ include("${IMTCOREDIR}/Config/CMake/ImtCoreTestRegistration.cmake")
 | `add_tests(LABEL <label> TARGETS <target>... [TIMEOUT <seconds>] [WORKING_DIRECTORY <dir>])` | Test programs, one test per program, under the name of its target. It is defined by ACF (`Config/CMake/AcfTestRegistration.cmake`), which this file includes, so ACF and ImtCore use the same function. |
 | `add_qml_tests(<name> DIRECTORY <dir> [IMPORT_DIRS <dir>...] [LABEL <label>] [TIMEOUT <seconds>])` | The Qt Quick Tests (`tst_*.qml`) of a folder, run by `ImtCoreQmlTest`. Not registered when that program is not built. |
 | `add_node_test_suite(<name> DIRECTORY <dir> LABEL <label> [SERVER <target>] [TIMEOUT <seconds>])` | A Node.js suite: `npm ci` as a fixture, then `node run-tests.mjs`. Not registered without Node.js and npm. |
+| `set_tests_environment()` | Nothing: it prepares the tests registered before it in the same directory for a parallel run. Each one gets its own temp folder and opens no window, and on Windows its log reaches the output of CTest instead of the debugger. |
 
 Every test has a timeout (300 s for programs and QML tests, 1800 s for a Node.js suite unless given), so a test that hangs fails instead of blocking the run.
 
@@ -32,6 +33,10 @@ ctest --test-dir build -L unit
 ctest --test-dir build -L "database|api"
 ctest --test-dir build -L unit --output-junit unit.xml
 ```
+
+### Tests of ImtCore
+
+ImtCore registers its own tests the same way, in `Config/CMake/ImtCoreTests.cmake`: `add_tests` stands next to the `add_subdirectory` of the test. A test without this line is built but never run. The pull request build (`.github/workflows/github-build.yml`) runs `ctest -L "unit|qml"` on Windows and Linux.
 
 ## Doubles for the unit tests
 
