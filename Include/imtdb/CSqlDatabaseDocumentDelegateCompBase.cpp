@@ -1334,6 +1334,13 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
 		return;
 	}
 
+	// Who has opened the transaction may still be changing the table, for example a migration
+	if (m_databaseEngineCompPtr->IsTransactionActive()){
+		SendInfoMessage(0, QStringLiteral("Table '%1': the unique indexes of the document revisions are not checked inside an open transaction, the next start creates the missing ones").arg(tableName));
+
+		return;
+	}
+
 	DocumentTableIndexes::EnsureResult result;
 	QString errorMessage;
 	const bool isDone = DocumentTableIndexes::EnsureIndexes(

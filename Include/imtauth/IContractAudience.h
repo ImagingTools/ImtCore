@@ -179,6 +179,11 @@ public:
 
 	virtual bool AddUsers(const ContractAudienceAddRequest& request, ContractAudienceChange& change) = 0;
 	virtual bool RemoveUsers(const QByteArray& contractId, const QByteArrayList& userIds, ContractAudienceChange& change) = 0;
+
+	/**
+		Forgets the list of a contract that is removed: every user of it, the history and the revision.
+	*/
+	virtual bool RemoveAudience(const QByteArray& contractId) = 0;
 	virtual bool ListAudience(const ContractAudienceListRequest& request, ContractAudiencePage& page) const = 0;
 	virtual bool ListCandidates(const ContractAudienceCandidateRequest& request, ContractAudienceCandidatePage& page) const = 0;
 

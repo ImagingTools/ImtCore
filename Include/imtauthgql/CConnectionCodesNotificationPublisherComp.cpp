@@ -80,7 +80,7 @@ void CConnectionCodesNotificationPublisherComp::OnComponentDestroyed()
 void CConnectionCodesNotificationPublisherComp::OnModelChanged(int /*modelId*/, const istd::IChangeable::ChangeSet& changeSet)
 {
 	using NotificationType = sdl::V1_0::imtauth::EConnectionNotificationType;
-	using RequestStatus = imtauth::ITenantConnectionRequestInfo::ConnectionRequestStatus;
+	using RequestStatus = imtauth::TenantConnectionRequest::Status;
 
 	// The manager names each change, so only the organizations it touched are read
 	for (const QVariantMap& event : imtauth::TenantEvent::GetEvents(changeSet)){
@@ -90,7 +90,7 @@ void CConnectionCodesNotificationPublisherComp::OnModelChanged(int /*modelId*/, 
 		const int status = event.value(imtauth::TenantEvent::s_status).toInt();
 
 		if (type == imtauth::TenantEvent::s_connectionRequestCreated){
-			if (status == RequestStatus::CRS_PENDING){
+			if (status == RequestStatus::S_PENDING){
 				PublishNotification(FindTenantOwnerUserId(targetTenantId), NotificationType::ConnectionRequestReceived, targetTenantId,
 							event.value(imtauth::TenantEvent::s_requestId).toByteArray(), sourceTenantId);
 			}
@@ -102,10 +102,10 @@ void CConnectionCodesNotificationPublisherComp::OnModelChanged(int /*modelId*/, 
 			// The answer goes to the organization that asked
 			const QByteArray requestId = event.value(imtauth::TenantEvent::s_requestId).toByteArray();
 			WithdrawFromNotificationCenter(targetTenantId, GetGroupKey(NotificationType::ConnectionRequestReceived, requestId));
-			if (status == RequestStatus::CRS_APPROVED){
+			if (status == RequestStatus::S_APPROVED){
 				PublishNotification(FindTenantOwnerUserId(sourceTenantId), NotificationType::ConnectionRequestApproved, sourceTenantId, requestId, targetTenantId);
 			}
-			else if (status == RequestStatus::CRS_REJECTED){
+			else if (status == RequestStatus::S_REJECTED){
 				PublishNotification(FindTenantOwnerUserId(sourceTenantId), NotificationType::ConnectionRequestRejected, sourceTenantId, requestId, targetTenantId);
 			}
 

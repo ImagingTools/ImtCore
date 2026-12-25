@@ -57,7 +57,7 @@ Manages the lifecycle of multi-protocol servers, supporting start, stop, and sta
 - Start/stop servers for specific protocols
 - Query server status (unknown, stopped, starting, running, stopping)
 - Report supported protocols
-- Coordinate with imtrest::IServer implementations
+- Coordinate with imtcom::IServer implementations
 
 **Implementation:**
 - `CServerDispatcherComp` - Dispatches HTTP and WebSocket servers
@@ -75,8 +75,8 @@ Provides observable connection status with three states: unknown, disconnected, 
 
 | Class | Strategy | Use Case |
 |-------|----------|----------|
-| `CAsyncConnectionCheckerComp` | Timer-based HTTP requests | Periodic health checks with retry logic |
-| `CSimpleConnectionCheckerComp` | GraphQL client requests | Application-level connectivity |
+| `imtclientgql::CAsyncConnectionCheckerComp` | Timer-based GraphQL requests | Periodic health checks with retry logic |
+| `imtclientgql::CSimpleConnectionCheckerComp` | GraphQL client requests | Application-level connectivity |
 | `CInternetConnectionCheckerComp` | External site checks (e.g., Google) | General internet availability |
 
 ### SSL/TLS Configuration
@@ -139,8 +139,8 @@ Server Dispatch Hierarchy:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━
 IServerDispatcher
 └─ CServerDispatcherComp
-   ├─ HTTP server management (imtrest::CTcpServerComp)
-   └─ WebSocket server management (imtrest::CWebSocketServerComp)
+   ├─ HTTP server management (imthttp::CTcpServerComp)
+   └─ WebSocket server management (imthttp::CWebSocketServerComp)
 
 
 Connection Monitoring Hierarchy:
@@ -148,10 +148,10 @@ Connection Monitoring Hierarchy:
 IConnectionStatusProvider (extends IChangeable)
 ├─ Status: CS_UNKNOWN, CS_DISCONNECTED, CS_CONNECTED
 │
-├─ CAsyncConnectionCheckerComp
+├─ imtclientgql::CAsyncConnectionCheckerComp
 │  └─ Timer-based HTTP health checks
 │
-├─ CSimpleConnectionCheckerComp
+├─ imtclientgql::CSimpleConnectionCheckerComp
 │  └─ GraphQL-based application checks
 │
 └─ CInternetConnectionCheckerComp
@@ -183,8 +183,8 @@ ISslConfigurationApplier
 | `CServerDispatcherComp` | `IServerDispatcher` | Multi-protocol server lifecycle management |
 | `CSslConfigurationManagerComp` | `ISslConfigurationManager` | SSL configuration factory from parameters |
 | `CSslConfigurationAdapterComp` | `ISslConfigurationApplier` | SSL settings application (cert/key/protocol) |
-| `CAsyncConnectionCheckerComp` | `IConnectionStatusProvider` | Timer-based async connection health checks |
-| `CSimpleConnectionCheckerComp` | `IConnectionStatusProvider` | GraphQL-based connection validation |
+| `imtclientgql::CAsyncConnectionCheckerComp` | `IConnectionStatusProvider` | Timer-based async connection health checks |
+| `imtclientgql::CSimpleConnectionCheckerComp` | `IConnectionStatusProvider` | GraphQL-based connection validation |
 | `CInternetConnectionCheckerComp` | `IConnectionStatusProvider` | General internet connectivity detection |
 
 ### Utility Classes
@@ -262,7 +262,7 @@ if (dispatcher->StartServer(imtcom::IServerConnectionInterface::PT_HTTP)) {
     
     // Check server status
     auto status = dispatcher->GetServerStatus(imtcom::IServerConnectionInterface::PT_HTTP);
-    if (status == imtrest::IServer::ServerStatus::SS_RUNNING) {
+    if (status == imtcom::IServer::ServerStatus::SS_RUNNING) {
         qDebug() << "Server is running";
     }
 } else {
@@ -286,11 +286,11 @@ dispatcher->StopServer(imtcom::IServerConnectionInterface::PT_WEBSOCKET);
 ### 3. Monitoring Connection Status
 
 ```cpp
-#include <imtcom/CAsyncConnectionCheckerComp.h>
+#include <imtclientgql/CAsyncConnectionCheckerComp.h>
 #include <icomp/ComponentFactory.h>
 
 // Create async connection checker
-auto checker = icomp::CreateComponent<imtcom::CAsyncConnectionCheckerComp>();
+auto checker = icomp::CreateComponent<imtclientgql::CAsyncConnectionCheckerComp>();
 
 // Configure checker parameters (check interval, timeout, retry count, etc.)
 // via component attributes
@@ -492,13 +492,13 @@ private:
 
 The imtcom module integrates with several other ImtCore modules:
 
-### imtrest Module
+### imthttp Module (servers)
 
 **Integration points:**
-- `CServerDispatcherComp` manages `imtrest::IServer` instances
-- `imtrest::CTcpServerComp` implements HTTP server (references `IServerConnectionInterface`)
-- `imtrest::CWebSocketServerComp` implements WebSocket server
-- `imtrest::CUdpServerComp` uses connection interface for UDP configuration
+- `CServerDispatcherComp` manages `imtcom::IServer` instances
+- `imthttp::CTcpServerComp` implements HTTP server (references `IServerConnectionInterface`)
+- `imthttp::CWebSocketServerComp` implements WebSocket server
+- `imthttp::CUdpServerComp` uses connection interface for UDP configuration
 
 **Usage pattern:**
 ```cpp
@@ -691,7 +691,7 @@ fileTransfer->UploadFile(localPath, uploadUrl);
 
 1. **Check Status Before Stopping**: Verify server is running before attempting to stop:
    ```cpp
-   if (dispatcher->GetServerStatus(protocolType) == imtrest::IServer::SS_RUNNING) {
+   if (dispatcher->GetServerStatus(protocolType) == imtcom::IServer::SS_RUNNING) {
        dispatcher->StopServer(protocolType);
    }
    ```
@@ -848,9 +848,9 @@ auto checker = icomp::CreateComponent<CInternetConnectionCheckerComp>();
 // Use to validate internet connectivity before application tests
 ```
 
-**CSimpleConnectionCheckerComp** - Application-level testing:
+**imtclientgql::CSimpleConnectionCheckerComp** - Application-level testing:
 ```cpp
-auto checker = icomp::CreateComponent<CSimpleConnectionCheckerComp>();
+auto checker = icomp::CreateComponent<imtclientgql::CSimpleConnectionCheckerComp>();
 // Uses GraphQL client to validate full application stack
 // Tests authentication, GraphQL endpoint, WebSocket subscriptions
 ```
@@ -879,10 +879,11 @@ Enable detailed logging for connection diagnostics:
 
 ### ImtCore Module Dependencies
 
-- **imtrest**: Server implementations (CTcpServerComp, CWebSocketServerComp, CUdpServerComp)
 - **imtbase**: Base utilities (URL parameters, system status, model update binders)
-- **imtclientgql**: GraphQL client for health checks
-- **imthttp**: HTTP client and file transfer
+- **imtcrypt**: Key wrapper interface of the secret store
+
+imtcom does not depend on imthttp, imtrest or the GraphQL modules, they are built on top of it
+(see `Docs/Architecture/CommunicationStack.md`).
 
 ### Qt Framework Dependencies
 
@@ -914,8 +915,6 @@ Include/imtcom/
 │   │   └── CServerDispatcherComp.h/.cpp
 │   │
 │   ├── Connection Monitoring:
-│   │   ├── CAsyncConnectionCheckerComp.h/.cpp
-│   │   ├── CSimpleConnectionCheckerComp.h/.cpp
 │   │   └── CInternetConnectionCheckerComp.h/.cpp
 │   │
 │   ├── SSL/TLS Configuration:
@@ -939,10 +938,10 @@ Include/imtcom/
 
 ### Related ImtCore Modules
 
-- **imtrest** - REST server framework with HTTP and WebSocket implementations
+- **imtrest** - REST API on top of imthttp: servlets, file upload and download
 - **imtclientgql** - GraphQL client for server communication
 - **imtservergql** - GraphQL server with connection configuration API
-- **imthttp** - HTTP client and file transfer implementations
+- **imthttp** - Protocol and server layer: HTTP, WebSocket, TCP and UDP servers, HTTP clients
 - **imtbase** - Base utilities and system status monitoring
 - **imtqml** - QML integration for reactive UI updates
 - **imtauthgui** - GUI components for connection editing

@@ -251,7 +251,7 @@ function compileDocument(source, url, key, env, scope, info){
     let file = new FileModel(name, url).build(ast)
     file.url = key || name + '.qml'
     file.dir = dirOf(key || '')
-    file.createsComponents = source.includes('createComponent') || source.includes('resolvedUrl')
+    file.usesScopedQt = /createComponent|createQmlObject|resolvedUrl/.test(source)
     file.createsQmlObjects = source.includes('createQmlObject')
     let codegen = new RuntimeCodegen(file, env)
     if(info){

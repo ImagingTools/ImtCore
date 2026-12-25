@@ -80,6 +80,12 @@ bool CDuckConnectionEngine::CancelTransaction() const
 }
 
 
+bool CDuckConnectionEngine::IsTransactionActive() const
+{
+	return m_isTransactionActive;
+}
+
+
 QByteArray CDuckConnectionEngine::GetDatabaseDriverId() const
 {
 	return QByteArrayLiteral("DUCKDB");

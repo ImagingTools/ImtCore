@@ -26,6 +26,7 @@ private slots:
 	void FileOutsideHomeIsRefusedTest_data();
 	void FileOutsideHomeIsRefusedTest();
 	void PartOfFileIsGivenTest();
+	void UnusualRangeIsHandledTest();
 	void ProviderWithoutHomeGivesNothingTest();
 	void ResourcesAreGivenTest();
 

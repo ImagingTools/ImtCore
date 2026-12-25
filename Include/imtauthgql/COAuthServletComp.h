@@ -100,7 +100,7 @@ public:
 		I_ASSIGN(m_externalSignInEnabledAttrPtr, "ExternalSignInEnabled", "Offer the external identity providers of the application on the sign-in page", true, false);
 	I_END_COMPONENT;
 
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
 
 	// reimplemented (imtauth::IOAuthUserAuthenticator)
@@ -145,23 +145,23 @@ public:
 
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
-	virtual imtrest::ConstResponsePtr OnGet(
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
-	virtual imtrest::ConstResponsePtr OnPost(
+				const imthttp::CHttpRequest& request) const override;
+	virtual imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
 
 private:
-	imtrest::ConstResponsePtr HandleRequest(const QByteArray& method, const QByteArray& commandId, const HeadersMap& headers, const imtrest::CHttpRequest& request) const;
-	imtrest::ConstResponsePtr SendResponse(const imtauth::COAuthAuthorizationServer::HttpResponse& response, const imtrest::IRequest& request) const;
+	imthttp::ConstResponsePtr HandleRequest(const QByteArray& method, const QByteArray& commandId, const HeadersMap& headers, const imthttp::CHttpRequest& request) const;
+	imthttp::ConstResponsePtr SendResponse(const imtauth::COAuthAuthorizationServer::HttpResponse& response, const imthttp::IRequest& request) const;
 	QByteArray GetApplicationId() const;
 	QString GetIssuerUrl() const;
 	bool IsEnabled() const;

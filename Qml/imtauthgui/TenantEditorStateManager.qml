@@ -66,6 +66,9 @@ QtObject {
 	readonly property bool canChangeOrganizationName: stateManager.hasPermission("/OrganizationManagement/Edit/ChangeName")
 	readonly property bool canChangeOrganizationDescription: stateManager.hasPermission("/OrganizationManagement/Edit/ChangeDescription")
 	readonly property bool canEditOrganization: stateManager.hasAnyPermission(["/OrganizationManagement/Edit/ChangeName", "/OrganizationManagement/Edit/ChangeDescription"])
+	// The server decides, no permission gives it: the owner, the creator and the system administrators
+	readonly property bool canSwitchOrganizationActive: stateManager.isNewTenant
+		|| (stateManager.tenantData ? stateManager.tenantData.m_canSwitchOrganizationActive === true : false)
 
 	readonly property bool canViewOrganizationMembers: stateManager.hasPermission("/OrganizationManagement/Members/View")
 	readonly property bool canInviteOrganizationMember: stateManager.hasPermission("/OrganizationManagement/Members/Edit/Invite")

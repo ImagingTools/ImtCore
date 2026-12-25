@@ -3,6 +3,9 @@
 
 
 // Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QUrl>
 #include <QtCore/QFile>
@@ -23,9 +26,9 @@
 #include <imtclientgql/imtclientgql.h>
 #include <imtgql/CGqlResponse.h>
 #include <imtgql/CGqlRequest.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
 
 
 
@@ -104,11 +107,24 @@ IGqlClient::GqlResult CWebSocketClientComp::SendRequest(GqlRequestPtr requestPtr
 		QCoreApplication::processEvents();
 		QWriteLocker writeLock(&m_queryDataMapLock);
 		if (m_queryDataMap.contains(key)){
-			imtgql::CGqlResponse* responsePtr = new imtgql::CGqlResponse(requestPtr);
-			responsePtr->SetResponseData(m_queryDataMap.value(key));
-			retVal.SetPtr(responsePtr);
+			const QueryData queryData = m_queryDataMap.take(key);
+			if (queryData.httpStatus >= 400){
+				// The same result as over HTTP (see CApiClientComp)
+				const QString message = QJsonDocument::fromJson(queryData.body).object()
+							.value(QStringLiteral("errors")).toArray().at(0).toObject()
+							.value(QStringLiteral("message")).toString();
+				const bool isAccessDenied = (queryData.httpStatus == 401) || (queryData.httpStatus == 403);
 
-			m_queryDataMap.remove(key);
+				return {
+							{},
+							isAccessDenied ? EC_ACCESS_DENIED : EC_NETWORK,
+							message.isEmpty() ? QStringLiteral("HTTP status %1").arg(queryData.httpStatus) : message,
+							queryData.httpStatus};
+			}
+
+			imtgql::CGqlResponse* responsePtr = new imtgql::CGqlResponse(requestPtr);
+			responsePtr->SetResponseData(queryData.body);
+			retVal.SetPtr(responsePtr);
 
 			return {retVal, EC_NONE, {}};
 		}
@@ -132,7 +148,7 @@ bool CWebSocketClientComp::SendRequestNoWait(GqlRequestPtr requestPtr, imtbase::
 }
 
 
-// reimplemented (imtrest::ITransport)
+// reimplemented (imthttp::ITransport)
 
 bool CWebSocketClientComp::SendData(const QByteArray& data) const
 {
@@ -143,15 +159,15 @@ bool CWebSocketClientComp::SendData(const QByteArray& data) const
 }
 
 
-// reimplemented (imtrest::IResponseDispatcher)
+// reimplemented (imthttp::IResponseDispatcher)
 
-bool CWebSocketClientComp::SendResponse(const QByteArray& /*requestId*/, imtrest::ConstResponsePtr& response) const
+bool CWebSocketClientComp::SendResponse(const QByteArray& /*requestId*/, imthttp::ConstResponsePtr& response) const
 {
 	QByteArray body = response->GetData();
 
-	const imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<const imtrest::CHttpResponse*>(response.GetPtr());
+	const imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<const imthttp::CHttpResponse*>(response.GetPtr());
 	if (httpResponsePtr != nullptr && !body.isEmpty()){
-		imtrest::IResponse::Headers headers = response->GetHeaders();
+		imthttp::IResponse::Headers headers = response->GetHeaders();
 		body = QStringLiteral(R"({"type": "query_data","id": "%1","payload": %2})")
 				   .arg(headers.value("id"), body).toUtf8();
 	}
@@ -160,7 +176,7 @@ bool CWebSocketClientComp::SendResponse(const QByteArray& /*requestId*/, imtrest
 }
 
 
-bool CWebSocketClientComp::SendRequest(const QByteArray& /*requestId*/, imtrest::ConstRequestPtr& request) const
+bool CWebSocketClientComp::SendRequest(const QByteArray& /*requestId*/, imthttp::ConstRequestPtr& request) const
 {
 	QByteArray body = request->GetBody();
 
@@ -419,29 +435,32 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 		return;
 	}
 
-	istd::TDelPtr<imtrest::CWebSocketRequest> webSocketRequest(new imtrest::CWebSocketRequest(*m_protocolEngineCompPtr.GetPtr()));
+	istd::TDelPtr<imthttp::CWebSocketRequest> webSocketRequest(new imthttp::CWebSocketRequest(*m_protocolEngineCompPtr.GetPtr()));
 	webSocketRequest->SetBody(message.toUtf8());
 	webSocketRequest->SetConnectionId(m_connectionId);
 
-	imtrest::ConstResponsePtr responsePtr;
-	imtrest::CWebSocketRequest::MethodType methodType = webSocketRequest->GetMethodType();
+	imthttp::ConstResponsePtr responsePtr;
+	imthttp::CWebSocketRequest::MethodType methodType = webSocketRequest->GetMethodType();
 
-	if (methodType != imtrest::CWebSocketRequest::MT_KEEP_ALIVE && methodType != imtrest::CWebSocketRequest::MT_KEEP_ALIVE_ACK){
+	if (methodType != imthttp::CWebSocketRequest::MT_KEEP_ALIVE && methodType != imthttp::CWebSocketRequest::MT_KEEP_ALIVE_ACK){
 		SendVerboseMessage(message, "OnWebSocketTextMessageReceived");
 	}
 	if (
-			methodType == imtrest::CWebSocketRequest::MT_CONNECTION_ACK ||
-			methodType == imtrest::CWebSocketRequest::MT_KEEP_ALIVE ||
-			methodType == imtrest::CWebSocketRequest::MT_KEEP_ALIVE_ACK
+			methodType == imthttp::CWebSocketRequest::MT_CONNECTION_ACK ||
+			methodType == imthttp::CWebSocketRequest::MT_KEEP_ALIVE ||
+			methodType == imthttp::CWebSocketRequest::MT_KEEP_ALIVE_ACK
 			){
 	}
-	else if (methodType == imtrest::CWebSocketRequest::MT_QUERY_DATA){
+	else if (methodType == imthttp::CWebSocketRequest::MT_QUERY_DATA){
 		// Envelope is {"type":"query_data","id":"...","payload":{...GQL JSON...}}.
 		// Callers of SendRequest expect the GraphQL body only.
-		QByteArray gqlBody = webSocketRequest->GetBody();
+		QueryData queryData;
+		QByteArray& gqlBody = queryData.body;
+		gqlBody = webSocketRequest->GetBody();
 		{
 			const QJsonDocument envelope = QJsonDocument::fromJson(gqlBody);
 			if (envelope.isObject()){
+				queryData.httpStatus = envelope.object().value(QStringLiteral("status")).toInt();
 				const QJsonValue payloadVal = envelope.object().value(QStringLiteral("payload"));
 				if (payloadVal.isObject()){
 					gqlBody = QJsonDocument(payloadVal.toObject()).toJson(QJsonDocument::Compact);
@@ -452,24 +471,24 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 			}
 		}
 		QWriteLocker writeLock(&m_queryDataMapLock);
-		m_queryDataMap.insert(webSocketRequest->GetRequestId(), gqlBody);
+		m_queryDataMap.insert(webSocketRequest->GetQueryId(), queryData);
 		writeLock.unlock();
 
 		emit EmitQueryDataReceived(1);
 	}
-	else if (	methodType == imtrest::CWebSocketRequest::MT_ERROR ||
-				methodType == imtrest::CWebSocketRequest::MT_START_ACK ||
-				methodType == imtrest::CWebSocketRequest::MT_START ||
-				methodType == imtrest::CWebSocketRequest::MT_DATA){
+	else if (	methodType == imthttp::CWebSocketRequest::MT_ERROR ||
+				methodType == imthttp::CWebSocketRequest::MT_START_ACK ||
+				methodType == imthttp::CWebSocketRequest::MT_START ||
+				methodType == imthttp::CWebSocketRequest::MT_DATA){
 		responsePtr = m_clientRequestHandlerCompPtr->ProcessRequest(*webSocketRequest);
-		if (methodType == imtrest::CWebSocketRequest::MT_START){
+		if (methodType == imthttp::CWebSocketRequest::MT_START){
 			m_startQueries.PushBack(webSocketRequest.PopPtr());
 		}
 	}
 	else{
-		if (methodType == imtrest::CWebSocketRequest::MT_QUERY && m_httpProtocolEngineCompPtr.IsValid() && m_serverRequestHandlerCompPtr.IsValid()){
-			imtrest::IRequestUniquePtr requestPtr = m_httpProtocolEngineCompPtr->CreateRequest(*m_serverRequestHandlerCompPtr);
-			imtrest::CHttpRequest* newHttpRequestPtr = dynamic_cast<imtrest::CHttpRequest*>(requestPtr.GetPtr());
+		if (methodType == imthttp::CWebSocketRequest::MT_QUERY && m_httpProtocolEngineCompPtr.IsValid() && m_serverRequestHandlerCompPtr.IsValid()){
+			imthttp::IRequestUniquePtr requestPtr = m_httpProtocolEngineCompPtr->CreateRequest(*m_serverRequestHandlerCompPtr);
+			imthttp::CHttpRequest* newHttpRequestPtr = dynamic_cast<imthttp::CHttpRequest*>(requestPtr.GetPtr());
 			if (newHttpRequestPtr != nullptr){
 				QByteArray clientId = webSocketRequest->GetClientId();
 
@@ -480,10 +499,10 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 				for (QString& key: headers.keys()){
 					newHttpRequestPtr->SetHeader(key.toUtf8().toLower(), headers.value(key).toString().toUtf8());
 				}
-				newHttpRequestPtr->SetHeader("id", webSocketRequest->GetRequestId());
+				newHttpRequestPtr->SetHeader("id", webSocketRequest->GetQueryId());
 				newHttpRequestPtr->SetBody(body);
 				newHttpRequestPtr->SetConnectionId(m_connectionId);
-				newHttpRequestPtr->SetMethodType(imtrest::CHttpRequest::MT_POST);
+				newHttpRequestPtr->SetMethodType(imthttp::CHttpRequest::MT_POST);
 				newHttpRequestPtr->SetCommandId("/" + *m_productId + "/graphql");
 
 				responsePtr = m_serverRequestHandlerCompPtr->ProcessRequest(*requestPtr.PopInterfacePtr());
@@ -495,8 +514,8 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 		QByteArray data = responsePtr->GetData();
 		// Server CSubscriptionManagerComp sends type=query with a correlation id and waits
 		// for type=query_data. Reply with the same envelope (same as SendResponse path).
-		if (methodType == imtrest::CWebSocketRequest::MT_QUERY){
-			const QByteArray queryRequestId = webSocketRequest->GetRequestId();
+		if (methodType == imthttp::CWebSocketRequest::MT_QUERY){
+			const QByteArray queryRequestId = webSocketRequest->GetQueryId();
 			if (!queryRequestId.isEmpty()){
 				const QByteArray payload = data.isEmpty() ? QByteArrayLiteral("{}") : data;
 				data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")

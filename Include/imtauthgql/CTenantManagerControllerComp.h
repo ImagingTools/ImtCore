@@ -14,8 +14,6 @@
 #include <imtauth/ITenantInvitationManager.h>
 #include <imtauth/IUserManager.h>
 #include <imtauth/ITenantConnectionRequestManager.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/IAddressBookProvider.h>
 #include <imtauth/IAuditLog.h>
 #include <imtbase/IObjectCollection.h>
@@ -37,7 +35,7 @@ public:
 		I_ASSIGN(m_invitationManagerCompPtr, "InvitationManager", "Tenant invitation manager, revokes the invitations of a removed member", false, "InvitationManager");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Collection of users", true, "UserCollection");
 		I_ASSIGN(m_connectionRequestManagerCompPtr, "TenantConnectionRequestManager", "Manager for tenant connection requests", false, "TenantConnectionRequestManager");
-		I_ASSIGN(m_addressBookProviderCompPtr, "AddressBookProvider", "Address book of an organization searched and cut into portions in the database; without it the requests and the connections are collected one by one", false, "AddressBookProvider");
+		I_ASSIGN(m_addressBookProviderCompPtr, "AddressBookProvider", "Address book of an organization searched and cut into portions in the database", true, "AddressBookProvider");
 		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: read by GetAuditMessages, written by the changes of the organizations", false, "AuditLog");
 	I_END_COMPONENT;
 
@@ -125,12 +123,6 @@ protected:
 				QString& errorMessage) const override;
 
 private:
-	/**
-		The address book collected from the manager of the connections, for a server without the provider: every request
-		and connection of the organization is read, then searched, ordered and cut into the portion.
-	*/
-	bool CollectAddressBook(const imtauth::AddressBookListRequest& request, imtauth::AddressBookPage& page) const;
-
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtauth::ITenantInvitationManager, m_invitationManagerCompPtr);

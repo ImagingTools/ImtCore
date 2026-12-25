@@ -123,31 +123,49 @@ function modelRows(model){
 }
 
 // QQuickItemView::setModel, QQuickRepeater::setModel: a new value equal to the model is no change (QVariant compares
-// JS values by content), the delegates stay
-function sameModel(a, b){
+// JS values by content), the delegates stay. seen: the pairs met before, an object of a -> the one of b or a Set of
+// them. A pair met again is the same as far as it was compared (a difference ends the comparison), so values that hold
+// themselves or share their objects are walked once.
+function sameModel(a, b, seen = new Map()){
     if(a === b) return true
     if(!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+    let met = seen.get(a)
+    if(met === undefined) seen.set(a, b)
+    else if(met instanceof Set){
+        if(met.has(b)) return true
+        met.add(b)
+    } else {
+        if(met === b) return true
+        seen.set(a, new Set([met, b]))
+    }
     if(Array.isArray(a)){
         if(!Array.isArray(b) || a.length !== b.length) return false
-        return a.every((item, i) => sameModel(item, b[i]))
+        return a.every((item, i) => sameModel(item, b[i], seen))
     }
     let proto = Object.getPrototypeOf(a)
     if((proto !== Object.prototype && proto !== null) || proto !== Object.getPrototypeOf(b)) return false
     let keys = Object.keys(a)
-    return keys.length === Object.keys(b).length && keys.every(key => key in b && sameModel(a[key], b[key]))
+    return keys.length === Object.keys(b).length && keys.every(key => key in b && sameModel(a[key], b[key], seen))
 }
 
 // QQuickItemView::setModel, QQuickRepeater::setModel: the model a JS value is set as is a QVariant copy of it, so a
 // new value is compared with the content the model had when it was set, not with what its objects hold since. A page
 // that writes into the objects of its model and sets them again in a new array gets its delegates made again.
+// copies: an object -> its copy. An object is copied once, the copy holds itself where the value does.
 const modelCopies = new WeakMap()
-function copyModel(value, depth){
+function copyModel(value, depth, copies = new Map()){
     if(!value || typeof value !== 'object' || depth > 64) return value
-    if(Array.isArray(value)) return value.map(item => copyModel(item, depth + 1))
+    let copy = copies.get(value)
+    if(copy) return copy
+    if(Array.isArray(value)){
+        copies.set(value, copy = new Array(value.length))
+        for(let i = 0; i < value.length; i++) copy[i] = copyModel(value[i], depth + 1, copies)
+        return copy
+    }
     let proto = Object.getPrototypeOf(value)
     if(proto !== Object.prototype && proto !== null) return value
-    let copy = Object.create(proto)
-    for(let key of Object.keys(value)) copy[key] = copyModel(value[key], depth + 1)
+    copies.set(value, copy = Object.create(proto))
+    for(let key of Object.keys(value)) copy[key] = copyModel(value[key], depth + 1, copies)
     return copy
 }
 // whether value set as the model of owner (old before) is another model; keeps the copy to compare the next one with

@@ -21,8 +21,8 @@
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/CollectionDocumentService.h>
 
@@ -34,13 +34,18 @@ namespace
 const QByteArray s_requestId = QByteArrayLiteral("1b4e28ba-2fa1-11d2-883f-0016d3cca427");
 
 
-class CProtocolEngineStub: virtual public imtrest::IProtocolEngine
+class CProtocolEngineStub: virtual public imthttp::IProtocolEngine
 {
 public:
-	// reimplemented (imtrest::IProtocolEngine)
+	// reimplemented (imthttp::IProtocolEngine)
 	QByteArray GetProtocolTypeId() const override
 	{
 		return QByteArrayLiteral("websocket");
+	}
+
+	imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_STREAMING;
 	}
 
 	const iser::IVersionInfo* GetProtocolVersion() const override
@@ -53,13 +58,13 @@ public:
 		return false;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequest(const imtrest::IRequestServlet& /*requestHandler*/) const override
+	imthttp::IRequestUniquePtr CreateRequest(const imthttp::IRequestServlet& /*requestHandler*/) const override
 	{
 		return nullptr;
 	}
 
-	imtrest::IRequestUniquePtr CreateRequestForSend(
-				const imtrest::IRequestServlet& /*requestHandler*/,
+	imthttp::IRequestUniquePtr CreateRequestForSend(
+				const imthttp::IRequestServlet& /*requestHandler*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -67,8 +72,8 @@ public:
 		return nullptr;
 	}
 
-	imtrest::IResponseUniquePtr CreateResponse(
-				const imtrest::IRequest& /*request*/,
+	imthttp::IResponseUniquePtr CreateResponse(
+				const imthttp::IRequest& /*request*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -159,7 +164,7 @@ imtgql::CGqlRequest CreateWorkspaceSubscription(
 QJsonObject PublishDocumentChanged(const imtgql::IGqlContext::Headers* headersPtr)
 {
 	CProtocolEngineStub engine;
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 
 	icomp::TSimSharedComponentPtr<CTestableCollectionDocumentServicePublisher> publisherPtr;
@@ -221,7 +226,7 @@ QByteArray GetWorkspaceIdOf(const QByteArray& login, const QByteArray& tenantId)
 int CountWorkspaceNotifications(const QByteArray& workspaceId)
 {
 	CProtocolEngineStub engine;
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId("connection");
 
 	icomp::TSimSharedComponentPtr<CTestableCollectionDocumentServicePublisher> publisherPtr;
@@ -267,7 +272,7 @@ int CountWorkspaceNotifications(const QByteArray& workspaceId)
 void CTestableCollectionDocumentServicePublisher::AddSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& commandId,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			imtgql::IGqlContextSharedPtr contextPtr)
 {
 	RequestNetworks subscriber;
@@ -287,7 +292,7 @@ bool CTestableCollectionDocumentServicePublisher::PushDataToSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& commandId,
 			const QByteArray& data,
-			const imtrest::IRequest& /*networkRequest*/,
+			const imthttp::IRequest& /*networkRequest*/,
 			const bool /*useAwsStyle*/) const
 {
 	const_cast<CTestableCollectionDocumentServicePublisher*>(this)->m_pushedData.append({subscriptionId, commandId, data});
@@ -393,7 +398,7 @@ void CCollectionDocumentServicePublisherTest::CachedUndoRedoPerWorkspaceTest()
 	publisherPtr->InsertMultiAttr("CommandIds", QString(sdl::V1_0::imtbase::COnUndoRedoChangedGqlRequest::GetCommandId()));
 	publisherPtr->SetIntAttr("CloseDocumentTimeout", timeout);
 	publisherPtr->InitComponent();
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId(QByteArrayLiteral("connection"));
 
 	CUndoManagerStub undoManager;
@@ -458,7 +463,7 @@ void CCollectionDocumentServicePublisherTest::IdleDocumentPerWorkspaceTest()
 	publisherPtr->SetIntAttr("CloseDocumentTimeout", 1);
 	publisherPtr->SetRef("DocumentService", servicePtr);
 	publisherPtr->InitComponent();
-	imtrest::CWebSocketRequest networkRequest(engine);
+	imthttp::CWebSocketRequest networkRequest(engine);
 	networkRequest.SetConnectionId(QByteArrayLiteral("connection"));
 
 	QString errorMessage;

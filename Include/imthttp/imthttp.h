@@ -4,14 +4,18 @@
 
 /**
 	\namespace imthttp
-	\brief HTTP Client and File Transfer Module
+	\brief Protocol and server layer: HTTP, WebSocket, TCP and UDP
 
-	The \b imthttp module provides HTTP-based file transfer capabilities,
-	enabling file uploads and downloads via HTTP/HTTPS protocols with
-	simple, straightforward API.
+	The \b imthttp module contains the interfaces of the network protocols (requests, responses, protocol engines and
+	servlets), the servers and the worker threads that process the requests, the parsing and the streaming of HTTP
+	messages and the HTTP clients.
+
+	It does not know what the requests are about: the servlets of the REST API are in \b imtrest, GraphQL is in
+	\b imtgql, \b imtclientgql and \b imtservergql. These modules use \b imthttp, never the other way round
+	(see Docs/Architecture/CommunicationStack.md).
 */
 
 namespace imthttp
 {
-	// Namespace for HTTP client and file transfer
+	// Namespace for the protocol and server layer
 }

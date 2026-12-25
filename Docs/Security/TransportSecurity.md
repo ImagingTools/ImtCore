@@ -27,7 +27,7 @@ server then logs a warning on every start. Do not set it in a product.
 
 ## Unencrypted connections
 
-`imtrest::CTcpServerComp` and `imtrest::CWebSocketServerComp` have the attribute
+`imthttp::CTcpServerComp` and `imthttp::CWebSocketServerComp` have the attribute
 `AllowUnencryptedRemoteConnections` (exported by `HttpServerFramework` and
 `WebSocketServerFramework` under the same name):
 
@@ -45,5 +45,5 @@ listen at all, as before.
 
 ## Tests
 
-`imtrestTest`: `CSslProtocolPolicyTest` (which settings are raised, the configuration that a
+`imthttpTest`: `CSslProtocolPolicyTest` (which settings are raised, the configuration that a
 server gets, the default of a new setting).

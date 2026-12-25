@@ -113,6 +113,19 @@ bool CContractDelegatedAccessComp::HasDelegatedAccess(const QByteArray& userId, 
 }
 
 
+// protected methods
+
+// reimplemented (icomp::CComponentBase)
+
+void CContractDelegatedAccessComp::OnComponentCreated()
+{
+	BaseClass::OnComponentCreated();
+
+	// The contracts make the tables the grants are selected from
+	m_contractProviderCompPtr.EnsureInitialized();
+}
+
+
 // private methods
 
 bool CContractDelegatedAccessComp::VisitAudiencePermissions(
@@ -121,7 +134,7 @@ bool CContractDelegatedAccessComp::VisitAudiencePermissions(
 			const QByteArray& productId,
 			const AudienceVisitor& visitor) const
 {
-	if (!m_contractAudienceCompPtr.IsValid() || userId.isEmpty() || productId.isEmpty()){
+	if (userId.isEmpty() || productId.isEmpty()){
 		return true;
 	}
 
@@ -218,9 +231,8 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(
 		return false;
 	}
 
-	bool isRead = true;
 	if (groupIds.isEmpty()){
-		return isRead;
+		return true;
 	}
 
 	QHash<QByteArray, QSet<QByteArray>> grantorScopes;
@@ -245,83 +257,21 @@ bool CContractDelegatedAccessComp::VisitUserAllocations(
 		}
 	};
 
-	// The grants selected in the database: the cost does not follow the number of the contracts. The tables are made
-	// with the collections, which are created when first used: until then the contracts are read
+	// The grants selected in the database: the cost does not follow the number of the contracts
 	ContractGrants grants;
-	if (m_grantProviderCompPtr.IsValid()
-				&& m_grantProviderCompPtr->GetGrantsInForce(homeTenantIds, QByteArrayList(groupIds.cbegin(), groupIds.cend()), grantorTenantId, productId, grants)){
-		for (const ContractGrant& grant : std::as_const(grants)){
-			IContractInfo::Allocation allocation;
-			allocation.grantorTenantId = grant.grantorTenantId;
-			allocation.granteeTenantId = grant.granteeTenantId;
-			allocation.permissionIds = grant.permissionIds;
-			visitBounded(allocation);
-		}
-
-		return true;
+	if (!m_grantProviderCompPtr->GetGrantsInForce(homeTenantIds, QByteArrayList(groupIds.cbegin(), groupIds.cend()), grantorTenantId, productId, grants)){
+		return false;
 	}
 
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	for (const QByteArray& homeTenantId : std::as_const(homeTenantIds)){
-		if (homeTenantId == grantorTenantId){
-			continue;
-		}
-
-		// The groups the organization chose for all its contracts, read once and only when a contract follows them
-		IContractPartyPrivateInfoUniquePtr organizationRecordPtr;
-		bool isOrganizationRecordRead = false;
-
-		// Only the contracts that give the organization something: not every contract it is a party of
-		bool areContractsRead = false;
-		const ContractInfoList contracts = m_contractProviderCompPtr->GetContractsGivingTo({homeTenantId}, grantorTenantId, productId, &areContractsRead);
-		isRead = isRead && areContractsRead;
-
-		for (const IContractInfoSharedPtr& contractPtr : contracts){
-			if (!contractPtr.IsValid() || contractPtr->GetProductId() != productId){
-				continue;
-			}
-
-			IContractPartyPrivateInfoUniquePtr privateInfoPtr;
-			for (const IContractInfo::Allocation& allocation : contractPtr->GetAllocations()){
-				if (allocation.granteeTenantId != homeTenantId || (!grantorTenantId.isEmpty() && allocation.grantorTenantId != grantorTenantId)){
-					continue;
-				}
-
-				if (!IsAllocationInForce(*contractPtr, allocation, now)){
-					continue;
-				}
-
-				// The party decides which of its groups get the permissions; no group is nobody
-				if (!privateInfoPtr.IsValid()){
-					privateInfoPtr = m_contractProviderCompPtr->GetPrivateInfo(contractPtr->GetContractId(), homeTenantId);
-					if (!privateInfoPtr.IsValid()){
-						isRead = false;
-
-						break;
-					}
-				}
-
-				QByteArrayList allocationGroupIds;
-				if (!FindAllocationGroupIds(*privateInfoPtr, allocation.allocationId, allocationGroupIds) && !privateInfoPtr->IsReceivedGroupsChosen()
-							&& !isOrganizationRecordRead){
-					isOrganizationRecordRead = true;
-					organizationRecordPtr = m_contractProviderCompPtr->GetPrivateInfo(GetOrganizationRecordId(productId), homeTenantId);
-					isRead = isRead && organizationRecordPtr.IsValid();
-				}
-
-				bool isGroupOfUser = false;
-				for (const QByteArray& groupId : GetReceivedGroupIds(*privateInfoPtr, organizationRecordPtr.GetPtr(), allocation.allocationId)){
-					isGroupOfUser = isGroupOfUser || groupIds.contains(groupId);
-				}
-
-				if (isGroupOfUser){
-					visitBounded(allocation);
-				}
-			}
-		}
+	for (const ContractGrant& grant : std::as_const(grants)){
+		IContractInfo::Allocation allocation;
+		allocation.grantorTenantId = grant.grantorTenantId;
+		allocation.granteeTenantId = grant.granteeTenantId;
+		allocation.permissionIds = grant.permissionIds;
+		visitBounded(allocation);
 	}
 
-	return isRead;
+	return true;
 }
 
 

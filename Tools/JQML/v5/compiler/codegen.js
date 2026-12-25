@@ -518,7 +518,7 @@ class Codegen {
                     return (scope === file.scopes[0] && shadowed(name) ? this.scopedRoot(file, root) : root) + '.' + name
                 }
             }
-            if(name === 'Qt') return file.createsComponents || file.createsQmlObjects ? file.typeRef.ref + '$qt' : 'JQ.Qt'
+            if(name === 'Qt') return file.usesScopedQt ? file.typeRef.ref + '$qt' : 'JQ.Qt'
             if(file.scriptImports && file.scriptImports.has(name)) return 'JQ.si(' + file.scriptImports.get(name) + ',' + this.documentScope(file, el) + ')'
             if(file.namespaces.has(name)){
                 let source = file.namespaces.get(name)
@@ -569,7 +569,7 @@ class Codegen {
             }
         }
         // x.createQmlObject(...) creates in the context of the call: the file, the scope and the names of its ids
-        if(file.createsQmlObjects || file.createsComponents){
+        if(file.usesScopedQt){
             resolve.callingContext = () => ({ qt: file.typeRef.ref + '$qt', scope: '$s', ids: this.scopeInfo(file, el.scope) })
         }
         return resolve
@@ -1466,12 +1466,16 @@ class Codegen {
             // most types of a bundle are never used: the registries hold the accessor, the class is made on the first use
             this.out.push('let ' + className + '=null;function ' + className + '$(){return ' + className + '||' + className + '$init()}' + className + '$.$lazy=true;')
             if(!file.inlineOf) this.out.push('JQ.files[' + url + ']=' + className + '$;')
+            // the other aliases of the file in its .qrc; the own url of another file wins
+            for(let alias of file.urlAliases || []){
+                if(!this.files.has(alias)) this.out.push('JQ.files[' + JSON.stringify(alias) + ']=' + className + '$;')
+            }
             if(file.module && !file.inlineOf) this.out.push(className + '$.$qmlModule=' + JSON.stringify(file.module) + ';' + className + '$.$qmlName=' + JSON.stringify(file.name) + ';' + className + '$.$qmlVersion=' + JSON.stringify(file.qmlVersion) + ';')
             if(file.module && !file.inlineOf) this.out.push('JQ.qmlModule(' + JSON.stringify(file.module) + ')[' + JSON.stringify(file.name) + ']=' + className + '$;')
         }
         let start = this.out.length
         this.emitClass(file, root, className, true)
-        if(file.createsComponents || file.createsQmlObjects) this.out.push('const ' + className + '$qt=JQ.Qt.$at(' + url + ');')
+        if(file.usesScopedQt) this.out.push('const ' + className + '$qt=JQ.Qt.$at(' + url + ');')
         if(file.singleton) this.out.push(className + '.$singleton=true;')
         this.prepareBody(file, root)
 

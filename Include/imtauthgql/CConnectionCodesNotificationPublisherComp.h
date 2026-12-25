@@ -11,8 +11,6 @@
 
 // ImtCore includes
 #include <imtauth/ITenantConnectionRequestManager.h>
-#include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauth/ITenantConnectionInfo.h>
 #include <imtauth/ITenantManager.h>
 #include <imtservergql/CGqlPublisherCompBase.h>
 #include <imtbase/IObjectCollection.h>

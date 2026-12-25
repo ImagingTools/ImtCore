@@ -47,7 +47,7 @@ ViewBase {
 		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canChangeOrganizationDescription)
 		: false
 	readonly property bool __canEditIsActive: generalPage.stateManager
-		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canEditOrganization)
+		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canSwitchOrganizationActive)
 		: false
 	readonly property bool __isNewTenant: generalPage.stateManager ? generalPage.stateManager.isNewTenant : false
 	// The users to pick the owner from are listed only to whoever may view users

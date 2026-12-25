@@ -11,7 +11,7 @@
 
 // ImtCore includes
 #include <imtauth/ContractState.h>
-#include <imtauth/ITenantConnectionInfo.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauthdb/imtauthdb.h>
 #include <imtdb/imtdb.h>
 
@@ -166,7 +166,7 @@ bool CCounterpartyProviderComp::MarkAddressBook(const QByteArray& tenantId, QLis
 				R"(SELECT CASE WHEN "TenantAId" = %1 THEN "TenantBId" ELSE "TenantAId" END AS "PartnerId" FROM "%2" )"
 				R"(WHERE (("TenantAId" = %1 AND "TenantBId" IN (%3)) OR ("TenantBId" = %1 AND "TenantAId" IN (%3))) AND "Status" = %4;)")
 				.arg(tenantLiteral, QString::fromUtf8(*m_connectionsTableNameAttrPtr), partnerList)
-				.arg(int(imtauth::ITenantConnectionInfo::CS_ACTIVE));
+				.arg(int(imtauth::TenantConnection::S_ACTIVE));
 
 	QSqlError sqlError;
 	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(queryText.toUtf8(), &sqlError, true);

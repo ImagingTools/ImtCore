@@ -7,9 +7,6 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Tenants.h>
 
 
-// STL includes
-#include <algorithm>
-
 // Qt includes
 #include <QtCore/QSet>
 #include <QtCore/QMap>
@@ -67,6 +64,29 @@ bool UserExists(const imtbase::IObjectCollection* userCollectionPtr, const QByte
 
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	return userCollectionPtr->GetObjectData(userId, dataPtr) && dataPtr.GetPtr() != nullptr;
+}
+
+
+/// The active member of the request leaves the organization: the members it sends are without the member itself
+bool IsLeavingTenant(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArray& tenantId,
+			const QSet<QByteArray>& newUserIds)
+{
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || (!contextPtr->GetTenantId().isEmpty() && contextPtr->GetTenantId() != tenantId)){
+		return false;
+	}
+
+	const QByteArray userId = contextPtr->GetUserId();
+	if (userId.isEmpty() || newUserIds.contains(userId)){
+		return false;
+	}
+
+	const imtauth::ITenantMembershipUniquePtr membershipPtr = membershipManager.FindMembership(userId, tenantId);
+
+	return membershipPtr.IsValid() && membershipPtr->IsActive();
 }
 
 
@@ -460,26 +480,61 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
+	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
+	QSet<QByteArray> newUserIds;
+	if (syncsMembers){
+		for (const auto& member : *arguments.input->members){
+			if (member->id){
+				newUserIds << *member->id;
+			}
+		}
+	}
+
+	// Who may change any field gets in, and a member who leaves; each changed field is checked by its own right below
 	QString accessError;
-	if (!HasTenantManageAccess(
+	if (!(syncsMembers && IsLeavingTenant(*m_membershipManagerCompPtr, gqlRequest, tenantId, newUserIds)) && !HasTenantManageAccess(
 				*m_tenantManagerCompPtr.GetPtr(),
 				m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
 				gqlRequest,
 				tenantId,
-				GetEditOrganizationPermissions(),
+				GetEditOrganizationPermissions() + QByteArrayList{s_inviteOrganizationMemberPermission, s_excludeOrganizationMemberPermission},
 				accessError)){
 		response.errorMessage = accessError;
 		response.success = false;
 		return response;
 	}
 
+	QString permissionError;
+	auto checkPermission = [this, &gqlRequest, &tenantId, &permissionError](const QByteArray& permission){
+		QString leafError;
+		if (HasTenantManageAccess(
+					*m_tenantManagerCompPtr.GetPtr(),
+					m_membershipManagerCompPtr.IsValid() ? m_membershipManagerCompPtr.GetPtr() : nullptr,
+					gqlRequest,
+					tenantId,
+					{permission},
+					leafError)){
+			return true;
+		}
+
+		permissionError = QStringLiteral("Permission denied: %1").arg(QString::fromUtf8(permission));
+
+		return false;
+	};
+
+	// The stored name sent back is no change, even if it was stored before the names were trimmed
 	QString name = currentTenantPtr->GetTenantName();
-	if (arguments.input->name){
-		name = *arguments.input->name;
+	if (arguments.input->name && *arguments.input->name != name){
+		name = NormalizeTenantName(*arguments.input->name);
 	}
-	name = NormalizeTenantName(name);
-	if (name.isEmpty()){
+	if (NormalizeTenantName(name).isEmpty()){
 		response.errorMessage = QStringLiteral("Organization name is required");
+		response.success = false;
+		return response;
+	}
+
+	if (name != currentTenantPtr->GetTenantName() && !checkPermission(s_changeOrganizationNamePermission)){
+		response.errorMessage = permissionError;
 		response.success = false;
 		return response;
 	}
@@ -490,18 +545,35 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		return response;
 	}
 
-
 	QString description = currentTenantPtr->GetTenantDescription();
 	if (arguments.input->description){
 		description = *arguments.input->description;
 	}
 
-	QByteArray ownerId = currentTenantPtr->GetOwnerId();
-	bool updateOwner = false;
+	if (description != currentTenantPtr->GetTenantDescription() && !checkPermission(s_changeOrganizationDescriptionPermission)){
+		response.errorMessage = permissionError;
+		response.success = false;
+		return response;
+	}
 
-	if (arguments.input->ownerId){
+	QByteArray ownerId = currentTenantPtr->GetOwnerId();
+	const bool updateOwner = arguments.input->ownerId && *arguments.input->ownerId != ownerId;
+	if (updateOwner){
 		ownerId = *arguments.input->ownerId;
-		updateOwner = true;
+
+		const imtgql::IGqlContext* ownerContextPtr = gqlRequest.GetRequestContext();
+		QString ownerError = QStringLiteral("Membership manager is not configured");
+		if (!m_membershipManagerCompPtr.IsValid() || !CheckTenantOwnerChange(
+					*m_membershipManagerCompPtr,
+					*currentTenantPtr,
+					ownerId,
+					ownerContextPtr != nullptr ? ownerContextPtr->GetUserId() : QByteArray(),
+					IsSuperuserRequest(gqlRequest),
+					ownerError)){
+			response.errorMessage = ownerError;
+			response.success = false;
+			return response;
+		}
 
 		if (!m_userCollectionCompPtr.IsValid()){
 			response.errorMessage = QStringLiteral("User collection is not configured");
@@ -540,34 +612,58 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 	imtauth::IAuditLog* auditLogPtr = m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr;
 
 	// The members to sync are read before anything changes
-	const bool syncsMembers = m_membershipManagerCompPtr.IsValid() && arguments.input->members;
 	QSet<QByteArray> currentUserIds;
 	QMap<QByteArray, QByteArray> userIdToMembershipId; // userId -> membershipId
-	QSet<QByteArray> newUserIds;
+	QSet<QByteArray> addedUserIds;
 	QSet<QByteArray> keptUserIds;
 	if (syncsMembers){
-		for (const QByteArray& msId : m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId)){
+		// A member that was not read would look like a new one, and its removal would be left out
+		bool areMembersRead = false;
+		for (const QByteArray& msId : m_membershipManagerCompPtr->GetMembershipsByTenant(tenantId, &areMembersRead)){
 			imtauth::ITenantMembershipUniquePtr msPtr = m_membershipManagerCompPtr->GetMembership(msId);
-			if (msPtr.IsValid()){
-				currentUserIds.insert(msPtr->GetUserId());
-				userIdToMembershipId[msPtr->GetUserId()] = msId;
+			if (!msPtr.IsValid()){
+				areMembersRead = false;
+				break;
 			}
+
+			currentUserIds.insert(msPtr->GetUserId());
+			userIdToMembershipId[msPtr->GetUserId()] = msId;
 		}
 
-		for (const auto& member : *arguments.input->members){
-			if (member->id){
-				newUserIds << *member->id;
-			}
+		if (!areMembersRead){
+			response.errorMessage = QStringLiteral("The members of the organization could not be read. Try again.");
+			response.success = false;
+			return response;
 		}
 
 		// The owner and the creator are never removed, as in the organization editor
 		keptUserIds = newUserIds;
 		keptUserIds << ownerId << currentTenantPtr->GetCreatorId();
 
-		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
-		// and its members change; the invitations already revoked stay revoked, which takes away no member's access.
 		const imtgql::IGqlContext* removalContextPtr = gqlRequest.GetRequestContext();
 		const QByteArray revokedByUserId = removalContextPtr != nullptr ? removalContextPtr->GetUserId() : QByteArray();
+
+		// As in the organization editor, a member who leaves needs no right
+		QSet<QByteArray> excludedUserIds = currentUserIds - keptUserIds;
+		excludedUserIds.remove(revokedByUserId);
+		addedUserIds = newUserIds - currentUserIds;
+		if ((!excludedUserIds.isEmpty() && !checkPermission(s_excludeOrganizationMemberPermission))
+					|| (!addedUserIds.isEmpty() && !checkPermission(s_inviteOrganizationMemberPermission))){
+			response.errorMessage = permissionError;
+			response.success = false;
+			return response;
+		}
+
+		for (const QByteArray& uid : addedUserIds){
+			if (!imtbase::isValidUuid(uid) || (m_userCollectionCompPtr.IsValid() && !UserExists(m_userCollectionCompPtr.GetPtr(), uid))){
+				response.errorMessage = QStringLiteral("User '%1' not found").arg(QString::fromUtf8(uid));
+				response.success = false;
+				return response;
+			}
+		}
+
+		// A removed member's pending invitations go first, as on the other removal paths. A failure stops before the organization
+		// and its members change; the invitations already revoked stay revoked, which takes away no member's access.
 		for (const QByteArray& uid : currentUserIds){
 			if (keptUserIds.contains(uid) || !m_invitationManagerCompPtr.IsValid()){
 				continue;
@@ -630,9 +726,15 @@ sdl::V1_0::imtauth::CUpdateTenantPayload CTenantManagerControllerComp::OnUpdateT
 		}
 
 		// Add memberships for new users
-		for (const QByteArray& uid : newUserIds){
-			if (!currentUserIds.contains(uid) && !m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
+		for (const QByteArray& uid : addedUserIds){
+			if (!m_membershipManagerCompPtr->AddMembership(uid, tenantId).isEmpty()){
 				WriteApplicationAuditMessage(auditLogPtr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, uid);
+			}
+			else if (!m_membershipManagerCompPtr->IsMember(uid, tenantId)){
+				// A user another request added meanwhile is a member as wanted
+				response.errorMessage = QStringLiteral("A member could not be added. Try again.");
+				response.success = false;
+				return response;
 			}
 		}
 	}
@@ -1198,10 +1300,7 @@ sdl::V1_0::imtauth::CGetAddressBookPayload CTenantManagerControllerComp::OnGetAd
 	}
 
 	imtauth::AddressBookPage page;
-	const bool isRead = m_addressBookProviderCompPtr.IsValid()
-				? m_addressBookProviderCompPtr->ListAddressBook(listRequest, page)
-				: CollectAddressBook(listRequest, page);
-	if (!isRead){
+	if (!m_addressBookProviderCompPtr.IsValid() || !m_addressBookProviderCompPtr->ListAddressBook(listRequest, page)){
 		response.errorMessage = QStringLiteral("The address book could not be read");
 
 		return response;
@@ -1288,10 +1387,10 @@ sdl::V1_0::imtauth::CRemoveConnectionPayload CTenantManagerControllerComp::OnRem
 	}
 	
 	// The access check above is for the given organization: the connection must be its own and active before anything ends
-	imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionRequestManagerCompPtr->GetConnection(connectionId);
-	if (!connectionPtr.IsValid()
-				|| (connectionPtr->GetTenantAId() != tenantId && connectionPtr->GetTenantBId() != tenantId)
-				|| connectionPtr->GetStatus() != imtauth::ITenantConnectionInfo::CS_ACTIVE){
+	imtauth::TenantConnection connection;
+	if (!m_connectionRequestManagerCompPtr->GetConnection(connectionId, connection)
+				|| (connection.tenantAId != tenantId && connection.tenantBId != tenantId)
+				|| connection.status != imtauth::TenantConnection::S_ACTIVE){
 		response.success = false;
 		response.errorMessage = QStringLiteral("Failed to remove connection");
 		return response;
@@ -1446,111 +1545,5 @@ sdl::V1_0::imtauth::CGetAuditMessagesPayload CTenantManagerControllerComp::OnGet
 
 
 // private methods
-
-bool CTenantManagerControllerComp::CollectAddressBook(const imtauth::AddressBookListRequest& request, imtauth::AddressBookPage& page) const
-{
-	page = imtauth::AddressBookPage();
-
-	if (!m_connectionRequestManagerCompPtr.IsValid()){
-		return false;
-	}
-
-	auto nameOf = [this](const QByteArray& tenantId, const QString& knownName){
-		if (!knownName.isEmpty()){
-			return knownName;
-		}
-
-		imtauth::ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr.IsValid() ? m_tenantManagerCompPtr->GetTenant(tenantId) : imtauth::ITenantInfoUniquePtr();
-		const QString name = tenantPtr.IsValid() ? tenantPtr->GetTenantName() : QString();
-
-		return name.isEmpty() ? QString::fromUtf8(tenantId) : name;
-	};
-
-	const QSet<QByteArray> partnerIds(request.partnerIds.cbegin(), request.partnerIds.cend());
-	const QString text = request.text.trimmed();
-	auto isSelected = [&partnerIds, &text](const imtauth::AddressBookEntry& entry){
-		return (partnerIds.isEmpty() || partnerIds.contains(entry.partnerId))
-					&& (text.isEmpty() || entry.partnerName.contains(text, Qt::CaseInsensitive));
-	};
-
-	QList<imtauth::AddressBookEntry> entries;
-	for (const QByteArray& requestId : m_connectionRequestManagerCompPtr->GetConnectionRequestIds(request.tenantId)){
-		imtauth::ITenantConnectionRequestInfoUniquePtr requestPtr = m_connectionRequestManagerCompPtr->GetConnectionRequest(requestId);
-		if (!requestPtr.IsValid() || requestPtr->GetStatus() != imtauth::ITenantConnectionRequestInfo::CRS_PENDING){
-			continue;
-		}
-
-		const bool isIncoming = requestPtr->GetTargetTenantId() == request.tenantId;
-		if (isIncoming){
-			++page.incomingRequestCount;
-		}
-		else if (requestPtr->GetSourceTenantId() != request.tenantId){
-			continue;
-		}
-
-		imtauth::AddressBookEntry entry;
-		entry.kind = isIncoming ? imtauth::AddressBookEntry::K_INCOMING_REQUEST : imtauth::AddressBookEntry::K_OUTGOING_REQUEST;
-		entry.requestId = requestPtr->GetRequestId();
-		entry.partnerId = isIncoming ? requestPtr->GetSourceTenantId() : requestPtr->GetTargetTenantId();
-		if (!partnerIds.isEmpty() && !partnerIds.contains(entry.partnerId)){
-			continue;
-		}
-
-		entry.partnerName = nameOf(entry.partnerId, isIncoming ? requestPtr->GetSourceTenantName() : requestPtr->GetTargetTenantName());
-		entry.message = requestPtr->GetMessage();
-		entry.since = requestPtr->GetCreatedAt();
-		if (isSelected(entry)){
-			entries.append(entry);
-		}
-	}
-
-	for (const QByteArray& connectionId : m_connectionRequestManagerCompPtr->GetConnectionIds(request.tenantId)){
-		imtauth::ITenantConnectionInfoUniquePtr connectionPtr = m_connectionRequestManagerCompPtr->GetConnection(connectionId);
-		if (!connectionPtr.IsValid() || connectionPtr->GetStatus() != imtauth::ITenantConnectionInfo::CS_ACTIVE){
-			continue;
-		}
-
-		imtauth::AddressBookEntry entry;
-		entry.kind = imtauth::AddressBookEntry::K_PARTNER;
-		entry.connectionId = connectionPtr->GetConnectionId();
-		entry.partnerId = connectionPtr->GetTenantAId() == request.tenantId ? connectionPtr->GetTenantBId() : connectionPtr->GetTenantAId();
-		if (!partnerIds.isEmpty() && !partnerIds.contains(entry.partnerId)){
-			continue;
-		}
-
-		entry.partnerName = nameOf(entry.partnerId, QString());
-		entry.since = connectionPtr->GetCreatedAt();
-		if (isSelected(entry)){
-			entries.append(entry);
-		}
-	}
-
-	// As the database orders them: the kind, then the name, then the IDs
-	std::sort(entries.begin(), entries.end(), [](const imtauth::AddressBookEntry& first, const imtauth::AddressBookEntry& second){
-		if (first.kind != second.kind){
-			return first.kind < second.kind;
-		}
-		if (first.partnerName != second.partnerName){
-			return first.partnerName < second.partnerName;
-		}
-		if (first.partnerId != second.partnerId){
-			return first.partnerId < second.partnerId;
-		}
-
-		return first.requestId + first.connectionId < second.requestId + second.connectionId;
-	});
-
-	page.totalCount = int(entries.size());
-	if (request.count == 0){
-		return true;
-	}
-
-	const int offset = qMin(qMax(0, request.offset), page.totalCount);
-	const int count = request.count < 0 ? page.totalCount - offset : qMin(request.count, page.totalCount - offset);
-	page.entries = entries.mid(offset, count);
-
-	return true;
-}
-
 
 } // namespace imtauthgql

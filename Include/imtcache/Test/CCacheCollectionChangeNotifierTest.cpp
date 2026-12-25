@@ -21,7 +21,7 @@ constexpr qint64 s_laterMs	= 1000;
 void CTestableCacheCollectionChangeNotifier::AddSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& commandId,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			imtgql::IGqlContextSharedPtr contextPtr)
 {
 	RequestNetworks subscriber;
@@ -41,7 +41,7 @@ bool CTestableCacheCollectionChangeNotifier::PushDataToSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& commandId,
 			const QByteArray& data,
-			const imtrest::IRequest& /*networkRequest*/,
+			const imthttp::IRequest& /*networkRequest*/,
 			const bool /*useAwsStyle*/) const
 {
 	const_cast<CTestableCacheCollectionChangeNotifier*>(this)->m_pushedData.append({subscriptionId, commandId, data});
@@ -55,7 +55,7 @@ bool CTestableCacheCollectionChangeNotifier::PushDataToSubscriber(
 void CCacheCollectionChangeNotifierTest::init()
 {
 	m_enginePtr = std::make_unique<CSimProtocolEngine>();
-	m_requestPtr = std::make_unique<imtrest::CWebSocketRequest>(*m_enginePtr);
+	m_requestPtr = std::make_unique<imthttp::CWebSocketRequest>(*m_enginePtr);
 	m_requestPtr->SetConnectionId("connection");
 
 	m_controllerPtr.reset(new icomp::TSimComponentWrap<CSimCacheUpdateController>);

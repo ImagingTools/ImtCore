@@ -112,17 +112,28 @@ public:
 	// reimplemented (imtdb::IDatabaseEngine)
 	virtual bool BeginTransaction() const override
 	{
-		return QSqlDatabase::database(m_connectionName).transaction();
+		m_isTransactionActive = QSqlDatabase::database(m_connectionName).transaction();
+
+		return m_isTransactionActive;
 	}
 
 	virtual bool FinishTransaction() const override
 	{
+		m_isTransactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).commit();
 	}
 
 	virtual bool CancelTransaction() const override
 	{
+		m_isTransactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).rollback();
+	}
+
+	virtual bool IsTransactionActive() const override
+	{
+		return m_isTransactionActive;
 	}
 
 	virtual QByteArray GetDatabaseDriverId() const override
@@ -179,6 +190,7 @@ public:
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
+	mutable bool m_isTransactionActive = false;
 };
 
 
@@ -894,6 +906,40 @@ void CDocumentRevisionBaseSqliteTest::LegacyTextsWithPlaceMarkersAreStoredAsType
 	const QString backupComment = QStringLiteral("Backup '%1 %2 %3 %4");
 	QCOMPARE(s_fixturePtr->legacyDelegate->BackupRevision(documents, documentId, backupComment), 2);
 	QCOMPARE(readValue(QStringLiteral(R"(SELECT "Comment" FROM "LegacyRevisions" WHERE "RevisionNumber" = 2)")), backupComment);
+}
+
+
+void CDocumentRevisionBaseSqliteTest::LegacyRevisionsAreListedForTheGivenDocumentOnlyTest()
+{
+	imtbase::IObjectCollection& documents = s_fixturePtr->legacyDocuments.GetImpl();
+
+	const QByteArray documentId = InsertDocument(documents, QStringLiteral("A"));
+	QVERIFY(!documentId.isEmpty());
+	QVERIFY(WriteDocument(documents, documentId, QStringLiteral("B")));
+	QVERIFY(!InsertDocument(documents, QStringLiteral("Other")).isEmpty());
+
+	const imtbase::IRevisionController::RevisionInfoList revisions = s_fixturePtr->legacyDelegate->GetRevisionInfoList(documents, documentId);
+	QCOMPARE(int(revisions.size()), 2);
+	QCOMPARE(int(revisions[0].revision), 2);
+	QCOMPARE(int(revisions[1].revision), 1);
+
+	// The ID is a value and not a part of the statement
+	QVERIFY(s_fixturePtr->legacyDelegate->GetRevisionInfoList(documents, "x' OR '1' = '1").isEmpty());
+}
+
+
+void CDocumentRevisionBaseSqliteTest::LegacyRevisionIsRestoredTest()
+{
+	imtbase::IObjectCollection& documents = s_fixturePtr->legacyDocuments.GetImpl();
+
+	const QByteArray documentId = InsertDocument(documents, QStringLiteral("A"));
+	QVERIFY(!documentId.isEmpty());
+	QVERIFY(WriteDocument(documents, documentId, QStringLiteral("B")));
+
+	QVERIFY(s_fixturePtr->legacyDelegate->RestoreRevision(documents, documentId, 1));
+	QCOMPARE(GetRevisionState(documents, documentId), Revisions(1, 2));
+	QCOMPARE(GetDocumentText(documents, documentId), QStringLiteral("A"));
+	QVERIFY(!s_fixturePtr->legacyDelegate->RestoreRevision(documents, documentId, 5));
 }
 
 

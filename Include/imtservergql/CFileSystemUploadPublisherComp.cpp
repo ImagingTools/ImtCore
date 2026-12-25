@@ -41,7 +41,7 @@ QByteArray GetSubscribedUploadId(const sdl::V1_0::imtbase::COnFileUploadStateCha
 bool CFileSystemUploadPublisherComp::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	if (!m_stateNotifierCompPtr.IsValid()){

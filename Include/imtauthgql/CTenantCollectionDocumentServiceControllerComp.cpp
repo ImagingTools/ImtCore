@@ -143,4 +143,24 @@ CDM::CDocumentOperationStatus CTenantCollectionDocumentServiceControllerComp::On
 }
 
 
+// reimplemented (imtservergql::CCollectionDocumentServiceControllerComp)
+
+bool CTenantCollectionDocumentServiceControllerComp::CheckObjectAccess(
+		const ::imtgql::CGqlRequest& gqlRequest,
+		const QByteArray& objectId,
+		imtauth::IDocumentShareInfo::AccessLevel /*accessLevel*/,
+		QString& errorMessage) const
+{
+	// An organization is no document of an organization: it is the organization of the session itself
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	if (contextPtr == nullptr || objectId == contextPtr->GetTenantId()){
+		return true;
+	}
+
+	errorMessage = QStringLiteral("An organization can be edited only while you work in it. Switch to the organization first.");
+
+	return false;
+}
+
+
 } // namespace imtauthgql

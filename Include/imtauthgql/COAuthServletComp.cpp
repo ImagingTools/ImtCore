@@ -16,9 +16,9 @@
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtservergql/imtservergql.h>
 
 
@@ -61,27 +61,27 @@ int ToProtocolStatus(imtauth::COAuthAuthorizationServer::HttpStatus status)
 
 	switch (status){
 	case Server::HS_OK:
-		return imtrest::IProtocolEngine::SC_OK;
+		return imthttp::IProtocolEngine::SC_OK;
 	case Server::HS_CREATED:
-		return imtrest::IProtocolEngine::SC_CREATED;
+		return imthttp::IProtocolEngine::SC_CREATED;
 	case Server::HS_FOUND:
-		return imtrest::IProtocolEngine::SC_MOVED_TEMPORARILY;
+		return imthttp::IProtocolEngine::SC_MOVED_TEMPORARILY;
 	case Server::HS_BAD_REQUEST:
-		return imtrest::IProtocolEngine::SC_BAD_REQUEST;
+		return imthttp::IProtocolEngine::SC_BAD_REQUEST;
 	case Server::HS_UNAUTHORIZED:
-		return imtrest::IProtocolEngine::SC_UNAUTHORIZED;
+		return imthttp::IProtocolEngine::SC_UNAUTHORIZED;
 	case Server::HS_FORBIDDEN:
-		return imtrest::IProtocolEngine::SC_FORBIDDEN;
+		return imthttp::IProtocolEngine::SC_FORBIDDEN;
 	case Server::HS_NOT_FOUND:
-		return imtrest::IProtocolEngine::SC_NOT_FOUND;
+		return imthttp::IProtocolEngine::SC_NOT_FOUND;
 	case Server::HS_METHOD_NOT_ALLOWED:
-		return imtrest::IProtocolEngine::SC_METHOD_NOT_ALLOWED;
+		return imthttp::IProtocolEngine::SC_METHOD_NOT_ALLOWED;
 	case Server::HS_PAYLOAD_TOO_LARGE:
-		return imtrest::IProtocolEngine::SC_PAYLOAD_TOO_LARGE;
+		return imthttp::IProtocolEngine::SC_PAYLOAD_TOO_LARGE;
 	case Server::HS_TOO_MANY_REQUESTS:
-		return imtrest::IProtocolEngine::SC_TOO_MANY_REQUESTS;
+		return imthttp::IProtocolEngine::SC_TOO_MANY_REQUESTS;
 	default:
-		return imtrest::IProtocolEngine::SC_INTERNAL_ERROR;
+		return imthttp::IProtocolEngine::SC_INTERNAL_ERROR;
 	}
 }
 
@@ -138,7 +138,7 @@ COAuthServletComp::Endpoint COAuthServletComp::GetEndpoint(const QByteArray& pat
 }
 
 
-// reimplemented (imtrest::IRequestServlet)
+// reimplemented (imthttp::IRequestServlet)
 
 bool COAuthServletComp::IsCommandSupported(const QByteArray& commandId) const
 {
@@ -631,21 +631,21 @@ bool COAuthServletComp::CanManageClients(const QByteArray& accessToken) const
 
 // reimplemented (imtrest::CHttpServletCompBase)
 
-imtrest::ConstResponsePtr COAuthServletComp::OnGet(
+imthttp::ConstResponsePtr COAuthServletComp::OnGet(
 			const QByteArray& commandId,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& headers,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	return HandleRequest("GET", commandId, headers, request);
 }
 
 
-imtrest::ConstResponsePtr COAuthServletComp::OnPost(
+imthttp::ConstResponsePtr COAuthServletComp::OnPost(
 			const QByteArray& commandId,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& headers,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	return HandleRequest("POST", commandId, headers, request);
 }
@@ -685,7 +685,7 @@ void COAuthServletComp::OnComponentCreated()
 
 // private methods
 
-imtrest::ConstResponsePtr COAuthServletComp::HandleRequest(const QByteArray& method, const QByteArray& commandId, const HeadersMap& headers, const imtrest::CHttpRequest& request) const
+imthttp::ConstResponsePtr COAuthServletComp::HandleRequest(const QByteArray& method, const QByteArray& commandId, const HeadersMap& headers, const imthttp::CHttpRequest& request) const
 {
 	typedef imtauth::COAuthAuthorizationServer Server;
 
@@ -751,15 +751,15 @@ imtrest::ConstResponsePtr COAuthServletComp::HandleRequest(const QByteArray& met
 }
 
 
-imtrest::ConstResponsePtr COAuthServletComp::SendResponse(const imtauth::COAuthAuthorizationServer::HttpResponse& response, const imtrest::IRequest& request) const
+imthttp::ConstResponsePtr COAuthServletComp::SendResponse(const imtauth::COAuthAuthorizationServer::HttpResponse& response, const imthttp::IRequest& request) const
 {
 	const QByteArray contentType = response.contentType.isEmpty() ? QByteArrayLiteral("text/plain; charset=utf-8") : response.contentType;
 
-	imtrest::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(request, ToProtocolStatus(response.status), response.body, contentType).PopInterfacePtr());
+	imthttp::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(request, ToProtocolStatus(response.status), response.body, contentType).PopInterfacePtr());
 
-	imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<imtrest::CHttpResponse*>(const_cast<imtrest::IResponse*>(responsePtr.GetPtr()));
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(responsePtr.GetPtr()));
 	if (httpResponsePtr != nullptr){
-		imtrest::IResponse::Headers responseHeaders = httpResponsePtr->GetHeaders();
+		imthttp::IResponse::Headers responseHeaders = httpResponsePtr->GetHeaders();
 		for (auto iterator = response.headers.cbegin(); iterator != response.headers.cend(); ++iterator){
 			responseHeaders.insert(iterator.key(), iterator.value());
 		}

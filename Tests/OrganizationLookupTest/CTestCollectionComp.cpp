@@ -20,7 +20,6 @@
 #include <imtauth/CPartyRoleInfo.h>
 #include <imtauth/CPersonalAccessToken.h>
 #include <imtauth/CRole.h>
-#include <imtauth/CTenantConnection.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
 #include <imtauth/CTenantMembership.h>
@@ -127,7 +126,31 @@ void CTestCollectionComp::SetAfterLoadHook(const std::function<void()>& hook)
 }
 
 
+void CTestCollectionComp::SetUniqueKeyGetter(const UniqueKeyGetter& getter)
+{
+	m_uniqueKeyGetter = getter;
+}
+
+
 // reimplemented (imtbase::IObjectCollection)
+
+CTestCollectionComp::Id CTestCollectionComp::InsertNewObject(
+			const QByteArray& typeId,
+			const QString& name,
+			const QString& description,
+			const istd::IChangeable* defaultValuePtr,
+			const Id& proposedElementId,
+			const idoc::IDocumentMetaInfo* dataMetaInfoPtr,
+			const idoc::IDocumentMetaInfo* elementMetaInfoPtr,
+			const imtbase::IOperationContext* operationContextPtr)
+{
+	if (defaultValuePtr != nullptr && !IsUnique(*defaultValuePtr, proposedElementId)){
+		return Id();
+	}
+
+	return BaseClass2::InsertNewObject(typeId, name, description, defaultValuePtr, proposedElementId, dataMetaInfoPtr, elementMetaInfoPtr, operationContextPtr);
+}
+
 
 bool CTestCollectionComp::GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr) const
 {
@@ -163,7 +186,7 @@ bool CTestCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::I
 
 bool CTestCollectionComp::SetObjectData(const Id& objectId, const istd::IChangeable& object, CompatibilityMode mode, const imtbase::IOperationContext* operationContextPtr)
 {
-	if (m_isStoreFailing){
+	if (m_isStoreFailing || !IsUnique(object, objectId)){
 		return false;
 	}
 
@@ -256,9 +279,6 @@ istd::IChangeableUniquePtr CTestCollectionComp::CreateObjectInstance(const QByte
 	}
 	if (typeId == "DocumentShare"){
 		return new imtauth::CIdentifiableDocumentShareInfo;
-	}
-	if (typeId == "TenantConnection"){
-		return new imtauth::CIdentifiableTenantConnection;
 	}
 	if (typeId == "PersonalAccessToken"){
 		return new imtauth::CPersonalAccessToken;
@@ -360,6 +380,24 @@ bool CTestCollectionComp::Matches(const istd::IChangeable& object, const imtbase
 }
 
 
+bool CTestCollectionComp::IsUnique(const istd::IChangeable& object, const QByteArray& objectId) const
+{
+	const QString key = m_uniqueKeyGetter ? m_uniqueKeyGetter(object) : QString();
+	if (key.isEmpty()){
+		return true;
+	}
+
+	for (const QByteArray& otherId : BaseClass2::GetElementIds()){
+		imtbase::IObjectCollection::DataPtr otherPtr;
+		if (otherId != objectId && BaseClass2::GetObjectData(otherId, otherPtr) && m_uniqueKeyGetter(*otherPtr) == key){
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
 bool CTestCollectionComp::HasInvalidUuid(const imtbase::IComplexCollectionFilter::FilterExpression& expression) const
 {
 	for (const imtbase::IComplexCollectionFilter::FieldFilter& fieldFilter : expression.fieldFilters){
@@ -418,12 +456,6 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 		rawValue = fieldId == "EntityId" ? sharePtr->GetEntityId()
 					: fieldId == "OwnerTenantId" ? sharePtr->GetOwnerTenantId()
 					: sharePtr->GetTargetTenantId();
-	}
-	else if (const imtauth::ITenantConnectionInfo* connectionPtr = dynamic_cast<const imtauth::ITenantConnectionInfo*>(&object)){
-		isKnown = fieldId == "TenantAId" || fieldId == "TenantBId" || fieldId == "Id";
-		rawValue = fieldId == "TenantAId" ? connectionPtr->GetTenantAId()
-					: fieldId == "TenantBId" ? connectionPtr->GetTenantBId()
-					: connectionPtr->GetConnectionId();
 	}
 	else if (const imtauth::IPartyRoleInfo* partyRolePtr = dynamic_cast<const imtauth::IPartyRoleInfo*>(&object)){
 		isKnown = fieldId == "OwnerTenantId";

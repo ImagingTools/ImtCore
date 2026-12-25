@@ -37,6 +37,7 @@ private slots:
 	// Contracts with people
 	void testContracts_UserListIsAPartyOfTheInitiator();
 	void testContracts_UserListChangesAreJournaled();
+	void testContracts_RemovedDraftTakesItsUserList();
 	void testContracts_UserListIsOfferedTheTerms();
 	void testContracts_EntryOfTheListNeedsItsOwnAcceptance();
 	void testContracts_UserOfTheListAnswersFromAnywhere();
@@ -75,6 +76,9 @@ private slots:
 	void testRemoveVerificationData_UnreadableCodeIsRemovedAnyway();
 	void testConsumeVerification_OnlyOneConcurrentCallerSucceeds();
 	void testRevokeInvitationsSentBy_ReportsAnUnreadInvitation();
+	void testCreateInvitation_ClosesTheExpiredOne();
+	void testCreateInvitation_RefusesWhatItCannotRead();
+	void testExpiredInvitation_IsNeitherResentNorRevoked();
 	void testShareDocument_RefusesUnreadRelationships();
 	void testShareDocument_RefusesAnUnreadShareOfTheDocument();
 	void testShareDocument_BindsTheShareMadeBeforeTheContracts();
@@ -105,11 +109,6 @@ private slots:
 	void testShareDocument_RefusesAPartnerWithoutAContractInForce();
 	void testRemoveUnrelatedShares_ReadsTheRelationshipsEachTime();
 	void testRemoveUnrelatedShares_ReadsTheRelationshipsAgainAfterThePeriod();
-
-	// Connections
-	void testGetConnectionIds_LoadsOnlyTheTenants();
-	void testConnectionLookups_NonUuidIds_MatchNothing();
-	void testRemoveConnection_PublishesTheConnectionRemoval();
 
 	// Personal access tokens
 	void testValidateToken_LoadsOnlyTheToken();

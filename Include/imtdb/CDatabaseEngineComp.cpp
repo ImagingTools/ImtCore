@@ -9,6 +9,7 @@
 #include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
+#include <QtSql/QSqlDriver>
 
 // ImtCore includes
 #include <imtdb/imtdb.h>
@@ -16,6 +17,10 @@
 
 namespace imtdb
 {
+
+
+// The connection can be shared by several engine components on the same thread.
+constexpr char s_transactionActive[] = "imtdbTransactionActive";
 
 
 // public methods
@@ -34,7 +39,14 @@ bool CDatabaseEngineComp::BeginTransaction() const
 		return false;
 	}
 
-	return QSqlDatabase::database(GetConnectionName()).transaction();
+	QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
+	if (!database.transaction()){
+		return false;
+	}
+
+	database.driver()->setProperty(s_transactionActive, true);
+
+	return true;
 }
 
 
@@ -44,7 +56,16 @@ bool CDatabaseEngineComp::FinishTransaction() const
 		return false;
 	}
 
-	return QSqlDatabase::database(GetConnectionName()).commit();
+	QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
+	const bool isCommitted = database.commit();
+
+	// SQLite keeps the transaction after a refused COMMIT (another connection reads), a database server has ended it
+	const bool isSqlite = GetDatabaseDriverId().compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	if (isCommitted || !isSqlite){
+		database.driver()->setProperty(s_transactionActive, false);
+	}
+
+	return isCommitted;
 }
 
 
@@ -54,7 +75,19 @@ bool CDatabaseEngineComp::CancelTransaction() const
 		return false;
 	}
 
-	return QSqlDatabase::database(GetConnectionName()).rollback();
+	QSqlDatabase database = QSqlDatabase::database(GetConnectionName());
+	const bool isRolledBack = database.rollback();
+	database.driver()->setProperty(s_transactionActive, false);
+
+	return isRolledBack;
+}
+
+
+bool CDatabaseEngineComp::IsTransactionActive() const
+{
+	const QSqlDatabase database = QSqlDatabase::database(GetConnectionName(), false);
+
+	return database.isOpen() && database.driver()->property(s_transactionActive).toBool();
 }
 
 QByteArray CDatabaseEngineComp::GetDatabaseDriverId() const

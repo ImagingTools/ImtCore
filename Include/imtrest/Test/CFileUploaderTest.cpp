@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR GPL-3.0-or-later OR LicenseRef-ImtCore-Commercial
 #include "CFileUploaderTest.h"
-#include "TSimModelComponentPtr.h"
 
 
 // STL includes
@@ -26,17 +25,18 @@
 
 // ImtCore includes
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
+#include <imthttp/Test/TSimModelComponentPtr.h>
 #include <imtrest/FileUploadProtocol.h>
 #include <imtrest/IFileUploadManager.h>
 #include <imtrest/CFileUploader.h>
-#include <imtrest/CHttpProtocolEngineComp.h>
-#include <imtrest/CHttpRangeTools.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/CTcpServerComp.h>
-#include <imtrest/HttpHeaderIds.h>
-#include <imtrest/IRequestServlet.h>
-#include <imtrest/IResponseDispatcher.h>
+#include <imthttp/CHttpProtocolEngineComp.h>
+#include <imthttp/CHttpRangeTools.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/CTcpServerComp.h>
+#include <imthttp/HttpHeaderIds.h>
+#include <imthttp/IRequestServlet.h>
+#include <imthttp/IResponseDispatcher.h>
 
 
 namespace
@@ -101,17 +101,17 @@ int FindFreePort()
 	The upload resource of the test: the uploads in memory, the protocol of imtrest::FileUploadProtocol. Its settings make it answer as
 	an upload resource does in its other cases. It answers in the threads of the server.
 */
-class CTestUploadResourceComp: public icomp::CComponentBase, virtual public imtrest::IRequestServlet
+class CTestUploadResourceComp: public icomp::CComponentBase, virtual public imthttp::IRequestServlet
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CTestUploadResourceComp)
-		I_REGISTER_INTERFACE(imtrest::IRequestServlet);
+		I_REGISTER_INTERFACE(imthttp::IRequestServlet);
 	I_END_COMPONENT
 
 	struct ReceivedRequest
 	{
-		imtrest::CHttpRequest::MethodType method = imtrest::CHttpRequest::MT_UNKNOWN;
+		imthttp::CHttpRequest::MethodType method = imthttp::CHttpRequest::MT_UNKNOWN;
 		QByteArray path;
 		QByteArray uploadId;
 		QByteArray ticket;
@@ -141,7 +141,7 @@ public:
 		int unavailablePuts = 0;
 	};
 
-	imtrest::IResponseDispatcher* dispatcherPtr = nullptr;
+	imthttp::IResponseDispatcher* dispatcherPtr = nullptr;
 
 	void SetSettings(const Settings& settings)
 	{
@@ -226,7 +226,7 @@ public:
 	{
 		QList<ReceivedRequest> retVal;
 		for (const ReceivedRequest& request : GetRequests()){
-			if (request.method == imtrest::CHttpRequest::MT_PUT){
+			if (request.method == imthttp::CHttpRequest::MT_PUT){
 				retVal.append(request);
 			}
 		}
@@ -234,17 +234,17 @@ public:
 		return retVal;
 	}
 
-	// reimplemented (imtrest::IRequestServlet)
+	// reimplemented (imthttp::IRequestServlet)
 	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
 	{
 		return true;
 	}
 
-	imtrest::ConstResponsePtr ProcessRequest(const imtrest::IRequest& request, const QByteArray& /*subCommandId*/) const override
+	imthttp::ConstResponsePtr ProcessRequest(const imthttp::IRequest& request, const QByteArray& /*subCommandId*/) const override
 	{
-		const imtrest::CHttpRequest* httpRequestPtr = dynamic_cast<const imtrest::CHttpRequest*>(&request);
+		const imthttp::CHttpRequest* httpRequestPtr = dynamic_cast<const imthttp::CHttpRequest*>(&request);
 		if (httpRequestPtr != nullptr){
-			imtrest::ConstResponsePtr responsePtr = Answer(*httpRequestPtr);
+			imthttp::ConstResponsePtr responsePtr = Answer(*httpRequestPtr);
 			dispatcherPtr->SendResponse(request.GetRequestId(), responsePtr);
 		}
 
@@ -267,47 +267,47 @@ private:
 		bool isFailed = false;
 	};
 
-	static imtrest::ConstResponsePtr CreateResponse(
-				const imtrest::CHttpRequest& request,
-				imtrest::IProtocolEngine::StatusCode statusCode,
-				const imtrest::IResponse::Headers& headers = imtrest::IResponse::Headers(),
+	static imthttp::ConstResponsePtr CreateResponse(
+				const imthttp::CHttpRequest& request,
+				imthttp::IProtocolEngine::StatusCode statusCode,
+				const imthttp::IResponse::Headers& headers = imthttp::IResponse::Headers(),
 				const QByteArray& body = QByteArray())
 	{
-		std::unique_ptr<imtrest::CHttpResponse> responsePtr(new imtrest::CHttpResponse(
+		std::unique_ptr<imthttp::CHttpResponse> responsePtr(new imthttp::CHttpResponse(
 					statusCode,
 					body,
 					body.isEmpty() ? QByteArray() : QByteArrayLiteral("application/json"),
 					request.GetProtocolEngine()));
 		responsePtr->SetHeaders(headers);
 
-		return imtrest::ConstResponsePtr(responsePtr.release());
+		return imthttp::ConstResponsePtr(responsePtr.release());
 	}
 
-	static imtrest::IResponse::Headers CreateOffsetHeaders(const Upload& upload)
+	static imthttp::IResponse::Headers CreateOffsetHeaders(const Upload& upload)
 	{
 		return {{imtrest::FileUploadProtocol::s_uploadOffsetHeader, QByteArray::number(upload.content.size())}};
 	}
 
-	static imtrest::IResponse::Headers CreateErrorHeaders(const QByteArray& errorCode, const imtrest::IResponse::Headers& headers = {})
+	static imthttp::IResponse::Headers CreateErrorHeaders(const QByteArray& errorCode, const imthttp::IResponse::Headers& headers = {})
 	{
-		imtrest::IResponse::Headers retVal = headers;
+		imthttp::IResponse::Headers retVal = headers;
 		retVal.insert(imtrest::FileUploadProtocol::s_errorHeader, errorCode);
 
 		return retVal;
 	}
 
-	imtrest::ConstResponsePtr Answer(const imtrest::CHttpRequest& request) const
+	imthttp::ConstResponsePtr Answer(const imthttp::CHttpRequest& request) const
 	{
 		ReceivedRequest received;
 		received.method = request.GetMethodType();
 		received.path = request.GetCommandId();
 		received.uploadId = received.path.split('/').last();
-		const QByteArray authorization = request.GetHeaderValue(imtrest::HttpHeaderIds::s_authorization).trimmed();
+		const QByteArray authorization = request.GetHeaderValue(imthttp::HttpHeaderIds::s_authorization).trimmed();
 		if (authorization.startsWith("Bearer ")){
 			received.ticket = authorization.mid(7);
 		}
-		received.contentRange = request.GetHeaderValue(imtrest::HttpHeaderIds::s_contentRange);
-		received.contentLength = request.GetHeaderValue(imtrest::HttpHeaderIds::s_contentLength);
+		received.contentRange = request.GetHeaderValue(imthttp::HttpHeaderIds::s_contentRange);
+		received.contentLength = request.GetHeaderValue(imthttp::HttpHeaderIds::s_contentLength);
 		received.chunkSha256 = request.GetHeaderValue(imtrest::FileUploadProtocol::s_chunkSha256Header);
 		const QByteArray body = request.GetBody();
 		received.bodySize = body.size();
@@ -316,75 +316,75 @@ private:
 		m_requests.append(received);
 
 		// The proxy answers by itself, the resource does not get the request
-		int& unavailableAnswers = (received.method == imtrest::CHttpRequest::MT_HEAD) ? m_settings.unavailableHeads : m_settings.unavailablePuts;
+		int& unavailableAnswers = (received.method == imthttp::CHttpRequest::MT_HEAD) ? m_settings.unavailableHeads : m_settings.unavailablePuts;
 		if (unavailableAnswers > 0){
 			--unavailableAnswers;
 
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_SERVICE_UNAVAILABLE);
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_SERVICE_UNAVAILABLE);
 		}
 
 		const auto found = m_uploads.find(received.uploadId);
 		if (m_settings.isForgetting || found == m_uploads.end()){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_NOT_FOUND);
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_NOT_FOUND);
 		}
 
 		Upload& upload = found.value();
 		if (received.ticket.isEmpty()){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_UNAUTHORIZED, CreateErrorHeaders(
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_UNAUTHORIZED, CreateErrorHeaders(
 						imtrest::FileUploadProtocol::s_errorTicketMissing,
-						{{imtrest::HttpHeaderIds::s_wwwAuthenticate, QByteArrayLiteral("Bearer")}}));
+						{{imthttp::HttpHeaderIds::s_wwwAuthenticate, QByteArrayLiteral("Bearer")}}));
 		}
 
 		if (!upload.tickets.contains(received.ticket)){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_UNAUTHORIZED, CreateErrorHeaders(
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_UNAUTHORIZED, CreateErrorHeaders(
 						imtrest::FileUploadProtocol::s_errorTicketExpired,
-						{{imtrest::HttpHeaderIds::s_wwwAuthenticate, QByteArrayLiteral("Bearer error=\"invalid_token\"")}}));
+						{{imthttp::HttpHeaderIds::s_wwwAuthenticate, QByteArrayLiteral("Bearer error=\"invalid_token\"")}}));
 		}
 
 		if (upload.isCancelled || upload.isFailed){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_GONE);
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_GONE);
 		}
 
-		if (received.method == imtrest::CHttpRequest::MT_HEAD){
-			imtrest::IResponse::Headers headers = CreateOffsetHeaders(upload);
+		if (received.method == imthttp::CHttpRequest::MT_HEAD){
+			imthttp::IResponse::Headers headers = CreateOffsetHeaders(upload);
 			headers.insert(imtrest::FileUploadProtocol::s_uploadLengthHeader, QByteArray::number(upload.size));
 			headers.insert(imtrest::FileUploadProtocol::s_uploadExpiresHeader, QByteArray::number(QDateTime::currentMSecsSinceEpoch() + 3600 * 1000));
-			headers.insert(imtrest::HttpHeaderIds::s_cacheControl, QByteArrayLiteral("no-store"));
+			headers.insert(imthttp::HttpHeaderIds::s_cacheControl, QByteArrayLiteral("no-store"));
 
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_OK, headers);
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_OK, headers);
 		}
 
-		if (received.method != imtrest::CHttpRequest::MT_PUT){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_METHOD_NOT_ALLOWED);
+		if (received.method != imthttp::CHttpRequest::MT_PUT){
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_METHOD_NOT_ALLOWED);
 		}
 
 		if (m_settings.isReadOnly){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_SERVICE_UNAVAILABLE, CreateErrorHeaders(
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_SERVICE_UNAVAILABLE, CreateErrorHeaders(
 						imtrest::FileUploadProtocol::s_errorReadOnly,
-						{{imtrest::HttpHeaderIds::s_retryAfter, QByteArrayLiteral("7")}}));
+						{{imthttp::HttpHeaderIds::s_retryAfter, QByteArrayLiteral("7")}}));
 		}
 
 		if (m_settings.conflicts > 0){
 			--m_settings.conflicts;
 
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_CONFLICT, CreateOffsetHeaders(upload));
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_CONFLICT, CreateOffsetHeaders(upload));
 		}
 
 		// The chunk: its range, or the whole content of an empty file
 		qint64 first = 0;
 		if (!received.contentRange.isEmpty()){
-			imtrest::CHttpRangeTools::ContentRange range;
-			if (!imtrest::CHttpRangeTools::ParseContentRange(received.contentRange, range)
+			imthttp::CHttpRangeTools::ContentRange range;
+			if (!imthttp::CHttpRangeTools::ParseContentRange(received.contentRange, range)
 						|| !range.IsByteRange()
 						|| range.completeLength != upload.size
 						|| range.GetLength() != body.size()){
-				return CreateResponse(request, imtrest::IProtocolEngine::SC_BAD_REQUEST);
+				return CreateResponse(request, imthttp::IProtocolEngine::SC_BAD_REQUEST);
 			}
 
 			first = range.first;
 		}
 		else if (upload.size != 0 || !body.isEmpty()){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_BAD_REQUEST);
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_BAD_REQUEST);
 		}
 
 		if (!received.chunkSha256.isEmpty()){
@@ -396,14 +396,14 @@ private:
 			if (isDamaged || QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex() != received.chunkSha256){
 				return CreateResponse(
 							request,
-							imtrest::IProtocolEngine::SC_UNPROCESSABLE_ENTITY,
+							imthttp::IProtocolEngine::SC_UNPROCESSABLE_ENTITY,
 							CreateErrorHeaders(imtrest::FileUploadProtocol::s_errorChunkChecksum, CreateOffsetHeaders(upload)));
 			}
 		}
 
 		const qint64 offset = upload.content.size();
 		if (first > offset){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_CONFLICT, CreateOffsetHeaders(upload));
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_CONFLICT, CreateOffsetHeaders(upload));
 		}
 
 		// Only the bytes after the offset are written: a repeated chunk is no error
@@ -416,11 +416,11 @@ private:
 		}
 
 		if (upload.content.size() < upload.size){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_NO_CONTENT, CreateOffsetHeaders(upload));
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_NO_CONTENT, CreateOffsetHeaders(upload));
 		}
 
 		if (m_settings.isFull){
-			return CreateResponse(request, imtrest::IProtocolEngine::SC_INSUFFICIENT_STORAGE);
+			return CreateResponse(request, imthttp::IProtocolEngine::SC_INSUFFICIENT_STORAGE);
 		}
 
 		if (!upload.sha256.isEmpty() && GetSha256(upload.content) != upload.sha256){
@@ -428,14 +428,14 @@ private:
 
 			return CreateResponse(
 						request,
-						imtrest::IProtocolEngine::SC_UNPROCESSABLE_ENTITY,
+						imthttp::IProtocolEngine::SC_UNPROCESSABLE_ENTITY,
 						CreateErrorHeaders(imtrest::FileUploadProtocol::s_errorFileChecksum));
 		}
 
 		if (m_settings.isConfirmedLater && !upload.isCommitted){
 			return CreateResponse(
 						request,
-						imtrest::IProtocolEngine::SC_ACCEPTED,
+						imthttp::IProtocolEngine::SC_ACCEPTED,
 						CreateOffsetHeaders(upload),
 						QJsonDocument(QJsonObject{{QStringLiteral("fileState"), QStringLiteral("Committing")}}).toJson(QJsonDocument::Compact));
 		}
@@ -444,7 +444,7 @@ private:
 
 		return CreateResponse(
 					request,
-					imtrest::IProtocolEngine::SC_CREATED,
+					imthttp::IProtocolEngine::SC_CREATED,
 					CreateOffsetHeaders(upload),
 					QJsonDocument(QJsonObject{{QStringLiteral("sizeBytes"), upload.size}}).toJson(QJsonDocument::Compact));
 	}
@@ -658,10 +658,10 @@ private:
 struct CUploadServer
 {
 	icomp::TSimSharedComponentPtr<CTestUploadResourceComp> resource;
-	icomp::TSimSharedComponentPtr<imtrest::CHttpProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CHttpProtocolEngineComp> engine;
 	TSimModelComponentPtr<imtcom::CServerConnectionInterfaceParamComp> connection;
 	// Destroyed first: its threads go before the components they use
-	icomp::TSimComponentWrap<imtrest::CTcpServerComp> server;
+	icomp::TSimComponentWrap<imthttp::CTcpServerComp> server;
 	int port = 0;
 
 	CUploadServer()
@@ -783,7 +783,7 @@ void CFileUploaderTest::UploadsTheFileInChunksTest()
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> requests = fixture.server.resource->GetRequests();
 	QCOMPARE(requests.size(), 4);
-	QCOMPARE(requests[0].method, imtrest::CHttpRequest::MT_HEAD);
+	QCOMPARE(requests[0].method, imthttp::CHttpRequest::MT_HEAD);
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> puts = fixture.server.resource->GetPuts();
 	QCOMPARE(puts.size(), 3);
@@ -791,7 +791,7 @@ void CFileUploaderTest::UploadsTheFileInChunksTest()
 		const qint64 first = index * s_chunkSize;
 		const qint64 length = qMin(s_chunkSize, s_fileSize - first);
 		QCOMPARE(puts[index].ticket, QByteArrayLiteral("upload-1-ticket-0"));
-		QCOMPARE(puts[index].contentRange, imtrest::CHttpRangeTools::CreateContentRange(first, length, s_fileSize));
+		QCOMPARE(puts[index].contentRange, imthttp::CHttpRangeTools::CreateContentRange(first, length, s_fileSize));
 		QCOMPARE(puts[index].contentLength, QByteArray::number(length));
 		QCOMPARE(puts[index].chunkSha256, GetSha256(fixture.content.mid(first, length)).toLatin1());
 	}
@@ -855,10 +855,10 @@ void CFileUploaderTest::UploadGoesOnFromTheOffsetOfTheResourceTest()
 	QVERIFY(fixture.server.resource->GetContent("upload-1") == fixture.content);
 
 	const QList<CTestUploadResourceComp::ReceivedRequest> requests = fixture.server.resource->GetRequests();
-	QCOMPARE(requests.first().method, imtrest::CHttpRequest::MT_HEAD);
+	QCOMPARE(requests.first().method, imthttp::CHttpRequest::MT_HEAD);
 	const QList<CTestUploadResourceComp::ReceivedRequest> puts = fixture.server.resource->GetPuts();
 	QCOMPARE(puts.size(), 2);
-	QCOMPARE(puts[0].contentRange, imtrest::CHttpRangeTools::CreateContentRange(receivedBytes, s_chunkSize, s_fileSize));
+	QCOMPARE(puts[0].contentRange, imthttp::CHttpRangeTools::CreateContentRange(receivedBytes, s_chunkSize, s_fileSize));
 	QCOMPARE(fixture.progress.first(), qMakePair(receivedBytes, s_fileSize));
 }
 
@@ -1063,7 +1063,7 @@ void CFileUploaderTest::UnavailableProxyIsLeftForTheNextUrlTest()
 	const int refusedIndex = isHeadRefused ? 0 : 1;
 	QVERIFY(requests.size() > refusedIndex + 1);
 	QVERIFY(requests[refusedIndex].path.startsWith("/proxy/"));
-	QCOMPARE(requests[refusedIndex + 1].method, imtrest::CHttpRequest::MT_HEAD);
+	QCOMPARE(requests[refusedIndex + 1].method, imthttp::CHttpRequest::MT_HEAD);
 	QVERIFY(!requests[refusedIndex + 1].path.startsWith("/proxy/"));
 }
 

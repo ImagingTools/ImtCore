@@ -27,6 +27,9 @@ private slots:
 	void testDocumentWriteConflicts();
 	void testCrossTableTransactionConflicts();
 	void testDocumentIndexes_RepairAndProtectTheTable();
+	void testDocumentIndexes_KeepMigrationTransaction();
+	void testDocumentIndexes_DelegateLeavesAnOpenTransactionAlone();
+	void testEngine_RefusedCommitEndsTheTransaction();
 	void testDocumentIndexes_RollBackTheRepairWhenTheIndexFails();
 	void testDocumentIndexes_LongTableName();
 	void testTable_OneShareUnderEachContract();

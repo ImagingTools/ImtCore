@@ -24,6 +24,7 @@
 #include <icomp/TMakeComponentWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <iprm/CIdParam.h>
 #include <iprm/TParamsPtr.h>
 #include <iser/CMinimalVersionInfo.h>
 #include <itest/CStandardTestExecutor.h>
@@ -365,7 +366,7 @@ public:
 	I_END_COMPONENT
 
 	CTestApplicationInfoComp()
-		:m_versionInfo(nullptr, false)
+		:m_versionInfo(&m_versionedObject, false)
 	{
 	}
 
@@ -386,6 +387,7 @@ public:
 	}
 
 private:
+	iprm::CIdParam m_versionedObject;
 	iser::CMinimalVersionInfo m_versionInfo;
 };
 

@@ -173,8 +173,30 @@ QByteArray CTenantInvitationManagerComp::CreateInvitation(const QByteArray& invi
 		return QByteArray();
 	}
 
-	if (FindPendingInvitation(userId, tenantId).IsValid()){
-		SendErrorMessage(0, "Pending tenant invitation already exists", "CTenantInvitationManagerComp");
+	// An invitation that cannot be read may be a pending one
+	bool isRead = true;
+	QByteArrayList expiredIds;
+	for (const QByteArray& id : GetCandidateInvitationIds("UserId", userId, &isRead)){
+		ITenantInvitationUniquePtr storedPtr = GetInvitation(id);
+		if (!storedPtr.IsValid()){
+			isRead = false;
+			break;
+		}
+
+		if (storedPtr->GetUserId() != userId || storedPtr->GetTenantId() != tenantId || storedPtr->GetStatus() != ITenantInvitation::TIS_PENDING){
+			continue;
+		}
+
+		if (GetEffectiveStatus(*storedPtr) == ITenantInvitation::TIS_PENDING){
+			SendErrorMessage(0, "Pending tenant invitation already exists", "CTenantInvitationManagerComp");
+			return QByteArray();
+		}
+
+		expiredIds.append(id);
+	}
+
+	if (!isRead){
+		SendErrorMessage(0, "The invitations of the user could not be read", "CTenantInvitationManagerComp");
 		return QByteArray();
 	}
 
@@ -184,6 +206,14 @@ QByteArray CTenantInvitationManagerComp::CreateInvitation(const QByteArray& invi
 	}
 
 	istd::CChangeNotifier changeNotifier(this);
+
+	// The storage takes one pending invitation of a user to an organization: the expired one is stored as expired first
+	for (const QByteArray& expiredId : std::as_const(expiredIds)){
+		if (!CloseExpiredInvitation(expiredId)){
+			SendErrorMessage(0, "The expired tenant invitation could not be closed", "CTenantInvitationManagerComp");
+			return QByteArray();
+		}
+	}
 
 	QByteArray invitationId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 	QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -408,6 +438,25 @@ ITenantInvitation::TenantInvitationStatus CTenantInvitationManagerComp::GetEffec
 	}
 
 	return invitation.GetStatus();
+}
+
+
+bool CTenantInvitationManagerComp::CloseExpiredInvitation(const QByteArray& invitationId)
+{
+	ITenantInvitationUniquePtr invitationPtr = GetInvitation(invitationId);
+	if (!invitationPtr.IsValid() || GetEffectiveStatus(*invitationPtr) != ITenantInvitation::TIS_EXPIRED){
+		return false;
+	}
+
+	invitationPtr->SetStatus(ITenantInvitation::TIS_EXPIRED);
+	invitationPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+	if (!StoreInvitation(invitationId, *invitationPtr)){
+		return false;
+	}
+
+	PublishInvitationEvent(TenantEvent::s_invitationStatusChanged, *invitationPtr);
+
+	return true;
 }
 
 

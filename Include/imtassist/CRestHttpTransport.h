@@ -10,7 +10,7 @@ namespace imtassist
 
 
 /**
-	HTTP transport based on imtrest::CHttpClientRequest and imtrest::CHttpClientRequestSender.
+	HTTP transport based on imthttp::CHttpClientRequest and imthttp::CHttpClientRequestSender.
 	It can be used from any thread; the cancellation token is checked while the request runs.
 
 	\ingroup imtassist

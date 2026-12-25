@@ -15,15 +15,19 @@
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
-#include <imtauth/CTenantConnectionRequest.h>
 #include <imtauth/CTenantInfo.h>
+#include <imtauth/CTenantInvitation.h>
 #include <imtauth/CUserSettings.h>
-#include <imtauthdb/CTenantConnectionRequestDbDelegateComp.h>
 #include <imtauthdb/CTenantDbDelegateComp.h>
+#include <imtauthdb/CTenantInvitationDbDelegateComp.h>
 #include <imtauthdb/CUsersSettingsDatabaseDelegateComp.h>
 #include <imtbase/CObjectCollection.h>
+#include <imtchat/CChatMessageComp.h>
 #include <imtchat/CConversationComp.h>
 #include <imtchatdb/CConversationDbDelegateComp.h>
+#include <imtchatdb/CMessageDbDelegateComp.h>
+#include <imtchatdb/CMessageStatusDbDelegateComp.h>
+#include <imtchatdb/CParticipantDbDelegateComp.h>
 #include <imtdb/imtdb.h>
 #include <imtdesk/CSupportTicketComp.h>
 #include <imtdesk/CTicketActionComp.h>
@@ -61,13 +65,9 @@ struct TDelegate
 	icomp::TSimSharedComponentPtr<Delegate> component;
 	imtbase::CObjectCollection collection;
 
-	explicit TDelegate(const QByteArray& tableName, const QByteArray& permissionsTableName = QByteArray())
+	explicit TDelegate(const QByteArray& tableName)
 	{
 		component->SetIdAttr("TableName", tableName);
-		if (!permissionsTableName.isEmpty()){
-			component->SetIdAttr("PermissionsTableName", permissionsTableName);
-		}
-
 		component->InitComponent();
 	}
 
@@ -267,7 +267,7 @@ void CSqlTextPlaceholderTest::testTicket_IdsAreStoredAsGiven()
 
 void CSqlTextPlaceholderTest::testTenant_NameAndDescription()
 {
-	TDelegate<imtauthdb::CTenantDbDelegateComp> delegate("Tenants", "TenantPermissions");
+	TDelegate<imtauthdb::CTenantDbDelegateComp> delegate("Tenants");
 
 	imtauth::CTenantInfo tenant;
 	tenant.SetTenantName(MarkerText("name"));
@@ -280,14 +280,50 @@ void CSqlTextPlaceholderTest::testTenant_NameAndDescription()
 }
 
 
-void CSqlTextPlaceholderTest::testTenantConnectionRequest_Message()
+void CSqlTextPlaceholderTest::testTenant_PermissionsTableHasADefaultName()
 {
-	TDelegate<imtauthdb::CTenantConnectionRequestDbDelegateComp> delegate("TenantConnectionRequests");
+	// The name of the table is not set
+	TDelegate<imtauthdb::CTenantDbDelegateComp> delegate("Tenants");
 
-	imtauth::CTenantConnectionRequest request;
-	request.SetMessage(MarkerText("message"));
-	QVERIFY(HasLiteral(delegate.Insert("TenantConnectionRequest", request), MarkerText("message")));
-	QVERIFY(HasLiteral(delegate.Update(request), MarkerText("message")));
+	imtauth::CTenantInfo tenant;
+	tenant.SetTenantName(QStringLiteral("name"));
+	tenant.SetTenantPermissions({"permission"});
+
+	QVERIFY(delegate.Insert("Tenant", tenant).contains(R"(INSERT INTO "TenantPermissions")"));
+
+	const QByteArray updateQuery = delegate.Update(tenant);
+	QVERIFY(updateQuery.contains(R"(DELETE FROM "TenantPermissions")"));
+	QVERIFY(updateQuery.contains(R"(INSERT INTO "TenantPermissions")"));
+}
+
+
+void CSqlTextPlaceholderTest::testTenantInvitation_IdsAndTimes()
+{
+	TDelegate<imtauthdb::CTenantInvitationDbDelegateComp> delegate("TenantInvitations");
+
+	imtauth::CTenantInvitation invitation;
+	invitation.SetUserId(MarkerText("user").toUtf8());
+	invitation.SetTenantId(MarkerText("tenant").toUtf8());
+	invitation.SetInvitedByUserId(MarkerText("inviter").toUtf8());
+	invitation.SetCreatedAt(MarkerText("created"));
+	invitation.SetUpdatedAt(MarkerText("updated"));
+	invitation.SetExpiresAt(MarkerText("expires"));
+	invitation.SetAcceptedAt(MarkerText("accepted"));
+	invitation.SetRejectedAt(MarkerText("rejected"));
+	invitation.SetRevokedAt(MarkerText("revoked"));
+	invitation.SetRevokedByUserId(MarkerText("revoker").toUtf8());
+	invitation.SetLastSentAt(MarkerText("sent"));
+
+	const QByteArray insertQuery = delegate.Insert("TenantInvitation", invitation);
+	for (const char* name : {"user", "tenant", "inviter", "created"}){
+		QVERIFY2(HasLiteral(insertQuery, MarkerText(name)), name);
+	}
+
+	for (const QByteArray& query : {insertQuery, delegate.Update(invitation)}){
+		for (const char* name : {"updated", "expires", "accepted", "rejected", "revoked", "revoker", "sent"}){
+			QVERIFY2(HasLiteral(query, MarkerText(name)), name);
+		}
+	}
 }
 
 
@@ -313,6 +349,55 @@ void CSqlTextPlaceholderTest::testConversation_Name()
 	QVERIFY(HasLiteral(delegate.Insert("Conversation", conversation.GetImpl()), MarkerText("name")));
 	QVERIFY(HasLiteral(delegate.Update(conversation.GetImpl()), MarkerText("name")));
 	QVERIFY(HasLiteral(delegate.Rename(MarkerText("name")), MarkerText("name")));
+}
+
+
+void CSqlTextPlaceholderTest::testMessage_ContentAndIds()
+{
+	TDelegate<imtchatdb::CMessageDbDelegateComp> delegate("Messages");
+
+	icomp::TSimSharedComponentPtr<imtchat::CChatMessageComp> message;
+	message->InitComponent();
+	message->SetConversationId(MarkerText("conversation").toUtf8());
+	message->SetSenderId(MarkerText("sender").toUtf8());
+	message->SetContent(MarkerText("content"));
+	message->SetReplyToId(MarkerText("reply").toUtf8());
+	message->SetAttachmentIds({MarkerText("attachment").toUtf8()});
+
+	const QByteArray insertQuery = delegate.Insert("ChatMessage", message.GetImpl());
+	for (const char* name : {"conversation", "sender", "content", "reply", "attachment"}){
+		QVERIFY2(HasLiteral(insertQuery, MarkerText(name)), name);
+	}
+
+	const QByteArray updateQuery = delegate.Update(message.GetImpl());
+	QVERIFY(HasLiteral(updateQuery, MarkerText("content")));
+	QVERIFY(HasLiteral(updateQuery, MarkerText("attachment")));
+}
+
+
+void CSqlTextPlaceholderTest::testMessageStatus_Ids()
+{
+	TDelegate<imtchatdb::CMessageStatusDbDelegateComp> delegate("MessageStatus");
+
+	const QByteArray query = delegate.component->CreateUpsertStatusQuery(MarkerText("message").toUtf8(), MarkerText("user").toUtf8(), 2);
+	QVERIFY(HasLiteral(query, MarkerText("message")));
+	QVERIFY(HasLiteral(query, MarkerText("user")));
+	QVERIFY(query.contains(R"("Status"=2)"));
+}
+
+
+void CSqlTextPlaceholderTest::testParticipant_Ids()
+{
+	TDelegate<imtchatdb::CParticipantDbDelegateComp> delegate("ConversationParticipants");
+
+	const QByteArray conversationId = MarkerText("conversation").toUtf8();
+	const QByteArray userId = MarkerText("user").toUtf8();
+	for (const QByteArray& query : {
+				delegate.component->CreateAddParticipantQuery(conversationId, userId),
+				delegate.component->CreateRemoveParticipantQuery(conversationId, userId)}){
+		QVERIFY(HasLiteral(query, MarkerText("conversation")));
+		QVERIFY(HasLiteral(query, MarkerText("user")));
+	}
 }
 
 

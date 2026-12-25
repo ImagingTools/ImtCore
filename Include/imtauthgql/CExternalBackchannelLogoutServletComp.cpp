@@ -8,9 +8,9 @@
 #include <QtCore/QUrlQuery>
 
 // ImtCore includes
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 namespace imtauthgql
@@ -21,11 +21,11 @@ namespace imtauthgql
 
 // reimplemented (imtrest::CHttpServletCompBase)
 
-imtrest::ConstResponsePtr CExternalBackchannelLogoutServletComp::OnPost(
+imthttp::ConstResponsePtr CExternalBackchannelLogoutServletComp::OnPost(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	// application/x-www-form-urlencoded: '+' encodes a space; a JWT contains neither
 	QByteArray body = request.GetBody();
@@ -64,10 +64,10 @@ imtrest::ConstResponsePtr CExternalBackchannelLogoutServletComp::OnPost(
 
 // private methods
 
-imtrest::ConstResponsePtr CExternalBackchannelLogoutServletComp::CreateResponse(
+imthttp::ConstResponsePtr CExternalBackchannelLogoutServletComp::CreateResponse(
 			bool isAccepted,
 			const QString& errorDescription,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	QByteArray body;
 	if (!isAccepted){
@@ -78,15 +78,15 @@ imtrest::ConstResponsePtr CExternalBackchannelLogoutServletComp::CreateResponse(
 		body = QJsonDocument(error).toJson(QJsonDocument::Compact);
 	}
 
-	imtrest::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(
+	imthttp::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(
 				request,
-				isAccepted ? imtrest::IProtocolEngine::SC_OK : imtrest::IProtocolEngine::SC_BAD_REQUEST,
+				isAccepted ? imthttp::IProtocolEngine::SC_OK : imthttp::IProtocolEngine::SC_BAD_REQUEST,
 				body,
 				QByteArrayLiteral("application/json")).PopInterfacePtr());
 
-	imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<imtrest::CHttpResponse*>(const_cast<imtrest::IResponse*>(responsePtr.GetPtr()));
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(responsePtr.GetPtr()));
 	if (httpResponsePtr != nullptr){
-		imtrest::IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
 		headers.insert(QByteArrayLiteral("Cache-Control"), QByteArrayLiteral("no-store"));
 		httpResponsePtr->SetHeaders(headers);
 	}

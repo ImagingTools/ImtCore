@@ -3,6 +3,7 @@
 
 
 // ACF includes
+#include <iprm/CIdParam.h>
 #include <iser/CMinimalVersionInfo.h>
 
 
@@ -57,7 +58,9 @@ const iser::IVersionInfo& CApplicationInfoDelegatorComp::GetVersionInfo() const
 		return m_applicationInfoCompPtr->GetVersionInfo();
 	}
 
-	static iser::CMinimalVersionInfo versionInfo(nullptr);
+	// Without the application info no version is known; the version info refers to an object and must not get a null one
+	static iprm::CIdParam versionedObject;
+	static const iser::CMinimalVersionInfo versionInfo(&versionedObject, false);
 
 	return versionInfo;
 }

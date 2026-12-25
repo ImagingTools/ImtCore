@@ -31,14 +31,14 @@ public:
 
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
-	virtual imtrest::ConstResponsePtr OnPost(
+	virtual imthttp::ConstResponsePtr OnPost(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 private:
-	imtrest::ConstResponsePtr CreateResponse(bool isAccepted, const QString& errorDescription, const imtrest::CHttpRequest& request) const;
+	imthttp::ConstResponsePtr CreateResponse(bool isAccepted, const QString& errorDescription, const imthttp::CHttpRequest& request) const;
 
 private:
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);

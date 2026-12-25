@@ -200,6 +200,7 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 										.arg(audience, contract, imtdb::SqlValueList(portion)), listedIds);
 		if (!isRead){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -233,6 +234,7 @@ bool CContractAudienceComp::AddUsers(const imtauth::ContractAudienceAddRequest& 
 					.arg(audience) + rows.join(QStringLiteral(", ")) + upsert;
 		if (!Exec(insert)){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -286,6 +288,7 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 		if (!SelectIds(QStringLiteral(R"(SELECT "UserId" FROM %1 WHERE "ContractId" = %2 AND "RemovedAt" IS NULL AND "UserId" IN (%3))")
 										.arg(audience, contract, imtdb::SqlValueList(portion)), listedIds)){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -299,6 +302,7 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 		if (!Exec(QStringLiteral(R"(UPDATE %1 SET "RemovedAt" = %2 WHERE "ContractId" = %3 AND "RemovedAt" IS NULL AND "UserId" IN (%4))")
 							.arg(audience, now, contract, imtdb::SqlValueList(removedIds)))){
 			m_databaseEngineCompPtr->CancelTransaction();
+			change = imtauth::ContractAudienceChange();
 
 			return false;
 		}
@@ -333,6 +337,31 @@ bool CContractAudienceComp::RemoveUsers(const QByteArray& contractId, const QByt
 	}
 
 	return true;
+}
+
+
+bool CContractAudienceComp::RemoveAudience(const QByteArray& contractId)
+{
+	if (contractId.isEmpty() || !EnsureTable()){
+		return false;
+	}
+
+	QMutexLocker locker(&m_changeMutex);
+
+	if (!m_databaseEngineCompPtr->BeginTransaction()){
+		return false;
+	}
+
+	const QString contract = imtdb::SqlLiteral(QString::fromUtf8(contractId));
+	for (const QByteArray& tableName : {*m_audienceTableNameAttrPtr, *m_revisionsTableNameAttrPtr}){
+		if (!Exec(QStringLiteral(R"(DELETE FROM %1 WHERE "ContractId" = %2)").arg(imtdb::QuoteIdentifier(tableName), contract))){
+			m_databaseEngineCompPtr->CancelTransaction();
+
+			return false;
+		}
+	}
+
+	return m_databaseEngineCompPtr->FinishTransaction();
 }
 
 
@@ -787,7 +816,42 @@ bool CContractAudienceComp::EnsureTable() const
 		}
 	}
 
+	if (!IsPostgres() && !RemoveOrphanedAudiences()){
+		return false;
+	}
+
 	m_isTableReady = true;
+
+	return true;
+}
+
+
+bool CContractAudienceComp::RemoveOrphanedAudiences() const
+{
+	// The contracts make their table by themselves: without it nothing tells which contracts are gone
+	QSqlError sqlError;
+	QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
+				QStringLiteral("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = %1").arg(imtdb::SqlLiteral(QString::fromUtf8(*m_contractsTableNameAttrPtr))).toUtf8(),
+				&sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		SendErrorMessage(0, sqlError.text(), "Contract audience");
+
+		return false;
+	}
+
+	if (!query.next()){
+		return true;
+	}
+
+	query.finish();
+
+	const QString contracts = imtdb::QuoteIdentifier(*m_contractsTableNameAttrPtr);
+	for (const QByteArray& tableName : {*m_audienceTableNameAttrPtr, *m_revisionsTableNameAttrPtr}){
+		const QString table = imtdb::QuoteIdentifier(tableName);
+		if (!Exec(QStringLiteral(R"(DELETE FROM %1 WHERE NOT EXISTS (SELECT 1 FROM %2 WHERE %2."Id" = %1."ContractId"))").arg(table, contracts))){
+			return false;
+		}
+	}
 
 	return true;
 }

@@ -24,10 +24,10 @@
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <imtgql/CGqlRequestContextManager.h>
-#include <imtrest/CWebSocketProtocolEngineComp.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IResponseDispatcher.h>
-#include <imtrest/ITransport.h>
+#include <imthttp/CWebSocketProtocolEngineComp.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IResponseDispatcher.h>
+#include <imthttp/ITransport.h>
 #include <imtservergql/imtservergql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/FileSystem.h>
 
@@ -42,12 +42,12 @@ const int s_quietTime = 4 * s_notificationDelay;
 
 
 // Keeps the messages the subscription manager sends to the remote server
-class CRecordingTransportComp: public icomp::CComponentBase, virtual public imtrest::ITransport
+class CRecordingTransportComp: public icomp::CComponentBase, virtual public imthttp::ITransport
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CRecordingTransportComp)
-		I_REGISTER_INTERFACE(imtrest::ITransport);
+		I_REGISTER_INTERFACE(imthttp::ITransport);
 	I_END_COMPONENT
 
 	QList<QJsonObject> GetMessages(const QString& type) const
@@ -64,7 +64,7 @@ public:
 		return retVal;
 	}
 
-	// reimplemented (imtrest::ITransport)
+	// reimplemented (imthttp::ITransport)
 	bool SendData(const QByteArray& data) const override
 	{
 		QMutexLocker locker(&m_mutex);
@@ -80,12 +80,12 @@ private:
 
 
 // Keeps the types of the messages a subscription manager of a server routes to its clients
-class CRecordingDispatcherComp: public icomp::CComponentBase, virtual public imtrest::IResponseDispatcher
+class CRecordingDispatcherComp: public icomp::CComponentBase, virtual public imthttp::IResponseDispatcher
 {
 public:
 	typedef icomp::CComponentBase BaseClass;
 	I_BEGIN_COMPONENT(CRecordingDispatcherComp)
-		I_REGISTER_INTERFACE(imtrest::IResponseDispatcher);
+		I_REGISTER_INTERFACE(imthttp::IResponseDispatcher);
 	I_END_COMPONENT
 
 	QStringList GetTypes() const
@@ -95,13 +95,13 @@ public:
 		return m_types;
 	}
 
-	// reimplemented (imtrest::IResponseDispatcher)
-	bool SendResponse(const QByteArray& /*requestId*/, imtrest::ConstResponsePtr& /*response*/) const override
+	// reimplemented (imthttp::IResponseDispatcher)
+	bool SendResponse(const QByteArray& /*requestId*/, imthttp::ConstResponsePtr& /*response*/) const override
 	{
 		return false;
 	}
 
-	bool SendRequest(const QByteArray& /*requestId*/, imtrest::ConstRequestPtr& request) const override
+	bool SendRequest(const QByteArray& /*requestId*/, imthttp::ConstRequestPtr& request) const override
 	{
 		QMutexLocker locker(&m_mutex);
 		m_types.append(QJsonDocument::fromJson(request->GetBody()).object().value(QStringLiteral("type")).toString());
@@ -249,7 +249,7 @@ struct CNotifierFixture
 {
 	// The listener outlives the notifier, and the notifier is destroyed before the manager it uses
 	CRecordingListener listener;
-	icomp::TSimSharedComponentPtr<imtrest::CWebSocketProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CRecordingTransportComp> transport;
 	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CConnectionStatusComp>> connection;
 	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CTokenProviderComp>> tokens;
@@ -316,7 +316,7 @@ struct CNotifierFixture
 			message.insert(QStringLiteral("payload"), payload);
 		}
 
-		imtrest::CWebSocketRequest request(*engine);
+		imthttp::CWebSocketRequest request(*engine);
 		request.SetBody(QJsonDocument(message).toJson(QJsonDocument::Compact));
 		manager->ProcessRequest(request);
 	}
@@ -736,7 +736,7 @@ void CRemoteFileSystemChangeNotifierTest::FailedRegistrationFailsTheWatchTest()
 // A subscription a server routes to one of its clients is not stopped with its last client: their WebSocket client does not handle a stop
 void CRemoteFileSystemChangeNotifierTest::RoutedSubscriptionIsNotStoppedTest()
 {
-	icomp::TSimSharedComponentPtr<imtrest::CWebSocketProtocolEngineComp> engine;
+	icomp::TSimSharedComponentPtr<imthttp::CWebSocketProtocolEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CRecordingDispatcherComp> dispatcher;
 	icomp::TSimSharedComponentPtr<icomp::TModelCompWrap<CConnectionStatusComp>> connection;
 	icomp::TSimSharedComponentPtr<imtclientgql::CSubscriptionManagerComp> manager;
