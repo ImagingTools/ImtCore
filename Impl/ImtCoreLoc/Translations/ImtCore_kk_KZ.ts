@@ -1443,6 +1443,18 @@
         <translation>Орыс</translation>
     </message>
     <message>
+        <source>Swedish</source>
+        <translation>Швед</translation>
+    </message>
+    <message>
+        <source>Kazakh</source>
+        <translation>Қазақ</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Поляк</translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+16"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+10"/>

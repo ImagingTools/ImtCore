@@ -3705,6 +3705,14 @@
         <translation>Ryska</translation>
     </message>
     <message>
+        <source>Kazakh</source>
+        <translation>Kazakiska</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Polska</translation>
+    </message>
+    <message>
         <location line="-314"/>
         <location line="+6"/>
         <location line="+336"/>

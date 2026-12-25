@@ -2187,6 +2187,14 @@
         <translation>Русский</translation>
     </message>
     <message>
+        <source>Kazakh</source>
+        <translation>Казахский</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Польский</translation>
+    </message>
+    <message>
         <location line="-314"/>
         <location line="+6"/>
         <location line="+336"/>
