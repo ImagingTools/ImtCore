@@ -83,6 +83,33 @@ QString FormatDate(const QDateTime& time)
 
 
 /**
+	Whether the time alone changes the contract after its last change and not later than \c to. What the last change
+	brought itself, the start of a contract in force at once for example, was announced with it.
+*/
+bool IsChangedByTimeUntil(const IContractInfo& contract, const QDateTime& from, const QDateTime& to)
+{
+	const QDateTime after = qMax(from, contract.GetUpdatedAt());
+	const auto isWithin = [&](const QDateTime& time){
+		return time.isValid() && time > after && time <= to;
+	};
+
+	const ContractStateSchedule schedule = GetContractStateSchedule(contract, after);
+	if (isWithin(schedule.startsAt) || isWithin(schedule.endsAt)){
+		return true;
+	}
+
+	const IContractInfo::Allocations allocations = contract.GetAllocations();
+
+	return std::any_of(allocations.cbegin(), allocations.cend(), [&](const IContractInfo::Allocation& allocation){
+		QDateTime validFrom;
+		QDateTime validUntil;
+
+		return GetAllocationWindow(contract, allocation, validFrom, validUntil) && (isWithin(validFrom) || isWithin(validUntil));
+	});
+}
+
+
+/**
 	Whether the framework ends for the party before the contract under it does. Both ending on the same later day is no
 	reason for a notice: the framework is signed a moment earlier.
 */
@@ -3081,7 +3108,9 @@ bool CContractManagerComp::AnnounceTimeChanges(const QDateTime& from, const QDat
 		for (qsizetype index = 0; index < portionIds.size(); ++index){
 			const IContractInfoUniquePtr& contractPtr = contracts[size_t(index)];
 			if (contractPtr.IsValid()){
-				events.append(CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), GetContractPartyTenantIds(*contractPtr)));
+				if (IsChangedByTimeUntil(*contractPtr, from, to)){
+					events.append(CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), GetContractPartyTenantIds(*contractPtr)));
+				}
 			}
 			else{
 				// Not tried again: one broken contract would announce all the others of the same time again and again

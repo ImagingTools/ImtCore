@@ -4375,6 +4375,51 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 }
 
 
+void COrganizationLookupTest::testContracts_TimeChangesAreNotAnnouncedTwice()
+{
+	const QDateTime start = QDateTime::currentDateTimeUtc().addDays(-10);
+	const QDateTime end = start.addDays(5);
+	auto getAnnouncements = [&](const QDateTime& updatedAt, const QDateTime& from, const QDateTime& to){
+		// Another manager each time: it keeps the contracts it has read
+		CContractFixture fixture;
+		fixture.AddSnapshot("ProLife");
+		const QByteArray contractId = fixture.Add("ProLife", "subscriber");
+		fixture.SignUnderFramework(contractId, QByteArray());
+
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		if (!fixture.contracts->GetObjectData(contractId, dataPtr)){
+			return -1;
+		}
+
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		contractPtr->SetSignedAt(start);
+		contractPtr->SetEffectiveFrom(start);
+		contractPtr->SetValidUntil(end);
+		contractPtr->SetAllocations({});
+		contractPtr->SetUpdatedAt(updatedAt);
+		if (!fixture.contracts->SetObjectData(contractId, *contractPtr)){
+			return -1;
+		}
+
+		fixture.manager->TakeEventTypes();
+		if (!fixture.manager->AnnounceTimeChanges(from, to)){
+			return -1;
+		}
+
+		return int(fixture.manager->TakeEventTypes().count(imtauth::TenantEvent::s_contractChanged));
+	};
+
+	// In force at once by the last signature, announced with it
+	QCOMPARE(getAnnouncements(start.addMSecs(2), start.addSecs(-5), start.addSecs(10)), 0);
+	// Signed before, in force by the time alone
+	QCOMPARE(getAnnouncements(start.addSecs(-3), start.addSecs(-5), start.addSecs(10)), 1);
+	// The end comes by the time alone
+	QCOMPARE(getAnnouncements(start.addMSecs(2), end.addSecs(-5), end.addSecs(10)), 1);
+	// Changed between the start and the end of the same interval
+	QCOMPARE(getAnnouncements(start.addDays(1), start.addSecs(-5), end.addSecs(10)), 1);
+}
+
+
 void COrganizationLookupTest::testContracts_OwnNoticeOutlivesTheFrameworkNotice()
 {
 	CContractFixture fixture;
