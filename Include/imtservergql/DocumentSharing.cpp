@@ -2,15 +2,20 @@
 #include <imtservergql/DocumentSharing.h>
 
 
-// ImtCore includes
+// ACF includes
+#include <ilog/CMessageContainer.h>
 #include <iprm/CParamsSet.h>
 #include <istd/TDelPtr.h>
+
+// ImtCore includes
 #include <imtauth/CContractDocumentFilter.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CTenantFilterParam.h>
 #include <imtbase/COperationContext.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CDocumentCollectionFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtauthgql/imtauthgql.h>
+#include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 
 
@@ -56,6 +61,8 @@ QString DocumentShareStatusToString(imtauth::IDocumentShareInfo::ShareStatus sta
 		return QStringLiteral("Active");
 	case imtauth::IDocumentShareInfo::DSS_DECLINED:
 		return QStringLiteral("Declined");
+	case imtauth::IDocumentShareInfo::DSS_SUSPENDED:
+		return QStringLiteral("Suspended");
 	case imtauth::IDocumentShareInfo::DSS_PENDING:
 		break;
 	}
@@ -153,7 +160,8 @@ imtauth::SharingScope SharingScopeFromString(const QString& sharingScope)
 sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 			const imtauth::IDocumentShareInfo& shareInfo,
 			const imtauth::IDocumentShareManager* shareManagerPtr,
-			const QByteArray& tenantId)
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType)
 {
 	sdl::V1_0::imtbase::CDocumentShare retVal;
 	retVal.id = shareInfo.GetShareId();
@@ -175,7 +183,7 @@ sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 	retVal.contractId = shareInfo.GetContractId();
 	retVal.accessLevel = DocumentAccessLevelToString(shareInfo.GetAccessLevel());
 	retVal.status = DocumentShareStatusToString(shareInfo.GetStatus());
-	retVal.isEffective = shareManagerPtr != nullptr && shareManagerPtr->IsShareEffective(shareInfo, tenantId);
+	retVal.isEffective = shareManagerPtr != nullptr && shareManagerPtr->IsShareEffective(shareInfo, tenantId, tenantType);
 	retVal.validUntil = shareInfo.GetValidUntil().toString(Qt::ISODateWithMs);
 	retVal.message = shareInfo.GetMessage();
 	retVal.createdAt = shareInfo.GetCreatedAt().toString(Qt::ISODateWithMs);
@@ -190,6 +198,24 @@ bool IsAccessCheckBypassed(const imtgql::CGqlRequest& gqlRequest)
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 
 	return imtauthgql::IsSuperuserRequest(gqlRequest) && gqlContextPtr != nullptr && gqlContextPtr->GetTenantId().isEmpty();
+}
+
+
+QByteArray GetShareOwnerId(const imtgql::CGqlRequest& gqlRequest, imtbase::TenantType& tenantType)
+{
+	tenantType = imtbase::TT_ORGANIZATION;
+
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (gqlContextPtr == nullptr){
+		return QByteArray();
+	}
+
+	const QByteArray retVal = imtgql::GetDataTenantId(*gqlContextPtr, tenantType);
+	if (tenantType == imtbase::TT_USER && imtauthgql::IsSuperuserRequest(gqlRequest)){
+		return QByteArray();
+	}
+
+	return retVal;
 }
 
 
@@ -219,16 +245,71 @@ bool AreObjectsInSharingScope(
 	tenantFilterPtr->SetSharingScope(sharingScope);
 	tenantFilterPtr->SetMinimumAccessLevel(accessLevel);
 
-	istd::TDelPtr<imtcol::CDocumentIdFilter> documentIdFilterPtr(new imtcol::CDocumentIdFilter);
-	documentIdFilterPtr->SetDocumentIds(uniqueIds);
-	documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
+	istd::TDelPtr<imtcol::CObjectIdFilter> objectIdFilterPtr(new imtcol::CObjectIdFilter);
+	objectIdFilterPtr->SetObjectIds(uniqueIds);
+	objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
 
 	iprm::CParamsSet filterParams;
 	filterParams.SetEditableParameter("TenantFilter", tenantFilterPtr.PopPtr(), true);
-	filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr.PopPtr(), true);
+	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr.PopPtr(), true);
 
 	// The count is never cached, so a revoked share takes effect immediately
 	return collection.GetElementsCount(&filterParams) == uniqueIds.size();
+}
+
+
+bool SelectSystemDocuments(
+			const imtbase::IObjectCollection& collection,
+			const QByteArrayList& objectIds,
+			QByteArrayList& systemObjectIds)
+{
+	systemObjectIds.clear();
+
+	if (objectIds.isEmpty()){
+		return true;
+	}
+
+	imtauth::CTenantFilterParam tenantFilter;
+	tenantFilter.SetTenantId(imtbase::s_systemTenantId.toByteArray());
+	tenantFilter.SetTenantType(imtbase::TT_SYSTEM);
+
+	imtcol::CObjectIdFilter objectIdFilter;
+	objectIdFilter.SetObjectIds(objectIds);
+
+	imtcol::CDocumentCollectionFilter documentFilter;
+	documentFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_ACTIVE);
+	documentFilter.AddDocumentState(imtcol::IDocumentCollectionFilter::DS_DISABLED);
+
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
+	filterParams.SetEditableParameter(QByteArrayLiteral("DocumentFilter"), &documentFilter);
+
+	ilog::CMessageContainer selectionLog;
+	const imtbase::ICollectionInfo::Ids selectedIds = collection.GetElementIds(0, -1, &filterParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	if (selectedIds.isEmpty()){
+		return true;
+	}
+
+	// A collection that does not know the tenant filter selects the objects with and without the system documents alike
+	tenantFilter.SetFilterMode(imtauth::TFM_EXCLUDE);
+
+	const imtbase::ICollectionInfo::Ids otherIds = collection.GetElementIds(0, -1, &filterParams, &selectionLog);
+	if (selectionLog.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		return false;
+	}
+
+	for (const QByteArray& objectId : objectIds){
+		if (selectedIds.contains(objectId) && !otherIds.contains(objectId) && !systemObjectIds.contains(objectId)){
+			systemObjectIds.append(objectId);
+		}
+	}
+
+	return true;
 }
 
 

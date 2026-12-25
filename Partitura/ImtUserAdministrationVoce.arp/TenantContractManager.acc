@@ -45,11 +45,6 @@
                 <AttributeInfoMap/>
             </Data>
         </Element>
-        <Element Id="CrossTenantMessageInfo" PackageId="ImtAuthPck" ComponentId="CrossTenantMessageInfo">
-            <Data IsEnabled="true" Flags="2">
-                <AttributeInfoMap/>
-            </Data>
-        </Element>
         <Element Id="Attachment" PackageId="ImtChatPck" ComponentId="Attachment">
             <Data IsEnabled="true" Flags="2">
                 <AttributeInfoMap/>
@@ -714,6 +709,9 @@
                     <AttributeInfo Id="EventCollection" Type="Reference" ExportId="ContractEventRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="ContractJournal" Type="Reference" ExportId="ContractEventRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="EventFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="ContractEventInfo"/>
                     </AttributeInfo>
@@ -745,6 +743,18 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="OrganizationRoleCollection" Type="Reference" ExportId="RoleRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractAudience" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserContractProvider" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractGroupMembers" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserConnections" Type="Reference" ExportId="ContractRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -801,6 +811,9 @@
         <Element Id="ContractRelationshipProvider" PackageId="ImtAuthPck" ComponentId="ContractRelationshipProvider">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="ContractAudience" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ContractProvider" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="ContractManager"/>
                     </AttributeInfo>
@@ -826,6 +839,12 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="TenantManager" Type="Reference" ExportId="TenantManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractAudience" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GrantProvider" Type="Reference" ExportId="ContractRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -858,43 +877,11 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
-        <Element Id="CrossTenantMessageProjection" PackageId="ImtAuthPck" ComponentId="CrossTenantMessageProjection">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap/>
-            </Data>
-        </Element>
-        <Element Id="CrossTenantMessageBroker" PackageId="ImtAuthPck" ComponentId="CrossTenantMessageBroker">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="ContractProvider" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="ContractManager"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="MessageCollection" Type="Reference" ExportId="CrossTenantMessageRepository">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="MessageFactory" Type="Factory" ExportId="">
-                        <Data IsEnabled="true" Value="CrossTenantMessageInfo"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Projection" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="CrossTenantMessageProjection"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
         <Element Id="ContractController" PackageId="ImtAuthGqlPck" ComponentId="ContractController">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
                     <AttributeInfo Id="AttachmentStorage" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="AttachmentStorage"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="ConnectionManager" Type="Reference" ExportId="TenantConnectionRequestManager">
-                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="ContractFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="ContractInfo"/>
@@ -906,6 +893,15 @@
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="MembershipManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="CounterpartyProvider" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractAudience" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="PartyCandidateProvider" Type="Reference" ExportId="ContractRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="PartyRoleCatalog" Type="Reference" ExportId="">
@@ -989,6 +985,81 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="UserConnectionController" PackageId="ImtAuthGqlPck" ComponentId="UserConnectionController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ConnectionRequestManager" Type="Reference" ExportId="TenantConnectionRequestManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="MembershipManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="NotificationSender" Type="Reference" ExportId="NotificationSender">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantDirectory" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TenantDirectory"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantManager" Type="Reference" ExportId="TenantManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserConnections" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
+        <Element Id="ContractProposalController" PackageId="ImtAuthGqlPck" ComponentId="ContractProposalController">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="ContractFactory" Type="Factory" ExportId="">
+                        <Data IsEnabled="true" Value="ContractInfo"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractManager" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="ContractManager"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="ContractProposals" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="MembershipManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TenantManager" Type="Reference" ExportId="TenantManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="TranslationManager" Type="Reference" ExportId="TranslationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserConnections" Type="Reference" ExportId="ContractRepository">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="NotificationSender" Type="Reference" ExportId="NotificationSender">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="UserCollection" Type="Reference" ExportId="UserCollection">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="ContractNotificationPublisher" PackageId="ImtAuthGqlPck" ComponentId="ContractNotificationPublisher">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
@@ -1023,35 +1094,7 @@
                     <AttributeInfo Id="MembershipManager" Type="Reference" ExportId="MembershipManager">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
-                </AttributeInfoMap>
-            </Data>
-        </Element>
-        <Element Id="CrossTenantMessageNotificationPublisher" PackageId="ImtAuthGqlPck" ComponentId="CrossTenantMessageNotificationPublisher">
-            <Data IsEnabled="true" Flags="0">
-                <AttributeInfoMap>
-                    <AttributeInfo Id="CommandIds" Type="Id[]" ExportId="">
-                        <Data IsEnabled="true">
-                            <Values>
-                                <Value>OnCrossTenantMessageNotification</Value>
-                            </Values>
-                        </Data>
-                    </AttributeInfo>
-                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="MessageBroker" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="CrossTenantMessageBroker"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="NotificationSender" Type="Reference" ExportId="NotificationSender">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="RequestManager" Type="Reference" ExportId="RequestManager">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TenantManager" Type="Reference" ExportId="TenantManager">
-                        <Data IsEnabled="false"/>
-                    </AttributeInfo>
-                    <AttributeInfo Id="TracingConfiguration" Type="Reference" ExportId="TracingConfiguration">
+                    <AttributeInfo Id="ContractAudience" Type="Reference" ExportId="ContractRepository">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                 </AttributeInfoMap>
@@ -1679,6 +1722,8 @@
                                 <Value>ContractController</Value>
                                 <Value>ContractCatalogController</Value>
                                 <Value>TenantDirectoryController</Value>
+                                <Value>UserConnectionController</Value>
+                                <Value>ContractProposalController</Value>
                                 <Value>ContractCommands</Value>
                                 <Value>DirectoryProfileCollectionController</Value>
                             </Values>
@@ -1706,7 +1751,6 @@
                         <Data IsEnabled="true">
                             <Values>
                                 <Value>ContractNotificationPublisher</Value>
-                                <Value>CrossTenantMessageNotificationPublisher</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>
@@ -1729,9 +1773,6 @@
         <Component ExportedId="TenantDirectory" ComponentId="TenantDirectory"/>
         <Component ExportedId="RelationshipProvider" ComponentId="ContractRelationshipProvider"/>
         <Component ExportedId="DelegatedAccess" ComponentId="ContractDelegatedAccess"/>
-        <Component ExportedId="CrossTenantMessageBroker" ComponentId="CrossTenantMessageBroker"/>
-        <Component ExportedId="CrossTenantMessageProjection" ComponentId="CrossTenantMessageProjection"/>
         <Component ExportedId="ContractNotificationPublisher" ComponentId="ContractNotificationPublisher"/>
-        <Component ExportedId="CrossTenantMessageNotificationPublisher" ComponentId="CrossTenantMessageNotificationPublisher"/>
     </ExportedComponents>
 </Acf>

@@ -32,7 +32,8 @@ ControlBase {
 	property int textSize: Style.fontSizeM;
     property int placeHolderTextSize: textSize;
     property int echoMode: TextInput.Normal;
-	property int margin: Style.marginXS;
+	// The text and its placeholder start where they do in a text field
+	property int margin: Style.marginM;
 
     property bool fontBold: false;
 
@@ -48,7 +49,8 @@ ControlBase {
 
         textEdit.setHeight();
 
-        if(decorator_.z < 0){
+        // Without a decorator the edit draws itself
+        if(!decorator_ || decorator_.z < 0){
             if(focus){
                 textEdit.forceActiveFocus()
             }
@@ -72,7 +74,7 @@ ControlBase {
     function setFocus(value){
         //textEdit.focus = value;
         focus = value;
-        if(decorator_.z < 0){
+        if(!decorator_ || decorator_.z < 0){
             textEdit.focus = value;
             if(value){
                 textEdit.forceActiveFocus()
@@ -178,6 +180,19 @@ ControlBase {
                 flick.contentY = r.y + r.height - flick.height + 2*containerTextEdit.margin;
         }
 
+        // A click anywhere in the box puts the cursor after the text: the edit itself is only as high as its text
+        MouseArea {
+            width: flick.width;
+            height: Math.max(flick.height, flick.contentHeight);
+            visible: !containerTextEdit.readOnly;
+            cursorShape: Qt.IBeamCursor;
+
+            onClicked: {
+                textEdit.forceActiveFocus();
+                textEdit.cursorPosition = textEdit.text.length;
+            }
+        }
+
         TextEdit {
             id: textEdit;
 
@@ -198,12 +213,13 @@ ControlBase {
             font.family: Style.fontFamily;
 
 
-            verticalAlignment: TextInput.AlignVCenter;
+            // A box of a fixed height holds several lines: they start at its top
+            verticalAlignment: containerTextEdit.isDinamicHeight ? TextInput.AlignVCenter : TextInput.AlignTop;
             selectionColor: Style.textSelectedColor;
             selectByMouse: true;
             wrapMode: TextEdit.WordWrap;
             clip: true;
-            visible: containerTextEdit.decorator_.z < 0;
+            visible: !containerTextEdit.decorator_ || containerTextEdit.decorator_.z < 0;
 
 
             //for web, do not remove!!!

@@ -11,8 +11,9 @@
 // ImtCore includes
 #include <imtauth/ContractState.h>
 #include <imtauth/IContractManager.h>
+#include <imtauth/IContractPartyCandidateProvider.h>
+#include <imtauth/ICounterpartyProvider.h>
 #include <imtauth/IPartyRoleCatalog.h>
-#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
 #include <imtauth/ITenantRelationshipProvider.h>
@@ -39,7 +40,9 @@ public:
 		I_ASSIGN(m_tenantManagerCompPtr, "TenantManager", "Organizations", true, "TenantManager");
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members and their permissions in the organizations", true, "TenantMembershipManager");
 		I_ASSIGN(m_relationshipProviderCompPtr, "RelationshipProvider", "Organizations linked by the contracts", true, "RelationshipProvider");
-		I_ASSIGN(m_connectionManagerCompPtr, "ConnectionManager", "Address books of the organizations", true, "TenantConnectionRequestManager");
+		I_ASSIGN(m_partyCandidateProviderCompPtr, "PartyCandidateProvider", "Candidates for the parties searched in the database", true, "PartyCandidateProvider");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address", true, "ContractAudience");
+		I_ASSIGN(m_counterpartyProviderCompPtr, "CounterpartyProvider", "Counterparties counted in the database", true, "CounterpartyProvider");
 		I_ASSIGN(m_roleCatalogCompPtr, "PartyRoleCatalog", "Roles of the parties, the system ones translated", true, "PartyRoleCatalog");
 		I_ASSIGN(m_attachmentStorageCompPtr, "AttachmentStorage", "Files of the attachments", true, "AttachmentStorage");
 		I_ASSIGN(m_translationManagerCompPtr, "TranslationManager", "Translations of the names of the system roles", false, "TranslationManager");
@@ -68,12 +71,32 @@ protected:
 				const sdl::V1_0::imtauth::CGetRelatedTenantsGqlRequest& getRelatedTenantsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetAudienceSharingContractsPayload OnGetAudienceSharingContracts(
+				const sdl::V1_0::imtauth::CGetAudienceSharingContractsGqlRequest& getAudienceSharingContractsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetPersonalShareTargetsPayload OnGetPersonalShareTargets(
+				const sdl::V1_0::imtauth::CGetPersonalShareTargetsGqlRequest& getPersonalShareTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFilterBoundAudiencePayload OnFilterBoundAudience(
+				const sdl::V1_0::imtauth::CFilterBoundAudienceGqlRequest& filterBoundAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractPartyCandidatesPayload OnGetContractPartyCandidates(
 				const sdl::V1_0::imtauth::CGetContractPartyCandidatesGqlRequest& getContractPartyCandidatesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetCounterpartiesPayload OnGetCounterparties(
+				const sdl::V1_0::imtauth::CGetCounterpartiesGqlRequest& getCounterpartiesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractAllocationTargetsPayload OnGetContractAllocationTargets(
 				const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractGrantablePermissionsPayload OnGetContractGrantablePermissions(
+				const sdl::V1_0::imtauth::CGetContractGrantablePermissionsGqlRequest& getContractGrantablePermissionsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractMembersPayload OnGetContractMembers(
@@ -176,6 +199,38 @@ protected:
 				const sdl::V1_0::imtauth::CRemindContractMembersGqlRequest& remindContractMembersRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractAudiencePayload OnGetContractAudience(
+				const sdl::V1_0::imtauth::CGetContractAudienceGqlRequest& getContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractAudienceCandidatesPayload OnGetContractAudienceCandidates(
+				const sdl::V1_0::imtauth::CGetContractAudienceCandidatesGqlRequest& getContractAudienceCandidatesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractAudienceChangePayload OnAddContractAudience(
+				const sdl::V1_0::imtauth::CAddContractAudienceGqlRequest& addContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractAudienceChangePayload OnImportContractAudience(
+				const sdl::V1_0::imtauth::CImportContractAudienceGqlRequest& importContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractAudienceChangePayload OnRemoveContractAudience(
+				const sdl::V1_0::imtauth::CRemoveContractAudienceGqlRequest& removeContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetMyContractsPayload OnGetMyContracts(
+				const sdl::V1_0::imtauth::CGetMyContractsGqlRequest& getMyContractsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetMyContractPayload OnGetMyContract(
+				const sdl::V1_0::imtauth::CGetMyContractGqlRequest& getMyContractRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnAnswerMyContract(
+				const sdl::V1_0::imtauth::CAnswerMyContractGqlRequest& answerMyContractRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 
 private:
 	/**
@@ -222,6 +277,44 @@ private:
 	bool IsMemberContract(const imtauth::ContractInfoList& memberContracts, const QByteArray& contractId) const;
 
 	/**
+		The contract asks the user for an answer: it needs the personal acceptance, or it addresses the user, who may refuse it.
+		\return False when the list of the contract could not be read.
+	*/
+	bool IsAnswerAsked(const imtauth::IContractInfo& contract, const QByteArray& userId, bool& isAsked) const;
+
+	/**
+		The signed in user of the request acting for itself: the organization of the actor is left empty.
+		\return False when nobody is signed in.
+	*/
+	bool ReadUserActor(const ::imtgql::CGqlRequest& gqlRequest, imtauth::ContractActor& actor, QString& errorMessage) const;
+
+	/**
+		A contract of the signed in user (IContractProvider::ListUserContracts), from any organization; the actor acts in
+		the organization of the contract.
+	*/
+	imtauth::IContractInfoUniquePtr ReadMyContract(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& contractId,
+				imtauth::ContractActor& actor,
+				imtauth::UserContract& userContract,
+				QString& errorMessage) const;
+
+	/**
+		The contract with a list of users of the organization, as the manager of the organization sees it.
+	*/
+	imtauth::IContractInfoUniquePtr ReadAudienceContract(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& productId, QString& errorMessage) const;
+
+	typedef std::function<bool(const imtauth::ContractActor& actor, imtauth::ContractAudienceChange& change, QString& errorMessage)> AudienceCommand;
+
+	/**
+		Run a change of the list of a contract by a user who may edit the contracts.
+	*/
+	sdl::V1_0::imtauth::CContractAudienceChangePayload RunAudienceCommand(
+				const ::imtgql::CGqlRequest& gqlRequest,
+				const QByteArray& tenantId,
+				const AudienceCommand& command) const;
+
+	/**
 		The answer of the user to an internal contract, and whether the user keeps a superseded contract meanwhile.
 		\return False when it could not be read.
 	*/
@@ -229,6 +322,11 @@ private:
 	bool CreateDraft(const sdl::V1_0::imtauth::CContractDraftInput& input, imtauth::IContractInfo& draft, QString& errorMessage) const;
 	sdl::V1_0::imtauth::CContract CreateContractData(const imtauth::IContractInfo& contract, const QByteArray& languageId, bool termsOnly) const;
 	sdl::V1_0::imtauth::CContractListItem CreateListItem(const imtauth::IContractInfo& contract, const QByteArray& tenantId) const;
+	// The row of a contract in the list of the user
+	sdl::V1_0::imtauth::CMyContract CreateMyContract(
+				const imtauth::IContractInfo& contract,
+				const imtauth::UserContract& userContract,
+				bool isAnswerAsked) const;
 	QString GetRoleName(const QByteArray& roleId, const QString& storedName, const QByteArray& languageId) const;
 
 	/**
@@ -278,7 +376,9 @@ private:
 	I_REF(imtauth::ITenantManager, m_tenantManagerCompPtr);
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtauth::ITenantRelationshipProvider, m_relationshipProviderCompPtr);
-	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionManagerCompPtr);
+	I_REF(imtauth::IContractPartyCandidateProvider, m_partyCandidateProviderCompPtr);
+	I_REF(imtauth::ICounterpartyProvider, m_counterpartyProviderCompPtr);
+	I_REF(imtauth::IContractAudience, m_contractAudienceCompPtr);
 	I_REF(imtauth::IPartyRoleCatalog, m_roleCatalogCompPtr);
 	I_REF(imtchat::IAttachmentStorage, m_attachmentStorageCompPtr);
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);

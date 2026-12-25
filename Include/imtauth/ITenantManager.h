@@ -20,6 +20,7 @@ public:
 	/**
 		The organization, or an invalid pointer when there is none or it could not be read.
 		\param isReadPtr [optional] False when the storage could not be read: an invalid pointer then says nothing.
+			A remote storage that refuses the request (HTTP 403) has answered: there is no organization for its caller.
 	*/
 	virtual ITenantInfoUniquePtr GetTenant(const QByteArray& tenantId, bool* isReadPtr = nullptr) const = 0;
 	/**
@@ -55,15 +56,6 @@ public:
 		Set the permission scope of an organization and narrow the scopes of all its sub-organizations to it.
 	*/
 	virtual bool SetTenantPermissions(const QByteArray& tenantId, const QByteArrayList& permissions) = 0;
-
-	/**
-		Set hierarchy fields on an existing tenant.
-		Calculates depth and materialized path based on the parent tenant.
-		\param tenantId The tenant to update.
-		\param parentTenantId The parent tenant ID (empty to make top-level).
-		\return true if hierarchy was set successfully.
-	*/
-	virtual bool SetTenantHierarchy(const QByteArray& tenantId, const QByteArray& parentTenantId) = 0;
 
 	/**
 		Get the System-Tenant ID.

@@ -399,43 +399,6 @@ bool CTenantManagerComp::SetTenantPermissions(const QByteArray& tenantId, const 
 }
 
 
-bool CTenantManagerComp::SetTenantHierarchy(const QByteArray& tenantId, const QByteArray& parentTenantId)
-{
-	if (!m_tenantCollectionCompPtr.IsValid()){
-		SendErrorMessage(0, "Tenant collection not configured", "CTenantManagerComp");
-		return false;
-	}
-
-	imtbase::IObjectCollection::DataPtr dataPtr;
-	if (!m_tenantCollectionCompPtr->GetObjectData(tenantId, dataPtr)){
-		SendErrorMessage(0, QStringLiteral("Tenant '%1' not found").arg(tenantId), "CTenantManagerComp");
-		return false;
-	}
-
-	ITenantInfo* tenantPtr = dynamic_cast<ITenantInfo*>(dataPtr.GetPtr());
-	if (tenantPtr == nullptr){
-		SendErrorMessage(0, "Invalid tenant object", "CTenantManagerComp");
-		return false;
-	}
-
-	istd::CChangeNotifier changeNotifier(this);
-
-	tenantPtr->SetParentTenantId(parentTenantId);
-
-	tenantPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
-
-	if (!m_tenantCollectionCompPtr->SetObjectData(tenantId, *tenantPtr)){
-		SendErrorMessage(0, QStringLiteral("Failed to set hierarchy for tenant '%1'").arg(tenantId), "CTenantManagerComp");
-		return false;
-	}
-
-	SendInfoMessage(0, QStringLiteral("Set hierarchy for tenant '%1' (parent: %2)").arg(
-		QString::fromUtf8(tenantId), parentTenantId.isEmpty() ? "none" : QString::fromUtf8(parentTenantId)), "CTenantManagerComp");
-
-	return true;
-}
-
-
 bool CTenantManagerComp::EnsureSystemTenant()
 {
 	if (!m_tenantCollectionCompPtr.IsValid() || !m_tenantFactoryCompPtr.IsValid()){

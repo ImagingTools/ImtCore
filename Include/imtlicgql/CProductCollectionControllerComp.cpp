@@ -24,7 +24,7 @@
 #include <imtauth/CTenantFilterParam.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtcol/imtcol.h>
-#include <imtcol/CDocumentIdFilter.h>
+#include <imtcol/CObjectIdFilter.h>
 #include <imtlic/CLicenseDefinition.h>
 #include <imtlic/CProductInfo.h>
 #include <imtlic/IFeatureInfo.h>
@@ -517,10 +517,10 @@ bool CProductCollectionControllerComp::SelectElementIds(
 	}
 
 	if (!objectIds.isEmpty()){
-		imtcol::CDocumentIdFilter* documentIdFilterPtr = new imtcol::CDocumentIdFilter();
-		documentIdFilterPtr->SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
-		documentIdFilterPtr->SetDocumentIds(objectIds);
-		filterParams.SetEditableParameter("DocumentIdFilter", documentIdFilterPtr, true);
+		imtcol::CObjectIdFilter* objectIdFilterPtr = new imtcol::CObjectIdFilter();
+		objectIdFilterPtr->SetConditionType(imtcol::IObjectIdFilter::CT_IN);
+		objectIdFilterPtr->SetObjectIds(objectIds);
+		filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, objectIdFilterPtr, true);
 	}
 
 	ilog::CMessageContainer readErrors;

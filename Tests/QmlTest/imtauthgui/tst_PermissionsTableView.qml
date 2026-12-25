@@ -102,6 +102,8 @@ TestCase {
 		compare(view.requiredPermissions["/Missing"], undefined, "requirements outside the tree are skipped")
 		compare(view.__rowBadge[rowOf(view, "/Sensors/Edit")], "Required")
 		verify(view.__rowLocked[rowOf(view, "/Sensors/Edit")])
+		compare(view.__rowHint[rowOf(view, "/Sensors/Edit")], "Required by: Add users", "the hint names what requires it")
+		compare(view.__rowHint[rowOf(view, "/Sensors/View")], "Required by: Edit sensors")
 
 		view.__toggleRow(rowOf(view, "/Sensors/Edit"))
 		compare(stateOf(view, "/Sensors/Edit"), Qt.Checked, "a required permission cannot be unchecked")

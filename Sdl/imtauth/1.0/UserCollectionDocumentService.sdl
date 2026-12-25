@@ -15,7 +15,11 @@ import {
 type UpdateUserFromRepresentationInput {
 	documentId: ID!
 	user: UserData!
+	# The organization of the session; another organization is refused
 	tenantId: ID
+	# For a new user saved in an organization: true (default) makes him a member, false creates an external user,
+	# whose creator the organization stays. Ignored for a stored user and outside organizations.
+	membership: Boolean
 }
 
 type Query {

@@ -23,18 +23,6 @@ namespace imtchatdb
 {
 
 
-namespace
-{
-
-// Helper: return current UTC timestamp in ISO 8601 with milliseconds
-QString utcNow()
-{
-	return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
-}
-
-} // anonymous namespace
-
-
 istd::IChangeableUniquePtr CMessageDbDelegateComp::CreateObjectFromRecord(
 		const QSqlRecord& record,
 		const iprm::IParamsSet* /*dataConfigurationPtr*/) const
@@ -134,7 +122,7 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 	const QString replyToIdSql = replyToId.isEmpty() ? "NULL" : imtdb::SqlLiteral(QString::fromUtf8(replyToId));
 	const QString escapedMsgId = imtdb::EscapeSql(QString::fromUtf8(msgId));
 
-	const QString nowUtc = utcNow();
+	const QString nowUtc = imtdb::UtcNow();
 
 	QString combinedQuery;
 
@@ -144,15 +132,17 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 		"INSERT INTO \"Messages\" "
 		"(\"Id\", \"ConversationId\", \"SenderId\", \"Content\", \"Status\", \"ReplyToId\", \"CreatedAt\", \"UpdatedAt\") "
 		"VALUES('%1', '%2', '%3', '")
-		.arg(escapedMsgId)
-		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetConversationId())))
-		.arg(imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetSenderId())))
+		.arg(
+					escapedMsgId,
+					imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetConversationId())),
+					imtdb::EscapeSql(QString::fromUtf8(msgPtr->GetSenderId())))
 		+ imtdb::SqlEncode(msgPtr->GetContent())
 		+ QString("', %1, %2, '%3', '%4');")
-		.arg(msgPtr->GetStatus())
-		.arg(replyToIdSql)
-		.arg(nowUtc)
-		.arg(nowUtc);
+		.arg(
+					QString::number(int(msgPtr->GetStatus())),
+					replyToIdSql,
+					nowUtc,
+					nowUtc);
 
 	// INSERT into MessageAttachments junction table for each attachment
 	const QByteArrayList attachIds = msgPtr->GetAttachmentIds();
@@ -166,9 +156,10 @@ imtdb::IDatabaseObjectDelegate::NewObjectQuery CMessageDbDelegateComp::CreateNew
 			"\nINSERT INTO \"MessageAttachments\" "
 			"(\"MessageId\", \"AttachmentId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(escapedMsgId)
-			.arg(escapedAttachId)
-			.arg(nowUtc);
+			.arg(
+						escapedMsgId,
+						escapedAttachId,
+						nowUtc);
 	}
 
 	NewObjectQuery retVal;
@@ -190,7 +181,7 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 		return QByteArray();
 	}
 
-	const QString nowUtc = utcNow();
+	const QString nowUtc = imtdb::UtcNow();
 	QString escapedId = QString::fromUtf8(objectId);
 	escapedId.replace('\'', "''");
 
@@ -203,9 +194,10 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 		"', \"Status\"=%1, "
 		"\"UpdatedAt\"='%2' "
 		"WHERE \"Id\"='%3';")
-		.arg(msgPtr->GetStatus())
-		.arg(nowUtc)
-		.arg(escapedId);
+		.arg(
+					QString::number(int(msgPtr->GetStatus())),
+					nowUtc,
+					escapedId);
 
 	// Replace attachments: remove existing, then re-insert current list
 	combinedQuery += QString(
@@ -223,9 +215,10 @@ QByteArray CMessageDbDelegateComp::CreateUpdateObjectQuery(
 			"\nINSERT INTO \"MessageAttachments\" "
 			"(\"MessageId\", \"AttachmentId\", \"CreatedAt\") "
 			"VALUES('%1', '%2', '%3');")
-			.arg(escapedId)
-			.arg(escapedAttachId)
-			.arg(nowUtc);
+			.arg(
+						escapedId,
+						escapedAttachId,
+						nowUtc);
 	}
 
 	return combinedQuery.toUtf8();
@@ -258,27 +251,8 @@ void CMessageDbDelegateComp::OnComponentCreated()
 	}
 
 	// Create MessageAttachments junction table
-	if (!TableExists("MessageAttachments")){
-		QFile junctionScriptFile(imtdb::GetSqlResourcePath(*m_databaseEngineCompPtr, QStringLiteral("CreateMessageAttachmentsTable.sql")));
-		if (!junctionScriptFile.open(QFile::ReadOnly)){
-			SendErrorMessage(0, QStringLiteral("MessageAttachments table creation script '%1' could not be loaded").arg(junctionScriptFile.fileName()));
-			return;
-		}
-
-		QByteArray junctionQuery = junctionScriptFile.readAll();
-		junctionScriptFile.close();
-		junctionQuery.replace("${TableScheme}", "public");
-
-		QSqlError junctionError;
-		m_databaseEngineCompPtr->ExecSqlQuery(junctionQuery, &junctionError);
-
-		if (junctionError.type() != QSqlError::NoError){
-			qCritical() << __FILE__ << __LINE__
-						<< "\n\t| MessageAttachments table could not be created"
-						<< "\n\t| Error:" << junctionError
-						<< "\n\t| Query:" << junctionQuery;
-			SendErrorMessage(0, QStringLiteral("MessageAttachments table could not be created: %1").arg(junctionError.text()));
-		}
+	if (!TableExists(QStringLiteral("MessageAttachments"))){
+		ExecuteTableScript(QByteArrayLiteral("CreateMessageAttachmentsTable.sql"), QStringLiteral("MessageAttachments"));
 	}
 
 }
@@ -304,25 +278,6 @@ bool CMessageDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSet
 		}
 	}
 
-	return true;
-}
-
-
-idoc::MetaInfoPtr CMessageDbDelegateComp::CreateObjectMetaInfo(const QByteArray& typeId) const
-{
-	return BaseClass::CreateObjectMetaInfo(typeId);
-}
-
-
-bool CMessageDbDelegateComp::SetObjectMetaInfoFromRecord(
-		const QSqlRecord& record,
-		idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (!BaseClass::SetObjectMetaInfoFromRecord(record, metaInfo)){
-		return false;
-	}
-	Q_UNUSED(record);
-	Q_UNUSED(metaInfo);
 	return true;
 }
 

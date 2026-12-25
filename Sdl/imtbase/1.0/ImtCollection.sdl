@@ -348,6 +348,9 @@ type DocumentShare {
 	distributionMode: String
 	# The contract the document is shared under
 	contractId: ID
+	# Its number and name, when the contract still lets the two organizations share documents
+	contractNumber: String
+	contractName: String
 	accessLevel: String! # View or Edit
 	status: String! # Pending, Active or Declined
 	# The share gives access now: its contract links the two and allows to share, it is active and not expired
@@ -365,6 +368,8 @@ type DocumentAccess {
 	ownerTenantName: String
 	shareId: ID
 	sharesCount: Integer
+	# A system document: everyone reads it, only the superuser changes it
+	isSystem: Boolean
 }
 
 input GetDocumentAccessInput {
@@ -450,7 +455,7 @@ input TransferDocumentsInput {
 	collectionId: ID!
 	objectIds: [ID]!
 	targetTenantId: ID!
-	targetTenantType: String! # Organization or User
+	targetTenantType: String! # Organization, User or System (the superuser only)
 	# Only tell what the transfer would do
 	dryRun: Boolean
 }

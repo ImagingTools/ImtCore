@@ -322,11 +322,6 @@ I_EXPORT_COMPONENT(
 			"Tenant Notification Publisher");
 
 I_EXPORT_COMPONENT(
-			CrossTenantMessageNotificationPublisher,
-			"Publisher for cross-tenant message notifications (incoming messages, status changes) via WebSocket",
-			"Cross-Tenant Message Notification Publisher");
-
-I_EXPORT_COMPONENT(
 			ConnectionCodesNotificationPublisher,
 			"Publisher for tenant connection codes notifications (created, revoked, expired) via WebSocket",
 			"Connection Codes Notification Publisher");
@@ -372,6 +367,16 @@ I_EXPORT_COMPONENT(
 			"Tenant Directory Controller Organization");
 
 I_EXPORT_COMPONENT(
+			UserConnectionController,
+			"Connections of the users to the organizations: requests, invitations and lists",
+			"User Connection Controller Organization");
+
+I_EXPORT_COMPONENT(
+			ContractProposalController,
+			"Contracts the users propose to the organizations: proposals, answers and lists",
+			"Contract Proposal Controller Organization");
+
+I_EXPORT_COMPONENT(
 			ContractNotificationPublisher,
 			"Publisher of the contract events to the parties and to the notification center",
 			"Contract Notification Publisher");
@@ -395,6 +400,16 @@ I_EXPORT_COMPONENT(
 			RemoteTenantDirectoryController,
 			"Directory of the organizations on the server of a product",
 			"Remote Tenant Directory Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteUserConnectionController,
+			"Connections of the users to the organizations on the server of a product",
+			"Remote User Connection Controller");
+
+I_EXPORT_COMPONENT(
+			RemoteContractProposalController,
+			"Contracts the users propose to the organizations on the server of a product",
+			"Remote Contract Proposal Controller");
 
 I_EXPORT_COMPONENT(
 			PermissionsProvider,

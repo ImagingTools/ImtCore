@@ -28,10 +28,21 @@ using namespace NotificationRecord;
 
 
 // An id list becomes one placeholder per id
-const int s_maxIdsPerRequest = 1000;
+constexpr int s_maxIdsPerRequest = 1000;
 
 // Concurrent events of one group make an update fail; it is tried again with the actors read again
-const int s_maxGroupAttempts = 5;
+constexpr int s_maxGroupAttempts = 5;
+
+// Recipients stored in one transaction, with one placeholder per value: 18 values a row stay below the limits of the drivers
+constexpr int s_recipientsPerStatement = 200;
+
+// The columns of a new notification, in the order of the statement
+const QStringList s_insertedColumns = {
+			QStringLiteral("Id"), QStringLiteral("ProductId"), QStringLiteral("TenantId"), QStringLiteral("RecipientId"),
+			QStringLiteral("TypeId"), QStringLiteral("Severity"), QStringLiteral("Actors"), QStringLiteral("SubjectId"),
+			QStringLiteral("SubjectTypeId"), QStringLiteral("SubjectName"), QStringLiteral("Arguments"), QStringLiteral("Body"),
+			QStringLiteral("SearchText"), QStringLiteral("GroupKey"), QStringLiteral("GroupCount"), QStringLiteral("CreatedAt"),
+			QStringLiteral("DeliveredAt"), QStringLiteral("ReadAt")};
 
 const QString s_changedRowColumns = QStringLiteral(R"("Id", "ProductId", "TenantId", "RecipientId")");
 
@@ -75,6 +86,112 @@ bool CSqlNotificationInboxControllerComp::Store(const imtnotify::INotification& 
 	if (!notificationId.isEmpty()){
 		isStored = true;
 		PublishChange(kind, notification.GetScope(), {notificationId});
+	}
+
+	return true;
+}
+
+
+bool CSqlNotificationInboxControllerComp::StoreForRecipients(
+			const imtnotify::INotification& notification,
+			const QByteArrayList& recipientIds,
+			const QByteArray& dedupKey,
+			QByteArrayList& storedRecipientIds)
+{
+	storedRecipientIds.clear();
+
+	imtnotify::CNotification recipientNotification;
+	if (!recipientNotification.CopyFrom(notification)){
+		return false;
+	}
+
+	imtnotify::NotificationScope scope = notification.GetScope();
+	QByteArrayList recipients;
+	QSet<QByteArray> knownIds;
+	for (const QByteArray& recipientId : recipientIds){
+		if (recipientId.isEmpty()){
+			return false;
+		}
+
+		if (!knownIds.contains(recipientId)){
+			knownIds.insert(recipientId);
+			recipients.append(recipientId);
+		}
+	}
+
+	const QByteArray groupKey = notification.GetGroupKey();
+	for (int i = 0; i < recipients.size(); i += s_recipientsPerStatement){
+		const QByteArrayList portion = recipients.mid(i, s_recipientsPerStatement);
+
+		// The keys and the notifications of a portion are stored together, as Store does for one
+		if (!m_databaseEngineCompPtr->BeginTransaction()){
+			SendErrorMessage(0, QStringLiteral("A notification transaction could not be started"), "CSqlNotificationInboxControllerComp");
+
+			return false;
+		}
+
+		QByteArrayList newIds = portion;
+		bool retVal = dedupKey.isEmpty() || ClaimDedupKeys(scope, portion, dedupKey, newIds);
+
+		QSet<QByteArray> groupRecipientIds;
+		if (retVal && !groupKey.isEmpty()){
+			retVal = SelectOpenGroups(scope, groupKey, newIds, groupRecipientIds);
+		}
+
+		QByteArrayList insertedIds;
+		for (const QByteArray& recipientId : std::as_const(newIds)){
+			if (!groupRecipientIds.contains(recipientId)){
+				insertedIds.append(recipientId);
+			}
+		}
+
+		QHash<QByteArray, QByteArray> notificationIds;
+		retVal = retVal && InsertNotifications(recipientNotification, insertedIds, notificationIds);
+
+		// An inbox with an open notification of the group, also one a concurrent sender opened, gets the event in it
+		QList<QPair<QByteArray, QByteArray>> createdIds;
+		QList<QPair<QByteArray, QByteArray>> updatedIds;
+		for (const QByteArray& recipientId : std::as_const(newIds)){
+			if (!retVal){
+				break;
+			}
+
+			const auto idIter = notificationIds.constFind(recipientId);
+			if (idIter != notificationIds.constEnd()){
+				createdIds.append({recipientId, *idIter});
+
+				continue;
+			}
+
+			scope.userId = recipientId;
+			recipientNotification.SetScope(scope);
+
+			QByteArray notificationId;
+			imtnotify::NotificationChange::Kind kind = imtnotify::NotificationChange::K_CREATED;
+			retVal = StoreEvent(recipientNotification, notificationId, kind);
+			if (retVal && !notificationId.isEmpty()){
+				(kind == imtnotify::NotificationChange::K_CREATED ? createdIds : updatedIds).append({recipientId, notificationId});
+			}
+		}
+
+		if (!retVal || !m_databaseEngineCompPtr->FinishTransaction()){
+			m_databaseEngineCompPtr->CancelTransaction();
+
+			return false;
+		}
+
+		// The sessions learn only what was committed
+		for (const auto& [recipientId, notificationId] : std::as_const(createdIds)){
+			scope.userId = recipientId;
+			storedRecipientIds.append(recipientId);
+			PublishChange(imtnotify::NotificationChange::K_CREATED, scope, {notificationId});
+		}
+
+		for (const auto& [recipientId, notificationId] : std::as_const(updatedIds)){
+			scope.userId = recipientId;
+			storedRecipientIds.append(recipientId);
+			PublishChange(imtnotify::NotificationChange::K_UPDATED, scope, {notificationId});
+		}
 	}
 
 	return true;
@@ -204,7 +321,8 @@ bool CSqlNotificationInboxControllerComp::RemoveGroupExcept(
 			const QByteArray& productId, const QByteArray& tenantId, const QByteArray& groupKey,
 			const QByteArrayList& retainedUserIds)
 {
-	if (tenantId.isEmpty() || productId.isEmpty() || groupKey.isEmpty()){
+	// An empty tenant is the personal inbox of the users: the group key alone names the notifications there
+	if (productId.isEmpty() || groupKey.isEmpty()){
 		return false;
 	}
 
@@ -535,6 +653,141 @@ bool CSqlNotificationInboxControllerComp::ClaimDedupKey(const imtnotify::Notific
 	isNew = !keys.isEmpty();
 
 	return true;
+}
+
+
+bool CSqlNotificationInboxControllerComp::ClaimDedupKeys(
+			const imtnotify::NotificationScope& scope,
+			const QByteArrayList& recipientIds,
+			const QByteArray& dedupKey,
+			QByteArrayList& newRecipientIds)
+{
+	newRecipientIds.clear();
+	if (recipientIds.isEmpty()){
+		return true;
+	}
+
+	// Every placeholder once: a repeated named placeholder is not bound the same way by every driver
+	const QString createdAt = TimeToText(QDateTime::currentDateTimeUtc());
+	QVariantMap bindValues;
+	QStringList rows;
+	for (int i = 0; i < recipientIds.size(); ++i){
+		const QString suffix = QString::number(i);
+		bindValues.insert(QStringLiteral(":ProductId") + suffix, Text(scope.productId));
+		bindValues.insert(QStringLiteral(":TenantId") + suffix, Text(scope.tenantId));
+		bindValues.insert(QStringLiteral(":RecipientId") + suffix, Text(recipientIds[i]));
+		bindValues.insert(QStringLiteral(":DedupKey") + suffix, Text(dedupKey));
+		bindValues.insert(QStringLiteral(":CreatedAt") + suffix, createdAt);
+		rows.append(QStringLiteral("(:ProductId%1, :TenantId%1, :RecipientId%1, :DedupKey%1, :CreatedAt%1)").arg(suffix));
+	}
+
+	// The primary key makes it one statement for concurrent senders: only one of them gets a row back
+	QSqlQuery sqlQuery;
+	if (!ExecQuery(
+				QStringLiteral(
+							R"(INSERT INTO %1 ("ProductId", "TenantId", "RecipientId", "DedupKey", "CreatedAt") VALUES %2 )"
+							R"(ON CONFLICT DO NOTHING RETURNING "RecipientId")").arg(s_dedupTableName, rows.join(QStringLiteral(", "))),
+				bindValues,
+				sqlQuery)){
+		return false;
+	}
+
+	return ReadIds(sqlQuery, newRecipientIds);
+}
+
+
+bool CSqlNotificationInboxControllerComp::SelectOpenGroups(
+			const imtnotify::NotificationScope& scope,
+			const QByteArray& groupKey,
+			const QByteArrayList& recipientIds,
+			QSet<QByteArray>& groupRecipientIds)
+{
+	groupRecipientIds.clear();
+	if (recipientIds.isEmpty()){
+		return true;
+	}
+
+	QVariantMap bindValues;
+	bindValues.insert(QStringLiteral(":ProductId"), Text(scope.productId));
+	bindValues.insert(QStringLiteral(":TenantId"), Text(scope.tenantId));
+	bindValues.insert(QStringLiteral(":GroupKey"), Text(groupKey));
+	const QString idList = BindIds(recipientIds, bindValues);
+
+	QSqlQuery sqlQuery;
+	if (!ExecQuery(
+				QStringLiteral(
+							R"(SELECT "RecipientId" FROM %1 WHERE "ProductId" = :ProductId AND "TenantId" = :TenantId )"
+							R"(AND "GroupKey" = :GroupKey AND "ReadAt" IS NULL AND "RecipientId" IN (%2))").arg(s_tableName, idList),
+				bindValues,
+				sqlQuery)){
+		return false;
+	}
+
+	QByteArrayList ids;
+	if (!ReadIds(sqlQuery, ids)){
+		return false;
+	}
+
+	groupRecipientIds = QSet<QByteArray>(ids.cbegin(), ids.cend());
+
+	return true;
+}
+
+
+bool CSqlNotificationInboxControllerComp::InsertNotifications(
+			const imtnotify::INotification& notification,
+			const QByteArrayList& recipientIds,
+			QHash<QByteArray, QByteArray>& notificationIds)
+{
+	notificationIds.clear();
+	if (recipientIds.isEmpty()){
+		return true;
+	}
+
+	const QVariantMap sharedValues = CreateBindValues(QByteArray(), notification);
+	QVariantMap bindValues;
+	QStringList rows;
+	QStringList quotedColumns;
+	for (const QString& column : s_insertedColumns){
+		quotedColumns.append(QStringLiteral(R"("%1")").arg(column));
+	}
+
+	for (int i = 0; i < recipientIds.size(); ++i){
+		const QByteArray id = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+		QStringList placeholders;
+		for (const QString& column : s_insertedColumns){
+			const QString placeholder = QStringLiteral(":%1%2").arg(column).arg(i);
+			placeholders.append(placeholder);
+			if (column == QStringLiteral("Id")){
+				bindValues.insert(placeholder, Text(id));
+			}
+			else if (column == QStringLiteral("RecipientId")){
+				bindValues.insert(placeholder, Text(recipientIds[i]));
+			}
+			else{
+				bindValues.insert(placeholder, sharedValues.value(QStringLiteral(":") + column));
+			}
+		}
+
+		rows.append(QStringLiteral("(") + placeholders.join(QStringLiteral(", ")) + QStringLiteral(")"));
+	}
+
+	// A second open notification of the same group is not added: the unique index "UIX_UserNotifications_OpenGroup"
+	// makes the insert skip the row, without an error that would end the transaction
+	QSqlQuery sqlQuery;
+	if (!ExecQuery(
+				QStringLiteral(R"(INSERT INTO %1 (%2) VALUES %3 ON CONFLICT DO NOTHING RETURNING "Id", "RecipientId")")
+							.arg(s_tableName, quotedColumns.join(QStringLiteral(", ")), rows.join(QStringLiteral(", "))),
+				bindValues,
+				sqlQuery)){
+		return false;
+	}
+
+	while (sqlQuery.next()){
+		notificationIds.insert(imtdb::VariantToByteArray(sqlQuery.value(1)), imtdb::VariantToByteArray(sqlQuery.value(0)));
+	}
+
+	return sqlQuery.lastError().type() == QSqlError::NoError;
 }
 
 

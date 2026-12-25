@@ -17,7 +17,9 @@
 #include <imtcom/IConnectionStatusProvider.h>
 #include <imtauth/ISuperuserController.h>
 #include <imtauth/ISuperuserProvider.h>
+#include <imtauth/ISuperuserSetupController.h>
 #include <imtauth/IPasswordPolicy.h>
+#include <imtauthgui/CSetupStatusThread.h>
 #include <imtauth/ISecondFactorLogin.h>
 #include <GeneratedFiles/imtauthgui/ui_CRemoteStandardLoginGuiComp.h>
 
@@ -50,6 +52,7 @@ public:
 		I_ASSIGN(m_superuserProviderCompPtr, "SuperuserProvider", "Superuser provider", false, "SuperuserProvider");
 		I_ASSIGN(m_settingsProviderCompPtr, "SettingsProvider", "Application settings provider", false, "SettingsProvider");
 		I_ASSIGN(m_superuserControllerCompPtr, "SuperuserController", "Superuser controller", false, "SuperuserController");
+		I_ASSIGN_TO(m_superuserSetupCompPtr, m_superuserControllerCompPtr, false);
 		I_ASSIGN(m_passwordPolicyCompPtr, "PasswordPolicy", "Password policy, whose rules are shown for the superuser password and checked before it is sent", false, "PasswordPolicy");
 		I_ASSIGN(m_loginStatusProviderCompPtr, "ConnectionStatusProvider", "Component for providing server connection status", false, "ConnectionStatusProvider");
 		I_ASSIGN(m_pumaLoginStatusProviderCompPtr, "PumaConnectionStatusProvider", "Component for providing puma server connection status", true, "PumaConnectionStatusProvider");
@@ -80,6 +83,7 @@ private Q_SLOTS:
 	void on_PasswordEdit_textEdited(const QString& text);
 	void on_SuPasswordEdit_textEdited(const QString& text);
 	void on_SuConfirmPasswordEdit_textEdited(const QString& text);
+	void on_SetupTokenEdit_textEdited(const QString& text);
 	void OnSetSuPasswordFinished();
 
 private:
@@ -88,7 +92,8 @@ private:
 	void OnPumaConnectionStatusUpdate(const istd::IChangeable::ChangeSet& changeSet, const imtcom::IConnectionStatusProvider* objectPtr);
 	void UpdateLoginButtonsState();
 	void CheckSuPassword();
-	void LoadPasswordRules();
+	void CheckSetupStatus();
+	void OnSetupStatusFinished();
 	
 	// Helper methods for refresh token management
 	bool TryRestoreSessionWithRefreshToken(const QString& userName, const QByteArray& refreshToken);
@@ -127,8 +132,9 @@ private:
 
 		SetSuPasswordThread(CRemoteStandardLoginGuiComp& parent);
 
-		void Start(const QByteArray& suPassword);
+		void Start(const QByteArray& suPassword, const QByteArray& setupToken);
 		ThreadState GetState();
+		QString GetErrorMessage() const;
 
 	protected:
 		// reimplemented (QThread)
@@ -137,12 +143,15 @@ private:
 	private:
 		CRemoteStandardLoginGuiComp& m_parent;
 		QByteArray m_suPassword;
+		QByteArray m_setupToken;
 		ThreadState m_state;
+		QString m_errorMessage;
 	};
 
 private:
 	I_REF(imtauth::ISuperuserProvider, m_superuserProviderCompPtr);
 	I_REF(imtauth::ISuperuserController, m_superuserControllerCompPtr);
+	I_REF(imtauth::ISuperuserSetupController, m_superuserSetupCompPtr);
 	I_REF(imtauth::IPasswordPolicy, m_passwordPolicyCompPtr);
 	I_REF(iauth::ILogin, m_loginCompPtr);
 	I_REF(imtauth::ISecondFactorLogin, m_secondFactorLoginCompPtr);
@@ -156,9 +165,13 @@ private:
 
 	LoginLog m_loginLog;
 	SetSuPasswordThread m_setSuPasswordThread;
+	CSetupStatusThread m_setupStatusThread;
 
 	// Rules of the password policy for the superuser password, requested when the page is shown
 	imtauth::IPasswordPolicy::StrengthRules m_passwordRules;
+
+	// The server requires the setup token and it cannot be read on this machine: the user enters it
+	bool m_isSetupTokenInputRequired = false;
 };
 
 

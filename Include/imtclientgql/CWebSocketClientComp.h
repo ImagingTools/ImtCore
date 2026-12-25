@@ -22,10 +22,10 @@
 #include <imtcom/IServerConnectionInterface.h>
 #include <imtcom/IConnectionController.h>
 #include <imtcom/IConnectionStatusProvider.h>
-#include <imtrest/IRequestServlet.h>
-#include <imtrest/IProtocolEngine.h>
-#include <imtrest/ITransport.h>
-#include <imtrest/IResponseDispatcher.h>
+#include <imthttp/IRequestServlet.h>
+#include <imthttp/IProtocolEngine.h>
+#include <imthttp/ITransport.h>
+#include <imthttp/IResponseDispatcher.h>
 #include <imtclientgql/IGqlClient.h>
 #include <imtcom/ISslConfigurationManager.h>
 
@@ -60,9 +60,9 @@ protected:
 class CWebSocketClientComp:
 			public QObject,
 			public CWebSocketClientCompBase,
-			virtual public imtrest::ITransport,
+			virtual public imthttp::ITransport,
 			virtual public imtcom::IConnectionController,
-			virtual public imtrest::IResponseDispatcher,
+			virtual public imthttp::IResponseDispatcher,
 			virtual public IGqlClient,
 			private imod::CMultiModelDispatcherBase
 {
@@ -101,14 +101,14 @@ public:
 	virtual GqlResult SendRequest(GqlRequestPtr requestPtr, imtbase::IUrlParam* urlParamPtr = nullptr) const override;
 	virtual bool SendRequestNoWait(GqlRequestPtr requestPtr, imtbase::IUrlParam* urlParamPtr = nullptr) const override;
 
-	// reimplemented (imtrest::ITransport)
+	// reimplemented (imthttp::ITransport)
 	// Thread-safe: the request is invoked with the qt auto connection mechanism
 	virtual bool SendData(const QByteArray& data) const override;
 
-	// reimplemented (imtrest::IResponseDispatcher)
+	// reimplemented (imthttp::IResponseDispatcher)
 	// Thread-safe: both send through SendData()
-	virtual bool SendResponse(const QByteArray& requestId, imtrest::ConstResponsePtr& response) const override;
-	virtual bool SendRequest(const QByteArray& requestId, imtrest::ConstRequestPtr& request) const override;
+	virtual bool SendResponse(const QByteArray& requestId, imthttp::ConstResponsePtr& response) const override;
+	virtual bool SendRequest(const QByteArray& requestId, imthttp::ConstRequestPtr& request) const override;
 
 	// reimplemented (imtcom::IConnectionController)
 	// Thread-safe: the request is queued to the component thread
@@ -230,10 +230,20 @@ protected:
 	}
 
 private:
-	I_REF(imtrest::IRequestServlet, m_serverRequestHandlerCompPtr);
-	I_REF(imtrest::IRequestServlet, m_clientRequestHandlerCompPtr);
-	I_REF(imtrest::IProtocolEngine, m_protocolEngineCompPtr);
-	I_REF(imtrest::IProtocolEngine, m_httpProtocolEngineCompPtr);
+	/**
+		Answer of the server to a request.
+	*/
+	struct QueryData
+	{
+		QByteArray body;
+		/// Set by the server for a failed request only
+		int httpStatus = 0;
+	};
+
+	I_REF(imthttp::IRequestServlet, m_serverRequestHandlerCompPtr);
+	I_REF(imthttp::IRequestServlet, m_clientRequestHandlerCompPtr);
+	I_REF(imthttp::IProtocolEngine, m_protocolEngineCompPtr);
+	I_REF(imthttp::IProtocolEngine, m_httpProtocolEngineCompPtr);
 	I_REF(iprm::ITextParam, m_webSocketServerLoginCompPtr);
 	I_REF(iprm::ITextParam, m_webSocketServerPasswordCompPtr);
 	I_REF(iprm::ITextParam, m_clientIdCompPtr);
@@ -255,9 +265,9 @@ private:
 	SConnectionSettings m_connectionSettings;
 	// Identifies the current socket connection in the requests it delivers (publishers key the subscriptions by it)
 	QByteArray m_connectionId;
-	mutable QMap<QString, QByteArray> m_queryDataMap;
-	istd::TPointerVector<imtrest::IRequest> m_startQueries;
-	istd::TPointerVector<imtrest::IRequest> m_cacheQueries;
+	mutable QMap<QString, QueryData> m_queryDataMap;
+	istd::TPointerVector<imthttp::IRequest> m_startQueries;
+	istd::TPointerVector<imthttp::IRequest> m_cacheQueries;
 	QAbstractSocket::SocketError m_lastSocketError;
 	mutable QReadWriteLock m_queryDataMapLock;
 

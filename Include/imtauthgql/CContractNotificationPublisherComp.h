@@ -11,6 +11,7 @@
 #include <imod/IModel.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractProvider.h>
 #include <imtauth/ITenantManager.h>
 #include <imtauth/ITenantMembershipManager.h>
@@ -47,6 +48,7 @@ public:
 		I_ASSIGN(m_membershipManagerCompPtr, "MembershipManager", "Members of the organizations: a responsible user who left is not told", true, "TenantMembershipManager");
 		I_ASSIGN(m_notificationSenderCompPtr, "NotificationSender", "Notification center that keeps the notifications of the users", false, "NotificationSender");
 		I_ASSIGN(m_userCollectionCompPtr, "UserCollection", "Users: the name of the user who made the change", false, "UserCollection");
+		I_ASSIGN(m_contractAudienceCompPtr, "ContractAudience", "The users the contracts with people address: they receive the offers too", true, "ContractAudience");
 	I_END_COMPONENT;
 
 protected:
@@ -62,14 +64,22 @@ protected:
 	virtual void OnModelChanged(int modelId, const istd::IChangeable::ChangeSet& changeSet) override;
 
 private:
-	QSet<QByteArray> GroupMemberRecipients(const QByteArray& contractId) const;
+	/**
+		Tell the subscribers of the organizations that the contract changed. Of an internal contract only the users of its
+		groups are told: the subscribers are looked up among them, not the users of the groups among the subscribers.
+	*/
 	void PushChange(
 			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly, const QSet<QByteArray>& memberIds) const;
+			const QByteArray& userId, const QString& userName, bool groupOnly) const;
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
 	/**
+		The users of the organization told about its contract: the owner and the responsible user while a member, not the actor.
+	*/
+	QByteArrayList SelectOrganizationRecipients(const QByteArray& contractId, const QByteArray& tenantId, const QByteArray& ownerId, const QByteArray& actorId) const;
+	/**
 		Ask the users of the groups of an internal contract to answer it, or withdraw the question from a user who answered.
+		The organization learns the answers; the users of the list learn that they were taken out of it and that the contract ends.
 	*/
 	struct PendingMemberEvent
 	{
@@ -77,9 +87,18 @@ private:
 		imtnotify::ObjectLinkInfo actor;
 	};
 	bool NotifyMembers(PendingMemberEvent& pending) const;
+	bool NotifyAnswer(const PendingMemberEvent& pending, const imtauth::IContractInfo& contract) const;
+	bool NotifyAudience(PendingMemberEvent& pending, const imtauth::IContractInfo& contract) const;
 	void RetryAndReconcileOffers();
-	bool ReconcileOfferAudience(const QSet<QByteArray>& tenantIds) const;
-	void WithdrawEndedOffers();
+	bool ReconcileContractOffers(const imtauth::IContractInfo& contract, const QDateTime& now) const;
+
+	/**
+		Add the users of the list of the contract who did not answer, a page at a time.
+		\return False when the list could not be read completely.
+	*/
+	bool AppendUnansweredAudience(const imtauth::IContractInfo& contract, QByteArrayList& userIds) const;
+	/// False while ended contracts are left for the next round
+	bool WithdrawEndedOffers();
 	QString FindTenantName(const QByteArray& tenantId) const;
 	QString GetPushCommandId() const;
 
@@ -90,6 +109,7 @@ private:
 	I_REF(imtauth::ITenantMembershipManager, m_membershipManagerCompPtr);
 	I_REF(imtnotify::INotificationSender, m_notificationSenderCompPtr);
 	I_REF(imtbase::IObjectCollection, m_userCollectionCompPtr);
+	I_REF(imtauth::IContractAudience, m_contractAudienceCompPtr);
 
 	QTimer m_offersCleanupTimer;
 	QTimer m_offerRetryTimer;
@@ -98,7 +118,9 @@ private:
 	QList<PendingMemberEvent> m_pendingMemberEvents;
 	// An empty tenant id requests a sweep of all tenants, for group and user collection changes.
 	QSet<QByteArray> m_pendingAudienceChanges;
+	QSet<QByteArray> m_pendingAudienceContracts;
 	QSet<QByteArray> m_retiredOfferContracts;
+	QSet<QByteArray> m_visitedEndedContracts;
 };
 
 

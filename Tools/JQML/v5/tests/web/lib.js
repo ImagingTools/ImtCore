@@ -52,7 +52,7 @@ async function browser(){
     let pages = []
     return {
         async open(qml, options = {}){
-            let compiled = compilePage({ 'Main.qml': qml })
+            let compiled = compilePage({ ...options.files, 'Main.qml': qml })
             let context = await instance.newContext({ viewport: options.viewport || { width: 800, height: 600 }, deviceScaleFactor: 1, ...(options.locale ? { locale: options.locale } : {}) })
             if(options.clipboard) await context.grantPermissions(['clipboard-read', 'clipboard-write'])
             let page = await context.newPage()

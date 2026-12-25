@@ -276,10 +276,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectsQuery(
 		entriesQuery += CreateDocumentActionEntryQuery(operationContextPtr, objectId, imtdb::IDocumentActionJournal::EO_REMOVED);
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	const QString quotedIds = SqlValueList(objectIds);
 	QString query = 
@@ -307,10 +304,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectSetQuery(
 			const iprm::IParamsSet* paramsPtr,
 			const imtbase::IOperationContext* operationContextPtr) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString idSelectionQuery;
 	if (paramsPtr == nullptr){
@@ -351,11 +345,12 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDeleteObjectSetQuery(
 
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
 	if (useTenantBindings){
-		retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+		retVal += QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "TenantId" <> '%3' AND "EntityId" IN (%4);)")
 					.arg(
 								/*1*/ CreateTenantBindingTableName(),
 								/*2*/ SqlEncode(GetTableName()),
-								/*3*/ setIdTextSelection).toUtf8();
+								/*3*/ QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+								/*4*/ setIdTextSelection).toUtf8();
 	}
 
 	retVal += QStringLiteral("DROP TABLE %1;").arg(setTableName).toUtf8();
@@ -375,10 +370,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRestoreObjectsQuery(
 
 	const QString quotedIds = SqlValueList(objectIds);
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString entriesQuery;
 	for (const QByteArray& objectId: objectIds){
@@ -415,10 +407,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRestoreObjectSetQuery(
 		setCondition = QStringLiteral(R"( AND "%1" IN (%2))").arg(s_documentIdColumn, idSelectionQuery);
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QByteArray retVal = CreateUnrecordedDocumentActionEntryQuery(operationContextPtr).toUtf8() +
 				QStringLiteral(R"(UPDATE %1"%2" SET "%3" = 'Active' WHERE "%3" = 'Disabled'%4)")
@@ -440,10 +429,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateObjectQuery(
 			bool /*useExternDelegate*/) const
 {
 	// Get number of the revisions of the document in the database:
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 	QByteArray countRevisionsQuery = 
 				QStringLiteral(R"((SELECT MAX(%1) + 1 FROM %2 "%3" as root WHERE "%4" = '%5'))").arg(
 							/*1*/ CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int),
@@ -482,23 +468,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateRenameObjectQuery(
 			const QString& newObjectName,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
-	// Only the current revision is renamed, older revisions keep the name they were stored with.
-	QByteArray retVal = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
-						.arg(
-							/*1*/ schemaPrefix,
-							/*2*/ *m_tableNameAttrPtr,
-							/*3*/ s_nameColumn,
-							/*4*/ SqlEncode(newObjectName),
-							/*5*/ s_documentIdColumn,
-							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
-							/*7*/ s_stateColumn
-						).toUtf8();
-
-	return retVal;
+	return CreateCurrentRevisionUpdateQuery(objectId, s_nameColumn, newObjectName);
 }
 
 
@@ -508,23 +478,26 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDescriptionObjectQuery(
 			const QString& description,
 			const imtbase::IOperationContext* /*operationContextPtr*/) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
-	// Only the current revision is changed, older revisions keep the description they were stored with.
-	QByteArray retVal = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
-						.arg(
-							/*1*/ schemaPrefix,
-							/*2*/ *m_tableNameAttrPtr,
-							/*3*/ s_descriptionColumn,
-							/*4*/ SqlEncode(description),
-							/*5*/ s_documentIdColumn,
-							/*6*/ EscapeSql(QString::fromUtf8(objectId)),
-							/*7*/ s_stateColumn
-						).toUtf8();
+	return CreateCurrentRevisionUpdateQuery(objectId, s_descriptionColumn, description);
+}
 
-	return retVal;
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateCurrentRevisionUpdateQuery(
+			const QByteArray& objectId,
+			const QByteArray& column,
+			const QString& value) const
+{
+	// Only the current revision is changed, older revisions keep the value they were stored with.
+	return QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = '%6' AND "%7" <> 'InActive';)")
+				.arg(
+					/*1*/ GetSchemaPrefix(),
+					/*2*/ *m_tableNameAttrPtr,
+					/*3*/ column,
+					/*4*/ SqlEncode(value),
+					/*5*/ s_documentIdColumn,
+					/*6*/ EscapeSql(QString::fromUtf8(objectId)),
+					/*7*/ s_stateColumn
+				).toUtf8();
 }
 
 
@@ -532,10 +505,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetSelectionByMetaInfoQuery(
 			const QByteArray& metaInfoId,
 			const QVariant& metaInfoValue) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 	return QStringLiteral(R"(SELECT * FROM %1 "%2" WHERE ("%3" = 'Active') AND %4 = '%5';)")
 			.arg(
 				/*1*/ schemaPrefix,
@@ -572,10 +542,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateUpdateMetaInfoQuery(const
 		}
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = '%4' WHERE "%5" = 'Active' AND "%6" = '%7';)")
 						.arg(
@@ -604,10 +571,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::GetRevisionState(const QByteArray& ob
 		return true;
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	const QString revisionExpression = CreateJsonExtractSql(s_revisionInfoColumn, s_revisionNumberKey, QMetaType::Int);
 
@@ -756,10 +720,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::RestoreRevision(
 
 	istd::CChangeNotifier changeNotifier(&collection, &changeSet);
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// Only the current row is deactivated, see PrepareInsertNewObjectQuery()
 	QByteArray query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = 'InActive' WHERE "%4" = '%5' AND "%3" <> 'InActive';)")
@@ -839,10 +800,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::GetRevisionData(
 		return false;
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()) {
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	const QByteArray query = QStringLiteral(
 		R"(SELECT * FROM %1"%2" WHERE "%3" = '%4' AND %5 = %6;)" )
@@ -883,10 +841,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::DeleteRevision(
 			const imtbase::ICollectionInfo::Id& objectId,
 			int revision) const
 {
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 	QByteArray checkCurrentRevisionQuery = QStringLiteral(R"(SELECT * FROM %1 "%2" WHERE "%3" = '%4' AND "%5" = 'Active';)")
 				.arg(
 							/*1*/ schemaPrefix,
@@ -963,10 +918,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::UpdateDependentMetaInfo(const Depende
 
 	QString tableName = GetTableName();
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString query = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = )").arg(schemaPrefix, tableName, s_dataMetaInfoColumn);
 
@@ -1016,10 +968,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::ClearDependentMetaInfo(const MetaFiel
 	QString whereClause = QStringLiteral("%1 IN (%2)")
 		.arg(CreateJsonExtractSql(s_dataMetaInfoColumn, metaInfo.dependentKey), SqlValueList(metaInfo.objectIds));
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	QString fullQuery = QStringLiteral(R"(UPDATE %1 "%2" SET "%3" = %4 WHERE %5;)")
 		.arg(
@@ -1076,10 +1025,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::PrepareInsertNewObjectQuery(
 
 	const quint32 checksum = istd::CCrcCalculator::GetCrcFromData((const quint8*)documentContentJson.constData(), imtbase::narrow_cast<int>(documentContentJson.size()));
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// A write prepared against known revisions is written only if the document is still in that state:
 	// - the new row takes the next revision number, which the revision index refuses if another revision was written in
@@ -1388,6 +1334,13 @@ void CSqlDatabaseDocumentDelegateCompBase::EnsureDocumentIndexes()
 		return;
 	}
 
+	// Who has opened the transaction may still be changing the table, for example a migration
+	if (m_databaseEngineCompPtr->IsTransactionActive()){
+		SendInfoMessage(0, QStringLiteral("Table '%1': the unique indexes of the document revisions are not checked inside an open transaction, the next start creates the missing ones").arg(tableName));
+
+		return;
+	}
+
 	DocumentTableIndexes::EnsureResult result;
 	QString errorMessage;
 	const bool isDone = DocumentTableIndexes::EnsureIndexes(
@@ -1505,7 +1458,21 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 			const imtbase::IOperationContext* operationContextPtr) const
 {
 	bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
-	if (!useTenantBindings || tenantId.isEmpty() || entityId.isEmpty()){
+	if (!useTenantBindings){
+		return QByteArray();
+	}
+
+	return CreateTenantBindingInsertQueryOfType(GetTableName(), tenantId, entityId, operationContextPtr);
+}
+
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQueryOfType(
+			const QByteArray& entityType,
+			const QByteArray& tenantId,
+			const QByteArray& entityId,
+			const imtbase::IOperationContext* operationContextPtr) const
+{
+	if (entityType.isEmpty() || tenantId.isEmpty() || entityId.isEmpty()){
 		return QByteArray();
 	}
 
@@ -1516,8 +1483,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 		tenantType = operationContextPtr->GetTenantType();
 	}
 
-	const QByteArray databaseDriverId = m_databaseEngineCompPtr.IsValid() ? m_databaseEngineCompPtr->GetDatabaseDriverId() : QByteArray();
-	const bool isSqlite = databaseDriverId.compare(QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	const bool isSqlite = IsSqliteDriver();
 	const QString conflictClause = isSqlite
 			? QStringLiteral("INSERT OR IGNORE INTO")
 			: QStringLiteral("INSERT INTO");
@@ -1532,7 +1498,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 									/*3*/ QUuid::createUuid().toString(QUuid::WithoutBraces),
 									/*4*/ SqlEncode(tenantId),
 									/*5*/ QString::number(static_cast<int>(tenantType)),
-									/*6*/ SqlEncode(GetTableName()),
+									/*6*/ SqlEncode(QString::fromUtf8(entityType)),
 									/*7*/ SqlEncode(entityId),
 									/*8*/ QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs),
 									/*9*/ ownerId.isEmpty() ? QStringLiteral("NULL") : QStringLiteral("'%1'").arg(SqlEncode(ownerId)),
@@ -1548,14 +1514,26 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingInsertQuery(
 QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const
 {
 	bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
-	if (!useTenantBindings || entityIds.isEmpty()){
+	if (!useTenantBindings){
 		return QByteArray();
 	}
 
-	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "EntityId" IN (%3);)")
+	return CreateTenantBindingDeleteQueryOfType(GetTableName(), entityIds);
+}
+
+
+QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const
+{
+	if (entityType.isEmpty() || entityIds.isEmpty()){
+		return QByteArray();
+	}
+
+	// A removed system document stays one: without its binding it would come back as a document of no space, which everyone changes
+	const QString query = QStringLiteral(R"(DELETE FROM %1 WHERE "EntityType" = '%2' AND "TenantId" <> '%3' AND "EntityId" IN (%4);)")
 			.arg(
 					CreateTenantBindingTableName(),
-					SqlEncode(GetTableName()),
+					SqlEncode(QString::fromUtf8(entityType)),
+					QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
 					SqlValueList(entityIds));
 
 	return query.toUtf8();
@@ -1573,6 +1551,56 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareTableName() con
 
 
 QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const QString spaceFilterQuery = CreateSpaceFilterQuery(tenantFilter);
+	const QString systemFilterQuery = CreateSystemDocumentsFilterQuery(tenantFilter);
+	if (systemFilterQuery.isEmpty()){
+		return spaceFilterQuery;
+	}
+
+	return QStringLiteral("(%1) OR (%2)").arg(spaceFilterQuery, systemFilterQuery);
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSystemDocumentsFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
+{
+	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
+	if (!useTenantBindings || tenantFilter.GetFilterMode() == imtauth::TFM_EXCLUDE){
+		return QString();
+	}
+
+	// The system documents are of no space: the lists of all documents show them, the own and the shared ones do not
+	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
+	if (sharingScope != imtauth::SS_ALL && sharingScope != imtauth::SS_ACCESSIBLE){
+		return QString();
+	}
+
+	const imtauth::IDocumentShareInfo::AccessLevel accessLevel = tenantFilter.GetSystemDocumentsAccessLevel();
+	if (tenantFilter.GetMinimumAccessLevel() > accessLevel){
+		return QString();
+	}
+
+	EnsureTenantBindingTableExists();
+
+	// The tenant ID leads the unique key of the bindings, so each document is one lookup in it, also where no other index is
+	QString retVal = QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 systemBindings WHERE systemBindings."TenantId" = '%2' AND systemBindings."EntityType" = '%3' AND systemBindings."EntityId" = %4 AND systemBindings."TenantType" = %5))")
+				.arg(
+							CreateTenantBindingTableName(),
+							QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+							SqlEncode(GetTableName()),
+							GetDocumentIdTextExpression(),
+							QString::number(static_cast<int>(imtbase::TT_SYSTEM)));
+
+	// Who may not change the system documents does not see the removed ones either
+	if (accessLevel < imtauth::IDocumentShareInfo::DAL_EDIT){
+		retVal += QStringLiteral(R"( AND root."%1" = 'Active')").arg(s_stateColumn);
+	}
+
+	return retVal;
+}
+
+
+QString CSqlDatabaseDocumentDelegateCompBase::CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const
 {
 	const imtbase::TenantType tenantType = tenantFilter.GetTenantType();
 	const imtauth::TenantFilterMode filterMode = tenantFilter.GetFilterMode();
@@ -1599,6 +1627,11 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imta
 
 	const imtauth::SharingScope sharingScope = tenantFilter.GetSharingScope();
 
+	// No share gives access: the shares are not looked up, a collection without sharing needs no table for them
+	if (sharingScope == imtauth::SS_ALL && tenantFilter.IsShareKeyRestrictionEnabled() && tenantFilter.GetEffectiveShareKeys().isEmpty()){
+		return ownFilterQuery;
+	}
+
 	QString accessibleFilterQuery;
 	if (sharingScope == imtauth::SS_ACCESSIBLE){
 		const QString foreignBindingsLookup = QStringLiteral(R"(SELECT 1 FROM )") + CreateTenantBindingTableName()
@@ -1609,14 +1642,17 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateTenantFilterQuery(const imta
 		accessibleFilterQuery = QStringLiteral("(%1) OR NOT EXISTS (%2)").arg(ownFilterQuery, foreignBindingsLookup);
 	}
 
-	// A user shares no documents and receives none
+	// A user receives no documents; it gives the ones of its personal space under contracts with people
 	if (tenantType == imtbase::TT_USER){
 		switch (sharingScope){
 		case imtauth::SS_ACCESSIBLE:
 			return accessibleFilterQuery;
 		case imtauth::SS_INCOMING:
-		case imtauth::SS_OUTGOING:
 			return QStringLiteral("1 = 0");
+		case imtauth::SS_OUTGOING:
+			return EnsureDocumentShareTableExists()
+						? QStringLiteral("(%1) AND (%2)").arg(ownFilterQuery, CreateOutgoingShareFilterQuery(tenantId))
+						: QStringLiteral("1 = 0");
 		case imtauth::SS_OWN:
 		case imtauth::SS_ALL:
 			break;
@@ -1672,15 +1708,20 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 				+ QStringLiteral(R"( AND documentShares."AccessLevel" >= )") + QString::number(tenantFilter.GetMinimumAccessLevel())
 				+ QStringLiteral(R"( AND (documentShares."ValidUntil" IS NULL OR documentShares."ValidUntil" > )") + currentTime + ')';
 
-	// A share works while its owner holds the document: one left by a move gives no access
+	// A share works while its owner holds the document: one left by a move gives no access.
+	// The owner is an organization, or a user giving a document of its personal space under a contract with people
 	const bool useTenantBindings = m_useTenantEntityBindingsAttrPtr.IsValid() ? *m_useTenantEntityBindingsAttrPtr : true;
-	if (useTenantBindings){
-		retVal += QStringLiteral(R"( AND EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
+	auto ownerBinding = [this](imtbase::TenantType tenantType){
+		return QStringLiteral(R"(EXISTS (SELECT 1 FROM %1 shareOwnerBindings WHERE shareOwnerBindings."EntityType" = '%2' AND shareOwnerBindings."EntityId" = documentShares."EntityId" AND shareOwnerBindings."TenantId" = documentShares."OwnerTenantId" AND shareOwnerBindings."TenantType" = %3))")
 					.arg(
 								CreateTenantBindingTableName(),
 								SqlEncode(GetTableName()),
-								QString::number(static_cast<int>(imtbase::TT_ORGANIZATION)));
-	}
+								QString::number(static_cast<int>(tenantType)));
+	};
+
+	const QString organizationOwned = useTenantBindings ? ownerBinding(imtbase::TT_ORGANIZATION) : QString();
+	const QString userOwned = useTenantBindings ? ownerBinding(imtbase::TT_USER) : QString();
+	const QString userOwnerKey = QStringLiteral("'") + SqlEncode(imtauth::s_userShareOwner) + QStringLiteral(R"(/' || documentShares."ContractId")");
 
 	// Who of the organization sees a received document is its own decision: every member, some groups, or the distributors only
 	if (tenantFilter.IsGroupRestrictionEnabled()){
@@ -1709,6 +1750,12 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 		if (!defaultKeys.isEmpty()){
 			distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN (%2)))")
 						.arg(QString::number(imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT), defaultKeys.join(QStringLiteral(", ")));
+
+			// The documents of the users follow the decision for their contract with people, whoever gave them
+			if (useTenantBindings){
+				distributionConditions << QStringLiteral(R"((documentShares."DistributionMode" = %1 AND %2 IN (%3)))")
+							.arg(QString::number(imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT), userOwnerKey, defaultKeys.join(QStringLiteral(", ")));
+			}
 		}
 
 		retVal += QStringLiteral(" AND (") + distributionConditions.join(QStringLiteral(" OR ")) + ')';
@@ -1721,11 +1768,26 @@ QString CSqlDatabaseDocumentDelegateCompBase::CreateIncomingShareConditions(cons
 			shareKeys << '\'' + SqlEncode(shareKey) + '\'';
 		}
 
-		retVal += shareKeys.isEmpty()
-					? QStringLiteral(" AND 1 = 0")
-					: QStringLiteral(R"( AND documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN ()") + shareKeys.join(QStringLiteral(", ")) + ')';
+		if (shareKeys.isEmpty()){
+			retVal += QStringLiteral(" AND 1 = 0");
+		}
+		else{
+			const QString keyList = shareKeys.join(QStringLiteral(", "));
+			const QString organizationShare = QStringLiteral(R"(documentShares."OwnerTenantId" || '/' || documentShares."ContractId" IN ()") + keyList + ')';
+			retVal += useTenantBindings
+						? QStringLiteral(" AND ((%1 AND %2) OR (%3 AND %4 IN (%5)))").arg(organizationOwned, organizationShare, userOwned, userOwnerKey, keyList)
+						: QStringLiteral(" AND ") + organizationShare;
+		}
+
+		return retVal;
 	}
-	else if (tenantFilter.IsShareOwnerRestrictionEnabled()){
+
+	// Without the keys only the documents of organizations: a personal document is never shared without its contract
+	if (useTenantBindings){
+		retVal += QStringLiteral(" AND ") + organizationOwned;
+	}
+
+	if (tenantFilter.IsShareOwnerRestrictionEnabled()){
 		QStringList ownerIds;
 		for (const QByteArray& ownerTenantId : tenantFilter.GetShareOwnerTenantIds()){
 			ownerIds << '\'' + SqlEncode(ownerTenantId) + '\'';
@@ -1825,10 +1887,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::CreateDocumentShareDeleteQuery(
 
 QString CSqlDatabaseDocumentDelegateCompBase::GetBaseSelectionQuery() const
 {
-	QString schema;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schema = *m_tableSchemaAttrPtr + '.';
-	}
+	const QString schema = GetSchemaPrefix();
 
 	Q_ASSERT(!(*m_tableNameAttrPtr).isEmpty());
 
@@ -1985,7 +2044,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 {
 	// A parameter of another type is refused: without its condition the selection would take more documents.
 	if (imtbase::HasParameterOfAnotherType<imtcol::IObjectTypeIdFilter>(filterParams, QByteArrayLiteral("ObjectTypeIdFilter"))
-				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentIdFilter>(filterParams, QByteArrayLiteral("DocumentIdFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, QByteArrayLiteral("DocumentFilter"))
 				|| imtbase::HasParameterOfAnotherType<imtcol::IDocumentCollectionFilter>(filterParams, imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID)
 				|| imtbase::HasParameterOfAnotherType<imtauth::ITenantFilterParam>(filterParams, QByteArrayLiteral("TenantFilter"))
@@ -1997,16 +2055,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTableFilterConditions(const ipr
 	iprm::TParamsPtr<imtcol::IObjectTypeIdFilter> objectTypeIdFilterPtr(&filterParams, QByteArrayLiteral("ObjectTypeIdFilter"), false);
 	if (objectTypeIdFilterPtr.IsValid() && !objectTypeIdFilterPtr->GetObjectTypeId().isEmpty()){
 		conditions << QStringLiteral(R"("%1" = '%2')").arg(s_typeIdColumn, SqlEncode(objectTypeIdFilterPtr->GetObjectTypeId()));
-	}
-
-	iprm::TParamsPtr<imtcol::IDocumentIdFilter> documentIdFilterPtr(&filterParams, QByteArrayLiteral("DocumentIdFilter"), false);
-	if (documentIdFilterPtr.IsValid()){
-		QString documentIdFilterQuery;
-		if (!CreateDocumentIdFilterQuery(*documentIdFilterPtr, documentIdFilterQuery)){
-			return false;
-		}
-
-		conditions << documentIdFilterQuery;
 	}
 
 	// Without a document filter only the active documents are selected
@@ -2344,8 +2392,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateTextFilterQuery(
 	const bool useDataMeta = m_useDataMetaInfoAttrPtr.IsValid() ? *m_useDataMetaInfoAttrPtr : false;
 	const QString jsonKey = useDataMeta ? s_dataMetaInfoColumn : s_documentColumn;
 
-	const QByteArray driverId = m_databaseEngineCompPtr->GetDatabaseDriverId().toUpper();
-	const bool isSQLite = (driverId == "QSQLITE");
+	const bool isSQLite = IsSqliteDriver();
 
 	QString textFilter = collectionFilter.GetTextFilter();
 	if (textFilter.isEmpty()){
@@ -2492,10 +2539,7 @@ QByteArray CSqlDatabaseDocumentDelegateCompBase::GetObjectSelectionQuery(const Q
 		documentFilterQuery = QStringLiteral(R"(root."%1" = 'Active')").arg(s_stateColumn);
 	}
 
-	QString schemaPrefix;
-	if (m_tableSchemaAttrPtr.IsValid()){
-		schemaPrefix = QStringLiteral("%1.").arg(*m_tableSchemaAttrPtr);
-	}
+	const QString schemaPrefix = GetSchemaPrefix();
 
 	// The id comes from the client. An id that is no UUID is compared as text: a uuid column finds nothing instead of failing
 	const QString escapedObjectId = imtdb::EscapeSql(QString::fromUtf8(objectId));
@@ -2611,39 +2655,6 @@ bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentCollectionFilterQuery(
 }
 
 
-bool CSqlDatabaseDocumentDelegateCompBase::CreateDocumentIdFilterQuery(
-			const imtcol::IDocumentIdFilter& documentIdFilter,
-			QString& documentIdFilterQuery) const
-{
-	imtcol::IDocumentIdFilter::ConditionType conditionType = documentIdFilter.GetConditionType();
-	if (conditionType == imtcol::IDocumentIdFilter::CT_NONE){
-		// No filter requested — caller skips adding the clause.
-		return true;
-	}
-
-	const QByteArrayList documentIds = documentIdFilter.GetDocumentIds();
-	if (documentIds.isEmpty()){
-		return true;
-	}
-
-	QString conditionStr;
-	switch (conditionType){
-	case imtcol::IDocumentIdFilter::CT_IN:
-		conditionStr = QStringLiteral("IN");
-		break;
-	case imtcol::IDocumentIdFilter::CT_NOT_IN:
-		conditionStr = QStringLiteral("NOT IN");
-		break;
-	default:
-		break;
-	}
-	
-	documentIdFilterQuery = QStringLiteral(R"(root."DocumentId" %1 (%2))").arg(conditionStr, SqlValueList(documentIds));
-
-	return true;
-}
-
-
 bool CSqlDatabaseDocumentDelegateCompBase::IsArrayOperation(
 			const QString& query,
 			const QString& field) const
@@ -2672,12 +2683,7 @@ bool CSqlDatabaseDocumentDelegateCompBase::IsArrayOperation(
 
 bool CSqlDatabaseDocumentDelegateCompBase::IsSQLite() const
 {
-	if (!m_databaseEngineCompPtr.IsValid()){
-		return false;
-	}
-
-	return m_databaseEngineCompPtr->GetDatabaseDriverId().compare(
-				QByteArrayLiteral("QSQLITE"), Qt::CaseInsensitive) == 0;
+	return IsSqliteDriver();
 }
 
 

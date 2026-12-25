@@ -47,6 +47,13 @@ bool CAuthorizationControllerComp::GetSpaceAccess(
 		return true;
 	}
 
+	// Nobody works in the space of the system documents: the superuser changes them without entering it
+	if (tenantType == imtbase::TT_SYSTEM){
+		access.errorMessage = QStringLiteral("The space of the system documents cannot be entered");
+
+		return true;
+	}
+
 	if (!m_userCollectionCompPtr.IsValid()){
 		return false;
 	}
@@ -191,25 +198,6 @@ bool CAuthorizationControllerComp::IsSystemUseNotificationAcknowledgmentRequired
 				m_systemUseNotificationAcknowledgmentParamCompPtr.IsValid() &&
 				m_systemUseNotificationAcknowledgmentParamCompPtr->IsEnabled() &&
 				!GetSystemUseNotificationText().isEmpty();
-}
-
-
-bool CAuthorizationControllerComp::ParseDataFromGqlRequest(
-			const imtgql::CGqlRequest& gqlRequest,
-			QByteArray& login,
-			QByteArray& password,
-			QByteArray& productId) const
-{
-	const imtgql::CGqlParamObject* gqlInputParamPtr = gqlRequest.GetParamObject("input");
-	if (gqlInputParamPtr == nullptr){
-		return false;
-	}
-
-	login = gqlInputParamPtr->GetParamArgumentValue("login").toByteArray();
-	productId = gqlInputParamPtr->GetParamArgumentValue("productId").toByteArray();
-	password = gqlInputParamPtr->GetParamArgumentValue("password").toByteArray();
-
-	return true;
 }
 
 
@@ -1069,7 +1057,9 @@ sdl::V1_0::imtauth::CLogoutPayload CAuthorizationControllerComp::OnLogout(
 				auditUserId,
 				auditUserId,
 				QString(),
-				gqlContextPtr->GetProductId());
+				gqlContextPtr->GetProductId(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				gqlContextPtr->GetTenantId());
 
 	response.ok = true;
 
@@ -1936,13 +1926,25 @@ sdl::V1_0::imtauth::CMfaResultPayload CAuthorizationControllerComp::OnResetUserM
 	}
 
 	SendInfoMessage(0, QStringLiteral("The second factor of the user '%1' was reset by '%2'").arg(QString::fromUtf8(userObjectId), QString::fromUtf8(sessionUserInfoPtr->GetId())), "CAuthorizationControllerComp");
+
+	// The event belongs to the organization of the request only if the user is a member of it.
+	// Otherwise it would show up in the audit log of an organization the user has nothing to do with.
+	QByteArray eventTenantId;
+	const QByteArray contextTenantId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
+	if (!contextTenantId.isEmpty() && m_tenantMembershipManagerCompPtr.IsValid() && m_tenantMembershipManagerCompPtr->IsMember(userObjectId, contextTenantId)){
+		eventTenantId = contextTenantId;
+	}
+
 	imtauth::ReportSecurityEvent(
 				m_securityAuditLogCompPtr.GetPtr(),
 				imtauth::SecurityAuditEvents::s_secondFactorRemoved,
 				imtauth::ISecurityAuditLog::O_SUCCESS,
 				sessionUserInfoPtr->GetId(),
 				userObjectId,
-				QStringLiteral("Reset by an administrator"));
+				QStringLiteral("Reset by an administrator"),
+				QByteArray(),
+				imtauth::ISecurityAuditLog::S_DEFAULT,
+				eventTenantId);
 	response.ok = true;
 
 	return response;

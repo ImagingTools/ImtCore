@@ -7,7 +7,7 @@
 #include <ilog/TLoggerCompWrap.h>
 
 // ImtCore includes
-#include <imtrest/IBinaryDataProvider.h>
+#include <imtbase/IBinaryDataProvider.h>
 #include <imtrest/CHttpServletCompBase.h>
 
 
@@ -16,7 +16,7 @@ namespace imtrest
 
 
 /**
-	\brief The CHttpFileProviderBasedServletComp class generates HTML-document with list of objects for all the files and directories in the directory
+	\brief The CHttpFileProviderBasedServletComp class serves binary data of the registered data providers by file ID, with an optional offset and size limit
 */
 class CHttpFileProviderBasedServletComp: public CHttpServletCompBase
 {
@@ -33,21 +33,17 @@ public:
 	QByteArray GetMimeType(QByteArray fileSuffix) const;
 
 	// reimplemented (IRequestHandler)
-	virtual ConstResponsePtr OnGet(
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 protected:
 	I_ATTR(QString, m_fileIdCommandParamAttrPtr);
 	I_ATTR(QString, m_limitIdCommandParamAttrPtr);
 	I_ATTR(QString, m_offsetIdCommandParamAttrPtr);
-	I_MULTIREF(imtrest::IBinaryDataProvider, m_binaryDataProvidersCompPtr);
-
-private:
-	QByteArray m_beginOfMessage;
-	QByteArray m_endOfMessage;
+	I_MULTIREF(imtbase::IBinaryDataProvider, m_binaryDataProvidersCompPtr);
 };
 
 

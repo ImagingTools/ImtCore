@@ -218,7 +218,41 @@ bool CTenantCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayLis
 		return false;
 	}
 
-	return BaseClass::OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage);
+	if (!BaseClass::OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage)){
+		return false;
+	}
+
+	if (m_membershipManagerCompPtr.IsValid()){
+		QHash<QByteArray, QList<QVariantMap>> removals;
+		for (const QByteArray& tenantId : elementIds){
+			removals.insert(tenantId, CollectMembershipRemovals(*m_membershipManagerCompPtr, tenantId, m_objectCollectionCompPtr->GetElementInfo(tenantId, imtbase::ICollectionInfo::EIT_NAME).toString()));
+		}
+
+		QMutexLocker locker(&m_membershipRemovalsMutex);
+		m_membershipRemovals.insert(removals);
+	}
+
+	return true;
+}
+
+
+void CTenantCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest) const
+{
+	BaseClass::OnAfterRemoveElements(elementIds, gqlRequest);
+
+	if (!m_membershipManagerCompPtr.IsValid()){
+		return;
+	}
+
+	QList<QVariantMap> removals;
+	{
+		QMutexLocker locker(&m_membershipRemovalsMutex);
+		for (const QByteArray& tenantId : elementIds){
+			removals += m_membershipRemovals.take(tenantId);
+		}
+	}
+
+	PublishMembershipRemovals(*m_membershipManagerCompPtr, removals);
 }
 
 

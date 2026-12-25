@@ -61,6 +61,33 @@ function rememberClipboardText(text){
 
 // ---- input mask (QQuickTextInputPrivate::parseInputMask, maskString, clearString, stripString, findInMask) ----
 
+// Chrome keeps an autofilled value from the page (input.value is empty) until the user presses a key or a button
+// anywhere. Such a field draws nothing, as its QML text is empty, and is read again at the first press.
+const hiddenAutofills = new Set()
+let autofillGestureListened = false
+
+function readHiddenAutofills(){
+    for(let input of [...hiddenAutofills]) input.$syncAutofill()
+}
+
+function awaitAutofillGesture(input){
+    input.classList.add('jq2-autofill-hidden')
+    hiddenAutofills.add(input)
+    if(autofillGestureListened) return
+    autofillGestureListened = true
+    const onGesture = () => {
+        if(hiddenAutofills.size === 0) return
+        readHiddenAutofills()
+        requestAnimationFrame(readHiddenAutofills)
+    }
+    for(let type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture, true)
+}
+
+function settleAutofill(input){
+    if(!hiddenAutofills.delete(input)) return
+    input.classList.remove('jq2-autofill-hidden')
+}
+
 const MASK_CHARS = new Set(['A', 'a', 'N', 'n', 'X', 'x', '9', '0', 'D', 'd', '#', 'H', 'h', 'B', 'b'])
 const NO_CASE = 0, LOWER = 1, UPPER = 2
 
@@ -433,27 +460,37 @@ class TextField extends Item {
             // the cursor is the scene's (the topmost item with a cursor, QQuickWindowPrivate::findCursorItemAndHandler):
             // the control takes the DOM events even where an item covers it, its own text cursor would show through
             input.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;outline:none;background:transparent;resize:none;pointer-events:auto;font:inherit;color:inherit;cursor:inherit;box-sizing:border-box;line-height:normal;'
+            // A TextEdit has no scrollbars of its own (a Flickable around it scrolls it). A textarea shows native ones as
+            // soon as its text is a pixel taller or wider than its box: a line of the browser's font, a narrow wrapped text,
+            // the paragraph separators of a rich text that it does not wrap like the document view.
+            if(multiline) input.style.overflow = 'hidden'
             this.$dom.appendChild(input)
             this.$input = input
             input.$item = this
             input.addEventListener('beforeinput', (event) => engine.batch(() => this.$beforeInput(event)))
             input.addEventListener('input', () => engine.batch(() => {
+                settleAutofill(input)
                 this.$nativeInput()
                 this.$nativeValue = input.value
             }))
             // Some password managers commit with change instead of input. Autofill also has a CSS lifecycle event.
             const syncAutofill = () => {
                 // A pending QML text write can leave the old value in the DOM until the batch is painted.
+                if(this.$f & engine.DESTROYED || !input.isConnected || input.value !== ''){
+                    settleAutofill(input)
+                }
                 if(!(this.$f & engine.DESTROYED) && input.value !== this.$nativeValue && input.value !== this.$content()){
                     engine.batch(() => this.$nativeInput())
                     this.$nativeValue = input.value
                 }
             }
+            input.$syncAutofill = syncAutofill
             input.addEventListener('change', syncAutofill)
             input.addEventListener('animationstart', event => {
                 if(event.animationName === 'jq2-autofilled'){
                     // Read the committed value before a focus/style repaint writes the old QML text back.
                     syncAutofill()
+                    if(input.value === '' && this.$content() === '') awaitAutofillGesture(input)
                     requestAnimationFrame(syncAutofill)
                 }
             })

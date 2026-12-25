@@ -12579,11 +12579,6 @@ Input-ID: </source>
 <context>
     <name>imtlicgui::CProductInstanceInfoEditorComp</name>
     <message>
-        <location filename="../../../Include/imtlicgui/CProductInstanceInfoEditorComp.cpp" line="+162"/>
-        <source></source>
-        <translation type="obsolete"></translation>
-    </message>
-    <message>
         <location line="+4"/>
         <location line="+17"/>
         <location line="+182"/>

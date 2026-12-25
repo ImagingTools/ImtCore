@@ -4,6 +4,7 @@
 // context of that document (its ids and the properties of its root); a library script is one instance without
 // a context. The qualifier shows the script's top-level names with their current values.
 const fs = require('fs')
+const path = require('path')
 const U = require('uglify-js')
 const { colorWrites } = require('./valueWrites')
 
@@ -47,7 +48,10 @@ function topLevelNames(ast){
 
 const IMPORT = /^[ \t]*\.import[ \t]+("[^"\n]*"|'[^'\n]*'|[\w.]+)(?:[ \t]+\d+(?:\.\d+)?)?[ \t]+as[ \t]+([A-Za-z_$][\w$]*)[ \t]*;?[ \t]*$/
 
-function loadScript(fileName){
+// Qt.include inside a JS file evaluates the included declarations in the
+// caller's script scope. Expand literal statement calls at build time only.
+function loadScript(fileName, parents = []){
+    if(parents.includes(fileName)) throw new Error('Recursive Qt.include: ' + fileName)
     let raw = fs.readFileSync(fileName, 'utf8').replace(/^﻿/, '')
     let library = false
     let imports = []
@@ -61,6 +65,31 @@ function loadScript(fileName){
     let ast
     try {
         ast = U.parse(source)
+        if(source.includes('include')){
+            let expanded = []
+            for(let statement of ast.body){
+                const call = statement instanceof U.AST_SimpleStatement && statement.body
+                if(!(call instanceof U.AST_Call) || call.expression.print_to_string() !== 'Qt.include' ||
+                   !(call.args[0] instanceof U.AST_String) || call.args.length > 2){
+                    expanded.push(statement)
+                    continue
+                }
+                const url = call.args[0].value
+                const file = path.resolve(path.dirname(fileName), url)
+                if(!/^[\w./-]+\.js$/.test(url) || path.isAbsolute(url) || url.split('/').includes('..') || !fs.existsSync(file)){
+                    expanded.push(statement)
+                    continue
+                }
+                const included = loadScript(file, [...parents, fileName])
+                expanded.push(...included.ast.body)
+                if(call.args[1]){
+                    const callback = call.args[1].print_to_string()
+                    expanded.push(...U.parse('(' + callback + ')({status:0,OK:0,LOADING:1,NETWORK_ERROR:2,EXCEPTION:3})').body)
+                }
+            }
+            ast.body = expanded
+            source = ast.print_to_string()
+        }
     } catch(error) {
         throw new Error(fileName + ': ' + error.message)
     }
@@ -84,6 +113,8 @@ function emitScript(ref, fileName, url, env){
     let accessors = script.names.map(name => 'get ' + name + '(){return ' + name + '},set ' + name + '($v){' + name + '=$v}').join(',')
     let ast = U.parse('(function(' + params.join(',') + '){' + script.source + '\nreturn{' + accessors + '}})')
     ast.figure_out_scope()
+    // Both library and per-document scripts share QML's promise queue. A local Promise stays local.
+    let usesPromise = ast.globals.has('Promise')
     if(!script.library){
         // a free name is looked up in the importing context, then in the global object (JQ.sctx)
         ast = ast.transform(new U.TreeTransformer(function(node){
@@ -102,6 +133,7 @@ function emitScript(ref, fileName, url, env){
     }
     ast = colorWrites(ast)
     let factory = ast.print_to_string({ beautify: false, comments: false, ascii_only: false }).replace(/;$/, '')
+    if(usesPromise) factory = '(function(Promise){return ' + factory + '})(JQ.Promise)'
     let imports = '[' + script.imports.map(imp => env.importRef(imp, fileName)).join(',') + ']'
     let key = JSON.stringify(url || '')
     let pure = isPure(script.ast, env.isGlobal)

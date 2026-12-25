@@ -18,6 +18,7 @@ const DESTROYED = 1
 const BLOCKED = 2
 const COMPLETED = 4
 const DELETING = 8         // in a tree being destroyed (QQmlData::isQueuedForDeletion): no bindings, no guard notifications
+const DELETE_LATER = 16    // its delete is posted (QObjectPrivate::deleteLaterCalled)
 
 // binding flags
 const EVALUATING = 1
@@ -354,8 +355,15 @@ function reportError(error, where){
 let depth = 0
 let dirty = []
 let callLater = []
-let deleteLater = []
 let polish = []
+
+function polishNow(item){
+    let index = polish.indexOf(item)
+    if(index < 0) return
+    polish.splice(index, 1)
+    item.$polishQueued = false
+    if(!(item.$f & DESTROYED)) item.$polish()
+}
 
 function beginUpdate(){
     depth++
@@ -369,10 +377,9 @@ function endUpdate(){
     if(--depth > 0) return
     depth++
     try {
-        // Order: deferred calls, DOM writes, deferred deletes. Polish runs with the next frame, and while one is
-        // pending the DOM waits for it: a frame is rendered after its items are polished (QQuickWindow::polishItems).
-        // What a pass queues (a call or a delete from Component.onDestruction, an item changed by a delete) runs in
-        // another pass: the event loop would take it at once, nothing else may come to run it
+        // Order: deferred calls, DOM writes. Polish runs with the next frame, and while one is pending the DOM waits
+        // for it: a frame is rendered after its items are polished (QQuickWindow::polishItems). A delete is a posted
+        // event (QObject::deleteLater), see sendPostedEvents
         do {
             while(callLater.length){
                 let calls = callLater
@@ -389,12 +396,7 @@ function endUpdate(){
                 }
                 if(sceneChanged) sceneChanged()
             }
-            if(deleteLater.length){
-                let objects = deleteLater
-                deleteLater = []
-                for(let obj of objects) obj.$destroyNow()
-            }
-        } while(callLater.length || deleteLater.length || (dirty.length && !polish.length))
+        } while(callLater.length || (dirty.length && !polish.length))
     } finally {
         depth--
     }
@@ -510,7 +512,9 @@ const TIMER_BUDGET = 8
 let dueTimers = new Set()
 
 function timerScheduled(timer, interval){
-    timer.$due = now() + interval
+    // Zero timers are posted events. A frame can process their passes before polish,
+    // but must not take them out of order or dispatch them inside a synchronous update.
+    timer.$due = interval === 0 ? null : now() + interval
     dueTimers.delete(timer)
     dueTimers.add(timer)
 }
@@ -519,20 +523,23 @@ function timerDone(timer){
     dueTimers.delete(timer)
 }
 
-function runDueTimers(){
+function runDueTimers(canDispatch){
     let start = now()
-    while(dueTimers.size){
+    while(dueTimers.size && !stopped){
         let time = now()
         let due = []
+        let posted = false
         for(let timer of dueTimers){
-            if(timer.$due <= time) due.push(timer)
+            if(timer.$due === null) posted = true
+            else if(timer.$due <= time) due.push(timer)
         }
-        if(!due.length) return
+        if(posted && canDispatch) sendPostedEvents()
+        else if(!due.length) return
         // one pass of the event loop: the timers in the order they expire, the same expiry in the order they
         // started (stable sort)
         due.sort((a, b) => a.$due - b.$due)
         for(let timer of due){
-            if(dueTimers.has(timer) && timer.$due <= time) timer.$fireNow()
+            if(dueTimers.has(timer) && timer.$due !== null && timer.$due <= time) timer.$fireNow()
         }
         if(now() - start >= TIMER_BUDGET) return
     }
@@ -549,8 +556,9 @@ function runFrame(){
         polish = polishNextFrame.concat(polish)
         polishNextFrame = []
     }
+    let canDispatch = !inUpdate()
     batch(() => {
-        runDueTimers()
+        runDueTimers(canDispatch)
         let items = frameItems
         frameItems = []
         for(let item of items){
@@ -561,15 +569,20 @@ function runFrame(){
     })
 }
 
+function onFrame(){
+    dispatchPostedEvents()
+    runFrame()
+}
+
 function requestFrame(){
     if(frameRequested) return
     frameRequested = true
     if(typeof requestAnimationFrame !== 'function'){
-        frameTimer = setTimeout(runFrame, FRAME_INTERVAL)
+        frameTimer = setTimeout(onFrame, FRAME_INTERVAL)
         return
     }
-    frameHandle = requestAnimationFrame(runFrame)
-    frameTimer = setTimeout(runFrame, HIDDEN_FRAME_INTERVAL)
+    frameHandle = requestAnimationFrame(onFrame)
+    frameTimer = setTimeout(onFrame, HIDDEN_FRAME_INTERVAL)
 }
 
 function queueFrame(item){
@@ -589,9 +602,139 @@ function queueCall(fn){
     if(depth === 0) batch(() => {})
 }
 
+// ---- posted events (QCoreApplication::postEvent) -----------------------------------------------------------------------
+// The event loop takes the events posted before a pass in their order, never one posted in the pass itself
+// (QCoreApplicationPrivate::sendPostedEvents stops at insertionOffset). Only dispatch at task boundaries:
+// a batch can also start in a Promise callback, before the current task has finished.
+// - a delete (QObject::deleteLater, QML destroy()): once per object (deleteLaterCalled); the object lives until then;
+// - an event of the runtime (postFunction), such as the end of an asynchronous load of a component;
+// - the call of the delayed calls (QQmlDelayedCallQueue::ticked), posted when the first call is asked for and none is
+//   outstanding: it runs every call asked for until then, the ones asked for after it was posted too.
+
+// a task of its own: a message of a channel, which the browser does not throttle like a nested setTimeout
+let postTask = null
+function makePostTask(){
+    if(typeof MessageChannel === 'function'){
+        let channel = new MessageChannel()
+        let pending = []
+        channel.port1.onmessage = () => {
+            let fns = pending
+            pending = []
+            for(let fn of fns) fn()
+        }
+        // node: the port does not keep the process alive
+        if(typeof channel.port1.unref === 'function') channel.port1.unref()
+        return (fn) => {
+            pending.push(fn)
+            channel.port2.postMessage(0)
+        }
+    }
+    return (fn) => setTimeout(fn, 0)
+}
+
+let postedEvents = []
+let postedScheduled = false
+
+function postEvent(event){
+    postedEvents.push(event)
+    schedulePosted()
+}
+
+// QObject::deleteLater: the object is deleted by the event loop, once
 function queueDelete(obj){
-    deleteLater.push(obj)
-    if(depth === 0) batch(() => {})
+    if(obj.$f & (DELETE_LATER | DESTROYED)) return
+    obj.$f |= DELETE_LATER
+    postEvent({ obj, fn: null })
+}
+
+// an event posted by the runtime: fn runs in a later pass, in the order of the posted events
+function postFunction(fn){
+    postEvent({ obj: null, fn })
+}
+
+// QQmlDelayedCallQueue::m_delayedFunctionCalls; entry: { fn, thisObject, args, guard, guarded }, fn and thisObject name
+// the call (a function, or a method of an object)
+let delayedCalls = []
+let callbackOutstanding = false
+
+// QQmlDelayedCallQueue::addUniquelyAndExecuteLater: a call asked for again before it ran moves to the end of the queue and
+// takes the arguments of the last request; the guard is taken when the entry has none (m_objectGuard.isNull())
+function postCall(fn, thisObject, args, guard){
+    let index = delayedCalls.findIndex(call => call.fn === fn && call.thisObject === thisObject)
+    let call
+    if(index >= 0){
+        call = delayedCalls[index]
+        delayedCalls.splice(index, 1)
+    } else {
+        call = { fn, thisObject, args, guard: null, guarded: false }
+    }
+    delayedCalls.push(call)
+    if(!call.guard || call.guard.$f & DESTROYED){
+        if(guard){
+            call.guard = guard
+            call.guarded = true
+        }
+    }
+    call.args = args
+    if(!callbackOutstanding){
+        callbackOutstanding = true
+        postEvent({ obj: null, fn: null })
+    }
+}
+
+// QQmlDelayedCallQueue::ticked: the calls asked for so far; what they ask for is posted again
+function ticked(){
+    callbackOutstanding = false
+    let calls = delayedCalls
+    delayedCalls = []
+    for(let call of calls){
+        // DelayedFunctionCall::execute: a call guarded by a deleted object is dropped
+        if(call.guarded && (!call.guard || call.guard.$f & DESTROYED)) continue
+        try {
+            call.fn.apply(call.thisObject, call.args)
+        } catch(error) {
+            reportError(error, 'Qt.callLater')
+        }
+    }
+}
+
+function schedulePosted(){
+    if(postedScheduled) return
+    postedScheduled = true
+    if(!postTask) postTask = makePostTask()
+    postTask(runPostedTask)
+}
+
+function runPostedTask(){
+    postedScheduled = false
+    dispatchPostedEvents()
+}
+
+function dispatchPostedEvents(){
+    if(!stopped && postedEvents.length) batch(sendPostedEvents)
+}
+
+function sendPostedEvents(){
+    let events = postedEvents
+    postedEvents = []
+    // Qt.quit() in an event ends the event loop after this pass: the other events of the pass still come
+    for(let event of events){
+        if(event.fn){
+            try {
+                event.fn()
+            } catch(error) {
+                reportError(error, 'posted event')
+            }
+        } else if(!event.obj) ticked()
+        else if(!(event.obj.$f & DESTROYED)) event.obj.$destroyNow()
+    }
+    if(postedEvents.length) schedulePosted()
+}
+
+// the posted events, in the passes of the event loop that would follow, until none is left (at most rounds passes):
+// for a test or a benchmark, which has no event loop between its steps
+function sendPostedEventsNow(rounds = 100){
+    for(let i = 0; i < rounds && postedEvents.length; i++) batch(sendPostedEvents)
 }
 
 // ---- emission ----------------------------------------------------------------
@@ -895,12 +1038,22 @@ function disposeBinding(binding){
 // Bindings created while a component is being built are evaluated once the whole tree exists.
 let creating = null
 
-function beginCreate(){
+function beginCreate(resume){
     let previous = creating
-    creating = { bindings: [], componentComplete: [], finalizers: [], completed: [], roots: [] }
+    creating = resume || { bindings: [], componentComplete: [], finalizers: [], completed: [], roots: [] }
     inProgressCreations++
     beginUpdate()
     return previous
+}
+
+// Detach a partial construction from the main loop. Other components
+// created while this one is suspended get their own binding queues.
+function suspendCreate(previous){
+    let current = creating
+    creating = previous
+    endUpdate()
+    if(--inProgressCreations === 0 && erroredBindings.size) flushErroredBindings()
+    return current
 }
 
 function endCreate(previous){
@@ -1072,7 +1225,7 @@ function inspect(root){
             tree.maxDependencies = Math.max(tree.maxDependencies, count)
         }
     }
-    const queues = { calls: callLater.length, deletes: deleteLater.length, dirty: dirty.length,
+    const queues = { calls: callLater.length, deletes: postedEvents.filter(event => event.obj).length, dirty: dirty.length,
         polish: polish.length + polishNextFrame.length, frames: frameItems.length, timers: dueTimers.size }
     return { tree, queues, stats: { ...stats } }
 }
@@ -1085,9 +1238,10 @@ module.exports = {
     Link, Binding, stats, inspect,
     connect, disconnect, connectHandler, subscribe, unsubscribe, hasSubscribers, dropSubscribers, dropConnections,
     emit, emitArgs, track, readNestedAlias, evaluate, runBinding, disposeBinding, isUpdating, flushPending,
-    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, queueCall, queueDelete, queueFrame, flushFrame, stop, isStopped,
+    beginUpdate, endUpdate, batch, inUpdate, markDirty, onSceneChanged, queuePolish, polishNow, queueCall, queueDelete, postFunction, dispatchPostedEvents, sendPostedEvents: sendPostedEventsNow, queueFrame, flushFrame, stop, isStopped,
+    postCall,
     timerScheduled, timerDone,
-    beginCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
+    beginCreate, suspendCreate, endCreate, creatingRoot, scheduleComponentComplete, scheduleFinalize, scheduleBinding, scheduleCompleted,
     reportError,
     writeError, bindingError
 }

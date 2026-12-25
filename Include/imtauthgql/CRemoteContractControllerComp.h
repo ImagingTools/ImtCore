@@ -28,9 +28,33 @@ public:
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
 	virtual imtauth::RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::AudienceSharingContracts GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::RelatedTenantInfos GetPersonalShareTargets(
+				const QByteArray& userId,
+				const QByteArray& productId,
+				const QByteArray& contractId = QByteArray(),
+				bool* isReadPtr = nullptr) const override;
+	virtual bool FilterBoundAudience(
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				QByteArrayList& boundUserIds) const override;
 
 protected:
 	// reimplemented (sdl::V1_0::imtauth::CContractsGqlHandlerCompBase)
+	virtual sdl::V1_0::imtauth::CGetAudienceSharingContractsPayload OnGetAudienceSharingContracts(
+				const sdl::V1_0::imtauth::CGetAudienceSharingContractsGqlRequest& getAudienceSharingContractsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetPersonalShareTargetsPayload OnGetPersonalShareTargets(
+				const sdl::V1_0::imtauth::CGetPersonalShareTargetsGqlRequest& getPersonalShareTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CFilterBoundAudiencePayload OnFilterBoundAudience(
+				const sdl::V1_0::imtauth::CFilterBoundAudienceGqlRequest& filterBoundAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractsPayload OnGetContracts(
 				const sdl::V1_0::imtauth::CGetContractsGqlRequest& getContractsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -51,12 +75,20 @@ protected:
 				const sdl::V1_0::imtauth::CGetRelatedTenantsGqlRequest& getRelatedTenantsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetCounterpartiesPayload OnGetCounterparties(
+				const sdl::V1_0::imtauth::CGetCounterpartiesGqlRequest& getCounterpartiesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractPartyCandidatesPayload OnGetContractPartyCandidates(
 				const sdl::V1_0::imtauth::CGetContractPartyCandidatesGqlRequest& getContractPartyCandidatesRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractAllocationTargetsPayload OnGetContractAllocationTargets(
 				const sdl::V1_0::imtauth::CGetContractAllocationTargetsGqlRequest& getContractAllocationTargetsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractGrantablePermissionsPayload OnGetContractGrantablePermissions(
+				const sdl::V1_0::imtauth::CGetContractGrantablePermissionsGqlRequest& getContractGrantablePermissionsRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetContractMembersPayload OnGetContractMembers(
@@ -73,6 +105,38 @@ protected:
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CContractCommandPayload OnRemindContractMembers(
 				const sdl::V1_0::imtauth::CRemindContractMembersGqlRequest& remindContractMembersRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractAudiencePayload OnGetContractAudience(
+				const sdl::V1_0::imtauth::CGetContractAudienceGqlRequest& getContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetContractAudienceCandidatesPayload OnGetContractAudienceCandidates(
+				const sdl::V1_0::imtauth::CGetContractAudienceCandidatesGqlRequest& getContractAudienceCandidatesRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractAudienceChangePayload OnAddContractAudience(
+				const sdl::V1_0::imtauth::CAddContractAudienceGqlRequest& addContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractAudienceChangePayload OnImportContractAudience(
+				const sdl::V1_0::imtauth::CImportContractAudienceGqlRequest& importContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractAudienceChangePayload OnRemoveContractAudience(
+				const sdl::V1_0::imtauth::CRemoveContractAudienceGqlRequest& removeContractAudienceRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetMyContractsPayload OnGetMyContracts(
+				const sdl::V1_0::imtauth::CGetMyContractsGqlRequest& getMyContractsRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetMyContractPayload OnGetMyContract(
+				const sdl::V1_0::imtauth::CGetMyContractGqlRequest& getMyContractRequest,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CContractCommandPayload OnAnswerMyContract(
+				const sdl::V1_0::imtauth::CAnswerMyContractGqlRequest& answerMyContractRequest,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGiveContractPermissionsToManyPayload OnGiveContractPermissionsToMany(

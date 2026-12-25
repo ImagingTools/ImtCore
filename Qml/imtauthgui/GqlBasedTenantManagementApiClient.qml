@@ -44,7 +44,7 @@ QtObject {
 	property alias roleObjectTypeId: __userAdminObj.roleObjectTypeId
 	property alias groupObjectTypeId: __userAdminObj.groupObjectTypeId
 	property alias userObjectTypeId: __userAdminObj.userObjectTypeId
-	property string crossTenantMessageObjectTypeId: "CrossTenantMessage"
+	property alias nextUserIsExternal: __userAdminObj.nextUserIsExternal
 
 	readonly property alias roleDocumentManager: __userAdminObj.roleDocumentManager
 	readonly property alias groupDocumentManager: __userAdminObj.groupDocumentManager
@@ -84,13 +84,8 @@ QtObject {
 	signal subscriptionMembershipRoleChanged(string tenantId, string userId, string role)
 	signal subscriptionMembershipRemoved(string tenantId, string userId)
 
-	signal crossTenantMessageSent(string messageId)
-	signal crossTenantMessageStatusUpdated(string messageId)
-	signal crossTenantMessagesReceived(var messages)
-	signal orderRequestConfirmed(string requestId)
-	signal orderRequestRejected(string requestId)
-	signal orderRequestStatusUpdated(string requestId)
-	signal orderRequestsReceived(var orderRequests)
+	signal auditMessagesReceived(string logType, var messages, int totalCount)
+	signal auditMessagesFailed(string logType, string errorMessage)
 
 	// Roles/Users/Groups document services, editors and permissions - shared with AdministrationView.
 	property GqlBasedUserAdministrationApiClient __userAdmin: GqlBasedUserAdministrationApiClient {
@@ -156,9 +151,6 @@ QtObject {
 		}
 	}
 
-	// --- Real-time cross-tenant message subscription notifications ---
-	signal subscriptionCrossTenantMessageReceived(var notification)
-	signal subscriptionCrossTenantMessageStatusChanged(var notification)
 	signal subscriptionConnectionCodesChanged(var notification)
 
 	// Notifications were lost while the connection was down: the tenant views re-read their data.
@@ -170,41 +162,6 @@ QtObject {
 		repeat: false
 		onTriggered: {
 			root.subscriptionsResumed()
-		}
-	}
-
-	// --- Subscription client for cross-tenant message notifications ---
-	property SubscriptionClient __crossTenantMessageSubscription: SubscriptionClient {
-		gqlCommandId: "OnCrossTenantMessageNotification"
-
-		function getHeaders() { return {} }
-
-		onMessageReceived: {
-			if (!data) return
-			var notificationType = ""
-			if (data.containsKey("notificationType"))
-				notificationType = data.getData("notificationType")
-
-			var notification = {
-				"messageId": data.containsKey("messageId") ? data.getData("messageId") : "",
-				"sourceTenantId": data.containsKey("sourceTenantId") ? data.getData("sourceTenantId") : "",
-				"targetTenantId": data.containsKey("targetTenantId") ? data.getData("targetTenantId") : "",
-				"contractId": data.containsKey("contractId") ? data.getData("contractId") : "",
-				"messageType": data.containsKey("messageType") ? data.getData("messageType") : "",
-				"status": data.containsKey("status") ? data.getData("status") : "",
-				"tenantName": data.containsKey("tenantName") ? data.getData("tenantName") : ""
-			}
-
-			// The notification center keeps the message for the owner; here only the state of the views follows
-			if (notificationType === "MessageReceived" || notificationType === 0) {
-				root.subscriptionCrossTenantMessageReceived(notification)
-			} else if (notificationType === "MessageStatusChanged" || notificationType === 1) {
-				root.subscriptionCrossTenantMessageStatusChanged(notification)
-			}
-		}
-
-		onRefreshRequired: {
-			root.__subscriptionsResumedTimer.restart()
 		}
 	}
 
@@ -231,6 +188,148 @@ QtObject {
 	// =========================================================================
 	// GQL implementation
 	// =========================================================================
+
+	// --- Members, a portion at a time ---
+	// One sender a request, so every answer reaches the callback of its own request
+	property Component __organizationMembersRequestComp: Component {
+		GqlSdlRequestSender {
+			id: membersSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantMembershipsSdlCommandIds.s_getOrganizationMembers
+
+			property var callback: null
+
+			function complete(data, errorText) {
+				var done = membersSender.callback
+				if (!done)
+					return
+				membersSender.callback = null
+				membersSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage) {
+					membersSender.complete(null, data && data.errorMessage ? data.errorMessage : qsTr("Could not load the members"))
+					return
+				}
+				membersSender.complete({"rows": data.rows || [], "totalCount": data.totalCount || 0}, "")
+			}
+
+			function onError(message, type) {
+				membersSender.complete(null, message || qsTr("Could not load the members"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					membersSender.complete(null, qsTr("Could not load the members"))
+			}
+		}
+	}
+	property Component __organizationMembersInputComp: Component { GetOrganizationMembersInput {} }
+
+	function fetchOrganizationMemberPage(tenantId, request, callback) {
+		var sender = root.__organizationMembersRequestComp.createObject(root, {"callback": callback})
+		if (!sender) {
+			callback(null, qsTr("Could not load the members"))
+			return
+		}
+		var input = root.__organizationMembersInputComp.createObject(root)
+		// Every field is sent: an optional number left out would go as 0
+		input.fromObject({"tenantId": tenantId, "text": request.text || "", "membersOnly": request.membersOnly === true,
+						  "userIds": request.userIds || [], "offset": request.offset || 0, "count": request.count >= 0 ? request.count : 1})
+		sender.send(input)
+		input.destroy()
+	}
+
+	// --- Leaving and removing the organization ---
+	// One sender a request: the answer reaches the callback of its own request once
+	property Component __organizationCommandComp: Component {
+		GqlSdlRequestSender {
+			id: commandSender
+			permissionPath: root.permissionPath
+			requestType: 1
+
+			property var callback: null
+			property string failureText: ""
+
+			function complete(errorText) {
+				var done = commandSender.callback
+				if (!done)
+					return
+				commandSender.callback = null
+				commandSender.destroy()
+				done(errorText)
+			}
+
+			function onResult(data) {
+				if (!data) {
+					commandSender.complete(commandSender.failureText)
+					return
+				}
+				if (data.errorMessage) {
+					commandSender.complete(data.errorMessage)
+					return
+				}
+				if (commandSender.gqlCommandId !== ImtauthTenantMembershipsSdlCommandIds.s_findMembership) {
+					commandSender.complete(data.success ? "" : commandSender.failureText)
+					return
+				}
+
+				// The membership of the user is found: it is removed next, and that answer reaches the callback
+				var done = commandSender.callback
+				var failureText = commandSender.failureText
+				commandSender.callback = null
+				commandSender.destroy()
+				root.__removeMembership(data.membership ? data.membership.id || "" : "", done, failureText)
+			}
+
+			function onError(message, type) {
+				commandSender.complete(message || commandSender.failureText)
+			}
+
+			onFinished: {
+				if (status < 0)
+					commandSender.complete(commandSender.failureText)
+			}
+		}
+	}
+	property Component __findMembershipInputComp: Component { FindMembershipInput {} }
+	property Component __removeMembershipInputComp: Component { RemoveMembershipInput {} }
+	property Component __removeElementsInputComp: Component { RemoveElementsInput {} }
+
+	function __sendOrganizationCommand(commandId, input, callback, failureText) {
+		var sender = root.__organizationCommandComp.createObject(root, {"gqlCommandId": commandId, "callback": callback, "failureText": failureText})
+		if (!sender) {
+			input.destroy()
+			callback(failureText)
+			return
+		}
+		sender.send(input)
+		input.destroy()
+	}
+
+	function __removeMembership(membershipId, callback, failureText) {
+		if (!callback)
+			return
+		if (membershipId === "") {
+			callback(qsTr("You are not a member of this organization"))
+			return
+		}
+		var input = root.__removeMembershipInputComp.createObject(root, {"m_membershipId": membershipId})
+		root.__sendOrganizationCommand(ImtauthTenantMembershipsSdlCommandIds.s_removeMembership, input, callback, failureText)
+	}
+
+	function leaveOrganization(tenantId, callback) {
+		var input = root.__findMembershipInputComp.createObject(root, {"m_userId": AuthorizationController.userTokenProvider.userId, "m_tenantId": tenantId})
+		root.__sendOrganizationCommand(ImtauthTenantMembershipsSdlCommandIds.s_findMembership, input, callback, qsTr("Could not leave the organization"))
+	}
+
+	function removeOrganization(tenantId, callback) {
+		var input = root.__removeElementsInputComp.createObject(root, {"m_collectionId": "Tenants"})
+		input.m_elementIds = [tenantId]
+		root.__sendOrganizationCommand(ImtbaseImtCollectionSdlCommandIds.s_removeElements, input, callback, qsTr("Could not remove the organization"))
+	}
 
 	// --- Invitations ---
 	property CreateTenantInvitationInput __createInvitationInput: CreateTenantInvitationInput {}
@@ -308,26 +407,6 @@ QtObject {
 						root.requestFailed(m_errorMessage)
 					} else {
 						root.ownershipTransferred()
-					}
-				}
-			}
-		}
-	}
-
-	property AddMembershipInput __addMembershipInput: AddMembershipInput {}
-	property GqlSdlRequestSender __addMembershipSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantMembershipsSdlCommandIds.s_addMembership
-
-		sdlObjectComp: Component {
-			AddMembershipPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.userCreated()
 					}
 				}
 			}
@@ -576,13 +655,7 @@ QtObject {
 	signal connectionRequestApproved(string connectionId)
 	signal connectionRequestRejected()
 	signal connectionRequestCanceled()
-	signal connectionRequestsReceived()
-	signal connectionsReceived()
 	signal connectionRemoved(string connectionId)
-
-	// --- Models ---
-	property ListModel connectionRequestsModel: ListModel {}
-	property ListModel connectionsModel: ListModel {}
 
 	// --- Connection Code ---
 	property GetConnectionCodeInput __getConnectionCodeInput: GetConnectionCodeInput {}
@@ -731,51 +804,58 @@ QtObject {
 		}
 	}
 
-	property GetConnectionRequestsInput __getConnectionRequestsInput: GetConnectionRequestsInput {}
-	property GqlSdlRequestSender __getConnectionRequestsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getConnectionRequests
-		sdlObjectComp: Component {
-			GetConnectionRequestsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateConnectionRequestsModel(m_requests)
-					}
+	// --- Address book, a portion at a time ---
+	// One sender a request, so every answer reaches the callback of its own request
+	property Component __addressBookRequestComp: Component {
+		GqlSdlRequestSender {
+			id: addressBookSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAddressBook
+
+			property var callback: null
+
+			function complete(data, errorText) {
+				var done = addressBookSender.callback
+				if (!done)
+					return
+				addressBookSender.callback = null
+				addressBookSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage) {
+					addressBookSender.complete(null, data && data.errorMessage ? data.errorMessage : qsTr("Could not load the address book"))
+					return
 				}
+				addressBookSender.complete({"entries": data.entries || [], "totalCount": data.totalCount || 0,
+											"incomingRequestCount": data.incomingRequestCount || 0}, "")
+			}
+
+			function onError(message, type) {
+				addressBookSender.complete(null, message || qsTr("Could not load the address book"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					addressBookSender.complete(null, qsTr("Could not load the address book"))
 			}
 		}
 	}
+	property Component __addressBookInputComp: Component { GetAddressBookInput {} }
 
-	function __populateConnectionRequestsModel(requests) {
-		root.connectionRequestsModel.clear()
-		if (requests) {
-			for (var i = 0; i < requests.count; ++i) {
-				var req = requests.get(i).item
-				if (!req) {
-					continue
-				}
-				root.connectionRequestsModel.append({
-					"id": req.m_id || "",
-					"sourceTenantId": req.m_sourceTenantId || "",
-					"sourceTenantName": req.m_sourceTenantName || "",
-					"targetTenantId": req.m_targetTenantId || "",
-					"targetTenantName": req.m_targetTenantName || "",
-					"connectionCode": req.m_connectionCode || "",
-					"message": req.m_message || "",
-					"status": req.m_status || ConnectionRequestStatusEnum.s_pending,
-					"createdAt": req.m_createdAt || "",
-					"respondedAt": req.m_respondedAt || ""
-				})
-			}
+	function fetchAddressBookPage(tenantId, request, callback) {
+		var sender = root.__addressBookRequestComp.createObject(root, {"callback": callback})
+		if (!sender) {
+			callback(null, qsTr("Could not load the address book"))
+			return
 		}
-		root.connectionRequestsReceived()
-	}
-
-	function fetchConnectionRequests(tenantId) {
-		root.__getConnectionRequestsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getConnectionRequestsSender.send(root.__getConnectionRequestsInput)
+		var input = root.__addressBookInputComp.createObject(root)
+		// Every field is sent: an optional number left out would go as 0
+		input.fromObject({"tenantId": tenantId || root.tenantId || "", "text": request.text || "", "partnerIds": request.partnerIds || [],
+						  "offset": request.offset || 0, "count": request.count >= 0 ? request.count : 1})
+		sender.send(input)
+		input.destroy()
 	}
 
 	// By the connection code of the organization, or to an organization found in the directory
@@ -813,23 +893,6 @@ QtObject {
 	}
 
 	// --- Connections ---
-	property GetConnectionsInput __getConnectionsInput: GetConnectionsInput {}
-	property GqlSdlRequestSender __getConnectionsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getConnections
-		sdlObjectComp: Component {
-			GetConnectionsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateConnectionsModel(m_connections)
-					}
-				}
-			}
-		}
-	}
-
 	property RemoveConnectionInput __removeConnectionInput: RemoveConnectionInput {}
 	property GqlSdlRequestSender __removeConnectionSender: GqlSdlRequestSender {
 		permissionPath: root.permissionPath
@@ -848,39 +911,6 @@ QtObject {
 		}
 	}
 
-	function __populateConnectionsModel(connections) {
-		root.connectionsModel.clear()
-		if (connections) {
-			for (var i = 0; i < connections.count; ++i) {
-				var conn = connections.get(i).item
-				if (!conn) {
-					continue
-				}
-				root.connectionsModel.append({
-					"id": conn.m_id || "",
-					"tenantAId": conn.m_tenantAId || "",
-					"tenantAName": conn.m_tenantAName || "",
-					"tenantAOwnerName": conn.m_tenantAOwnerName || "",
-					"tenantBId": conn.m_tenantBId || "",
-					"tenantBName": conn.m_tenantBName || "",
-					"tenantBOwnerName": conn.m_tenantBOwnerName || "",
-					"status": conn.m_status || ConnectionStatusEnum.s_active,
-					"createdAt": conn.m_createdAt || "",
-					"updatedAt": conn.m_updatedAt || "",
-					"partnerId": (conn.m_tenantAId === root.tenantId) ? conn.m_tenantBId : conn.m_tenantAId,
-					"partnerName": (conn.m_tenantAId === root.tenantId) ? (conn.m_tenantBName || conn.m_tenantBId) : (conn.m_tenantAName || conn.m_tenantAId),
-					"partnerOwnerName": (conn.m_tenantAId === root.tenantId) ? (conn.m_tenantBOwnerName || "") : (conn.m_tenantAOwnerName || "")
-				})
-			}
-		}
-		root.connectionsReceived()
-	}
-
-	function fetchConnections(tenantId) {
-		root.__getConnectionsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getConnectionsSender.send(root.__getConnectionsInput)
-	}
-
 	function removeConnection(connectionId, tenantId) {
 		root.__removeConnectionInput.m_connectionId = connectionId || ""
 		root.__removeConnectionInput.m_tenantId = tenantId || root.tenantId || ""
@@ -888,277 +918,9 @@ QtObject {
 	}
 
 	// =========================================================================
-	// Cross-tenant messages (phase 2)
-	// =========================================================================
-
-	property ListModel crossTenantMessagesModel: ListModel {}
-
-	property SendCrossTenantMessageInput __sendMessageInput: SendCrossTenantMessageInput {}
-	property GqlSdlRequestSender __sendMessageSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_sendCrossTenantMessage
-
-		sdlObjectComp: Component {
-			SendCrossTenantMessagePayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.crossTenantMessageSent(m_messageId || "")
-					}
-				}
-			}
-		}
-	}
-
-	property UpdateCrossTenantMessageStatusInput __updateMessageStatusInput: UpdateCrossTenantMessageStatusInput {}
-	property string __pendingUpdateMessageId: ""
-	property GqlSdlRequestSender __updateMessageStatusSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_updateCrossTenantMessageStatus
-
-		sdlObjectComp: Component {
-			UpdateCrossTenantMessageStatusPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.crossTenantMessageStatusUpdated(root.__pendingUpdateMessageId)
-					}
-				}
-			}
-		}
-	}
-
-	property GetCrossTenantMessagesInput __getMessagesInput: GetCrossTenantMessagesInput {
-		m_direction: "Incoming"
-	}
-	property GqlSdlRequestSender __getMessagesSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getCrossTenantMessages
-
-		sdlObjectComp: Component {
-			GetCrossTenantMessagesPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateCrossTenantMessagesModel(m_messages)
-					}
-				}
-			}
-		}
-	}
-
-	function __populateCrossTenantMessagesModel(messages) {
-		root.crossTenantMessagesModel.clear()
-		if (messages) {
-			for (var i = 0; i < messages.count; ++i) {
-				var msg = messages.get(i).item
-				if (!msg)
-					continue
-				root.crossTenantMessagesModel.append({
-					"id": msg.m_id || "",
-					"messageId": msg.m_id || "",
-					"sourceTenantId": msg.m_sourceTenantId || "",
-					"targetTenantId": msg.m_targetTenantId || "",
-					"contractId": msg.m_contractId || "",
-					"linkId": msg.m_linkId || "",
-					"sourceObjectId": msg.m_sourceObjectId || "",
-					"targetObjectId": msg.m_targetObjectId || "",
-					"messageType": msg.m_messageType || CrossTenantMessageTypeEnum.s_custom,
-					"customType": msg.m_customType || "",
-					"payload": msg.m_payload || "",
-					"status": msg.m_status || CrossTenantMessageStatusEnum.s_created,
-					"errorMessage": msg.m_errorMessage || "",
-					"createdAt": msg.m_createdAt || "",
-					"updatedAt": msg.m_updatedAt || "",
-					"expiresAt": msg.m_expiresAt || ""
-				})
-			}
-		}
-		root.crossTenantMessagesReceived(messages || [])
-	}
-
-	function fetchCrossTenantMessages(tenantId, direction) {
-		root.__getMessagesInput.m_tenantId = tenantId || root.tenantId || ""
-		if (direction && direction !== "")
-			root.__getMessagesInput.m_direction = direction
-		root.__getMessagesSender.send(root.__getMessagesInput)
-	}
-
-	// The link of the two organizations in the contract authorizes the message
-	function sendCrossTenantMessage(sourceTenantId, targetTenantId, contractId, linkId, messageType, payload, sourceObjectId, customType, expiresAt) {
-		root.__sendMessageInput.m_sourceTenantId = sourceTenantId || root.tenantId || ""
-		root.__sendMessageInput.m_targetTenantId = targetTenantId || ""
-		root.__sendMessageInput.m_contractId = contractId || ""
-		root.__sendMessageInput.m_linkId = linkId || ""
-		root.__sendMessageInput.m_messageType = messageType || CrossTenantMessageTypeEnum.s_custom
-		root.__sendMessageInput.m_payload = payload || ""
-		root.__sendMessageInput.m_sourceObjectId = sourceObjectId || ""
-		root.__sendMessageInput.m_customType = customType || ""
-		root.__sendMessageInput.m_expiresAt = expiresAt || ""
-		root.__sendMessageSender.send(root.__sendMessageInput)
-	}
-
-	function updateCrossTenantMessageStatus(messageId, status, errorMessage) {
-		root.__pendingUpdateMessageId = messageId || ""
-		root.__updateMessageStatusInput.m_messageId = messageId || ""
-		root.__updateMessageStatusInput.m_status = status || CrossTenantMessageStatusEnum.s_created
-		root.__updateMessageStatusInput.m_errorMessage = errorMessage || ""
-		root.__updateMessageStatusSender.send(root.__updateMessageStatusInput)
-	}
-
-	// =========================================================================
-	// Order requests (phase 3)
-	// =========================================================================
-
-	property ListModel orderRequestsModel: ListModel {}
-
-	property ConfirmOrderRequestInput __confirmOrderRequestInput: ConfirmOrderRequestInput {}
-	property string __pendingConfirmOrderRequestId: ""
-	property GqlSdlRequestSender __confirmOrderRequestSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_confirmOrderRequest
-
-		sdlObjectComp: Component {
-			ConfirmOrderRequestPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.orderRequestConfirmed(root.__pendingConfirmOrderRequestId)
-					}
-				}
-			}
-		}
-	}
-
-	property RejectOrderRequestInput __rejectOrderRequestInput: RejectOrderRequestInput {}
-	property string __pendingRejectOrderRequestId: ""
-	property GqlSdlRequestSender __rejectOrderRequestSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_rejectOrderRequest
-
-		sdlObjectComp: Component {
-			RejectOrderRequestPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.orderRequestRejected(root.__pendingRejectOrderRequestId)
-					}
-				}
-			}
-		}
-	}
-
-	property UpdateOrderRequestStatusInput __updateOrderRequestStatusInput: UpdateOrderRequestStatusInput {}
-	property string __pendingUpdateOrderRequestId: ""
-	property GqlSdlRequestSender __updateOrderRequestStatusSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		requestType: 1
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_updateOrderRequestStatus
-
-		sdlObjectComp: Component {
-			UpdateOrderRequestStatusPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.orderRequestStatusUpdated(root.__pendingUpdateOrderRequestId)
-					}
-				}
-			}
-		}
-	}
-
-	property GetOrderRequestsInput __getOrderRequestsInput: GetOrderRequestsInput {}
-	property GqlSdlRequestSender __getOrderRequestsSender: GqlSdlRequestSender {
-		permissionPath: root.permissionPath
-		gqlCommandId: ImtauthTenantsSdlCommandIds.s_getOrderRequests
-
-		sdlObjectComp: Component {
-			GetOrderRequestsPayload {
-				onFinished: {
-					if (m_errorMessage && m_errorMessage !== "") {
-						PopupManager.addErrorMessage(m_errorMessage, true)
-						root.requestFailed(m_errorMessage)
-					} else {
-						root.__populateOrderRequestsModel(m_orderRequests)
-					}
-				}
-			}
-		}
-	}
-
-	function __populateOrderRequestsModel(orderRequests) {
-		root.orderRequestsModel.clear()
-		if (orderRequests) {
-			for (var i = 0; i < orderRequests.count; ++i) {
-				var ord = orderRequests.get(i).item
-				if (!ord)
-					continue
-				root.orderRequestsModel.append({
-					"orderRequestId": ord.m_id || "",
-					"messageId": ord.m_messageId || "",
-					"sourceTenantId": ord.m_sourceTenantId || "",
-					"targetTenantId": ord.m_targetTenantId || "",
-					"contractId": ord.m_contractId || "",
-					"linkId": ord.m_linkId || "",
-					"sourceOrderId": ord.m_sourceOrderId || "",
-					"articleNumber": ord.m_articleNumber || "",
-					"quantity": ord.m_quantity || 0,
-					"note": ord.m_note || "",
-					"status": ord.m_status || OrderRequestStatusEnum.s_received,
-					"statusNote": ord.m_statusNote || "",
-					"createdAt": ord.m_createdAt || "",
-					"updatedAt": ord.m_updatedAt || ""
-				})
-			}
-		}
-		root.orderRequestsReceived(orderRequests || [])
-	}
-
-	function fetchOrderRequests(tenantId) {
-		root.__getOrderRequestsInput.m_tenantId = tenantId || root.tenantId || ""
-		root.__getOrderRequestsSender.send(root.__getOrderRequestsInput)
-	}
-
-	function confirmOrderRequest(orderRequestId, note) {
-		root.__pendingConfirmOrderRequestId = orderRequestId || ""
-		root.__confirmOrderRequestInput.m_orderRequestId = orderRequestId || ""
-		root.__confirmOrderRequestInput.m_note = note || ""
-		root.__confirmOrderRequestSender.send(root.__confirmOrderRequestInput)
-	}
-
-	function rejectOrderRequest(orderRequestId, reason) {
-		root.__pendingRejectOrderRequestId = orderRequestId || ""
-		root.__rejectOrderRequestInput.m_orderRequestId = orderRequestId || ""
-		root.__rejectOrderRequestInput.m_reason = reason || ""
-		root.__rejectOrderRequestSender.send(root.__rejectOrderRequestInput)
-	}
-
-	function updateOrderRequestStatus(orderRequestId, status, note) {
-		root.__pendingUpdateOrderRequestId = orderRequestId || ""
-		root.__updateOrderRequestStatusInput.m_orderRequestId = orderRequestId || ""
-		root.__updateOrderRequestStatusInput.m_status = status || OrderRequestStatusEnum.s_received
-		root.__updateOrderRequestStatusInput.m_note = note || ""
-		root.__updateOrderRequestStatusSender.send(root.__updateOrderRequestStatusInput)
-	}
-
-	// =========================================================================
 	// List data providers (Roles / Groups / invitable Users / Tenants)
+	// The changes of a list are followed once it is read: a user who may not see the list (the creator of an organization
+	// in the personal space) asks for no subscription the server refuses, and an unread list needs no refresh
 	// =========================================================================
 
 	property FilterableSelectGqlDataProvider roleListDataProvider: FilterableSelectGqlDataProvider {
@@ -1168,7 +930,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __rolesCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "Roles"
+		collectionId: root.roleListDataProvider.hasRequested ? "Roles" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1190,7 +952,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __groupsCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "Groups"
+		collectionId: root.groupListDataProvider.hasRequested ? "Groups" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1220,7 +982,7 @@ QtObject {
 	}
 
 	property RemoteCollectionChangeListener __invitableUsersCollectionChangeListener: RemoteCollectionChangeListener {
-		collectionId: "UsersForInvitation"
+		collectionId: root.invitableUsersListDataProvider.hasRequested ? "UsersForInvitation" : ""
 		currentUserId: AuthorizationController.getUserId()
 
 		function getHeaders() {
@@ -1233,6 +995,114 @@ QtObject {
 			if (changeInfo && changeInfo.valid)
 				root.__refreshDataProvider(root.invitableUsersListDataProvider)
 		}
+	}
+
+	// =========================================================================
+	// Audit log
+	// =========================================================================
+
+	property GetAuditMessagesInput __getAuditMessagesInput: GetAuditMessagesInput {}
+	// logType -> the number of the last request of the log type. One sender a request, and only the answer of the last
+	// request of a log type reaches the pages: an older answer of the same page, which may come later, is dropped, and
+	// the answer of one log type never reaches the page of another
+	property var __lastAuditRequestNumbers: ({})
+	property int __auditRequestNumber: 0
+	property Component __auditMessagesRequestComp: Component {
+		GqlSdlRequestSender {
+			id: auditSender
+			permissionPath: root.permissionPath
+			gqlCommandId: ImtauthTenantsSdlCommandIds.s_getAuditMessages
+
+			property string logType: ""
+			property int requestNumber: 0
+			property bool isCompleted: false
+
+			// Once a request: the answer, a failure of the server or of the transport
+			function complete(messages, totalCount, errorText) {
+				if (auditSender.isCompleted)
+					return
+				auditSender.isCompleted = true
+				var completedLogType = auditSender.logType
+				var isLatest = root.__lastAuditRequestNumbers[completedLogType] === auditSender.requestNumber
+				auditSender.destroy()
+				if (!isLatest)
+					return
+				if (errorText !== "") {
+					root.auditMessagesFailed(completedLogType, errorText)
+					root.requestFailed(errorText)
+				}
+				else {
+					root.auditMessagesReceived(completedLogType, messages, totalCount)
+				}
+			}
+
+			// A transport error (server unreachable, 5xx, no data) creates no payload: the page must learn it too
+			function onError(message, type) {
+				auditSender.complete([], 0, message || qsTr("The audit log could not be read"))
+			}
+
+			onFinished: {
+				if (status < 0)
+					auditSender.complete([], 0, qsTr("The audit log could not be read"))
+			}
+
+			sdlObjectComp: Component {
+				GetAuditMessagesPayload {
+					onFinished: {
+						if (m_errorMessage && m_errorMessage !== "")
+							auditSender.complete([], 0, m_errorMessage)
+						else
+							auditSender.complete(root.__auditMessageRows(m_messages), m_totalCount || 0, "")
+					}
+				}
+			}
+		}
+	}
+
+	function __auditMessageRows(messages) {
+		var rows = []
+		if (!messages)
+			return rows
+		for (var i = 0; i < messages.count; ++i) {
+			var message = messages.get(i).item
+			if (!message)
+				continue
+			rows.push({
+				"id": message.m_id || String(i),
+				"logType": message.m_logType || "",
+				"category": message.m_category || 0,
+				"eventId": message.m_eventId || "",
+				"text": message.m_text || "",
+				"source": message.m_source || "",
+				"actorId": message.m_actorId || "",
+				"actorName": message.m_actorName || "",
+				"subjectId": message.m_subjectId || "",
+				"subjectName": message.m_subjectName || "",
+				"productId": message.m_productId || "",
+				"isFailure": message.m_isFailure === true,
+				"time": message.m_time || ""
+			})
+		}
+		return rows
+	}
+
+	function fetchAuditMessages(tenantId, logType, minCategory, text, period, offset, count) {
+		var requestLogType = logType || ""
+		var requestNumber = ++root.__auditRequestNumber
+		root.__lastAuditRequestNumbers[requestLogType] = requestNumber
+		var sender = root.__auditMessagesRequestComp.createObject(root, {"logType": requestLogType, "requestNumber": requestNumber})
+		if (!sender) {
+			root.auditMessagesFailed(requestLogType, qsTr("The audit log could not be read"))
+			return
+		}
+		root.__getAuditMessagesInput.m_tenantId = tenantId || root.tenantId || ""
+		root.__getAuditMessagesInput.m_logType = requestLogType
+		root.__getAuditMessagesInput.m_minCategory = minCategory || 0
+		root.__getAuditMessagesInput.m_text = text || ""
+		root.__getAuditMessagesInput.m_period = period || ""
+		root.__getAuditMessagesInput.m_offset = offset || 0
+		root.__getAuditMessagesInput.m_count = count || 50
+		sender.send(root.__getAuditMessagesInput)
 	}
 
 	property FilterableSelectGqlDataProvider tenantsListDataProvider: FilterableSelectGqlDataProvider {

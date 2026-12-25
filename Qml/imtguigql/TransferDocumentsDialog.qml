@@ -36,6 +36,8 @@ Dialog {
 	// The names the list shows for objectIds, in their order
 	property var objectNames: []
 	property string documentName: ""
+	// System documents are among the selected ones: they are in no space of the user, so the current space is a target as well
+	property bool hasSystemDocuments: false
 	property var permissionPaths: ({})
 
 	// The spaces the documents can go to: [{id, name, tenantType, detail}]
@@ -96,11 +98,17 @@ Dialog {
 		organizationsSender.send(organizationsInput)
 	}
 
-	// The personal space and the own organizations, without the current space; a delegated access gives no space of the user
+	// The personal space and the own organizations; a delegated access gives no space of the user.
+	// The current space is left out unless system documents are to come to it.
+	// The superuser also makes documents system ones, which everyone reads and only the superuser changes
 	function readTargets(data){
 		let currentTenantId = AuthorizationController.currentTenantId || ""
 		let targets = []
-		if (currentTenantId !== ""){
+		if (AuthorizationController.userTokenProvider.isSuperuser){
+			targets.push({"id": "System", "name": qsTr("System documents"), "tenantType": "System", "detail": ""})
+		}
+
+		if (currentTenantId !== "" || transferDialog.hasSystemDocuments){
 			targets.push({"id": AuthorizationController.userTokenProvider.userId, "name": qsTr("Personal space"), "tenantType": "User", "detail": ""})
 		}
 
@@ -108,7 +116,11 @@ Dialog {
 		for (let i = 0; i < organizations.length; i++){
 			let organization = organizations[i]
 			let id = organization.id ? String(organization.id) : ""
-			if (id === "" || id === currentTenantId || !organization.isActive || organization.isDelegated){
+			if (id === "" || !organization.isActive || organization.isDelegated){
+				continue
+			}
+
+			if (id === currentTenantId && !transferDialog.hasSystemDocuments){
 				continue
 			}
 
@@ -660,7 +672,7 @@ Dialog {
 		}
 	}
 
-	GetProfileInput {
+	GetUserOrganizationsInput {
 		id: organizationsInput
 	}
 

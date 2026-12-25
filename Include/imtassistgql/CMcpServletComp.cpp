@@ -16,9 +16,9 @@
 #include <imtauth/imtauth.h>
 #include <imtbase/imtbase.h>
 #include <imtgql/CGqlRequestContextManager.h>
-#include <imtrest/CHttpRequest.h>
-#include <imtrest/CHttpResponse.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
+#include <imthttp/IProtocolEngine.h>
 #include <imtservergql/imtservergql.h>
 #include <imtassist/CMcpProtocol.h>
 
@@ -48,7 +48,7 @@ CMcpServletComp::CMcpServletComp()
 }
 
 
-// reimplemented (imtrest::IRequestServlet)
+// reimplemented (imthttp::IRequestServlet)
 
 bool CMcpServletComp::IsCommandSupported(const QByteArray& commandId) const
 {
@@ -91,11 +91,11 @@ bool CMcpServletComp::IsCommandSupported(const QByteArray& commandId) const
 
 // reimplemented (imtrest::CHttpServletCompBase)
 
-imtrest::ConstResponsePtr CMcpServletComp::OnPost(
+imthttp::ConstResponsePtr CMcpServletComp::OnPost(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& headers,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	// The context of the user of this request must not stay on the thread
 	auto cleanup = qScopeGuard([](){
@@ -103,17 +103,17 @@ imtrest::ConstResponsePtr CMcpServletComp::OnPost(
 	});
 
 	if (!IsOriginAllowed(headers)){
-		return CreateResponse(imtrest::IProtocolEngine::SC_FORBIDDEN, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Origin not allowed"))), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_FORBIDDEN, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Origin not allowed"))), request);
 	}
 
 	const QByteArray protocolVersion = headers.value(QByteArrayLiteral("mcp-protocol-version"));
 	if (!protocolVersion.isEmpty() && !imtassist::CMcpProtocol::GetSupportedVersions().contains(QString::fromUtf8(protocolVersion))){
-		return CreateResponse(imtrest::IProtocolEngine::SC_BAD_REQUEST, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Unsupported protocol version"))), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_BAD_REQUEST, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Unsupported protocol version"))), request);
 	}
 
 	const QByteArray body = request.GetBody();
 	if (body.size() > *m_maxRequestSizeAttrPtr){
-		return CreateResponse(imtrest::IProtocolEngine::SC_PAYLOAD_TOO_LARGE, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Request too large"))), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_PAYLOAD_TOO_LARGE, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Request too large"))), request);
 	}
 
 	// The user first: an unauthenticated caller learns nothing, not even whether its message is valid
@@ -132,31 +132,31 @@ imtrest::ConstResponsePtr CMcpServletComp::OnPost(
 	imtgql::IGqlContextUniquePtr gqlContextPtr = m_gqlContextCreatorCompPtr->CreateGqlContext(contextHeaders, contextError);
 	if (!gqlContextPtr.IsValid() || gqlContextPtr->GetUserId().isEmpty()){
 		if (contextError.status == imtgql::IGqlContextCreator::CCS_FORBIDDEN){
-			return CreateResponse(imtrest::IProtocolEngine::SC_FORBIDDEN, QByteArray(), request);
+			return CreateResponse(imthttp::IProtocolEngine::SC_FORBIDDEN, QByteArray(), request);
 		}
 
 		if (contextError.status == imtgql::IGqlContextCreator::CCS_INTERNAL_ERROR){
 			SendErrorMessage(0, QStringLiteral("MCP: the context of the request could not be created"), "McpServlet");
 
-			return CreateResponse(imtrest::IProtocolEngine::SC_INTERNAL_ERROR, QByteArray(), request);
+			return CreateResponse(imthttp::IProtocolEngine::SC_INTERNAL_ERROR, QByteArray(), request);
 		}
 
 		return CreateUnauthorizedResponse(true, request);
 	}
 
 	if (!HoldsPermission(*gqlContextPtr)){
-		return CreateResponse(imtrest::IProtocolEngine::SC_FORBIDDEN, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("The user may not use this endpoint"))), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_FORBIDDEN, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("The user may not use this endpoint"))), request);
 	}
 
 	const QByteArray userId = gqlContextPtr->GetUserId();
 	if (!IsWithinRate(userId)){
-		return CreateResponse(imtrest::IProtocolEngine::SC_TOO_MANY_REQUESTS, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Too many requests"))), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_TOO_MANY_REQUESTS, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_INVALID_REQUEST, QStringLiteral("Too many requests"))), request);
 	}
 
 	QJsonParseError parseError;
 	const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
 	if (parseError.error != QJsonParseError::NoError){
-		return CreateResponse(imtrest::IProtocolEngine::SC_BAD_REQUEST, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_PARSE_ERROR, QStringLiteral("Parse error"))), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_BAD_REQUEST, ToJson(imtassist::CMcpProtocol::CreateError(QJsonValue::Null, imtassist::CMcpProtocol::EC_PARSE_ERROR, QStringLiteral("Parse error"))), request);
 	}
 
 	imtassist::CAssistantRequestContext context(userId, gqlContextPtr->GetTenantId());
@@ -178,18 +178,18 @@ imtrest::ConstResponsePtr CMcpServletComp::OnPost(
 
 	QJsonObject reply;
 	if (!imtassist::CMcpProtocol::HandleMessage(message, context, m_toolService, serverInfo, reply)){
-		return CreateResponse(imtrest::IProtocolEngine::SC_ACCEPTED, QByteArray(), request);
+		return CreateResponse(imthttp::IProtocolEngine::SC_ACCEPTED, QByteArray(), request);
 	}
 
-	return CreateResponse(imtrest::IProtocolEngine::SC_OK, ToJson(reply), request);
+	return CreateResponse(imthttp::IProtocolEngine::SC_OK, ToJson(reply), request);
 }
 
 
-imtrest::ConstResponsePtr CMcpServletComp::OnGet(
+imthttp::ConstResponsePtr CMcpServletComp::OnGet(
 			const QByteArray& commandId,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	// The metadata of the protected resource tells OAuth clients where to get a token
 	if (IsOAuthDiscoveryEnabled()){
@@ -210,23 +210,23 @@ imtrest::ConstResponsePtr CMcpServletComp::OnGet(
 				resourceName = m_applicationInfoCompPtr->GetApplicationAttribute(ibase::IApplicationInfo::AA_APPLICATION_NAME);
 			}
 
-			return CreateResponse(imtrest::IProtocolEngine::SC_OK, ToJson(imtassist::CMcpProtocol::CreateResourceMetadata(GetResourceUrl(), authorizationServers, resourceName)), request);
+			return CreateResponse(imthttp::IProtocolEngine::SC_OK, ToJson(imtassist::CMcpProtocol::CreateResourceMetadata(GetResourceUrl(), authorizationServers, resourceName)), request);
 		}
 	}
 
 	// No stream of messages of the server
-	return CreateResponse(imtrest::IProtocolEngine::SC_METHOD_NOT_ALLOWED, QByteArray(), request);
+	return CreateResponse(imthttp::IProtocolEngine::SC_METHOD_NOT_ALLOWED, QByteArray(), request);
 }
 
 
-imtrest::ConstResponsePtr CMcpServletComp::OnDelete(
+imthttp::ConstResponsePtr CMcpServletComp::OnDelete(
 			const QByteArray& /*commandId*/,
-			const imtrest::IRequest::CommandParams& /*commandParams*/,
+			const imthttp::IRequest::CommandParams& /*commandParams*/,
 			const HeadersMap& /*headers*/,
-			const imtrest::CHttpRequest& request) const
+			const imthttp::CHttpRequest& request) const
 {
 	// No sessions
-	return CreateResponse(imtrest::IProtocolEngine::SC_METHOD_NOT_ALLOWED, QByteArray(), request);
+	return CreateResponse(imthttp::IProtocolEngine::SC_METHOD_NOT_ALLOWED, QByteArray(), request);
 }
 
 
@@ -244,22 +244,22 @@ void CMcpServletComp::OnComponentCreated()
 
 // private methods
 
-imtrest::ConstResponsePtr CMcpServletComp::CreateResponse(int statusCode, const QByteArray& body, const imtrest::IRequest& request) const
+imthttp::ConstResponsePtr CMcpServletComp::CreateResponse(int statusCode, const QByteArray& body, const imthttp::IRequest& request) const
 {
-	return imtrest::ConstResponsePtr(request.GetProtocolEngine().CreateResponse(request, statusCode, body, s_jsonContentType).PopInterfacePtr());
+	return imthttp::ConstResponsePtr(request.GetProtocolEngine().CreateResponse(request, statusCode, body, s_jsonContentType).PopInterfacePtr());
 }
 
 
-imtrest::ConstResponsePtr CMcpServletComp::CreateUnauthorizedResponse(bool isTokenSent, const imtrest::IRequest& request) const
+imthttp::ConstResponsePtr CMcpServletComp::CreateUnauthorizedResponse(bool isTokenSent, const imthttp::IRequest& request) const
 {
-	imtrest::ConstResponsePtr responsePtr = CreateResponse(imtrest::IProtocolEngine::SC_UNAUTHORIZED, QByteArray(), request);
+	imthttp::ConstResponsePtr responsePtr = CreateResponse(imthttp::IProtocolEngine::SC_UNAUTHORIZED, QByteArray(), request);
 	if (!IsOAuthDiscoveryEnabled()){
 		return responsePtr;
 	}
 
-	imtrest::CHttpResponse* httpResponsePtr = dynamic_cast<imtrest::CHttpResponse*>(const_cast<imtrest::IResponse*>(responsePtr.GetPtr()));
+	imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<imthttp::CHttpResponse*>(const_cast<imthttp::IResponse*>(responsePtr.GetPtr()));
 	if (httpResponsePtr != nullptr){
-		imtrest::IResponse::Headers headers = httpResponsePtr->GetHeaders();
+		imthttp::IResponse::Headers headers = httpResponsePtr->GetHeaders();
 		headers.insert(QByteArrayLiteral("www-authenticate"), imtassist::CMcpProtocol::CreateAuthenticateHeader(GetResourceUrl(), isTokenSent ? QByteArrayLiteral("invalid_token") : QByteArray()));
 		httpResponsePtr->SetHeaders(headers);
 	}

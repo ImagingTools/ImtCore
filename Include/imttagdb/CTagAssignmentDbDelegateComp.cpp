@@ -7,7 +7,6 @@
 #include <QtSql/QSqlRecord>
 
 // ACF includes
-#include <idoc/CStandardDocumentMetaInfo.h>
 #include <iprm/TParamsPtr.h>
 
 // ImtCore includes
@@ -87,7 +86,7 @@ CTagAssignmentDbDelegateComp::NewObjectQuery CTagAssignmentDbDelegateComp::Creat
 				? imtdb::NULL_DATA_LITERAL
 				: QStringLiteral("'%1'").arg(imtdb::EscapeSql(QString::fromUtf8(createdByUserId)));
 
-	const bool isSqlite = m_databaseEngineCompPtr.IsValid() && (m_databaseEngineCompPtr->GetDatabaseDriverId() == "QSQLITE");
+	const bool isSqlite = IsSqliteDriver();
 	const QString insertClause = isSqlite ? QStringLiteral("INSERT OR IGNORE INTO") : QStringLiteral("INSERT INTO");
 	const QString conflictClause = isSqlite ? QString() : QStringLiteral(R"( ON CONFLICT ("TagId", "EntityType", "EntityId") DO NOTHING)");
 
@@ -105,18 +104,6 @@ CTagAssignmentDbDelegateComp::NewObjectQuery CTagAssignmentDbDelegateComp::Creat
 	result.objectName = id;
 
 	return result;
-}
-
-
-QByteArray CTagAssignmentDbDelegateComp::CreateUpdateObjectQuery(
-			const imtbase::IObjectCollection& /*collection*/,
-			const QByteArray& /*objectId*/,
-			const istd::IChangeable& /*object*/,
-			const imtbase::IOperationContext* /*operationContextPtr*/,
-			bool /*useExternDelegate*/) const
-{
-	// Assignments are immutable.
-	return QByteArray();
 }
 
 
@@ -144,33 +131,9 @@ QByteArray CTagAssignmentDbDelegateComp::CreateDeleteObjectSetQuery(
 }
 
 
-bool CTagAssignmentDbDelegateComp::SetCollectionItemMetaInfoFromRecord(
-			const QSqlRecord& record,
-			idoc::IDocumentMetaInfo& metaInfo) const
-{
-	if (record.contains("CreatedAt")){
-		metaInfo.SetMetaInfo(idoc::IDocumentMetaInfo::MIT_CREATION_TIME, record.value("CreatedAt").toDateTime());
-	}
-
-	return true;
-}
-
-
 // protected methods
 
 // reimplemented (imtdb::CSqlDatabaseObjectDelegateCompBase)
-
-idoc::MetaInfoPtr CTagAssignmentDbDelegateComp::CreateObjectMetaInfo(const QByteArray& /*typeId*/) const
-{
-	return idoc::MetaInfoPtr(new idoc::CStandardDocumentMetaInfo);
-}
-
-
-bool CTagAssignmentDbDelegateComp::SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const
-{
-	return SetCollectionItemMetaInfoFromRecord(record, metaInfo);
-}
-
 
 } // namespace imttagdb
 

@@ -24,10 +24,6 @@ public:
 
 protected:
 	// reimplemented (sdl::V1_0::imtauth::CTenantMembershipsGqlHandlerCompBase)
-	virtual sdl::V1_0::imtauth::CGetMembershipsByTenantPayload OnGetMembershipsByTenant(
-				const sdl::V1_0::imtauth::CGetMembershipsByTenantGqlRequest& request,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetMembershipsByUserPayload OnGetMembershipsByUser(
 				const sdl::V1_0::imtauth::CGetMembershipsByUserGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
@@ -40,20 +36,12 @@ protected:
 				const sdl::V1_0::imtauth::CFindMembershipGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CIsMemberPayload OnIsMember(
-				const sdl::V1_0::imtauth::CIsMemberGqlRequest& request,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CHasMinimumRolePayload OnHasMinimumRole(
-				const sdl::V1_0::imtauth::CHasMinimumRoleGqlRequest& request,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
-	virtual sdl::V1_0::imtauth::CGetTenantInvitationsPayload OnGetTenantInvitations(
-				const sdl::V1_0::imtauth::CGetTenantInvitationsGqlRequest& request,
-				const ::imtgql::CGqlRequest& gqlRequest,
-				QString& errorMessage) const override;
 	virtual sdl::V1_0::imtauth::CGetMyTenantInvitationsPayload OnGetMyTenantInvitations(
 				const sdl::V1_0::imtauth::CGetMyTenantInvitationsGqlRequest& request,
+				const ::imtgql::CGqlRequest& gqlRequest,
+				QString& errorMessage) const override;
+	virtual sdl::V1_0::imtauth::CGetOrganizationMembersPayload OnGetOrganizationMembers(
+				const sdl::V1_0::imtauth::CGetOrganizationMembersGqlRequest& request,
 				const ::imtgql::CGqlRequest& gqlRequest,
 				QString& errorMessage) const override;
 

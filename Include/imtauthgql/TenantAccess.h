@@ -5,6 +5,7 @@
 // Qt includes
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
+#include <QtCore/QVariantMap>
 
 // ImtCore includes
 #include <imtauth/ITenantManager.h>
@@ -44,6 +45,8 @@ static const inline QByteArray s_editPartyRolesPermission = QByteArrayLiteral("/
 static const inline QByteArray s_editContractTypesPermission = QByteArrayLiteral("/OrganizationManagement/ContractTypes/Edit");
 static const inline QByteArray s_editDirectoryProfilePermission = QByteArrayLiteral("/OrganizationManagement/Directory/Edit");
 static const inline QByteArray s_transferDocumentsPermission = QByteArrayLiteral("/OrganizationManagement/Documents/Transfer");
+static const inline QByteArray s_viewOrganizationAuditPermission = QByteArrayLiteral("/OrganizationManagement/Audit/View");
+static const inline QByteArray s_viewOrganizationSecurityAuditPermission = QByteArrayLiteral("/OrganizationManagement/Audit/ViewSecurity");
 /**
 	Every leaf that edits the organization itself, or its members.
 */
@@ -62,6 +65,47 @@ bool CheckTenantRemovalAccess(const imtgql::IGqlContext* gqlContextPtr, const im
 */
 bool HasAnyOrganizationPermission(const QByteArrayList& heldPermissions, const QByteArrayList& requestedPermissions);
 
+
+/**
+	What a user is to an organization, read once: its owner, its creator or an active member with the organization permissions
+	of the membership. The system administrators are not told apart here: the callers decide whether they pass.
+*/
+struct TenantUserAccess
+{
+	// False when the organization is not found or could not be read
+	bool isTenantRead = false;
+	QByteArray ownerId;
+	bool isOwner = false;
+	bool isCreator = false;
+	// A membership is stored, active or not; it is not looked for when the user is the owner or the creator
+	bool hasMembership = false;
+	bool isMember = false;
+	// Of the active membership
+	QByteArrayList permissions;
+
+	bool IsOwnerOrCreator() const;
+
+	/**
+		The owner, the creator or an active member.
+	*/
+	bool WorksInTenant() const;
+
+	/**
+		The owner and the creator hold every permission, a member the ones of its membership.
+		\param requestedPermissions	Any one of them is enough.
+	*/
+	bool Holds(const QByteArrayList& requestedPermissions) const;
+};
+
+/**
+	\param membershipManagerPtr	May be null: then only the owner and the creator are recognized.
+	\param userId	Empty for a request without a user, which is nothing to any organization.
+*/
+TenantUserAccess ReadTenantUserAccess(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArray& userId,
+			const QByteArray& tenantId);
 
 /**
 	Access to the data of the organization: system administrators, and otherwise
@@ -96,7 +140,7 @@ bool CanCreateOrganization(const imtgql::IGqlContext& context);
 	Check a change of the permission scope of an organization: its creator, the superuser and the owner of a sub-organization
 	change it (imtauth::IsTenantPermissionScopeEditor), and a sub-organization gets nothing its parent lacks.
 	An unchanged scope always passes.
-	\param creatorId	The creator of the organization; empty for one not stored yet.
+	\param creatorId	The creator of the organization; without one only the superuser and the owner of a sub-organization change the scope.
 */
 bool CheckTenantPermissionsChange(
 			const imtauth::ITenantManager& tenantManager,
@@ -105,6 +149,19 @@ bool CheckTenantPermissionsChange(
 			const QByteArray& parentTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
+			const QByteArray& contextUserId,
+			bool isSuperuser,
+			QString& errorMessage);
+
+/**
+	Check a change of the owner of an organization: only its current owner gives it away, and only to a member of it.
+	The creator and the holders of organization permissions do not change the owner.
+	\param isSuperuser	The caller changes the owner of any organization; the new owner is still a member of it.
+*/
+bool CheckTenantOwnerChange(
+			const imtauth::ITenantMembershipManager& membershipManager,
+			const imtauth::ITenantInfo& tenant,
+			const QByteArray& newOwnerId,
 			const QByteArray& contextUserId,
 			bool isSuperuser,
 			QString& errorMessage);
@@ -124,6 +181,17 @@ bool CheckTenantRemoval(const imtauth::ITenantManager& tenantManager, const QByt
 	\overload The sub-organizations are read from the collection of the organizations.
 */
 bool CheckTenantRemoval(const imtbase::IObjectCollection& tenantCollection, const QByteArrayList& tenantIds, QString& errorMessage);
+
+/**
+	The membership events of an organization about to be removed.
+	The database removes the memberships with the organization and tells nobody: read them before the removal.
+*/
+QList<QVariantMap> CollectMembershipRemovals(const imtauth::ITenantMembershipManager& membershipManager, const QByteArray& tenantId, const QString& tenantName);
+
+/**
+	Tell the members of removed organizations that their membership ended, as the membership manager does for a single member.
+*/
+void PublishMembershipRemovals(imtauth::ITenantMembershipManager& membershipManager, const QList<QVariantMap>& removals);
 
 
 } // namespace imtauthgql

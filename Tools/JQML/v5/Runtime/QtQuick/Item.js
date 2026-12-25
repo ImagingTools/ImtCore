@@ -54,6 +54,8 @@ function injectStyle(){
             -webkit-text-fill-color: var(--jq2-input-color, currentColor) !important; box-shadow: none !important;
             animation-name: jq2-autofilled; animation-duration: 1ms;
         }
+        .jq2-input.jq2-autofill-hidden:autofill { -webkit-text-fill-color: transparent !important; }
+        .jq2-input.jq2-autofill-hidden:-webkit-autofill { -webkit-text-fill-color: transparent !important; }
         .jq2-input::selection { background: var(--jq2-selection); color: var(--jq2-selected-text); }
         .jq2-text { display: flex; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; }
         .jq2-text-inner { white-space: pre; line-height: normal; }
@@ -160,6 +162,16 @@ class Item extends QtObject {
         engine.markDirty(this, ALL)
     }
 
+    // The CSS filter of an effect. WebKit does not repaint what a shadow or a blur paints outside the box when an ancestor
+    // moves and leaves traces of it; in a compositing layer of its own the element is moved with all it paints.
+    // Only there: the other browsers repaint it right, and a layer costs memory and can blur scaled content.
+    static $setFilter(dom, filter){
+        let outside = filter.includes('drop-shadow(') || filter.includes('blur(')
+        let isWebKit = typeof navigator !== 'undefined' && !!navigator && /^Apple/.test(String(navigator.vendor || ''))
+        dom.style.filter = filter
+        dom.style.willChange = outside && isWebKit ? 'transform' : ''
+    }
+
     // QQuickItemPrivate::setEffectiveEnableRecur: enabled reads false below a disabled item; each item whose effective value
     // changes emits enabledChanged. The focus is updated once, from the item whose own value changed.
     $setOwnEnabled(value){
@@ -190,11 +202,17 @@ class Item extends QtObject {
         // QQuickItemPrivate::addChild / removeChild
         if(old instanceof Item){
             old.$paintOrder = null
-            if(!this.$initialParentChange) engine.emit(old, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange){
+                engine.emit(old, Item.SIGNAL_childrenChanged)
+                if(this.visible) engine.emit(old, Item.SIGNAL_visibleChildrenChanged)
+            }
         }
         if(parent instanceof Item){
             parent.$paintOrder = null
-            if(!this.$initialParentChange) engine.emit(parent, Item.SIGNAL_childrenChanged)
+            if(!this.$initialParentChange){
+                engine.emit(parent, Item.SIGNAL_childrenChanged)
+                if(this.visible) engine.emit(parent, Item.SIGNAL_visibleChildrenChanged)
+            }
             // a parent that takes its children elsewhere (Pane: its contentItem, Container: its contentModel)
             if(parent.$childAdded) parent.$childAdded(this)
         } else if(parent && parent.$childAdded){
@@ -306,6 +324,26 @@ class Item extends QtObject {
     }
 
     // Item.children holds the visual children; resources the other objects; data both
+    get visibleChildren(){
+        engine.track(this, Item.SIGNAL_visibleChildrenChanged)
+        return this.children.filter(child => child.visible)
+    }
+
+    grabToImage(callback, size){ return require('./Grab').grabToImage(this, callback, size) }
+
+    ensurePolished(){
+        if(this.$polishQueued) engine.polishNow(this)
+    }
+
+    dumpItemTree(){
+        const visit = (item, depth) => {
+            console.log('  '.repeat(depth) + item.constructor.name + ' ' + item.objectName +
+                ' (' + [item.x, item.y, item.width, item.height].join(', ') + ')')
+            for(let child of item.children) visit(child, depth + 1)
+        }
+        visit(this, 0)
+    }
+
     get children(){
         engine.track(this, Item.SIGNAL_childrenChanged)
         return liveChildList(this, '$visualChildrenList', child => child instanceof Item, child => child instanceof Item)
@@ -465,6 +503,7 @@ defineType(Item, {
             initial: true,
             effect(item, value){
                 engine.markDirty(item, value ? VISIBILITY | item.$deferred : VISIBILITY)
+                if(item.$parent instanceof Item) engine.emit(item.$parent, Item.SIGNAL_visibleChildrenChanged)
                 if(value) item.$deferred = 0
                 if(item.$children){
                     for(let child of item.$children){
@@ -478,6 +517,8 @@ defineType(Item, {
         focus: 'bool',
         activeFocus: { kind: 'bool', readonly: true },
         activeFocusOnTab: 'bool',
+        containmentMask: { kind: 'var', initial: null },
+        focusPolicy: { kind: 'int', effect(item, value){ item.$write(Item.ACTIVEFOCUSONTAB, !!(value & 1)) } },
         antialiasing: 'bool',
         smooth: { kind: 'bool', initial: true },
         baselineOffset: 'real',
@@ -490,6 +531,7 @@ defineType(Item, {
         Layout: { group: null },    // set by Layouts.js
         Keys: { group: null },      // set by KeyDelivery.js
         KeyNavigation: { group: null },
+        Package: { group: require('../QtQml/Models/DelegateModel').PackageAttached },
         Drag: { group: null },      // set by Drag.js
         FlexboxLayout: { group: null },  // set by FlexboxLayout.js
         GridView: { group: null },  // set by GridView.js
@@ -520,7 +562,7 @@ defineType(Item, {
         // QQuickItem::palette (Qt 6): made when it is read or set (Palette.js)
         palette: { group: require('./Palette').Palette },
     },
-    signals: ['childrenChanged'],
+    signals: ['childrenChanged', 'visibleChildrenChanged'],
 })
 
 // an item of the tree a palette and a font pass along (Palette.js)

@@ -39,7 +39,6 @@ ViewBase {
 
 	property var contract: null
 	property var privateInfo: null
-	property var events: []
 
 	// The working copy of the terms: the fields of ContractDraftInput but the lists
 	property var draft: ({})
@@ -86,8 +85,13 @@ ViewBase {
 	readonly property bool canDistribute: contractView.__can("canDistributeContractPermissions")
 	readonly property string responsibleUserId: contractView.privateInfo ? (contractView.privateInfo.responsibleUserId || "") : ""
 
-	// A contract of the organization with its own groups: the server links them, the users accept its terms
-	readonly property bool isInternal: contractView.__hasGroupParty(contractView.parties)
+	// A contract of the organization with its own groups or a list of users: the server links them, the users accept its terms
+	readonly property bool isInternal: contractView.__hasPeopleParty(contractView.parties)
+	// The contract has a list of users: the organization chooses them on the page of the list, not in the terms
+	readonly property bool hasAudience: contractView.__hasPartyKind(contractView.parties, "Audience")
+	// The organization changes the list of its contract until the contract is over, also after it was signed
+	readonly property bool canEditAudience: contractView.canEdit && contractView.isInitiator && contractView.contract !== null
+		&& ["Rejected", "Cancelled", "Expired", "Terminated", "Superseded"].indexOf(contractView.contractState) < 0
 	// The organization contracts with partners: then no group is a party
 	readonly property bool hasPartners: !contractView.isInternal && contractView.parties.length > 1
 	// The answer of the user as a member of a group of the contract; empty when the user is none
@@ -132,12 +136,17 @@ ViewBase {
 		return null
 	}
 
-	function __hasGroupParty(parties) {
+	function __hasPartyKind(parties, kind) {
 		for (var i = 0; i < parties.length; i++) {
-			if (parties[i].kind === "Group")
+			if (parties[i].kind === kind)
 				return true
 		}
 		return false
+	}
+
+	// The groups of the organization and its list of users agree by the answers of their users
+	function __hasPeopleParty(parties) {
+		return contractView.__hasPartyKind(parties, "Group") || contractView.__hasPartyKind(parties, "Audience")
 	}
 
 	function partyName(tenantId) {
@@ -166,7 +175,6 @@ ViewBase {
 		if (!contractView.isMemberView) {
 			contractView.contractsApiClient.fetchPartyRoles(contractView.tenantId, false)
 			contractView.contractsApiClient.fetchContractTypes(contractView.tenantId, false)
-			contractView.contractsApiClient.fetchPartyCandidates(contractView.tenantId)
 		}
 		if (contractView.isNew)
 			contractView.__fillNew()
@@ -190,7 +198,6 @@ ViewBase {
 		if (contractView.isMemberView) {
 			multiPageView.activatePage(0)
 			contractView.privateInfo = null
-			contractView.events = []
 			contractView.contract = null
 			contractView.title = qsTr("Contract")
 			contractView.draft = ({})
@@ -389,6 +396,8 @@ ViewBase {
 			return view.__memberStepText()
 		var state = view.contractState
 		if (state === "Draft") {
+			if (view.isEditable && view.hasAudience && !view.__hasPartyKind(view.parties, "Group"))
+				return qsTr("Add the users on the page Users of the list and choose what they receive on Permissions, then send and sign the contract.")
 			if (view.isEditable && view.isInternal)
 				return qsTr("Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.")
 			return view.isEditable
@@ -421,6 +430,10 @@ ViewBase {
 				return qsTr("A party gave notice: the contract ends on %1. It is in force until then.").arg(ContractTexts.dateText(view.contract.endsAt))
 			if (view.contractState === "Signed")
 				return qsTr("The contract is signed. Its permissions take effect no earlier than the start date.")
+			if (view.hasAudience && !view.__hasPartyKind(view.parties, "Group"))
+				return qsTr("The contract is in force. Each user of the list gets its permissions as the contract requires: after accepting the terms, or at once.")
+			if (view.hasAudience)
+				return qsTr("The contract is in force. The group members and the users of the list get their permissions as the contract requires: after accepting the terms, or at once.")
 			if (view.contract.isInternal === true && view.contract.personalAcceptanceRequired === true)
 				return qsTr("The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.")
 			if (view.contract.isInternal === true)
@@ -513,13 +526,6 @@ ViewBase {
 					return
 				contractView.__applyContractRead(data.contract, memberView ? null : (data.privateInfo || null))
 			})
-			// The journal is of the organization, not of a member.
-			if (!memberView) {
-				client.fetchEvents(tenantId, contractId, function(data, errorText) {
-					if (stillCurrent() && data)
-						contractView.events = data.events || []
-				})
-			}
 		}
 	}
 
@@ -721,14 +727,32 @@ ViewBase {
 		return result
 	}
 
-	function candidates() {
+	// The parties already chosen, not to be offered again
+	function partyTenantIds() {
 		var result = []
-		var candidates = contractView.contractsApiClient ? contractView.contractsApiClient.partyCandidates : []
-		for (var i = 0; i < candidates.length; i++) {
-			if (candidates[i].tenantId !== contractView.tenantId && !contractView.__findParty(contractView.parties, candidates[i].tenantId))
-				result.push(candidates[i])
-		}
+		for (var i = 0; i < contractView.parties.length; i++)
+			result.push(contractView.parties[i].tenantId)
 		return result
+	}
+
+	// The choice of a party opens when the server counts an organization to offer; the candidates are searched in it
+	function openPartyChoice() {
+		var excludedTenantIds = contractView.partyTenantIds()
+		contractView.contractsApiClient.fetchPartyCandidatePage(contractView.tenantId, {"text": "", "excludedTenantIds": excludedTenantIds, "offset": 0, "count": 0},
+					function(data, errorText) {
+			if (!data) {
+				PopupManager.addErrorMessage(errorText, true)
+				return
+			}
+			if (data.totalCount === 0) {
+				PopupManager.addInfoMessage(contractView.isNew
+					? qsTr("There is no partner to add. Add one on the page Partners of the organization, or save the draft and add an organization by its connection code.")
+					: qsTr("There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization."), true)
+				return
+			}
+			ModalDialogManager.openDialog(partyDialogComp, {"contractsApiClient": contractView.contractsApiClient, "tenantId": contractView.tenantId,
+				"excludedTenantIds": excludedTenantIds, "roles": contractView.roles(true)})
+		})
 	}
 
 	// --- The parties and the links ---
@@ -764,6 +788,17 @@ ViewBase {
 				parties.push({"tenantId": groupIds[j], "tenantName": groupNames[groupIds[j]] || groupIds[j], "kind": "Group",
 							  "roleId": "", "roleName": "", "state": "Signed"})
 		}
+		contractView.parties = parties
+		contractView.__rebuildLinks()
+	}
+
+	// The list of the users of the contract as its party; the server gives it its ID. The users are chosen on the
+	// page of the list once the contract is saved
+	function addAudienceParty() {
+		if (contractView.hasAudience)
+			return
+		var parties = contractView.parties.slice()
+		parties.push({"tenantId": "audience", "tenantName": qsTr("Users"), "kind": "Audience", "roleId": "", "roleName": "", "state": "Signed"})
 		contractView.parties = parties
 		contractView.__rebuildLinks()
 	}
@@ -815,7 +850,7 @@ ViewBase {
 	// A pair keeps its link with its id, so the permissions given within it stay.
 	function __rebuildLinks() {
 		// The server links the organization with its groups
-		if (contractView.__hasGroupParty(contractView.parties)) {
+		if (contractView.__hasPeopleParty(contractView.parties)) {
 			contractView.links = contractView.contract ? (contractView.contract.links || []).slice() : []
 			return
 		}
@@ -885,7 +920,8 @@ ViewBase {
 				roleIds.push(linkRoleId)
 			if (other.roleId && roleIds.indexOf(other.roleId) < 0)
 				roleIds.push(other.roleId)
-			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds, "isGroup": other.kind === "Group"})
+			result.push({"tenantId": otherId, "tenantName": other.tenantName || otherId, "roleIds": roleIds,
+						 "isGroup": other.kind === "Group" || other.kind === "Audience", "isAudience": other.kind === "Audience"})
 		}
 		return result
 	}
@@ -974,14 +1010,10 @@ ViewBase {
 		contractView.references = references
 	}
 
-	function referenceCandidates() {
-		var result = []
-		var contracts = contractView.contractsApiClient ? contractView.contractsApiClient.contracts : []
-		for (var i = 0; i < contracts.length; i++) {
-			if (contracts[i].id !== contractView.__currentId && contracts[i].number && contracts[i].number !== "")
-				result.push(contracts[i])
-		}
-		return result
+	// The dialog searches the other sent contracts of the organization on the server
+	function openReferenceDialog() {
+		ModalDialogManager.openDialog(referenceDialogComp, {"contractsApiClient": contractView.contractsApiClient,
+									  "tenantId": contractView.tenantId, "excludedContractId": contractView.__currentId})
 	}
 
 	// --- The documents ---
@@ -1118,7 +1150,9 @@ ViewBase {
 				? qsTr("Your organization leaves the contract on %1, after the notice period of %2 days. The other parties are told now.")
 					.arg(ContractTexts.dateText(leaveDate.toISOString())).arg(days)
 				: qsTr("The contract has no notice period: your organization leaves it at once.")
-		if (!isLinkLeft)
+		if (contractView.isInternal)
+			text = text + " " + qsTr("The contract ends then for all its users.")
+		else if (!isLinkLeft)
 			text = text + " " + qsTr("No two other parties stay linked with each other, so the contract ends then.")
 		return text
 	}
@@ -1425,8 +1459,10 @@ ViewBase {
 			multiPageView.addPageOnce("Terms", qsTr("Terms"), termsPageComp, "Icons/Edit")
 			multiPageView.addPageOnce("Period", qsTr("Period"), periodPageComp, "Icons/Calendar")
 			multiPageView.addPageOnce("Parties", qsTr("Parties"), partiesPageComp, "Icons/Organizations")
-			if (!contractView.canViewMembers)
+			if (!contractView.canViewMembers || !contractView.__hasPartyKind(contractView.contract ? contractView.contract.parties : [], "Group"))
 				multiPageView.removeContractPage("Members")
+			if (!contractView.canViewMembers || !contractView.__hasPartyKind(contractView.contract ? contractView.contract.parties : [], "Audience"))
+				multiPageView.removeContractPage("Audience")
 			if (contractView.contract === null || contractView.isMemberView) {
 				multiPageView.removeContractPage("SharedDocuments")
 				multiPageView.removeContractPage("Responsible")
@@ -1456,13 +1492,18 @@ ViewBase {
 			if (contractView.isNew || contractView.contract === null)
 				return
 			// The rights may come after the pages: the answers of the users still follow the contract itself
-			if (contractView.canViewMembers && multiPageView.getIndexById("Members") < 0) {
-				var laterPageIds = ["Permissions", "Documents", "SharedDocuments", "Responsible", "Journal"]
+			var storedParties = contractView.contract.parties || []
+			var showsMembers = contractView.canViewMembers && contractView.__hasPartyKind(storedParties, "Group")
+			var showsAudience = contractView.canViewMembers && contractView.__hasPartyKind(storedParties, "Audience")
+			if ((showsMembers && multiPageView.getIndexById("Members") < 0) || (showsAudience && multiPageView.getIndexById("Audience") < 0)) {
+				var laterPageIds = ["Audience", "Permissions", "Documents", "SharedDocuments", "Responsible", "Journal"]
 				for (var i = 0; i < laterPageIds.length; i++)
 					multiPageView.removePage(laterPageIds[i])
 			}
-			if (contractView.canViewMembers)
+			if (showsMembers)
 				multiPageView.addPageOnce("Members", qsTr("Users of the groups"), membersPageComp, "Icons/MultipleUser")
+			if (showsAudience)
+				multiPageView.addPageOnce("Audience", qsTr("Users of the list"), audiencePageComp, "Icons/MultipleUser")
 			multiPageView.addPageOnce("Permissions", qsTr("Permissions"), permissionsPageComp, "Icons/Key")
 			// The files of the contract itself, and the documents of the product the parties share under it
 			multiPageView.addPageOnce("Documents", qsTr("Contract files"), documentsPageComp, "Icons/Attachment")
@@ -1529,14 +1570,7 @@ ViewBase {
 			}
 
 			onAddPartyRequested: {
-				var candidates = contractView.candidates()
-				if (candidates.length === 0) {
-					PopupManager.addInfoMessage(contractView.isNew
-						? qsTr("There is no partner to add. Add one on the page Partners of the organization, or save the draft and add an organization by its connection code.")
-						: qsTr("There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization."), true)
-					return
-				}
-				ModalDialogManager.openDialog(partyDialogComp, {"candidates": candidates, "roles": contractView.roles(true)})
+				contractView.openPartyChoice()
 			}
 
 			onAddPartyByCodeRequested: {
@@ -1553,6 +1587,10 @@ ViewBase {
 				if (party)
 					ModalDialogManager.openDialog(partyDialogComp, {"fixedTenantId": party.tenantId, "fixedTenantName": party.tenantName,
 																	"initialRoleId": party.roleId || "", "roles": contractView.roles(true)})
+			}
+
+			onAudienceRequested: {
+				contractView.addAudienceParty()
 			}
 
 			onGroupsRequested: {
@@ -1610,10 +1648,10 @@ ViewBase {
 				ModalDialogManager.openDialog(allocationDialogComp, {"partners": partners,
 															 "personalAcceptanceRequired": contractView.contract.personalAcceptanceRequired === true,
 																	 "tenantApiClient": contractView.tenantApiClient,
+																	 "contractsApiClient": contractView.contractsApiClient,
+																	 "tenantId": contractView.tenantId,
 																	 "templateRoles": ContractTexts.templateRoles(contractView.contractsApiClient ? contractView.contractsApiClient.partyRoles : [],
-																												  contractView.tenantId),
-																	 "scopeIds": contractView.stateManager && contractView.stateManager.tenantData
-																		 ? (contractView.stateManager.tenantData.m_tenantPermissions || []) : []})
+																												  contractView.tenantId)})
 			}
 		}
 	}
@@ -1625,7 +1663,7 @@ ViewBase {
 			editor: contractView
 
 			onAddReferenceRequested: {
-				ModalDialogManager.openDialog(referenceDialogComp, {"contracts": contractView.referenceCandidates()})
+				contractView.openReferenceDialog()
 			}
 		}
 	}
@@ -1656,31 +1694,41 @@ ViewBase {
 
 			anchors.fill: parent
 
-			readonly property string ownerChoice: "owner"
-			readonly property var members: contractView.stateManager ? contractView.stateManager.pendingMembers : []
-			readonly property string selectedUserId: membersModel.idAt(responsibleInput.currentIndex)
 			readonly property bool canAssign: contractView.canEdit && contractView.privateInfo !== null && !contractView.isBusy
+			// The chosen member; empty for the organization owner
+			property string chosenUserId: contractView.responsibleUserId
+			property string chosenUserName: ""
 
-			Component.onCompleted: responsiblePage.fill()
-			onMembersChanged: responsiblePage.fill()
+			Component.onCompleted: responsiblePage.readAssignedName()
 
 			Connections {
 				target: contractView
 
 				function onResponsibleUserIdChanged() {
-					responsiblePage.fill()
+					responsiblePage.chosenUserId = contractView.responsibleUserId
+					responsiblePage.readAssignedName()
 				}
 			}
 
-			function fill() {
-				var choices = [{"id": responsiblePage.ownerChoice, "name": qsTr("Organization owner (default)")}].concat(responsiblePage.members)
-				var assignedId = contractView.responsibleUserId
-				var selectedId = assignedId || responsiblePage.ownerChoice
-				responsibleInput.currentIndex = membersModel.fill(choices, "id", "name", selectedId)
+			// The name of the assigned member is read by its ID, the members are offered a portion at a time
+			function readAssignedName() {
+				var userId = contractView.responsibleUserId
+				responsiblePage.chosenUserName = ""
+				if (userId === "" || !contractView.tenantApiClient)
+					return
+				var request = {"text": "", "membersOnly": true, "userIds": [userId], "offset": 0, "count": 1}
+				contractView.tenantApiClient.fetchOrganizationMemberPage(contractView.tenantId, request, function(data, errorText) {
+					if (responsiblePage.chosenUserId !== userId)
+						return
+					responsiblePage.chosenUserName = data && data.rows.length > 0 ? (data.rows[0].userName || userId) : userId
+				})
 			}
 
-			ChoiceModel {
-				id: membersModel
+			OrganizationMemberDataProvider {
+				id: responsibleProvider
+				apiClient: contractView.tenantApiClient
+				tenantId: contractView.tenantId
+				membersOnly: true
 			}
 
 			Column {
@@ -1701,11 +1749,21 @@ ViewBase {
 				GroupElementView {
 					width: parent.width
 
-					ComboBoxElementView {
+					CollectionSelectElementView {
 						id: responsibleInput
+						objectName: "ContractResponsibleSelect"
 						name: qsTr("Responsible person")
+						placeHolderText: qsTr("Organization owner (default)")
+						filterPlaceholder: qsTr("Name")
 						changeable: responsiblePage.canAssign
-						model: membersModel
+						clearable: true
+						dataProvider: responsibleProvider
+						selectedId: responsiblePage.chosenUserId
+						selectedText: responsiblePage.chosenUserName
+						onItemSelected: {
+							responsiblePage.chosenUserName = item ? (item.name || "") : ""
+							responsiblePage.chosenUserId = itemId
+						}
 					}
 				}
 
@@ -1716,12 +1774,12 @@ ViewBase {
 
 					Button {
 						id: saveResponsibleButton
+						objectName: "ContractResponsibleSave"
 						anchors.right: parent.right
 						variant: "primary"
 						text: qsTr("Save")
-						enabled: responsiblePage.canAssign && responsiblePage.selectedUserId !== ""
-							&& responsiblePage.selectedUserId !== (contractView.responsibleUserId || responsiblePage.ownerChoice)
-						onClicked: contractView.setResponsibleUser(responsiblePage.selectedUserId === responsiblePage.ownerChoice ? "" : responsiblePage.selectedUserId)
+						enabled: responsiblePage.canAssign && responsiblePage.chosenUserId !== contractView.responsibleUserId
+						onClicked: contractView.setResponsibleUser(responsiblePage.chosenUserId)
 					}
 				}
 			}
@@ -1740,6 +1798,14 @@ ViewBase {
 		id: membersPageComp
 
 		ContractMembersPage {
+			editor: contractView
+		}
+	}
+
+	Component {
+		id: audiencePageComp
+
+		ContractAudiencePage {
 			editor: contractView
 		}
 	}

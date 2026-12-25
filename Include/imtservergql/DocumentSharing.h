@@ -41,6 +41,12 @@ static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAcces
 static const QByteArray s_sharingContractsFieldId = QByteArrayLiteral("sharingContractIds");
 static const QByteArray s_sharingOwnerFieldId = QByteArrayLiteral("sharingOwnerName");
 
+/**
+	List item field of the collections whose documents can be transferred: the document is a system document
+	(imtbase::TT_SYSTEM), which only the superuser changes.
+*/
+static const QByteArray s_systemDocumentFieldId = QByteArrayLiteral("isSystem");
+
 
 /**
 	String values of the document sharing enums used in the GraphQL API.
@@ -71,7 +77,8 @@ imtauth::SharingScope SharingScopeFromString(const QString& sharingScope);
 sdl::V1_0::imtbase::CDocumentShare CreateDocumentShareRepresentation(
 			const imtauth::IDocumentShareInfo& shareInfo,
 			const imtauth::IDocumentShareManager* shareManagerPtr,
-			const QByteArray& tenantId);
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType = imtbase::TT_ORGANIZATION);
 
 /**
 	Restrict the received documents of the filter to the shares effective now: the pairs of an owner organization and a contract
@@ -101,6 +108,13 @@ void RecordShareEvents(
 bool IsAccessCheckBypassed(const imtgql::CGqlRequest& gqlRequest);
 
 /**
+	The owner of the documents the request gives: the organization of the session, otherwise the user in its personal space
+	(\see imtgql::GetDataTenantId), who gives them to the organizations whose contracts with people bind it.
+	Empty for the superuser outside of organizations, who sees every personal space, and without a user.
+*/
+QByteArray GetShareOwnerId(const imtgql::CGqlRequest& gqlRequest, imtbase::TenantType& tenantType);
+
+/**
 	Check that all objects are selected by the tenant filter with the given sharing scope and access level.
 	\param tenantFilter Tenant filter of the request; its scope and access level are replaced.
 */
@@ -110,6 +124,16 @@ bool AreObjectsInSharingScope(
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
 			imtauth::IDocumentShareInfo::AccessLevel accessLevel);
+
+/**
+	Select the system documents (imtbase::TT_SYSTEM) among the objects, also the removed ones, which stay system documents.
+	A collection that knows no spaces has none.
+	\return False if the collection could not be read: which of the objects are system documents is not known then.
+*/
+bool SelectSystemDocuments(
+			const imtbase::IObjectCollection& collection,
+			const QByteArrayList& objectIds,
+			QByteArrayList& systemObjectIds);
 
 /**
 	Create the context of an operation of the request: the initiating user and the tenant that owns the documents it creates.

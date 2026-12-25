@@ -8,8 +8,8 @@ ControlBase {
 	id: dialogContainer;
 	objectName: "Dialog"
 
-	width:  !decorator_ ? 0 :  decorator_.width ;
-	height:  !decorator_ ? 0 :  decorator_.height ;
+	width: decorator_ ? decorator_.width : (contentWithoutDecorator.item ? contentWithoutDecorator.item.width : 0)
+	height: decorator_ ? decorator_.height : (contentWithoutDecorator.item ? contentWithoutDecorator.item.height : 0)
 
 	decorator: Style.dialogDecorator;
 	property var decoratorItem: null;
@@ -47,6 +47,8 @@ ControlBase {
 	property bool canResize: false;
 	property bool decoratorVisible: !decorator_ ? true: decorator_.visible;
 	property bool escapeEnabled: true;
+	// Stays usable while the application is paused by a lost connection, see ModalDialogManager.suspended
+	property bool availableWhileSuspended: false;
 
 	property bool closeAfterPause: false;
 	property int displayDuration: 2000;
@@ -77,6 +79,23 @@ ControlBase {
 	LocalizationEvent {
 		onLocalizationChanged: {
 			dialogContainer.onLocalizationChanged(langId)
+		}
+	}
+
+	// The body is made by the decorator. A style without a dialog decorator still gets it here,
+	// so contentItem is never left empty
+	Loader {
+		id: contentWithoutDecorator
+
+		active: !dialogContainer.decorator_
+		sourceComponent: dialogContainer.contentComp
+
+		onLoaded: {
+			if (contentWithoutDecorator.item.rootItem !== undefined){
+				contentWithoutDecorator.item.rootItem = dialogContainer
+			}
+			dialogContainer.contentItem = contentWithoutDecorator.item
+			dialogContainer.bodyItem = contentWithoutDecorator.item
 		}
 	}
 

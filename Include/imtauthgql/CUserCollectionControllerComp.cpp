@@ -16,7 +16,7 @@
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/IObjectCollectionIterator.h>
-#include <imtcol/CObjectIdFilter.h>
+#include <imtauthgql/ReadObjectsById.h>
 #include <imtcol/imtcol.h>
 #include <imtauth/CollectionSelection.h>
 #include <imtauth/PasswordHashUtils.h>
@@ -29,6 +29,8 @@
 #include <imtauth/IPersonalAccessTokenManager.h>
 #include <imtauth/ITenantInvitation.h>
 #include <imtauth/UserSessions.h>
+#include <imtauth/AuditLog.h>
+#include <imtauthgql/AuditLogAccess.h>
 #include <imtauthgql/CAssignmentCollector.h>
 
 
@@ -37,57 +39,6 @@ namespace imtauthgql
 
 
 static const QByteArray s_removeUserPermission = QByteArrayLiteral("/Administration/Users/Edit/Remove");
-
-// The repository may ignore an ID filter. Never deserialize a row outside the requested IDs.
-static QHash<QByteArray, imtbase::IObjectCollection::DataPtr> ReadObjectsForRemoval(
-			const imtbase::IObjectCollection& collection,
-			const QByteArrayList& ids)
-{
-	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> result;
-	constexpr qsizetype batchSize = 128;
-	for (qsizetype offset = 0; offset < ids.size(); offset += batchSize){
-		const QByteArrayList batch = ids.mid(offset, batchSize);
-		QSet<QByteArray> pendingIds(batch.cbegin(), batch.cend());
-
-		imtcol::CObjectIdFilter idFilter;
-		idFilter.SetObjectIds(batch);
-
-		iprm::CParamsSet filterParams;
-		filterParams.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &idFilter);
-
-		istd::TUniqueInterfacePtr<imtbase::IObjectCollectionIterator> iteratorPtr =
-					collection.CreateObjectCollectionIterator(QByteArray(), 0, -1, &filterParams);
-		if (!iteratorPtr.IsValid()){
-			// A collection can support point reads without supporting iteration.
-			for (const QByteArray& id : batch){
-				imtbase::IObjectCollection::DataPtr dataPtr;
-				if (collection.GetObjectData(id, dataPtr) && dataPtr.IsValid()){
-					result.insert(id, dataPtr);
-				}
-			}
-			continue;
-		}
-		if (iteratorPtr->GetElementsCount() < 0){
-			continue;
-		}
-
-		while (!pendingIds.isEmpty() && iteratorPtr->Next()){
-			const QByteArray id = iteratorPtr->GetObjectId();
-			if (!pendingIds.remove(id)){
-				continue;
-			}
-
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (iteratorPtr->GetObjectData(dataPtr) && dataPtr.IsValid()){
-				result.insert(id, dataPtr);
-			}
-		}
-	}
-
-	return result;
-}
-
-
 
 // protected methods
 
@@ -226,23 +177,18 @@ sdl::V1_0::imtbase::CVisualStatus CUserCollectionControllerComp::OnGetObjectVisu
 		return sdl::V1_0::imtbase::CVisualStatus();
 	}
 
-	QByteArray languageId;
-	const imtgql::IGqlContext* gqlContextPtr = getObjectVisualStatusRequest.GetRequestContext();
-	if (gqlContextPtr != nullptr){
-		languageId = gqlContextPtr->GetLanguageId();
-	}
-	
 	if (!response.text.has_value()){
 		Q_ASSERT(false);
 		return response;
 	}
 
-	if (response.text->isEmpty()){
-		response.text = "<no name>";
-	}
+	response.text = CreateVisualStatusText(
+				m_translationManagerCompPtr.GetPtr(),
+				getObjectVisualStatusRequest.GetRequestContext(),
+				QT_TR_NOOP("Users"),
+				"imtauthgql::CUserCollectionControllerComp",
+				*response.text);
 
-	QString translation = iqt::GetTranslation(m_translationManagerCompPtr.GetPtr(), QString(QT_TR_NOOP("Users")).toUtf8(), languageId, "CUserCollectionControllerComp");
-	response.text = translation + QByteArrayLiteral(" / ") + *response.text;
 	return response;
 }
 
@@ -937,6 +883,9 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 	if (membershipId.isEmpty()){
 		SendWarningMessage(0, QStringLiteral("Auto-membership creation failed for user '%1' in tenant '%2'").arg(QString::fromUtf8(newUserId), QString::fromUtf8(tenantId)), "CUserCollectionControllerComp");
 	}
+	else{
+		WriteApplicationAuditMessage(m_auditLogCompPtr.IsValid() ? m_auditLogCompPtr.GetPtr() : nullptr, gqlRequest, tenantId, imtauth::ApplicationAuditEvents::s_memberAdded, newUserId);
+	}
 
 	return result;
 }
@@ -946,7 +895,7 @@ QJsonObject CUserCollectionControllerComp::InsertObject(
 bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
 {
 	const QSet<QByteArray> uniqueIds(elementIds.cbegin(), elementIds.cend());
-	const auto usersById = ReadObjectsForRemoval(*m_objectCollectionCompPtr, uniqueIds.values());
+	const auto usersById = ReadObjectsById(*m_objectCollectionCompPtr, uniqueIds.values());
 	for (const QByteArray& userId : elementIds){
 		const imtbase::IObjectCollection::DataPtr dataPtr = usersById.value(userId);
 		const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
@@ -1011,7 +960,7 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 			}
 		}
 
-		const auto invitationsById = ReadObjectsForRemoval(*m_invitationCollectionCompPtr, candidateIds.values());
+		const auto invitationsById = ReadObjectsById(*m_invitationCollectionCompPtr, candidateIds.values());
 
 		QByteArrayList sentIds;
 		QSet<QByteArray> includedIds;
@@ -1199,6 +1148,38 @@ void CUserCollectionControllerComp::OnAfterRemoveElements(const QByteArrayList& 
 }
 
 
+namespace
+{
+
+
+// The restriction joins the filter of the request, which keeps its other settings (e.g. the sorting)
+void AddFilterExpression(iprm::CParamsSet& filterParams, const imtbase::IComplexCollectionFilter::FilterExpression& filterExpr)
+{
+	imtbase::IComplexCollectionFilter* requestFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParams.GetEditableParameter("ComplexFilter"));
+	if (requestFilterPtr != nullptr){
+		const imtbase::IComplexCollectionFilter::FilterExpression requestExpr = requestFilterPtr->GetFilterExpression();
+		if (requestExpr.fieldFilters.isEmpty() && requestExpr.filterExpressions.isEmpty()){
+			requestFilterPtr->SetFilterExpression(filterExpr);
+		}
+		else{
+			imtbase::IComplexCollectionFilter::FilterExpression combinedExpr;
+			combinedExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+			combinedExpr.filterExpressions << requestExpr << filterExpr;
+			requestFilterPtr->SetFilterExpression(combinedExpr);
+		}
+
+		return;
+	}
+
+	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
+	complexFilterPtr->SetFilterExpression(filterExpr);
+	filterParams.SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+}
+
+
+} // anonymous namespace
+
+
 void CUserCollectionControllerComp::SetAdditionalFilters(
 			const imtgql::CGqlRequest& gqlRequest,
 			const imtgql::CGqlParamObject& /*viewParamsGql*/,
@@ -1213,9 +1194,25 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 		return;
 	}
 
+	// Only the superuser sees the superuser (its row is refused when the list is built): the database leaves it out
+	// for the others, so the count and the portions match the rows. The login is the key "Id" of the document
+	const imtauth::IUserInfo* contextUserInfoPtr = gqlContextPtr->GetUserInfo();
+	if (contextUserInfoPtr == nullptr || !contextUserInfoPtr->IsAdmin()){
+		imtbase::CComplexCollectionFilter::FilterExpression superuserExpr;
+		superuserExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
+		superuserExpr.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter(
+					"Id", QVariant(QString::fromUtf8(imtauth::s_superuserLogin)), imtbase::IComplexCollectionFilter::FO_NOT_EQUAL);
+		AddFilterExpression(*filterParamsPtr, superuserExpr);
+	}
+
 	// No tenant selected (No Organization): users are visible system-wide, no restriction.
 	QByteArray tenantId = gqlContextPtr->GetTenantId();
 	if (tenantId.isEmpty()){
+		return;
+	}
+
+	// The tenant filter of the request lets the database select the members, the creator and the users the organization created
+	if (m_tenantFilterEnabledAttrPtr.IsValid() && *m_tenantFilterEnabledAttrPtr){
 		return;
 	}
 
@@ -1250,26 +1247,7 @@ void CUserCollectionControllerComp::SetAdditionalFilters(
 					"DocumentId", QVariant(QString()), imtbase::IComplexCollectionFilter::FO_EQUAL);
 	}
 
-	// The restriction joins the filter of the request, which keeps its other settings (e.g. the sorting)
-	imtbase::IComplexCollectionFilter* requestFilterPtr = dynamic_cast<imtbase::IComplexCollectionFilter*>(filterParamsPtr->GetEditableParameter("ComplexFilter"));
-	if (requestFilterPtr != nullptr){
-		const imtbase::IComplexCollectionFilter::FilterExpression requestExpr = requestFilterPtr->GetFilterExpression();
-		if (requestExpr.fieldFilters.isEmpty() && requestExpr.filterExpressions.isEmpty()){
-			requestFilterPtr->SetFilterExpression(filterExpr);
-		}
-		else{
-			imtbase::IComplexCollectionFilter::FilterExpression combinedExpr;
-			combinedExpr.logicalOperation = imtbase::IComplexCollectionFilter::LO_AND;
-			combinedExpr.filterExpressions << requestExpr << filterExpr;
-			requestFilterPtr->SetFilterExpression(combinedExpr);
-		}
-
-		return;
-	}
-
-	imtbase::CComplexCollectionFilter* complexFilterPtr = new imtbase::CComplexCollectionFilter();
-	complexFilterPtr->SetFilterExpression(filterExpr);
-	filterParamsPtr->SetEditableParameter("ComplexFilter", complexFilterPtr, true);
+	AddFilterExpression(*filterParamsPtr, filterExpr);
 }
 
 

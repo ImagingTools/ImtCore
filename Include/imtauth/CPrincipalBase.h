@@ -23,7 +23,6 @@ public:
 	bool HasLocalPermissions(const QByteArray& productId) const;
 
 	// reimplemented (IPrincipal)
-	virtual const imtlic::IFeatureInfoProvider* GetPermissionProvider() const override;
 	virtual const imtauth::IRoleInfoProvider* GetRoleProvider() const override;
 	virtual QByteArray GetId() const override;
 	virtual void SetId(const QByteArray& id) override;
@@ -57,7 +56,6 @@ public:
 	virtual bool ResetData(CompatibilityMode mode = CM_WITHOUT_REFS) override;
 
 protected:
-	const imtlic::IFeatureInfoProvider* m_permissionProviderPtr;
 	const imtauth::IRoleInfoProvider* m_roleProviderPtr;
 	const imtauth::IUserGroupInfoProvider* m_userGroupInfoProviderPtr;
 

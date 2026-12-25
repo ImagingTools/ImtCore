@@ -2,13 +2,16 @@
 #include <imtservergql/CGqlPublisherCompBase.h>
 
 
+// Qt includes
+#include <QtCore/QSet>
+
 // ACF includes
 #include<istd/TDelPtr.h>
 
 // ImtCore includes
-#include<imtrest/IProtocolEngine.h>
-#include<imtrest/ITransport.h>
-#include<imtrest/CWebSocketRequest.h>
+#include<imthttp/IProtocolEngine.h>
+#include<imthttp/ITransport.h>
+#include<imthttp/CWebSocketRequest.h>
 #include <imtservergql/imtservergql.h>
 
 
@@ -43,7 +46,7 @@ bool CGqlPublisherCompBase::IsOpenFor(SubscriberKind subscriberKind, const imtgq
 bool CGqlPublisherCompBase::RegisterSubscription(
 			const QByteArray& subscriptionId,
 			const imtgql::CGqlRequest& gqlRequest,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			QString& errorMessage)
 {
 	Q_ASSERT(IsRequestSupported(gqlRequest));
@@ -91,8 +94,8 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 		}
 	}
 
-	const imtrest::CWebSocketRequest* constWebSocketRequest = dynamic_cast<const imtrest::CWebSocketRequest*>(&networkRequest);
-	imtrest::CWebSocketRequest* webSocketRequest = dynamic_cast<imtrest::CWebSocketRequest*>(const_cast<imtrest::CWebSocketRequest*>(constWebSocketRequest));
+	const imthttp::CWebSocketRequest* constWebSocketRequest = dynamic_cast<const imthttp::CWebSocketRequest*>(&networkRequest);
+	imthttp::CWebSocketRequest* webSocketRequest = dynamic_cast<imthttp::CWebSocketRequest*>(const_cast<imthttp::CWebSocketRequest*>(constWebSocketRequest));
 	if (webSocketRequest == nullptr){
 		errorMessage = QStringLiteral("Internal error");
 		SendErrorMessage(0, errorMessage, "CGqlPublisherCompBase");
@@ -111,8 +114,8 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 			matchingEntryPtr = &entry;
 		}
 
-		const QList<const imtrest::IRequest*> requests = entry.networkRequests.value(subscriptionId);
-		for (const imtrest::IRequest* requestPtr : requests) {
+		const QList<const imthttp::IRequest*> requests = entry.networkRequests.value(subscriptionId);
+		for (const imthttp::IRequest* requestPtr : requests) {
 			Q_ASSERT(requestPtr != nullptr);
 			if (requestPtr == nullptr) {
 				continue;
@@ -133,7 +136,7 @@ bool CGqlPublisherCompBase::RegisterSubscription(
 	else{
 		RequestNetworks newEntry;
 		newEntry.gqlRequest.CopyFrom(gqlRequest);
-		newEntry.networkRequests.insert(subscriptionId, QList<const imtrest::IRequest*>() << &networkRequest);
+		newEntry.networkRequests.insert(subscriptionId, QList<const imthttp::IRequest*>() << &networkRequest);
 
 		m_registeredSubscribers.append(newEntry);
 	}
@@ -157,7 +160,7 @@ bool CGqlPublisherCompBase::UnregisterSubscription(const QByteArray& connectionI
 			continue;
 		}
 
-		QList<const imtrest::IRequest*>& requests = found.value();
+		QList<const imthttp::IRequest*>& requests = found.value();
 		for (int j = 0; j < requests.size(); ++j) {
 			Q_ASSERT(requests[j] != nullptr);
 			if (requests[j] == nullptr) {
@@ -186,11 +189,11 @@ bool CGqlPublisherCompBase::UnregisterSubscription(const QByteArray& connectionI
 }
 
 
-// reimplemented (imtrest::IRequestEventHandler)
+// reimplemented (imthttp::IRequestEventHandler)
 
-void CGqlPublisherCompBase::OnRequestDestroyed(imtrest::IRequest* request)
+void CGqlPublisherCompBase::OnRequestDestroyed(imthttp::IRequest* request)
 {
-	imtrest::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<imtrest::CWebSocketRequest*>(request);
+	imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<imthttp::CWebSocketRequest*>(request);
 	if (webSocketRequestPtr != nullptr){
 		const QByteArray connectionId = webSocketRequestPtr->GetConnectionId();
 		Q_ASSERT(!connectionId.isEmpty());
@@ -202,9 +205,9 @@ void CGqlPublisherCompBase::OnRequestDestroyed(imtrest::IRequest* request)
 
 // protected methods
 
-QByteArray CGqlPublisherCompBase::GetConnectionId(const imtrest::IRequest& networkRequest)
+QByteArray CGqlPublisherCompBase::GetConnectionId(const imthttp::IRequest& networkRequest)
 {
-	const imtrest::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imtrest::CWebSocketRequest*>(&networkRequest);
+	const imthttp::CWebSocketRequest* webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&networkRequest);
 	const QByteArray connectionId = webSocketRequestPtr != nullptr ? webSocketRequestPtr->GetConnectionId() : QByteArray();
 	Q_ASSERT(!connectionId.isEmpty());
 
@@ -216,7 +219,7 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 			const QByteArray& subscriptionId,
 			const QByteArray& commandId,
 			const QByteArray& data,
-			const imtrest::IRequest& networkRequest,
+			const imthttp::IRequest& networkRequest,
 			const bool useAwsStyle) const
 {
 	if (!m_requestManagerCompPtr.IsValid()){
@@ -224,8 +227,8 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 		return false;
 	}
 
-	const auto* wsRequest = dynamic_cast<const imtrest::CWebSocketRequest*>(&networkRequest);
-	const bool isSubscribe = wsRequest && (wsRequest->GetMethodType() == imtrest::CWebSocketRequest::MT_SUBSCRIBE);
+	const auto* wsRequest = dynamic_cast<const imthttp::CWebSocketRequest*>(&networkRequest);
+	const bool isSubscribe = wsRequest && (wsRequest->GetMethodType() == imthttp::CWebSocketRequest::MT_SUBSCRIBE);
 
 	QString typeId = "data";
 	if (!useAwsStyle || isSubscribe){
@@ -239,9 +242,9 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 			.arg(data).toUtf8();
 
 	QByteArray reponseTypeId = QByteArrayLiteral("application/json; charset=utf-8");
-	const imtrest::IProtocolEngine& engine = networkRequest.GetProtocolEngine();
+	const imthttp::IProtocolEngine& engine = networkRequest.GetProtocolEngine();
 
-	imtrest::ConstResponsePtr responsePtr(engine.CreateResponse(networkRequest, imtrest::IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
+	imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(networkRequest, imthttp::IProtocolEngine::SC_OK, body, reponseTypeId).PopInterfacePtr());
 	if (!responsePtr.IsValid()){
 		SendErrorMessage(0, QStringLiteral("Unable to send response to subscriber. Error: Response is invalid"), "CGqlPublisherCompBase");
 		return false;
@@ -251,6 +254,30 @@ bool CGqlPublisherCompBase::PushDataToSubscriber(
 	if (!retVal){
 		QString message = QStringLiteral("Unable to send response to subscriber. Data: '%1'").arg(data);
 		SendErrorMessage(0, message, "CGqlPublisherCompBase");
+	}
+
+	return retVal;
+}
+
+
+QByteArrayList CGqlPublisherCompBase::GetSubscriberUserIds(const QByteArray& commandId, std::function<bool(const imtgql::CGqlRequest&)> predicate) const
+{
+	QByteArrayList retVal;
+	QSet<QByteArray> seen;
+
+	QMutexLocker locker(&m_mutex);
+
+	for (const RequestNetworks& entry : std::as_const(m_registeredSubscribers)){
+		if (entry.gqlRequest.GetCommandId() != commandId || (predicate && !predicate(entry.gqlRequest))){
+			continue;
+		}
+
+		const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
+		const QByteArray userId = (contextPtr != nullptr) ? contextPtr->GetUserId() : QByteArray();
+		if (!userId.isEmpty() && !seen.contains(userId)){
+			seen.insert(userId);
+			retVal.append(userId);
+		}
 	}
 
 	return retVal;
@@ -269,7 +296,7 @@ bool CGqlPublisherCompBase::PublishDataFiltered(
 	std::function<bool(const imtgql::CGqlRequest&)> predicate) const
 {
 	// The push MUST run while holding m_mutex, not after releasing it. Each stored
-	// const imtrest::IRequest* is a raw pointer to a CWebSocketRequest that the thread of its connection
+	// const imthttp::IRequest* is a raw pointer to a CWebSocketRequest that the thread of its connection
 	// deletes the instant that socket disconnects (or the server is destroyed); CWebSocketRequest's dtor
 	// calls OnRequestDestroyed() -> UnregisterSubscription(), which removes the entry under THIS same
 	// m_mutex before the object's memory is freed. A previous version copied the raw pointers into a
@@ -295,7 +322,7 @@ bool CGqlPublisherCompBase::PublishDataFiltered(
 		}
 
 		for (auto it = entry.networkRequests.constBegin(); it != entry.networkRequests.constEnd(); ++it) {
-			for (const imtrest::IRequest* networkRequestPtr : it.value()) {
+			for (const imthttp::IRequest* networkRequestPtr : it.value()) {
 				Q_ASSERT(networkRequestPtr != nullptr);
 				if (networkRequestPtr == nullptr){
 						continue;

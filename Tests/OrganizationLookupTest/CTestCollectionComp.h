@@ -7,6 +7,7 @@
 #include <functional>
 
 // Qt includes
+#include <QtCore/QMap>
 #include <QtCore/QMutex>
 #include <QtCore/QSet>
 
@@ -64,6 +65,11 @@ public:
 	int GetUnfilteredSelectionCount() const;
 
 	/**
+		Number of the selections of ids made since the last ResetLoadCount(), filtered or not.
+	*/
+	int GetSelectionCount() const;
+
+	/**
 		Field ids the filters asked for that the collection does not know: an SQL table would refuse them.
 	*/
 	QSet<QByteArray> GetUnknownFieldIds() const;
@@ -87,7 +93,23 @@ public:
 	*/
 	void SetAfterLoadHook(const std::function<void()>& hook);
 
+	/**
+		A unique index: like the database, the collection refuses to store a second object with the same key.
+		Objects with an empty key are not in the index.
+	*/
+	typedef std::function<QString(const istd::IChangeable&)> UniqueKeyGetter;
+	void SetUniqueKeyGetter(const UniqueKeyGetter& getter);
+
 	// reimplemented (imtbase::IObjectCollection)
+	virtual Id InsertNewObject(
+				const QByteArray& typeId,
+				const QString& name,
+				const QString& description,
+				const istd::IChangeable* defaultValuePtr = nullptr,
+				const Id& proposedElementId = Id(),
+				const idoc::IDocumentMetaInfo* dataMetaInfoPtr = nullptr,
+				const idoc::IDocumentMetaInfo* elementMetaInfoPtr = nullptr,
+				const imtbase::IOperationContext* operationContextPtr = nullptr) override;
 	virtual bool GetObjectData(const Id& objectId, DataPtr& dataPtr, const iprm::IParamsSet* dataConfigurationPtr = nullptr) const override;
 	virtual bool RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr = nullptr) override;
 	virtual bool SetObjectData(
@@ -111,6 +133,7 @@ protected:
 private:
 	bool IsSelected(const QByteArray& objectId, const iprm::IParamsSet& selectionParams) const;
 	bool Matches(const istd::IChangeable& object, const imtbase::IComplexCollectionFilter::FilterExpression& expression) const;
+	bool IsUnique(const istd::IChangeable& object, const QByteArray& objectId) const;
 	bool HasInvalidUuid(const imtbase::IComplexCollectionFilter::FilterExpression& expression) const;
 	bool GetFieldValue(const istd::IChangeable& object, const QByteArray& fieldId, QString& value) const;
 
@@ -119,6 +142,7 @@ private:
 	// The verification controller reads from its own thread
 	mutable std::atomic<int> m_loadCount{0};
 	mutable std::atomic<int> m_unfilteredSelectionCount{0};
+	mutable std::atomic<int> m_selectionCount{0};
 	// The concurrency tests select from several threads
 	mutable QMutex m_recordMutex;
 	mutable QSet<QByteArray> m_unknownFieldIds;
@@ -129,6 +153,7 @@ private:
 	bool m_isRemovalFailing = false;
 	bool m_isStoreFailing = false;
 	mutable std::function<void()> m_afterLoadHook;
+	UniqueKeyGetter m_uniqueKeyGetter;
 };
 
 
@@ -165,14 +190,44 @@ public:
 	*/
 	void SetDistribution(const QByteArray& tenantId, const QByteArray& contractId, int distributionMode, const QByteArrayList& groupIds = QByteArrayList());
 	void SetReadable(bool isReadable);
+	/**
+		A contract with people of the tenant: in force, its users give the tenant their personal documents under it.
+	*/
+	void SetAudienceContract(const QByteArray& tenantId, const QByteArray& contractId, bool isInForce = true);
+	/**
+		Bind the user by the contract with people, or not (taken out of the list, refused): the revision of the list grows.
+	*/
+	void SetBoundUser(const QByteArray& contractId, const QByteArray& userId, bool isBound);
+	/// The questions about the users of the lists, as FilterBoundAudience got them
+	int GetBoundAudienceReadCount() const;
 	/// The relationships are answered, but the read is reported incomplete, e.g. part of their history is missing.
 	void SetPartialRead(bool isPartial);
 	int GetReadCount() const;
 
 	// reimplemented (imtauth::ITenantRelationshipProvider)
 	virtual imtauth::RelatedTenantInfos GetRelatedTenants(const QByteArray& tenantId, const QByteArray& productId, QString* tenantNamePtr = nullptr, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::AudienceSharingContracts GetAudienceSharingContracts(const QByteArray& tenantId, const QByteArray& productId, bool* isReadPtr = nullptr) const override;
+	virtual imtauth::RelatedTenantInfos GetPersonalShareTargets(
+				const QByteArray& userId,
+				const QByteArray& productId,
+				const QByteArray& contractId = QByteArray(),
+				bool* isReadPtr = nullptr) const override;
+	virtual bool FilterBoundAudience(
+				const QByteArray& tenantId,
+				const QByteArray& productId,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				QByteArrayList& boundUserIds) const override;
 
 private:
+	struct AudienceContract
+	{
+		QByteArray tenantId;
+		bool isInForce = true;
+		qint64 revision = 0;
+		QSet<QByteArray> boundUserIds;
+	};
+
 	struct Relationship
 	{
 		QByteArray tenantId;
@@ -184,6 +239,8 @@ private:
 
 	QList<Relationship> m_relationships;
 	QHash<QByteArray, imtauth::ContractShareDistribution> m_distributions;
+	QMap<QByteArray, AudienceContract> m_audienceContracts;
+	mutable int m_boundAudienceReadCount = 0;
 	bool m_isReadable = true;
 	bool m_isPartialRead = false;
 	mutable int m_readCount = 0;

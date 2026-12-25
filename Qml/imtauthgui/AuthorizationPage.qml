@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick 2.15
 import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
@@ -34,7 +34,8 @@ Rectangle {
 		profileApiClient: authPageContainer.profileApiClient;
 	}
 
-	property string appName: context ? context.appName : ""
+	// The application gives the context property "context"; without it (a test, another host) there is no name
+	property string appName: typeof context !== "undefined" && context ? context.appName : ""
 	
 	property bool isAuthenticating: false;
 
@@ -53,11 +54,13 @@ Rectangle {
 	// The sign-in waits for the system use notification and, if the server asks for it, for its acceptance
 	property bool isSystemUseNotificationAccepted: !AuthorizationController.systemUseNotificationLoading && (!AuthorizationController.systemUseNotificationAcknowledgmentRequired || systemUseNotificationCheckBox.checkState === Qt.Checked)
 
-	// Sync rememberMe with AuthorizationController
+	// Sync rememberMe with AuthorizationController. The choice stays after the page is gone: restoring the old value
+	// would forget a remembered sign-in as soon as the session starts
 	Binding {
 		target: AuthorizationController
 		property: "rememberMe"
 		value: authPageContainer.rememberMe
+		restoreMode: Binding.RestoreNone
 	}
 
 	Component.onDestruction: {

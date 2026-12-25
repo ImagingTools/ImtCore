@@ -36,14 +36,14 @@ public:
 
 protected:
 	// reimplemented (imtrest::CHttpServletCompBase)
-	virtual imtrest::ConstResponsePtr OnGet(
+	virtual imthttp::ConstResponsePtr OnGet(
 				const QByteArray& commandId,
-				const imtrest::IRequest::CommandParams& commandParams,
+				const imthttp::IRequest::CommandParams& commandParams,
 				const HeadersMap& headers,
-				const imtrest::CHttpRequest& request) const override;
+				const imthttp::CHttpRequest& request) const override;
 
 private:
-	imtrest::ConstResponsePtr CreateResponse(bool isBrowserKeySent, const imtrest::CHttpRequest& request) const;
+	imthttp::ConstResponsePtr CreateResponse(bool isBrowserKeySent, const imthttp::CHttpRequest& request) const;
 
 private:
 	I_REF(imtauth::IExternalLoginController, m_externalLoginControllerCompPtr);

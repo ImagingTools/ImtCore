@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acf>
+    <AcfHeader>
+        <VersionInfos>
+            <Version Id="0" Number="6418" Description="ACF"/>
+            <Version Id="1" Number="2408" Description="ACF-Solutions"/>
+            <Version Id="1023" Number="395264" Description="Qt Framework"/>
+        </VersionInfos>
+    </AcfHeader>
+    <PositionMap>
+        <Element ComponentName="TypeList" X="650" Y="100" Note=""/>
+        <Element ComponentName="UserConnectionRequested" X="150" Y="250" Note=""/>
+        <Element ComponentName="UserConnectionInvited" X="400" Y="250" Note=""/>
+        <Element ComponentName="UserConnectionRequestAccepted" X="650" Y="250" Note=""/>
+        <Element ComponentName="UserConnectionRequestDeclined" X="900" Y="250" Note=""/>
+        <Element ComponentName="UserConnectionInvitationAccepted" X="150" Y="375" Note=""/>
+        <Element ComponentName="UserConnectionInvitationDeclined" X="400" Y="375" Note=""/>
+        <Element ComponentName="UserConnectionRemovedByUser" X="650" Y="375" Note=""/>
+        <Element ComponentName="UserConnectionRemovedByOrganization" X="900" Y="375" Note=""/>
+        <Element ComponentName="ObjectUserConnectionRequest" X="400" Y="500" Note=""/>
+        <Element ComponentName="ObjectMyConnection" X="900" Y="500" Note=""/>
+    </PositionMap>
+</Acf>

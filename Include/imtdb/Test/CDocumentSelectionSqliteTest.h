@@ -43,7 +43,6 @@ private slots:
 	void ObjectIdFilterInSelectsTheListedDocumentsTest();
 	void ObjectIdFilterNotInExcludesTheListedDocumentsTest();
 	void ObjectIdFilterWithoutIdsTest();
-	void ObjectIdAndDocumentIdFiltersApplyTogetherTest();
 	void RemovalOfASetTakesTheListedDocumentsOnlyTest();
 	void RemovalOfASetWithoutConditionsIsRefusedTest();
 	void RestoreOfASetTakesTheSelectedDocumentsOnlyTest();

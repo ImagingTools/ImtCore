@@ -4,14 +4,16 @@ import Acf 1.0
 import com.imtcore.imtqml 1.0
 import imtgui 1.0
 import imtcontrols 1.0
+import imtcolgui 1.0
 import imtauthgui 1.0
 
 /**
  * ContractPartyDialog
  *
  * A party of a contract: the organization and its role.
- * The organization is chosen from the candidates (the address book and the parties of common contracts),
- * typed as a connection code (byCode), or fixed when only the role of a party changes (fixedTenantId).
+ * The organization is chosen from the candidates (the address book and the parties of concluded contracts), searched
+ * on the server a portion at a time, typed as a connection code (byCode), or fixed when only the role of a party
+ * changes (fixedTenantId).
  *
  * The result is read in onFinished from contentItem: tenantId, tenantName, code, roleId, roleName.
  */
@@ -20,8 +22,11 @@ Dialog {
 
 	width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
 
-	// [{tenantId, tenantName, channel}]
-	property var candidates: []
+	// ContractsApiClient, for the candidates
+	property var contractsApiClient: null
+	property string tenantId: ""
+	// The organizations not to offer: the parties already chosen
+	property var excludedTenantIds: []
 	// [{roleId, name}]
 	property var roles: []
 	property bool byCode: false
@@ -58,8 +63,10 @@ Dialog {
 			width: partyDialog.width
 			height: partyColumn.height + 2 * Style.marginXL
 
-			readonly property string tenantId: partyDialog.fixedTenantId !== "" ? partyDialog.fixedTenantId : tenantModel.idAt(tenantCB.currentIndex)
-			readonly property string tenantName: partyDialog.fixedTenantId !== "" ? partyDialog.fixedTenantName : tenantModel.nameAt(tenantCB.currentIndex)
+			readonly property string tenantId: partyDialog.fixedTenantId !== "" ? partyDialog.fixedTenantId : partyContent.chosenTenantId
+			readonly property string tenantName: partyDialog.fixedTenantId !== "" ? partyDialog.fixedTenantName : partyContent.chosenTenantName
+			property string chosenTenantId: ""
+			property string chosenTenantName: ""
 			readonly property string code: codeInput.text.trim()
 			readonly property string roleId: roleModel.idAt(roleCB.currentIndex)
 			readonly property string roleName: roleModel.nameAt(roleCB.currentIndex)
@@ -77,13 +84,15 @@ Dialog {
 			}
 
 			function init() {
-				tenantModel.fill(partyDialog.candidates, "tenantId", "tenantName", "")
 				roleCB.currentIndex = roleModel.fill(partyDialog.roles, "roleId", "name", partyDialog.initialRoleId)
 				partyDialog.__updateOk(partyContent)
 			}
 
-			ChoiceModel {
-				id: tenantModel
+			ContractPartyCandidateDataProvider {
+				id: candidatesProvider
+				contractsApiClient: partyDialog.contractsApiClient
+				tenantId: partyDialog.tenantId
+				excludedTenantIds: partyDialog.excludedTenantIds
 			}
 
 			ChoiceModel {
@@ -106,9 +115,7 @@ Dialog {
 					width: parent.width
 					visible: partyDialog.__choosesTenant
 					wrapMode: Text.WordWrap
-					text: partyDialog.candidates.length > 0
-						? qsTr("The organizations of the address book and the parties of your other contracts.")
-						: qsTr("No organization to invite yet: add a partner to the address book or invite one by its code.")
+					text: qsTr("The organizations of the address book and the parties of your concluded contracts.")
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
 				}
@@ -127,14 +134,22 @@ Dialog {
 						text: partyDialog.fixedTenantName
 					}
 
-					ComboBoxElementView {
-						id: tenantCB
-						isRequired: true
-						isSelectionRequired: true
-						errorText: qsTr("Choose the organization")
+					CollectionSelectElementView {
+						id: tenantSelect
+						objectName: "ContractPartyTenantSelect"
 						visible: partyDialog.__choosesTenant
 						name: qsTr("Organization")
-						model: tenantModel
+						placeHolderText: qsTr("Choose an organization")
+						filterPlaceholder: qsTr("Name")
+						isSelectionRequired: true
+						errorText: qsTr("Choose the organization")
+						dataProvider: candidatesProvider
+						selectedId: partyContent.chosenTenantId
+						selectedText: partyContent.chosenTenantName
+						onItemSelected: {
+							partyContent.chosenTenantName = item ? (item.tenantName || "") : ""
+							partyContent.chosenTenantId = itemId
+						}
 					}
 
 					TextInputElementView {

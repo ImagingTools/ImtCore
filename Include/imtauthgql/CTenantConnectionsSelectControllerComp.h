@@ -3,7 +3,7 @@
 
 
 // ImtCore includes
-#include <imtbase/IObjectCollection.h>
+#include <imtauth/ITenantConnectionRequestManager.h>
 #include <imtservergql/CFilterableSelectControllerComp.h>
 
 
@@ -18,7 +18,7 @@ public:
 	typedef imtservergql::CFilterableSelectControllerComp BaseClass;
 
 	I_BEGIN_COMPONENT(CTenantConnectionsSelectControllerComp);
-		I_ASSIGN(m_tenantConnectionCollectionCompPtr, "TenantConnectionCollection", "Tenant connection collection", true, "TenantConnectionCollection");
+		I_ASSIGN(m_connectionManagerCompPtr, "ConnectionManager", "Connections of the organizations", true, "TenantConnectionRequestManager");
 	I_END_COMPONENT;
 
 protected:
@@ -29,7 +29,7 @@ protected:
 				QString& errorMessage) const override;
 
 private:
-	I_REF(imtbase::IObjectCollection, m_tenantConnectionCollectionCompPtr);
+	I_REF(imtauth::ITenantConnectionRequestManager, m_connectionManagerCompPtr);
 };
 
 

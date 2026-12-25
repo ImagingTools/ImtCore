@@ -254,6 +254,37 @@ ViewBase {
 				}
 			}
 
+			Column {
+				id: signInSection
+
+				width: bodyColumn.width
+				spacing: Style.marginS
+				visible: AuthorizationController.tenantsEnabled && signInSection.hasChoice
+				property bool hasChoice: AuthorizationController.rememberedLoginOrganization() !== ""
+
+				GroupHeaderView {
+					width: signInSection.width
+					title: qsTr("Space on sign-in")
+				}
+
+				Button {
+					id: resetChoice
+					objectName: "ResetLoginSpace"
+					text: qsTr("Ask me on next sign-in")
+					decorator: Component {
+						ButtonDecorator {
+							widthDefault: Style.sizeHintXS
+						}
+					}
+
+					onClicked: {
+						AuthorizationController.forgetLoginOrganization()
+						signInSection.hasChoice = false
+						banner.show(qsTr("You can choose a space next time you sign in."), false)
+					}
+				}
+			}
+
 			// --- Security: password change, inline (no modal) ---
 			Column {
 				id: passwordSection

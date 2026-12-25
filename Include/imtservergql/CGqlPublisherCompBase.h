@@ -7,8 +7,8 @@
 #include <iqt/ITranslationManager.h>
 
 // ImtCore includes
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IResponseDispatcher.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IResponseDispatcher.h>
 #include <imtgql/IGqlRequestHandler.h>
 #include <imtgql/IGqlSubscriberController.h>
 #include <imtservergql/IServerTokenReceiver.h>
@@ -21,7 +21,7 @@ namespace imtservergql
 class CGqlPublisherCompBase:
 			public ilog::CLoggerComponentBase,
 			virtual public imtgql::IGqlSubscriberController,
-			virtual public imtrest::IRequestEventHandler
+			virtual public imthttp::IRequestEventHandler
 {
 public:
 	typedef ilog::CLoggerComponentBase BaseClass;
@@ -40,33 +40,40 @@ public:
 	virtual bool RegisterSubscription(
 				const QByteArray& subscriptionId,
 				const imtgql::CGqlRequest& gqlRequest,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				QString& errorMessage) override;
 	virtual bool UnregisterSubscription(const QByteArray& connectionId, const QByteArray& subscriptionId) override;
 
-	// reimplemented (imtrest::IRequestEventHandler)
-	virtual void OnRequestDestroyed(imtrest::IRequest* request) override;
+	// reimplemented (imthttp::IRequestEventHandler)
+	virtual void OnRequestDestroyed(imthttp::IRequest* request) override;
 
 protected:
-	static QByteArray GetConnectionId(const imtrest::IRequest& networkRequest);
+	static QByteArray GetConnectionId(const imthttp::IRequest& networkRequest);
 
-	virtual bool PushDataToSubscriber(const QByteArray& subscriptionId, const QByteArray& commandId, const QByteArray& data, const imtrest::IRequest& networkRequest, const bool useAwsStyle = true) const;
+	virtual bool PushDataToSubscriber(const QByteArray& subscriptionId, const QByteArray& commandId, const QByteArray& data, const imthttp::IRequest& networkRequest, const bool useAwsStyle = true) const;
 	virtual bool PublishData(const QByteArray& commandId, const QByteArray& data) const;
 	virtual bool PublishDataFiltered(
 		const QByteArray& commandId,
 		const QByteArray& data,
 		std::function<bool(const imtgql::CGqlRequest&)> predicate) const;
 
+	/**
+		The users of the subscriptions of the command the predicate accepts, each once. They are read under the lock of the
+		subscriptions and given after it: a check that reads the database is made on them without holding it, then the
+		data is published to the ones it leaves. The predicate must not read the database.
+	*/
+	QByteArrayList GetSubscriberUserIds(const QByteArray& commandId, std::function<bool(const imtgql::CGqlRequest&)> predicate) const;
+
 protected:
 	I_MULTIATTR(QByteArray, m_commandIdsAttrPtr);
 	I_MULTIATTR(QByteArray, m_readPermissionsAttrPtr);
-	I_REF(imtrest::IResponseDispatcher, m_requestManagerCompPtr);
+	I_REF(imthttp::IResponseDispatcher, m_requestManagerCompPtr);
 	I_REF(IServerTokenReceiver, m_serverTokenReceiverCompPtr);
 
 	struct RequestNetworks
 	{
 		imtgql::CGqlRequest gqlRequest;
-		QMap<QByteArray, QList<const imtrest::IRequest*>> networkRequests; // Subscription-ID -> NetworkRequests (one per connection)
+		QMap<QByteArray, QList<const imthttp::IRequest*>> networkRequests; // Subscription-ID -> NetworkRequests (one per connection)
 
 		RequestNetworks()
 			:gqlRequest(imtgql::IGqlRequest::RT_SUBSCRIPTION)

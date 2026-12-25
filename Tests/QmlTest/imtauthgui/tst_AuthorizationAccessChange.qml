@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
 import imtcontrols 1.0
 import imtgui 1.0
 import imtauthgui 1.0
@@ -131,5 +132,65 @@ TestCase {
 		wait(350)
 		compare(AuthorizationController.getPermissions(), ["/Current"])
 		compare(testCase.accessChangedCount, 1)
+	}
+
+	// The clients no longer list the organizations: the session watches its memberships, not the collection
+	function test_organizationsAreNotWatchedAsACollection(){
+		let previousTenantsEnabled = ApplicationInfoProvider.tenantsEnabled
+		ApplicationInfoProvider.tenantsEnabled = false
+		signIn()
+		ApplicationInfoProvider.tenantsEnabled = true
+
+		let registered = testCase.registeredCommands
+		ApplicationInfoProvider.tenantsEnabled = previousTenantsEnabled
+		verify(registered.indexOf("OnMembershipNotification") >= 0, "Registered: " + registered)
+		compare(registered.indexOf("OnTenantsCollectionChanged"), -1)
+	}
+
+	function membershipRemoved(tenantId, userId){
+		let values = {"notificationType": "MembershipRemoved", "tenantId": tenantId, "userId": userId}
+		let data = {
+			"containsKey": function(key){ return values[key] !== undefined },
+			"getData": function(key){ return values[key] }
+		}
+		AuthorizationController.__membershipSubscription.messageReceived(data)
+	}
+
+	function test_leavingTheCurrentOrganizationSwitchesToNone_data(){
+		return [
+			{"tag": "the user left the current organization", "tenantId": "org-1", "userId": "user-id", "switches": 1},
+			{"tag": "another member left it", "tenantId": "org-1", "userId": "other-id", "switches": 0},
+			{"tag": "the user left another organization", "tenantId": "org-2", "userId": "user-id", "switches": 0}
+		]
+	}
+
+	// The token of the left organization is refused, also to select: the refresh opens the session without it
+	function test_leavingTheCurrentOrganizationSwitchesToNone(data){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+
+		membershipRemoved(data.tenantId, data.userId)
+		membershipRemoved(data.tenantId, data.userId)
+
+		wait(50)
+		compare(requestCount("RefreshToken"), data.switches)
+		compare(requestCount("SelectTenant"), 0)
+	}
+
+	// Left or removed by the user: the session leaves it as well, only the notification is not told again
+	function test_organizationClosedByTheUser(){
+		signIn()
+		AuthorizationController.currentTenantId = "org-1"
+		GqlTestTransport.queueDelay("RefreshToken", 250)
+		AuthorizationController.setOrganizationClosedByUser("org-1")
+
+		membershipRemoved("org-1", "user-id")
+
+		wait(50)
+		compare(requestCount("RefreshToken"), 1)
+		compare(AuthorizationController.organizationClosedByUser, "org-1")
+		AuthorizationController.logoutForce()
+		compare(AuthorizationController.organizationClosedByUser, "")
 	}
 }

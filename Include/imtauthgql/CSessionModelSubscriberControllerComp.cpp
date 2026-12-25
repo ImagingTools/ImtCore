@@ -8,7 +8,7 @@
 
 // ImtCore includes
 #include <imtgql/IGqlRequestProvider.h>
-#include<imtrest/IProtocolEngine.h>
+#include<imthttp/IProtocolEngine.h>
 
 
 namespace imtauthgql
@@ -54,14 +54,14 @@ void CSessionModelSubscriberControllerComp::OnSessionModelChanged(const istd::IC
 	const QByteArray changeSetData = changeSetDocument.toJson(QJsonDocument::Compact);
 	for (RequestNetworks& requestNetworks: m_registeredSubscribers){
 		for (const QByteArray& id: requestNetworks.networkRequests.keys()){
-			for (const imtrest::IRequest* networkRequest : requestNetworks.networkRequests[id]){
+			for (const imthttp::IRequest* networkRequest : requestNetworks.networkRequests[id]){
 				QByteArray body = QStringLiteral(R"({"type": "data", "id": "%1","payload":{"data": {"token": "%2", "changeSet": %3}}})")
 									.arg(id, sessionId, changeSetData).toUtf8();
 
 				QByteArray responseTypeId(QByteArrayLiteral("application/json; charset=utf-8"));
-				const imtrest::IProtocolEngine& engine = networkRequest->GetProtocolEngine();
+				const imthttp::IProtocolEngine& engine = networkRequest->GetProtocolEngine();
 
-				imtrest::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imtrest::IProtocolEngine::SC_OK, body, responseTypeId).PopInterfacePtr());
+				imthttp::ConstResponsePtr responsePtr(engine.CreateResponse(*networkRequest, imthttp::IProtocolEngine::SC_OK, body, responseTypeId).PopInterfacePtr());
 				if (responsePtr.IsValid()){
 					m_requestManagerCompPtr->SendResponse(networkRequest->GetRequestId(), responsePtr);
 				}

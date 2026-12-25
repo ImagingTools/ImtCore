@@ -15,7 +15,7 @@ const { defineType } = require('../../Core/type')
 const { GroupObject } = require('../../Core/QtObject')
 const { Item } = require('../Item')
 const { Control, withSetters } = require('./Control')
-const { ModelContext, modelRows, sameModel } = require('../../QtQml/Models/ModelContext')
+const { ModelContext, modelRows, modelChanged } = require('../../QtQml/Models/ModelContext')
 const { clock, DRAG_THRESHOLD } = require('../Flickable')
 const QtEnums = require('../../Qt/enums')
 
@@ -556,7 +556,7 @@ const relayout = (t) => {
 }
 Tumbler.$setters = withSetters(Control, [
     [Tumbler.MODEL, (t, v) => {
-        if(sameModel(v, t.$v[Tumbler.MODEL])) return
+        if(!modelChanged(t, v, t.$v[Tumbler.MODEL])) return
         // QQuickTumbler::setModel: the wrap from the count once it is set; the view starts at its first item
         t.$modelBeingSet = true
         let wrapped = t.$wraps()

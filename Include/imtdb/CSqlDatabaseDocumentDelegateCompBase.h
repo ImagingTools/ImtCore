@@ -16,7 +16,6 @@
 #include <imtdb/IDependentMetaInfoController.h>
 #include <imtdb/ISqlJsonXPathExtractor.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 
 
 namespace imtdb
@@ -196,9 +195,32 @@ protected:
 	QString CreatePersonalSpacesFilterQuery() const;
 	virtual QByteArray CreateTenantBindingInsertQuery(const QByteArray& tenantId, const QByteArray& entityId, const imtbase::IOperationContext* operationContextPtr) const;
 	virtual QByteArray CreateTenantBindingDeleteQuery(const QByteArrayList& entityIds) const;
+	/**
+		Inserts the binding of the entity to the tenant under \a entityType, whether the collection uses the bindings for its isolation
+		or not; the tenant type and the creating user come from the operation context. A binding that exists already stays.
+	*/
+	QByteArray CreateTenantBindingInsertQueryOfType(
+				const QByteArray& entityType,
+				const QByteArray& tenantId,
+				const QByteArray& entityId,
+				const imtbase::IOperationContext* operationContextPtr) const;
+	/**
+		Deletes the bindings of the entities under \a entityType. The binding of a system document (imtbase::TT_SYSTEM) stays:
+		a removed one may be restored and is a system document then as well.
+	*/
+	QByteArray CreateTenantBindingDeleteQueryOfType(const QByteArray& entityType, const QByteArrayList& entityIds) const;
 	virtual QString CreateDocumentShareTableName() const;
 	virtual bool EnsureDocumentShareTableExists() const;
 	virtual QString CreateTenantFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
+		Condition of the documents of the spaces the tenant filter selects: its own, the ones of no space and the shared ones.
+	*/
+	QString CreateSpaceFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
+	/**
+		Condition of the system documents (bound to imtbase::TT_SYSTEM) the tenant filter selects; empty if it selects none.
+		\see imtauth::ITenantFilterParam::GetSystemDocumentsAccessLevel
+	*/
+	QString CreateSystemDocumentsFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	virtual QString CreateIncomingShareFilterQuery(const imtauth::ITenantFilterParam& tenantFilter) const;
 	/**
 		Condition on one row "documentShares" of the document shares: a share received by the organization of the tenant filter
@@ -242,7 +264,6 @@ protected:
 	virtual QByteArray CreateJoinTablesQuery() const;
 	virtual QByteArray GetCustomColumnsQuery() const;
 	virtual bool CreateDocumentCollectionFilterQuery(const imtcol::IDocumentCollectionFilter& documentCollectionFilter, QString& documentFilterQuery) const;
-	virtual bool CreateDocumentIdFilterQuery(const imtcol::IDocumentIdFilter& documentIdFilter, QString& documentIdFilterQuery) const;
 	/**
 		Creates the selection of the IDs of the documents of \a documentState that the removal or the restore of a set
 		takes with \a selectionParams, see CreateObjectSetSelection(): the selection of a list with the parameter of the
@@ -270,6 +291,10 @@ protected:
 		Entry marking a write of a selection of documents, which the journal cannot roll back; empty without a document action.
 	*/
 	QString CreateUnrecordedDocumentActionEntryQuery(const imtbase::IOperationContext* operationContextPtr) const;
+	/**
+		Sets \c column of the current revision of the document \c objectId to the text \c value.
+	*/
+	QByteArray CreateCurrentRevisionUpdateQuery(const QByteArray& objectId, const QByteArray& column, const QString& value) const;
 
 protected:
 	I_ATTR(bool, m_useDataMetaInfoAttrPtr);

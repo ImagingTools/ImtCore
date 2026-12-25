@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick 2.15
 
 FocusScope {
     id: controlBase;
@@ -51,12 +51,15 @@ FocusScope {
     Binding {
         id: bindWidth
         property: "width"
+        // The decorator goes with the control: giving it back its own size while both are destroyed re-runs its bindings
+        restoreMode: Binding.RestoreNone
         value: controlBase.width;
     }
 
     Binding {
         id: bindHeight
         property: "height"
+        restoreMode: Binding.RestoreNone
         value: controlBase.height;
     }
 }

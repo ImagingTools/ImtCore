@@ -72,6 +72,10 @@ ElementView {
 
 	property bool isOpen: false
 
+	//! The rows offered: the collection list request above, or a FilterableSelectDataProvider of the host that reads its
+	//! rows ({ id, title }) through a query of its own, a portion at a time.
+	property var dataProvider: itemsProvider
+
 	//! A row was picked (\c item is { id, title, values }) or the value was cleared (\c item is null).
 	signal itemSelected(string itemId, var item)
 
@@ -95,6 +99,29 @@ ElementView {
 		let value = item.values[fieldId]
 
 		return value === undefined || value === null ? "" : String(value)
+	}
+
+	// The fields asked for: the ones of the host, and the id, title and description fields the rows are made of
+	function requestedFields(){
+		let result = collectionSelectView.fields ? collectionSelectView.fields.slice() : []
+		let needed = [collectionSelectView.idField, collectionSelectView.titleField, collectionSelectView.descriptionField]
+		for (let i = 0; i < needed.length; i++){
+			if (needed[i] && needed[i] !== "" && result.indexOf(needed[i]) < 0){
+				result.push(needed[i])
+			}
+		}
+
+		return result
+	}
+
+	// The text of a chosen row: its title field, else the title its provider made
+	function itemText(item, itemId){
+		let text = collectionSelectView.itemValue(item, collectionSelectView.titleField)
+		if (text !== ""){
+			return text
+		}
+
+		return item && item.title ? String(item.title) : itemId
 	}
 
 	function clearSelection(){
@@ -145,7 +172,7 @@ ElementView {
 
 		multiSelect: false
 		commandId: collectionSelectView.commandId
-		fields: collectionSelectView.fields
+		fields: collectionSelectView.requestedFields()
 		idField: collectionSelectView.idField
 		titleField: collectionSelectView.titleField
 		textFilterFieldIds: collectionSelectView.textFilterFieldIds
@@ -263,7 +290,7 @@ ElementView {
 		FilterableSelectPopup {
 			id: popup
 
-			dataProvider: itemsProvider
+			dataProvider: collectionSelectView.dataProvider
 			itemWidth: collectionSelectView.controlItem ? collectionSelectView.controlItem.width : collectionSelectView.controlWidth
 			itemHeight: collectionSelectView.popupItemHeight
 			maxVisibleItems: collectionSelectView.popupMaxVisibleItems
@@ -352,7 +379,7 @@ ElementView {
 				let selectedItems = popup.dataProvider.getSelectedItems()
 				let item = selectedItems.length > 0 ? selectedItems[0] : popup.getItem(index)
 				collectionSelectView.selectedId = itemId
-				collectionSelectView.selectedText = item ? item.title : itemId
+				collectionSelectView.selectedText = collectionSelectView.itemText(item, itemId)
 				collectionSelectView.itemSelected(itemId, item)
 			}
 

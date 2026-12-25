@@ -10,8 +10,9 @@ namespace imtauthgql
 
 
 // Only a complete roster can retire recipients. A retry never repeats deliveries known to have succeeded.
-template<class ReadAudience, class Deliver>
-bool RetryGroupContractOfferRecipients(QStringList& pending, ReadAudience readAudience, Deliver deliver)
+// The recipients are delivered in portions of at most portionSize; a failed portion is kept whole.
+template<class ReadAudience, class DeliverPortion>
+bool RetryGroupContractOfferRecipientPortions(QStringList& pending, int portionSize, ReadAudience readAudience, DeliverPortion deliverPortion)
 {
 	QSet<QByteArray> currentMembers;
 	if (!readAudience(currentMembers)){
@@ -20,6 +21,17 @@ bool RetryGroupContractOfferRecipients(QStringList& pending, ReadAudience readAu
 
 	QStringList failed;
 	QSet<QByteArray> attempted;
+	QByteArrayList portion;
+	QStringList portionIds;
+	auto deliver = [&](){
+		if (!portion.isEmpty() && !deliverPortion(portion)){
+			failed.append(portionIds);
+		}
+
+		portion.clear();
+		portionIds.clear();
+	};
+
 	for (const QString& id : pending){
 		const QByteArray userId = id.toUtf8();
 		if (userId.isEmpty() || !currentMembers.contains(userId) || attempted.contains(userId)){
@@ -27,13 +39,26 @@ bool RetryGroupContractOfferRecipients(QStringList& pending, ReadAudience readAu
 		}
 
 		attempted.insert(userId);
-		if (!deliver(userId)){
-			failed.append(id);
+		portion.append(userId);
+		portionIds.append(id);
+		if (portion.size() >= portionSize){
+			deliver();
 		}
 	}
+
+	deliver();
 	pending.swap(failed);
 
 	return pending.isEmpty();
+}
+
+
+template<class ReadAudience, class Deliver>
+bool RetryGroupContractOfferRecipients(QStringList& pending, ReadAudience readAudience, Deliver deliver)
+{
+	return RetryGroupContractOfferRecipientPortions(pending, 1, readAudience, [&deliver](const QByteArrayList& portion){
+		return deliver(portion.first());
+	});
 }
 
 

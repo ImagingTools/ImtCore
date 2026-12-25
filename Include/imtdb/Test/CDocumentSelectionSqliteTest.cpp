@@ -16,7 +16,6 @@
 // ImtCore includes
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtcol/CDocumentCollectionFilter.h>
-#include <imtcol/CDocumentIdFilter.h>
 #include <imtcol/CObjectIdFilter.h>
 
 
@@ -147,7 +146,6 @@ void CDocumentSelectionSqliteTest::ParameterOfAnotherTypeFailsTheSelectionTest()
 				imtcol::IObjectIdFilter::PARAM_ID,
 				QByteArrayLiteral("ComplexFilter"),
 				QByteArrayLiteral("DocumentFilter"),
-				QByteArrayLiteral("DocumentIdFilter"),
 				QByteArrayLiteral("ObjectTypeIdFilter"),
 				QByteArrayLiteral("TenantFilter"),
 				QByteArrayLiteral("ContractFilter"),
@@ -234,33 +232,6 @@ void CDocumentSelectionSqliteTest::ObjectIdFilterWithoutIdsTest()
 
 	QCOMPARE(SelectIds(&params), allIds);
 	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 2);
-}
-
-
-// The old "DocumentIdFilter" and the "ObjectIdFilter" both apply: only the documents that both of them list are selected.
-void CDocumentSelectionSqliteTest::ObjectIdAndDocumentIdFiltersApplyTogetherTest()
-{
-	const QByteArray alphaId = InsertDocument(QStringLiteral("Alpha"), QStringLiteral("Active"));
-	const QByteArray betaId = InsertDocument(QStringLiteral("Beta"), QStringLiteral("Active"));
-	const QByteArray gammaId = InsertDocument(QStringLiteral("Gamma"), QStringLiteral("Active"));
-	QVERIFY(!alphaId.isEmpty());
-	QVERIFY(!betaId.isEmpty());
-	QVERIFY(!gammaId.isEmpty());
-
-	imtcol::CObjectIdFilter objectIdFilter;
-	objectIdFilter.SetObjectIds({alphaId, betaId});
-	objectIdFilter.SetConditionType(imtcol::IObjectIdFilter::CT_IN);
-
-	imtcol::CDocumentIdFilter documentIdFilter;
-	documentIdFilter.SetDocumentIds({betaId, gammaId});
-	documentIdFilter.SetConditionType(imtcol::IDocumentIdFilter::CT_IN);
-
-	iprm::CParamsSet params;
-	params.SetEditableParameter(imtcol::IObjectIdFilter::PARAM_ID, &objectIdFilter);
-	params.SetEditableParameter(QByteArrayLiteral("DocumentIdFilter"), &documentIdFilter);
-
-	QCOMPARE(SelectIds(&params), QSet<QByteArray>({betaId}));
-	QCOMPARE(m_documentsPtr->GetElementsCount(&params), 1);
 }
 
 

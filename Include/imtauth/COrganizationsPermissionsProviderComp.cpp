@@ -255,6 +255,16 @@ void COrganizationsPermissionsProviderComp::CreateOrganizationFeatures()
 				QT_TRANSLATE_NOOP("Feature", "Transfer Own Documents"),
 				QT_TRANSLATE_NOOP("Feature", "Allows moving the documents the user created to another organization of the user or to the personal space."));
 
+	imtlic::CFeatureInfo* auditPtr = AddPermission(*organizationPtr, "Audit",
+				QT_TRANSLATE_NOOP("Feature", "Audit"),
+				QT_TRANSLATE_NOOP("Feature", "Provides access to the audit log of the organization."));
+	AddPermission(*auditPtr, "View",
+				QT_TRANSLATE_NOOP("Feature", "View Application Log"),
+				QT_TRANSLATE_NOOP("Feature", "Allows viewing what the members did in the organization."));
+	AddPermission(*auditPtr, "ViewSecurity",
+				QT_TRANSLATE_NOOP("Feature", "View Security Log"),
+				QT_TRANSLATE_NOOP("Feature", "Allows viewing the security events of the organization: changes of rights, ended sessions, sign-outs."));
+
 	m_featureCollection.InsertNewObject("FeatureInfo", "", "", organizationPtr.GetPtr());
 }
 

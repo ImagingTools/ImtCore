@@ -60,6 +60,10 @@ bool CGqlRequest::SetGqlQuery(QString query, QVariantMap headers)
 			}
 		}
 
+		if (!CGqlModel::s_languageId.isEmpty() && !networkRequest.hasRawHeader(imtbase::s_languageIdHeaderId)){
+			networkRequest.setRawHeader(imtbase::s_languageIdHeaderId, CGqlModel::s_languageId.toUtf8());
+		}
+
 		QNetworkReply* reply = accessManager->post(networkRequest, query.toUtf8());
 		reply->setProperty("requestBody", query.toUtf8());
 
@@ -79,6 +83,14 @@ void CGqlRequest::replyFinished()
 {
 	QNetworkReply* reply = dynamic_cast<QNetworkReply*>(sender());
 	if(reply){
+		// Known before the state changes: the handlers of the state tell the replies apart by it
+		QString replyRequestId = QString::fromLatin1(reply->request().rawHeader("X-Request-ID"));
+		if (m_replyRequestId != replyRequestId){
+			m_replyRequestId = replyRequestId;
+
+			Q_EMIT replyRequestIdChanged(m_replyRequestId);
+		}
+
 		// Concurrent replies can have the same outcome. Each must notify the sender.
 		SetState("Loading");
 		int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -166,6 +178,12 @@ void CGqlRequest::SetJson(const QString& json)
 
 		Q_EMIT jsonChanged(m_json);
 	}
+}
+
+
+QString CGqlRequest::GetReplyRequestId() const
+{
+	return m_replyRequestId;
 }
 
 

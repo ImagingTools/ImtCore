@@ -18,6 +18,7 @@
 #include <imtauth/IPasswordPolicy.h>
 #include <imtauth/IPasswordHashStore.h>
 #include <imtauth/IAccountLockoutController.h>
+#include <imtauth/IAuditLog.h>
 #include <imtauth/ISecurityAuditLog.h>
 #include <imtauth/IUserInfo.h>
 #include <imtbase/IObjectCollection.h>
@@ -60,6 +61,7 @@ public:
 		I_ASSIGN(m_accountLockoutControllerCompPtr, "AccountLockoutController", "Lockout after invalid sign-in attempts, shown in the user representation", false, "AccountLockoutController");
 		I_ASSIGN(m_securityAuditLogCompPtr, "SecurityAuditLog", "Security audit trail: created users, passwords set by an administrator, changed rights", false, "SecurityAuditLog");
 		I_ASSIGN(m_sessionCollectionCompPtr, "SessionCollection", "Sessions of the users: a saved new password closes the other sessions of the user", false, "SessionCollection");
+		I_ASSIGN(m_auditLogCompPtr, "AuditLog", "Audit log of the organizations: a new user joining the organization on the first save is written as a new member", false, "AuditLog");
 	I_END_COMPONENT
 
 protected:
@@ -88,9 +90,19 @@ private:
 	I_REF(imtauth::IAccountLockoutController, m_accountLockoutControllerCompPtr);
 	I_REF(imtauth::ISecurityAuditLog, m_securityAuditLogCompPtr);
 	I_REF(imtbase::IObjectCollection, m_sessionCollectionCompPtr);
+	I_REF(imtauth::IAuditLog, m_auditLogCompPtr);
+
+	/// Organization a new user joins on the first save, and who created the user there
+	struct PendingMembership
+	{
+		QByteArray tenantId;
+		QByteArray actorId;
+	};
 
 	/**
-		The user of a document as last saved, compared with the saved user on the next save.
+		The user of a document before a run of changes made by one user in one organization and product. The changes of a
+		run are the difference to the user before the next run, or to the saved user for the last run, and are reported
+		for the user and the organization of the run.
 	*/
 	struct AuditBaseline
 	{
@@ -100,16 +112,20 @@ private:
 		QByteArray permissionsProductId;
 		QByteArrayList rolesProductIds;
 		bool isAdmin = false;
-		/// Who made the last change
+		/// Who made the changes of the run
 		QByteArray actorId;
+		/// Organization the changes of the run were made in
+		QByteArray tenantId;
 	};
 
 	void ReportSavedUserChanges(const QByteArray& documentId, const imtauth::IUserInfo& savedUser) const;
 
 	mutable QMutex m_pendingTenantIdsMutex;
-	mutable QMap<QByteArray, QByteArray> m_pendingTenantIds; ///< documentId -> tenantId, stored during OnUpdateUserFromRepresentation
-	/// documentId -> the user as last saved (or as opened), kept while the document is open
-	mutable QMap<QByteArray, AuditBaseline> m_auditBaselines;
+	mutable QMap<QByteArray, PendingMembership> m_pendingTenantIds; ///< documentId -> organization the new user joins on his first save, stored during OnUpdateUserFromRepresentation
+	/// Documents of users not saved yet: only their first save adds a membership
+	mutable QSet<QByteArray> m_newDocumentIds;
+	/// documentId -> the runs of changes since the last save, the first starting at the user as last saved (or as opened)
+	mutable QMap<QByteArray, QList<AuditBaseline>> m_auditBaselines;
 	/// documentId -> users holding the document; the baseline is dropped when the last one closes it
 	mutable QMap<QByteArray, QSet<QByteArray>> m_auditDocumentUserIds;
 	/// documentId -> the session kept open, for a document with a new password not saved yet

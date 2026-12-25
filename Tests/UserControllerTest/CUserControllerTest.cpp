@@ -8,14 +8,25 @@
 #include <thread>
 
 // Qt includes
+#include <QtCore/QEventLoop>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QDir>
+#include <QtCore/QSemaphore>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 
 // ACF includes
+#include <ibase/IApplicationInfo.h>
 #include <icomp/TMakeComponentWrap.h>
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <iprm/CIdParam.h>
 #include <iprm/TParamsPtr.h>
+#include <iser/CMinimalVersionInfo.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
@@ -26,6 +37,7 @@
 #include <imtauth/CUserInfo.h>
 #include <imtauth/CUserInfoComp.h>
 #include <imtauth/CSessionInfo.h>
+#include <imtauth/CSetupTokenComp.h>
 #include <imtauth/ISession.h>
 #include <imtauth/CTenantInfo.h>
 #include <imtauth/CTenantInvitation.h>
@@ -38,12 +50,18 @@
 #include <imtauth/IUserVerificationCodeSender.h>
 #include <imtauth/UserIdentifiers.h>
 #include <imtauth/imtauth.h>
+#include <imtauthgui/CSetupStatusThread.h>
+#include <imtauthgql/CClientRequestRemoteSuperuserProviderComp.h>
 #include <imtauthgql/CUserCollectionControllerComp.h>
+#include <imtauthgql/CRemoteSuperuserControllerComp.h>
 #include <imtauthgql/CUserControllerComp.h>
+#include <imtclientgql/IGqlClient.h>
 #include <imtcrypt/CMD5HashCalculator.h>
 #include <imtcrypt/CPasswordHasherComp.h>
 #include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
+#include <imtgql/CGqlResponse.h>
+#include <imtgql/IGqlRequestHandler.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Users.h>
 
 
@@ -294,6 +312,86 @@ public:
 };
 
 
+// The network between a desktop client and the server: a request reaches the GraphQL handler of the server
+class CLoopbackGqlClientComp: public icomp::CComponentBase, virtual public imtclientgql::IGqlClient
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CLoopbackGqlClientComp)
+		I_REGISTER_INTERFACE(imtclientgql::IGqlClient);
+	I_END_COMPONENT
+
+	const imtgql::IGqlRequestHandler* handlerPtr = nullptr;
+
+	GqlResult SendRequest(GqlRequestPtr requestPtr, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		const imtgql::CGqlRequest* gqlRequestPtr = dynamic_cast<const imtgql::CGqlRequest*>(requestPtr.GetPtr());
+		if (handlerPtr == nullptr || gqlRequestPtr == nullptr){
+			return {{}, EC_INVALID_REQUEST, QStringLiteral("Invalid loopback request")};
+		}
+
+		// Shaped as the GraphQL servlet answers
+		QString errorMessage;
+		const QJsonObject result = handlerPtr->CreateResponse(*gqlRequestPtr, errorMessage);
+		QJsonObject root;
+		if (result.isEmpty()){
+			root.insert("errors", QJsonArray{QJsonObject{{"message", errorMessage}}});
+		}
+		else{
+			const QJsonValue data = result.contains("data") ? result.value("data") : QJsonValue(result);
+			root.insert("data", QJsonObject{{QString::fromUtf8(gqlRequestPtr->GetCommandId()), data}});
+		}
+
+		auto* responsePtr = new imtgql::CGqlResponse(requestPtr);
+		responsePtr->SetResponseData(QJsonDocument(root).toJson(QJsonDocument::Compact));
+		GqlResponsePtr retVal;
+		retVal.SetPtr(responsePtr);
+
+		return {retVal, EC_NONE, {}};
+	}
+
+	bool SendRequestNoWait(GqlRequestPtr /*requestPtr*/, imtbase::IUrlParam* /*urlParamPtr*/) const override
+	{
+		return false;
+	}
+};
+
+
+class CTestApplicationInfoComp: public icomp::CComponentBase, virtual public ibase::IApplicationInfo
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+	I_BEGIN_COMPONENT(CTestApplicationInfoComp)
+		I_REGISTER_INTERFACE(ibase::IApplicationInfo);
+	I_END_COMPONENT
+
+	CTestApplicationInfoComp()
+		:m_versionInfo(&m_versionedObject, false)
+	{
+	}
+
+	// reimplemented (ibase::IApplicationInfo)
+	QString GetApplicationAttribute(int /*attributeId*/, bool /*allowTranslation*/) const override
+	{
+		return QString();
+	}
+
+	int GetMainVersionId() const override
+	{
+		return 0;
+	}
+
+	const iser::IVersionInfo& GetVersionInfo() const override
+	{
+		return m_versionInfo;
+	}
+
+private:
+	iprm::CIdParam m_versionedObject;
+	iser::CMinimalVersionInfo m_versionInfo;
+};
+
+
 class CAdminUserInfo: public imtauth::CUserInfo
 {
 public:
@@ -538,7 +636,6 @@ public:
 	virtual bool UpdateTenant(const QByteArray& /*tenantId*/, const QString& /*tenantName*/, const QString& /*description*/, const QByteArray& /*ownerId*/, bool /*updateOwner*/) override { return false; }
 	virtual bool SetTenantActive(const QByteArray& /*tenantId*/, bool /*isActive*/) override { return false; }
 	virtual bool SetTenantPermissions(const QByteArray& /*tenantId*/, const QByteArrayList& /*permissions*/) override { return false; }
-	virtual bool SetTenantHierarchy(const QByteArray& /*tenantId*/, const QByteArray& /*parentTenantId*/) override { return false; }
 	virtual QByteArray GetSystemTenantId() const override { return QByteArray(); }
 	virtual bool EnsureSystemTenant() override { return false; }
 };
@@ -617,8 +714,13 @@ public:
 		\param withPasswordHashStore	Renew old hashes at sign-in through the user collection as the password hash store.
 		\param withSharedPendingStore	Give the controllers one store of the registrations that wait for their code, as a server
 									does for its workers; without it each controller keeps its own.
+		\param withSetupToken		Require the setup token to create the superuser.
 	*/
-	explicit CFixture(bool withPasswordHasher = false, bool withPasswordHashStore = true, bool withSharedPendingStore = false)
+	explicit CFixture(
+				bool withPasswordHasher = false,
+				bool withPasswordHashStore = true,
+				bool withSharedPendingStore = false,
+				bool withSetupToken = false)
 	{
 		users->InitComponent();
 		hashCalculator->InitComponent();
@@ -652,6 +754,10 @@ public:
 		registrationCodeSender->InitComponent();
 		noticeSender->InitComponent();
 		audit->InitComponent();
+		if (withSetupToken){
+			setupToken->SetStringAttr("FilePath", setupDirectory.filePath("setup-token.txt"));
+			setupToken->InitComponent();
+		}
 
 		if (withSharedPendingStore){
 			pendingStore->InitComponent();
@@ -659,6 +765,7 @@ public:
 
 		isPendingStoreShared = withSharedPendingStore;
 		isPasswordHasherSet = withPasswordHasher;
+		isSetupTokenSet = withSetupToken;
 
 		WireController(controller);
 	}
@@ -932,6 +1039,10 @@ public:
 		target->SetRef("RegistrationNoticeSender", noticeSender);
 		target->SetRef("SecurityAuditLog", audit);
 
+		if (isSetupTokenSet){
+			target->SetRef("SetupToken", setupToken);
+		}
+
 		target->InitComponent();
 	}
 
@@ -956,11 +1067,19 @@ public:
 	icomp::TSimSharedComponentPtr<CTestUserControllerComp> worker;
 	icomp::TSimSharedComponentPtr<imtauth::CPendingConfirmationStoreComp> pendingStore;
 	icomp::TSimSharedComponentPtr<CRecordingAuditLogComp> audit;
+	QTemporaryDir setupDirectory;
+	icomp::TSimSharedComponentPtr<imtauth::CSetupTokenComp> setupToken;
 
 	bool isPendingStoreShared = false;
 	bool isPasswordHasherSet = false;
+	bool isSetupTokenSet = false;
 
-	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists()
+	QByteArray StoredSetupToken()
+	{
+		return static_cast<const imtauth::ISetupTokenController&>(setupToken.GetImpl()).ReadSetupToken();
+	}
+
+	sdl::V1_0::imtauth::ExistsStatus CheckSuperuserExists(bool* setupTokenRequiredPtr = nullptr)
 	{
 		imtgql::CGqlParamObject input;
 		imtgql::CGqlRequest request;
@@ -969,15 +1088,22 @@ public:
 		const sdl::V1_0::imtauth::CCheckSuperuserExistsGqlRequest checkRequest(request, false);
 		const sdl::V1_0::imtauth::CCheckSuperuserPayload payload = controller->OnCheckSuperuserExists(checkRequest, request, errorMessage);
 
+		if (setupTokenRequiredPtr != nullptr){
+			*setupTokenRequiredPtr = payload.setupTokenRequired.has_value() && *payload.setupTokenRequired;
+		}
+
 		return payload.status.has_value() ? *payload.status : sdl::V1_0::imtauth::ExistsStatus::UNKNOWN;
 	}
 
-	bool CreateSuperuser(const QString& mail, const QString& password)
+	bool CreateSuperuser(const QString& mail, const QString& password, const QByteArray& setupTokenValue = QByteArray())
 	{
 		imtgql::CGqlParamObject input;
 		input.InsertParam("name", QVariant(QStringLiteral("Administrator")));
 		input.InsertParam("mail", QVariant(mail));
 		input.InsertParam("password", QVariant(password));
+		if (!setupTokenValue.isEmpty()){
+			input.InsertParam("setupToken", QVariant(QString::fromUtf8(setupTokenValue)));
+		}
 		imtgql::CGqlRequest request;
 		SetupRequest(request, "CreateSuperuser", input);
 		QString errorMessage;
@@ -1012,6 +1138,46 @@ private:
 			request.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
 		}
 	}
+};
+
+
+/**
+	A desktop client of the fixture's server: RemoteSuperuserController with the login window's view of the setup.
+*/
+class CRemoteSetupClient
+{
+public:
+	/**
+		\param readsLocalToken	The client runs on the machine of the server and reads the token from its file.
+	*/
+	CRemoteSetupClient(CFixture& fixture, bool readsLocalToken)
+	{
+		network->handlerPtr = &*fixture.controller;
+		network->InitComponent();
+		applicationInfo->InitComponent();
+
+		remote->SetRef("ApiClient", network);
+		remote->SetRef("ApplicationInfo", applicationInfo);
+		remote->SetStringAttr("SuperuserMail", QStringLiteral("admin@test.local"));
+		if (readsLocalToken){
+			remote->SetRef("SetupToken", fixture.setupToken);
+		}
+		remote->InitComponent();
+	}
+
+	const imtauth::ISuperuserSetupController& Setup()
+	{
+		return remote.GetImpl();
+	}
+
+	const imtauth::ISuperuserController& Controller()
+	{
+		return remote.GetImpl();
+	}
+
+	icomp::TSimSharedComponentPtr<CLoopbackGqlClientComp> network;
+	icomp::TSimSharedComponentPtr<CTestApplicationInfoComp> applicationInfo;
+	icomp::TSimSharedComponentPtr<imtauthgql::CRemoteSuperuserControllerComp> remote;
 };
 
 
@@ -1988,6 +2154,276 @@ void CUserControllerTest::testSetup_RefusedSuperuserCreationIsReported()
 	refused = fixture.audit->EventsOf(Events::s_superuserSetup);
 	QCOMPARE(refused.size(), 2);
 	QCOMPARE(refused[1].details, QStringLiteral("Superuser already exists"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+}
+
+
+void CUserControllerTest::testSetup_SetupTokenIsRequired()
+{
+	CFixture fixture(false, true, false, true);
+	namespace Events = imtauth::SecurityAuditEvents;
+
+	// The client is told to ask for the token, and the token is issued
+	bool isSetupTokenRequired = false;
+	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	QVERIFY(isSetupTokenRequired);
+	const QByteArray token = fixture.StoredSetupToken();
+	QVERIFY(!token.isEmpty());
+
+	// Without the token or with a wrong one there is no superuser
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+	QVERIFY(!fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1"), imtauth::CSetupTokenComp::CreateToken()));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 0);
+
+	const QList<imtauth::ISecurityAuditLog::Event> refused = fixture.audit->EventsOf(Events::s_superuserSetup);
+	QCOMPARE(refused.size(), 2);
+	QCOMPARE(refused[0].details, QStringLiteral("Missing setup token"));
+	QCOMPARE(refused[1].details, QStringLiteral("Wrong setup token"));
+	for (const imtauth::ISecurityAuditLog::Event& event : refused){
+		QVERIFY(!event.details.contains(QString::fromUtf8(token)));
+	}
+
+	// A wrong token does not change the right one
+	QCOMPARE(fixture.StoredSetupToken(), token);
+
+	// With the token: the superuser, and the token is used up
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1"), token));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+	QVERIFY(fixture.StoredSetupToken().isEmpty());
+	QVERIFY(!QFile::exists(fixture.setupDirectory.filePath("setup-token.txt")));
+
+	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::EXISTS);
+	QVERIFY(!isSetupTokenRequired);
+}
+
+
+void CUserControllerTest::testSetup_WithoutSetupTokenStaysOpen()
+{
+	// Not configured: as before, no token is asked for
+	CFixture fixture;
+	bool isSetupTokenRequired = true;
+	QCOMPARE(fixture.CheckSuperuserExists(&isSetupTokenRequired), sdl::V1_0::imtauth::ExistsStatus::NOT_EXISTS);
+	QVERIFY(!isSetupTokenRequired);
+	QVERIFY(fixture.CreateSuperuser(QStringLiteral("admin@test.local"), QStringLiteral("Super_Pass_1")));
+}
+
+
+void CUserControllerTest::testSetup_CancelStatusDuringCreation()
+{
+	// Model the nested event loop used by the synchronous HTTP client.
+	class CDelayedSetup: public imtauth::ISuperuserSetupController
+	{
+	public:
+		SetupStatus GetSetupStatus(QString&) const override
+		{
+			QEventLoop loop;
+			QTimer::singleShot(0, &loop, [this](){ started.release(); });
+			QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+			loop.exec();
+
+			return SetupStatus::InputRequired;
+		}
+
+		bool CreateSuperuser(const QByteArray&, const QByteArray&, QString&) const override
+		{
+			return false;
+		}
+
+		mutable QSemaphore started;
+	};
+
+	icomp::TSimSharedComponentPtr<imtauthgql::CClientRequestRemoteSuperuserProviderComp> provider;
+	CDelayedSetup setup;
+	imtauthgui::CSetupStatusThread worker;
+	worker.Check(provider.GetImpl(), &setup, nullptr);
+	const bool started = setup.started.tryAcquire(1, 2000);
+	const bool accepted = worker.BeginCreation();
+	const bool stopped = worker.wait(1000);
+	worker.wait();
+	QVERIFY(started);
+	QVERIFY(accepted);
+	QVERIFY(stopped);
+	QVERIFY(!worker.BeginCreation());
+
+	// Without a reconnect, discard the cancelled reply without requesting another check.
+	QVERIFY(!worker.EndCreation());
+	imtauthgui::CSetupStatusThread::Status status;
+	QString message;
+	imtauth::IPasswordPolicy::StrengthRules rules;
+	const bool applied = worker.TakeResult(status, message, rules);
+	const bool restarted = worker.isRunning();
+	worker.Cancel();
+	worker.wait();
+	QVERIFY(!applied);
+	QVERIFY(!restarted);
+}
+
+
+void CUserControllerTest::testSetup_ReconnectDuringCreation()
+{
+	class CSetup: public imtauth::ISuperuserSetupController
+	{
+	public:
+		SetupStatus GetSetupStatus(QString&) const override
+		{
+			++checks;
+
+			return exists ? SetupStatus::ExistingUser : SetupStatus::InputRequired;
+		}
+
+		bool CreateSuperuser(const QByteArray&, const QByteArray&, QString&) const override
+		{
+			// The server committed the account but the client lost the response.
+			exists = true;
+
+			return false;
+		}
+
+		mutable bool exists = false;
+		mutable int checks = 0;
+	};
+
+	icomp::TSimSharedComponentPtr<imtauthgql::CClientRequestRemoteSuperuserProviderComp> provider;
+	CSetup setup;
+	imtauthgui::CSetupStatusThread worker;
+	auto check = [&](){ worker.Check(provider.GetImpl(), &setup, nullptr); };
+	using Status = imtauthgui::CSetupStatusThread::Status;
+	Status status;
+	QString message;
+	imtauth::IPasswordPolicy::StrengthRules rules;
+
+	// Leave the old reply queued when creation starts.
+	check();
+	worker.wait();
+	QVERIFY(worker.BeginCreation());
+	worker.Cancel();
+	check();
+	check();
+	QVERIFY(!setup.CreateSuperuser({}, {}, message));
+	QVERIFY(worker.EndCreation());
+	check();
+	QVERIFY(!worker.TakeResult(status, message, rules));
+	worker.wait();
+	QVERIFY(worker.TakeResult(status, message, rules));
+	QCOMPARE(status, Status::ExistingUser);
+	QCOMPARE(setup.checks, 2);
+
+	// With no old reply pending, the new check can start immediately after creation.
+	QVERIFY(worker.BeginCreation());
+	check();
+	worker.wait();
+	QCOMPARE(setup.checks, 2);
+	QVERIFY(worker.EndCreation());
+	check();
+	worker.wait();
+	QVERIFY(worker.TakeResult(status, message, rules));
+	QCOMPARE(status, Status::ExistingUser);
+	QCOMPARE(setup.checks, 3);
+
+	// A second disconnect invalidates the deferred request.
+	QVERIFY(worker.BeginCreation());
+	check();
+	worker.Cancel();
+	QVERIFY(!worker.EndCreation());
+}
+
+
+void CUserControllerTest::testSetup_IssueFailureAndRetry()
+{
+	CFixture fixture(false, true, false, true);
+	CRemoteSetupClient client(fixture, false);
+	QVERIFY(fixture.setupDirectory.isValid());
+	const QString path = fixture.setupDirectory.filePath("setup-token.txt");
+	QVERIFY(QFile::remove(path) || !QFile::exists(path));
+	QVERIFY(QDir().mkdir(path));
+
+	bool required = true;
+	QCOMPARE(fixture.CheckSuperuserExists(&required), sdl::V1_0::imtauth::ExistsStatus::UNKNOWN);
+	QVERIFY(!required);
+
+	QString message;
+	using Status = imtauth::ISuperuserSetupController::SetupStatus;
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::Error);
+	QVERIFY(message.contains(QStringLiteral("setup token")));
+
+	QVERIFY(QDir().rmdir(path));
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::InputRequired);
+	QVERIFY(message.isEmpty());
+}
+
+
+void CUserControllerTest::testSetup_TransportFailureAndRetry()
+{
+	CFixture fixture;
+	CRemoteSetupClient client(fixture, false);
+	client.network->handlerPtr = nullptr;
+
+	QString message;
+	using Status = imtauth::ISuperuserSetupController::SetupStatus;
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::Error);
+
+	client.network->handlerPtr = &*fixture.controller;
+	QCOMPARE(client.Setup().GetSetupStatus(message), Status::NoTokenRequired);
+	QVERIFY(message.isEmpty());
+}
+
+
+void CUserControllerTest::testSetup_RemoteClientAsksForSetupToken()
+{
+	// The server is on another machine: the user enters the token from the file of the server
+	CFixture fixture(false, true, false, true);
+	CRemoteSetupClient client(fixture, false);
+
+	QVERIFY(client.Setup().IsSetupTokenInputRequired());
+	const QByteArray token = fixture.StoredSetupToken();
+	QVERIFY(!token.isEmpty());
+
+	// Without the token or with a wrong one: refused, and the user is told why
+	QString errorMessage;
+	QVERIFY(!client.Setup().CreateSuperuser("Super_Pass_1", QByteArray(), errorMessage));
+	QVERIFY(errorMessage.contains(QStringLiteral("setup token")));
+	QVERIFY(!client.Setup().CreateSuperuser("Super_Pass_1", imtauth::CSetupTokenComp::CreateToken(), errorMessage));
+	QVERIFY(errorMessage.contains(QStringLiteral("setup token")));
+	QVERIFY(!client.Controller().SetSuperuserPassword("Super_Pass_1"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 0);
+
+	// The token as copied from the file, with its line break
+	QVERIFY(client.Setup().CreateSuperuser("Super_Pass_1", token + "\n", errorMessage));
+	QVERIFY(errorMessage.isEmpty());
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+	QVERIFY(fixture.StoredSetupToken().isEmpty());
+
+	// Once the superuser exists nothing is asked for
+	QVERIFY(!client.Setup().IsSetupTokenInputRequired());
+}
+
+
+void CUserControllerTest::testSetup_RemoteClientOnServerMachineReadsSetupToken()
+{
+	// The server is on the same machine: the token is read from its file, the user enters nothing
+	CFixture fixture(false, true, false, true);
+	CRemoteSetupClient client(fixture, true);
+
+	QString message;
+	QCOMPARE(client.Setup().GetSetupStatus(message), imtauth::ISuperuserSetupController::SetupStatus::LocalToken);
+	QVERIFY(!fixture.StoredSetupToken().isEmpty());
+
+	QVERIFY(client.Controller().SetSuperuserPassword("Super_Pass_1"));
+	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
+	QVERIFY(fixture.StoredSetupToken().isEmpty());
+}
+
+
+void CUserControllerTest::testSetup_RemoteClientWithoutSetupToken()
+{
+	// The server requires no token: the login window shows no field, as before
+	CFixture fixture;
+	CRemoteSetupClient client(fixture, false);
+
+	QVERIFY(!client.Setup().IsSetupTokenInputRequired());
+
+	QString errorMessage;
+	QVERIFY(client.Setup().CreateSuperuser("Super_Pass_1", QByteArray(), errorMessage));
 	QCOMPARE(fixture.CountUsers(imtauth::s_superuserLogin), 1);
 }
 

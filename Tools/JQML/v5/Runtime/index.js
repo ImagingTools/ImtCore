@@ -1,15 +1,15 @@
 // The runtime, exposed as window.JQ: the QML types by name and what generated code calls.
 const engine = require('./Core/engine')
-const { defineType, scopedView } = require('./Core/type')
+const { defineType, scopedView, methodValue, methodNames } = require('./Core/type')
 const { QtObject, GroupObject, QtBinding } = require('./Core/QtObject')
 const { setRootProvider } = require('./Core/Resources')
-const { Qt } = require('./Qt/Qt')
+const { Qt, callLaterMember } = require('./Qt/Qt')
 const { files, load } = require('./QtQml/files')
 const { Component } = require('./QtQml/Component')
 const { Timer } = require('./QtQml/Timer')
 const { Connections } = require('./QtQml/Connections')
 const { Binding } = require('./QtQml/Binding')
-const { aliasValue, withAliasField, bindAliasField } = require('./QtQml/AliasValue')
+const { aliasValue, withAliasField, bindAliasField, resolveAliasTarget } = require('./QtQml/AliasValue')
 const { ListModel } = require('./QtQml/Models/ListModel')
 const { Instantiator } = require('./QtQml/Models/Instantiator')
 const { ItemSelectionModel } = require('./QtQml/Models/ItemSelectionModel')
@@ -44,7 +44,7 @@ const { TreeView } = require('./QtQuick/TreeView')
 const { HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, HorizontalHeaderViewDelegate, VerticalHeaderViewDelegate } = require('./QtQuick/Controls/HeaderView')
 const { TableViewDelegate, TreeViewDelegate } = require('./QtQuick/Controls/ViewDelegates')
 const { SelectionRectangle } = require('./QtQuick/Controls/SelectionRectangle')
-const { DelegateModel } = require('./QtQml/Models/DelegateModel')
+const { DelegateModel, DelegateModelGroup, Package } = require('./QtQml/Models/DelegateModel')
 const { TreeModel } = require('./QtQml/Models/TreeModel')
 const { DelegateChooser, DelegateChoice } = require('./QtQml/Models/DelegateChooser')
 const { Shortcut, StandardKey } = require('./QtQuick/Shortcut')
@@ -53,7 +53,7 @@ const { DoubleValidator } = require('./QtQuick/DoubleValidator')
 const { RegularExpressionValidator, RegExpValidator } = require('./QtQuick/RegularExpressionValidator')
 const { FontLoader } = require('./QtQuick/FontLoader')
 const { State } = require('./QtQuick/State')
-const { PropertyChanges } = require('./QtQuick/PropertyChanges')
+const { PropertyChanges, AnchorChanges, ParentChange } = require('./QtQuick/PropertyChanges')
 const { StateChangeScript } = require('./QtQuick/StateChangeScript')
 const { Transition } = require('./QtQuick/Transition')
 const { StateGroup } = require('./QtQuick/StateGroup')
@@ -174,11 +174,12 @@ function writeAliasField(target, name, field, kind, next){
     owner.$write(id, withAliasField(aliasValue(owner.$v[id], kind), field, next))
 }
 
-// Binding written on an alias goes to the aliased property, evaluated with the alias owner as self
-function bindAlias(owner, name, fn, scope){
+// Binding written on an alias goes to the aliased property, evaluated with the alias owner as self, or with the object
+// whose document writes it (subAssign)
+function bindAlias(owner, name, fn, scope, self = owner){
     let [target, id, field, kind] = owner.constructor.$aliases[name](owner)
-    if(field === undefined) return target.$bind(id, fn, scope, owner)
-    return bindAliasField(target, id, field, kind, fn, scope, owner)
+    if(field === undefined) return target.$bind(id, fn, scope, self)
+    return bindAliasField(target, id, field, kind, fn, scope, self)
 }
 
 // QML methods are bound to their object, also when read as a value: obj.ping.connect(handler).
@@ -191,7 +192,11 @@ function defineMethod(Class, name, fn, params){
     }
     Object.defineProperty(Class.prototype, name, {
         get(){
-            return Object.prototype.hasOwnProperty.call(this, key) ? this[key] : (this[key] = fn.bind(this))
+            if(Object.prototype.hasOwnProperty.call(this, key)) return this[key]
+            // the object is the scope of the method (its QML context): Qt.callLater drops its call once the object is gone
+            let bound = this[key] = fn.bind(this)
+            bound.$scopeObject = this
+            return bound
         },
         set(value){
             this[key] = value
@@ -343,7 +348,8 @@ const moduleScripts = {}    // module -> its qmldir scripts
 // a script imported by a script: a library is shared, another script gets an instance of its own in the same context
 function instantiate(ref, s){
     let imports = ref.imports().map(i => i && i.factory ? (i.library ? si(i, null) : instantiate(i, s)) : i)
-    return ref.factory(Qt.$at(ref.url), s, ...imports)
+    // `this` at the top level of a script is the global object: a UMD library (moment.js) sets its name there
+    return ref.factory.call(globalThis, Qt.$at(ref.url), s, ...imports)
 }
 
 // a free name of a script: the importing context, then the global object
@@ -404,6 +410,12 @@ function subAssign(owner, name, entries, scope){
     if(target && target.constructor && target.constructor.$type && target.$v){
         for(let [key, isExpression, value] of entries){
             let prop = target.constructor.$type.propByName.get(key)
+            // an alias of the type of the object: table.cacheBuffer, an alias of the property of a view inside the table
+            if(!prop && resolveAliasTarget(target, key)){
+                if(isExpression) bindAlias(target, key, value, scope, owner)
+                else target[key] = value
+                continue
+            }
             if(!prop){
                 engine.reportError('Cannot assign to non-existent property "' + key + '"', owner.constructor.name + '.' + name)
                 continue
@@ -477,16 +489,25 @@ const JQ = {
     batch: engine.batch,
     stats: engine.stats,
     Qt,
+    Promise: require('./Core/QmlPromise').QmlPromise,
+    // Qt.callLater(obj.name, ...) in the code of a QML document (codegen)
+    qtCallLaterMember: (obj, key, ...args) => callLaterMember(obj, key, args),
+    // obj.name of a method of a type, read as a value in the code of a QML document (codegen): bound to obj
+    methodValue,
+    // the names the compiler reads with methodValue
+    methodNames: () => methodNames(module.exports.types),
     // QML types by name
     types: {
         QtObject, Component, Timer, Connections, Binding, ListModel, Instantiator, ItemSelectionModel, TableModel, TableModelColumn, TreeModel,
-        Item, Anchors, FocusScope, Keys, KeyNavigation, Rectangle, Border, Gradient, GradientStop, Text, Font, TextInput, TextEdit, Image, Canvas,
-        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, Shortcut, StandardKey,
+        Item, Anchors, FocusScope, Keys, KeyNavigation, Rectangle, Border, Gradient, GradientStop, Text, Font, TextInput, TextEdit, Image, AnimatedImage: require('./QtQuick/Image').AnimatedImage, BorderImage: require('./QtQuick/BorderImage').BorderImage, Canvas,
+        MouseArea, MouseDrag, DropArea, Drag, Flickable, Column, Row, Flow, Grid: require('./QtQuick/Grid').Grid, Repeater, Loader, ListView, GridView, TableView, TreeView, HorizontalHeaderView, VerticalHeaderView, HeaderViewDelegate, TableViewDelegate, TreeViewDelegate, SelectionRectangle, DelegateModel, DelegateModelGroup, Package, Shortcut, StandardKey,
         DelegateChooser, DelegateChoice, ObjectModel: require('./QtQml/Models/ObjectModel').ObjectModel,
         TextSelection: require('./QtQuick/TextSelection').TextSelection, TextDocument: require('./QtQuick/TextDocumentType').TextDocument,
         IntValidator, DoubleValidator, RegularExpressionValidator, RegExpValidator, FontLoader,
-        State, PropertyChanges, StateChangeScript, Transition, StateGroup,
-        Animation, PauseAnimation, PropertyAnimation, NumberAnimation, ColorAnimation, RotationAnimation, SmoothedAnimation,
+        State, PropertyChanges, AnchorChanges, ParentChange, StateChangeScript, Transition, StateGroup,
+        AnchorAnimation: require('./QtQuick/LayoutAnimations').AnchorAnimation,
+        ParentAnimation: require('./QtQuick/LayoutAnimations').ParentAnimation,
+        Animation, PauseAnimation, PropertyAnimation, NumberAnimation, ColorAnimation, RotationAnimation, SmoothedAnimation, SpringAnimation: require('./QtQuick/SpringAnimation').SpringAnimation,
         XAnimator, YAnimator, ScaleAnimator, RotationAnimator, OpacityAnimator, PropertyAction, ScriptAction,
         SequentialAnimation, ParallelAnimation, Behavior, Easing, EasingGroup,
         Accessible: require('./QtQuick/Accessible').Accessible,
@@ -497,13 +518,15 @@ const JQ = {
         StandardPaths: require('./QtCore/StandardPaths').StandardPaths,
         ...require('./QtQuick/Path'),
         ...(({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }) => ({ Shape, ShapePath, ShapeGradient, LinearGradient, RadialGradient, ConicalGradient }))(require('./QtQuick/Shapes')),
-        ...(({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
+        ...require('./QtQuick/Touch'),
+        ShaderEffect: require('./QtQuick/ShaderEffect').ShaderEffect,
+        ...(({ PointerDevice, PointerHandler, TapHandler, PointHandler, HoverHandler, DragHandler, WheelHandler }) => ({ PointerDevice, PointerHandler, TapHandler, PointHandler, HoverHandler, DragHandler, WheelHandler }))(require('./QtQuick/PointerHandlers')),
         ...(({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, ColorType }) => ({ PlaceholderText, ColorImage, IconImage, IconLabel, PaddedRectangle, Color: ColorType }))(require('./QtQuick/Controls/impl')),
         MultiEffect: require('./QtQuick/Effects').MultiEffect, ShaderEffectSource: require('./QtQuick/Effects').ShaderEffectSource,
         ...(({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }) => ({ SortFilterProxyModel, ValueFilter, FunctionFilter, RoleSorter, StringSorter, FunctionSorter }))(require('./QtQml/Models/SortFilterProxyModel')),
         Translate: require('./QtQuick/Transform').Translate, Scale: require('./QtQuick/Transform').Scale, Rotation: require('./QtQuick/Transform').Rotation, Matrix4x4: require('./QtQuick/Transform').Matrix4x4,
         LayoutAttached, RowLayout, ColumnLayout, GridLayout, StackLayout, LayoutItemProxy, FlexboxLayout,
-        Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
+        WorkerScript: require('./QtQml/WorkerScript').WorkerScript, Window, FileDialog, FolderDialog, Settings, WebSocket: QmlWebSocket, DropShadow, TestCase, SignalSpy,
         BaseClass, BaseModel, TreeItemModel, GqlModel, GqlRequest, FileIO, Process, RemoteFileController, RemoteScreen, NavigationHistory,
         // the Locale of QML: Locale.ShortFormat, the type of Qt.locale()
         Locale: require('./Qt/Locale').Locale,
@@ -542,6 +565,8 @@ if(typeof globalThis !== 'undefined'){
     globalThis.qsTr = (text, disambiguation, n) => translateIn(null, text, disambiguation, n)
     globalThis.qsTranslate = (context, text, disambiguation, n) => translateIn(context, text, disambiguation, n)
     globalThis.qsTrId = (id, n) => rootContext.context && rootContext.context.translateId ? rootContext.context.translateId(id, n) : Translations.translateId(null, id, n)
+    if(!globalThis.QT_TRANSLATE_NOOP) globalThis.QT_TRANSLATE_NOOP = (context, text) => text
+    if(!globalThis.QT_TRID_NOOP) globalThis.QT_TRID_NOOP = (id) => id
     if(!globalThis.QT_TR_NOOP) globalThis.QT_TR_NOOP = (text) => text
 }
 

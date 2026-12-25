@@ -58,6 +58,7 @@ defineType(PluginParameter, { props: { name: 'string', value: 'var' } })
 class Map extends Item {
     constructor(parent = null){
         super(parent)
+        this.$v[Item.CLIP] = true
         this.$center = new Coordinate(51.5073, -0.1277)
         this.$liveCenter = null
         this.$zoom = 8
@@ -68,7 +69,6 @@ class Map extends Item {
         this.$plugin = null
         this.$ready = false
         if(this.$dom){
-            this.$dom.style.overflow = 'hidden'
             this.$canvas = document.createElement('canvas')
             this.$canvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none'
             this.$dom.insertBefore(this.$canvas, this.$dom.firstChild)

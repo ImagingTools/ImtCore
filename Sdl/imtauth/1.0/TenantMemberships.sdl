@@ -61,15 +61,6 @@ type TenantInvitationData {
 
 # --- Queries ---
 
-input GetMembershipsByTenantInput {
-	tenantId: ID!
-}
-
-type GetMembershipsByTenantPayload {
-	membershipIds: [ID]
-	errorMessage: String
-}
-
 input GetMembershipsByUserInput {
 	userId: ID!
 }
@@ -98,27 +89,6 @@ type FindMembershipPayload {
 	errorMessage: String
 }
 
-input IsMemberInput {
-	userId: ID!
-	tenantId: ID!
-}
-
-type IsMemberPayload {
-	isMember: Boolean
-	errorMessage: String
-}
-
-input HasMinimumRoleInput {
-	userId: ID!
-	tenantId: ID!
-	minimumRole: ID!
-}
-
-type HasMinimumRolePayload {
-	hasRole: Boolean
-	errorMessage: String
-}
-
 input GetOrganizationPermissionsInput {
 	tenantId: ID
 	userId: ID
@@ -132,22 +102,48 @@ type GetOrganizationPermissionsPayload {
 	errorMessage: String
 }
 
-input GetTenantInvitationsInput {
-	tenantId: ID!
-	statuses: [TenantInvitationStatus]
-}
-
-type GetTenantInvitationsPayload {
-	invitations: [TenantInvitationData]
-	errorMessage: String
-}
-
 input GetMyTenantInvitationsInput {
 	statuses: [TenantInvitationStatus]
 }
 
 type GetMyTenantInvitationsPayload {
 	invitations: [TenantInvitationData]
+	errorMessage: String
+}
+
+# A row of the members of an organization: its pending invitations first, then its members and its owner, by name
+type OrganizationMemberRow {
+	# "Invitation", "Member" or "External" (a user the organization created who is no member of it)
+	kind: String!
+	userId: ID!
+	userName: String
+	# Of a member; given only to whom may view the permissions of the members
+	organizationPermissions: [ID]
+	# Of an invitation
+	invitationId: ID
+	invitedByUserId: ID
+	invitedByName: String
+	createdAt: String
+	expiresAt: String
+}
+
+input GetOrganizationMembersInput {
+	tenantId: ID!
+	# A part of the name, case ignored; empty for all
+	text: String
+	# Only the members, without the pending invitations and the external users
+	membersOnly: Boolean
+	# Only these users, as for the name of a chosen one
+	userIds: [ID]
+	offset: Int
+	# 0 for the count only; without it, and above 500, a portion of 500
+	count: Int
+}
+
+type GetOrganizationMembersPayload {
+	rows: [OrganizationMemberRow]
+	# The rows the search finds, of every portion
+	totalCount: Int
 	errorMessage: String
 }
 
@@ -240,15 +236,12 @@ type TransferTenantOwnershipPayload {
 }
 
 type Query {
-	GetMembershipsByTenant (input: GetMembershipsByTenantInput): GetMembershipsByTenantPayload!
 	GetMembershipsByUser (input: GetMembershipsByUserInput): GetMembershipsByUserPayload!
 	GetMembership (input: GetMembershipInput): GetMembershipPayload!
 	FindMembership (input: FindMembershipInput): FindMembershipPayload!
-	IsMember (input: IsMemberInput): IsMemberPayload!
-	HasMinimumRole (input: HasMinimumRoleInput): HasMinimumRolePayload!
-	GetTenantInvitations (input: GetTenantInvitationsInput): GetTenantInvitationsPayload!
 	GetMyTenantInvitations (input: GetMyTenantInvitationsInput): GetMyTenantInvitationsPayload!
 	GetOrganizationPermissions (input: GetOrganizationPermissionsInput): GetOrganizationPermissionsPayload!
+	GetOrganizationMembers (input: GetOrganizationMembersInput): GetOrganizationMembersPayload!
 }
 
 type Mutation {

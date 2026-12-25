@@ -38,12 +38,6 @@ public:
 				const QString& objectDescription,
 				const istd::IChangeable* valuePtr,
 				const imtbase::IOperationContext* operationContextPtr) const override;
-	virtual QByteArray CreateUpdateObjectQuery(
-				const imtbase::IObjectCollection& collection,
-				const QByteArray& objectId,
-				const istd::IChangeable& object,
-				const imtbase::IOperationContext* operationContextPtr,
-				bool useExternDelegate = true) const override;
 	virtual NewObjectQuery CreateUpdateObjectQueryWithParameters(
 				const imtbase::IObjectCollection& collection,
 				const QByteArray& objectId,
@@ -59,8 +53,14 @@ public:
 				idoc::IDocumentMetaInfo& metaInfo) const override;
 
 protected:
-	virtual idoc::MetaInfoPtr CreateObjectMetaInfo(const QByteArray& typeId) const override;
-	virtual bool SetObjectMetaInfoFromRecord(const QSqlRecord& record, idoc::IDocumentMetaInfo& metaInfo) const override;
+
+	/**
+		The shares a list shows: "ShareListTenantId" with "ShareListDirection" = "Incoming" the shares the tenant received,
+		"Outgoing" the ones it gave; "ShareListContractId" the ones under a contract, "ShareListText" searches the name of
+		the document and of the other organization. A list parameter of another type or another direction refuses
+		the selection, an empty tenant selects nothing.
+	*/
+	virtual bool CreateCustomFilterConditions(const iprm::IParamsSet& filterParams, QStringList& conditions) const override;
 
 private:
 	QVariantMap CreateBindValues(const imtauth::IDocumentShareInfo& shareInfo, const QByteArray& shareId) const;

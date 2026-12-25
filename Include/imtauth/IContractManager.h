@@ -6,6 +6,7 @@
 #include <istd/TNullableValue.h>
 
 // ImtCore includes
+#include <imtauth/IContractAudience.h>
 #include <imtauth/IContractDocumentJournal.h>
 #include <imtauth/IContractProvider.h>
 
@@ -166,6 +167,25 @@ public:
 	virtual bool RemindContractMembers(const ContractActor& actor, const QByteArray& contractId, QString& errorMessage) = 0;
 
 	/**
+		Put users into the list of a contract with people of the organization of the actor: its members and the users it
+		created only. The list is no part of the terms: the revision and the signatures stay. A contract in force offers
+		its terms to the users added who must accept it.
+		\param request The contract, the source and the users; the organization and the user who adds are the actor's.
+	*/
+	virtual bool AddContractAudience(const ContractActor& actor, const ContractAudienceAddRequest& request, ContractAudienceChange& change, QString& errorMessage) = 0;
+
+	/**
+		Take users out of the list of a contract of the organization of the actor: the contract gives them nothing more.
+		\param change The users taken out, also when the command failed after a part of them.
+	*/
+	virtual bool RemoveContractAudience(
+				const ContractActor& actor,
+				const QByteArray& contractId,
+				const QByteArrayList& userIds,
+				ContractAudienceChange& change,
+				QString& errorMessage) = 0;
+
+	/**
 		Offer the terms of the internal contracts in force to the user, who became bound by them through the groups and
 		did not answer; a user asked already is not asked again.
 		\return False when the contracts or the memberships of the user could not be read completely.
@@ -227,6 +247,12 @@ public:
 				ContractGrantableRoles& roles,
 				QString& errorMessage,
 				const QByteArrayList* roleIdsPtr = nullptr) const = 0;
+
+	/**
+		The permissions the organization of the actor may give to the parties of its contracts: of its product and held by it.
+		A framework contract may bound them further for its parties.
+	*/
+	virtual bool GetGrantablePermissions(const ContractActor& actor, QByteArrayList& permissionIds, QString& errorMessage) const = 0;
 
 	/**
 		The organization of the actor takes back permissions it gave.

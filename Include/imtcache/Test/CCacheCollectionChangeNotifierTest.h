@@ -16,20 +16,25 @@
 // ImtCore includes
 #include <imtcache/CCacheCollectionChangeNotifierComp.h>
 #include <imtcache/ICacheUpdateController.h>
-#include <imtrest/CWebSocketRequest.h>
-#include <imtrest/IProtocolEngine.h>
+#include <imthttp/CWebSocketRequest.h>
+#include <imthttp/IProtocolEngine.h>
 
 
 /**
 	Protocol engine that creates nothing: a web socket request only needs one to exist.
 */
-class CSimProtocolEngine: virtual public imtrest::IProtocolEngine
+class CSimProtocolEngine: virtual public imthttp::IProtocolEngine
 {
 public:
-	// reimplemented (imtrest::IProtocolEngine)
+	// reimplemented (imthttp::IProtocolEngine)
 	virtual QByteArray GetProtocolTypeId() const override
 	{
 		return QByteArrayLiteral("websocket");
+	}
+
+	virtual imthttp::IProtocolEngine::ProtocolPattern GetProtocolPattern() const override
+	{
+		return imthttp::IProtocolEngine::PP_STREAMING;
 	}
 
 	virtual const iser::IVersionInfo* GetProtocolVersion() const override
@@ -42,13 +47,13 @@ public:
 		return false;
 	}
 
-	virtual imtrest::IRequestUniquePtr CreateRequest(const imtrest::IRequestServlet& /*requestHandler*/) const override
+	virtual imthttp::IRequestUniquePtr CreateRequest(const imthttp::IRequestServlet& /*requestHandler*/) const override
 	{
 		return nullptr;
 	}
 
-	virtual imtrest::IRequestUniquePtr CreateRequestForSend(
-				const imtrest::IRequestServlet& /*requestHandler*/,
+	virtual imthttp::IRequestUniquePtr CreateRequestForSend(
+				const imthttp::IRequestServlet& /*requestHandler*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -56,8 +61,8 @@ public:
 		return nullptr;
 	}
 
-	virtual imtrest::IResponseUniquePtr CreateResponse(
-				const imtrest::IRequest& /*request*/,
+	virtual imthttp::IResponseUniquePtr CreateResponse(
+				const imthttp::IRequest& /*request*/,
 				int /*statusCode*/,
 				const QByteArray& /*data*/,
 				const QByteArray& /*dataTypeId*/) const override
@@ -139,7 +144,7 @@ public:
 	void AddSubscriber(
 				const QByteArray& subscriptionId,
 				const QByteArray& commandId,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				imtgql::IGqlContextSharedPtr contextPtr);
 
 	QList<PushedData> m_pushedData;
@@ -154,7 +159,7 @@ protected:
 				const QByteArray& subscriptionId,
 				const QByteArray& commandId,
 				const QByteArray& data,
-				const imtrest::IRequest& networkRequest,
+				const imthttp::IRequest& networkRequest,
 				const bool useAwsStyle = true) const override;
 };
 
@@ -185,7 +190,7 @@ private:
 
 private:
 	std::unique_ptr<CSimProtocolEngine> m_enginePtr;
-	std::unique_ptr<imtrest::CWebSocketRequest> m_requestPtr;
+	std::unique_ptr<imthttp::CWebSocketRequest> m_requestPtr;
 	icomp::TSimSharedComponentPtr<CSimCacheUpdateController> m_controllerPtr;
 	icomp::TSimSharedComponentPtr<CTestableCacheCollectionChangeNotifier> m_notifierPtr;
 };

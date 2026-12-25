@@ -2,9 +2,16 @@
 #include "CDocumentShareSqlTest.h"
 
 
+// STL includes
+#include <map>
+#include <memory>
+
 // Qt includes
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QSet>
+#include <QtCore/QTimeZone>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlError>
@@ -13,21 +20,27 @@
 // ACF includes
 #include <icomp/TSimComponentWrap.h>
 #include <icomp/TSimComponentsFactory.h>
+#include <iprm/CIdParam.h>
 #include <iprm/CParamsSet.h>
+#include <iprm/CTextParam.h>
 #include <itest/CStandardTestExecutor.h>
 
 // ImtCore includes
 #include <imtauth/CTenantFilterParam.h>
+#include <imtauthdb/CDocumentShareDbDelegateComp.h>
+#include <imtauthdb/CDocumentTenantTransferComp.h>
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtbase/CObjectCollection.h>
 #include <imtcol/CDocumentCollectionFilter.h>
 #include <imtcol/CObjectIdFilter.h>
+#include <imtdb/CDatabaseEngineComp.h>
 #include <imtdb/CPostgresXPathExtractorComp.h>
 #include <imtdb/CSqlDatabaseDocumentDelegateComp.h>
 #include <imtdb/CSqlDatabaseObjectCollectionComp.h>
 #include <imtdb/CSqliteXPathExtractorComp.h>
 #include <imtdb/DocumentTableIndexes.h>
 #include <imtdb/IDatabaseEngine.h>
+#include <imtdb/IDatabaseObjectDelegate.h>
 #include <imtdb/imtdb.h>
 
 
@@ -106,17 +119,28 @@ public:
 	// reimplemented (imtdb::IDatabaseEngine)
 	virtual bool BeginTransaction() const override
 	{
-		return QSqlDatabase::database(m_connectionName).transaction();
+		m_transactionActive = QSqlDatabase::database(m_connectionName).transaction();
+
+		return m_transactionActive;
 	}
 
 	virtual bool FinishTransaction() const override
 	{
+		m_transactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).commit();
 	}
 
 	virtual bool CancelTransaction() const override
 	{
+		m_transactionActive = false;
+
 		return QSqlDatabase::database(m_connectionName).rollback();
+	}
+
+	virtual bool IsTransactionActive() const override
+	{
+		return m_transactionActive;
 	}
 
 	virtual QByteArray GetDatabaseDriverId() const override
@@ -167,6 +191,7 @@ public:
 private:
 	QByteArray m_driverId;
 	QString m_connectionName;
+	mutable bool m_transactionActive = false;
 };
 
 
@@ -210,6 +235,30 @@ public:
 };
 
 
+/**
+	The collection a transfer notifies: it remembers whether the last change was one of the system documents.
+*/
+class CNotifiedCollectionComp: public icomp::CComponentBase, virtual public istd::IChangeable
+{
+public:
+	typedef icomp::CComponentBase BaseClass;
+
+	I_BEGIN_COMPONENT(CNotifiedCollectionComp);
+		I_REGISTER_INTERFACE(istd::IChangeable);
+	I_END_COMPONENT;
+
+	int changesCount = 0;
+	bool isSystemDocumentsChange = false;
+
+	// reimplemented (istd::IChangeable)
+	virtual void EndChanges(const ChangeSet& changeSet) override
+	{
+		++changesCount;
+		isSystemDocumentsChange = changeSet.GetChangeInfo(imtauth::IDocumentTenantTransfer::CN_SYSTEM_DOCUMENTS).toBool();
+	}
+};
+
+
 const QByteArray s_tenantId = QByteArrayLiteral("tenant-target");
 const QByteArray s_ownerId = QByteArrayLiteral("tenant-owner");
 const QByteArray s_otherOwnerId = QByteArrayLiteral("tenant-other");
@@ -217,13 +266,13 @@ const QByteArray s_contractId = QByteArrayLiteral("contract-1");
 const QByteArray s_otherContractId = QByteArrayLiteral("contract-2");
 
 // The table of the shares after the migration of a product (ImagingTools/ImtCore#1224)
-const char* s_migratedTableScript =
+constexpr auto s_migratedTableScript =
 			R"(CREATE TABLE "DocumentShares" ("Id" TEXT PRIMARY KEY, "CollectionId" TEXT NOT NULL, "EntityId" TEXT NOT NULL, "EntityName" TEXT, )"
 			R"("OwnerTenantId" TEXT NOT NULL, "OwnerTenantName" TEXT, "TargetTenantId" TEXT NOT NULL, "TargetTenantName" TEXT, )"
 			R"("TargetGroupIds" TEXT NOT NULL DEFAULT '', "DistributionMode" INTEGER NOT NULL DEFAULT 1, "ContractId" TEXT, )"
 			R"("AccessLevel" INTEGER NOT NULL, "Status" INTEGER NOT NULL, "ValidUntil" %1, "Message" TEXT, "CreatedByUserId" TEXT, )"
 			R"("CreatedAt" %1 NOT NULL, "UpdatedAt" %1))";
-const char* s_migratedIndexScript =
+constexpr auto s_migratedIndexScript =
 			R"(CREATE UNIQUE INDEX "UX_DocumentShares_Entity_Target_Contract" ON "DocumentShares" ("EntityId", "TargetTenantId", COALESCE("ContractId", '')))";
 
 
@@ -245,6 +294,8 @@ struct CFixture
 {
 	icomp::TSimSharedComponentPtr<CSqliteMemoryEngineComp> engine;
 	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> delegate;
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentShareDbDelegateComp> shareDelegate;
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentTenantTransferComp> transfer;
 	icomp::TSimSharedComponentPtr<imtdb::CPostgresXPathExtractorComp> postgresExtractor;
 	icomp::TSimSharedComponentPtr<imtdb::CSqliteXPathExtractorComp> sqliteExtractor;
 };
@@ -391,8 +442,9 @@ QStringList SelectDevices(const imtauth::ITenantFilterParam& tenantFilter)
 }
 
 
-// The documents in force, each bound to the organization given for it, in a table with the columns a list selects
-bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds)
+// The documents in force, each bound to the organization given for it, in a table with the columns a list selects;
+// the personal ones are bound to the personal space of the user given for them
+bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds, const QSet<QString>& personalIds = QSet<QString>())
 {
 	const QString jsonType = IsSqlite() ? QStringLiteral("TEXT") : QStringLiteral("JSONB");
 
@@ -412,7 +464,7 @@ bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds)
 		QVariantMap values;
 		values.insert(QStringLiteral(":Id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
 		values.insert(QStringLiteral(":TenantId"), QString::fromUtf8(iter.value()));
-		values.insert(QStringLiteral(":TenantType"), static_cast<int>(imtbase::TT_ORGANIZATION));
+		values.insert(QStringLiteral(":TenantType"), static_cast<int>(personalIds.contains(iter.key()) ? imtbase::TT_USER : imtbase::TT_ORGANIZATION));
 		values.insert(QStringLiteral(":EntityId"), iter.key());
 		values.insert(QStringLiteral(":CreatedAt"), QDateTime::currentDateTimeUtc());
 
@@ -431,6 +483,74 @@ bool AddBoundDevices(const QHash<QString, QByteArray>& tenantIds)
 	}
 
 	return true;
+}
+
+
+// Make the bound documents system documents: their bindings go to the space of the system documents
+bool BindSystemDevices(const QStringList& documentIds)
+{
+	for (const QString& documentId : documentIds){
+		const QString statement = QStringLiteral(R"(UPDATE "TenantEntityBindings" SET "TenantId" = '%1', "TenantType" = %2 WHERE "EntityType" = 'Devices' AND "EntityId" = '%3')")
+					.arg(
+								QString::fromLatin1(imtbase::s_systemTenantId.data(), imtbase::s_systemTenantId.size()),
+								QString::number(static_cast<int>(imtbase::TT_SYSTEM)),
+								documentId);
+		if (!Exec(statement)){
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+// The filter of the list of a space: the organization of the session or the personal space of a user
+imtauth::CTenantFilterParam SpaceFilter(
+			const QByteArray& tenantId,
+			imtbase::TenantType tenantType,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel minimumAccessLevel = imtauth::IDocumentShareInfo::DAL_VIEW)
+{
+	imtauth::CTenantFilterParam retVal;
+	retVal.SetTenantId(tenantId);
+	retVal.SetTenantType(tenantType);
+	retVal.SetSharingScope(sharingScope);
+	retVal.SetMinimumAccessLevel(minimumAccessLevel);
+
+	return retVal;
+}
+
+
+QStringList SortedDevices(const imtauth::ITenantFilterParam& tenantFilter)
+{
+	QStringList retVal = SelectDevices(tenantFilter);
+	retVal.sort();
+
+	return retVal;
+}
+
+
+// Documents of an organization, of another one, a system document and a document of a personal space
+bool AddSystemDevices()
+{
+	return AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_otherOwnerId}, {"device-3", s_otherOwnerId}, {"device-4", "user-1"}}, {"device-4"})
+				&& BindSystemDevices({"device-3"});
+}
+
+
+// The collection of the devices on the delegate of the test
+void InitDeviceCollection(icomp::TSimSharedComponentPtr<CTestSqlCollectionComp>& collection)
+{
+	collection->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	collection->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	collection->InitComponent();
+}
+
+
+// The devices bound to a space
+QStringList SelectBoundDevices()
+{
+	return SelectStrings(QStringLiteral(R"(SELECT "EntityId" FROM "TenantEntityBindings" WHERE "EntityType" = 'Devices')"));
 }
 
 
@@ -516,6 +636,174 @@ imtauth::CTenantFilterParam IncomingFilter(const QByteArrayList& shareKeys)
 }
 
 
+/**
+	A share with the names a list shows, given on day \a day of January.
+*/
+bool InsertListedShare(
+			const QString& shareId,
+			const QString& ownerTenantId,
+			const QString& ownerTenantName,
+			const QString& targetTenantId,
+			const QString& targetTenantName,
+			const QString& contractId,
+			const QString& entityName,
+			int day)
+{
+	QVariantMap values;
+	values.insert(":Id", shareId);
+	values.insert(":EntityId", shareId + QStringLiteral("-document"));
+	values.insert(":EntityName", entityName);
+	values.insert(":OwnerTenantId", ownerTenantId);
+	values.insert(":OwnerTenantName", ownerTenantName);
+	values.insert(":TargetTenantId", targetTenantId);
+	values.insert(":TargetTenantName", targetTenantName);
+	values.insert(":ContractId", contractId);
+	values.insert(":AccessLevel", int(imtauth::IDocumentShareInfo::DAL_VIEW));
+	values.insert(":Status", int(imtauth::IDocumentShareInfo::DSS_ACTIVE));
+	values.insert(":CreatedAt", QDateTime(QDate(2026, 1, day), QTime(12, 0), QTimeZone::UTC));
+
+	const QString statement = QStringLiteral(
+				R"(INSERT INTO "DocumentShares" ("Id", "CollectionId", "EntityId", "EntityName", "OwnerTenantId", "OwnerTenantName", "TargetTenantId", )"
+				R"("TargetTenantName", "ContractId", "AccessLevel", "Status", "CreatedAt") VALUES (:Id, 'Devices', :EntityId, :EntityName, :OwnerTenantId, )"
+				R"(:OwnerTenantName, :TargetTenantId, :TargetTenantName, :ContractId, :AccessLevel, :Status, :CreatedAt))");
+
+	QSqlError sqlError;
+	s_enginePtr->ExecSqlQuery(statement.toUtf8(), values, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		qWarning() << sqlError.text();
+	}
+
+	return sqlError.type() == QSqlError::NoError;
+}
+
+
+/**
+	The shares of the list: s1 and s2 given by A, s3 by B, s4 by C, one day after the other.
+*/
+bool InsertListedShares()
+{
+	return InsertListedShare(QStringLiteral("s1"), QStringLiteral("A"), QStringLiteral("Alpha Ltd"), QStringLiteral("B"), QStringLiteral("Beta GmbH"), QStringLiteral("k1"), QStringLiteral("Pump station"), 1)
+				&& InsertListedShare(QStringLiteral("s2"), QStringLiteral("A"), QStringLiteral("Alpha Ltd"), QStringLiteral("C"), QStringLiteral("Gamma AG"), QStringLiteral("k2"), QStringLiteral("Valve_100%"), 2)
+				&& InsertListedShare(QStringLiteral("s3"), QStringLiteral("B"), QStringLiteral("Beta GmbH"), QStringLiteral("A"), QStringLiteral("Alpha Ltd"), QStringLiteral("k1"), QStringLiteral("Report"), 3)
+				&& InsertListedShare(QStringLiteral("s4"), QStringLiteral("C"), QStringLiteral("Gamma AG"), QStringLiteral("B"), QStringLiteral("Beta GmbH"), QStringLiteral("k3"), QStringLiteral("Valve 100"), 4);
+}
+
+
+/**
+	Text parameters of a share list, alive with the set, as CDocumentShareManagerComp::ListShares gives them.
+*/
+class CShareListFilter
+{
+public:
+	/**
+		\param otherTypeParamId The parameter left out, for one of another type: a set keeps the parameter set first.
+	*/
+	CShareListFilter(
+				const QString& tenantId,
+				const QString& direction,
+				const QString& contractId = QString(),
+				const QString& text = QString(),
+				const QByteArray& otherTypeParamId = QByteArray())
+	{
+		const QList<std::pair<QByteArray, QString>> values = {
+					{QByteArrayLiteral("ShareListTenantId"), tenantId},
+					{QByteArrayLiteral("ShareListDirection"), direction},
+					{QByteArrayLiteral("ShareListContractId"), contractId},
+					{QByteArrayLiteral("ShareListText"), text}};
+		for (const std::pair<QByteArray, QString>& value : values){
+			if (value.first == otherTypeParamId){
+				m_otherTypeParam.SetId(value.second.toUtf8());
+				m_paramsSet.SetEditableParameter(value.first, &m_otherTypeParam);
+			}
+			else{
+				Set(value.first, value.second);
+			}
+		}
+
+		// The newest first, then by the ID
+		imtbase::IComplexCollectionFilter::FieldMetaInfo descending;
+		descending.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+		descending.sortingOrder = imtbase::IComplexCollectionFilter::SO_DESC;
+		imtbase::IComplexCollectionFilter::FieldMetaInfo ascending;
+		ascending.flags = imtbase::IComplexCollectionFilter::SO_SORT;
+		ascending.sortingOrder = imtbase::IComplexCollectionFilter::SO_ASC;
+		m_sortFilter.SetFields({
+					imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("CreatedAt"), descending),
+					imtbase::IComplexCollectionFilter::FieldInfo(QByteArrayLiteral("Id"), ascending)});
+		m_paramsSet.SetEditableParameter("ComplexFilter", &m_sortFilter);
+	}
+
+	CShareListFilter& Set(const QByteArray& paramId, const QString& value)
+	{
+		std::unique_ptr<iprm::CTextParam>& paramPtr = m_params[paramId];
+		if (!paramPtr){
+			paramPtr.reset(new iprm::CTextParam);
+			m_paramsSet.SetEditableParameter(paramId, paramPtr.get());
+		}
+
+		paramPtr->SetText(value);
+
+		return *this;
+	}
+
+	iprm::CParamsSet& Params()
+	{
+		return m_paramsSet;
+	}
+
+private:
+	iprm::CParamsSet m_paramsSet;
+	std::map<QByteArray, std::unique_ptr<iprm::CTextParam>> m_params;
+	iprm::CIdParam m_otherTypeParam;
+	imtbase::CComplexCollectionFilter m_sortFilter;
+};
+
+
+// The IDs of the shares the delegate selects, in the order of the selection; "<refused>" if it makes no selection
+QStringList SelectShareIds(const imtdb::IDatabaseObjectDelegate& delegate, const iprm::IParamsSet& filterParams, int offset = 0, int count = -1)
+{
+	const QByteArray query = delegate.GetSelectionQuery(QByteArray(), offset, count, &filterParams);
+	if (query.isEmpty()){
+		return {QStringLiteral("<refused>")};
+	}
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = s_enginePtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		qWarning() << query << sqlError.text();
+
+		return {QStringLiteral("<error>")};
+	}
+
+	QStringList retVal;
+	while (sqlQuery.next()){
+		retVal << sqlQuery.value(QStringLiteral("Id")).toString();
+	}
+
+	return retVal;
+}
+
+
+// The number of the shares the delegate counts; -1 if it makes no count
+int CountShares(const imtdb::IDatabaseObjectDelegate& delegate, const iprm::IParamsSet& filterParams)
+{
+	const QByteArray query = delegate.GetCountQuery(&filterParams);
+	if (query.isEmpty()){
+		return -1;
+	}
+
+	QSqlError sqlError;
+	QSqlQuery sqlQuery = s_enginePtr->ExecSqlQuery(query, &sqlError);
+	if (sqlError.type() != QSqlError::NoError || !sqlQuery.next()){
+		qWarning() << query << sqlError.text();
+
+		return -2;
+	}
+
+	return sqlQuery.value(0).toInt();
+}
+
+
 } // anonymous namespace
 
 
@@ -561,6 +849,16 @@ void CDocumentShareSqlTest::init()
 	s_fixturePtr->delegate->SetBoolAttr("SerializeHeader", true);
 	s_fixturePtr->delegate->InitComponent();
 	s_delegatePtr = &s_fixturePtr->delegate.GetImpl();
+
+	// The delegate of the shares as the composition DocumentSharing configures it, on the table the test makes
+	s_fixturePtr->shareDelegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	s_fixturePtr->shareDelegate->SetIdAttr("TableName", "DocumentShares");
+	s_fixturePtr->shareDelegate->SetBoolAttr("AutoCreateTable", false);
+	s_fixturePtr->shareDelegate->InitComponent();
+
+	s_fixturePtr->transfer->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	s_fixturePtr->transfer->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	s_fixturePtr->transfer->InitComponent();
 
 	QVERIFY(CreateMigratedTable());
 }
@@ -710,6 +1008,110 @@ void CDocumentShareSqlTest::testDocumentIndexes_RepairAndProtectTheTable()
 	QVERIFY(repeatResult.createdIndexes.isEmpty());
 	QCOMPARE(repeatResult.deactivatedRows, 0);
 	QCOMPARE(repeatResult.removedRows, 0);
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_KeepMigrationTransaction()
+{
+	const QString tableName = QStringLiteral("MigrationDocuments");
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE IF EXISTS "MigrationDocuments")")));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	// A legacy revision cannot be interpreted as a number by either database.
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	const QString revision = IsSqlite() ? QStringLiteral("invalid") : QStringLiteral(R"({"RevisionNumber":"invalid"})");
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "MigrationDocuments" SET "RevisionInfo" = '%1')").arg(revision)));
+
+	imtdb::DocumentTableIndexes::EnsureResult result;
+	QString errorMessage;
+	QVERIFY(!imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage));
+	QVERIFY(Exec(QStringLiteral(R"(INSERT INTO "MigrationDocuments" ("Id", "DocumentId") VALUES ('2', 'saved'))")));
+	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1")}));
+	QVERIFY(s_enginePtr->BeginTransaction());
+	errorMessage.clear();
+	QVERIFY2(imtdb::DocumentTableIndexes::EnsureIndexes(*s_enginePtr, QByteArray(), tableName, IsSqlite(), result, errorMessage), qPrintable(errorMessage));
+	QCOMPARE(result.createdIndexes.size(), 2);
+	QVERIFY(s_enginePtr->CancelTransaction());
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+}
+
+
+void CDocumentShareSqlTest::testDocumentIndexes_DelegateLeavesAnOpenTransactionAlone()
+{
+	const QString tableName = QStringLiteral("MigrationDocuments");
+	QVERIFY(CreateDocumentTable(tableName, {QStringLiteral("1:doc:Active:1"), QStringLiteral("2:doc:Active:2")}));
+
+	const auto initDelegate = [](icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp>& delegate){
+		delegate->SetRef("DatabaseEngine", s_fixturePtr->engine);
+		if (IsSqlite()){
+			delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->sqliteExtractor);
+		}
+		else{
+			delegate->SetRef("SqlJsonXPathExtractor", s_fixturePtr->postgresExtractor);
+		}
+		delegate->SetIdAttr("TableName", "MigrationDocuments");
+		delegate->SetIdAttr("ObjectIdColumn", "Id");
+		delegate->SetIdAttr("ObjectTypeIdColumn", "TypeId");
+		delegate->SetBoolAttr("UseTenantEntityBindings", false);
+		delegate->InitComponent();
+	};
+
+	// The owner of the transaction is responsible for the table: neither its rows nor its indexes are changed
+	QVERIFY(s_enginePtr->BeginTransaction());
+	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> migrationDelegate;
+	initDelegate(migrationDelegate);
+	QVERIFY(s_enginePtr->IsTransactionActive());
+	QVERIFY(s_enginePtr->FinishTransaction());
+	QVERIFY(SelectTableIndexes(tableName).isEmpty());
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "MigrationDocuments" WHERE "State" = 'Active')")).size(), 2);
+
+	icomp::TSimSharedComponentPtr<CTestDocumentDelegateComp> nextDelegate;
+	initDelegate(nextDelegate);
+	QCOMPARE(SelectTableIndexes(tableName).size(), 2);
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "Id" FROM "MigrationDocuments" WHERE "State" = 'Active')")), QStringList({QStringLiteral("2")}));
+	QVERIFY(Exec(QStringLiteral(R"(DROP TABLE "MigrationDocuments")")));
+}
+
+
+void CDocumentShareSqlTest::testEngine_RefusedCommitEndsTheTransaction()
+{
+	if (IsSqlite()){
+		QSKIP("PostgreSQL ends the transaction of a refused COMMIT");
+	}
+
+	icomp::TSimSharedComponentPtr<imtdb::CDatabaseEngineComp> engine;
+	engine->SetIdAttr("DbType", "QPSQL");
+	engine->SetIdAttr("DbName", qgetenv("TEST_PG_DATABASE").isEmpty() ? QByteArrayLiteral("documentshare_test") : qgetenv("TEST_PG_DATABASE"));
+	engine->SetIdAttr("HostName", qgetenv("TEST_PG_HOST"));
+	engine->SetIdAttr("UserName", qgetenv("TEST_PG_USER").isEmpty() ? QByteArrayLiteral("postgres") : qgetenv("TEST_PG_USER"));
+	engine->SetIdAttr("Password", qgetenv("TEST_PG_PASSWORD"));
+	engine->SetIntAttr("Port", qEnvironmentVariableIntValue("TEST_PG_PORT") > 0 ? qEnvironmentVariableIntValue("TEST_PG_PORT") : 5432);
+	engine->SetIntAttr("AutoCreateDatabase", 0);
+	engine->SetIntAttr("AutoCreateTables", 0);
+	engine->InitComponent();
+	const imtdb::CDatabaseEngineComp& databaseEngine = engine.GetImpl();
+
+	// The wrapper resets the attributes in its destructor, when the virtual bases of the engine cannot be used any more
+	const auto contextGuard = qScopeGuard([&engine](){
+		engine->SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+	});
+
+	QSqlError error;
+	databaseEngine.ExecSqlQuery(R"(CREATE TEMPORARY TABLE "Refused" ("Id" INTEGER UNIQUE DEFERRABLE INITIALLY DEFERRED))", &error);
+	QVERIFY2(error.type() == QSqlError::NoError, qPrintable(error.text()));
+
+	// The constraint is checked by the COMMIT
+	QVERIFY(databaseEngine.BeginTransaction());
+	databaseEngine.ExecSqlQuery(R"(INSERT INTO "Refused" VALUES (1), (1))", &error);
+	QVERIFY2(error.type() == QSqlError::NoError, qPrintable(error.text()));
+	QVERIFY(databaseEngine.IsTransactionActive());
+	QVERIFY(!databaseEngine.FinishTransaction());
+	QVERIFY(!databaseEngine.IsTransactionActive());
+
+	QVERIFY(databaseEngine.BeginTransaction());
+	QVERIFY(databaseEngine.IsTransactionActive());
+	QVERIFY(databaseEngine.FinishTransaction());
+	QVERIFY(!databaseEngine.IsTransactionActive());
 }
 
 
@@ -1000,6 +1402,126 @@ void CDocumentShareSqlTest::testIncomingFilter_ExcludesDocumentsMovedFromTheOwne
 }
 
 
+void CDocumentShareSqlTest::testIncomingFilter_SelectsTheDocumentsOfTheUsersOfAContractWithPeople()
+{
+	const QByteArray userId = QByteArrayLiteral("user-1");
+	const QByteArray otherUserId = QByteArrayLiteral("user-2");
+	QVERIFY(AddBoundDevices({
+				{"device-1", userId},
+				{"device-2", otherUserId},
+				{"device-3", userId},
+				{"device-4", s_ownerId},
+				{"device-5", userId}},
+				{"device-1", "device-2", "device-3", "device-5"}));
+
+	// A document of the personal space of a user under the contract with people, and one under another such contract
+	ShareRow row;
+	row.entityId = "device-1";
+	row.ownerTenantId = userId;
+	QVERIFY(InsertShare(row));
+
+	row.entityId = "device-2";
+	row.ownerTenantId = otherUserId;
+	row.contractId = s_otherContractId;
+	QVERIFY(InsertShare(row));
+
+	// Suspended while the user is not bound by the contract
+	row.entityId = "device-3";
+	row.ownerTenantId = userId;
+	row.contractId = s_contractId;
+	row.status = imtauth::IDocumentShareInfo::DSS_SUSPENDED;
+	QVERIFY(InsertShare(row));
+
+	// A document of an organization under the same contract: the key of the users is no contract of the organization
+	row.entityId = "device-4";
+	row.ownerTenantId = s_ownerId;
+	row.status = imtauth::IDocumentShareInfo::DSS_ACTIVE;
+	QVERIFY(InsertShare(row));
+
+	const QByteArray userKey = imtauth::MakeUserShareKey(s_contractId);
+	QCOMPARE(SelectDevices(IncomingFilter({userKey})), QStringList({"device-1"}));
+	QCOMPARE(SelectDevices(IncomingFilter({userKey, imtauth::MakeUserShareKey(s_otherContractId)})), QStringList({"device-1", "device-2"}));
+
+	// A key of the user as an organization gives no document of its personal space
+	QCOMPARE(SelectDevices(IncomingFilter({imtauth::MakeShareKey(userId, s_contractId)})), QStringList());
+
+	// The document of the organization comes under its own key only
+	QCOMPARE(SelectDevices(IncomingFilter({userKey, imtauth::MakeShareKey(s_ownerId, s_contractId)})), QStringList({"device-1", "device-4"}));
+}
+
+
+void CDocumentShareSqlTest::testIncomingFilter_DocumentsOfTheUsersFollowTheDecisionForTheContract()
+{
+	const QByteArray userId = QByteArrayLiteral("user-1");
+	QVERIFY(AddBoundDevices({{"device-1", userId}, {"device-2", userId}}, {"device-1", "device-2"}));
+
+	ShareRow row;
+	row.entityId = "device-1";
+	row.ownerTenantId = userId;
+	row.distributionMode = imtauth::IDocumentShareInfo::DDM_CONTRACT_DEFAULT;
+	QVERIFY(InsertShare(row));
+
+	// The organization gave this one to a group of its own
+	row.entityId = "device-2";
+	row.distributionMode = imtauth::IDocumentShareInfo::DDM_GROUPS;
+	row.targetGroupIds = QStringLiteral(",group-2,");
+	QVERIFY(InsertShare(row));
+
+	const QByteArray userKey = imtauth::MakeUserShareKey(s_contractId);
+	imtauth::CTenantFilterParam filter = IncomingFilter({userKey});
+	filter.SetUserGroupIds({"group-1"}, true);
+
+	// The decision for the contract lets the member see the documents of all its users
+	filter.SetDefaultDistributedShareKeys({userKey});
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1"}));
+
+	filter.SetDefaultDistributedShareKeys({});
+	QCOMPARE(SelectDevices(filter), QStringList());
+
+	filter.SetUserGroupIds({"group-2"}, true);
+	QCOMPARE(SelectDevices(filter), QStringList({"device-2"}));
+
+	// Without the group restriction every received document is seen
+	filter.SetUserGroupIds({}, false);
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1", "device-2"}));
+}
+
+
+void CDocumentShareSqlTest::testOutgoingFilter_SelectsTheDocumentsTheUserGave()
+{
+	const QByteArray userId = QByteArrayLiteral("user-1");
+	const QByteArray otherUserId = QByteArrayLiteral("user-2");
+	QVERIFY(AddBoundDevices({
+				{"device-1", userId},
+				{"device-2", userId},
+				{"device-3", otherUserId}},
+				{"device-1", "device-2", "device-3"}));
+
+	ShareRow row;
+	row.entityId = "device-1";
+	row.ownerTenantId = userId;
+	QVERIFY(InsertShare(row));
+
+	row.entityId = "device-3";
+	row.ownerTenantId = otherUserId;
+	QVERIFY(InsertShare(row));
+
+	imtauth::CTenantFilterParam filter;
+	filter.SetTenantId(userId);
+	filter.SetTenantType(imtbase::TT_USER);
+
+	// The documents of the personal space it gave; it receives none
+	filter.SetSharingScope(imtauth::SS_OUTGOING);
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1"}));
+
+	filter.SetSharingScope(imtauth::SS_INCOMING);
+	QCOMPARE(SelectDevices(filter), QStringList());
+
+	filter.SetSharingScope(imtauth::SS_OWN);
+	QCOMPARE(SelectDevices(filter), QStringList({"device-1", "device-2"}));
+}
+
+
 /**
 	A tenant filter alone stands for all documents of the organization. Their bindings and the shares they were given go
 	with them; the documents of another organization keep theirs.
@@ -1211,6 +1733,279 @@ void CDocumentShareSqlTest::testSetSelection_ParameterAloneGivesAllDocumentsOfTh
 	params.SetEditableParameter(imtcol::IDocumentCollectionFilter::SET_OPERATION_PARAM_ID, &removalOperation);
 
 	QCOMPARE(SelectDeviceIds(params), QStringList({"device-1", "device-2"}));
+}
+
+
+void CDocumentShareSqlTest::testShareList_SelectsTheSharesOfTheDirection()
+{
+	QVERIFY(InsertListedShares());
+	const imtdb::IDatabaseObjectDelegate& delegate = s_fixturePtr->shareDelegate.GetImpl();
+
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("B", "Incoming").Params()), QStringList({"s4", "s1"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing").Params()), QStringList({"s2", "s1"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Incoming").Params()), QStringList({"s3"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("B", "Outgoing").Params()), QStringList({"s3"}));
+	QCOMPARE(CountShares(delegate, CShareListFilter("B", "Incoming").Params()), 2);
+
+	// The contract the list is opened for
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", "k2").Params()), QStringList({"s2"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("B", "Incoming", "k1").Params()), QStringList({"s1"}));
+	QCOMPARE(CountShares(delegate, CShareListFilter("B", "Incoming", "k1").Params()), 1);
+}
+
+
+void CDocumentShareSqlTest::testShareList_GivesThePagesOfTheNewestFirst()
+{
+	QVERIFY(InsertListedShares());
+	QVERIFY(InsertListedShare(QStringLiteral("s0"), QStringLiteral("A"), QStringLiteral("Alpha Ltd"), QStringLiteral("B"), QStringLiteral("Beta GmbH"), QStringLiteral("k1"), QStringLiteral("Drawing"), 2));
+	const imtdb::IDatabaseObjectDelegate& delegate = s_fixturePtr->shareDelegate.GetImpl();
+
+	// s0 and s2 were given on the same day: the ID decides
+	CShareListFilter filter("A", "Outgoing");
+	QCOMPARE(SelectShareIds(delegate, filter.Params()), QStringList({"s0", "s2", "s1"}));
+	QCOMPARE(SelectShareIds(delegate, filter.Params(), 0, 2), QStringList({"s0", "s2"}));
+	QCOMPARE(SelectShareIds(delegate, filter.Params(), 2, 2), QStringList({"s1"}));
+	QCOMPARE(SelectShareIds(delegate, filter.Params(), 3, 2), QStringList());
+	QCOMPARE(CountShares(delegate, filter.Params()), 3);
+}
+
+
+void CDocumentShareSqlTest::testShareList_SearchesTheDocumentAndTheOtherOrganization()
+{
+	QVERIFY(InsertListedShares());
+	const imtdb::IDatabaseObjectDelegate& delegate = s_fixturePtr->shareDelegate.GetImpl();
+
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", QString(), "PUMP").Params()), QStringList({"s1"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", QString(), "gamma").Params()), QStringList({"s2"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("B", "Incoming", QString(), " gamma ").Params()), QStringList({"s4"}));
+	QCOMPARE(CountShares(delegate, CShareListFilter("B", "Incoming", QString(), "gamma").Params()), 1);
+
+	// The organization of the list is no match: it is on every share of it
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", QString(), "alpha").Params()), QStringList());
+
+	// The wildcards of LIKE are text
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("B", "Incoming", QString(), "%").Params()), QStringList());
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", QString(), "_100%").Params()), QStringList({"s2"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("B", "Incoming", QString(), "e_1").Params()), QStringList());
+
+	// A quote is text, not the end of the condition
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", QString(), "x' OR '1' = '1").Params()), QStringList());
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A' OR '1' = '1", "Outgoing").Params()), QStringList());
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Outgoing", "k2' OR '1' = '1").Params()), QStringList());
+}
+
+
+void CDocumentShareSqlTest::testShareList_GivesNothingOfAllOrganizations()
+{
+	QVERIFY(InsertListedShares());
+	const imtdb::IDatabaseObjectDelegate& delegate = s_fixturePtr->shareDelegate.GetImpl();
+
+	// Without an organization the list is empty, not the shares of all
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter(QString(), "Outgoing").Params()), QStringList());
+	QCOMPARE(CountShares(delegate, CShareListFilter(QString(), "Incoming").Params()), 0);
+
+	// A direction the delegate does not know makes no selection
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", QString()).Params()), QStringList({"<refused>"}));
+	QCOMPARE(SelectShareIds(delegate, CShareListFilter("A", "Both").Params()), QStringList({"<refused>"}));
+	QCOMPARE(CountShares(delegate, CShareListFilter("A", "Both").Params()), -1);
+
+	// A parameter of another type makes no selection: without its condition the list could be of any organization
+	for (const QByteArray& paramId : {QByteArrayLiteral("ShareListTenantId"), QByteArrayLiteral("ShareListDirection"), QByteArrayLiteral("ShareListContractId"), QByteArrayLiteral("ShareListText")}){
+		CShareListFilter filter("A", "Outgoing", "k2", "pump", paramId);
+		QVERIFY2(SelectShareIds(delegate, filter.Params()) == QStringList({QStringLiteral("<refused>")}), paramId.constData());
+		QVERIFY2(CountShares(delegate, filter.Params()) == -1, paramId.constData());
+	}
+}
+
+
+// The owner of a system document is the space of the system documents, not an organization of that ID
+void CDocumentShareSqlTest::testTransfer_ReadsTheSpaceOfTheSystemDocuments()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}, {"device-3", s_otherOwnerId}}, {"device-3"}));
+	QVERIFY(BindSystemDevices({"device-2"}));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-1", "device-2", "device-3"}, owners));
+
+	QCOMPARE(owners.value("device-1").tenantType, imtbase::TT_ORGANIZATION);
+	QCOMPARE(owners.value("device-2").tenantType, imtbase::TT_SYSTEM);
+	QCOMPARE(owners.value("device-2").tenantId, imtbase::s_systemTenantId.toByteArray());
+	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_USER);
+}
+
+
+// A binding to a kind of space this version does not know tells no space: the document is not read as an organization's
+void CDocumentShareSqlTest::testTransfer_UnknownKindOfSpaceTellsNoSpace()
+{
+	QVERIFY(AddBoundDevices({{"device-1", s_tenantId}, {"device-2", s_tenantId}}, {}));
+	QVERIFY(Exec(QStringLiteral(R"(UPDATE "TenantEntityBindings" SET "TenantType" = 7 WHERE "EntityType" = 'Devices' AND "EntityId" = 'device-2')")));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-1", "device-2"}, owners));
+
+	QCOMPARE(owners.value("device-1").tenantType, imtbase::TT_ORGANIZATION);
+	QVERIFY(!owners.contains("device-2"));
+}
+
+// Every space lists the system documents with its own ones; the lists of the own and of the shared documents do not
+void CDocumentShareSqlTest::testSystemDocuments_EverySpaceListsThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE)), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ALL)), QStringList({"device-3", "device-4"}));
+	QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ACCESSIBLE)), QStringList({"device-3", "device-4"}));
+
+	// A session of no space: no organization owns the system documents
+	QCOMPARE(SortedDevices(SpaceFilter(QByteArray(), imtbase::TT_ORGANIZATION, imtauth::SS_ALL)), QStringList({"device-3"}));
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_OWN)), QStringList({"device-1"}));
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_INCOMING)), QStringList());
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_OUTGOING)), QStringList());
+
+	imtauth::CTenantFilterParam excludeFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	excludeFilter.SetFilterMode(imtauth::TFM_EXCLUDE);
+	QCOMPARE(SortedDevices(excludeFilter), QStringList({"device-2", "device-3", "device-4"}));
+}
+
+
+// Nobody but the superuser selects a system document to change or to remove it
+void CDocumentShareSqlTest::testSystemDocuments_OnlyTheSuperuserChangesThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	for (const imtauth::IDocumentShareInfo::AccessLevel accessLevel : {imtauth::IDocumentShareInfo::DAL_EDIT, imtauth::IDocumentShareInfo::DAL_OWNER}){
+		QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-1"}));
+		QCOMPARE(SortedDevices(SpaceFilter("user-1", imtbase::TT_USER, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-4"}));
+
+		imtauth::CTenantFilterParam superuserFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel);
+		superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+		QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-1", "device-3"}));
+	}
+}
+
+
+// A removed system document is gone for everyone who may not change it, also from the list of the removed documents
+void CDocumentShareSqlTest::testSystemDocuments_TheRemovedOnesAreSeenByTheSuperuserOnly()
+{
+	QVERIFY(AddSystemDevices());
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	InitDeviceCollection(collection);
+	QVERIFY(collection.GetImpl().RemoveElements({"device-1", "device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Disabled')")), QStringList({"device-1", "device-3"}));
+
+	// The removed document of the organization loses its space, the system document keeps it
+	QCOMPARE(SelectBoundDevices(), QStringList({"device-2", "device-3", "device-4"}));
+
+	imtauth::IDocumentTenantTransfer::DocumentOwners owners;
+	QVERIFY(s_fixturePtr->transfer->GetDocumentOwners({"device-3"}, owners));
+	QCOMPARE(owners.value("device-3").tenantType, imtbase::TT_SYSTEM);
+
+	const imtauth::CTenantFilterParam userFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	QCOMPARE(SortedDevices(userFilter), QStringList());
+
+	imtauth::CTenantFilterParam superuserFilter = userFilter;
+	superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-3"}));
+}
+
+
+// A restored system document is read by everyone and changed by the superuser only, as before its removal
+void CDocumentShareSqlTest::testSystemDocuments_TheRestoredOnesStaySystemDocuments()
+{
+	QVERIFY(AddSystemDevices());
+
+	icomp::TSimSharedComponentPtr<CTestSqlCollectionComp> collection;
+	InitDeviceCollection(collection);
+	QVERIFY(collection.GetImpl().RemoveElements({"device-3"}));
+	QVERIFY(collection.GetImpl().RestoreObjects({"device-3"}));
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Disabled')")), QStringList());
+
+	QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE)), QStringList({"device-1", "device-3"}));
+
+	for (const imtauth::IDocumentShareInfo::AccessLevel accessLevel : {imtauth::IDocumentShareInfo::DAL_EDIT, imtauth::IDocumentShareInfo::DAL_OWNER}){
+		QCOMPARE(SortedDevices(SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel)), QStringList({"device-1"}));
+
+		imtauth::CTenantFilterParam superuserFilter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ACCESSIBLE, accessLevel);
+		superuserFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+		QCOMPARE(SortedDevices(superuserFilter), QStringList({"device-1", "device-3"}));
+	}
+}
+
+
+void CDocumentShareSqlTest::testSystemDocuments_SetRemovalKeepsTheBinding()
+{
+	QVERIFY(AddSystemDevices());
+
+	imtauth::CTenantFilterParam tenantFilter = RemovalFilter();
+	tenantFilter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	iprm::CParamsSet params;
+	params.SetEditableParameter(QByteArrayLiteral("TenantFilter"), &tenantFilter);
+	QVERIFY(RemoveDeviceSet(params));
+
+	QCOMPARE(SelectStrings(QStringLiteral(R"(SELECT "DocumentId" FROM "Devices" WHERE "State" = 'Disabled')")), QStringList({"device-1", "device-3"}));
+	QCOMPARE(SelectBoundDevices(), QStringList({"device-2", "device-3", "device-4"}));
+}
+
+
+// A selection box offers the own and the system documents, not the received ones; without shares their table is not needed
+void CDocumentShareSqlTest::testSystemDocuments_ListWithoutSharesLooksUpNoShares()
+{
+	QVERIFY(AddSystemDevices());
+
+	ShareRow row;
+	row.entityId = "device-2";
+	row.ownerTenantId = s_otherOwnerId;
+	QVERIFY(InsertShare(row));
+
+	imtauth::CTenantFilterParam filter = SpaceFilter(s_tenantId, imtbase::TT_ORGANIZATION, imtauth::SS_ALL);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-1", "device-2", "device-3"}));
+
+	filter.SetEffectiveShareKeys(QByteArrayList(), true);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-1", "device-3"}));
+	QVERIFY(!s_delegatePtr->GetReceivedDocumentsFilter(filter).contains(QStringLiteral("DocumentShares")));
+}
+
+
+// The lists of every space change when documents become system ones or stop being ones, not with a move between two spaces
+void CDocumentShareSqlTest::testTransfer_TellsTheChangeOfTheSystemDocuments()
+{
+	QVERIFY(AddSystemDevices());
+
+	icomp::TSimSharedComponentPtr<CNotifiedCollectionComp> collection;
+	collection->InitComponent();
+	icomp::TSimSharedComponentPtr<imtauthdb::CDocumentTenantTransferComp> transfer;
+	transfer->SetRef("DatabaseEngine", s_fixturePtr->engine);
+	transfer->SetRef("ObjectDelegate", s_fixturePtr->delegate);
+	transfer->SetRef("Collection", collection);
+	transfer->InitComponent();
+
+	const QByteArray systemTenantId = imtbase::s_systemTenantId.toByteArray();
+
+	QVERIFY(transfer->TransferDocuments({"device-1"}, s_tenantId, imtbase::TT_ORGANIZATION, s_ownerId, imtbase::TT_ORGANIZATION));
+	QCOMPARE(collection->changesCount, 1);
+	QVERIFY(!collection->isSystemDocumentsChange);
+
+	QVERIFY(transfer->TransferDocuments({"device-1"}, s_ownerId, imtbase::TT_ORGANIZATION, systemTenantId, imtbase::TT_SYSTEM));
+	QCOMPARE(collection->changesCount, 2);
+	QVERIFY(collection->isSystemDocumentsChange);
+
+	QVERIFY(transfer->TransferDocuments({"device-1"}, systemTenantId, imtbase::TT_SYSTEM, s_tenantId, imtbase::TT_ORGANIZATION));
+	QCOMPARE(collection->changesCount, 3);
+	QVERIFY(collection->isSystemDocumentsChange);
+}
+
+
+// The superuser outside of organizations lists every personal space and the system documents
+void CDocumentShareSqlTest::testSystemDocuments_TheSuperuserOutsideOfOrganizationsListsThem()
+{
+	QVERIFY(AddSystemDevices());
+
+	imtauth::CTenantFilterParam filter = SpaceFilter(QByteArray(), imtbase::TT_USER, imtauth::SS_ALL);
+	filter.SetSystemDocumentsAccessLevel(imtauth::IDocumentShareInfo::DAL_OWNER);
+	QCOMPARE(SortedDevices(filter), QStringList({"device-3", "device-4"}));
 }
 
 

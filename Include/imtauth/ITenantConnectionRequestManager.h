@@ -10,13 +10,59 @@
 // ACF includes
 #include <istd/IChangeable.h>
 
-// ImtCore includes
-#include <imtauth/ITenantConnectionRequestInfo.h>
-#include <imtauth/ITenantConnectionInfo.h>
-
 
 namespace imtauth
 {
+
+
+/**
+	A request of an organization to connect to another one.
+*/
+struct TenantConnectionRequest
+{
+	/// The values are stored
+	enum Status
+	{
+		S_PENDING = 0,
+		S_APPROVED,
+		S_REJECTED,
+		S_CANCELED
+	};
+
+	QByteArray requestId;
+	QByteArray sourceTenantId;
+	QByteArray targetTenantId;
+	/// Empty for an organization found in the directory
+	QString connectionCode;
+	QString message;
+	Status status = S_PENDING;
+	/// ISO 8601 in UTC with milliseconds
+	QString createdAt;
+	QString respondedAt;
+};
+
+
+/**
+	Two organizations having each other in their address books.
+*/
+struct TenantConnection
+{
+	/// The values are stored
+	enum Status
+	{
+		S_ACTIVE = 0,
+		S_REMOVED,
+		S_SUSPENDED
+	};
+
+	QByteArray connectionId;
+	QByteArray tenantAId;
+	QByteArray tenantBId;
+	Status status = S_ACTIVE;
+	/// ISO 8601 in UTC with milliseconds
+	QString createdAt;
+	QString updatedAt;
+};
 
 
 /**
@@ -30,6 +76,10 @@ class ITenantConnectionRequestManager: virtual public istd::IChangeable
 {
 public:
 	virtual QString GetConnectionCode(const QByteArray& tenantId) = 0;
+
+	/**
+		The organization accepts requests by its code. False also when that could not be read.
+	*/
 	virtual bool GetAllowConnectionsByCode(const QByteArray& tenantId) = 0;
 	virtual QString RegenerateConnectionCode(const QByteArray& tenantId) = 0;
 	virtual bool SetAllowConnectionsByCode(const QByteArray& tenantId, bool allow) = 0;
@@ -67,9 +117,26 @@ public:
 	virtual bool RejectConnectionRequest(const QByteArray& requestId, const QByteArray& tenantId) = 0;
 	virtual bool CancelConnectionRequest(const QByteArray& requestId, const QByteArray& tenantId) = 0;
 	virtual QByteArrayList GetConnectionRequestIds(const QByteArray& tenantId) const = 0;
-	virtual ITenantConnectionRequestInfoUniquePtr GetConnectionRequest(const QByteArray& requestId) const = 0;
+
+	/**
+		\return False if there is no such request or it could not be read.
+	*/
+	virtual bool GetConnectionRequest(const QByteArray& requestId, TenantConnectionRequest& request) const = 0;
+
+	/**
+		The active connections of the organization.
+	*/
 	virtual QByteArrayList GetConnectionIds(const QByteArray& tenantId) const = 0;
-	virtual ITenantConnectionInfoUniquePtr GetConnection(const QByteArray& connectionId) const = 0;
+
+	/**
+		The other organizations of the active connections.
+	*/
+	virtual QByteArrayList GetConnectedTenantIds(const QByteArray& tenantId) const = 0;
+
+	/**
+		\return False if there is no such connection or it could not be read.
+	*/
+	virtual bool GetConnection(const QByteArray& connectionId, TenantConnection& connection) const = 0;
 	virtual bool RemoveConnection(const QByteArray& connectionId, const QByteArray& tenantId) = 0;
 
 	/**

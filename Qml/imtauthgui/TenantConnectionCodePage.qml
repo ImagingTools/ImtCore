@@ -36,8 +36,13 @@ ViewBase {
 	// The switch shows the received state before it sends changes
 	property bool __ready: false
 
+	// ViewBase asks it on every model change: the requests of one round give one read, of the shown page only
 	function updateGui() {
-		if (connectionCodePage.apiClient && connectionCodePage.tenantData
+		Qt.callLater(connectionCodePage.__readCode)
+	}
+
+	function __readCode() {
+		if (connectionCodePage.visible && connectionCodePage.apiClient && connectionCodePage.tenantData
 				&& connectionCodePage.tenantData.m_id) {
 			connectionCodePage.loading = true
 			connectionCodePage.apiClient.getConnectionCode(connectionCodePage.tenantData.m_id)
@@ -46,6 +51,11 @@ ViewBase {
 
 	Component.onCompleted: {
 		connectionCodePage.updateGui()
+	}
+
+	onVisibleChanged: {
+		if (connectionCodePage.visible)
+			connectionCodePage.updateGui()
 	}
 
 	function copyCode() {
@@ -131,7 +141,7 @@ ViewBase {
 				BaseText {
 					width: parent.width
 					wrapMode: Text.WordWrap
-					text: qsTr("Give the code to an organization you know: with it, it sends your organization a request to join the address book.")
+					text: qsTr("Give the code to an organization or a person you know: with it, they ask to connect to your organization. You accept or decline each request.")
 					font.pixelSize: Style.fontSizeS
 					color: Style.inactiveTextColor
 				}
@@ -181,7 +191,7 @@ ViewBase {
 						id: allowSwitch
 						name: qsTr("Connecting by code")
 						description: allowSwitch.checked
-									 ? qsTr("Organizations can send a request by this code")
+									 ? qsTr("Organizations and users can send a request by this code")
 									 : qsTr("Nobody can send a request by the code now")
 						readOnly: !connectionCodePage.__canManageConnections || !connectionCodePage.__ready
 						onCheckedChanged: {

@@ -53,22 +53,6 @@ inline FilterExpression AnyColumnEquals(const QByteArray& firstColumnId, const Q
 }
 
 
-inline FilterExpression PairInEitherOrder(const QByteArray& firstColumnId, const QByteArray& secondColumnId, const QByteArray& firstValue, const QByteArray& secondValue)
-{
-	FilterExpression direct = ColumnEquals(firstColumnId, firstValue);
-	direct.fieldFilters << FieldFilter(secondColumnId, QString::fromUtf8(secondValue));
-
-	FilterExpression reversed = ColumnEquals(firstColumnId, secondValue);
-	reversed.fieldFilters << FieldFilter(secondColumnId, QString::fromUtf8(firstValue));
-
-	FilterExpression retVal;
-	retVal.filterExpressions << direct << reversed;
-	retVal.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
-
-	return retVal;
-}
-
-
 inline bool CanMatch(const FilterExpression& filterExpression, const QByteArrayList& textColumnIds)
 {
 	QList<FilterExpression> expressions{filterExpression};
@@ -127,12 +111,13 @@ inline QByteArrayList SelectIds(
 /**
 	Read the candidates of an exact column selection with one iterator query when supported.
 	The visitor still verifies the actual object fields; a collection may ignore the filter.
+	\param textColumnIds	The columns of the expression that hold text, as for SelectIds().
 	Return false if the selection, reading an object, or visiting it fails.
 */
 template <typename Visitor>
-bool ReadObjects(const imtbase::IObjectCollection& collection, const FilterExpression& expression, Visitor visit)
+bool ReadObjects(const imtbase::IObjectCollection& collection, const FilterExpression& expression, Visitor visit, const QByteArrayList& textColumnIds = QByteArrayList())
 {
-	if (!CanMatch(expression, QByteArrayList())){
+	if (!CanMatch(expression, textColumnIds)){
 		return true;
 	}
 
@@ -167,10 +152,48 @@ bool ReadObjects(const imtbase::IObjectCollection& collection, const FilterExpre
 	}
 
 	// Keep the filtered ID lookup for other collections.
-	for (const QByteArray& id : SelectIds(collection, expression, QByteArrayList(), &isRead)){
+	for (const QByteArray& id : SelectIds(collection, expression, textColumnIds, &isRead)){
 		imtbase::IObjectCollection::DataPtr dataPtr;
 		if (!collection.GetObjectData(id, dataPtr) || !visit(id, dataPtr)){
 			isRead = false;
+		}
+	}
+
+	return isRead;
+}
+
+
+/**
+	Read the objects of the IDs with one iterator query for each portion of \a portionSize IDs in an SQL collection, by
+	the column "Id"; another collection reads its objects one at a time. An object that is not found is not visited.
+	Return false if a selection, reading an object, or visiting it fails.
+*/
+template <typename Visitor>
+bool ReadObjectsByIds(const imtbase::IObjectCollection& collection, const QByteArrayList& ids, int portionSize, Visitor visit)
+{
+	bool isRead = true;
+	if (dynamic_cast<const imtdb::ISqlDatabaseObjectCollection*>(&collection) == nullptr){
+		for (const QByteArray& id : ids){
+			imtbase::IObjectCollection::DataPtr dataPtr;
+			if (!id.isEmpty() && collection.GetObjectData(id, dataPtr) && !visit(id, dataPtr)){
+				isRead = false;
+			}
+		}
+
+		return isRead;
+	}
+
+	for (qsizetype offset = 0; offset < ids.size(); offset += qMax(1, portionSize)){
+		FilterExpression selection;
+		selection.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+		for (const QByteArray& id : ids.mid(offset, qMax(1, portionSize))){
+			if (!id.isEmpty()){
+				selection.fieldFilters << FieldFilter(QByteArrayLiteral("Id"), QString::fromUtf8(id));
+			}
+		}
+
+		if (!selection.fieldFilters.isEmpty()){
+			isRead = ReadObjects(collection, selection, visit, {QByteArrayLiteral("Id")}) && isRead;
 		}
 	}
 

@@ -278,8 +278,9 @@ Item {
                 }
             }
 
+            // A page added by a change of access is created on its row before the row is filled: it has no source yet
             function load(){
-                if (loader && !loader.item){
+                if (loader && !loader.item && model.source){
                     loader.source = model.source;
                 }
             }
