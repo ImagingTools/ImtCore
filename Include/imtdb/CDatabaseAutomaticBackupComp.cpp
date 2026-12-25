@@ -6,6 +6,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QProcess>
 #include <QtCore/QDateTime>
+#include <QtCore/QFile>
 #include <QtCore/QDebug>
 #include <QtConcurrent/QtConcurrent>
 
@@ -154,12 +155,14 @@ bool CDatabaseAutomaticBackupComp::Backup()
 
 	if (!process.waitForFinished(-1)){
 		SendErrorMessage(0, QStringLiteral("Backup process timed out"), QStringLiteral("CDatabaseAutomaticBackupComp"));
+		RemoveIncompleteBackup(filePath);
 
 		return false;
 	}
 
-	if (process.exitCode() != 0){
+	if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0){
 		SendErrorMessage(0, QStringLiteral("Backup failed: '%1'").arg(process.readAllStandardError()), QStringLiteral("CDatabaseAutomaticBackupComp"));
+		RemoveIncompleteBackup(filePath);
 
 		return false;
 	}
@@ -171,6 +174,14 @@ bool CDatabaseAutomaticBackupComp::Backup()
 	CleanupOldBackups(backupFolderPath);
 
 	return true;
+}
+
+
+void CDatabaseAutomaticBackupComp::RemoveIncompleteBackup(const QString& filePath)
+{
+	if (QFile::exists(filePath) && !QFile::remove(filePath)){
+		SendErrorMessage(0, QStringLiteral("Failed to remove the file of the failed backup: '%1'").arg(filePath), QStringLiteral("CDatabaseAutomaticBackupComp"));
+	}
 }
 
 

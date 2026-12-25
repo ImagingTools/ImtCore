@@ -61,6 +61,11 @@ private:
 	static void StartBackup(QFutureWatcher<bool>& watcher, CDatabaseAutomaticBackupComp* componentPtr);
 
 	bool Backup();
+	/**
+		Removes the file of a failed backup: pg_dump may leave an empty or partial file, which would count as the last
+		backup (the next one only after the interval) and take a place among the kept backups.
+	*/
+	void RemoveIncompleteBackup(const QString& filePath);
 	void CleanupOldBackups(const QString& backupFolderPath);
 	QStringList GetPrevBackupsList(const QString& backupFolderPath, const QDir::SortFlags& sortFlags = QDir::Time | QDir::Reversed);
 
