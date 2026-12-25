@@ -43,7 +43,6 @@
 #include <imtbase/COperationDescription.h>
 #include <imtcol/imtcol.h>
 #include <imtbase/IRevisionController.h>
-#include <imtbase/IRevisionStateProvider.h>
 #include <imtauth/CUserInfo.h>
 #include <imtauth/imtauth.h>
 #include <imtlic/IProductInfo.h>
@@ -1984,14 +1983,6 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 		accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_NONE);
 		accessInfo.isSystem = systemObjectIds.contains(objectId);
 
-		QString viewErrorMessage;
-		if (CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_VIEW, viewErrorMessage)){
-			const QByteArray sourceRevision = CreateSourceRevision(objectId, GetStoredRevisionState(objectId));
-			if (!sourceRevision.isEmpty()){
-				accessInfo.sourceRevision = QString::fromUtf8(sourceRevision);
-			}
-		}
-
 		// A system document is of no space and never shared: the superuser changes it, everyone else reads it
 		if (systemObjectIds.contains(objectId)){
 			QString accessErrorMessage;
@@ -2902,10 +2893,6 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectFromRequest(
 		return QJsonObject();
 	}
 
-	// Read before the data: a change made in between makes the revision outdated and not the data
-	const bool isRevisionRequested = inputParamPtr->GetParamArgumentValue(s_includeSourceRevisionFieldId).toBool();
-	const imtbase::IUpdateRevisionBase::RevisionState revisionState = isRevisionRequested ? GetStoredRevisionState(objectId) : imtbase::IUpdateRevisionBase::RevisionState();
-
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	if (!m_objectCollectionCompPtr->GetObjectData(objectId, dataPtr)){
 		errorMessage = QStringLiteral("Unable to get document. Error: Document does not exists");
@@ -2927,36 +2914,8 @@ QJsonObject CObjectCollectionControllerCompBase::GetObjectFromRequest(
 		return QJsonObject();
 	}
 
-	const QByteArray sourceRevision = isRevisionRequested ? CreateSourceRevision(objectId, revisionState) : QByteArray();
-	if (!sourceRevision.isEmpty()){
-		dataObj.insert(QString::fromUtf8(s_sourceRevisionFieldId), QString::fromUtf8(sourceRevision));
-	}
-
 	rootObj.insert(QStringLiteral("data"), dataObj);
 	return rootObj;
-}
-
-
-QByteArray CObjectCollectionControllerCompBase::CreateSourceRevision(const QByteArray& /*objectId*/, const imtbase::IUpdateRevisionBase::RevisionState& revisionState) const
-{
-	if (!revisionState.IsValid()){
-		return QByteArray();
-	}
-
-	return QByteArray::number(revisionState.currentRevision) + '.' + QByteArray::number(revisionState.lastRevision);
-}
-
-
-imtbase::IUpdateRevisionBase::RevisionState CObjectCollectionControllerCompBase::GetStoredRevisionState(const QByteArray& objectId) const
-{
-	imtbase::IUpdateRevisionBase::RevisionState retVal;
-
-	const auto* providerPtr = dynamic_cast<const imtbase::IRevisionStateProvider*>(m_objectCollectionCompPtr.GetPtr());
-	if (objectId.isEmpty() || providerPtr == nullptr || !providerPtr->GetRevisionState(objectId, retVal)){
-		return imtbase::IUpdateRevisionBase::RevisionState();
-	}
-
-	return retVal;
 }
 
 
@@ -3059,11 +3018,6 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 	sdl::V1_0::imtbase::CAddedNotificationPayload response;
 	response.id = newObjectId;
 
-	const QByteArray sourceRevision = CreateSourceRevision(newObjectId, GetStoredRevisionState(newObjectId));
-	if (!sourceRevision.isEmpty()){
-		response.sourceRevision = QString::fromUtf8(sourceRevision);
-	}
-
 	QJsonObject rootObj;
 	QJsonObject dataObj;
 
@@ -3114,18 +3068,6 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 	// The checks of the change and its write are one step
 	QMutexLocker writeLocker(&GetWriteMutex(*m_collectionIdAttrPtr));
 
-	// The client tells the revision its data was made from: saving it over a newer one would undo the change of another user
-	const QByteArray sourceRevision = inputParamPtr->GetParamArgumentValue(s_sourceRevisionFieldId).toByteArray();
-	imtbase::IUpdateRevisionBase::RevisionState revisionBase;
-	if (!sourceRevision.isEmpty()){
-		revisionBase = GetStoredRevisionState(objectId);
-		if (CreateSourceRevision(objectId, revisionBase) != sourceRevision){
-			errorMessage = QStringLiteral("The document was changed in the meantime, for example by another user. Close it without saving, open it again and repeat your changes.");
-
-			return QJsonObject();
-		}
-	}
-
 	imtbase::IObjectCollection::DataPtr savedObjectPtr;
 	if (!m_objectCollectionCompPtr->GetObjectData(objectId, savedObjectPtr)){
 		errorMessage = QStringLiteral("Unable to find object with id '%1'").arg(objectId);
@@ -3148,26 +3090,11 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 		operationContextPtr = m_operationContextControllerCompPtr->CreateOperationContext("Update", objectId, savedObjectPtr.GetPtr());
 	}
 
-	// The storage refuses the write if the object is changed after the check above
-	auto* updateContextPtr = dynamic_cast<imtbase::COperationContext*>(operationContextPtr.GetPtr());
-	if (revisionBase.IsValid() && updateContextPtr != nullptr){
-		updateContextPtr->SetUpdateRevisionBase(revisionBase);
-	}
-
 	if (!m_objectCollectionCompPtr->SetObjectData(objectId, *savedObjectPtr.GetPtr(), istd::IChangeable::CM_WITHOUT_REFS, operationContextPtr.GetPtr())){
 		errorMessage = imtbase::GetWriteFailureMessage(*m_objectCollectionCompPtr, QStringLiteral("Can not update object: '%1'").arg(objectId));
 		SendErrorMessage(0, errorMessage, "Object collection controller");
 
 		return QJsonObject();
-	}
-
-	// The revision written here and not the one that is stored now: another user can have replaced it already
-	const imtbase::IUpdateRevisionBase::RevisionState storedRevision = GetStoredRevisionState(objectId);
-	imtbase::IUpdateRevisionBase::RevisionState writtenRevision = storedRevision;
-	if (revisionBase.IsValid() && storedRevision != revisionBase){
-		writtenRevision = revisionBase;
-		++writtenRevision.lastRevision;
-		writtenRevision.currentRevision = writtenRevision.lastRevision;
 	}
 
 	if (name.length() > 0){
@@ -3190,20 +3117,8 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 	QByteArray typeId = m_objectCollectionCompPtr->GetObjectTypeId(objectId);
 	CreateUserActionLog(objectId, typeId, imtauth::IUserRecentAction::s_updateActionTypeId, gqlRequest);
 
-	// The name and the description may have made their own revisions
-	const qint64 attributeRevisions = GetStoredRevisionState(objectId).lastRevision - storedRevision.lastRevision;
-	if (attributeRevisions > 0){
-		writtenRevision.lastRevision += attributeRevisions;
-		writtenRevision.currentRevision = writtenRevision.lastRevision;
-	}
-
 	sdl::V1_0::imtbase::CUpdatedNotificationPayload response;
 	response.id = objectId;
-
-	const QByteArray newSourceRevision = CreateSourceRevision(objectId, writtenRevision);
-	if (!newSourceRevision.isEmpty()){
-		response.sourceRevision = QString::fromUtf8(newSourceRevision);
-	}
 
 	QJsonObject rootObj;
 	QJsonObject dataObj;

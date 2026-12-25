@@ -236,7 +236,7 @@ protected:
 	/**
 		Gives the revisions that the document source \a documentSourceRef has now. A document whose source has other
 		revisions than \c WorkingDocument::sourceRevision is outdated.
-		The base implementation returns a state that is not valid: the source has no revisions and nothing is checked.
+		The base implementation returns a state that is not valid: the source has no revisions.
 	*/
 	virtual imtbase::IUpdateRevisionBase::RevisionState GetSourceRevision(const QByteArray& documentSourceRef) const;
 	virtual QString GetDefaultDocumentName(const WorkingDocument& document) const;

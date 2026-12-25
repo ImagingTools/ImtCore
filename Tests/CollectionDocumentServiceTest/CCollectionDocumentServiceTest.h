@@ -778,7 +778,7 @@ private slots:
 	void SaveDocumentNewDocumentTest();
 	void SaveDocumentExistingDocumentTest();
 	void SaveDocumentSaveAsTest();
-	void SaveOutdatedDocumentIsRefusedTest();
+	void TheLastSaveCountsTest();
 	void SaveDocumentTwiceTest();
 	void ChangedObjectUpdatesUnchangedDocumentTest();
 	void ChangedObjectWithoutRevisionsUpdatesUnchangedDocumentTest();
@@ -858,7 +858,6 @@ private slots:
 
 	// State file tests
 	void StateFileWorkspacesRoundTripTest();
-	void StateFileKeepsSourceRevisionTest();
 	void StateFileOfOlderFormatIsNotRestoredTest();
 	void DocumentStateIsStoredBeforeContextTest();
 

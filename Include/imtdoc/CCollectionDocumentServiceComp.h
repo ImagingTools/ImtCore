@@ -6,7 +6,6 @@
 #include <imod/CMultiModelDispatcherBase.h>
 
 // ImtCore includes
-// ImtCore includes
 #include <imtdoc/TCollectionDocumentServiceWrap.h>
 #include <imtdoc/CDocumentServiceComp.h>
 
@@ -25,6 +24,10 @@ namespace imtdoc
 	\c TCollectionDocumentServiceWrap<CDocumentServiceComp> and adds only
 	the \c "Collection" reference to the \c IObjectCollection that provides
 	persistent storage (required).
+
+	In single-copy mode the opened document, shared by all users, is updated
+	when its object is changed in the collection past the document, unless it
+	has unsaved changes. The own copies of the users are never updated.
 
 	Single-copy mode (\c "IsSingleCopyMode") and state persistence of the opened
 	documents (\c "StateFilePath", \c "StatePersistenceEnabler") are inherited

@@ -694,19 +694,6 @@ QtObject {
 		})
 	}
 
-	// Another user has changed the object: a document without unsaved changes shows the new state
-	function followSourceRevision(objectId, revision){
-		let documentData = getDocumentDataById(objectId)
-		if (!documentData || documentData.isNew || documentData.isDirty || documentData.isSaving || !documentData.modelInitialized){
-			return
-		}
-
-		let documentDataController = documentData.documentDataController
-		if (documentDataController && documentDataController.followSourceRevision !== undefined){
-			documentDataController.followSourceRevision(revision)
-		}
-	}
-
 	function objectHasUnsavedChanges(objectId){
 		return documentIsDirty(objectId)
 	}
@@ -998,10 +985,6 @@ QtObject {
 
 			onIsDirtyChanged: {
 				updateSaveCommand()
-
-				if (documentDataController && documentDataController.isModelChanged !== undefined){
-					documentDataController.isModelChanged = isDirty
-				}
 
 				documentManager.documentIsDirtyChanged(documentId, isDirty);
 			}

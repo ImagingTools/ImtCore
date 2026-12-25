@@ -970,7 +970,7 @@ void CCollectionDocumentServiceTest::SaveDocumentExistingDocumentTest()
 }
 
 
-void CCollectionDocumentServiceTest::SaveOutdatedDocumentIsRefusedTest()
+void CCollectionDocumentServiceTest::TheLastSaveCountsTest()
 {
 	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
 	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
@@ -985,13 +985,11 @@ void CCollectionDocumentServiceTest::SaveOutdatedDocumentIsRefusedTest()
 
 	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
 
-	const imtdoc::IDocumentService::TaskResult result = SaveDocument(TEST_USER_ID_2, docId2);
-	QCOMPARE(result.status, imtdoc::IDocumentService::OS_FAILED);
-	QVERIFY(!result.errorMessage.isEmpty());
+	QCOMPARE(SaveDocument(TEST_USER_ID_2, docId2).status, imtdoc::IDocumentService::OS_OK);
 
 	imtbase::IObjectCollection::DataPtr dataPtr;
 	QVERIFY(collection.GetObjectData(TEST_OBJECT_ID, dataPtr));
-	QCOMPARE(dynamic_cast<const CMockDocumentObject*>(dataPtr.GetPtr())->GetData(), QByteArray("first"));
+	QCOMPARE(dynamic_cast<const CMockDocumentObject*>(dataPtr.GetPtr())->GetData(), QByteArray("second"));
 }
 
 
@@ -1003,7 +1001,6 @@ void CCollectionDocumentServiceTest::SaveDocumentTwiceTest()
 
 	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
 
-	// The own save does not make the document outdated
 	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
 	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
 }
@@ -1061,7 +1058,7 @@ void CCollectionDocumentServiceTest::ChangedObjectKeepsUnsavedChangesTest()
 	QCoreApplication::processEvents();
 
 	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("unsaved"));
-	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_FAILED);
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
 }
 
 
@@ -2156,30 +2153,6 @@ void CCollectionDocumentServiceTest::StateFileWorkspacesRoundTripTest()
 	QCOMPARE(restored.workspaceDocumentIds, state.workspaceDocumentIds);
 	QCOMPARE(restored.documents.keys(), state.documents.keys());
 	QCOMPARE(restored.documents.value("doc-1").documentSourceRef, documentInfo.documentSourceRef);
-}
-
-
-void CCollectionDocumentServiceTest::StateFileKeepsSourceRevisionTest()
-{
-	CDocumentServiceStateFormat::DocumentInfo documentInfo;
-	documentInfo.documentId = "doc-1";
-	documentInfo.typeId = TEST_TYPE_ID;
-	documentInfo.documentSourceRef = TEST_OBJECT_ID;
-	documentInfo.sourceRevision.currentRevision = 3;
-	documentInfo.sourceRevision.lastRevision = 4;
-
-	CDocumentServiceStateFormat::DocumentInfo documentWithoutRevision = documentInfo;
-	documentWithoutRevision.documentId = "doc-2";
-	documentWithoutRevision.sourceRevision = {};
-
-	CDocumentServiceStateFormat::ServiceState state;
-	state.documents.insert(documentInfo.documentId, documentInfo);
-	state.documents.insert(documentWithoutRevision.documentId, documentWithoutRevision);
-
-	CDocumentServiceStateFormat::ServiceState restored;
-	QVERIFY(CDocumentServiceStateFormat::ServiceStateFromJson(CDocumentServiceStateFormat::ServiceStateToJson(state), restored));
-	QVERIFY(restored.documents.value("doc-1").sourceRevision == documentInfo.sourceRevision);
-	QVERIFY(!restored.documents.value("doc-2").sourceRevision.IsValid());
 }
 
 

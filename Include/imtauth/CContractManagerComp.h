@@ -397,7 +397,7 @@ private:
 		where it does not end any more, they stay.
 	*/
 	void ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework);
-	void ChangeEndUnderFramework(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& previousEnd, const QDateTime& end, const QString& frameworkName);
+	void ChangeEndUnderFramework(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& end, const QString& frameworkName);
 
 	/**
 		How the initiator knows an organization: false when it does not.

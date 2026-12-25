@@ -101,6 +101,38 @@ bool IsFrameworkEndEarlier(const QDateTime& frameworkEnd, const QDateTime& party
 }
 
 
+/**
+	Set the end that the framework contract has now for the party. The own notice of the party is kept beside it: the
+	earlier of both counts.
+*/
+void SetFrameworkEnd(IContractInfo& contract, int partyIndex, const QDateTime& frameworkEnd, const QString& frameworkName, const QDateTime& now)
+{
+	IContractInfo::Parties parties = contract.GetParties();
+	IContractInfo::Party& party = parties[partyIndex];
+
+	// Without the framework only the own notice counts
+	if (party.isEndedByFramework){
+		party.isEndedByFramework = false;
+		party.withdrawAt = party.ownWithdrawAt;
+		party.withdrawReason = party.ownWithdrawReason;
+		party.state = party.withdrawAt.isValid() ? IContractInfo::PS_NOTICE_GIVEN : IContractInfo::PS_SIGNED;
+		party.ownWithdrawAt = QDateTime();
+		party.ownWithdrawReason.clear();
+		contract.SetParties(parties);
+	}
+
+	if (IsFrameworkEndEarlier(frameworkEnd, GetPartyEnd(contract, party, now), now)){
+		party.isEndedByFramework = true;
+		party.ownWithdrawAt = party.withdrawAt;
+		party.ownWithdrawReason = party.withdrawReason;
+		party.withdrawAt = frameworkEnd;
+		party.withdrawReason = GetFrameworkEndReason(frameworkName);
+		party.state = frameworkEnd <= now ? IContractInfo::PS_WITHDRAWN : IContractInfo::PS_NOTICE_GIVEN;
+		contract.SetParties(parties);
+	}
+}
+
+
 bool IsConcludedState(ContractState state)
 {
 	return state == CS_SIGNED || state == CS_ACTIVE;
@@ -2066,6 +2098,9 @@ bool CContractManagerComp::RevokeNotice(const ContractActor& actor, const QByteA
 		party.withdrawReason.clear();
 		party.stateChangedAt = now;
 		contract.SetParties(parties);
+
+		// The framework contract may end later than the notice, but before this contract
+		SetFrameworkEnd(contract, FindContractParty(parties, actor.tenantId), frameworkEnd, frameworkName, now);
 
 		record.journal.append(CreateEntry(actor, IContractEventInfo::ET_NOTICE_REVOKED));
 		record.events.append(CreateTenantEvent(TenantEvent::s_contractNoticeRevoked, contract, actor.tenantId, GetContractPartyTenantIds(contract)));
@@ -4935,9 +4970,9 @@ bool CContractManagerComp::ApplyFrameworkEnd(IContractInfo& contract, QString& e
 {
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	IContractInfo::Parties parties = contract.GetParties();
-	for (IContractInfo::Party& party : parties){
+	for (int i = 0; i < parties.size(); ++i){
 		QString frameworkName;
-		const QDateTime frameworkEnd = GetFrameworkEnd(contract, party.tenantId, now, frameworkName);
+		const QDateTime frameworkEnd = GetFrameworkEnd(contract, parties[i].tenantId, now, frameworkName);
 		if (!frameworkEnd.isValid()){
 			continue;
 		}
@@ -4948,10 +4983,12 @@ bool CContractManagerComp::ApplyFrameworkEnd(IContractInfo& contract, QString& e
 			return false;
 		}
 
-		if (IsFrameworkEndEarlier(frameworkEnd, GetPartyEnd(contract, party, now), now)){
-			party.state = IContractInfo::PS_NOTICE_GIVEN;
-			party.withdrawAt = frameworkEnd;
-			party.withdrawReason = GetFrameworkEndReason(frameworkName);
+		SetFrameworkEnd(contract, i, frameworkEnd, frameworkName, now);
+	}
+
+	parties = contract.GetParties();
+	for (IContractInfo::Party& party : parties){
+		if (party.isEndedByFramework){
 			party.stateChangedAt = now;
 		}
 	}
@@ -5039,7 +5076,7 @@ void CContractManagerComp::ChangeContractsUnder(const IContractInfo& previous, c
 				}
 
 				if (isUnderFramework){
-					ChangeEndUnderFramework(*contractPtr, party.tenantId, previousEnd, end, framework.GetName());
+					ChangeEndUnderFramework(*contractPtr, party.tenantId, end, framework.GetName());
 				}
 			}
 		} while (!cursor.isEmpty());
@@ -5050,49 +5087,46 @@ void CContractManagerComp::ChangeContractsUnder(const IContractInfo& previous, c
 void CContractManagerComp::ChangeEndUnderFramework(
 			const IContractInfo& contract,
 			const QByteArray& tenantId,
-			const QDateTime& previousEnd,
 			const QDateTime& end,
 			const QString& frameworkName)
 {
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	IContractInfoUniquePtr changedPtr = CopyContract(contract);
-	IContractInfo::Parties parties = contract.GetParties();
-	const int partyIndex = FindContractParty(parties, tenantId);
+	const IContractInfo::Parties previousParties = contract.GetParties();
+	const int partyIndex = FindContractParty(previousParties, tenantId);
 	if (!changedPtr.IsValid() || partyIndex < 0){
 		return;
 	}
 
+	const IContractInfo::Party& previousParty = previousParties[partyIndex];
+	if (previousParty.state != IContractInfo::PS_SIGNED && (previousParty.state != IContractInfo::PS_NOTICE_GIVEN || previousParty.withdrawAt <= now)){
+		return;
+	}
+
+	SetFrameworkEnd(*changedPtr, partyIndex, end, frameworkName, now);
+
+	IContractInfo::Parties parties = changedPtr->GetParties();
 	IContractInfo::Party& party = parties[partyIndex];
-	if (party.state != IContractInfo::PS_SIGNED && (party.state != IContractInfo::PS_NOTICE_GIVEN || party.withdrawAt <= now)){
+	if (party == previousParty){
 		return;
 	}
 
 	JournalEntry entry;
 	entry.tenantId = tenantId;
+	entry.comment = party.withdrawReason;
 	QString eventType;
-
-	// The notice came from the framework: its new end counts, or none
-	if (party.state == IContractInfo::PS_NOTICE_GIVEN && party.withdrawAt == previousEnd){
-		party.state = IContractInfo::PS_SIGNED;
-		party.withdrawAt = QDateTime();
-		party.withdrawReason.clear();
-		changedPtr->SetParties(parties);
+	if (party.state == IContractInfo::PS_SIGNED){
 		entry.type = IContractEventInfo::ET_NOTICE_REVOKED;
 		eventType = TenantEvent::s_contractNoticeRevoked;
 	}
-
-	if (IsFrameworkEndEarlier(end, GetPartyEnd(*changedPtr, party, now), now)){
-		const bool hasLeft = end <= now;
-		party.state = hasLeft ? IContractInfo::PS_WITHDRAWN : IContractInfo::PS_NOTICE_GIVEN;
-		party.withdrawAt = end;
-		party.withdrawReason = GetFrameworkEndReason(frameworkName);
-		entry.type = hasLeft ? IContractEventInfo::ET_WITHDRAWN : IContractEventInfo::ET_NOTICE_GIVEN;
-		entry.comment = party.withdrawReason;
-		eventType = hasLeft ? TenantEvent::s_contractWithdrawn : TenantEvent::s_contractNoticeGiven;
+	else if (party.state == IContractInfo::PS_WITHDRAWN){
+		entry.type = IContractEventInfo::ET_WITHDRAWN;
+		eventType = TenantEvent::s_contractWithdrawn;
 	}
-
-	if (eventType.isEmpty()){
-		return;
+	else{
+		// The end of the framework, or the own notice that counts again without it
+		entry.type = IContractEventInfo::ET_NOTICE_GIVEN;
+		eventType = TenantEvent::s_contractNoticeGiven;
 	}
 
 	party.stateChangedAt = now;

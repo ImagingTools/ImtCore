@@ -140,7 +140,7 @@ protected:
 	/**
 		Must be called after the object \a objectId was changed in the collection. The opened documents of the object
 		without unsaved changes are updated later in the main thread, when the write is finished. A document with
-		unsaved changes is kept, but it can not be saved any more: this would undo the change of the object.
+		unsaved changes is kept: the last save counts.
 		Can be called from any thread.
 	*/
 	void OnCollectionObjectChanged(const QByteArray& objectId);
@@ -371,7 +371,7 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadStarted(
 	bool success = false;
 	if (collPtr != nullptr){
 		if (revision < 0){
-			// Read before the data: a write in between is then found when the document is saved
+			// Read before the data: after a write in between the document is read again
 			sourceRevision = GetSourceRevision(imtdoc::ObjectIdToSourceRef(objectId));
 			success = collPtr->GetObjectData(objectId, dataPtr);
 		}
@@ -961,16 +961,9 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			return;
 		}
 
-		// The document was read before the last change of the object: saving it would undo this change
-		if (workingDocumentPtr->sourceRevision.IsValid()){
-			const imtbase::IUpdateRevisionBase::RevisionState storedRevision = GetSourceRevision(workingDocumentPtr->documentSourceRef);
-			if (workingDocumentPtr->sourceRevision != storedRevision){
-				const QString message = storedRevision.isCurrentActive
-							? QStringLiteral("The document was changed in the meantime, for example by another user. Close it without saving, open it again and repeat your changes.")
-							: QStringLiteral("The document was removed in the meantime, for example by another user. Your changes can not be saved.");
-				this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, message});
-				return;
-			}
+		if (!GetSourceRevision(workingDocumentPtr->documentSourceRef).isCurrentActive){
+			this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, QStringLiteral("The document was removed in the meantime, for example by another user. Your changes can not be saved.")});
+			return;
 		}
 
 		// Update object
@@ -987,11 +980,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 
 			istd::CChangeNotifier notifier(this);
 
-			// The revision written here and not the one that is stored now: another user can have replaced it already
-			if (workingDocumentPtr->sourceRevision.IsValid()){
-				++workingDocumentPtr->sourceRevision.lastRevision;
-				workingDocumentPtr->sourceRevision.currentRevision = workingDocumentPtr->sourceRevision.lastRevision;
-			}
+			workingDocumentPtr->sourceRevision = GetSourceRevision(workingDocumentPtr->documentSourceRef);
 
 			if (!updatedName.isEmpty()){
 				workingDocumentPtr->name = updatedName;

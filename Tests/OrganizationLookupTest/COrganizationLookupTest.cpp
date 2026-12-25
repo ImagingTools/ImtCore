@@ -4297,6 +4297,69 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 }
 
 
+void COrganizationLookupTest::testContracts_OwnNoticeOutlivesTheFrameworkNotice()
+{
+	CContractFixture fixture;
+	fixture.AddSnapshot("ProLife");
+	const QByteArray tenantId = "11111111-1111-4111-8111-111111111111";
+	const imtauth::ContractActor actor = {tenantId, "user", QStringLiteral("User"), "ProLife"};
+
+	const QByteArray framework = fixture.Add("ProLife", "subscriber");
+	const QByteArray child = fixture.Add("ProLife", "subscriber");
+	const QByteArray laterFramework = fixture.Add("ProLife", "subscriber");
+	const QByteArray earlierChild = fixture.Add("ProLife", "subscriber");
+	fixture.SignUnderFramework(framework, QByteArray());
+	fixture.SignUnderFramework(child, framework);
+	fixture.SignUnderFramework(laterFramework, QByteArray());
+	fixture.SignUnderFramework(earlierChild, laterFramework);
+
+	const auto setNoticeDays = [&](const QByteArray& contractId, int days){
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		fixture.contracts->GetObjectData(contractId, dataPtr);
+		imtauth::IContractInfo* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		imtauth::IContractInfo::Parties parties = contractPtr->GetParties();
+		for (imtauth::IContractInfo::Party& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+		}
+		contractPtr->SetParties(parties);
+		contractPtr->SetTerminationNoticeDays(days);
+		fixture.contracts->SetObjectData(contractId, *contractPtr);
+	};
+	const auto getParty = [&](const QByteArray& contractId){
+		return fixture.manager->GetContract(contractId)->GetParties()[0];
+	};
+	setNoticeDays(framework, 10);
+	setNoticeDays(child, 30);
+	setNoticeDays(laterFramework, 40);
+	setNoticeDays(earlierChild, 30);
+
+	// The own notice of 30 days, then the framework ends in 10 days: the earlier end counts
+	QString error;
+	QVERIFY2(fixture.manager->GiveNotice(actor, child, QStringLiteral("Own reason"), false, error), qPrintable(error));
+	const QDateTime ownEnd = getParty(child).withdrawAt;
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QCOMPARE(getParty(child).withdrawAt, getParty(framework).withdrawAt);
+	QVERIFY(getParty(child).withdrawAt < ownEnd);
+
+	// The framework goes on: the organization leaves by its own notice, and may revoke it
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QCOMPARE(int(getParty(child).state), int(imtauth::IContractInfo::PS_NOTICE_GIVEN));
+	QCOMPARE(getParty(child).withdrawAt, ownEnd);
+	QCOMPARE(getParty(child).withdrawReason, QStringLiteral("Own reason"));
+	QVERIFY2(fixture.manager->RevokeNotice(actor, child, error), qPrintable(error));
+	QCOMPARE(int(getParty(child).state), int(imtauth::IContractInfo::PS_SIGNED));
+
+	// The own notice ends before the framework does: revoked, the end of the framework counts
+	QVERIFY2(fixture.manager->GiveNotice(actor, earlierChild, QString(), false, error), qPrintable(error));
+	const QDateTime earlierEnd = getParty(earlierChild).withdrawAt;
+	QVERIFY2(fixture.manager->GiveNotice(actor, laterFramework, QString(), false, error), qPrintable(error));
+	QCOMPARE(getParty(earlierChild).withdrawAt, earlierEnd);
+	QVERIFY2(fixture.manager->RevokeNotice(actor, earlierChild, error), qPrintable(error));
+	QCOMPARE(int(getParty(earlierChild).state), int(imtauth::IContractInfo::PS_NOTICE_GIVEN));
+	QCOMPARE(getParty(earlierChild).withdrawAt, getParty(laterFramework).withdrawAt);
+}
+
+
 void COrganizationLookupTest::testContracts_TemplateFollowsThePermissionsOfTheOrganization()
 {
 	CContractFixture fixture;

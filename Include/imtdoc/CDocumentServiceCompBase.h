@@ -129,7 +129,6 @@ protected:
 		QString name;
 		bool isReadOnly = false;
 		bool singleDocumentInstance = false;
-		imtbase::IUpdateRevisionBase::RevisionState sourceRevision;
 	};
 	typedef QMap<QByteArray, DocumentInfo> DocumentInfoMap;
 

@@ -50,13 +50,7 @@ Item {
 	}
 
 	function requestAccess(){
-		if (!objectAccessFollower.documentManager || objectAccessFollower.isRefused){
-			return
-		}
-
-		// A document service of the server follows the stored documents itself and asks for the access only
-		let followsRevisions = objectAccessFollower.documentManager.followSourceRevision !== undefined
-		if (!objectAccessFollower.accessKnown && !followsRevisions){
+		if (!objectAccessFollower.documentManager || objectAccessFollower.isRefused || !objectAccessFollower.accessKnown){
 			return
 		}
 
@@ -83,12 +77,6 @@ Item {
 		}
 	}
 
-	function followRevision(objectId, sourceRevision){
-		if (objectAccessFollower.documentManager.followSourceRevision !== undefined){
-			objectAccessFollower.documentManager.followSourceRevision(objectId, sourceRevision)
-		}
-	}
-
 	GetDocumentAccessInput {
 		id: accessInput
 		m_collectionId: objectAccessFollower.collectionId
@@ -104,7 +92,6 @@ Item {
 					for (let i = 0; m_items && i < m_items.count; ++i){
 						let item = m_items.get(i).item
 						objectAccessFollower.applyAccess(item.m_objectId, item.m_accessLevel, item.m_isSystem === true)
-						objectAccessFollower.followRevision(item.m_objectId, item.m_sourceRevision)
 					}
 				}
 			}

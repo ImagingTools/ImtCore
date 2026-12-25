@@ -32,6 +32,7 @@ private slots:
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheFrameworkFirst();
 	void testContracts_ContractEndsWithItsFramework();
+	void testContracts_OwnNoticeOutlivesTheFrameworkNotice();
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
 	void testContracts_SystemRoleHasTheTemplateOfEachOrganization();
 	void testContracts_SystemTypeTakesTheRolesOfTheOrganization();

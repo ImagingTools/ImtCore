@@ -35,17 +35,6 @@ static const QByteArray s_contractFilterHeaderId = QByteArrayLiteral("contractFi
 static const QByteArray s_sharingAccessFieldId = QByteArrayLiteral("sharingAccess");
 
 /**
-	Field of the representation of an object and of the input of its update: the revision the representation was made from.
-*/
-static const QByteArray s_sourceRevisionFieldId = QByteArrayLiteral("sourceRevision");
-
-/**
-	Field of the input of a request for an object: the representation has the field sourceRevision. The typed models of
-	the clients do not know this field, so it is given on demand only.
-*/
-static const QByteArray s_includeSourceRevisionFieldId = QByteArrayLiteral("includeSourceRevision");
-
-/**
 	List item fields of the collections with document sharing: the contracts the document is shared under as the requesting
 	organization sees them (its own shares, or the ones giving it access), and the organization that shared a received document.
 */

@@ -120,6 +120,11 @@ public:
 		/// When a party that gave notice leaves, or left
 		QDateTime withdrawAt;
 		QString withdrawReason;
+		/// The time and the reason above come from the end of the framework contract, not from a notice of the party
+		bool isEndedByFramework = false;
+		/// The own notice of the party while the earlier end of the framework contract counts: it counts again without that end
+		QDateTime ownWithdrawAt;
+		QString ownWithdrawReason;
 		/// The party does not want the contract to be renewed again
 		QDateTime nonRenewalNoticeAt;
 

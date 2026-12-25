@@ -982,6 +982,13 @@ void CContractTest::testStoredJson_PartyWithoutKindIsAnOrganization()
 	FillInternalContract(contract, "rules", {"A"}, 0, 0);
 	contract.SetPersonalAcceptanceRequired(false);
 	contract.SetTransitionPeriodDays(7);
+	imtauth::IContractInfo::Parties parties = contract.GetParties();
+	parties[0].state = imtauth::IContractInfo::PS_NOTICE_GIVEN;
+	parties[0].withdrawAt = Day(10);
+	parties[0].isEndedByFramework = true;
+	parties[0].ownWithdrawAt = Day(30);
+	parties[0].ownWithdrawReason = QStringLiteral("Own reason");
+	contract.SetParties(parties);
 
 	// Stored with the fields they are read back
 	imtauth::CContractInfo readContract;
@@ -992,6 +999,12 @@ void CContractTest::testStoredJson_PartyWithoutKindIsAnOrganization()
 	QVERIFY(ReadWithoutKey(contract, "Kind", readContract));
 	QCOMPARE(readContract.GetParties().size(), 3);
 	QVERIFY(!imtauth::IsInternalContract(readContract));
+
+	// The end of a party stored before the ends of framework contracts is its own notice
+	QVERIFY(ReadWithoutKey(contract, "FrameworkEnd", readContract));
+	QCOMPARE(readContract.GetParties()[0].withdrawAt, Day(10));
+	QVERIFY(!readContract.GetParties()[0].isEndedByFramework);
+	QVERIFY(!readContract.GetParties()[0].ownWithdrawAt.isValid());
 
 	QVERIFY(ReadWithoutKey(contract, "PersonalAcceptanceRequired", readContract));
 	QVERIFY(readContract.IsPersonalAcceptanceRequired());

@@ -22,7 +22,7 @@ void CCollectionDocumentServiceComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
-	if (m_collectionModelCompPtr.IsValid()){
+	if (IsSingleCopyMode() && m_collectionModelCompPtr.IsValid()){
 		m_collectionObserver.RegisterModel(m_collectionModelCompPtr.GetPtr());
 	}
 }

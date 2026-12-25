@@ -27,14 +27,7 @@ QtObject {
 	property string addPermissionPath: "";
 	property string updatePermissionPath: "";
 
-	// Revision the model was read from or saved to, empty if the server does not tell it. It refuses to save an outdated one
-	property string sourceRevision: ""
-	// Set by the workspace of the document: a changed model is not replaced by a newer one of the server
-	property bool isModelChanged: false
-
-	// What the last save sent, kept while it is not known whether the server has stored it: its answer was lost
-	property var unansweredModel: null
-	property bool isAnswerLost: false
+	// The answer to the insertion was lost: it is not known whether the server has stored the new document
 	property bool isInsertUnanswered: false
 
 	property string subscriptionCommandId;
@@ -111,7 +104,6 @@ QtObject {
 	function setupGetRequestInputData(){
 		getRequestInputParam.InsertField ("id", getDocumentId());
 		getRequestInputParam.InsertField("typeId", getDocumentTypeId());
-		getRequestInputParam.InsertField("includeSourceRevision", true);
 		if (collectionId !== ""){
 			getRequestInputParam.InsertField("collectionId", collectionId);
 		}
@@ -134,9 +126,6 @@ QtObject {
 		updateRequestInputParam.InsertField("typeId", getDocumentTypeId());
 		updateRequestInputParam.InsertField("name", getDocumentName());
 		updateRequestInputParam.InsertField("description", getDocumentDescription());
-		if (container.sourceRevision !== ""){
-			updateRequestInputParam.InsertField("sourceRevision", container.sourceRevision);
-		}
 		if (collectionId !== ""){
 			updateRequestInputParam.InsertField("collectionId", collectionId);
 		}
@@ -148,59 +137,9 @@ QtObject {
 		gqlGetModel.getData();
 	}
 
-	// Reads the document again after a change of another user
-	function followSourceRevision(revision){
-		if (!revision || container.sourceRevision === "" || container.sourceRevision === revision || container.isModelChanged){
-			return
-		}
-
-		gqlGetModel.isFollowing = true
-		container.updateDocumentModel()
-	}
-
-	function rememberSentModel(isInsert){
-		if (container.unansweredModel){
-			container.unansweredModel.destroy()
-		}
-
-		let model = container.getDocumentModel()
-		container.unansweredModel = model && model.copyMe !== undefined ? model.copyMe() : null
-		container.isInsertUnanswered = isInsert
-		container.isAnswerLost = false
-	}
-
-	// Is the stored document the one that was sent? Override it if the server changes the document when it stores it
-	function isStoredAsSent(storedObject, sentObject){
-		return container.isSameContent(storedObject, sentObject)
-	}
-
-	// An empty value may be left out of an answer
-	function isSameContent(first, second){
-		if (first === null || first === undefined || first === "" || second === null || second === undefined || second === ""){
-			return container.isEmptyValue(first) && container.isEmptyValue(second)
-		}
-
-		if (typeof first !== "object" || typeof second !== "object"){
-			return first === second
-		}
-
-		let keys = Object.keys(first).concat(Object.keys(second))
-		for (let i = 0; i < keys.length; i++){
-			if (keys[i] !== "__typename" && !container.isSameContent(first[keys[i]], second[keys[i]])){
-				return false
-			}
-		}
-
-		return true
-	}
-
-	function isEmptyValue(value){
-		return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)
-	}
-
 	function insertDocument(){
-		if (container.isAnswerLost){
-			storedRequest.ask(true)
+		if (container.isInsertUnanswered){
+			storedRequest.ask()
 			return
 		}
 
@@ -208,48 +147,6 @@ QtObject {
 	}
 
 	function saveDocument(){
-		if (container.isAnswerLost){
-			storedRequest.ask(false)
-			return
-		}
-
-		container.sendUpdate()
-	}
-
-	// The answer of the last save was lost and the server was asked for the document
-	function repeatSave(isInsert, itemObject){
-		container.isAnswerLost = false
-
-		if (!itemObject){
-			if (isInsert){
-				container.sendInsert()
-			}
-			else{
-				container.sendUpdate()
-			}
-			return
-		}
-
-		let revision = itemObject["sourceRevision"] ? String(itemObject["sourceRevision"]) : ""
-		delete itemObject["sourceRevision"]
-
-		// The ID of a new document is its own one, so the stored document can only be this one
-		let isStored = isInsert
-		if (!isStored && container.unansweredModel && revision !== container.sourceRevision){
-			isStored = container.isStoredAsSent(itemObject, JSON.parse(container.unansweredModel.toJson()))
-		}
-
-		if (isStored){
-			container.sourceRevision = revision
-
-			let model = container.getDocumentModel()
-			if (container.unansweredModel && model.isEqualWithModel(container.unansweredModel)){
-				container.saved(container.getDocumentId(), "")
-				return
-			}
-		}
-
-		// A change of another user is refused by the server
 		container.sendUpdate()
 	}
 
@@ -262,7 +159,7 @@ QtObject {
 			documentModel.m_id = documentId;
 		}
 
-		container.rememberSentModel(true)
+		container.isInsertUnanswered = false
 		gqlAddModel.save();
 	}
 
@@ -275,7 +172,6 @@ QtObject {
 			documentModel.m_id = documentId;
 		}
 
-		container.rememberSentModel(false)
 		gqlUpdateModel.save();
 	}
 
@@ -311,19 +207,9 @@ QtObject {
 		return headers
 	}
 
-	function __noteLostAnswer(state){
-		if (state === "Error"){
-			container.isAnswerLost = true
-		}
-	}
-
-	// Asks whether the last save has reached the server
+	// Asks whether the insertion has reached the server
 	property GqlRequest storedRequest: GqlRequest {
-		property bool isInsert: false
-
-		function ask(isInsert){
-			this.isInsert = isInsert
-
+		function ask(){
 			container.setupGetRequestInputData()
 
 			let query = Gql.GqlRequest("query", container.gqlGetCommandId)
@@ -345,7 +231,12 @@ QtObject {
 				let responseObj = JSON.parse(this.json)
 				let itemObject = responseObj && responseObj["data"] ? responseObj["data"][container.gqlGetCommandId] : null
 				let isFound = !container.parseGqlErrors(responseObj) && itemObject
-				container.repeatSave(this.isInsert, isFound ? itemObject : null)
+				if (isFound){
+					container.sendUpdate()
+				}
+				else{
+					container.sendInsert()
+				}
 			}
 		}
 	}
@@ -372,7 +263,6 @@ QtObject {
 
 			var queryFields = Gql.GqlObject("updatedNotification");
 			queryFields.InsertField("id");
-			queryFields.InsertField("sourceRevision");
 			query.AddField(queryFields);
 
 			var gqlData = query.GetQuery();
@@ -387,7 +277,6 @@ QtObject {
 		}
 
 		onStateChanged: {
-			container.__noteLostAnswer(state)
 			container.__reportFailure(state)
 			if (state === "Ready"){
 				let responseObj = JSON.parse(this.json)
@@ -414,8 +303,6 @@ QtObject {
 							documentId = dataObject["id"]
 						}
 
-						container.sourceRevision = dataObject["sourceRevision"] ? String(dataObject["sourceRevision"]) : ""
-
 						container.saved(documentId, "");
 					}
 				}
@@ -428,9 +315,6 @@ QtObject {
 	}
 
 	property GqlRequest gqlGetModel: GqlRequest {
-		// The document is open already and read again
-		property bool isFollowing: false
-
 		function getData(){
 			var query = Gql.GqlRequest("query", container.gqlGetCommandId);
 
@@ -454,16 +338,6 @@ QtObject {
 		}
 
 		onStateChanged: {
-			let isFollowing = this.isFollowing
-			if (state !== "Loading"){
-				this.isFollowing = false
-			}
-
-			// The document stays as it is, the server refuses to save it when it is outdated
-			if (isFollowing && (state === "Error" || state === "Forbidden")){
-				return
-			}
-
 			container.__reportFailure(state)
 			if (state === "Ready"){
 				let responseObj = JSON.parse(this.json)
@@ -474,15 +348,8 @@ QtObject {
 
 				let parsedError = container.parseGqlErrors(responseObj);
 				if (parsedError) {
-					if (!isFollowing){
-						container.error(parsedError.message, parsedError.type);
-					}
+					container.error(parsedError.message, parsedError.type);
 					return;
-				}
-
-				// The user has begun to change the document while it was read
-				if (isFollowing && container.isModelChanged){
-					return
 				}
 
 				if ("data" in responseObj){
@@ -491,20 +358,9 @@ QtObject {
 					
 					let objectData = container.documentModelComp.createObject(container);
 					if (objectData){
-						// The model of the document has no property for it
-						let revision = itemObject["sourceRevision"] ? String(itemObject["sourceRevision"]) : ""
-						delete itemObject["sourceRevision"]
-
 						objectData.fromObject(itemObject);
 
-						container.sourceRevision = revision
-
-						let previousModel = container.documentModel
 						container.documentModel = objectData;
-
-						if (isFollowing && previousModel){
-							previousModel.destroy()
-						}
 					}
 				}
 			}
@@ -518,7 +374,6 @@ QtObject {
 
 			var queryFields = Gql.GqlObject("addedNotification");
 			queryFields.InsertField("id");
-			queryFields.InsertField("sourceRevision");
 			query.AddField(queryFields);
 
 			var gqlData = query.GetQuery();
@@ -533,7 +388,9 @@ QtObject {
 		}
 
 		onStateChanged: {
-			container.__noteLostAnswer(state)
+			if (state === "Error"){
+				container.isInsertUnanswered = true
+			}
 			container.__reportFailure(state)
 			if (state === "Ready"){
 				let responseObj = JSON.parse(this.json)
@@ -560,8 +417,6 @@ QtObject {
 					if ("id" in dataObject){
 						documentId = dataObject["id"];
 					}
-
-					container.sourceRevision = dataObject["sourceRevision"] ? String(dataObject["sourceRevision"]) : ""
 
 					container.saved(documentId, "");
 				}

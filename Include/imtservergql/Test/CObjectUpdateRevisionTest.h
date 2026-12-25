@@ -7,18 +7,13 @@
 
 
 /**
-	The revision of an object in the requests of a collection controller: the representation tells it, an update made
-	from an older one is refused, an update without it is written as before.
+	An update that also renames the object makes one revision, if its changes tell the new name.
 */
 class CObjectUpdateRevisionTest: public QObject
 {
 	Q_OBJECT
 
 private slots:
-	void RepresentationTellsTheRevisionTest();
-	void UpdateFromTheStoredRevisionTellsTheNewOneTest();
-	void UpdateFromAnOlderRevisionIsRefusedTest();
-	void UpdateWithoutARevisionIsWrittenTest();
 	void RenamingUpdateIsOneRevisionTest_data();
 	void RenamingUpdateIsOneRevisionTest();
 };
