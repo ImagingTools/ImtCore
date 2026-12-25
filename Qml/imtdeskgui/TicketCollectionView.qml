@@ -470,6 +470,21 @@ RemoteCollectionView {
 					property bool accessLost: false
 					property bool __isShown: false
 
+					// The state the server knows, to see what an update changes
+					property string __knownStatus: ""
+					// The server completes the sent change: a new comment gets its ID, a status sets the fields that depend on it
+					property bool __isCompletedByServer: false
+
+					function __hasNewComments(){
+						let comments = representationModel.hasComments() ? representationModel.m_comments : null
+						for (let i = comments ? comments.count - 1 : -1; i >= 0; --i){
+							if (!comments.get(i).item.m_id){
+								return true
+							}
+						}
+						return false
+					}
+
 					function updateRepresentationFromDocument(){
 						startUpdateRepresentation(documentId, representationModel)
 
@@ -481,6 +496,10 @@ RemoteCollectionView {
 
 					function updateDocumentFromRepresentation(){
 						startUpdateDocument(documentId)
+
+						if (root.__hasNewComments() || String(representationModel.m_workflowStatus) !== root.__knownStatus){
+							root.__isCompletedByServer = true
+						}
 
 						updateTicketInput.m_documentId = documentId
 						updateTicketInput.m_ticket = representationModel
@@ -498,6 +517,7 @@ RemoteCollectionView {
 									root.__isShown = true
 									root.accessLost = false
 									root.representationModel.copyFrom(this)
+									root.__knownStatus = String(m_workflowStatus)
 									root.representationUpdated(root.documentId, root.representationModel)
 								}
 							}
@@ -526,6 +546,11 @@ RemoteCollectionView {
 								onFinished: {
 									if (m_status === "Success"){
 										root.documentUpdated(root.documentId)
+										// Any other change is in the representation already
+										if (root.__isCompletedByServer && updateTicketRequest.isLatestResponse()){
+											root.__isCompletedByServer = false
+											root.updateRepresentationFromDocument()
+										}
 									}
 									else{
 										root.updateDocumentFailed(root.documentId, m_message)

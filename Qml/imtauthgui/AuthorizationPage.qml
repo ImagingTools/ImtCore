@@ -39,9 +39,6 @@ Rectangle {
 	
 	property bool isAuthenticating: false;
 
-	// Why the last sign-in was refused, shown in the form until the next attempt
-	property string refusalText: "";
-
 	// The password was right and the server asks for the code of the second factor
 	property bool isMfaStep: false;
 	// The external sign-in waits for the code of the second factor
@@ -108,8 +105,13 @@ Rectangle {
 	// Every new attempt starts without the answer to the last one
 	onIsAuthenticatingChanged: {
 		if (authPageContainer.isAuthenticating){
-			authPageContainer.refusalText = "";
+			PopupManager.closeMessage("LoginFailed");
 		}
+	}
+
+	// Tells why the sign-in was refused, until the message is closed or the next attempt
+	function showRefusal(message){
+		PopupManager.addErrorMessage(message, false, "LoginFailed");
 	}
 
 	onVisibleChanged: {
@@ -126,7 +128,7 @@ Rectangle {
 			var errorText = (message && message !== "") ? message : qsTr("Username or password is incorrect");
 			// Replaces the reason shown on loading
 			PopupManager.closeMessage("SuperuserCheckFailed");
-			authPageContainer.refusalText = errorText;
+			authPageContainer.showRefusal(errorText);
 
 			// A notification that could not be read is shown as none: read it again, the refusal may be for it
 			AuthorizationController.loadSystemUseNotification();
@@ -159,7 +161,7 @@ Rectangle {
 		function onExternalLoginMfaRequired(message){
 			// The code was asked for already: it was wrong
 			if (authPageContainer.isExternalMfaStep){
-				authPageContainer.refusalText = message !== "" ? message : qsTr("The code is not correct");
+				authPageContainer.showRefusal(message !== "" ? message : qsTr("The code is not correct"));
 			}
 
 			authPageContainer.isAuthenticating = false;
@@ -172,7 +174,7 @@ Rectangle {
 		function onExternalProviderRequired(providerId, providerName){
 			authPageContainer.isAuthenticating = false;
 			passwordTextInput.text = "";
-			authPageContainer.refusalText = qsTr("Your organization signs in with %1. Use the button \"%1\" below.").arg(providerName);
+			authPageContainer.showRefusal(qsTr("Your organization signs in with %1. Use the button \"%1\" below.").arg(providerName));
 		}
 
 		function onMfaRequired(){
@@ -188,6 +190,7 @@ Rectangle {
 		}
 
 		function onLoggedIn(){
+			PopupManager.closeMessage("LoginFailed");
 			authPageContainer.isAuthenticating = false;
 			authPageContainer.isMfaStep = false;
 			authPageContainer.isExternalMfaStep = false;
@@ -435,7 +438,7 @@ Rectangle {
 					AuthorizationController.systemUseNotificationAccepted = systemUseNotificationCheckBox.checkState === Qt.Checked;
 					// The prepared external sign-ins were made before the acceptance
 					if (AuthorizationController.systemUseNotificationAccepted){
-						authPageContainer.refusalText = "";
+						PopupManager.closeMessage("LoginFailed");
 						AuthorizationController.prepareExternalLogins(false);
 					}
 				}
@@ -570,16 +573,6 @@ Rectangle {
 				}
 			}
 
-			BaseText {
-				objectName: "SignInRefusalText"
-
-				width: passwordTextInput.width;
-				visible: authPageContainer.refusalText !== "";
-				wrapMode: Text.WordWrap;
-				color: Style.errorTextColor;
-				text: authPageContainer.refusalText;
-			}
-
 			// Modern compact row: Remember me (left) + Password recovery (right)
 			// This is a common clean pattern in contemporary login forms.
 			Item {
@@ -678,7 +671,7 @@ Rectangle {
 							}
 
 							if (!authPageContainer.isSystemUseNotificationAccepted){
-								authPageContainer.refusalText = qsTr("Accept the notice above to sign in");
+								authPageContainer.showRefusal(qsTr("Accept the notice above to sign in"));
 
 								return;
 							}
@@ -781,7 +774,7 @@ Rectangle {
 								enabled: !authPageContainer.isAuthenticating && authPageContainer.isSystemUseNotificationAccepted && !AuthorizationController.externalLoginInProgress;
 
 								onClicked: {
-									authPageContainer.refusalText = "";
+									PopupManager.closeMessage("LoginFailed");
 									AuthorizationController.loginWithExternalProvider(String(modelData.id));
 								}
 							}

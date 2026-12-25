@@ -5,7 +5,7 @@ import imtgui 1.0
 import imtauthgui 1.0
 import imtqmltest 1.0
 
-// A refused sign-in is told in the form itself and not longer than until the next attempt
+// A refused sign-in is told by a popup message and not longer than until the next attempt
 TestCase {
 	id: testCase
 	name: "AuthorizationPageRefusal"
@@ -22,11 +22,43 @@ TestCase {
 		}
 	}
 
+	PopupContainer {
+		id: popupContainer
+		width: 400
+		height: 400
+	}
+
+	property var previousPopups: null
+
+	function isRefusalShown(){
+		return popupContainer.findMessage("LoginFailed") >= 0
+	}
+
+	function hasText(item, text){
+		if (item.text === text){
+			return true
+		}
+		for (let i = 0; i < item.children.length; ++i){
+			if (hasText(item.children[i], text)){
+				return true
+			}
+		}
+		return false
+	}
+
+	function verifyRefusal(text){
+		tryVerify(function(){ return testCase.isRefusalShown() && testCase.hasText(popupContainer, text) })
+	}
+
 	function init(){
 		GqlTestTransport.reset()
+		popupContainer.clear()
+		previousPopups = PopupManager.popupContainer
+		PopupManager.registerPopupContainer(popupContainer)
 	}
 
 	function cleanup(){
+		PopupManager.registerPopupContainer(previousPopups)
 		GqlTestTransport.reset()
 		AuthorizationController.systemUseNotificationText = ""
 		AuthorizationController.systemUseNotificationAcknowledgmentRequired = false
@@ -39,7 +71,7 @@ TestCase {
 		findChild(page, "PasswordInput").text = "secret"
 		GqlTestTransport.queueStatus("Authorization", 500)
 		AuthorizationController.login("carol", "secret")
-		tryCompare(page, "refusalText", "The server cannot be reached. Check the connection and try again.")
+		testCase.verifyRefusal("The server cannot be reached. Check the connection and try again.")
 		compare(findChild(page, "PasswordInput").text, "secret")
 	}
 
@@ -51,9 +83,10 @@ TestCase {
 		findChild(page, "LoginInput").text = "carol"
 		findChild(page, "PasswordInput").text = "secret"
 
-		page.refusalText = "Accept the notice above to sign in"
+		page.showRefusal("Accept the notice above to sign in")
+		testCase.verifyRefusal("Accept the notice above to sign in")
 		findChild(page, "SystemUseNotificationCheckBox").checkState = Qt.Checked
-		compare(page.refusalText, "")
+		verify(!testCase.isRefusalShown())
 	}
 
 	// A form higher than the window is scrolled, and the keyboard reads a long notice to its end
@@ -81,17 +114,16 @@ TestCase {
 
 	function test_refusalIsShownUntilTheNextAttempt(){
 		let page = createTemporaryObject(pageComp, testCase.parent)
-		let refusal = findChild(page, "SignInRefusalText")
-		verify(!refusal.visible)
+		verify(!testCase.isRefusalShown())
 
 		findChild(page, "LoginInput").text = "carol"
 		findChild(page, "PasswordInput").text = "wrong"
 		AuthorizationController.loginFailed("Invalid login or password")
-		tryVerify(function(){ return refusal.visible })
-		compare(refusal.text, "Invalid login or password")
+		testCase.verifyRefusal("Invalid login or password")
+		verify(!testCase.hasText(page, "Invalid login or password"), "Not in the form")
 		compare(findChild(page, "PasswordInput").text, "")
 
 		page.isAuthenticating = true
-		tryVerify(function(){ return !refusal.visible })
+		verify(!testCase.isRefusalShown())
 	}
 }

@@ -4,8 +4,10 @@
 
 // Qt includes
 #include <QtCore/QCoreApplication>
+#include <QtCore/QHash>
 #include <QtCore/QMap>
 #include <QtCore/QMetaObject>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QUuid>
 #include <QtCore/QThread>
 
@@ -138,7 +140,7 @@ protected:
 	/**
 		Must be called after the object \a objectId was changed in the collection. The opened documents of the object
 		without unsaved changes are updated later in the main thread, when the write is finished. A document with
-		unsaved changes is kept: the last save counts.
+		unsaved changes is kept: the last save counts. A save of a document of this service is not a change for it.
 		Can be called from any thread.
 	*/
 	void OnCollectionObjectChanged(const QByteArray& objectId);
@@ -169,6 +171,12 @@ private:
 				const QByteArray& workspaceId,
 				const QByteArray& documentId);
 
+private:
+	/**
+		The objects being written by a save, by the thread of the save: the collection notifies the change on this thread.
+		Guarded by \c m_mutex.
+	*/
+	QHash<Qt::HANDLE, QByteArray> m_savedObjectIds;
 };
 
 
@@ -219,6 +227,11 @@ inline void TCollectionDocumentServiceWrap<Base>::OnCollectionObjectChanged(cons
 	{
 		QMutexLocker locker(&this->m_mutex);
 		if (this->FindDocumentsByObjectId(objectId).isEmpty()){
+			return;
+		}
+
+		// The saved document has its data already. A comparison does not tell it: the write sets for example the modification time
+		if (this->m_savedObjectIds.value(QThread::currentThreadId()) == objectId){
 			return;
 		}
 	}
@@ -291,7 +304,7 @@ inline void TCollectionDocumentServiceWrap<Base>::UpdateUnchangedDocuments(const
 
 		WorkingDocument& document = documentIt.value();
 
-		// The own save changes the object too: the document has its data already
+		// Nothing to take over
 		if ((document.objectPtr->GetSupportedOperations() & istd::IChangeable::SO_COMPARE) == 0
 					|| document.objectPtr->IsEqual(*objectDataPtr)){
 			continue;
@@ -857,10 +870,25 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 		return;
 	}
 
+	const QByteArray currentObjectId = imtdoc::SourceRefToObjectId(workingDocumentPtr->documentSourceRef);
+
+	// Must outlive the change group, whose end notifies the change
+	const Qt::HANDLE threadId = QThread::currentThreadId();
+	const QByteArray outerObjectId = m_savedObjectIds.value(threadId);
+	m_savedObjectIds.insert(threadId, currentObjectId);
+	const auto savedObjectGuard = qScopeGuard([this, threadId, outerObjectId](){
+		QMutexLocker guardLocker(&this->m_mutex);
+		if (outerObjectId.isEmpty()){
+			m_savedObjectIds.remove(threadId);
+		}
+		else{
+			m_savedObjectIds.insert(threadId, outerObjectId);
+		}
+	});
+
 	istd::CChangeGroup changeGroup(collectionPtr);
 
 	QString resultDocumentName = documentName;
-	const QByteArray currentObjectId = imtdoc::SourceRefToObjectId(workingDocumentPtr->documentSourceRef);
 	if (!currentObjectId.isEmpty()){
 		// Create copy of the object
 		if (!resultDocumentName.isEmpty() && workingDocumentPtr->name != resultDocumentName){

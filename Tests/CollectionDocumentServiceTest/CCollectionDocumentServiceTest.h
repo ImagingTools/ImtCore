@@ -2,6 +2,9 @@
 #pragma once
 
 
+// STL includes
+#include <functional>
+
 // Qt includes
 #include <QtCore/QObject>
 #include <QtCore/QSemaphore>
@@ -200,6 +203,9 @@ public:
 	void SetBlockGetObjectData(bool block) { m_blockGetObjectData = block; }
 	bool WaitForGetObjectData(int timeout) { return m_getObjectDataStarted.tryAcquire(1, timeout); }
 	void ContinueGetObjectData() { m_continueGetObjectData.release(); }
+
+	/// Is called by SetObjectData() after the object was written, as the notification of a real collection
+	void SetObjectChangedCallback(const std::function<void(const QByteArray& objectId)>& callback) { m_objectChangedCallback = callback; }
 
 	void AddObject(const QByteArray& objectId, const QByteArray& typeId, const QString& name,
 		istd::IChangeableSharedPtr dataPtr = istd::IChangeableSharedPtr())
@@ -434,10 +440,18 @@ public:
 		}
 
 		if (m_objects[objectId].dataPtr.IsValid()) {
-			return m_objects[objectId].dataPtr->CopyFrom(object);
+			if (!m_objects[objectId].dataPtr->CopyFrom(object)) {
+				return false;
+			}
+		}
+		else {
+			m_objects[objectId].dataPtr = istd::IChangeableSharedPtr(object.CloneMe().PopInterfacePtr());
 		}
 
-		m_objects[objectId].dataPtr = istd::IChangeableSharedPtr(object.CloneMe().PopInterfacePtr());
+		if (m_objectChangedCallback) {
+			m_objectChangedCallback(objectId);
+		}
+
 		return m_objects[objectId].dataPtr.IsValid();
 	}
 
@@ -461,6 +475,7 @@ private:
 	QByteArray m_lastInsertedId;
 	bool m_insertShouldFail;
 	bool m_setObjectDataShouldFail;
+	std::function<void(const QByteArray& objectId)> m_objectChangedCallback;
 	bool m_getObjectDataShouldFail;
 	bool m_setElementNameShouldFail;
 	bool m_blockGetObjectData;
@@ -783,6 +798,7 @@ private slots:
 	void ChangedObjectUpdatesUnchangedDocumentTest();
 	void ChangedObjectWithoutRevisionsUpdatesUnchangedDocumentTest();
 	void ChangedObjectKeepsUnsavedChangesTest();
+	void OwnSaveDoesNotChangeTheDocumentTest();
 	void SaveDocumentNewDocumentUpdatesSourceRefTest();
 	void SaveDocumentSaveAsUpdatesSourceRefTest();
 	void SaveDocumentInvalidUserTest();

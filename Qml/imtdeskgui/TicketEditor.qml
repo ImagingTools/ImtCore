@@ -150,6 +150,7 @@ DocumentViewBase {
 		function onDocumentUpdated(documentId){
 			ticketEditor._sentComment = null
 			historyPanel.refresh()
+			ticketEditor.__checkAssignment(ticketEditor.ticketData)
 
 			// New tickets are not persisted until explicitly saved (see
 			// OnUpdateTicketFromRepresentation on the server), so "Saved" would

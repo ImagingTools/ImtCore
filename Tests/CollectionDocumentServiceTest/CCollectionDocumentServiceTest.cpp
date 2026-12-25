@@ -1062,6 +1062,29 @@ void CCollectionDocumentServiceTest::ChangedObjectKeepsUnsavedChangesTest()
 }
 
 
+void CCollectionDocumentServiceTest::OwnSaveDoesNotChangeTheDocumentTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+
+	// The write completes the object, for example with the modification time
+	collection.SetObjectChangedCallback([this, &collection](const QByteArray& objectId){
+		collection.AddObject(objectId, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("completed by the write")));
+		m_managerPtr->OnCollectionObjectChanged(objectId);
+	});
+
+	QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID, docId, CMockDocumentObject("own")), imtdoc::IDocumentService::OS_OK);
+	QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+	QCoreApplication::processEvents();
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("own"));
+
+	// A change of somebody else after the save is taken over again
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("foreign")));
+	QTRY_COMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("completed by the write"));
+}
+
+
 void CCollectionDocumentServiceTest::SaveDocumentSaveAsTest()
 {
 	m_managerPtr->GetMockCollection().AddObject(
