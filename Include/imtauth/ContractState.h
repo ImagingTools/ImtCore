@@ -225,6 +225,17 @@ QDateTime GetContractEffectiveStart(const IContractInfo& contract);
 QDateTime GetContractPeriodEnd(const IContractInfo& contract, const QDateTime& now);
 
 /**
+	The framework contract the contract is concluded under, as its reference names it. Empty without one.
+*/
+QByteArray GetFrameworkId(const IContractInfo& contract);
+
+/**
+	The time the party leaves or left the contract: by its own notice, or with the framework contract if that ends
+	before. Invalid while the party stays.
+*/
+QDateTime GetPartyLeaveTime(const IContractInfo::Party& party);
+
+/**
 	A party is bound by the contract at \c time: it signed and had not left yet.
 */
 bool IsPartyBoundAt(const IContractInfo& contract, const IContractInfo::Party& party, const QDateTime& time);

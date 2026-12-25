@@ -62,6 +62,7 @@ sdlauth::CRelatedTenant CreateRelatedTenantData(const imtauth::RelatedTenantInfo
 	sdlauth::CRelatedTenant retVal;
 	retVal.tenantId = relatedTenant.tenantId;
 	retVal.tenantName = relatedTenant.tenantName;
+	retVal.isKnown = relatedTenant.isKnown;
 	retVal.isEffective = relatedTenant.isEffective;
 	retVal.relatedContractIds = imtsdl::ToElementList(relatedTenant.relatedContractIds);
 	retVal.sharingContractIds = imtsdl::ToElementList(relatedTenant.sharingContractIds);
@@ -579,6 +580,7 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 
 		// The product server checks the documents of the guest by the IDs; the names are only told of its own organizations
 		if (isGuest && !workingTenantIds.contains(relatedTenant.tenantId)){
+			relatedTenantData.isKnown = false;
 			relatedTenantData.tenantName = QString();
 			relatedTenantData.sharingContracts.Emplace();
 		}
@@ -2420,6 +2422,7 @@ sdlauth::CContract CContractControllerComp::CreateContractData(const imtauth::IC
 		partyData.withdrawAt = imtsdl::ToSdlTime(party.withdrawAt);
 		partyData.withdrawReason = party.withdrawReason;
 		partyData.nonRenewalNoticeAt = imtsdl::ToSdlTime(party.nonRenewalNoticeAt);
+		partyData.frameworkEndAt = imtsdl::ToSdlTime(party.frameworkEndAt);
 		partyData.isBound = imtauth::IsPartyBoundAt(contract, party, now);
 		partyData.signatures.Emplace();
 		for (const imtauth::IContractInfo::Signature& signature : party.signatures){

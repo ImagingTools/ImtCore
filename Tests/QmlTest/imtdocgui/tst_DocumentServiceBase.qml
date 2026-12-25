@@ -48,7 +48,7 @@ TestCase {
 		ObjectAccessFollower {
 			collectionId: "Docs"
 			collectionView: QtObject {
-				signal collectionOutdated()
+				signal collectionOutdated(var changeInfo)
 			}
 		}
 	}
@@ -1049,15 +1049,29 @@ TestCase {
 		GqlTestTransport.reset()
 		GqlTestTransport.queueDelay("GetDocumentAccess", 900)
 		queueAccess("None")
-		document.follower.collectionView.collectionOutdated()
+		document.follower.collectionView.collectionOutdated(null)
 		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
 
 		queueAccess("View")
-		document.follower.collectionView.collectionOutdated()
+		document.follower.collectionView.collectionOutdated(null)
 		tryVerify(function(){ return document.view.readOnly })
 
 		wait(1000)
 		compare(document.service.closedDocumentId, "")
+	}
+
+	// A change of another document says nothing about the open ones
+	function test_onlyTheChangedDocumentsAreAsked(){
+		let document = followedDocument()
+
+		GqlTestTransport.reset()
+		document.follower.collectionView.collectionOutdated({"itemIds": ["otherObj"]})
+		wait(500)
+		compare(GqlTestTransport.requestedCommands().length, 0)
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return document.view.readOnly })
 	}
 
 	// A failure of the server is not the end of the questions
@@ -1066,7 +1080,7 @@ TestCase {
 
 		GqlTestTransport.reset()
 		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
-		document.follower.collectionView.collectionOutdated()
+		document.follower.collectionView.collectionOutdated(null)
 		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
 		wait(100)
 		verify(!document.view.readOnly)
@@ -1082,7 +1096,7 @@ TestCase {
 	function changeAccess(follower, accessLevel){
 		GqlTestTransport.reset()
 		queueAccess(accessLevel)
-		follower.collectionView.collectionOutdated()
+		follower.collectionView.collectionOutdated(null)
 	}
 
 	// A list which does not know the access of its documents never closes them
@@ -1097,7 +1111,7 @@ TestCase {
 		follower.applyRow(rows, 0)
 
 		GqlTestTransport.reset()
-		follower.collectionView.collectionOutdated()
+		follower.collectionView.collectionOutdated(null)
 		wait(500)
 		compare(GqlTestTransport.requestedCommands().length, 0)
 	}

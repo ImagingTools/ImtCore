@@ -493,6 +493,18 @@ public:
 	QByteArray AddMembership(const QByteArray&, const QByteArray&) override { return QByteArray(); }
 	bool RemoveMembership(const QByteArray&) override { return false; }
 	bool UpdateMembershipOrganizationPermissions(const QByteArray&, const QByteArrayList&) override { return false; }
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
+		return true;
+	}
 	bool IsMember(const QByteArray&, const QByteArray&) const override { return true; }
 };
 

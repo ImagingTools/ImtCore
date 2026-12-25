@@ -3,12 +3,9 @@
 
 // std includes
 #include <cmath>
-#include <map>
-#include <memory>
 
 // Qt includes
 #include <QtCore/QFile>
-#include <QtCore/QRecursiveMutex>
 #include <QtCore/QSet>
 #include <QtCore/QUuid>
 #include <QtCore/QTemporaryDir>
@@ -93,26 +90,6 @@ namespace imtservergql
 	}
 
 	return retVal;
-}
-
-
-/**
-	Held from the checks of a new or changed object until it is written: two requests at once must not both find the same
-	number free. It belongs to the collection and not to the controller, each thread of the server has its own controllers.
-*/
-[[nodiscard]] static QRecursiveMutex& GetWriteMutex(const QByteArray& collectionId)
-{
-	static QMutex mapMutex;
-	static std::map<QByteArray, std::unique_ptr<QRecursiveMutex>> writeMutexes;
-
-	QMutexLocker locker(&mapMutex);
-
-	std::unique_ptr<QRecursiveMutex>& mutexPtr = writeMutexes[collectionId];
-	if (mutexPtr == nullptr){
-		mutexPtr = std::make_unique<QRecursiveMutex>();
-	}
-
-	return *mutexPtr;
 }
 
 
@@ -2954,9 +2931,6 @@ QJsonObject CObjectCollectionControllerCompBase::InsertObject(
 		objectId = inputParamPtr->GetParamArgumentValue("id").toByteArray();
 	}
 
-	// The checks of the new object, e.g. of a number that must be unique, and its write are one step
-	QMutexLocker writeLocker(&GetWriteMutex(*m_collectionIdAttrPtr));
-
 	QByteArray objectIdFromRepresentation;
 	istd::IChangeableUniquePtr newObjectPtr = CreateObjectFromRequest(gqlRequest, objectIdFromRepresentation, errorMessage);
 	if (!newObjectPtr.IsValid()){
@@ -3064,9 +3038,6 @@ QJsonObject CObjectCollectionControllerCompBase::UpdateObject(
 	if (!CheckObjectAccess(gqlRequest, {objectId}, imtauth::IDocumentShareInfo::DAL_EDIT, errorMessage)){
 		return QJsonObject();
 	}
-
-	// The checks of the change and its write are one step
-	QMutexLocker writeLocker(&GetWriteMutex(*m_collectionIdAttrPtr));
 
 	imtbase::IObjectCollection::DataPtr savedObjectPtr;
 	if (!m_objectCollectionCompPtr->GetObjectData(objectId, savedObjectPtr)){

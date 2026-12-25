@@ -393,11 +393,15 @@ private:
 	*/
 	bool ApplyFrameworkEnd(IContractInfo& contract, QString& errorMessage) const;
 	/**
-		The contract changed from \a previous. The parties it ends for leave the contracts under it at the same time;
-		where it does not end any more, they stay.
+		Called before the contract that changed from \a previous is stored. The parties it ends for leave the contracts
+		under it at the same time; where it does not end any more, they stay.
+		\return False when a contract could not be read or stored: nothing may be stored then, a repetition goes on.
 	*/
-	void ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework);
-	void ChangeEndUnderFramework(const IContractInfo& contract, const QByteArray& tenantId, const QDateTime& end, const QString& frameworkName);
+	bool ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework);
+	/// The contracts under the ones that the concluded contract replaces are under it from now on
+	bool ChangeContractsUnderReplaced(const IContractInfo& contract);
+	/// \param frameworkEnds	The new end of the framework contract by the party, invalid where it goes on
+	bool ChangeEndsUnderFramework(const IContractInfo& contract, const QHash<QByteArray, QDateTime>& frameworkEnds, const QString& frameworkName);
 
 	/**
 		How the initiator knows an organization: false when it does not.

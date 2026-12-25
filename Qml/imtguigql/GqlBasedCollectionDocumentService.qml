@@ -11,9 +11,6 @@ DocumentServiceBase {
 	property var permissionPaths: ({})
 	property string collectionId
 
-	// Refused and not sent again: the page would wait for the answer forever
-	readonly property string __sessionRefusedMessage: qsTr("The server refused the request: the session of this page is no longer valid.")
-
 	property CollectionId collectionIdObj: CollectionId{
 		m_collectionId: root.collectionId
 	}
@@ -645,6 +642,7 @@ DocumentServiceBase {
 	}
 
 	property GqlSdlRequestSender openDocumentRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_openDocument
 		releasePreviousResponse: true
@@ -674,11 +672,6 @@ DocumentServiceBase {
 			root.__openingObjectIds = ({})
 			root.openDocumentFailed("", message)
 		}
-
-		function onAuthorizationLost(){
-			root.openDocumentRequest.onError(root.__sessionRefusedMessage, "")
-			root.openDocumentRequest.finished(-1)
-		}
 	}
 
 	// Object ids whose OpenDocument request has been sent and not answered yet, with the acknowledgements of the document
@@ -689,6 +682,7 @@ DocumentServiceBase {
 	property var __resyncDocumentIds: ({})
 
 	property GqlSdlRequestSender createDocumentRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_createNewDocument
 		releasePreviousResponse: true
@@ -711,14 +705,10 @@ DocumentServiceBase {
 		function onError(message, type){
 			root.createDocumentFailed(root.createDocumentRequest.typeId, message)
 		}
-
-		function onAuthorizationLost(){
-			root.createDocumentRequest.onError(root.__sessionRefusedMessage, "")
-			root.createDocumentRequest.finished(-1)
-		}
 	}
 
 	property GqlSdlRequestSender saveDocumentRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_saveDocument
 		releasePreviousResponse: true
@@ -739,11 +729,6 @@ DocumentServiceBase {
 
 		function onError(message, type){
 			root.saveDocumentFailed(root.saveDocumentRequest.documentId, message)
-		}
-
-		function onAuthorizationLost(){
-			root.saveDocumentRequest.onError(root.__sessionRefusedMessage, "")
-			root.saveDocumentRequest.finished(-1)
 		}
 	}
 
@@ -781,6 +766,7 @@ DocumentServiceBase {
 	}
 
 	property GqlSdlRequestSender doUndoRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doUndo
 		releasePreviousResponse: true
@@ -803,14 +789,10 @@ DocumentServiceBase {
 		function onError(message, type){
 			root.undoFailed(documentId, message)
 		}
-
-		function onAuthorizationLost(){
-			root.doUndoRequest.onError(root.__sessionRefusedMessage, "")
-			root.doUndoRequest.finished(-1)
-		}
 	}
 
 	property GqlSdlRequestSender doRedoRequest: GqlSdlRequestSender {
+		reportLostSession: true
 		permissionPath: root.permissionPaths[gqlCommandId] || ""
 		gqlCommandId: ImtbaseCollectionDocumentServiceSdlCommandIds.s_doRedo
 		releasePreviousResponse: true
@@ -832,11 +814,6 @@ DocumentServiceBase {
 
 		function onError(message, type){
 			root.redoFailed(documentId, message)
-		}
-
-		function onAuthorizationLost(){
-			root.doRedoRequest.onError(root.__sessionRefusedMessage, "")
-			root.doRedoRequest.finished(-1)
 		}
 	}
 

@@ -10,6 +10,7 @@
 
 // ImtCore includes
 #include <imtbase/imtbase.h>
+#include <imtauth/ContractState.h>
 #include <imtauth/CDocumentShareInfo.h>
 #include <imtauth/CContractInfo.h>
 #include <imtauth/CContractEventInfo.h>
@@ -327,6 +328,14 @@ bool CTestCollectionComp::IsSelected(const QByteArray& objectId, const iprm::IPa
 		if (!isParty){ return false; }
 	}
 
+	iprm::TParamsPtr<iprm::ITextParam> frameworksPtr(&selectionParams, "FrameworkIds", false);
+	if (frameworksPtr.IsValid()){
+		const imtauth::IContractInfo* contractPtr = dynamic_cast<const imtauth::IContractInfo*>(dataPtr.GetPtr());
+		if (contractPtr == nullptr || !frameworksPtr->GetText().split(',').contains(QString::fromUtf8(imtauth::GetFrameworkId(*contractPtr)))){
+			return false;
+		}
+	}
+
 	iprm::TParamsPtr<iprm::IIdParam> parentTenantIdParamPtr(&selectionParams, "ParentTenantId", false);
 	if (parentTenantIdParamPtr.IsValid()){
 		QString value;
@@ -614,6 +623,7 @@ imtauth::RelatedTenantInfos CTestRelationshipProviderComp::GetRelatedTenants(con
 			imtauth::RelatedTenantInfo relatedTenant;
 			relatedTenant.tenantId = partnerId;
 			relatedTenant.tenantName = m_areNamesHidden ? QString() : QString::fromUtf8(partnerId);
+			relatedTenant.isKnown = !m_areNamesHidden;
 			relatedTenant.relatedSince = relationship.relatedSince;
 			relatedTenant.isEffective = false;
 			retVal.append(relatedTenant);

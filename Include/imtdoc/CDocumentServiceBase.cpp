@@ -1104,12 +1104,6 @@ istd::IChangeableSharedPtr CDocumentServiceBase::CreateObjectFromSourceRef(const
 }
 
 
-imtbase::IUpdateRevisionBase::RevisionState CDocumentServiceBase::GetSourceRevision(const QByteArray& /*documentSourceRef*/) const
-{
-	return imtbase::IUpdateRevisionBase::RevisionState();
-}
-
-
 QString CDocumentServiceBase::GetDefaultDocumentName(const WorkingDocument& /*document*/) const
 {
 	return QString();

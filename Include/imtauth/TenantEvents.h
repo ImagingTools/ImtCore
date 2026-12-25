@@ -105,17 +105,28 @@ static const inline QString s_reminderKey = QStringLiteral("reminderKey");
 /**
 	Announce an event of the model; inside a change block of the model it joins the notification of that block.
 */
-inline void Publish(istd::IChangeable* modelPtr, const QVariantMap& event)
+inline void PublishAll(istd::IChangeable* modelPtr, const QList<QVariantMap>& events)
 {
 	static QAtomicInteger<quint64> s_sequence;
 
-	// The keys sort in the order the events happened
-	const QByteArray key = s_keyPrefix + QByteArray::number(s_sequence.fetchAndAddOrdered(1)).rightJustified(20, '0');
+	if (events.isEmpty()){
+		return;
+	}
 
 	istd::IChangeable::ChangeSet changeSet(istd::IChangeable::CF_ANY);
-	changeSet.SetChangeInfo(key, event);
+	for (const QVariantMap& event : events){
+		// The keys sort in the order the events happened
+		const QByteArray key = s_keyPrefix + QByteArray::number(s_sequence.fetchAndAddOrdered(1)).rightJustified(20, '0');
+		changeSet.SetChangeInfo(key, event);
+	}
 
 	istd::CChangeNotifier notifier(modelPtr, &changeSet);
+}
+
+
+inline void Publish(istd::IChangeable* modelPtr, const QVariantMap& event)
+{
+	PublishAll(modelPtr, {event});
 }
 
 

@@ -40,8 +40,8 @@ CollectionView {
 
 	signal removed(string objectId)
 	signal collectionChanged(var changeInfo)
-	// The collection has changed, also while the view is hidden and does not read it again
-	signal collectionOutdated()
+	// The collection has changed, also while the view is hidden and does not read it again. changeInfo is null when it is not known what
+	signal collectionOutdated(var changeInfo)
 	signal collectionInserted(var changeInfo)
 	signal collectionUpdated(var changeInfo)
 	signal collectionRemoved(var changeInfo)
@@ -488,17 +488,17 @@ CollectionView {
 		}
 
 		onMessageSkipped: {
-			root.collectionOutdated()
+			root.collectionOutdated(data ? collectionChangeListener._parse(data) : null)
 		}
 
 		onChanged: {
-			root.collectionOutdated()
+			root.collectionOutdated(changeInfo)
 			root.collectionChanged(changeInfo)
 			root.handleSubscription(rawData, changeInfo)
 		}
 
 		onRefreshRequired: {
-			root.collectionOutdated()
+			root.collectionOutdated(null)
 			root.scheduleSubscriptionRefresh()
 		}
 

@@ -15,6 +15,30 @@ QtObject {
         root.documentManagers = {};
     }
 
+    // The view of a document that becomes read-only, and gets its own state back when the document can be changed again.
+    // ownStates keeps the state of the views by the key
+    function applyReadOnly(view, ownStates, key, readOnly, alertComp){
+        let ownState = ownStates[key];
+        if (!readOnly && !ownState){
+            return;
+        }
+
+        if (readOnly && !ownState){
+            ownStates[key] = {"readOnly": view.readOnly === true, "commandsPanelVisible": view.commandsPanelVisible};
+        }
+        else if (!readOnly){
+            delete ownStates[key];
+        }
+
+        view.readOnly = readOnly ? true : ownState.readOnly;
+        if (view.commandsPanelVisible !== undefined && (readOnly || ownState.commandsPanelVisible !== undefined)){
+            view.commandsPanelVisible = readOnly ? false : ownState.commandsPanelVisible;
+        }
+        if (typeof view.setAlertPanel === "function"){
+            view.setAlertPanel(readOnly ? alertComp : undefined);
+        }
+    }
+
     function getDocumentService(typeId){
         return root.documentManagers[typeId];
     }

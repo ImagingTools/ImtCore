@@ -39,6 +39,7 @@ public:
 	virtual MembershipIds GetMembershipsByUser(const QByteArray& userId, bool* isReadPtr = nullptr) const override;
 	virtual ITenantMembershipUniquePtr GetMembership(const QByteArray& membershipId) const override;
 	virtual ITenantMembershipUniquePtr FindMembership(const QByteArray& userId, const QByteArray& tenantId, bool* isReadPtr = nullptr) const override;
+	virtual bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<ITenantMembershipUniquePtr>& memberships) const override;
 	virtual QByteArray AddMembership(const QByteArray& userId, const QByteArray& tenantId) override;
 	virtual bool RemoveMembership(const QByteArray& membershipId) override;
 	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& membershipId, const QByteArrayList& permissions) override;

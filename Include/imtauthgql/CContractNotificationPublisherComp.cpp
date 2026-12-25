@@ -126,6 +126,9 @@ void CContractNotificationPublisherComp::OnComponentDestroyed()
 
 void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const istd::IChangeable::ChangeSet& changeSet)
 {
+	// The servers of a product drop all the access they keep: once for a change of many contracts
+	QHash<QByteArray, QByteArray> changedProducts;
+
 	for (const QVariantMap& event : imtauth::TenantEvent::GetEvents(changeSet)){
 		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
 		if (type == imtauth::TenantEvent::s_contractAudienceChanged){
@@ -163,8 +166,7 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 							groupOnly);
 			}
 
-			// This is service-only cache invalidation, not a notification sent to a user inbox.
-			PushChangeToProductServers(contractId, productId);
+			changedProducts.insert(productId, contractId);
 
 			continue;
 		}
@@ -220,6 +222,11 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 
 		Execute(ContractNotificationPlan::CreatePlan(event, *contractPtr), *contractPtr);
 	}
+
+	// This is service-only cache invalidation, not a notification sent to a user inbox.
+	for (auto iter = changedProducts.cbegin(); iter != changedProducts.cend(); ++iter){
+		PushChangeToProductServers(iter.value(), iter.key());
+	}
 }
 
 
@@ -274,11 +281,15 @@ void CContractNotificationPublisherComp::PushChange(
 			informedIds = addressedIds;
 
 			// Who may see the contracts of the organization follows the answers of the users, in a group of the contract or not
+			QByteArrayList otherIds;
 			for (const QByteArray& subscriberId : subscriberIds){
-				if (!informedIds.contains(subscriberId) && ReadTenantUserAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), subscriberId, tenantId)
-							.Holds({s_viewContractsPermission})){
-					informedIds.insert(subscriberId);
+				if (!informedIds.contains(subscriberId)){
+					otherIds.append(subscriberId);
 				}
+			}
+
+			if (!otherIds.isEmpty()){
+				informedIds.unite(FilterUsersHolding(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), otherIds, tenantId, {s_viewContractsPermission}));
 			}
 
 			if (informedIds.isEmpty()){

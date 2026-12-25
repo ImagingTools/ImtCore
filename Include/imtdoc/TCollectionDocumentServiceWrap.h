@@ -20,7 +20,6 @@
 #include <imtbase/IIdentifiable.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtbase/IRevisionController.h>
-#include <imtbase/IRevisionStateProvider.h>
 #include <imtbase/imtbase.h>
 #include <imtdoc/imtdoc.h>
 #include <imtdoc/CDocumentServiceBase.h>
@@ -101,7 +100,6 @@ public:
 
 	virtual iprm::IParamsSetUniquePtr CreateDocumentSourceParams(const WorkingDocument& document) const override;
 	virtual istd::IChangeableSharedPtr CreateObjectFromSourceRef(const QByteArray& typeId, const QByteArray& documentSourceRef) const override;
-	virtual imtbase::IUpdateRevisionBase::RevisionState GetSourceRevision(const QByteArray& documentSourceRef) const override;
 
 	// reimplemented (imtdoc::IDocumentService)
 	virtual OperationStatus SetDocumentName(const QByteArray& workspaceId, const QByteArray& documentId, const QString& documentName) override;
@@ -270,20 +268,10 @@ inline void TCollectionDocumentServiceWrap<Base>::UpdateUnchangedDocuments(const
 		}
 	}
 
-	// Read before the data: a write in between makes the document outdated and is notified again
-	const imtbase::IUpdateRevisionBase::RevisionState sourceRevision = GetSourceRevision(imtdoc::ObjectIdToSourceRef(objectId));
-	if (sourceRevision.IsValid() && !sourceRevision.isCurrentActive){
-		return;
-	}
-
 	imtbase::IObjectCollection::DataPtr objectDataPtr;
 
 	QMutexLocker locker(&this->m_mutex);
 	for (const QByteArray& documentId : this->FindUnchangedDocuments(objectId)){
-		if (sourceRevision.IsValid() && this->m_documents[documentId].sourceRevision == sourceRevision){
-			continue;
-		}
-
 		if (!objectDataPtr.IsValid()){
 			locker.unlock();
 
@@ -303,10 +291,9 @@ inline void TCollectionDocumentServiceWrap<Base>::UpdateUnchangedDocuments(const
 
 		WorkingDocument& document = documentIt.value();
 
-		// Without revisions only the data tells whether the document is outdated
-		if (!sourceRevision.IsValid()
-					&& ((document.objectPtr->GetSupportedOperations() & istd::IChangeable::SO_COMPARE) == 0
-						|| document.objectPtr->IsEqual(*objectDataPtr))){
+		// The own save changes the object too: the document has its data already
+		if ((document.objectPtr->GetSupportedOperations() & istd::IChangeable::SO_COMPARE) == 0
+					|| document.objectPtr->IsEqual(*objectDataPtr)){
 			continue;
 		}
 
@@ -320,7 +307,6 @@ inline void TCollectionDocumentServiceWrap<Base>::UpdateUnchangedDocuments(const
 		document.undoManagerPtr->ResetUndo();
 		document.undoManagerPtr->StoreDocumentState();
 		document.isDirty = false;
-		document.sourceRevision = sourceRevision;
 	}
 }
 
@@ -367,12 +353,9 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadStarted(
 
 	imtbase::IObjectCollection* collPtr = GetCollection();
 	imtbase::IObjectCollection::DataPtr dataPtr;
-	imtbase::IUpdateRevisionBase::RevisionState sourceRevision;
 	bool success = false;
 	if (collPtr != nullptr){
 		if (revision < 0){
-			// Read before the data: after a write in between the document is read again
-			sourceRevision = GetSourceRevision(imtdoc::ObjectIdToSourceRef(objectId));
 			success = collPtr->GetObjectData(objectId, dataPtr);
 		}
 		else{
@@ -396,7 +379,6 @@ inline void TCollectionDocumentServiceWrap<Base>::OnOpenDocumentThreadStarted(
 		if (documentIt != this->m_documents.end()){
 			if (success && dataPtr.IsValid()){
 				documentIt.value().objectPtr = dataPtr;
-				documentIt.value().sourceRevision = sourceRevision;
 			}
 			else{
 				documentIt.value().isLoading = false;
@@ -764,25 +746,6 @@ inline istd::IChangeableSharedPtr TCollectionDocumentServiceWrap<Base>::CreateOb
 
 
 template<class Base>
-inline imtbase::IUpdateRevisionBase::RevisionState TCollectionDocumentServiceWrap<Base>::GetSourceRevision(const QByteArray& documentSourceRef) const
-{
-	imtbase::IUpdateRevisionBase::RevisionState retVal;
-
-	const QByteArray objectId = imtdoc::SourceRefToObjectId(documentSourceRef);
-	const auto* providerPtr = dynamic_cast<const imtbase::IRevisionStateProvider*>(GetCollection());
-	if (objectId.isEmpty() || imtdoc::SourceRefToRevision(documentSourceRef) >= 0 || providerPtr == nullptr){
-		return retVal;
-	}
-
-	if (!providerPtr->GetRevisionState(objectId, retVal)){
-		return imtbase::IUpdateRevisionBase::RevisionState();
-	}
-
-	return retVal;
-}
-
-
-template<class Base>
 inline QString TCollectionDocumentServiceWrap<Base>::GetSourceRefDocumentName(const QString& name, const QByteArray& documentSourceRef)
 {
 	const int revision = imtdoc::SourceRefToRevision(documentSourceRef);
@@ -932,7 +895,6 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 				// The document is now backed by the new object for every workspace holding it,
 				// so GetOpenedDocumentList() must report its source reference
 				workingDocumentPtr->documentSourceRef = imtdoc::ObjectIdToSourceRef(newObjectId);
-				workingDocumentPtr->sourceRevision = GetSourceRevision(workingDocumentPtr->documentSourceRef);
 				workingDocumentPtr->name = resultDocumentName;
 				workingDocumentPtr->isDirty = false;
 				workingDocumentPtr->undoManagerPtr->StoreDocumentState();
@@ -961,11 +923,6 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			return;
 		}
 
-		if (!GetSourceRevision(workingDocumentPtr->documentSourceRef).isCurrentActive){
-			this->CompleteTask(taskId, TaskResult{IDocumentService::OS_FAILED, documentId, QStringLiteral("The document was removed in the meantime, for example by another user. Your changes can not be saved.")});
-			return;
-		}
-
 		// Update object
 		bool res = collectionPtr->SetObjectData(currentObjectId, *documentSnapshotPtr, istd::IChangeable::CM_WITHOUT_REFS, params.operationContextPtr);
 
@@ -979,8 +936,6 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			workingDocumentPtr->undoManagerPtr->StoreDocumentState();
 
 			istd::CChangeNotifier notifier(this);
-
-			workingDocumentPtr->sourceRevision = GetSourceRevision(workingDocumentPtr->documentSourceRef);
 
 			if (!updatedName.isEmpty()){
 				workingDocumentPtr->name = updatedName;
@@ -1014,7 +969,15 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			locker.relock();
 		}
 
-		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, res ? QString() : imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to update object data"))});
+		QString errorMessage;
+		if (!res){
+			imtbase::IObjectCollection::DataPtr storedDataPtr;
+			errorMessage = collectionPtr->GetObjectData(currentObjectId, storedDataPtr)
+						? imtbase::GetWriteFailureMessage(*collectionPtr, QStringLiteral("Failed to update object data"))
+						: QStringLiteral("The document was removed in the meantime, for example by another user. Your changes can not be saved.");
+		}
+
+		this->CompleteTask(taskId, TaskResult{res ? IDocumentService::OS_OK : IDocumentService::OS_FAILED, documentId, errorMessage});
 		return;
 	}
 
@@ -1059,7 +1022,6 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 
 			workingDocumentPtr->name = resultDocumentName;
 			workingDocumentPtr->isDirty = false;
-			workingDocumentPtr->sourceRevision = GetSourceRevision(workingDocumentPtr->documentSourceRef);
 			workingDocumentPtr->undoManagerPtr->StoreDocumentState();
 		}
 

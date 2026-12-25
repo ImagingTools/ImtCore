@@ -17,13 +17,16 @@ Item {
 	// Only the lists of documents which can be shared give the access of their rows
 	property bool accessKnown: false
 
+	// The open documents whose access may have changed, until the server has answered
+	property var __pendingIds: []
+
 	Connections {
 		target: objectAccessFollower.collectionView
 		ignoreUnknownSignals: true
 
 		// The list may be hidden behind the document and read itself later
-		function onCollectionOutdated(){
-			requestTimer.start()
+		function onCollectionOutdated(changeInfo){
+			objectAccessFollower.noteChange(changeInfo)
 		}
 	}
 
@@ -46,12 +49,28 @@ Item {
 		objectAccessFollower.documentManager.setObjectReadOnly(elements.getData("id", index), accessLevel === "View", isSystem)
 	}
 
-	function requestAccess(){
+	// A change that names its documents concerns only these, any other one may concern each open document
+	function noteChange(changeInfo){
 		if (!objectAccessFollower.documentManager || !objectAccessFollower.accessKnown){
 			return
 		}
 
-		let objectIds = objectAccessFollower.documentManager.getOpenedObjectIds()
+		let changedIds = changeInfo && changeInfo.itemIds ? changeInfo.itemIds : []
+		let pendingIds = objectAccessFollower.__pendingIds
+		objectAccessFollower.__pendingIds = objectAccessFollower.documentManager.getOpenedObjectIds().filter(function(objectId){
+			return changedIds.length === 0 || changedIds.indexOf(objectId) >= 0 || pendingIds.indexOf(objectId) >= 0
+		})
+
+		if (objectAccessFollower.__pendingIds.length > 0){
+			requestTimer.start()
+		}
+	}
+
+	function requestAccess(){
+		let pendingIds = objectAccessFollower.__pendingIds
+		let objectIds = objectAccessFollower.documentManager ? objectAccessFollower.documentManager.getOpenedObjectIds().filter(function(objectId){
+			return pendingIds.indexOf(objectId) >= 0
+		}) : []
 		if (objectIds.length > 0){
 			accessInput.m_objectIds = objectIds
 			accessRequest.send(accessInput)
@@ -88,6 +107,7 @@ Item {
 		sdlObjectComp: Component {
 			GetDocumentAccessPayload {
 				onFinished: {
+					objectAccessFollower.__pendingIds = []
 					for (let i = 0; m_items && i < m_items.count; ++i){
 						let item = m_items.get(i).item
 						objectAccessFollower.applyAccess(item.m_objectId, item.m_accessLevel, item.m_isSystem === true)

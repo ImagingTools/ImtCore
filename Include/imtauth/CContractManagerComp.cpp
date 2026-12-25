@@ -42,6 +42,7 @@ namespace
 
 static const QByteArray s_groupEntityType = QByteArrayLiteral("UserGroups");
 static const QByteArray s_partyFilterParamId = QByteArrayLiteral("PartyTenantId");
+static const QByteArray s_frameworkFilterParamId = QByteArrayLiteral("FrameworkIds");
 static const QByteArray s_statesFilterParamId = QByteArrayLiteral("ContractStates");
 static const QByteArray s_granteesFilterParamId = QByteArrayLiteral("GranteeTenantIds");
 static const QByteArray s_grantorFilterParamId = QByteArrayLiteral("GrantorTenantId");
@@ -77,12 +78,6 @@ QString FormatDate(const QDateTime& time)
 }
 
 
-QString GetFrameworkEndReason(const QString& frameworkName)
-{
-	return QStringLiteral("The framework contract \"%1\" ends").arg(frameworkName);
-}
-
-
 /**
 	Whether the framework ends for the party before the contract under it does. Both ending on the same later day is no
 	reason for a notice: the framework is signed a moment earlier.
@@ -102,34 +97,18 @@ bool IsFrameworkEndEarlier(const QDateTime& frameworkEnd, const QDateTime& party
 
 
 /**
-	Set the end that the framework contract has now for the party. The own notice of the party is kept beside it: the
-	earlier of both counts.
+	Set the end that the framework contract has now for the party; without an end before the one of the contract itself
+	the party stays. An own notice of the party is not touched: the earlier of both counts.
 */
-void SetFrameworkEnd(IContractInfo& contract, int partyIndex, const QDateTime& frameworkEnd, const QString& frameworkName, const QDateTime& now)
+void SetFrameworkEnd(const IContractInfo& contract, IContractInfo::Party& party, const QDateTime& frameworkEnd, const QDateTime& now)
 {
-	IContractInfo::Parties parties = contract.GetParties();
-	IContractInfo::Party& party = parties[partyIndex];
-
-	// Without the framework only the own notice counts
-	if (party.isEndedByFramework){
-		party.isEndedByFramework = false;
-		party.withdrawAt = party.ownWithdrawAt;
-		party.withdrawReason = party.ownWithdrawReason;
-		party.state = party.withdrawAt.isValid() ? IContractInfo::PS_NOTICE_GIVEN : IContractInfo::PS_SIGNED;
-		party.ownWithdrawAt = QDateTime();
-		party.ownWithdrawReason.clear();
-		contract.SetParties(parties);
+	QDateTime contractEnd = contract.GetTerminatedAt();
+	const QDateTime periodEnd = IsContractRenewing(contract) ? QDateTime() : GetContractPeriodEnd(contract, now);
+	if (!contractEnd.isValid() || (periodEnd.isValid() && periodEnd < contractEnd)){
+		contractEnd = periodEnd;
 	}
 
-	if (IsFrameworkEndEarlier(frameworkEnd, GetPartyEnd(contract, party, now), now)){
-		party.isEndedByFramework = true;
-		party.ownWithdrawAt = party.withdrawAt;
-		party.ownWithdrawReason = party.withdrawReason;
-		party.withdrawAt = frameworkEnd;
-		party.withdrawReason = GetFrameworkEndReason(frameworkName);
-		party.state = frameworkEnd <= now ? IContractInfo::PS_WITHDRAWN : IContractInfo::PS_NOTICE_GIVEN;
-		contract.SetParties(parties);
-	}
+	party.frameworkEndAt = IsFrameworkEndEarlier(frameworkEnd, contractEnd, now) ? frameworkEnd : QDateTime();
 }
 
 
@@ -2036,7 +2015,7 @@ bool CContractManagerComp::GiveNotice(const ContractActor& actor, const QByteArr
 		const QDateTime now = QDateTime::currentDateTimeUtc();
 		IContractInfo::Parties parties = contract.GetParties();
 		IContractInfo::Party& party = parties[FindContractParty(parties, actor.tenantId)];
-		if (!IsConcludedState(ComputeContractState(contract, now).state) || party.state != IContractInfo::PS_SIGNED){
+		if (!IsConcludedState(ComputeContractState(contract, now).state) || party.state != IContractInfo::PS_SIGNED || !IsPartyBoundAt(contract, party, now)){
 			error = QStringLiteral("Your organization cannot leave: the contract is not in force, or your organization has left it already");
 
 			return false;
@@ -2085,22 +2064,11 @@ bool CContractManagerComp::RevokeNotice(const ContractActor& actor, const QByteA
 			return false;
 		}
 
-		QString frameworkName;
-		const QDateTime frameworkEnd = GetFrameworkEnd(contract, actor.tenantId, now, frameworkName);
-		if (frameworkEnd.isValid() && frameworkEnd <= party.withdrawAt){
-			error = QStringLiteral("The contract ends with its framework contract \"%1\" (%2)").arg(frameworkName, FormatDate(frameworkEnd));
-
-			return false;
-		}
-
 		party.state = IContractInfo::PS_SIGNED;
 		party.withdrawAt = QDateTime();
 		party.withdrawReason.clear();
 		party.stateChangedAt = now;
 		contract.SetParties(parties);
-
-		// The framework contract may end later than the notice, but before this contract
-		SetFrameworkEnd(contract, FindContractParty(parties, actor.tenantId), frameworkEnd, frameworkName, now);
 
 		record.journal.append(CreateEntry(actor, IContractEventInfo::ET_NOTICE_REVOKED));
 		record.events.append(CreateTenantEvent(TenantEvent::s_contractNoticeRevoked, contract, actor.tenantId, GetContractPartyTenantIds(contract)));
@@ -3098,11 +3066,15 @@ bool CContractManagerComp::AnnounceTimeChanges(const QDateTime& from, const QDat
 
 	bool isRead = true;
 	for (qsizetype offset = 0; offset < contractIds.size(); offset += s_contractPortionSize){
+		QList<QVariantMap> events;
 		for (const IContractInfoUniquePtr& contractPtr : ReadContracts(contractIds.mid(offset, s_contractPortionSize), isRead)){
 			if (contractPtr.IsValid()){
-				TenantEvent::Publish(this, CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), GetContractPartyTenantIds(*contractPtr)));
+				events.append(CreateTenantEvent(TenantEvent::s_contractChanged, *contractPtr, QByteArray(), GetContractPartyTenantIds(*contractPtr)));
 			}
 		}
+
+		// At once: the servers of the products drop the access they keep with each announcement
+		TenantEvent::PublishAll(this, events);
 	}
 
 	return isRead;
@@ -3179,6 +3151,13 @@ bool CContractManagerComp::ChangeContract(const ContractActor& actor, const QByt
 	contractPtr->SetContentHash(ComputeContractContentHash(*contractPtr));
 	contractPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
 
+	// The contracts under it first: after a failure this contract is unchanged, and the change is made again as a whole
+	if (!ChangeContractsUnder(*previousContractPtr, *contractPtr) || (record.isConcluded && !ChangeContractsUnderReplaced(*contractPtr))){
+		errorMessage = QStringLiteral("The contracts under this framework contract could not be changed, so nothing was changed here. Please try again.");
+
+		return false;
+	}
+
 	if (!StoreContract(*contractPtr, false)){
 		errorMessage = QStringLiteral("The contract could not be stored");
 
@@ -3192,8 +3171,6 @@ bool CContractManagerComp::ChangeContract(const ContractActor& actor, const QByt
 	}
 
 	Announce(*contractPtr, record);
-
-	ChangeContractsUnder(*previousContractPtr, *contractPtr);
 
 	return true;
 }
@@ -4904,9 +4881,6 @@ void CContractManagerComp::CompleteConclusion(const IContractInfo& contract)
 			continue;
 		}
 
-		// The contracts under it are under the replacement from now on
-		ChangeContractsUnder(*supersededPtr, contract);
-
 		supersededPtr->SetSupersededBy(contract.GetContractId());
 		supersededPtr->SetSupersededAt(effectiveStart);
 		supersededPtr->SetUpdatedAt(now);
@@ -4970,27 +4944,16 @@ bool CContractManagerComp::ApplyFrameworkEnd(IContractInfo& contract, QString& e
 {
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	IContractInfo::Parties parties = contract.GetParties();
-	for (int i = 0; i < parties.size(); ++i){
+	for (IContractInfo::Party& party : parties){
 		QString frameworkName;
-		const QDateTime frameworkEnd = GetFrameworkEnd(contract, parties[i].tenantId, now, frameworkName);
-		if (!frameworkEnd.isValid()){
-			continue;
-		}
-
-		if (frameworkEnd <= now){
+		const QDateTime frameworkEnd = GetFrameworkEnd(contract, party.tenantId, now, frameworkName);
+		if (frameworkEnd.isValid() && frameworkEnd <= now){
 			errorMessage = QStringLiteral("The framework contract \"%1\" is not in force").arg(frameworkName);
 
 			return false;
 		}
 
-		SetFrameworkEnd(contract, i, frameworkEnd, frameworkName, now);
-	}
-
-	parties = contract.GetParties();
-	for (IContractInfo::Party& party : parties){
-		if (party.isEndedByFramework){
-			party.stateChangedAt = now;
-		}
+		SetFrameworkEnd(contract, party, frameworkEnd, now);
 	}
 
 	contract.SetParties(parties);
@@ -4999,152 +4962,140 @@ bool CContractManagerComp::ApplyFrameworkEnd(IContractInfo& contract, QString& e
 }
 
 
-void CContractManagerComp::ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework)
+bool CContractManagerComp::ChangeContractsUnder(const IContractInfo& previous, const IContractInfo& framework)
 {
 	if (!previous.GetSignedAt().isValid()){
-		return;
+		return true;
 	}
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
 	const IContractInfo::Parties previousParties = previous.GetParties();
-	QSet<QByteArray> frameworkIds;
-
-	// Who leaves the framework leaves the contracts under it: the others only lose their partner there
-	IContractInfo::Parties parties = framework.GetParties();
-	std::stable_partition(parties.begin(), parties.end(), [](const IContractInfo::Party& party){
-		return party.withdrawAt.isValid();
-	});
-
-	for (const IContractInfo::Party& party : std::as_const(parties)){
+	QHash<QByteArray, QDateTime> changedEnds;
+	for (const IContractInfo::Party& party : framework.GetParties()){
 		const int previousIndex = FindContractParty(previousParties, party.tenantId);
 		if (previousIndex < 0){
 			continue;
 		}
 
-		const QDateTime previousEnd = GetPartyEnd(previous, previousParties[previousIndex], now);
 		const QDateTime end = GetPartyEnd(framework, party, now);
-		if (end == previousEnd){
-			continue;
+		if (end != GetPartyEnd(previous, previousParties[previousIndex], now)){
+			changedEnds.insert(party.tenantId, end);
 		}
-
-		// The contracts under a replaced framework name the replaced one
-		QByteArrayList pendingIds;
-		if (frameworkIds.isEmpty()){
-			pendingIds.append(framework.GetContractId());
-		}
-
-		while (!pendingIds.isEmpty()){
-			const QByteArray contractId = pendingIds.takeFirst();
-			if (frameworkIds.contains(contractId)){
-				continue;
-			}
-
-			frameworkIds.insert(contractId);
-
-			const IContractInfoUniquePtr contractPtr = ReadContract(contractId);
-			if (!contractPtr.IsValid()){
-				continue;
-			}
-
-			for (const IContractInfo::Reference& reference : contractPtr->GetReferences()){
-				if (reference.type == IContractInfo::RT_SUPERSEDES){
-					pendingIds.append(reference.contractId);
-				}
-			}
-		}
-
-		iprm::CTextParam partyParam;
-		partyParam.SetText(QString::fromUtf8(party.tenantId));
-		iprm::CTextParam productParam;
-		productParam.SetText(QString::fromUtf8(framework.GetProductId()));
-		QByteArray cursor;
-		do{
-			iprm::CParamsSet filterParams;
-			filterParams.SetEditableParameter(s_partyFilterParamId, &partyParam);
-			filterParams.SetEditableParameter("ProductId", &productParam);
-
-			bool isRead = false;
-			const ContractInfoList contracts = ReadContractsInStates({CS_SIGNED, CS_ACTIVE}, filterParams, &isRead, &cursor, s_contractPortionSize);
-			if (!isRead){
-				SendErrorMessage(0, QStringLiteral("The contracts under the framework contract '%1' could not be read: their end is not changed").arg(QString::fromUtf8(framework.GetContractId())), "CContractManagerComp");
-			}
-
-			for (const IContractInfoSharedPtr& contractPtr : contracts){
-				bool isUnderFramework = false;
-				for (const IContractInfo::Reference& reference : contractPtr->GetReferences()){
-					isUnderFramework = isUnderFramework || (reference.type == IContractInfo::RT_FRAMEWORK && frameworkIds.contains(reference.contractId));
-				}
-
-				if (isUnderFramework){
-					ChangeEndUnderFramework(*contractPtr, party.tenantId, end, framework.GetName());
-				}
-			}
-		} while (!cursor.isEmpty());
 	}
+
+	if (changedEnds.isEmpty()){
+		return true;
+	}
+
+	// The contracts under a replaced framework name the replaced one
+	QByteArrayList frameworkIds = {framework.GetContractId()};
+	for (qsizetype index = 0; index < frameworkIds.size(); ++index){
+		const IContractInfoUniquePtr contractPtr = ReadContract(frameworkIds[index]);
+		if (!contractPtr.IsValid()){
+			return false;
+		}
+
+		for (const IContractInfo::Reference& reference : contractPtr->GetReferences()){
+			if (reference.type == IContractInfo::RT_SUPERSEDES && !frameworkIds.contains(reference.contractId)){
+				frameworkIds.append(reference.contractId);
+			}
+		}
+	}
+
+	iprm::CTextParam frameworkParam;
+	frameworkParam.SetText(QString::fromUtf8(frameworkIds.join(',')));
+	QByteArray cursor;
+	do{
+		iprm::CParamsSet filterParams;
+		filterParams.SetEditableParameter(s_frameworkFilterParamId, &frameworkParam);
+
+		bool isRead = false;
+		const ContractInfoList contracts = ReadContractsInStates({CS_SIGNED, CS_ACTIVE}, filterParams, &isRead, &cursor, s_contractPortionSize);
+		if (!isRead){
+			SendErrorMessage(0, QStringLiteral("The contracts under the framework contract '%1' could not be read").arg(QString::fromUtf8(framework.GetContractId())), "CContractManagerComp");
+
+			return false;
+		}
+
+		for (const IContractInfoSharedPtr& contractPtr : contracts){
+			if (frameworkIds.contains(GetFrameworkId(*contractPtr)) && !ChangeEndsUnderFramework(*contractPtr, changedEnds, framework.GetName())){
+				return false;
+			}
+		}
+	} while (!cursor.isEmpty());
+
+	return true;
 }
 
 
-void CContractManagerComp::ChangeEndUnderFramework(
-			const IContractInfo& contract,
-			const QByteArray& tenantId,
-			const QDateTime& end,
-			const QString& frameworkName)
+bool CContractManagerComp::ChangeContractsUnderReplaced(const IContractInfo& contract)
 {
-	const QDateTime now = QDateTime::currentDateTimeUtc();
+	for (const IContractInfo::Reference& reference : contract.GetReferences()){
+		if (reference.type != IContractInfo::RT_SUPERSEDES){
+			continue;
+		}
+
+		const IContractInfoUniquePtr supersededPtr = ReadContract(reference.contractId);
+		if (!supersededPtr.IsValid() || !ChangeContractsUnder(*supersededPtr, contract)){
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+bool CContractManagerComp::ChangeEndsUnderFramework(const IContractInfo& contract, const QHash<QByteArray, QDateTime>& frameworkEnds, const QString& frameworkName)
+{
 	IContractInfoUniquePtr changedPtr = CopyContract(contract);
-	const IContractInfo::Parties previousParties = contract.GetParties();
-	const int partyIndex = FindContractParty(previousParties, tenantId);
-	if (!changedPtr.IsValid() || partyIndex < 0){
-		return;
+	if (!changedPtr.IsValid()){
+		return false;
 	}
 
-	const IContractInfo::Party& previousParty = previousParties[partyIndex];
-	if (previousParty.state != IContractInfo::PS_SIGNED && (previousParty.state != IContractInfo::PS_NOTICE_GIVEN || previousParty.withdrawAt <= now)){
-		return;
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	IContractInfo::Parties parties = contract.GetParties();
+	ChangeRecord record;
+	for (IContractInfo::Party& party : parties){
+		const QDateTime previousEnd = party.frameworkEndAt;
+		if (!frameworkEnds.contains(party.tenantId) || !IsPartyBoundAt(contract, party, now)){
+			continue;
+		}
+
+		SetFrameworkEnd(contract, party, frameworkEnds.value(party.tenantId), now);
+		if (party.frameworkEndAt == previousEnd){
+			continue;
+		}
+
+		JournalEntry entry;
+		entry.type = IContractEventInfo::ET_FRAMEWORK_END_CHANGED;
+		entry.tenantId = party.tenantId;
+		entry.comment = party.frameworkEndAt.isValid()
+					? QStringLiteral("The framework contract \"%1\" ends on %2").arg(frameworkName, FormatDate(party.frameworkEndAt))
+					: QStringLiteral("The framework contract \"%1\" goes on").arg(frameworkName);
+		record.journal.append(entry);
 	}
 
-	SetFrameworkEnd(*changedPtr, partyIndex, end, frameworkName, now);
-
-	IContractInfo::Parties parties = changedPtr->GetParties();
-	IContractInfo::Party& party = parties[partyIndex];
-	if (party == previousParty){
-		return;
+	if (record.journal.isEmpty()){
+		return true;
 	}
 
-	JournalEntry entry;
-	entry.tenantId = tenantId;
-	entry.comment = party.withdrawReason;
-	QString eventType;
-	if (party.state == IContractInfo::PS_SIGNED){
-		entry.type = IContractEventInfo::ET_NOTICE_REVOKED;
-		eventType = TenantEvent::s_contractNoticeRevoked;
-	}
-	else if (party.state == IContractInfo::PS_WITHDRAWN){
-		entry.type = IContractEventInfo::ET_WITHDRAWN;
-		eventType = TenantEvent::s_contractWithdrawn;
-	}
-	else{
-		// The end of the framework, or the own notice that counts again without it
-		entry.type = IContractEventInfo::ET_NOTICE_GIVEN;
-		eventType = TenantEvent::s_contractNoticeGiven;
-	}
-
-	party.stateChangedAt = now;
 	changedPtr->SetParties(parties);
 	changedPtr->SetUpdatedAt(now);
+
+	// It may be the framework of others
+	if (!ChangeContractsUnder(contract, *changedPtr)){
+		return false;
+	}
+
 	if (!StoreContract(*changedPtr, false)){
 		SendErrorMessage(0, QStringLiteral("The end of the contract '%1' under a framework contract could not be stored").arg(QString::fromUtf8(contract.GetContractId())), "CContractManagerComp");
 
-		return;
+		return false;
 	}
 
-	ChangeRecord record;
-	record.journal.append(entry);
-	record.events.append(CreateTenantEvent(eventType, *changedPtr, tenantId, GetContractPartyTenantIds(*changedPtr)));
 	Announce(*changedPtr, record);
 
-	// It may be the framework of others
-	ChangeContractsUnder(contract, *changedPtr);
+	return true;
 }
 
 

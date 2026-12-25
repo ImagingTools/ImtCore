@@ -3262,6 +3262,18 @@ public:
 	virtual QByteArray AddMembership(const QByteArray& /*userId*/, const QByteArray& /*tenantId*/) override { return {}; }
 	virtual bool RemoveMembership(const QByteArray& /*membershipId*/) override { return false; }
 	virtual bool UpdateMembershipOrganizationPermissions(const QByteArray& /*membershipId*/, const QByteArrayList& /*permissions*/) override { return false; }
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
+		return true;
+	}
 	virtual bool IsMember(const QByteArray& userId, const QByteArray& memberTenantId) const override
 	{
 		return memberTenantId == tenantId && permissionsOfMembers.contains(userId);
@@ -4272,9 +4284,10 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 	const QDateTime end = getParty(framework, 0).withdrawAt;
 	QVERIFY(end.isValid());
 	for (const QByteArray& contractId : {child, grandchild}){
-		QCOMPARE(int(getParty(contractId, 0).state), int(imtauth::IContractInfo::PS_NOTICE_GIVEN));
-		QCOMPARE(getParty(contractId, 0).withdrawAt, end);
-		// The partner did not leave
+		// It gave no notice here
+		QCOMPARE(int(getParty(contractId, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
+		QVERIFY(!getParty(contractId, 0).withdrawAt.isValid());
+		QCOMPARE(imtauth::GetPartyLeaveTime(getParty(contractId, 0)), end);
 		QCOMPARE(int(getParty(contractId, 1).state), int(imtauth::IContractInfo::PS_SIGNED));
 	}
 	QCOMPARE(int(getParty(other, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
@@ -4284,8 +4297,14 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
 	for (const QByteArray& contractId : {child, grandchild}){
 		QCOMPARE(int(getParty(contractId, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
-		QVERIFY(!getParty(contractId, 0).withdrawAt.isValid());
+		QVERIFY(!imtauth::GetPartyLeaveTime(getParty(contractId, 0)).isValid());
 	}
+
+	// A contract under it cannot be stored: the framework is not changed either, and the notice can be given again
+	fixture.contracts->SetStoreFailing(true);
+	QVERIFY(!fixture.manager->GiveNotice(actor, framework, QString(), false, error));
+	fixture.contracts->SetStoreFailing(false);
+	QCOMPARE(int(getParty(framework, 0).state), int(imtauth::IContractInfo::PS_SIGNED));
 
 	// The framework is left at once: nothing under it works any more
 	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QStringLiteral("Breach"), true, error), qPrintable(error));
@@ -4338,13 +4357,13 @@ void COrganizationLookupTest::testContracts_OwnNoticeOutlivesTheFrameworkNotice(
 	QVERIFY2(fixture.manager->GiveNotice(actor, child, QStringLiteral("Own reason"), false, error), qPrintable(error));
 	const QDateTime ownEnd = getParty(child).withdrawAt;
 	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
-	QCOMPARE(getParty(child).withdrawAt, getParty(framework).withdrawAt);
-	QVERIFY(getParty(child).withdrawAt < ownEnd);
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child)), getParty(framework).withdrawAt);
+	QCOMPARE(getParty(child).withdrawAt, ownEnd);
 
 	// The framework goes on: the organization leaves by its own notice, and may revoke it
 	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
 	QCOMPARE(int(getParty(child).state), int(imtauth::IContractInfo::PS_NOTICE_GIVEN));
-	QCOMPARE(getParty(child).withdrawAt, ownEnd);
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child)), ownEnd);
 	QCOMPARE(getParty(child).withdrawReason, QStringLiteral("Own reason"));
 	QVERIFY2(fixture.manager->RevokeNotice(actor, child, error), qPrintable(error));
 	QCOMPARE(int(getParty(child).state), int(imtauth::IContractInfo::PS_SIGNED));
@@ -4353,10 +4372,10 @@ void COrganizationLookupTest::testContracts_OwnNoticeOutlivesTheFrameworkNotice(
 	QVERIFY2(fixture.manager->GiveNotice(actor, earlierChild, QString(), false, error), qPrintable(error));
 	const QDateTime earlierEnd = getParty(earlierChild).withdrawAt;
 	QVERIFY2(fixture.manager->GiveNotice(actor, laterFramework, QString(), false, error), qPrintable(error));
-	QCOMPARE(getParty(earlierChild).withdrawAt, earlierEnd);
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(earlierChild)), earlierEnd);
 	QVERIFY2(fixture.manager->RevokeNotice(actor, earlierChild, error), qPrintable(error));
-	QCOMPARE(int(getParty(earlierChild).state), int(imtauth::IContractInfo::PS_NOTICE_GIVEN));
-	QCOMPARE(getParty(earlierChild).withdrawAt, getParty(laterFramework).withdrawAt);
+	QCOMPARE(int(getParty(earlierChild).state), int(imtauth::IContractInfo::PS_SIGNED));
+	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(earlierChild)), getParty(laterFramework).withdrawAt);
 }
 
 

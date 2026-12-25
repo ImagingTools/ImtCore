@@ -25,6 +25,7 @@
 #include <imtdeskgql/TaskHelpers.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
+#include <imtauth/CollectionSelection.h>
 #include <imtauth/IUserGroupInfoProvider.h>
 #include <imtauth/imtauth.h>
 #include <imtgql/IGqlContext.h>
@@ -1004,38 +1005,6 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 }
 
 
-// reimplemented (imtservergql::IDocumentAccessChecker)
-
-bool CTicketCollectionDocumentServiceComp::CheckDocumentAccess(
-			const imtgql::CGqlRequest& gqlRequest,
-			const QByteArray& objectId,
-			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
-			QString& errorMessage) const
-{
-	imtbase::IObjectCollection::DataPtr ticketDataPtr;
-	const imtdesk::ISupportTicket* ticketPtr = nullptr;
-	if (m_ticketCollectionCompPtr.IsValid() && m_ticketCollectionCompPtr->GetObjectData(objectId, ticketDataPtr)){
-		ticketPtr = dynamic_cast<const imtdesk::ISupportTicket*>(ticketDataPtr.GetPtr());
-	}
-
-	// What a user may change is checked with the change itself
-	if (HasTicketVisibility(
-				gqlRequest.GetRequestContext(),
-				ticketPtr,
-				m_userCollectionCompPtr.GetPtr(),
-				m_userGroupInfoProviderCompPtr.GetPtr(),
-				GetViewAllPermissionId())){
-		return true;
-	}
-
-	errorMessage = accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW
-				? QStringLiteral("The ticket does not exist or you do not have access to it.")
-				: QStringLiteral("The ticket was removed or is no longer available to you. Copy the changes you need and close it.");
-
-	return false;
-}
-
-
 // private methods
 
 bool CTicketCollectionDocumentServiceComp::UpdateComments(
@@ -1050,6 +1019,24 @@ bool CTicketCollectionDocumentServiceComp::UpdateComments(
 	}
 
 	const QString lockedMessage = QStringLiteral("This ticket is locked. Comments cannot be added or changed.");
+
+	// The client sends all comments with every save, only few of them are changed
+	QByteArrayList messageIds;
+	for (const auto& comment : *ticketInfo.comments){
+		if (comment && comment->id && comment->content && !(comment->deleted && *comment->deleted) && !QUuid::fromString(QString::fromUtf8(*comment->id)).isNull()){
+			messageIds << *comment->id;
+		}
+	}
+
+	constexpr int s_messagePortionSize = 200;
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> messages;
+	if (m_messageCollectionCompPtr.IsValid()){
+		imtauth::CollectionSelection::ReadObjectsByIds(*m_messageCollectionCompPtr, messageIds, s_messagePortionSize, [&messages](const QByteArray& messageId, imtbase::IObjectCollection::DataPtr& dataPtr){
+			messages.insert(messageId, dataPtr);
+
+			return true;
+		});
+	}
 
 	for (const auto& comment : *ticketInfo.comments){
 		if (!comment){
@@ -1108,11 +1095,7 @@ bool CTicketCollectionDocumentServiceComp::UpdateComments(
 			continue;
 		}
 
-		imtbase::IObjectCollection::DataPtr messageDataPtr;
-		if (!comment->content || !m_messageCollectionCompPtr.IsValid() || !m_messageCollectionCompPtr->GetObjectData(messageId, messageDataPtr)){
-			continue;
-		}
-
+		const imtbase::IObjectCollection::DataPtr messageDataPtr = messages.value(messageId);
 		const imtchat::IChatMessage* messagePtr = dynamic_cast<const imtchat::IChatMessage*>(messageDataPtr.GetPtr());
 		if (messagePtr == nullptr || (messagePtr->GetContent() == *comment->content && messagePtr->GetAttachmentIds() == attachmentIds)){
 			continue;

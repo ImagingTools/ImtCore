@@ -800,8 +800,17 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 		return true;
 	}
 
-	if (m_documentAccessCheckerCompPtr.IsValid()){
-		return m_documentAccessCheckerCompPtr->CheckDocumentAccess(gqlRequest, objectId, accessLevel, errorMessage);
+	const QString lostMessage = QStringLiteral("The document was removed or is no longer available to you. Copy the changes you need and close it.");
+	if (m_objectChangeCheckerCompPtr.IsValid()){
+		if (!m_objectChangeCheckerCompPtr->CheckObjectRead(gqlRequest, objectId, errorMessage)){
+			if (accessLevel != imtauth::IDocumentShareInfo::DAL_VIEW){
+				errorMessage = lostMessage;
+			}
+
+			return false;
+		}
+
+		return accessLevel == imtauth::IDocumentShareInfo::DAL_VIEW || m_objectChangeCheckerCompPtr->CheckObjectChange(gqlRequest, objectId, nullptr, errorMessage);
 	}
 
 	if (m_isOrganizationCheckedAttrPtr.IsValid() && !*m_isOrganizationCheckedAttrPtr){
@@ -827,7 +836,7 @@ bool CCollectionDocumentServiceControllerComp::CheckObjectAccess(
 		errorMessage = QStringLiteral("The organization may not change the document");
 	}
 	else{
-		errorMessage = QStringLiteral("The document was removed or is no longer available to you. Copy the changes you need and close it.");
+		errorMessage = lostMessage;
 	}
 
 	return false;

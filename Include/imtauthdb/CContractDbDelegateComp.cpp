@@ -48,6 +48,7 @@ bool CContractDbDelegateComp::GetColumns(const istd::IChangeable& object, Column
 	columns.append({QStringLiteral("Number"), TextLiteral(contractPtr->GetNumber())});
 	columns.append({QStringLiteral("Name"), TextLiteral(contractPtr->GetName())});
 	columns += GetStateColumns(*contractPtr);
+	columns.append(GetFrameworkColumn(contractPtr));
 	columns.append({QStringLiteral("SubmittedAt"), TimeLiteral(contractPtr->GetSubmittedAt())});
 	columns.append({QStringLiteral("CreatedAt"), TimeLiteral(contractPtr->GetCreatedAt())});
 	columns.append({QStringLiteral("UpdatedAt"), TimeLiteral(contractPtr->GetUpdatedAt())});
@@ -100,7 +101,8 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("PartyTenantIds"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("LastNumberPrefix"))
 				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("EndingWithinDays"))
-				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TimeChangesWithin")))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("TimeChangesWithin"))
+				|| imtbase::HasParameterOfAnotherType<iprm::ITextParam>(filterParams, QByteArrayLiteral("FrameworkIds")))
 	{
 		return false;
 	}
@@ -236,6 +238,17 @@ bool CContractDbDelegateComp::CreateCustomFilterConditions(const iprm::IParamsSe
 								QString::fromUtf8(*m_allocationsTableNameAttrPtr), within.arg(QStringLiteral("ValidFrom")), within.arg(QStringLiteral("ValidUntil"))));
 	}
 
+	// The contracts concluded under one of the framework contracts, given by their IDs separated by commas
+	iprm::TParamsPtr<iprm::ITextParam> frameworksParamPtr(&filterParams, "FrameworkIds", false);
+	if (frameworksParamPtr.IsValid()){
+		QStringList frameworkIds;
+		for (const QString& frameworkId : frameworksParamPtr->GetText().split(QLatin1Char(','), Qt::SkipEmptyParts)){
+			frameworkIds.append(TextLiteral(frameworkId.trimmed()));
+		}
+
+		conditions.append(frameworkIds.isEmpty() ? QStringLiteral("1 = 0") : QStringLiteral(R"("FrameworkId" IN (%1))").arg(frameworkIds.join(QLatin1Char(','))));
+	}
+
 	// The contracts that asked their users for the acceptance and have ended by now: their offers are withdrawn
 	iprm::TParamsPtr<iprm::ITextParam> endedParamPtr(&filterParams, "EndedOffersOnly", false);
 	if (endedParamPtr.IsValid() && endedParamPtr->GetText() == QStringLiteral("1")){
@@ -295,6 +308,13 @@ CContractDbDelegateComp::Columns CContractDbDelegateComp::GetStateColumns(const 
 }
 
 
+QPair<QString, QString> CContractDbDelegateComp::GetFrameworkColumn(const imtauth::IContractInfo* contractPtr) const
+{
+	// Never NULL: that marks a contract stored before the column
+	return {QStringLiteral("FrameworkId"), TextLiteral(contractPtr != nullptr ? QString::fromUtf8(imtauth::GetFrameworkId(*contractPtr)) : QString())};
+}
+
+
 bool CContractDbDelegateComp::EnsureStateColumns()
 {
 	const bool autoCreateTable = m_autoCreateTableAttrPtr.IsValid() ? *m_autoCreateTableAttrPtr : false;
@@ -308,7 +328,8 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndsAt"), timeType)
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("EndState"), QStringLiteral("INTEGER"))
 				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("Renewing"), QStringLiteral("INTEGER"))
-				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"));
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("PersonalAcceptanceRequired"), QStringLiteral("INTEGER"))
+				&& imtdb::AddColumnIfMissing(*m_databaseEngineCompPtr, table, QStringLiteral("FrameworkId"), QStringLiteral("TEXT"));
 	if (!isAdded){
 		SendErrorMessage(0, QStringLiteral("The columns of the schedule of the contracts could not be added"));
 
@@ -323,6 +344,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsProductUpdatedAt" ON %1 ("ProductId", "UpdatedAt", "Id"))").arg(table),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsStartsAt" ON %1 ("StartsAt"))").arg(table),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsEndsAt" ON %1 ("EndsAt"))").arg(table),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractsFrameworkId" ON %1 ("FrameworkId"))").arg(table),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidFrom" ON "%1" ("ValidFrom"))").arg(allocationsTable),
 				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IdxTenantContractAllocationsValidUntil" ON "%1" ("ValidUntil"))").arg(allocationsTable)};
 	for (const QString& index : indexes){
@@ -344,7 +366,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 		{
 			QSqlError error;
 			QSqlQuery query = m_databaseEngineCompPtr->ExecSqlQuery(
-						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL OR "Renewing" IS NULL ORDER BY "Id" LIMIT %2)")
+						QStringLiteral(R"(SELECT "Id", "Data" FROM %1 WHERE "PersonalAcceptanceRequired" IS NULL OR "Renewing" IS NULL OR "FrameworkId" IS NULL ORDER BY "Id" LIMIT %2)")
 									.arg(table, QString::number(s_pageSize)).toUtf8(),
 						&error);
 			if (error.type() != QSqlError::NoError){
@@ -363,6 +385,7 @@ bool CContractDbDelegateComp::EnsureStateColumns()
 				Columns columns = (contractPtr != nullptr)
 							? GetStateColumns(*contractPtr)
 							: Columns({{QStringLiteral("PersonalAcceptanceRequired"), NumberLiteral(0)}, {QStringLiteral("Renewing"), NumberLiteral(0)}});
+				columns.append(GetFrameworkColumn(contractPtr));
 				if (contractPtr == nullptr){
 					SendWarningMessage(0, QStringLiteral("The contract '%1' could not be read; its state is not scheduled").arg(QString::fromUtf8(contractId)));
 				}

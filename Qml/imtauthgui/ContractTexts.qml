@@ -155,7 +155,16 @@ QtObject {
 			return qsTr("Users added to the list")
 		if (eventType === "AudienceRemoved")
 			return qsTr("Users removed from the list")
+		if (eventType === "FrameworkEndChanged")
+			return qsTr("End of the framework contract changed")
 		return eventType || ""
+	}
+
+	// The framework contract ends for the party before its own notice does, if it gave one
+	function endsWithFramework(party) {
+		if (!party || !party.frameworkEndAt)
+			return false
+		return !party.withdrawAt || new Date(party.frameworkEndAt) < new Date(party.withdrawAt)
 	}
 
 	// The kinds of the records the journal of a contract can be narrowed to
@@ -173,7 +182,7 @@ QtObject {
 		if (filterId === "Terms")
 			return ["Created", "Updated", "PartyAdded", "Submitted", "Cancelled", "ChangesRequested", "Approved", "Signed", "Declined",
 					"Concluded", "AttachmentAdded", "AttachmentReplaced", "NoticeGiven", "NoticeRevoked", "Withdrawn", "NonRenewalNotice",
-					"Superseded"]
+					"Superseded", "FrameworkEndChanged"]
 		if (filterId === "Permissions")
 			return ["PermissionsGiven", "PermissionsWithdrawn", "AllocationGroupsChanged", "PermissionsChanged"]
 		if (filterId === "Documents")

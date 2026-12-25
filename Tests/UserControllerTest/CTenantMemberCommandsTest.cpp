@@ -170,6 +170,18 @@ public:
 		++m_changeCount;
 		return true;
 	}
+	bool FindMemberships(const QByteArrayList& userIds, const QByteArray& tenantId, std::vector<imtauth::ITenantMembershipUniquePtr>& memberships) const override
+	{
+		memberships.clear();
+		for (const QByteArray& userId : userIds){
+			imtauth::ITenantMembershipUniquePtr membershipPtr = FindMembership(userId, tenantId);
+			if (membershipPtr.IsValid()){
+				memberships.push_back(std::move(membershipPtr));
+			}
+		}
+
+		return true;
+	}
 	virtual bool IsMember(const QByteArray& userId, const QByteArray& tenantId) const override
 	{
 		return tenantId == "alpha" && m_members.contains(userId);

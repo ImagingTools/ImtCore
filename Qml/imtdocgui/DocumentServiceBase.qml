@@ -1026,30 +1026,7 @@ QtObject {
 
 					let viewTypeIds = Object.keys(views)
 					for (let i = 0; i < viewTypeIds.length; ++i){
-						let view = views[viewTypeIds[i]]
-						let ownState = ownViewStates[viewTypeIds[i]]
-						if (readOnly){
-							if (!ownState){
-								ownViewStates[viewTypeIds[i]] = {"readOnly": view.readOnly === true, "commandsPanelVisible": view.commandsPanelVisible}
-							}
-							view.readOnly = true
-							if (view.commandsPanelVisible !== undefined){
-								view.commandsPanelVisible = false
-							}
-							if (typeof view.setAlertPanel === "function"){
-								view.setAlertPanel(isSystem ? root.systemAlertComp : root.readOnlyAlertComp)
-							}
-						}
-						else if (ownState){
-							delete ownViewStates[viewTypeIds[i]]
-							view.readOnly = ownState.readOnly
-							if (ownState.commandsPanelVisible !== undefined){
-								view.commandsPanelVisible = ownState.commandsPanelVisible
-							}
-							if (typeof view.setAlertPanel === "function"){
-								view.setAlertPanel(undefined)
-							}
-						}
+						MainDocumentService.applyReadOnly(views[viewTypeIds[i]], ownViewStates, viewTypeIds[i], readOnly, isSystem ? root.systemAlertComp : root.readOnlyAlertComp)
 					}
 				}
 

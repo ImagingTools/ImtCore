@@ -128,8 +128,8 @@
                     <AttributeInfo Id="CollectionId" Type="Id" ExportId="">
                         <Data IsEnabled="true" Value="Tickets"/>
                     </AttributeInfo>
-                    <AttributeInfo Id="DocumentAccessChecker" Type="Reference" ExportId="">
-                        <Data IsEnabled="true" Value="TicketCollectionDocumentService"/>
+                    <AttributeInfo Id="ObjectChangeChecker" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TicketCollectionController"/>
                     </AttributeInfo>
                     <AttributeInfo Id="DocumentNameProviders" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">

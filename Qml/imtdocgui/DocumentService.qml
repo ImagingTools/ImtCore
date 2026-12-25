@@ -131,30 +131,8 @@ QtObject {
 			return
 		}
 
-		let view = documentData.view
-		let ownState = documentManager.ownViewStates[documentId]
-		if (documentManager.isObjectReadOnly(documentId)){
-			if (!ownState){
-				documentManager.ownViewStates[documentId] = {"readOnly": view.readOnly === true, "commandsPanelVisible": view.commandsPanelVisible}
-			}
-			view.readOnly = true
-			if (view.commandsPanelVisible !== undefined){
-				view.commandsPanelVisible = false
-			}
-			if (typeof view.setAlertPanel === "function"){
-				view.setAlertPanel(documentManager.isObjectSystem(documentId) ? documentManager.systemAlertComp : documentManager.readOnlyAlertComp)
-			}
-		}
-		else if (ownState){
-			delete documentManager.ownViewStates[documentId]
-			view.readOnly = ownState.readOnly
-			if (ownState.commandsPanelVisible !== undefined){
-				view.commandsPanelVisible = ownState.commandsPanelVisible
-			}
-			if (typeof view.setAlertPanel === "function"){
-				view.setAlertPanel(undefined)
-			}
-		}
+		MainDocumentService.applyReadOnly(documentData.view, documentManager.ownViewStates, documentId, documentManager.isObjectReadOnly(documentId),
+										  documentManager.isObjectSystem(documentId) ? documentManager.systemAlertComp : documentManager.readOnlyAlertComp)
 	}
 
 	function isObjectSystem(objectId){

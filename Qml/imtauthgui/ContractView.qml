@@ -334,7 +334,7 @@ ViewBase {
 		view.__setCommand("Sign", view.canSign && view.isNegotiated && isAnswering)
 		view.__setCommand("RequestChanges", view.canEdit && !view.isInitiator && view.isNegotiated && isAnswering)
 		view.__setCommand("Decline", view.canSign && !view.isInitiator && view.isNegotiated && isAnswering)
-		view.__setCommand("GiveNotice", view.canSign && view.isConcluded && view.myPartyState === "Signed")
+		view.__setCommand("GiveNotice", view.canSign && view.isConcluded && view.myPartyBound && view.myPartyState === "Signed")
 		// A notice is revoked until the day the organization leaves
 		view.__setCommand("RevokeNotice", view.canSign && view.myPartyState === "NoticeGiven" && party !== null && !!party.withdrawAt
 						  && new Date(party.withdrawAt) > new Date())
@@ -432,14 +432,24 @@ ViewBase {
 			return qsTr("The parties are reading the terms.")
 		}
 		if (view.isConcluded) {
+			if (ContractTexts.endsWithFramework(view.myParty)) {
+				return (new Date(view.myParty.frameworkEndAt) > new Date()
+						? qsTr("The framework contract ends for your organization on %1, and this contract with it.")
+						: qsTr("The framework contract ended for your organization on %1, and this contract with it."))
+					.arg(ContractTexts.dateText(view.myParty.frameworkEndAt))
+			}
 			if (view.myPartyState === "Withdrawn")
 				return qsTr("Your organization left the contract on %1. The other parties go on with it; for your organization it stays in the history.")
 					.arg(ContractTexts.dateText(view.myParty ? view.myParty.withdrawAt : ""))
 			if (view.myPartyState === "NoticeGiven" && view.myParty && view.myParty.withdrawAt)
 				return qsTr("Your organization gave notice and leaves the contract on %1. Until then the notice can be revoked.")
 					.arg(ContractTexts.dateText(view.myParty.withdrawAt))
-			if (view.contract.isTerminating && view.contract.endsAt)
-				return qsTr("A party gave notice: the contract ends on %1. It is in force until then.").arg(ContractTexts.dateText(view.contract.endsAt))
+			if (view.contract.isTerminating && view.contract.endsAt) {
+				return (view.parties.some(ContractTexts.endsWithFramework)
+						? qsTr("The contract ends with its framework contract on %1. It is in force until then.")
+						: qsTr("A party gave notice: the contract ends on %1. It is in force until then."))
+					.arg(ContractTexts.dateText(view.contract.endsAt))
+			}
 			if (view.contractState === "Signed")
 				return qsTr("The contract is signed. Its permissions take effect no earlier than the start date.")
 			if (view.hasAudience && !view.__hasPartyKind(view.parties, "Group"))
@@ -1224,8 +1234,9 @@ ViewBase {
 		// A party that leaves while the others keep the contract
 		var leaving = contract.parties || []
 		for (var p = 0; p < leaving.length; p++) {
-			if (!contract.isTerminating && leaving[p].state === "NoticeGiven" && leaving[p].withdrawAt && new Date(leaving[p].withdrawAt) > new Date())
-				parts.push(qsTr("%1 leaves on %2").arg(leaving[p].tenantName || leaving[p].tenantId).arg(ContractTexts.dateText(leaving[p].withdrawAt)))
+			var leaveTime = ContractTexts.endsWithFramework(leaving[p]) ? leaving[p].frameworkEndAt : leaving[p].state === "NoticeGiven" ? leaving[p].withdrawAt : ""
+			if (!contract.isTerminating && leaveTime && new Date(leaveTime) > new Date())
+				parts.push(qsTr("%1 leaves on %2").arg(leaving[p].tenantName || leaving[p].tenantId).arg(ContractTexts.dateText(leaveTime)))
 		}
 		if (contract.isChangesRequested && contractView.isNegotiated)
 			parts.push(qsTr("a party asked for changes"))

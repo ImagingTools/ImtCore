@@ -142,6 +142,36 @@ TenantUserAccess ReadTenantUserAccess(
 }
 
 
+QSet<QByteArray> FilterUsersHolding(
+			const imtauth::ITenantManager& tenantManager,
+			const imtauth::ITenantMembershipManager* membershipManagerPtr,
+			const QByteArrayList& userIds,
+			const QByteArray& tenantId,
+			const QByteArrayList& requestedPermissions)
+{
+	QSet<QByteArray> retVal;
+	const imtauth::ITenantInfoUniquePtr tenantPtr = tenantManager.GetTenant(tenantId);
+	for (const QByteArray& userId : userIds){
+		if (tenantPtr.IsValid() && !userId.isEmpty() && (userId == tenantPtr->GetOwnerId() || userId == tenantPtr->GetCreatorId())){
+			retVal.insert(userId);
+		}
+	}
+
+	std::vector<imtauth::ITenantMembershipUniquePtr> memberships;
+	if (membershipManagerPtr != nullptr){
+		membershipManagerPtr->FindMemberships(userIds, tenantId, memberships);
+	}
+
+	for (const imtauth::ITenantMembershipUniquePtr& membershipPtr : memberships){
+		if (membershipPtr->IsActive() && HasAnyOrganizationPermission(membershipPtr->GetOrganizationPermissions(), requestedPermissions)){
+			retVal.insert(membershipPtr->GetUserId());
+		}
+	}
+
+	return retVal;
+}
+
+
 bool HasTenantIsolationAccess(
 			const imtauth::ITenantManager& tenantManager,
 			const imtauth::ITenantMembershipManager* membershipManagerPtr,

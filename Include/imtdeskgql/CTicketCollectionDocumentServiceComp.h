@@ -18,7 +18,6 @@
 #include <imtdoc/IDocumentServiceEventHandler.h>
 #include <imtbase/IObjectCollection.h>
 #include <imtauth/IUserGroupInfoProvider.h>
-#include <imtservergql/IDocumentAccessChecker.h>
 
 // Generated includes
 #include <GeneratedFiles/imtdesksdl/SDL/1.0/CPP/TicketCollectionDocumentService_fwd.h>
@@ -62,15 +61,13 @@ protected:
 
 class CTicketCollectionDocumentServiceComp:
 			public CTicketCollectionDocumentServiceAttr,
-			virtual public imtdoc::IDocumentServiceEventHandler,
-			virtual public imtservergql::IDocumentAccessChecker
+			virtual public imtdoc::IDocumentServiceEventHandler
 {
 public:
 	typedef CTicketCollectionDocumentServiceAttr BaseClass;
 
 	I_BEGIN_COMPONENT(CTicketCollectionDocumentServiceComp)
 		I_REGISTER_INTERFACE(imtdoc::IDocumentServiceEventHandler)
-		I_REGISTER_INTERFACE(imtservergql::IDocumentAccessChecker)
 		I_ASSIGN(m_documentManagerCompPtr, "CollectionDocumentService", "Collection document manager", false, "CollectionDocumentService");
 		I_ASSIGN(m_ticketCollectionCompPtr, "TicketCollection", "Ticket collection for refreshing DB-computed fields after save", false, "TicketCollection");
 		I_ASSIGN(m_messageCollectionCompPtr, "MessageCollection", "Collection of chat messages", false, "MessageCollection");
@@ -107,13 +104,6 @@ protected:
 
 	// reimplemented (imtdoc::IDocumentServiceEventHandler)
 	virtual bool ProcessEvent(imtdoc::CEventBase* eventPtr) override;
-
-	// reimplemented (imtservergql::IDocumentAccessChecker)
-	virtual bool CheckDocumentAccess(
-				const imtgql::CGqlRequest& gqlRequest,
-				const QByteArray& objectId,
-				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
-				QString& errorMessage) const override;
 
 private:
 	struct TicketHistorySnapshot

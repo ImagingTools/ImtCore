@@ -74,8 +74,15 @@ GqlRequest {
 	// ends when the authorization decides: sent again with a new token, or onAuthorizationLost()
 	signal finished(int status);
 
+	// Calls onError() too when the session has ended: for a page that waits for the answer. The onError() of such a sender
+	// must not emit finished() itself
+	property bool reportLostSession: false
+
 	// The request refused as Unauthorized is not sent again (the session ended): it fails
 	function onAuthorizationLost(){
+		if (root.reportLostSession){
+			root.onError(qsTr("The server refused the request: the session of this page is no longer valid."), "")
+		}
 		root.finished(-1);
 	}
 

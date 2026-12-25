@@ -154,31 +154,14 @@ bool SerializeParty(iser::IArchive& archive, IContractInfo::Party& item)
 	retVal = retVal && archive.EndTag(nonRenewalNoticeAtTag);
 
 	// Added with the end that comes from a framework contract: a party stored before has none
-	iser::CArchiveTag frameworkEndTag("FrameworkEnd", "Framework end", iser::CArchiveTag::TT_GROUP);
-	if (archive.IsStoring() || archive.BeginTag(frameworkEndTag)){
-		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(frameworkEndTag));
-
-		iser::CArchiveTag isEndedByFrameworkTag("IsEndedByFramework", "Is ended by framework", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(isEndedByFrameworkTag);
-		retVal = retVal && archive.Process(item.isEndedByFramework);
-		retVal = retVal && archive.EndTag(isEndedByFrameworkTag);
-
-		iser::CArchiveTag ownWithdrawAtTag("OwnWithdrawAt", "Own withdraw at", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(ownWithdrawAtTag);
-		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, item.ownWithdrawAt);
-		retVal = retVal && archive.EndTag(ownWithdrawAtTag);
-
-		iser::CArchiveTag ownWithdrawReasonTag("OwnWithdrawReason", "Own withdraw reason", iser::CArchiveTag::TT_LEAF);
-		retVal = retVal && archive.BeginTag(ownWithdrawReasonTag);
-		retVal = retVal && archive.Process(item.ownWithdrawReason);
-		retVal = retVal && archive.EndTag(ownWithdrawReasonTag);
-
-		retVal = retVal && archive.EndTag(frameworkEndTag);
+	iser::CArchiveTag frameworkEndAtTag("FrameworkEndAt", "Framework end at", iser::CArchiveTag::TT_LEAF);
+	if (archive.IsStoring() || archive.BeginTag(frameworkEndAtTag)){
+		retVal = retVal && (!archive.IsStoring() || archive.BeginTag(frameworkEndAtTag));
+		retVal = retVal && iser::CPrimitiveTypesSerializer::SerializeDateTime(archive, item.frameworkEndAt);
+		retVal = retVal && archive.EndTag(frameworkEndAtTag);
 	}
 	else{
-		item.isEndedByFramework = false;
-		item.ownWithdrawAt = QDateTime();
-		item.ownWithdrawReason.clear();
+		item.frameworkEndAt = QDateTime();
 	}
 
 	return retVal;
@@ -450,9 +433,7 @@ bool IContractInfo::Party::operator==(const Party& other) const
 				&& signatures == other.signatures
 				&& withdrawAt == other.withdrawAt
 				&& withdrawReason == other.withdrawReason
-				&& isEndedByFramework == other.isEndedByFramework
-				&& ownWithdrawAt == other.ownWithdrawAt
-				&& ownWithdrawReason == other.ownWithdrawReason
+				&& frameworkEndAt == other.frameworkEndAt
 				&& nonRenewalNoticeAt == other.nonRenewalNoticeAt;
 }
 

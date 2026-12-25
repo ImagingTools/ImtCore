@@ -4880,6 +4880,31 @@ void CContractSqlTest::testTimeChanges_StartsEndsAndAllocations()
 }
 
 
+void CContractSqlTest::testFrameworkIds_SelectTheContractsUnderIt()
+{
+	auto insert = [&](const QByteArray& contractId, imtauth::IContractInfo::ReferenceType type, const QByteArray& referencedId){
+		imtauth::CIdentifiableContractInfo contract;
+		FillContract(contract, contractId, {"A", "B"});
+		imtauth::IContractInfo::Reference reference;
+		reference.contractId = referencedId;
+		reference.type = type;
+		contract.SetReferences({reference});
+
+		return Insert(contract);
+	};
+
+	QVERIFY(insert("childA", imtauth::IContractInfo::RT_FRAMEWORK, "frameworkA"));
+	QVERIFY(insert("childB", imtauth::IContractInfo::RT_FRAMEWORK, "frameworkB"));
+	QVERIFY(insert("childC", imtauth::IContractInfo::RT_FRAMEWORK, "frameworkC"));
+	QVERIFY(insert("related", imtauth::IContractInfo::RT_RELATED, "frameworkA"));
+
+	QStringList selected = SelectIds(CFilter().Set("FrameworkIds", QStringLiteral("frameworkA,frameworkB")), 0, -1, false);
+	selected.sort();
+	QCOMPARE(selected, QStringList({"childA", "childB"}));
+	QCOMPARE(SelectIds(CFilter().Set("FrameworkIds", QString()), 0, -1, false), QStringList());
+}
+
+
 /**
 	A record with one date, as the contracts, the parties and the journal store theirs.
 */

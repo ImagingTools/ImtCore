@@ -26,6 +26,7 @@ imtauth::RelatedTenantInfo ReadRelatedTenant(const sdlauth::CRelatedTenant& item
 	imtauth::RelatedTenantInfo retVal;
 	retVal.tenantId = item.tenantId.value_or(QByteArray());
 	retVal.tenantName = item.tenantName.value_or(QString());
+	retVal.isKnown = item.isKnown.value_or(true);
 	retVal.isEffective = item.isEffective.value_or(false);
 	retVal.relatedContractIds = imtsdl::FromElementList(item.relatedContractIds);
 	retVal.sharingContractIds = imtsdl::FromElementList(item.sharingContractIds);

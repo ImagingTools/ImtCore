@@ -690,9 +690,7 @@ bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo,
 	}
 
 	istd::IChangeableSharedPtr objectPtr;
-	imtbase::IUpdateRevisionBase::RevisionState sourceRevision;
 	if (!documentInfo.documentSourceRef.isEmpty()){
-		sourceRevision = GetSourceRevision(documentInfo.documentSourceRef);
 		objectPtr = CreateObjectFromSourceRef(documentInfo.typeId, documentInfo.documentSourceRef);
 	}
 
@@ -721,7 +719,6 @@ bool CDocumentServiceCompBase::RestoreDocument(const DocumentInfo& documentInfo,
 	document.isLoading = true;
 	document.singleDocumentInstance = documentInfo.singleDocumentInstance;
 	document.undoManagerModelId = -1;
-	document.sourceRevision = sourceRevision;
 
 	{
 		QMutexLocker locker(&m_mutex);
