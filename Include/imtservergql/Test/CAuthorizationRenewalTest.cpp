@@ -817,6 +817,22 @@ public:
 		}
 		return isReadable && bindings.contains(tenantId + '/' + entityType + '/' + entityId);
 	}
+	bool FindBoundEntityIds(const QByteArray& tenantId, const QByteArray& entityType, const QByteArrayList& entityIds, QSet<QByteArray>& boundIds) const override
+	{
+		boundIds.clear();
+		for (const QByteArray& entityId : entityIds){
+			bool isRead = true;
+			if (tenantId.isEmpty() ? HasOrganizationBinding(entityType, entityId, &isRead) : HasBinding(tenantId, entityType, entityId, &isRead)){
+				boundIds.insert(entityId);
+			}
+			if (!isRead){
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	QByteArrayList GetEntityIds(const QByteArray&, const QByteArray&) const override { return QByteArrayList(); }
 	QByteArrayList GetTenantIds(const QByteArray&, const QByteArray&) const override { return QByteArrayList(); }
 	bool HasOrganizationBinding(const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr) const override

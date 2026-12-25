@@ -956,9 +956,11 @@ ViewBase {
 		return result
 	}
 
-	// The organization gives and takes back its own permissions until the contract ends, unless it declined or left it; to a group only with the right to change the groups
+	// The organization gives and takes back its own permissions until the contract ends, unless it declined or left it, also
+	// with the framework contract; to a group only with the right to change the groups
 	readonly property bool canChangeOwnPermissions: contractView.canGive && !contractView.isNew && contractView.contract !== null
 		&& contractView.myParty !== null && contractView.myPartyState !== "Declined" && contractView.myPartyState !== "Withdrawn"
+		&& (!contractView.isConcluded || contractView.myPartyBound)
 		&& ["Cancelled", "Expired", "Terminated", "Superseded"].indexOf(contractView.contractState) < 0
 		&& (contractView.contract.isInternal !== true || (contractView.stateManager !== null && contractView.stateManager.canChangeOrganizationGroups === true))
 

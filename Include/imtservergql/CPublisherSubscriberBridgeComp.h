@@ -3,7 +3,7 @@
 
 
 // Qt includes
-#include <QtCore/QMap>
+#include <QtCore/QHash>
 #include <QtCore/QMutex>
 
 // ACF includes
@@ -74,8 +74,19 @@ private:
 	I_MULTIATTR(QByteArray, m_accessCommandIdsAttrPtr);
 
 	using ClientSubscription = QPair<QByteArray, QByteArray>; // Connection ID, subscription ID.
-	QMap<ClientSubscription, QByteArray> m_clientToUpstreamMap;
-	QMap<QByteArray, QList<ClientSubscription>> m_upstreamToClientsMap;
+	struct ClientEntry
+	{
+		QByteArray upstreamSubscriptionId;
+		QByteArray commandId;
+		QByteArray userId;
+		/// Alive while the entry is there: UnregisterSubscription removes it before the request is destroyed
+		const imthttp::IRequest* requestPtr = nullptr;
+	};
+
+	// An event finds its clients by these, whatever the number of the other subscribers. Both under m_bridgeMutex, which
+	// is locked before m_mutex and kept while the clients are told
+	QHash<ClientSubscription, ClientEntry> m_clientEntries;
+	QHash<QByteArray, QList<ClientSubscription>> m_upstreamToClientsMap;
 
 	mutable QMutex m_bridgeMutex;
 };

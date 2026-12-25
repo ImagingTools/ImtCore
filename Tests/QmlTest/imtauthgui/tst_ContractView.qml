@@ -392,6 +392,30 @@ TestCase {
 		verify(text.indexOf("other organization") >= 0, text)
 	}
 
+	// The party that left with its framework contract is signed still, but no longer bound; before the conclusion nobody is bound yet
+	function test_aPartyThatLeftGivesNothing_data(){
+		return [
+			{"tag": "bound", "state": "Active", "isBound": true, "canGive": true},
+			{"tag": "left", "state": "Active", "isBound": false, "canGive": false},
+			{"tag": "not concluded", "state": "Signing", "isBound": false, "canGive": true}
+		]
+	}
+
+	function test_aPartyThatLeftGivesNothing(data){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1", {})
+		tryCompare(client, "contractReads", 1)
+
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "me", "state": data.state, "revision": 2,
+			"submittedAt": "2027-01-01T00:00:00Z", "signedAt": data.state === "Active" ? "2027-01-01T00:00:00Z" : null,
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed", "isBound": data.isBound},
+				{"tenantId": "partner", "tenantName": "Partner", "state": "Signed", "isBound": data.isBound}],
+			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "partner", "isInForce": data.isBound}]}
+		client.deliverContract()
+
+		compare(view.canChangeOwnPermissions, data.canGive)
+	}
+
 	// The groups get permissions from a user who may change them; the answers of the users follow the rights that come late
 	function test_theGroupsNeedTheRightToChangeThem(){
 		let client = createTemporaryObject(contractsClientComp, testCase)
@@ -400,8 +424,8 @@ TestCase {
 
 		client.contract = {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active", "revision": 2,
 			"isInternal": true, "personalAcceptanceRequired": true, "signedAt": "2027-01-01T00:00:00Z",
-			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed"},
-				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed"}],
+			"parties": [{"tenantId": "me", "tenantName": "Me", "state": "Signed", "isBound": true},
+				{"tenantId": "g1", "tenantName": "Sales", "kind": "Group", "state": "Signed", "isBound": true}],
 			"links": [{"linkId": "l1", "tenantAId": "me", "tenantBId": "g1", "isInForce": true}]}
 		client.deliverContract()
 

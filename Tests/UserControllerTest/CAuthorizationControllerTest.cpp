@@ -539,6 +539,22 @@ public:
 		}
 		return false;
 	}
+	virtual bool FindBoundEntityIds(const QByteArray& tenantId, const QByteArray& entityType, const QByteArrayList& entityIds, QSet<QByteArray>& boundIds) const override
+	{
+		boundIds.clear();
+		for (const QByteArray& entityId : entityIds){
+			bool isRead = true;
+			if (tenantId.isEmpty() ? HasOrganizationBinding(entityType, entityId, &isRead) : HasBinding(tenantId, entityType, entityId, &isRead)){
+				boundIds.insert(entityId);
+			}
+			if (!isRead){
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	virtual QByteArrayList GetEntityIds(const QByteArray& /*tenantId*/, const QByteArray& /*entityType*/) const override { return {}; }
 	virtual QByteArrayList GetTenantIds(const QByteArray& /*entityType*/, const QByteArray& /*entityId*/) const override { return {}; }
 	virtual bool HasOrganizationBinding(

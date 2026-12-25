@@ -114,31 +114,11 @@ QMap<QByteArray, int> CTagAssignmentManagerComp::GetUsageCounts(
 			const imtbase::IOperationContext* operationContextPtr) const
 {
 	QMap<QByteArray, int> retVal;
-
-	if (!m_assignmentCollectionCompPtr.IsValid()){
-		return retVal;
-	}
-
-	imtauth::CTenantFilterParam tenantFilter;
-	if (operationContextPtr != nullptr){
-		tenantFilter.SetTenantId(operationContextPtr->GetTenantId());
-		tenantFilter.SetTenantType(operationContextPtr->GetTenantType());
-	}
-
-	for (const QByteArray& tagId : imtbase::UniqueIds(tagIds)){
-		imtbase::IComplexCollectionFilter::FilterExpression filterExpression;
-		filterExpression.fieldFilters << imtbase::IComplexCollectionFilter::FieldFilter("TagId", QString::fromUtf8(tagId));
-
-		imtbase::CComplexCollectionFilter complexFilter;
-		complexFilter.SetFilterExpression(filterExpression);
-
-		iprm::CParamsSet filterParams;
-		filterParams.SetEditableParameter("ComplexFilter", &complexFilter);
-		if (!tenantFilter.GetTenantId().isEmpty()){
-			filterParams.SetEditableParameter("TenantFilter", &tenantFilter);
-		}
-
-		retVal[tagId] = m_assignmentCollectionCompPtr->GetElementsCount(&filterParams);
+	if (m_usageCounterCompPtr.IsValid()){
+		m_usageCounterCompPtr->CountTagUsages(
+					imtbase::UniqueIds(tagIds),
+					operationContextPtr != nullptr ? operationContextPtr->GetTenantId() : QByteArray(),
+					retVal);
 	}
 
 	return retVal;

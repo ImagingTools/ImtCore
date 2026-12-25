@@ -78,7 +78,12 @@ bool CPublisherSubscriberBridgeComp::RegisterSubscription(
 		QMutexLocker subscribersLocker(&m_mutex);
 		for (const RequestNetworks& entry : m_registeredSubscribers){
 			if (entry.networkRequests.value(subscriptionId).contains(networkRequestPtr)){
-				m_clientToUpstreamMap.insert(clientSubscription, upstreamSubscriptionId);
+				ClientEntry clientEntry;
+				clientEntry.upstreamSubscriptionId = upstreamSubscriptionId;
+				clientEntry.commandId = gqlRequest.GetCommandId();
+				clientEntry.userId = contextPtr != nullptr ? contextPtr->GetUserId() : QByteArray();
+				clientEntry.requestPtr = networkRequestPtr;
+				m_clientEntries.insert(clientSubscription, clientEntry);
 				m_upstreamToClientsMap[upstreamSubscriptionId].append(clientSubscription);
 				return true;
 			}
@@ -100,7 +105,7 @@ bool CPublisherSubscriberBridgeComp::UnregisterSubscription(const QByteArray& co
 		QMutexLocker locker(&m_bridgeMutex);
 		isUnregistered = BaseClass::UnregisterSubscription(connectionId, subscriptionId);
 		const ClientSubscription clientSubscription(connectionId, subscriptionId);
-		upstreamSubscriptionId = m_clientToUpstreamMap.take(clientSubscription);
+		upstreamSubscriptionId = m_clientEntries.take(clientSubscription).upstreamSubscriptionId;
 
 		const auto it = m_upstreamToClientsMap.find(upstreamSubscriptionId);
 		if (it != m_upstreamToClientsMap.end()){
@@ -135,8 +140,10 @@ void CPublisherSubscriberBridgeComp::OnComponentDestroyed()
 		QList<QByteArray> registrations;
 		{
 			QMutexLocker locker(&m_bridgeMutex);
-			registrations = m_clientToUpstreamMap.values();
-			m_clientToUpstreamMap.clear();
+			for (const ClientEntry& clientEntry : std::as_const(m_clientEntries)){
+				registrations.append(clientEntry.upstreamSubscriptionId);
+			}
+			m_clientEntries.clear();
 			m_upstreamToClientsMap.clear();
 		}
 		for (const QByteArray& upstreamSubscriptionId : registrations){
@@ -176,20 +183,12 @@ void CPublisherSubscriberBridgeComp::OnResponseReceived(
 
 	NotifyAccessChanged(subscriptionId, commandId);
 
+	// Kept to the end: a request cannot be destroyed meanwhile
 	QMutexLocker bridgeLocker(&m_bridgeMutex);
-	QMutexLocker locker(&m_mutex);
-	const QList<ClientSubscription> clientList = m_upstreamToClientsMap.value(subscriptionId);
-	bridgeLocker.unlock();
-
-	// One way through the subscribers: many clients may share the subscription
-	const QSet<ClientSubscription> clients(clientList.cbegin(), clientList.cend());
-	for (const RequestNetworks& entry : m_registeredSubscribers){
-		for (auto it = entry.networkRequests.cbegin(); it != entry.networkRequests.cend(); ++it){
-			for (const imthttp::IRequest* requestPtr : it.value()){
-				if (requestPtr != nullptr && clients.contains(ClientSubscription(GetConnectionId(*requestPtr), it.key()))){
-					PushDataToSubscriber(it.key(), commandId.isEmpty() ? entry.gqlRequest.GetCommandId() : commandId, payload, *requestPtr);
-				}
-			}
+	for (const ClientSubscription& client : m_upstreamToClientsMap.value(subscriptionId)){
+		const auto it = m_clientEntries.constFind(client);
+		if (it != m_clientEntries.cend()){
+			PushDataToSubscriber(client.second, commandId.isEmpty() ? it->commandId : commandId, payload, *it->requestPtr);
 		}
 	}
 }
@@ -219,33 +218,25 @@ void CPublisherSubscriberBridgeComp::OnSubscriptionStatusChanged(
 	const QByteArray extensionsJson = QJsonDocument(extensions).toJson(QJsonDocument::Compact);
 
 	QMutexLocker bridgeLocker(&m_bridgeMutex);
-	QMutexLocker locker(&m_mutex);
-	const QList<ClientSubscription> clients = m_upstreamToClientsMap.value(subscriptionId);
-	bridgeLocker.unlock();
 
 	// The clients were told the subscription is made: without this they wait for events that never come
-	for (const ClientSubscription& client : clients){
-		for (const RequestNetworks& entry : m_registeredSubscribers){
-			const QList<const imthttp::IRequest*> requests = entry.networkRequests.value(client.second);
-			for (const imthttp::IRequest* networkRequestPtr : requests){
-				Q_ASSERT(networkRequestPtr != nullptr);
-				if (networkRequestPtr == nullptr || GetConnectionId(*networkRequestPtr) != client.first){
-					continue;
-				}
+	for (const ClientSubscription& client : m_upstreamToClientsMap.value(subscriptionId)){
+		const auto it = m_clientEntries.constFind(client);
+		if (it == m_clientEntries.cend()){
+			continue;
+		}
 
-				const QByteArray body = QStringLiteral(R"({"id": "%1","type": "error","payload": [{"message": "The server behind this one refused the subscription","extensions": %2}]})")
-							.arg(QString::fromUtf8(client.second), QString::fromUtf8(extensionsJson)).toUtf8();
+		const imthttp::IRequest& networkRequest = *it->requestPtr;
+		const QByteArray body = QStringLiteral(R"({"id": "%1","type": "error","payload": [{"message": "The server behind this one refused the subscription","extensions": %2}]})")
+					.arg(QString::fromUtf8(client.second), QString::fromUtf8(extensionsJson)).toUtf8();
 
-				imthttp::ConstResponsePtr responsePtr(networkRequestPtr->GetProtocolEngine().CreateResponse(
-							*networkRequestPtr,
-							imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
-							body,
-							QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
-				if (responsePtr.IsValid()){
-					m_requestManagerCompPtr->SendResponse(networkRequestPtr->GetRequestId(), responsePtr);
-				}
-			}
-
+		imthttp::ConstResponsePtr responsePtr(networkRequest.GetProtocolEngine().CreateResponse(
+					networkRequest,
+					imthttp::IProtocolEngine::SC_OPERATION_NOT_AVAILABLE,
+					body,
+					QByteArrayLiteral("text/html; charset=utf-8")).PopInterfacePtr());
+		if (responsePtr.IsValid()){
+			m_requestManagerCompPtr->SendResponse(networkRequest.GetRequestId(), responsePtr);
 		}
 	}
 }
@@ -262,24 +253,10 @@ void CPublisherSubscriberBridgeComp::NotifyAccessChanged(const QByteArray& upstr
 	QSet<QByteArray> userIds;
 	{
 		QMutexLocker bridgeLocker(&m_bridgeMutex);
-		QMutexLocker locker(&m_mutex);
-		QSet<QByteArray> clientSubscriptionIds;
 		for (const ClientSubscription& client : m_upstreamToClientsMap.value(upstreamSubscriptionId)){
-			clientSubscriptionIds.insert(client.second);
-		}
-
-		for (const RequestNetworks& entry : m_registeredSubscribers){
-			const imtgql::IGqlContext* contextPtr = entry.gqlRequest.GetRequestContext();
-			if (contextPtr == nullptr || contextPtr->GetUserId().isEmpty()){
-				continue;
-			}
-
-			for (auto it = entry.networkRequests.cbegin(); it != entry.networkRequests.cend(); ++it){
-				if (clientSubscriptionIds.contains(it.key())){
-					userIds.insert(contextPtr->GetUserId());
-
-					break;
-				}
+			const QByteArray userId = m_clientEntries.value(client).userId;
+			if (!userId.isEmpty()){
+				userIds.insert(userId);
 			}
 		}
 	}

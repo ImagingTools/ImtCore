@@ -1944,7 +1944,8 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
-	const QByteArrayList ownObjectIds = GetOwnObjectIds(gqlRequest, objectIds);
+	const QByteArrayList ownObjectList = GetOwnObjectIds(gqlRequest, objectIds);
+	const QSet<QByteArray> ownObjectIds(ownObjectList.cbegin(), ownObjectList.cend());
 	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
 	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
 	QSet<QByteArray> systemObjectIds;
@@ -1952,6 +1953,21 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 		errorMessage = QStringLiteral("Unable to get the document access for collection '%1'. Error: The spaces of the documents could not be read").arg(*m_collectionIdAttrPtr);
 
 		return response;
+	}
+
+	// The level of a share is the one the filter selects for this user, so it is checked by the storage
+	QByteArrayList foreignObjectIds;
+	for (const QByteArray& objectId : objectIds){
+		if (!ownObjectIds.contains(objectId) && !systemObjectIds.contains(objectId)){
+			foreignObjectIds.append(objectId);
+		}
+	}
+
+	QSet<QByteArray> editableObjectIds;
+	QSet<QByteArray> viewableObjectIds;
+	if (!foreignObjectIds.isEmpty() && !tenantId.isEmpty() && m_documentShareManagerCompPtr.IsValid()){
+		editableObjectIds = SelectObjectsInScope(gqlRequest, foreignObjectIds, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_EDIT);
+		viewableObjectIds = SelectObjectsInScope(gqlRequest, foreignObjectIds, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_VIEW);
 	}
 
 	for (const QByteArray& objectId : objectIds){
@@ -1988,17 +2004,16 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 			accessInfo.sharesCount = imtbase::narrow_cast<int>(shares.size());
 		}
 		else{
-			// The share is the one the filter would select for this user, so its level is checked by the storage
 			for (const imtauth::IDocumentShareInfoSharedPtr& sharePtr : shares){
 				if (sharePtr->GetTargetTenantId() != tenantId || tenantId.isEmpty()){
 					continue;
 				}
 
 				imtauth::IDocumentShareInfo::AccessLevel accessLevel = imtauth::IDocumentShareInfo::DAL_NONE;
-				if (CheckObjectAccessInScope(gqlRequest, {objectId}, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_EDIT)){
+				if (editableObjectIds.contains(objectId)){
 					accessLevel = imtauth::IDocumentShareInfo::DAL_EDIT;
 				}
-				else if (CheckObjectAccessInScope(gqlRequest, {objectId}, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_VIEW)){
+				else if (viewableObjectIds.contains(objectId)){
 					accessLevel = imtauth::IDocumentShareInfo::DAL_VIEW;
 				}
 
@@ -4930,18 +4945,9 @@ QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql
 		return QByteArrayList();
 	}
 
-	// Mostly all of them are own ones: one query tells it
-	const QByteArrayList uniqueIds = UniqueIds(objectIds);
-	if (CheckObjectAccessInScope(gqlRequest, uniqueIds, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER)){
-		return uniqueIds;
-	}
-
-	QByteArrayList retVal;
-	for (const QByteArray& objectId : uniqueIds){
-		if (CheckObjectAccessInScope(gqlRequest, {objectId}, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER)){
-			retVal.append(objectId);
-		}
-	}
+	QByteArrayList retVal = UniqueIds(objectIds);
+	const QSet<QByteArray> ownIds = SelectObjectsInScope(gqlRequest, retVal, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER);
+	retVal.removeIf([&ownIds](const QByteArray& objectId){ return !ownIds.contains(objectId); });
 
 	return retVal;
 }
@@ -4957,6 +4963,21 @@ imtbase::IOperationContext* CObjectCollectionControllerCompBase::CreateInsertOpe
 	}
 
 	return CreateRequestOperationContext(gqlRequest);
+}
+
+
+QSet<QByteArray> CObjectCollectionControllerCompBase::SelectObjectsInScope(
+			const imtgql::CGqlRequest& gqlRequest,
+			const QByteArrayList& objectIds,
+			imtauth::SharingScope sharingScope,
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel) const
+{
+	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
+	if (!tenantFilterPtr.IsValid()){
+		return QSet<QByteArray>(objectIds.cbegin(), objectIds.cend());
+	}
+
+	return SelectObjectsInSharingScope(*m_objectCollectionCompPtr, *tenantFilterPtr, objectIds, sharingScope, accessLevel);
 }
 
 

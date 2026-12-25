@@ -58,6 +58,12 @@ protected:
 		std::function<bool(const imtgql::CGqlRequest&)> predicate) const;
 
 	/**
+		Publish many messages with one pass over the subscriptions of the command: \a selector gives the data for each of
+		them, called under the lock of the subscriptions. It must not read the database.
+	*/
+	void PublishSelectedData(const QByteArray& commandId, const std::function<QByteArrayList(const imtgql::CGqlRequest&)>& selector) const;
+
+	/**
 		The users of the subscriptions of the command the predicate accepts, each once. They are read under the lock of the
 		subscriptions and given after it: a check that reads the database is made on them without holding it, then the
 		data is published to the ones it leaves. The predicate must not read the database.

@@ -148,6 +148,9 @@
                     <AttributeInfo Id="AssignmentCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TagAssignmentStorage/TagAssignmentRepository"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TagUsageCounter" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TagAssignmentStorage/TagAssignmentDatabaseDelegate"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="AssignmentFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="TagAssignment"/>
                     </AttributeInfo>
@@ -362,6 +365,7 @@
                 <EmbeddedRegistriesList/>
                 <ExportedInterfaces/>
                 <ExportedComponents>
+                    <Component ExportedId="TagAssignmentDatabaseDelegate" ComponentId="TagAssignmentDatabaseDelegate"/>
                     <Component ExportedId="TagAssignmentRepository" ComponentId="TagAssignmentRepository"/>
                 </ExportedComponents>
             </Data>

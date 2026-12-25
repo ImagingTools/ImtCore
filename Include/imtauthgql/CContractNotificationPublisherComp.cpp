@@ -128,6 +128,7 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 {
 	// The servers of a product drop all the access they keep: once for a change of many contracts
 	QHash<QByteArray, QByteArray> changedProducts;
+	QList<QVariantMap> contractChanges;
 
 	for (const QVariantMap& event : imtauth::TenantEvent::GetEvents(changeSet)){
 		const QString type = event.value(imtauth::TenantEvent::s_type).toString();
@@ -156,14 +157,7 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 		if (event.value(imtauth::TenantEvent::s_type).toString() == imtauth::TenantEvent::s_contractChanged){
 			// The record can already be gone (draft removed); the event carries its audience kind.
 			if (event.contains(imtauth::TenantEvent::s_isInternalContract)){
-				const bool groupOnly = event.value(imtauth::TenantEvent::s_isInternalContract).toBool();
-				const QByteArrayList tenantIds = groupOnly
-						? QByteArrayList{event.value(imtauth::TenantEvent::s_contractInitiatorTenantId).toByteArray()}
-						: ToTenantIds(event.value(imtauth::TenantEvent::s_recipientTenantIds));
-				PushChange(contractId, productId, tenantIds,
-							event.value(imtauth::TenantEvent::s_userId).toByteArray(),
-							event.value(imtauth::TenantEvent::s_userName).toString(),
-							groupOnly);
+				contractChanges.append(event);
 			}
 
 			changedProducts.insert(productId, contractId);
@@ -223,6 +217,8 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 		Execute(ContractNotificationPlan::CreatePlan(event, *contractPtr), *contractPtr);
 	}
 
+	PushChanges(contractChanges);
+
 	// This is service-only cache invalidation, not a notification sent to a user inbox.
 	for (auto iter = changedProducts.cbegin(); iter != changedProducts.cend(); ++iter){
 		PushChangeToProductServers(iter.value(), iter.key());
@@ -232,101 +228,144 @@ void CContractNotificationPublisherComp::OnModelChanged(int /*modelId*/, const i
 
 // private methods
 
-void CContractNotificationPublisherComp::PushChange(
-			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly) const
+void CContractNotificationPublisherComp::PushChanges(const QList<QVariantMap>& events) const
 {
+	if (events.isEmpty()){
+		return;
+	}
+
+	// The organization, empty for the personal space, and the product a subscriber works in
+	typedef QPair<QByteArray, QByteArray> Space;
+
+	struct Message
+	{
+		QByteArray data;
+		bool isForAll = false;
+		QSet<QByteArray> userIds;
+	};
+
+	const auto getSpace = [](const imtgql::IGqlContext& context){
+		return Space(context.GetTenantId(), context.GetProductId());
+	};
+
 	const QByteArray commandId = GetPushCommandId().toUtf8();
 
-	for (const QByteArray& tenantId : tenantIds){
-		if (tenantId.isEmpty()){
-			continue;
+	// The users of the groups are looked up among the connected ones: a group can have tens of thousands of users, few are connected
+	QHash<Space, QSet<QByteArray>> connectedIds;
+	for (const QVariantMap& event : events){
+		if (event.value(imtauth::TenantEvent::s_isInternalContract).toBool()){
+			const QByteArray productId = event.value(imtauth::TenantEvent::s_productId).toByteArray();
+			connectedIds.insert(Space(event.value(imtauth::TenantEvent::s_contractInitiatorTenantId).toByteArray(), productId), {});
+			connectedIds.insert(Space(QByteArray(), productId), {});
 		}
+	}
 
-		auto isOfSpace = [productId](const imtgql::CGqlRequest& gqlRequest, const QByteArray& spaceId){
+	if (!connectedIds.isEmpty()){
+		GetSubscriberUserIds(commandId, [&](const imtgql::CGqlRequest& gqlRequest){
 			const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
-
-			return contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()
-						&& contextPtr->GetTenantId() == spaceId && contextPtr->GetProductId() == productId;
-		};
-		auto isOfTenant = [tenantId, isOfSpace](const imtgql::CGqlRequest& gqlRequest){
-			return isOfSpace(gqlRequest, tenantId);
-		};
-		auto isPersonal = [isOfSpace](const imtgql::CGqlRequest& gqlRequest){
-			return isOfSpace(gqlRequest, QByteArray());
-		};
-
-		// The users of the groups among the connected ones: a group can have tens of thousands of users, few are connected
-		QSet<QByteArray> informedIds;
-		// The personal space lists the contracts of the user too: only who the contract addresses is told there
-		QSet<QByteArray> addressedIds;
-		if (groupOnly){
-			QSet<QByteArray> subscriberIds;
-			const QByteArrayList connectedIds = GetSubscriberUserIds(commandId, [&](const imtgql::CGqlRequest& gqlRequest){
-				if (isOfTenant(gqlRequest)){
-					subscriberIds.insert(gqlRequest.GetRequestContext()->GetUserId());
-
-					return true;
-				}
-
-				return isPersonal(gqlRequest);
-			});
-			if (connectedIds.isEmpty()){
-				continue;
-			}
-
-			QByteArrayList foundIds;
-			if (m_contractProviderCompPtr->FilterContractMembers(contractId, connectedIds, foundIds)){
-				addressedIds = QSet<QByteArray>(foundIds.cbegin(), foundIds.cend());
-			}
-
-			if (m_contractAudienceCompPtr.IsValid() && m_contractAudienceCompPtr->FilterAudience(contractId, connectedIds, foundIds)){
-				addressedIds.unite(QSet<QByteArray>(foundIds.cbegin(), foundIds.cend()));
-			}
-
-			informedIds = addressedIds;
-
-			// Who may see the contracts of the organization follows the answers of the users, in a group of the contract or not
-			QByteArrayList otherIds;
-			for (const QByteArray& subscriberId : subscriberIds){
-				if (!informedIds.contains(subscriberId)){
-					otherIds.append(subscriberId);
+			if (contextPtr != nullptr && !contextPtr->GetUserId().isEmpty()){
+				const auto it = connectedIds.find(getSpace(*contextPtr));
+				if (it != connectedIds.end()){
+					it->insert(contextPtr->GetUserId());
 				}
 			}
 
-			if (!otherIds.isEmpty()){
-				informedIds.unite(FilterUsersHolding(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), otherIds, tenantId, {s_viewContractsPermission}));
-			}
-
-			if (informedIds.isEmpty()){
-				continue;
-			}
-		}
-
-		sdl::V1_0::imtauth::CContractNotification notification;
-		notification.notificationType = sdl::V1_0::imtauth::EContractNotificationType::ContractChanged;
-		notification.contractId = contractId;
-		notification.tenantId = tenantId;
-		notification.sourceUserId = userId;
-		notification.sourceUserName = userName;
-
-		QJsonObject jsonObject;
-		if (!notification.WriteToJsonObject(jsonObject)){
-			Q_ASSERT(false);
-
-			continue;
-		}
-
-		const QByteArray data = QJsonDocument(jsonObject).toJson(QJsonDocument::Compact);
-		PublishDataFiltered(commandId, data, [isOfTenant, isPersonal, groupOnly, informedIds, addressedIds](const imtgql::CGqlRequest& gqlRequest){
-			if (!groupOnly){
-				return isOfTenant(gqlRequest);
-			}
-
-			return (isOfTenant(gqlRequest) && informedIds.contains(gqlRequest.GetRequestContext()->GetUserId()))
-						|| (isPersonal(gqlRequest) && addressedIds.contains(gqlRequest.GetRequestContext()->GetUserId()));
+			return false;
 		});
 	}
+
+	QHash<Space, QList<Message>> messages;
+	for (const QVariantMap& event : events){
+		const QByteArray productId = event.value(imtauth::TenantEvent::s_productId).toByteArray();
+		const QByteArray contractId = event.value(imtauth::TenantEvent::s_contractId).toByteArray();
+		const bool isInternal = event.value(imtauth::TenantEvent::s_isInternalContract).toBool();
+		const QByteArrayList tenantIds = isInternal
+					? QByteArrayList{event.value(imtauth::TenantEvent::s_contractInitiatorTenantId).toByteArray()}
+					: ToTenantIds(event.value(imtauth::TenantEvent::s_recipientTenantIds));
+
+		for (const QByteArray& tenantId : tenantIds){
+			if (tenantId.isEmpty()){
+				continue;
+			}
+
+			Message message;
+			message.isForAll = !isInternal;
+
+			// The personal space lists the contracts of the user too: only who the contract addresses is told there
+			QSet<QByteArray> addressedIds;
+			if (isInternal){
+				const QSet<QByteArray> memberIds = connectedIds.value(Space(tenantId, productId));
+				const QByteArrayList candidateIds = (memberIds + connectedIds.value(Space(QByteArray(), productId))).values();
+				if (candidateIds.isEmpty()){
+					continue;
+				}
+
+				QByteArrayList foundIds;
+				if (m_contractProviderCompPtr->FilterContractMembers(contractId, candidateIds, foundIds)){
+					addressedIds = QSet<QByteArray>(foundIds.cbegin(), foundIds.cend());
+				}
+
+				if (m_contractAudienceCompPtr.IsValid() && m_contractAudienceCompPtr->FilterAudience(contractId, candidateIds, foundIds)){
+					addressedIds.unite(QSet<QByteArray>(foundIds.cbegin(), foundIds.cend()));
+				}
+
+				// Who may see the contracts of the organization follows the answers of the users, in a group of the contract or not
+				message.userIds = addressedIds;
+				const QByteArrayList otherIds = (memberIds - addressedIds).values();
+				if (!otherIds.isEmpty()){
+					message.userIds.unite(FilterUsersHolding(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), otherIds, tenantId, {s_viewContractsPermission}));
+				}
+
+				if (message.userIds.isEmpty()){
+					continue;
+				}
+			}
+
+			sdl::V1_0::imtauth::CContractNotification notification;
+			notification.notificationType = sdl::V1_0::imtauth::EContractNotificationType::ContractChanged;
+			notification.contractId = contractId;
+			notification.tenantId = tenantId;
+			notification.sourceUserId = event.value(imtauth::TenantEvent::s_userId).toByteArray();
+			notification.sourceUserName = event.value(imtauth::TenantEvent::s_userName).toString();
+
+			QJsonObject jsonObject;
+			if (!notification.WriteToJsonObject(jsonObject)){
+				Q_ASSERT(false);
+
+				continue;
+			}
+
+			message.data = QJsonDocument(jsonObject).toJson(QJsonDocument::Compact);
+			messages[Space(tenantId, productId)].append(message);
+			if (!addressedIds.isEmpty()){
+				message.userIds = addressedIds;
+				messages[Space(QByteArray(), productId)].append(message);
+			}
+		}
+	}
+
+	if (messages.isEmpty()){
+		return;
+	}
+
+	PublishSelectedData(commandId, [&](const imtgql::CGqlRequest& gqlRequest){
+		QByteArrayList retVal;
+		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+		if (contextPtr == nullptr || contextPtr->GetUserId().isEmpty()){
+			return retVal;
+		}
+
+		const auto it = messages.constFind(getSpace(*contextPtr));
+		if (it != messages.cend()){
+			for (const Message& message : *it){
+				if (message.isForAll || message.userIds.contains(contextPtr->GetUserId())){
+					retVal.append(message.data);
+				}
+			}
+		}
+
+		return retVal;
+	});
 }
 
 

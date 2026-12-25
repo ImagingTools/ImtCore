@@ -13,6 +13,7 @@
 #include <imttag/ITag.h>
 #include <imttag/ITagAssignment.h>
 #include <imttag/ITagAssignmentManager.h>
+#include <imttag/ITagUsageCounter.h>
 
 
 namespace iprm
@@ -36,6 +37,7 @@ public:
 		I_REGISTER_INTERFACE(ITagAssignmentManager);
 		I_ASSIGN(m_tagCollectionCompPtr, "TagCollection", "Tag catalog", true, "TagCollection");
 		I_ASSIGN(m_assignmentCollectionCompPtr, "AssignmentCollection", "SQL-backed TagAssignments collection", true, "TagAssignmentCollection");
+		I_ASSIGN(m_usageCounterCompPtr, "TagUsageCounter", "Counts the assignments of the tags, nothing is counted without it", false, "TagUsageCounter");
 		I_ASSIGN(m_assignmentFactoryCompPtr, "AssignmentFactory", "Factory of tag assignments", true, "TagAssignment");
 		I_ASSIGN(m_transactionManagerCompPtr, "TransactionManager", "Transaction manager spanning the assignment changes of one call", false, "TransactionManager");
 		I_ASSIGN_MULTI_0(m_entityTypesCompPtr, "EntityTypes", "Taggable entity types", false);
@@ -134,6 +136,7 @@ private:
 
 	I_REF(imtbase::IObjectCollection, m_tagCollectionCompPtr);
 	I_REF(imtbase::IObjectCollection, m_assignmentCollectionCompPtr);
+	I_REF(ITagUsageCounter, m_usageCounterCompPtr);
 	I_FACT(ITagAssignment, m_assignmentFactoryCompPtr);
 	I_REF(imtbase::ITransactionManager, m_transactionManagerCompPtr);
 	I_MULTIREF(imtbase::IEntityTypeProvider, m_entityTypesCompPtr);

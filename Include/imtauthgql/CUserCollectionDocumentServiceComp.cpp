@@ -85,13 +85,21 @@ sdl::V1_0::imtauth::CUserData CUserCollectionDocumentServiceComp::OnGetUserRepre
 	imtauth::ITenantEntityBindingManager* bindingPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 	imtauth::IDelegatedAccess* delegatedPtr = m_delegatedAccessCompPtr.IsValid() ? m_delegatedAccessCompPtr.GetPtr() : nullptr;
 
+	bool isComplete = true;
 	istd::IChangeableUniquePtr tenantAdapted = AdaptUserForTenant(
 				userPtr->GetObjectUuid(),
 				*static_cast<const istd::IChangeable*>(documentPtr.GetPtr()),
 				currentTenantId,
 				currentProductId,
 				bindingPtr,
-				delegatedPtr);
+				delegatedPtr,
+				&isComplete);
+	if (!isComplete){
+		// Shown without a part of them, the next save would take the missing roles and groups away
+		errorMessage = QStringLiteral("The roles and groups of the user could not be read. Please try again.");
+
+		return sdl::V1_0::imtauth::CUserData();
+	}
 
 	const imtauth::IUserInfo* effectiveUserPtr = userPtr;
 	if (tenantAdapted.IsValid()){
@@ -205,11 +213,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 
 	// What OnGetUserRepresentation shows, also outside of organizations: there the roles and groups of the organizations
 	// are hidden, so a save without them is no removal. A binding that could not be read counts as hidden.
-	auto isShownInTenant = [&](const QByteArray& entityType, const QByteArray& entityId) -> bool {
-		bool isRead = true;
-		const bool isShown = ShouldKeepEntityForTenant(bindingPtr, tenantId, entityType, entityId, &isRead);
-
-		return isShown && isRead;
+	auto selectShownInTenant = [&](const QByteArray& entityType, const QByteArrayList& entityIds){
+		return SelectEntitiesForTenant(bindingPtr, tenantId, entityType, entityIds);
 	};
 
 	istd::IChangeableSharedPtr documentPtr;
@@ -395,14 +400,16 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		// Tenant-isolated group sync: only add/remove groups that are visible
 		// for the current tenant. Assignments from other tenants are preserved.
 		imtauth::IUserGroupInfo::GroupIds currentGroups = userPtr->GetGroups();
+		const QByteArrayList directGroups = CAssignmentCollector::GetDirectIds(userData.groups);
+		const QSet<QByteArray> shownGroups = selectShownInTenant(groupsEntity, currentGroups + directGroups);
 		QList<QByteArray> newGroupsList;
-		for (const QByteArray& gid : CAssignmentCollector::GetDirectIds(userData.groups)){
-			if (isShownInTenant(groupsEntity, gid)){
+		for (const QByteArray& gid : directGroups){
+			if (shownGroups.contains(gid)){
 				newGroupsList.append(gid);
 			}
 		}
 		for (const QByteArray& currentGroupId : currentGroups){
-			if (isShownInTenant(groupsEntity, currentGroupId) && !newGroupsList.contains(currentGroupId)){
+			if (shownGroups.contains(currentGroupId) && !newGroupsList.contains(currentGroupId)){
 				userPtr->RemoveFromGroup(currentGroupId);
 			}
 		}
@@ -421,18 +428,20 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CUserCollectionDocumentServiceComp:
 		if (!CheckAdministeredProduct(gqlRequest.GetRequestContext(), productId, errorMessage)){
 			return response;
 		}
-		imtauth::IPrincipal::RoleIds incomingRoles;
-		for (const QByteArray& rid : CAssignmentCollector::GetDirectIds(userData.roles)){
-			if (isShownInTenant(rolesEntity, rid)){
-				incomingRoles.append(rid);
-			}
-		}
 		// Delta update only for tenant-visible roles to avoid overwriting
 		// role assignments that belong to other tenants for the same product.
 		imtauth::IPrincipal::RoleIds currentRoles = userPtr->GetRoles(productId);
+		const QByteArrayList directRoles = CAssignmentCollector::GetDirectIds(userData.roles);
+		const QSet<QByteArray> shownRoles = selectShownInTenant(rolesEntity, currentRoles + directRoles);
+		imtauth::IPrincipal::RoleIds incomingRoles;
+		for (const QByteArray& rid : directRoles){
+			if (shownRoles.contains(rid)){
+				incomingRoles.append(rid);
+			}
+		}
 		imtauth::IPrincipal::RoleIds finalRoles;
 		for (const QByteArray& cr : currentRoles){
-			if (!isShownInTenant(rolesEntity, cr) || incomingRoles.contains(cr)){
+			if (!shownRoles.contains(cr) || incomingRoles.contains(cr)){
 				finalRoles.append(cr);
 			}
 		}

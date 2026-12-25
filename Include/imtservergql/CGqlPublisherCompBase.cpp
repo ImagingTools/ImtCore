@@ -295,6 +295,16 @@ bool CGqlPublisherCompBase::PublishDataFiltered(
 	const QByteArray& data,
 	std::function<bool(const imtgql::CGqlRequest&)> predicate) const
 {
+	PublishSelectedData(commandId, [&data, &predicate](const imtgql::CGqlRequest& gqlRequest){
+		return (!predicate || predicate(gqlRequest)) ? QByteArrayList({data}) : QByteArrayList();
+	});
+
+	return true;
+}
+
+
+void CGqlPublisherCompBase::PublishSelectedData(const QByteArray& commandId, const std::function<QByteArrayList(const imtgql::CGqlRequest&)>& selector) const
+{
 	// The push MUST run while holding m_mutex, not after releasing it. Each stored
 	// const imthttp::IRequest* is a raw pointer to a CWebSocketRequest that the thread of its connection
 	// deletes the instant that socket disconnects (or the server is destroyed); CWebSocketRequest's dtor
@@ -316,8 +326,8 @@ bool CGqlPublisherCompBase::PublishDataFiltered(
 			continue;
 		}
 
-		// Apply filtering (predicate) to this subscriber's unique variables
-		if (predicate && !predicate(entry.gqlRequest)) {
+		const QByteArrayList messages = selector(entry.gqlRequest);
+		if (messages.isEmpty()) {
 			continue;
 		}
 
@@ -328,16 +338,15 @@ bool CGqlPublisherCompBase::PublishDataFiltered(
 						continue;
 				}
 
-				bool retVal = PushDataToSubscriber(it.key(), commandId, data, *networkRequestPtr);
-				if (!retVal){
-					QString message = QStringLiteral("Unable to notify subscriber about the changes. Subscription-ID: '%1', '%2'").arg(commandId, data);
-					SendErrorMessage(0, message, "CGqlPublisherCompBase");
+				for (const QByteArray& data : messages) {
+					if (!PushDataToSubscriber(it.key(), commandId, data, *networkRequestPtr)){
+						QString message = QStringLiteral("Unable to notify subscriber about the changes. Subscription-ID: '%1', '%2'").arg(commandId, data);
+						SendErrorMessage(0, message, "CGqlPublisherCompBase");
+					}
 				}
 			}
 		}
 	}
-
-	return true;
 }
 
 

@@ -65,12 +65,11 @@ protected:
 
 private:
 	/**
-		Tell the subscribers of the organizations that the contract changed. Of an internal contract only the users of its
+		Tell the subscribers of the organizations that the contracts of the events changed: the subscriptions are passed twice,
+		whatever the number of the contracts. Of an internal contract only the users of its
 		groups and who may see the contracts are told: the subscribers are looked up among them, not the users of the groups among the subscribers.
 	*/
-	void PushChange(
-			const QByteArray& contractId, const QByteArray& productId, const QByteArrayList& tenantIds,
-			const QByteArray& userId, const QString& userName, bool groupOnly) const;
+	void PushChanges(const QList<QVariantMap>& events) const;
 	void PushChangeToProductServers(const QByteArray& contractId, const QByteArray& productId) const;
 	void Execute(const ContractNotificationPlan::Plan& plan, const imtauth::IContractInfo& contract) const;
 	/**

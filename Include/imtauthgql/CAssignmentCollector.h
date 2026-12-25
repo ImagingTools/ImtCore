@@ -176,7 +176,8 @@ private:
 				const Path& groupPath,
 				const QByteArrayList& chain,
 				const imtauth::IUserGroupInfoProvider* fallbackGroupProviderPtr);
-	bool IsInTenantScope(const QByteArray& entityType, const QByteArray& entityId) const;
+	/// The entities visible in the tenant, all at once
+	QSet<QByteArray> SelectInTenantScope(const QByteArray& entityType, const QByteArrayList& entityIds) const;
 
 private:
 	imtauth::ITenantEntityBindingManager* m_bindingManagerPtr = nullptr;

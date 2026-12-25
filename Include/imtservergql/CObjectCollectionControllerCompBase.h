@@ -642,6 +642,12 @@ protected:
 	virtual void OnComponentCreated() override;
 
 private:
+	/// The objects of the scope the request may access at the level, by one query
+	QSet<QByteArray> SelectObjectsInScope(
+				const imtgql::CGqlRequest& gqlRequest,
+				const QByteArrayList& objectIds,
+				imtauth::SharingScope sharingScope,
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel) const;
 	bool CheckObjectAccessInScope(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,

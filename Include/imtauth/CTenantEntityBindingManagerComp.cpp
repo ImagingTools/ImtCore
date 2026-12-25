@@ -11,7 +11,9 @@
 #include <ilog/CMessageContainer.h>
 
 // ImtCore includes
+#include <imtauth/CollectionSelection.h>
 #include <imtbase/CComplexCollectionFilter.h>
+#include <imtbase/imtbase.h>
 
 
 namespace imtauth
@@ -135,6 +137,64 @@ bool CTenantEntityBindingManagerComp::RemoveAllBindingsForTenant(const QByteArra
 bool CTenantEntityBindingManagerComp::HasBinding(const QByteArray& tenantId, const QByteArray& entityType, const QByteArray& entityId, bool* isReadPtr) const
 {
 	return !FindBindingIds(tenantId, entityType, entityId, isReadPtr).isEmpty();
+}
+
+
+bool CTenantEntityBindingManagerComp::FindBoundEntityIds(
+			const QByteArray& tenantId,
+			const QByteArray& entityType,
+			const QByteArrayList& entityIds,
+			QSet<QByteArray>& boundIds) const
+{
+	boundIds.clear();
+	if (!m_bindingsCollectionCompPtr.IsValid()){
+		return false;
+	}
+
+	typedef imtbase::IComplexCollectionFilter::FieldFilter FieldFilter;
+
+	QByteArrayList uniqueIds = imtbase::UniqueIds(entityIds);
+	uniqueIds.removeAll(QByteArray());
+
+	constexpr qsizetype s_portionSize = 500;
+	bool isRead = true;
+	for (qsizetype offset = 0; offset < uniqueIds.size(); offset += s_portionSize){
+		const QByteArrayList portionIds = uniqueIds.mid(offset, s_portionSize);
+		const QSet<QByteArray> portion(portionIds.cbegin(), portionIds.cend());
+
+		imtbase::IComplexCollectionFilter::FilterExpression idExpression;
+		idExpression.logicalOperation = imtbase::IComplexCollectionFilter::LO_OR;
+		for (const QByteArray& entityId : portionIds){
+			idExpression.fieldFilters << FieldFilter("EntityId", QString::fromUtf8(entityId));
+		}
+
+		imtbase::IComplexCollectionFilter::FilterExpression expression;
+		expression.fieldFilters << FieldFilter("EntityType", QString::fromUtf8(entityType));
+		expression.fieldFilters << (tenantId.isEmpty()
+					? FieldFilter("TenantType", static_cast<int>(imtbase::TT_ORGANIZATION))
+					: FieldFilter("TenantId", QString::fromUtf8(tenantId)));
+		expression.filterExpressions << idExpression;
+
+		isRead = CollectionSelection::ReadObjects(
+					*m_bindingsCollectionCompPtr,
+					expression,
+					[&](const QByteArray& /*bindingId*/, imtbase::IObjectCollection::DataPtr& dataPtr){
+						const ITenantEntityBinding* bindingPtr = dynamic_cast<const ITenantEntityBinding*>(dataPtr.GetPtr());
+						if (bindingPtr == nullptr){
+							return false;
+						}
+
+						if (bindingPtr->GetEntityType() == entityType && portion.contains(bindingPtr->GetEntityId())
+									&& (tenantId.isEmpty() || bindingPtr->GetTenantId() == tenantId)){
+							boundIds.insert(bindingPtr->GetEntityId());
+						}
+
+						return true;
+					},
+					{"TenantId", "TenantType", "EntityType", "EntityId"}) && isRead;
+	}
+
+	return isRead;
 }
 
 

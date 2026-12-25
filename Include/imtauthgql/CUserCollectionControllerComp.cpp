@@ -650,9 +650,10 @@ bool CUserCollectionControllerComp::UpdateObjectFromRepresentationRequest(
 	const QByteArray tenantId = rawGqlRequest.GetRequestContext() != nullptr ? rawGqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
 	imtauth::ITenantEntityBindingManager* bindingManagerPtr = m_bindingManagerCompPtr.IsValid() ? m_bindingManagerCompPtr.GetPtr() : nullptr;
 
-	QByteArrayList groupIds = userInfoPtr->GetGroups();
+	const QByteArrayList groupIds = userInfoPtr->GetGroups();
+	const QSet<QByteArray> editableGroupIds = SelectEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("UserGroups"), groupIds);
 	for (const QByteArray& groupId : groupIds){
-		if (!groupId.isEmpty() && IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("UserGroups"), groupId)){
+		if (!groupId.isEmpty() && editableGroupIds.contains(groupId)){
 			userInfoPtr->RemoveFromGroup(groupId);
 		}
 	}
@@ -896,6 +897,14 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 {
 	const QSet<QByteArray> uniqueIds(elementIds.cbegin(), elementIds.cend());
 	const auto usersById = ReadObjectsById(*m_objectCollectionCompPtr, uniqueIds.values());
+
+	// The users the organization created may be removed: read at once, only the first other one is checked by itself
+	const QByteArray contextTenantId = gqlRequest.GetRequestContext() != nullptr ? gqlRequest.GetRequestContext()->GetTenantId() : QByteArray();
+	QSet<QByteArray> createdUserIds;
+	if (!contextTenantId.isEmpty() && m_bindingManagerCompPtr.IsValid()){
+		m_bindingManagerCompPtr->FindBoundEntityIds(contextTenantId, s_createdUsersEntityType, elementIds, createdUserIds);
+	}
+
 	for (const QByteArray& userId : elementIds){
 		const imtbase::IObjectCollection::DataPtr dataPtr = usersById.value(userId);
 		const imtauth::IUserInfo* userPtr = dynamic_cast<const imtauth::IUserInfo*>(dataPtr.GetPtr());
@@ -905,7 +914,8 @@ bool CUserCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList&
 			return false;
 		}
 
-		if (!CheckSharedUserChange(gqlRequest.GetRequestContext(), m_bindingManagerCompPtr.GetPtr(), userId, *userPtr, s_removeUserPermission, errorMessage)){
+		if (!createdUserIds.contains(userId)
+					&& !CheckSharedUserChange(gqlRequest.GetRequestContext(), m_bindingManagerCompPtr.GetPtr(), userId, *userPtr, s_removeUserPermission, errorMessage)){
 			return false;
 		}
 	}

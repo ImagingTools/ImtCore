@@ -326,6 +326,9 @@
                     <AttributeInfo Id="AssignmentCollection" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="TagAssignmentRepository"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="TagUsageCounter" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="TagAssignmentDatabaseDelegate"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="AssignmentFactory" Type="Factory" ExportId="">
                         <Data IsEnabled="true" Value="TagAssignment"/>
                     </AttributeInfo>

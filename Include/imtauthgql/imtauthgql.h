@@ -578,22 +578,53 @@ inline bool ShouldKeepEntityForTenant(
 
 
 /**
-	Whether a request in the tenant shows and edits the role or the group: every one outside of organizations, those bound to
-	the organization in it. The editors of an organization show only these.
+	The entities ShouldKeepEntityForTenant keeps, their bindings read at once. None if they could not be read.
+	\param isCompletePtr [optional] Cleared when the bindings could not be read; never set.
 */
-inline bool IsEditableInTenant(
-				imtauth::ITenantEntityBindingManager* bindingManager,
+inline QSet<QByteArray> SelectEntitiesForTenant(
+				const imtauth::ITenantEntityBindingManager* bindingManager,
 				const QByteArray& tenantId,
 				const QByteArray& entityType,
-				const QByteArray& entityId)
+				const QByteArrayList& entityIds,
+				bool* isCompletePtr = nullptr)
 {
-	return tenantId.isEmpty() || ShouldKeepEntityForTenant(bindingManager, tenantId, entityType, entityId);
+	const QSet<QByteArray> allIds(entityIds.cbegin(), entityIds.cend());
+	if (bindingManager == nullptr || allIds.isEmpty()){
+		return allIds;
+	}
+
+	QSet<QByteArray> boundIds;
+	if (!bindingManager->FindBoundEntityIds(tenantId, entityType, entityIds, boundIds)){
+		if (isCompletePtr != nullptr){
+			*isCompletePtr = false;
+		}
+
+		return QSet<QByteArray>();
+	}
+
+	return tenantId.isEmpty() ? allIds - boundIds : boundIds;
+}
+
+
+/**
+	The roles or the groups a request in the tenant shows and edits: every one outside of organizations, those bound to
+	the organization in it. The editors of an organization show only these.
+*/
+inline QSet<QByteArray> SelectEditableInTenant(
+				const imtauth::ITenantEntityBindingManager* bindingManager,
+				const QByteArray& tenantId,
+				const QByteArray& entityType,
+				const QByteArrayList& entityIds)
+{
+	return tenantId.isEmpty()
+				? QSet<QByteArray>(entityIds.cbegin(), entityIds.cend())
+				: SelectEntitiesForTenant(bindingManager, tenantId, entityType, entityIds);
 }
 
 
 /**
 	Set the roles of the principal for the product as a request in the tenant gives them: the roles it does not edit there
-	(\see IsEditableInTenant) stay. Without roles the principal keeps its direct permissions of the product.
+	(\see SelectEditableInTenant) stay. Without roles the principal keeps its direct permissions of the product.
 */
 inline void SetRolesInTenant(
 				imtauth::IPrincipal& principal,
@@ -605,9 +636,10 @@ inline void SetRolesInTenant(
 	const QByteArray rolesEntity = QByteArrayLiteral("Roles");
 	const imtauth::IPrincipal::RoleIds currentRoleIds = principal.GetRoles(productId);
 
+	const QSet<QByteArray> editableRoleIds = SelectEditableInTenant(bindingManager, tenantId, rolesEntity, currentRoleIds);
 	imtauth::IPrincipal::RoleIds newRoleIds;
 	for (const QByteArray& roleId : currentRoleIds){
-		if (!roleId.isEmpty() && !IsEditableInTenant(bindingManager, tenantId, rolesEntity, roleId)){
+		if (!roleId.isEmpty() && !editableRoleIds.contains(roleId)){
 			newRoleIds.append(roleId);
 		}
 	}
@@ -723,10 +755,11 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 	QByteArrayList filteredRoles;
 	if (!productId.isEmpty()){
 		QByteArrayList userRoles = userInfoPtr->GetRoles(productId);
+		const QSet<QByteArray> keptRoles = SelectEntitiesForTenant(bindingManager, tenantId, rolesEntity, userRoles, isCompletePtr);
 		for (int i = 0; i < userRoles.size(); ++i){
 			const QByteArray rid = userRoles.at(i);
 			if (rid.isEmpty()) continue;
-			if (ShouldKeepEntityForTenant(bindingManager, tenantId, rolesEntity, rid, isCompletePtr)){
+			if (keptRoles.contains(rid)){
 				filteredRoles.append(rid);
 			} else {
 				anyFilterChange = true;
@@ -736,10 +769,11 @@ inline istd::IChangeableUniquePtr AdaptUserForTenant(
 
 	QByteArrayList filteredGroups;
 	QByteArrayList userGroups = userInfoPtr->GetGroups();
+	const QSet<QByteArray> keptGroups = SelectEntitiesForTenant(bindingManager, tenantId, groupsEntity, userGroups, isCompletePtr);
 	for (int i = 0; i < userGroups.size(); ++i){
 		const QByteArray gid = userGroups.at(i);
 		if (gid.isEmpty()) continue;
-		if (ShouldKeepEntityForTenant(bindingManager, tenantId, groupsEntity, gid, isCompletePtr)){
+		if (keptGroups.contains(gid)){
 			filteredGroups.append(gid);
 		} else {
 			anyFilterChange = true;
