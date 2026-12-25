@@ -21,6 +21,11 @@ I_EXPORT_COMPONENT(
 			"GraphQL Receiver");
 
 I_EXPORT_COMPONENT(
+			AuthenticationGuardServlet,
+			"Passes the requests on to another servlet, refusing those without login on demand",
+			"Authentication Guard Servlet Login Anonymous");
+
+I_EXPORT_COMPONENT(
 			WebSocketServlet,
 			"WebSocket servlet",
 			"GraphQL WebSocket Receiver");

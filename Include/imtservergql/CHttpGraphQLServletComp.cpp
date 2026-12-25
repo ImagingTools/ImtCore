@@ -152,6 +152,20 @@ imthttp::ConstResponsePtr CHttpGraphQLServletComp::OnPost(
 					QStringLiteral("GraphQL - servlet"));
 	}
 
+	if (*m_isAnonymousDeniedAttrPtr){
+		const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+		const bool isLoggedIn = (contextPtr != nullptr) && (contextPtr->GetUserInfo() != nullptr);
+		if (!isLoggedIn && !IsAnonymousCommand(gqlCommand, request)){
+			SendWarningMessage(
+						0,
+						QStringLiteral("HTTP GraphQL request without login refused (401 Unauthorized) for Command-ID '%1' from '%2'")
+								.arg(QString::fromUtf8(gqlCommand), request.GetRemoteAddress().toString()),
+						QStringLiteral("GraphQL - servlet"));
+
+			return CreateResponse(StatusCode::SC_UNAUTHORIZED, QByteArray(), request);
+		}
+	}
+
 	QByteArray responseData;
 	bool isSuccessful = false;
 
@@ -349,6 +363,25 @@ QByteArray CHttpGraphQLServletComp::BuildGqlErrorJson(
 
 	QJsonDocument doc(rootObj);
 	return doc.toJson(QJsonDocument::Compact);
+}
+
+
+bool CHttpGraphQLServletComp::IsAnonymousCommand(const QByteArray& gqlCommand, const imthttp::CHttpRequest& request) const
+{
+	for (int index = 0; index < m_anonymousCommandIdsAttrPtr.GetCount(); ++index){
+		if (m_anonymousCommandIdsAttrPtr[index] == gqlCommand){
+			return true;
+		}
+	}
+
+	for (int index = 0; index < m_localAnonymousCommandIdsAttrPtr.GetCount(); ++index){
+		if (m_localAnonymousCommandIdsAttrPtr[index] == gqlCommand){
+			// Requests from the connection to an upstream server carry no address: they are not local
+			return request.GetRemoteAddress().isLoopback();
+		}
+	}
+
+	return false;
 }
 
 

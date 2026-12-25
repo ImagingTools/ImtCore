@@ -88,9 +88,30 @@
                 </AttributeInfoMap>
             </Data>
         </Element>
+        <Element Id="FileAccessGuard" PackageId="ImtServerGqlPck" ComponentId="AuthenticationGuardServlet">
+            <Data IsEnabled="true" Flags="0">
+                <AttributeInfoMap>
+                    <AttributeInfo Id="DenyAnonymousRequests" Type="Boolean" ExportId="DenyAnonymousRequests">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="GqlContextCreator" Type="Reference" ExportId="AuthenticationManager">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="Servlet" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="FileAccess"/>
+                    </AttributeInfo>
+                </AttributeInfoMap>
+            </Data>
+        </Element>
         <Element Id="GraphQlRoot" PackageId="ImtServerGqlPck" ComponentId="GraphQLServlet">
             <Data IsEnabled="true" Flags="0">
                 <AttributeInfoMap>
+                    <AttributeInfo Id="AnonymousCommandIds" Type="Id[]" ExportId="AnonymousCommandIds">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="ApplicationInfo" Type="Reference" ExportId="ApplicationInfo">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
@@ -98,6 +119,9 @@
                         <Data IsEnabled="true" Value="&lt;ProductName&gt;/graphql"/>
                     </AttributeInfo>
                     <AttributeInfo Id="CommandIdParam" Type="Reference" ExportId="GraphQlCommandIdParam">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
+                    <AttributeInfo Id="DenyAnonymousRequests" Type="Boolean" ExportId="DenyAnonymousRequests">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="EnableVerbose" Type="Boolean" ExportId="">
@@ -112,6 +136,9 @@
                                 <Value>SlaveGraphQLDemultiplexer</Value>
                             </Values>
                         </Data>
+                    </AttributeInfo>
+                    <AttributeInfo Id="LocalAnonymousCommandIds" Type="Id[]" ExportId="LocalAnonymousCommandIds">
+                        <Data IsEnabled="false"/>
                     </AttributeInfo>
                     <AttributeInfo Id="Log" Type="Reference" ExportId="Log">
                         <Data IsEnabled="false"/>
@@ -163,7 +190,7 @@
                             <Values>
                                 <Value>WebResourcesServlet</Value>
                                 <Value>GraphQlRoot</Value>
-                                <Value>FileAccess</Value>
+                                <Value>FileAccessGuard</Value>
                                 <Value>HttpRedirect</Value>
                                 <Value>ExternalHttpRequestHandler</Value>
                             </Values>

@@ -9,6 +9,7 @@
 
 // ImtCore includes
 #include <imtservergql/CHttpGraphQLServletComp.h>
+#include <imtservergql/CAuthenticationGuardServletComp.h>
 #include <imtservergql/CGqlDemultiplexerComp.h>
 #include <imtservergql/CGqlRepresentationDataControllerComp.h>
 #include <imtservergql/CUserSettingsControllerComp.h>
@@ -64,6 +65,7 @@ namespace ImtServerGqlPck
 
 
 typedef imtservergql::CHttpGraphQLServletComp GraphQLServlet;
+typedef imtservergql::CAuthenticationGuardServletComp AuthenticationGuardServlet;
 typedef imtservergql::CWebSocketServletComp WebSocketServlet;
 typedef imtservergql::CServerTokenReceiverComp ServerTokenReceiver;
 typedef imtservergql::CGqlDemultiplexerComp GraphQLDemultiplexer;
