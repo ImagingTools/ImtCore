@@ -35,6 +35,7 @@
 // ImtCore includes
 #include <imtcore/Version.h>
 #include <imtbase/IObjectCollectionIterator.h>
+#include <imtcol/ReadObjectsById.h>
 #include <imtauth/CUserGroupFilter.h>
 #include <imtauth/CUserGroupInfo.h>
 #include <imtauth/CUserInfo.h>
@@ -1206,13 +1207,10 @@ bool CLdapUserGroupSynchronizerComp::GetStoredLdapGroupSids(QByteArrayList& sids
 		return false;
 	}
 
+	const QHash<QByteArray, imtbase::IObjectCollection::DataPtr> groupDataPtrs = imtcol::ReadObjectsById(*m_userGroupCollectionCompPtr, storedGroupIds);
 	for (const QByteArray& groupId : storedGroupIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const IUserGroupInfo* groupInfoPtr = nullptr;
-		if (m_userGroupCollectionCompPtr->GetObjectData(groupId, dataPtr)){
-			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(dataPtr.GetPtr());
-		}
-
+		const imtbase::IObjectCollection::DataPtr dataPtr = groupDataPtrs.value(groupId);
+		const IUserGroupInfo* groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(dataPtr.GetPtr());
 		if (groupInfoPtr == nullptr){
 			return false;
 		}
@@ -1337,22 +1335,16 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 		return false;
 	}
 
-	QMap<QByteArray, imtbase::IObjectCollection::DataPtr> storedDataPtrs;
+	const QHash<QByteArray, imtbase::IObjectCollection::DataPtr> storedDataPtrs = imtcol::ReadObjectsById(groupCollection, storedGroupIds);
 	QSet<QByteArray> storedLdapGroupIds;
 	for (const QByteArray& groupId : storedGroupIds){
-		imtbase::IObjectCollection::DataPtr dataPtr;
-		const IUserGroupInfo* groupInfoPtr = nullptr;
-		if (groupCollection.GetObjectData(groupId, dataPtr)){
-			groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(dataPtr.GetPtr());
-		}
-
+		const imtbase::IObjectCollection::DataPtr dataPtr = storedDataPtrs.value(groupId);
+		const IUserGroupInfo* groupInfoPtr = dynamic_cast<const IUserGroupInfo*>(dataPtr.GetPtr());
 		if (groupInfoPtr == nullptr){
 			SendErrorMessage(0, QStringLiteral("Unable to read the user group '%1', the groups are not synchronized").arg(QString::fromUtf8(groupId)), s_messageSource);
 
 			return false;
 		}
-
-		storedDataPtrs.insert(groupId, dataPtr);
 
 		if (IsSystemGroup(*groupInfoPtr, ldapSystemId)){
 			storedLdapGroupIds.insert(groupId);
@@ -1417,24 +1409,18 @@ bool CLdapUserGroupSynchronizerComp::SynchronizeGroups(const LdapGroups& ldapGro
 			return false;
 		}
 
-		QMap<QByteArray, imtbase::IObjectCollection::DataPtr> storedUserDataPtrs;
+		const QHash<QByteArray, imtbase::IObjectCollection::DataPtr> storedUserDataPtrs = imtcol::ReadObjectsById(*userCollectionPtr, storedUserIds);
 		QMap<QByteArray, QByteArray> storedUserIdsBySid;
 		QMap<QString, QByteArrayList> storedUserIdsByLogin;
 		QSet<QString> storedLogins;
 		for (const QByteArray& userId : storedUserIds){
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			const IUserInfo* userInfoPtr = nullptr;
-			if (userCollectionPtr->GetObjectData(userId, dataPtr)){
-				userInfoPtr = dynamic_cast<const IUserInfo*>(dataPtr.GetPtr());
-			}
-
+			const imtbase::IObjectCollection::DataPtr dataPtr = storedUserDataPtrs.value(userId);
+			const IUserInfo* userInfoPtr = dynamic_cast<const IUserInfo*>(dataPtr.GetPtr());
 			if (userInfoPtr == nullptr){
 				SendErrorMessage(0, QStringLiteral("Unable to read the user '%1', the groups are not synchronized").arg(QString::fromUtf8(userId)), s_messageSource);
 
 				return false;
 			}
-
-			storedUserDataPtrs.insert(userId, dataPtr);
 
 			const QString login = QString::fromUtf8(userInfoPtr->GetId()).toLower();
 			storedLogins.insert(login);

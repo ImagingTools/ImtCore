@@ -3,10 +3,11 @@
 
 
 // Qt includes
+#include <QtCore/QSet>
 #include <QtCore/QThread>
 
 // ACF includes
-#include <icomp/CComponentBase.h>
+#include <ilog/TLoggerCompWrap.h>
 #include <iprm/IEnableableParam.h>
 #include <imod/TModelWrap.h>
 
@@ -21,11 +22,11 @@ namespace imtauth
 
 
 class CLdapUserCollectionControllerComp:
-			public icomp::CComponentBase,
+			public ilog::CLoggerComponentBase,
 			public imod::TModelWrap<imtbase::CObjectCollection>
 {
 public:
-	typedef icomp::CComponentBase BaseClass;
+	typedef ilog::CLoggerComponentBase BaseClass;
 	typedef imod::TModelWrap<imtbase::CObjectCollection> BaseClass2;
 
 	I_BEGIN_COMPONENT(CLdapUserCollectionControllerComp);
@@ -40,6 +41,17 @@ public:
 	static QString GetEmailForUser(const QByteArray& username);
 
 protected:
+	/**
+		Read the IDs of the enabled users of the directory.
+		\return	\c false if they could not be read, so no user may be taken as missing.
+	*/
+	virtual bool ReadLdapUserIds(QSet<QByteArray>& userIds) const;
+
+	/**
+		Remove the users that the directory does not have any more. Nothing is removed if the directory could not be read.
+	*/
+	void RemoveMissingLdapUsers();
+
 	// reimplemented (icomp::CComponentBase)
 	virtual void OnComponentCreated() override;
 	virtual void OnComponentDestroyed() override;
@@ -50,7 +62,6 @@ private:
 	public:
 		CheckLdapUsersThread(CLdapUserCollectionControllerComp& parent);
 		void Start();
-		QByteArrayList GetLdapUserIds() const;
 		const imtauth::IUserInfo* GetUserInfoFromLdapUserId(const QByteArray& userId) const;
 
 	protected:

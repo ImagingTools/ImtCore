@@ -63,7 +63,11 @@ protected:
 				bool isDefault,
 				bool isGuest) const;
 	virtual istd::TUniqueInterfacePtr<imtauth::IUserInfo> CreateUserInfoFromLdapUser(const QByteArray& ldapUserId) const;
-	QByteArray GetUserObjectIdBySid(const QByteArray& sid) const;
+	/**
+		Object ID of the user with this SID, read with one selection; empty if there is none.
+		\param isReadPtr	[optional] False if the users could not be read, so an empty result does not mean "no such user".
+	*/
+	QByteArray GetUserObjectIdBySid(const QByteArray& sid, bool* isReadPtr = nullptr) const;
 
 	// reimplemented (CAuthorizationControllerComp)
 	virtual sdl::V1_0::imtauth::CAuthorizationPayload OnAuthorization(

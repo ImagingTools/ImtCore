@@ -6,8 +6,10 @@
 
 // STL includes
 #include <atomic>
+#include <memory>
 
 // Qt includes
+#include <QtCore/QMutex>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
@@ -50,6 +52,16 @@ public:
 	mutable std::atomic<int> subscriptionCount{0};
 	std::atomic<int> releasedCount{0};
 
+	/**
+		The connections of the subscriptions, in the order of the subscriptions.
+	*/
+	QByteArrayList GetConnectionIds() const
+	{
+		QMutexLocker locker(&m_mutex);
+
+		return m_connectionIds;
+	}
+
 	// reimplemented (imthttp::IRequestServlet)
 	bool IsCommandSupported(const QByteArray& /*commandId*/) const override
 	{
@@ -62,6 +74,12 @@ public:
 		if ((webSocketRequestPtr != nullptr) && (webSocketRequestPtr->GetMethodType() == imthttp::CWebSocketRequest::MT_START)){
 			const_cast<imthttp::CWebSocketRequest*>(webSocketRequestPtr)->RegisterRequestEventHandler(const_cast<CSubscriptionServletComp*>(this));
 
+			{
+				QMutexLocker locker(&m_mutex);
+
+				m_connectionIds << webSocketRequestPtr->GetConnectionId();
+			}
+
 			++subscriptionCount;
 		}
 
@@ -73,6 +91,10 @@ public:
 	{
 		++releasedCount;
 	}
+
+private:
+	mutable QMutex m_mutex;
+	mutable QByteArrayList m_connectionIds;
 };
 
 
@@ -174,6 +196,77 @@ struct SServer
 	SslManager sslManager;
 	WebSocketServer server;
 };
+
+
+/**
+	A client of the server that keeps the requests it gets.
+*/
+struct SClient
+{
+	explicit SClient(int port)
+	{
+		QObject::connect(&socket, &QWebSocket::textMessageReceived, &socket, [this](const QString& message){
+			messages << message;
+		});
+
+		socket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(port)));
+	}
+
+	void Init(const QByteArray& clientId)
+	{
+		socket.sendTextMessage(QStringLiteral(R"({"type": "connection_init", "clientid": "%1"})").arg(QString::fromUtf8(clientId)));
+	}
+
+	void Subscribe(const QByteArray& requestId)
+	{
+		socket.sendTextMessage(QStringLiteral(R"({"type": "start", "id": "%1"})").arg(QString::fromUtf8(requestId)));
+	}
+
+	bool HasRequest(const QString& requestId) const
+	{
+		return !messages.filter(requestId).isEmpty();
+	}
+
+	bool HasResponse(const QString& data) const
+	{
+		return !messages.filter(data).isEmpty();
+	}
+
+	QStringList messages;
+	QWebSocket socket;
+};
+
+
+bool SendServerRequest(SServer& server, const QByteArray& clientId, const QByteArray& requestId = QByteArrayLiteral("probe"))
+{
+	std::unique_ptr<imthttp::CWebSocketRequest> webSocketRequestPtr(new imthttp::CWebSocketRequest(*server.engine));
+	webSocketRequestPtr->SetBody(R"({"type": "start", "id": ")" + requestId + R"("})");
+
+	imthttp::ConstRequestPtr requestPtr(webSocketRequestPtr.release());
+	const imthttp::IResponseDispatcher& dispatcher = server.server;
+
+	return dispatcher.SendRequest(clientId, requestPtr);
+}
+
+
+/**
+	Answer the subscription as a publisher does. Without the connection-ID the response is sent by the request ID only.
+*/
+bool SendServerResponse(SServer& server, const QByteArray& requestId, const QByteArray& connectionId, const QByteArray& data)
+{
+	imthttp::CWebSocketRequest request(*server.engine);
+	request.SetBody(R"({"type": "start", "id": ")" + requestId + R"("})");
+	request.SetConnectionId(connectionId);
+
+	imthttp::ConstResponsePtr responsePtr(request.GetProtocolEngine().CreateResponse(
+				request,
+				imthttp::IProtocolEngine::SC_OK,
+				data,
+				QByteArrayLiteral("application/json; charset=utf-8")).PopInterfacePtr());
+	const imthttp::IResponseDispatcher& dispatcher = server.server;
+
+	return connectionId.isEmpty() ? dispatcher.SendResponse(requestId, responsePtr) : dispatcher.SendResponseToRequest(request, responsePtr);
+}
 
 
 } // namespace
@@ -436,6 +529,191 @@ void CWebSocketServerPortTest::SubscriptionsAreReleasedWhenComponentIsDestroyedT
 	server.server.SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
 
 	QCOMPARE(server.servlet->releasedCount.load(), 1);
+}
+
+
+// Another connection that names the ID of a connected client does not get the requests for it
+void CWebSocketServerPortTest::ClientIdOfConnectedClientIsNotTakenTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient client(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	client.Init("agent");
+	QTRY_VERIFY_WITH_TIMEOUT(SendServerRequest(server, "agent"), 5000);
+
+	// The messages of a connection are processed in their order: with the subscription the ID is processed as well
+	SClient intruder(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(intruder.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	intruder.Init("agent");
+	intruder.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+
+	QVERIFY(SendServerRequest(server, "agent", "server-request"));
+	QTRY_VERIFY_WITH_TIMEOUT(client.HasRequest("server-request"), 5000);
+	QVERIFY(!intruder.HasRequest("server-request"));
+
+	// It stays connected, an application started twice names the same ID
+	QCOMPARE(intruder.socket.state(), QAbstractSocket::ConnectedState);
+}
+
+
+// The ID of a subscription is chosen by its client: it does not name the client that gets the requests of the server
+void CWebSocketServerPortTest::RequestIdDoesNotTakeClientIdTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient intruder(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(intruder.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	intruder.Subscribe("agent");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+	QVERIFY(!SendServerRequest(server, "agent"));
+
+	SClient client(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	client.Init("agent");
+	QTRY_VERIFY_WITH_TIMEOUT(SendServerRequest(server, "agent"), 5000);
+
+	intruder.Subscribe("agent");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 2, 5000);
+	QVERIFY(SendServerRequest(server, "agent", "server-request"));
+	QTRY_VERIFY_WITH_TIMEOUT(client.HasRequest("server-request"), 5000);
+	QVERIFY(!intruder.HasRequest("server-request"));
+}
+
+
+// The connection that was refused an ID is closed when the ID is free: its client connects again and has the ID then
+void CWebSocketServerPortTest::ClientIdIsFreeAfterDisconnectionTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient first(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(first.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	first.Init("agent");
+	QTRY_VERIFY_WITH_TIMEOUT(SendServerRequest(server, "agent"), 5000);
+
+	SClient second(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(second.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	second.Init("agent");
+	second.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+
+	first.socket.close();
+	QTRY_COMPARE_WITH_TIMEOUT(second.socket.state(), QAbstractSocket::UnconnectedState, 5000);
+	QVERIFY(!SendServerRequest(server, "agent"));
+
+	SClient again(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(again.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	again.Init("agent");
+	QTRY_VERIFY_WITH_TIMEOUT(SendServerRequest(server, "agent"), 5000);
+	QTRY_VERIFY_WITH_TIMEOUT(again.HasRequest("probe"), 5000);
+}
+
+
+// A connection does not collect the IDs of clients that are not connected yet
+void CWebSocketServerPortTest::ConnectionHasOneClientIdTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient client(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	client.Init("first");
+	client.Init("second");
+	client.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+
+	QVERIFY(SendServerRequest(server, "first"));
+	QVERIFY(!SendServerRequest(server, "second"));
+}
+
+
+// The clients choose the IDs of their requests, so two of them can use the same one: each gets its own responses
+void CWebSocketServerPortTest::SameRequestIdOfTwoClientsIsAnsweredToEachTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient first(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(first.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	first.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+
+	SClient second(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(second.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	second.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 2, 5000);
+
+	const QByteArrayList connectionIds = server.servlet->GetConnectionIds();
+	QCOMPARE(connectionIds.size(), 2);
+	QVERIFY(connectionIds[0] != connectionIds[1]);
+
+	QVERIFY(SendServerResponse(server, "subscription", connectionIds[0], "for-first"));
+	QVERIFY(SendServerResponse(server, "subscription", connectionIds[1], "for-second"));
+	QTRY_VERIFY_WITH_TIMEOUT(first.HasResponse("for-first"), 5000);
+	QTRY_VERIFY_WITH_TIMEOUT(second.HasResponse("for-second"), 5000);
+	QVERIFY(!first.HasResponse("for-second"));
+	QVERIFY(!second.HasResponse("for-first"));
+}
+
+
+// A response that is sent by the request ID only goes to the client that has used the ID first, until it disconnects
+void CWebSocketServerPortTest::RequestIdOfConnectedClientIsNotTakenTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient client(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(client.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	client.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+
+	SClient intruder(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(intruder.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	intruder.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 2, 5000);
+
+	QVERIFY(SendServerResponse(server, "subscription", QByteArray(), "for-client"));
+	QTRY_VERIFY_WITH_TIMEOUT(client.HasResponse("for-client"), 5000);
+	QVERIFY(!intruder.HasResponse("for-client"));
+
+	client.socket.close();
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 1, 5000);
+	QVERIFY(SendServerResponse(server, "subscription", QByteArray(), "for-next"));
+	QTRY_VERIFY_WITH_TIMEOUT(intruder.HasResponse("for-next"), 5000);
+}
+
+
+// The worker of a closed connection serves the next client: a response to the closed connection does not reach that client
+void CWebSocketServerPortTest::LateResponseDoesNotReachNextClientTest()
+{
+	SServer server;
+	QVERIFY(server.IsListening());
+
+	SClient first(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(first.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	first.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 1, 5000);
+	first.socket.close();
+	QTRY_COMPARE_WITH_TIMEOUT(server.GetRunningWorkerCount(), 0, 5000);
+
+	SClient second(server.port);
+	QTRY_COMPARE_WITH_TIMEOUT(second.socket.state(), QAbstractSocket::ConnectedState, 5000);
+	second.Subscribe("subscription");
+	QTRY_COMPARE_WITH_TIMEOUT(server.servlet->subscriptionCount.load(), 2, 5000);
+	QCOMPARE(server.server.findChildren<imthttp::CWebSocketThread*>().size(), 1);
+
+	const QByteArrayList connectionIds = server.servlet->GetConnectionIds();
+	QCOMPARE(connectionIds.size(), 2);
+	QVERIFY(!SendServerResponse(server, "subscription", connectionIds[0], "for-first"));
+
+	// Sent later, so the earlier one would have come before it
+	QVERIFY(SendServerResponse(server, "subscription", connectionIds[1], "for-second"));
+	QTRY_VERIFY_WITH_TIMEOUT(second.HasResponse("for-second"), 5000);
+	QVERIFY(!second.HasResponse("for-first"));
 }
 
 

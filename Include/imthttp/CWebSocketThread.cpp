@@ -29,8 +29,6 @@ CWebSocketThread::CWebSocketThread(CWebSocketServerComp* parent)
 {
 	qRegisterMetaType<ConstResponsePtr>("ConstResponsePtr");
 
-	m_connectionId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
-
 	m_server = parent;
 
 	m_enginePtr = m_server->GetProtocolEngine();
@@ -68,6 +66,9 @@ void CWebSocketThread::SetWebSocket(QWebSocket* webSocketPtr)
 
 		m_socket = webSocketPtr;
 	}
+
+	// The object is used again for later connections: a late response to a request of the earlier one must not reach the new client
+	m_connectionId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
 
 	start();
 }
@@ -190,8 +191,7 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 			newRequestPtr.PopPtr();
 			isRequestSaved = true;
 			if (m_server != nullptr && !webSocketPtr.isNull()){
-				// Not by the ID of the subscription: it is chosen by the client, two clients can have the same one
-				m_server->RegisterSender(webSocketRequest->GetRequestId(), webSocketPtr.data());
+				m_server->RegisterSender(webSocketRequest->GetRequestId(), m_connectionId, webSocketPtr.data());
 			}
 		}
 
@@ -218,10 +218,10 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 		}
 		else {
 			if (methodType == CWebSocketRequest::MT_CONNECTION_INIT){
-				if (!clientId.isEmpty() && !webSocketPtr.isNull()){
-					m_server->RegisterSender(clientId, webSocketPtr.data());
+				// The client that is not registered (its ID belongs to another connection) is not announced either
+				if (clientId.isEmpty() || m_server->RegisterClient(clientId, webSocketPtr.data())){
+					m_server->SetConnectionStatus(clientId);
 				}
-				m_server->SetConnectionStatus(clientId);
 			}
 
 			if (methodType == CWebSocketRequest::MT_QUERY){

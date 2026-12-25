@@ -41,13 +41,13 @@ IRequestServletPtr CWorkerManagerComp::CreateServlet() const
 }
 
 
-bool CWorkerManagerComp::SendResponse(const QByteArray& requestId, ConstResponsePtr& response)
+bool CWorkerManagerComp::SendResponse(const IRequest& request, ConstResponsePtr& response)
 {
 	if (!m_requestManagerCompPtr.IsValid()){
 		return false;
 	}
 
-	return m_requestManagerCompPtr->SendResponse(requestId, response);
+	return m_requestManagerCompPtr->SendResponseToRequest(request, response);
 }
 
 
@@ -166,7 +166,7 @@ void CWorkerManagerComp::RespondWithInternalError(const IRequest& request) const
 {
 	ConstResponsePtr responsePtr = CWorker::CreateInternalErrorResponse(request);
 	if (responsePtr.IsValid() && m_requestManagerCompPtr.IsValid()){
-		m_requestManagerCompPtr->SendResponse(request.GetRequestId(), responsePtr);
+		m_requestManagerCompPtr->SendResponseToRequest(request, responsePtr);
 	}
 }
 

@@ -8,8 +8,12 @@
 #include <QtCore/QDebug>
 #include <QtCore/QRandomGenerator>
 
+// ACF includes
+#include <ilog/CMessageContainer.h>
+
 // ImtCore includes
 #include <imtauth/CUserVerification.h>
+#include <imtcol/ReadObjectsById.h>
 
 
 namespace imtauth
@@ -22,6 +26,9 @@ namespace
 
 // Wrong codes after which a verification ends
 constexpr int s_maxFailedAttempts = 5;
+
+// Codes checked for expiration while the other operations wait
+constexpr qsizetype s_expirationPortionSize = 128;
 
 
 } // anonymous namespace
@@ -237,6 +244,37 @@ void CUserVerificationControllerComp::PruneLimitEvents(qint64 nowMs) const
 }
 
 
+bool CUserVerificationControllerComp::RemoveExpiredVerifications() const
+{
+	ilog::CMessageContainer readMessages;
+	const imtbase::ICollectionInfo::Ids ids = m_userVerificationCollectionCompPtr->GetElementIds(0, -1, nullptr, &readMessages);
+	if (readMessages.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		// Unknown is not "no codes": the check goes on
+		return true;
+	}
+
+	for (qsizetype offset = 0; offset < ids.size(); offset += s_expirationPortionSize){
+		// Read and removed under the lock: a code generated in between is not expired
+		QMutexLocker locker(&m_lifecycleMutex);
+
+		imtbase::ICollectionInfo::Ids expiredIds;
+		const QHash<QByteArray, imtbase::IObjectCollection::DataPtr> dataPtrs = imtcol::ReadObjectsById(*m_userVerificationCollectionCompPtr, ids.mid(offset, s_expirationPortionSize));
+		for (auto it = dataPtrs.cbegin(); it != dataPtrs.cend(); ++it){
+			const imtauth::IUserVerification* userVerificationInfoPtr = dynamic_cast<const imtauth::IUserVerification*>(it.value().GetPtr());
+			if (userVerificationInfoPtr != nullptr && userVerificationInfoPtr->IsExpired()){
+				expiredIds << it.key();
+			}
+		}
+
+		if (!expiredIds.isEmpty()){
+			m_userVerificationCollectionCompPtr->RemoveElements(expiredIds);
+		}
+	}
+
+	return !ids.isEmpty();
+}
+
+
 int CUserVerificationControllerComp::GenerateCode(int min, int max) const
 {
 	// The code proves the account: it comes from the cryptographically secure generator, not from a seeded one
@@ -270,26 +308,8 @@ void CUserVerificationControllerComp::CheckExpiredVerificationDataThread::run()
 	}
 
 	while (!isInterruptionRequested()){
-		imtbase::ICollectionInfo::Ids ids = m_parent.m_userVerificationCollectionCompPtr->GetElementIds();
-		if (ids.isEmpty()){
+		if (!m_parent.RemoveExpiredVerifications()){
 			return;
-		}
-
-		for (const imtbase::ICollectionInfo::Id& id : ids){
-			// Read and removed under the lock: a code generated in between is not expired
-			QMutexLocker locker(&m_parent.m_lifecycleMutex);
-
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (m_parent.m_userVerificationCollectionCompPtr->GetObjectData(id, dataPtr)){
-				const imtauth::IUserVerification* userVerificationInfoPtr = dynamic_cast<const imtauth::IUserVerification*>(dataPtr.GetPtr());
-				if (userVerificationInfoPtr != nullptr){
-					if (userVerificationInfoPtr->IsExpired()){
-						imtbase::ICollectionInfo::Ids elementIds;
-						elementIds << id;
-						m_parent.m_userVerificationCollectionCompPtr->RemoveElements(elementIds);
-					}
-				}
-			}
 		}
 
 		int count = interval;

@@ -8,6 +8,7 @@
 // ImtCore includes
 #include <GeneratedFiles/imtbasesdl/SDL/1.0/CPP/ImtCollection.h>
 #include <imtaccount/CCompanyInfo.h>
+#include <imtauth/CollectionSelection.h>
 
 
 namespace imtlicgql
@@ -141,21 +142,28 @@ istd::IChangeableUniquePtr CAccountControllerComp::CreateObjectFromInputParams(
 			return nullptr;
 		}
 
-		imtbase::ICollectionInfo::Ids collectionIds = m_objectCollectionCompPtr->GetElementIds();
-		for (const imtbase::ICollectionInfo::Id& collectionId : collectionIds){
-			imtbase::IObjectCollection::DataPtr dataPtr;
-			if (m_objectCollectionCompPtr->GetObjectData(collectionId, dataPtr)){
-				imtaccount::IContactBaseInfo* accountInfoPtr = dynamic_cast<imtaccount::IContactBaseInfo*>(dataPtr.GetPtr());
-				if (accountInfoPtr != nullptr){
-					if (collectionId != objectId){
-						QString currentName = accountInfoPtr->GetName();
-						if (currentName == name){
-							errorMessage = QT_TR_NOOP("Account Name already exists");
-							return nullptr;
+		bool isNameUsed = false;
+		const bool isRead = imtauth::CollectionSelection::ReadObjects(
+					*m_objectCollectionCompPtr,
+					imtauth::CollectionSelection::FilterExpression(),
+					[&](const QByteArray& collectionId, const imtbase::IObjectCollection::DataPtr& dataPtr){
+						const imtaccount::IContactBaseInfo* accountInfoPtr = dynamic_cast<const imtaccount::IContactBaseInfo*>(dataPtr.GetPtr());
+						if (accountInfoPtr != nullptr && collectionId != objectId && accountInfoPtr->GetName() == name){
+							isNameUsed = true;
 						}
-					}
-				}
-			}
+
+						return true;
+					});
+		if (isNameUsed){
+			errorMessage = QT_TR_NOOP("Account Name already exists");
+			return nullptr;
+		}
+
+		if (!isRead){
+			errorMessage = QT_TR_NOOP("The accounts cannot be read, the account name is not checked");
+			SendErrorMessage(0, errorMessage, "CAccountControllerComp");
+
+			return nullptr;
 		}
 
 		companyInfoPtr->SetName(name);

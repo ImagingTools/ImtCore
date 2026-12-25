@@ -68,6 +68,12 @@ int CTestCollectionComp::GetSelectionCount() const
 }
 
 
+int CTestCollectionComp::GetRemovalCount() const
+{
+	return m_removalCount;
+}
+
+
 int CTestCollectionComp::GetUnfilteredSelectionCount() const
 {
 	return m_unfilteredSelectionCount;
@@ -176,6 +182,7 @@ bool CTestCollectionComp::GetObjectData(const Id& objectId, DataPtr& dataPtr, co
 
 bool CTestCollectionComp::RemoveElements(const Ids& elementIds, const imtbase::IOperationContext* operationContextPtr)
 {
+	++m_removalCount;
 	if (m_isRemovalFailing){
 		return false;
 	}
