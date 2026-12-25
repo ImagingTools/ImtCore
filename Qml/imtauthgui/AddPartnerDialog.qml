@@ -11,8 +11,9 @@ import imtauthgui 1.0
  * AddPartnerDialog
  *
  * One dialog for the three ways to a partner, as tabs: by the code the partner gave, by an organization found in the
- * directory, and a user invited by its login or e-mail. The message goes with each of them. The tab Directory needs
- * directoryDataProvider, the tab User canInviteUsers; a tab without it is not shown.
+ * directory, and a user invited by its login or e-mail. The message goes with each of them. The tab Code needs
+ * canUseCode (connection codes on), the tab Directory directoryDataProvider, the tab User canInviteUsers; a tab without
+ * it is not shown.
  *
  * The result is read in onFinished(Enums.ok) from contentItem: kind ("Code", "Directory" or "User"), code,
  * targetTenantId, targetTenantName, identifier and message.
@@ -26,6 +27,8 @@ Dialog {
 	// The search of the directory (FilterableSelectDataProvider); null shows no tab Directory
 	property var directoryDataProvider: null
 	property bool canInviteUsers: false
+	// Connection codes are on: the tab Code is shown
+	property bool canUseCode: true
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
@@ -70,7 +73,8 @@ Dialog {
 
 			function updatePages() {
 				tabs.clear()
-				tabs.addPage("Code", qsTr("By code"), codePageComp, "")
+				if (addDialog.canUseCode)
+					tabs.addPage("Code", qsTr("By code"), codePageComp, "")
 				if (addDialog.directoryDataProvider)
 					tabs.addPage("Directory", qsTr("In the directory"), directoryPageComp, "")
 				if (addDialog.canInviteUsers)

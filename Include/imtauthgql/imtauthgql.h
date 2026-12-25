@@ -497,6 +497,24 @@ inline QByteArray GetRequestServerProductId(const imtgql::CGqlRequest& gqlReques
 
 
 /**
+	A message of the contract manager in the language of the caller. A message without a translation, and any message for a
+	caller without a language, stays English.
+*/
+inline QString TranslateContractManagerMessage(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const imtgql::CGqlRequest& gqlRequest,
+			const QString& message)
+{
+	const QByteArray languageId = imtgql::GetRequestLanguageId(gqlRequest);
+	if (languageId.isEmpty()){
+		return message;
+	}
+
+	return iqt::GetTranslation(translationManagerPtr, message.toUtf8(), languageId, QByteArrayLiteral("CContractManagerComp"));
+}
+
+
+/**
 	Remove the password hash and the hashes of the earlier passwords from a user copy that leaves the server.
 */
 /**
@@ -1193,12 +1211,15 @@ inline bool CheckAdministeredProducts(const imtgql::CGqlRequest& gqlRequest, QSt
 	Inside an organization the permission scope of the organization limits what its roles hold.
 	A request through the server of a product gives in that product what its user holds here, not only what the token of the server holds:
 	the token bounds what the request may do (\see imtgql::IGqlContext::GetGrantingAuthority). The callers check the product of the data first.
+	\param isUsedInOrganization	[optional] False when the permissions are given to be used outside of the organization of the
+								request: its scope does not limit them there, so the caller has to hold them within that scope.
 */
 inline bool CheckGrantedPermissions(
 			const imtgql::IGqlContext* gqlContextPtr,
 			const QByteArrayList& previousPermissions,
 			const QByteArrayList& permissions,
-			QString& errorMessage)
+			QString& errorMessage,
+			bool isUsedInOrganization = true)
 {
 	bool isGrantingAdmin = false;
 	QByteArrayList grantingPermissions;
@@ -1209,7 +1230,7 @@ inline bool CheckGrantedPermissions(
 		return true;
 	}
 
-	if (gqlContextPtr != nullptr && !gqlContextPtr->GetTenantId().isEmpty()){
+	if (isUsedInOrganization && gqlContextPtr != nullptr && !gqlContextPtr->GetTenantId().isEmpty()){
 		return true;
 	}
 
@@ -1219,6 +1240,56 @@ inline bool CheckGrantedPermissions(
 	for (const QByteArray& permission : permissions){
 		if (!previousPermissions.contains(permission) && !imtauth::HasPermission(heldPermissions, permission)){
 			errorMessage = QStringLiteral("The permission '%1' cannot be granted: you do not hold it").arg(QString::fromUtf8(permission));
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
+/**
+	Check that a change made inside an organization gives a user no role and no group from outside of it. Such an assignment
+	acts in the personal space or in another organization, where the permission scope of this one bounds nothing. What the
+	user already holds stays. The administrator gives everything, and so does everyone outside of organizations.
+	\param previousPtr	[optional] The stored state, null for a new user.
+*/
+inline bool CheckAssignmentsOfOrganization(
+			const imtgql::IGqlContext* gqlContextPtr,
+			imtauth::ITenantEntityBindingManager* bindingManagerPtr,
+			const imtauth::IUserInfo* previousPtr,
+			const imtauth::IUserInfo& user,
+			QString& errorMessage)
+{
+	if (gqlContextPtr == nullptr || gqlContextPtr->GetTenantId().isEmpty()){
+		return true;
+	}
+
+	bool isGrantingAdmin = false;
+	QByteArrayList grantingPermissions;
+	const bool hasGrantingAuthority = gqlContextPtr->GetGrantingAuthority(isGrantingAdmin, grantingPermissions);
+	const imtauth::IUserInfo* callerPtr = gqlContextPtr->GetUserInfo();
+	if (hasGrantingAuthority ? isGrantingAdmin : (callerPtr != nullptr && callerPtr->IsAdmin())){
+		return true;
+	}
+
+	const QByteArray tenantId = gqlContextPtr->GetTenantId();
+	for (const QByteArray& productId : user.GetProducts()){
+		const imtauth::IPrincipal::RoleIds previousRoles = previousPtr != nullptr ? previousPtr->GetRoles(productId) : imtauth::IPrincipal::RoleIds();
+		for (const QByteArray& roleId : user.GetRoles(productId)){
+			if (!previousRoles.contains(roleId) && !IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("Roles"), roleId)){
+				errorMessage = QStringLiteral("The role '%1' does not belong to this organization").arg(QString::fromUtf8(roleId));
+
+				return false;
+			}
+		}
+	}
+
+	const imtauth::IUserGroupInfo::GroupIds previousGroups = previousPtr != nullptr ? previousPtr->GetGroups() : imtauth::IUserGroupInfo::GroupIds();
+	for (const QByteArray& groupId : user.GetGroups()){
+		if (!previousGroups.contains(groupId) && !IsEditableInTenant(bindingManagerPtr, tenantId, QByteArrayLiteral("UserGroups"), groupId)){
+			errorMessage = QStringLiteral("The group '%1' does not belong to this organization").arg(QString::fromUtf8(groupId));
 
 			return false;
 		}
@@ -1256,6 +1327,24 @@ inline bool CheckSharedUserChange(
 }
 
 
+inline bool CheckGroupPermissions(
+			const QByteArray& productId,
+			const QByteArrayList& heldPermissions,
+			const QByteArrayList& grantedPermissions,
+			QString& errorMessage)
+{
+	for (const QByteArray& permission : grantedPermissions){
+		if (!imtauth::HasPermission(heldPermissions, permission)){
+			errorMessage = QStringLiteral("The group gives permissions in the product '%1' that you do not hold").arg(QString::fromUtf8(productId));
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
 /**
 	Check what joining a group gives in the other products: the caller has to hold it there.
 */
@@ -1270,17 +1359,8 @@ inline bool CheckGroupGrantsInOtherProducts(
 	}
 
 	for (const QByteArray& productId : group.GetProducts()){
-		if (productId == gqlContextPtr->GetProductId()){
-			continue;
-		}
-
-		const QByteArrayList heldPermissions = callerPtr->GetPermissions(productId);
-		for (const QByteArray& permission : group.GetPermissions(productId)){
-			if (!imtauth::HasPermission(heldPermissions, permission)){
-				errorMessage = QStringLiteral("The group gives permissions in the product '%1' that you do not hold").arg(QString::fromUtf8(productId));
-
-				return false;
-			}
+		if (productId != gqlContextPtr->GetProductId() && !CheckGroupPermissions(productId, callerPtr->GetPermissions(productId), group.GetPermissions(productId), errorMessage)){
+			return false;
 		}
 	}
 
@@ -1309,21 +1389,25 @@ inline bool CheckUserAccountChange(
 
 
 /**
-	Check what the groups a user joins give in the other products.
-	\param groupProviderPtr Reads the joined groups.
+	Visit every newly joined group and its parents once. A missing group makes the check incomplete.
 */
-inline bool CheckJoinedUserGroups(
-			const imtgql::IGqlContext* gqlContextPtr,
+template<class TCheck>
+inline bool CheckJoinedUserGroupsWith(
 			const imtauth::IUserGroupInfoProvider* groupProviderPtr,
 			const QByteArrayList& previousGroups,
 			const QByteArrayList& groups,
-			QString& errorMessage)
+			QString& errorMessage,
+			const TCheck& check)
 {
-	const QSet<QByteArray> previousSet(previousGroups.cbegin(), previousGroups.cend());
-	for (const QByteArray& groupId : groups){
-		if (previousSet.contains(groupId)){
+	QSet<QByteArray> checkedGroupIds(previousGroups.cbegin(), previousGroups.cend());
+	QByteArrayList pendingGroupIds = groups;
+	while (!pendingGroupIds.isEmpty()){
+		const QByteArray groupId = pendingGroupIds.takeFirst();
+		if (checkedGroupIds.contains(groupId)){
 			continue;
 		}
+
+		checkedGroupIds.insert(groupId);
 
 		const imtauth::IUserGroupInfoSharedPtr groupPtr = groupProviderPtr != nullptr ? groupProviderPtr->GetUserGroup(groupId) : imtauth::IUserGroupInfoSharedPtr();
 		if (!groupPtr.IsValid()){
@@ -1332,12 +1416,27 @@ inline bool CheckJoinedUserGroups(
 			return false;
 		}
 
-		if (!CheckGroupGrantsInOtherProducts(gqlContextPtr, *groupPtr, errorMessage)){
+		if (!check(*groupPtr)){
 			return false;
 		}
+
+		pendingGroupIds += groupPtr->GetParentGroups();
 	}
 
 	return true;
+}
+
+
+inline bool CheckJoinedUserGroups(
+			const imtgql::IGqlContext* gqlContextPtr,
+			const imtauth::IUserGroupInfoProvider* groupProviderPtr,
+			const QByteArrayList& previousGroups,
+			const QByteArrayList& groups,
+			QString& errorMessage)
+{
+	return CheckJoinedUserGroupsWith(groupProviderPtr, previousGroups, groups, errorMessage, [&](const imtauth::IUserGroupInfo& group){
+		return CheckGroupGrantsInOtherProducts(gqlContextPtr, group, errorMessage);
+	});
 }
 
 

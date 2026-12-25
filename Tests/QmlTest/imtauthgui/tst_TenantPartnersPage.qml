@@ -68,6 +68,10 @@ TestCase {
 	}
 
 	// Keeps the reads of the contracts
+	QtObject {
+		id: directoryProvider
+	}
+
 	Component {
 		id: contractsClientComp
 
@@ -118,6 +122,9 @@ TestCase {
 	function cleanup() {
 		while (ModalDialogManager.count > 0)
 			ModalDialogManager.closeDialog()
+		AuthorizationController.currentTenantId = ""
+		AuthorizationController.userTokenProvider.permissions = []
+		AuthorizationController.connectionCodesEnabled = true
 	}
 
 	function lastRead(ctx) {
@@ -237,6 +244,28 @@ TestCase {
 		tryVerify(function() { return findButtons(ctx.page, "Accept", []).length === 1 }, 2000, "Accept on the incoming request")
 		compare(findButtons(ctx.page, "Decline", []).length, 1)
 		compare(findButtons(ctx.page, "Withdraw", []).length, 1)
+	}
+
+	function test_thePermissionsOfAPartnerAreChangedByTheOrganizationThatSetItUp_data() {
+		return [
+			{tag: "allowed", tenantId: "org", permissions: ["/OrganizationManagement/Add"], count: 1},
+			{tag: "without the permission", tenantId: "org", permissions: ["/OrganizationManagement/View"], count: 0},
+			{tag: "from another organization", tenantId: "other", permissions: ["/OrganizationManagement/Add"], count: 0},
+			{tag: "in the personal space", tenantId: "", permissions: ["/OrganizationManagement/Add"], count: 0}
+		]
+	}
+
+	// Only a partner the organization set up has the button, in the session of this organization
+	function test_thePermissionsOfAPartnerAreChangedByTheOrganizationThatSetItUp(data) {
+		AuthorizationController.currentTenantId = data.tenantId
+		AuthorizationController.userTokenProvider.permissions = data.permissions
+		const ctx = build()
+		lastRead(ctx).respond({entries: [
+			{id: "connection:c1", kind: "Partner", connectionId: "c1", partnerId: "p1", partnerName: "Beta", isSetUpByOrganization: true},
+			{id: "connection:c2", kind: "Partner", connectionId: "c2", partnerId: "p2", partnerName: "Gamma", isSetUpByOrganization: false}
+		], totalCount: 2, incomingRequestCount: 0}, "")
+		tryVerify(function() { return findButtons(ctx.page, "Remove", []).length === 2 }, 2000, "Both partners are shown")
+		compare(findButtons(ctx.page, "Permissions", []).length, data.count)
 	}
 
 	// Notifications of the partner, e.g. an incoming request, show without a reload; a burst reads the loaded rows once
@@ -362,6 +391,22 @@ TestCase {
 		verify(contractsPage.counterpartyFixed, "The card keeps its partner")
 		tryVerify(function() { return contracts.reads.length > 0 }, 2000)
 		compare(contracts.reads[contracts.reads.length - 1].request.counterpartyId, "p1")
+	}
+
+	// Without connection codes Add partner stays for the directory and the users; with none of them it is hidden
+	function test_withoutConnectionCodesAddPartnerNeedsAnotherWay() {
+		AuthorizationController.connectionCodesEnabled = false
+		const ctx = build()
+		answerFirstRead(ctx)
+		verify(!ctx.page.__canAddPartner, "Only the code was a way")
+
+		ctx.page.canFindInDirectory = true
+		ctx.page.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		verify(!ctx.page.__canAddPartner, "The directory needs its search")
+		ctx.page.contractsApiClient.directoryDataProvider = directoryProvider
+		verify(ctx.page.__canAddPartner, "The directory is a way")
+		ctx.page.invitePartner()
+		compare(ModalDialogManager.count, 1)
 	}
 
 	// The answer of the dialog Add partner goes by its way: the code, the organization of the directory or the user

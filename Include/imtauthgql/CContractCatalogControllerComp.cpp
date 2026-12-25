@@ -11,6 +11,7 @@
 #include <imtsdl/imtsdl.h>
 #include <imtsdl/TElementList.h>
 #include <imtauthgql/TenantAccess.h>
+#include <imtauthgql/imtauthgql.h>
 #include <imtgql/IGqlContext.h>
 #include <imtgql/imtgql.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/ContractCatalogs.h>
@@ -153,7 +154,7 @@ sdlauth::CGetPartyRoleGrantableRolesPayload CContractCatalogControllerComp::OnGe
 	}
 
 	if (!m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, imtgql::GetRequestProductId(gqlRequest)), roles, error)){
-		response.errorMessage = error;
+		response.errorMessage = TranslateContractManagerMessage(m_translationManagerCompPtr.GetPtr(), gqlRequest, error);
 
 		return response;
 	}
@@ -343,7 +344,9 @@ sdlauth::CCatalogCommandPayload CContractCatalogControllerComp::OnSavePartyRole(
 		imtauth::ContractGrantableRoles grantableRoles;
 		if (!m_contractManagerCompPtr.IsValid()
 					|| !m_contractManagerCompPtr->GetGrantableRoles(CreateActor(gqlRequest, tenantId, templateProductId), grantableRoles, error, &grantedRoleIds)){
-			response.errorMessage = error.isEmpty() ? QStringLiteral("The roles of the organization are not available") : error;
+			response.errorMessage = error.isEmpty()
+						? QStringLiteral("The roles of the organization are not available")
+						: TranslateContractManagerMessage(m_translationManagerCompPtr.GetPtr(), gqlRequest, error);
 
 			return response;
 		}

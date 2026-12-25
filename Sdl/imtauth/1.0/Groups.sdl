@@ -74,8 +74,8 @@ input GroupItemInput {
 }
 
 type Query {
-	GroupsList (input:GroupsListInput): GroupsListPayload!
-	GroupItem (input: GroupItemInput): GroupData!
+	GroupsList (input:GroupsListInput!): GroupsListPayload!
+	GroupItem (input: GroupItemInput!): GroupData!
 }
 
 type Mutation {

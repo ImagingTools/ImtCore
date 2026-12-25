@@ -837,7 +837,9 @@ ViewBase {
 				return
 			}
 			if (data.totalCount === 0) {
-				PopupManager.addInfoMessage(contractView.isNew
+				PopupManager.addInfoMessage(!AuthorizationController.connectionCodesEnabled
+					? qsTr("There is no partner to add. Add one on the page Partners of the organization.")
+					: contractView.isNew
 					? qsTr("There is no partner to add. Add one on the page Partners of the organization, or save the draft and add an organization by its connection code.")
 					: qsTr("There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization."), true)
 				return

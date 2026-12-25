@@ -2,6 +2,10 @@
 #pragma once
 
 
+// Qt includes
+#include <QtCore/QMutex>
+#include <QtCore/QUuid>
+
 // ACF includes
 #include <istd/TNullableValue.h>
 
@@ -97,6 +101,16 @@ typedef QList<ContractGrantableRole> ContractGrantableRoles;
 
 
 /**
+	The one setup contract of a partner. Regular drafts have random IDs. The stable UUID also keeps two writers
+	from creating separate agreements for the same setup, even across a restart.
+*/
+inline QByteArray GetPartnerSetupContractId(const QByteArray& partnerTenantId)
+{
+	return QUuid::createUuidV5(QUuid(partnerTenantId), QByteArrayLiteral("ImtCore/CreatePartnerTenant")).toByteArray(QUuid::WithoutBraces);
+}
+
+
+/**
 	The life of the contracts: the draft of the initiator, the review and the signatures of the parties,
 	the leaving of a party and the end of a contract.
 	A change of the terms takes the expected revision; a change made meanwhile refuses it.
@@ -112,6 +126,17 @@ public:
 		\return The id of the contract, empty when refused.
 	*/
 	virtual QByteArray CreateContract(const ContractActor& actor, const IContractInfo& draft, QString& errorMessage) = 0;
+
+	/// Serializes a setup and its retries across the request handlers sharing this manager.
+	virtual QMutex& GetPartnerSetupMutex() = 0;
+
+	/// Store the two signatures and the agreement together. Only for a new organization set up by the actor's organization.
+	virtual QByteArray ConcludePartnerContract(
+				const ContractActor& actor,
+				const IContractInfo& draft,
+				const QByteArray& partnerTenantId,
+				const ContractSignatureRequest& partnerSignature,
+				QString& errorMessage) = 0;
 
 	/**
 		Change the terms. After the contract was sent every approval and signature ends with the change.
@@ -197,7 +222,14 @@ public:
 		became bound by them and did not answer, e.g. after the group was put into another one.
 	*/
 	virtual bool OfferTermsOfGroup(const QByteArray& groupId) = 0;
-	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray()) = 0;
+
+	/**
+		Tell that users may be bound by other contracts than before, so the offers of the contracts are checked again.
+		\param tenantId	The organization whose contracts are checked; empty for all.
+		\param userIds	The users that changed, when no others did: only the contracts that can concern them are checked,
+						\sa IContractProvider::GetOfferingContractIds. Empty for any users.
+	*/
+	virtual void NotifyContractAudienceChanged(const QByteArray& tenantId = QByteArray(), const QByteArrayList& userIds = QByteArrayList()) = 0;
 
 	/**
 		The party leaves the contract after the notice period, or at once when it gives the breach as the reason.

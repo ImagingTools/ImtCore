@@ -49,10 +49,13 @@ private slots:
 	void testOrganizationMembers_OnlyMembersOrOnlyTheChosenUsers();
 	void testOrganizationMembers_NoOrganizationNoPeople();
 	void testOrganizationMembers_SqliteTablesAreIndexed();
+	void testTenantPermissions_FailedReadIsNotAnEmptyList();
+	void testRemovedTenant_ItsIdIsKnown();
 	void testExternalUsers_CreatedByTheOrganization();
 	void testAddressBook_RequestsThenPartners();
 	void testAddressBook_PortionsSearchAndChosenPartners();
 	void testConnectionManager_TheCodeOfAnOrganization();
+	void testConnectionManager_TheCodesSwitchedOffForTheInstallation();
 	void testConnectionManager_ARequestIsMadeOrRefused();
 	void testConnectionManager_AnotherServerAsksAtTheSameTime();
 	void testConnectionManager_PendingDuplicatesOfAnOlderDatabase();
@@ -69,6 +72,7 @@ private slots:
 	void testContractAudience_CandidatesAndTheUsersOfAContract();
 	void testListFilter_ContractsAddressingTheUser();
 	void testAudienceFilter_TheConcludedContractsWithAList();
+	void testOfferingUsersFilter_OnlyTheContractsThatCanConcernThem();
 	void testEndedOffersFilter_TheEndedContractsAskingTheUsers();
 	void testLastNumber_ReadFromTheIndex();
 	void testUserContracts_FromEveryOrganization();

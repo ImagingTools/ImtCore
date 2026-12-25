@@ -398,13 +398,6 @@ void CRoleCollectionControllerComp::SetAdditionalFilters(
 }
 
 
-bool CRoleCollectionControllerComp::OnBeforeRemoveElements(const QByteArrayList& elementIds, const ::imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const
-{
-	return CheckObjectAccess(gqlRequest, elementIds, imtauth::IDocumentShareInfo::DAL_OWNER, errorMessage)
-				&& BaseClass::OnBeforeRemoveElements(elementIds, gqlRequest, errorMessage);
-}
-
-
 void CRoleCollectionControllerComp::SetAdditionalFilters(
 			const imtgql::CGqlRequest& gqlRequest,
 			imtbase::CComplexCollectionFilter& complexFilter) const

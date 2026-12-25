@@ -73,6 +73,9 @@ type TenantData {
 	# The user activates and deactivates the organization: its owner, its creator or a system administrator
 	canSwitchOrganizationActive: Boolean
 	parentTenantPermissions: [ID]
+	# The organization that set this one up for its partner and chooses its permissions
+	creatorTenantId: ID
+	creatorTenantName: String
 	ownerName: String
 	creatorName: String
 }
@@ -119,6 +122,65 @@ type CreateTenantPayload {
 	errorMessage: String
 }
 
+# --- Organizations of partners ---
+
+# Sets up an independent organization of a partner from the organization of the session, connects the two and concludes
+# a contract without an end between them
+input CreatePartnerTenantInput {
+	# Chosen by the caller, so a repeated request gets the organization and the contract made before
+	tenantId: ID
+	name: String!
+	description: String
+	# The administrator of the partner
+	ownerId: ID!
+	# The permission scope: nothing the organization of the session lacks
+	tenantPermissions: [ID]
+	# The name of the organization when empty
+	contractName: String
+	contractTypeId: ID
+	# The roles of the organization of the session and of the partner in the contract
+	roleId: ID!
+	partnerRoleId: ID!
+}
+
+type CreatePartnerTenantPayload {
+	# Given with an error as well, when the organization was left without the contract: a repeat with this ID completes it
+	tenantId: ID
+	contractId: ID
+	errorMessage: String
+}
+
+input GetPartnerTenantInput {
+	tenantId: ID!
+}
+
+type PartnerTenantData {
+	id: ID!
+	name: String
+	description: String
+	ownerId: ID
+	ownerName: String
+	isActive: Boolean
+	tenantPermissions: [ID]
+	# The scope of the organization of the session: the partner gets nothing beyond it
+	availablePermissions: [ID]
+}
+
+type GetPartnerTenantPayload {
+	tenant: PartnerTenantData
+	errorMessage: String
+}
+
+input SetPartnerTenantPermissionsInput {
+	tenantId: ID!
+	tenantPermissions: [ID]
+}
+
+type SetPartnerTenantPermissionsPayload {
+	success: Boolean
+	errorMessage: String
+}
+
 input RemoveTenantInput {
 	tenantId: ID!
 }
@@ -158,6 +220,12 @@ type GetTenantIdsPayload {
 }
 
 # --- Connection Code ---
+
+# Whether the organizations of this installation have connection codes; the client shows nothing about them otherwise
+type GetConnectionCodeSettingsPayload {
+	enabled: Boolean!
+	errorMessage: String
+}
 
 type TenantConnectionCode {
 	tenantId: ID!
@@ -258,6 +326,8 @@ type AddressBookEntry {
 	partnerId: ID!
 	# The name of the other organization, its ID when it is not found
 	partnerName: String
+	# A partner the organization set up: it changes the permission scope of this partner (SetPartnerTenantPermissions)
+	isSetUpByOrganization: Boolean
 	message: String
 	# When the request was sent or the partner connected
 	since: String
@@ -376,26 +446,30 @@ type GetAuditMessagesPayload {
 
 type Query {
 	GetTenantList (input: GetTenantListInput): GetTenantListPayload!
-	GetTenant (input: GetTenantInput): GetTenantPayload!
-	GetTenantPermissions (input: GetTenantPermissionsInput): GetTenantPermissionsPayload!
+	GetTenant (input: GetTenantInput!): GetTenantPayload!
+	GetTenantPermissions (input: GetTenantPermissionsInput!): GetTenantPermissionsPayload!
+	GetPartnerTenant (input: GetPartnerTenantInput!): GetPartnerTenantPayload!
 	GetTenantIds: GetTenantIdsPayload!
-	GetConnectionCode (input: GetConnectionCodeInput): GetConnectionCodePayload!
+	GetConnectionCodeSettings: GetConnectionCodeSettingsPayload!
+	GetConnectionCode (input: GetConnectionCodeInput!): GetConnectionCodePayload!
 	GetAddressBook (input: GetAddressBookInput): GetAddressBookPayload!
 	GetAuditMessages (input: GetAuditMessagesInput): GetAuditMessagesPayload!
 }
 
 type Mutation {
-	CreateTenant (input: CreateTenantInput): CreateTenantPayload!
-	RemoveTenant (input: RemoveTenantInput): RemoveTenantPayload!
-	UpdateTenant (input: UpdateTenantInput): UpdateTenantPayload!
-	SetTenantActive (input: SetTenantActiveInput): SetTenantActivePayload!
-	RegenerateConnectionCode (input: RegenerateConnectionCodeInput): RegenerateConnectionCodePayload!
-	SetAllowConnectionsByCode (input: SetAllowConnectionsByCodeInput): SetAllowConnectionsByCodePayload!
-	CreateConnectionRequest (input: CreateConnectionRequestInput): CreateConnectionRequestPayload!
-	ApproveConnectionRequest (input: ApproveConnectionRequestInput): ApproveConnectionRequestPayload!
-	RejectConnectionRequest (input: RejectConnectionRequestInput): RejectConnectionRequestPayload!
-	CancelConnectionRequest (input: CancelConnectionRequestInput): CancelConnectionRequestPayload!
-	RemoveConnection (input: RemoveConnectionInput): RemoveConnectionPayload!
+	CreateTenant (input: CreateTenantInput!): CreateTenantPayload!
+	RemoveTenant (input: RemoveTenantInput!): RemoveTenantPayload!
+	UpdateTenant (input: UpdateTenantInput!): UpdateTenantPayload!
+	SetTenantActive (input: SetTenantActiveInput!): SetTenantActivePayload!
+	CreatePartnerTenant (input: CreatePartnerTenantInput!): CreatePartnerTenantPayload!
+	SetPartnerTenantPermissions (input: SetPartnerTenantPermissionsInput!): SetPartnerTenantPermissionsPayload!
+	RegenerateConnectionCode (input: RegenerateConnectionCodeInput!): RegenerateConnectionCodePayload!
+	SetAllowConnectionsByCode (input: SetAllowConnectionsByCodeInput!): SetAllowConnectionsByCodePayload!
+	CreateConnectionRequest (input: CreateConnectionRequestInput!): CreateConnectionRequestPayload!
+	ApproveConnectionRequest (input: ApproveConnectionRequestInput!): ApproveConnectionRequestPayload!
+	RejectConnectionRequest (input: RejectConnectionRequestInput!): RejectConnectionRequestPayload!
+	CancelConnectionRequest (input: CancelConnectionRequestInput!): CancelConnectionRequestPayload!
+	RemoveConnection (input: RemoveConnectionInput!): RemoveConnectionPayload!
 	EnsureSystemTenant (input: EnsureSystemTenantInput): EnsureSystemTenantPayload!
 }
 

@@ -29,6 +29,7 @@ private slots:
 	void testContracts_TemplateGivenToManyFollowsTheRole();
 	void testContracts_TemplateIsGivenOnSigning();
 	void testContracts_TemplateGivesTheRolesOfTheOrganization();
+	void testContracts_ProductWithoutPublishedPermissionsIsTold();
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheFrameworkFirst();
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
@@ -45,6 +46,24 @@ private slots:
 	void testContracts_RemovingFromTheListKeepsTheAnswersOfOthers();
 	void testContracts_UsersRemovedBeforeAFailureAreJournaled();
 	void testContracts_AUserOfTheListWhoAcceptsIsConnected();
+	// Organizations of partners
+	void testPartners_SetUpWithTheContractInForce();
+	void testPartners_ARepeatedRequestMakesNothingNew();
+	void testPartners_OneIdentityAndOneSignedInsert();
+	void testPartners_DeletedCreatorIdCannotBeReused();
+	void testPartners_ARegularAgreementIsNotTheSetupContract();
+	void testPartners_ALaterContractReplacesTheSetupContractThatIsOver();
+	void testPartners_PartialScopeChangeIsLoggedOnce();
+	void testPartners_ARepeatCompletesAnInterruptedSetup();
+	void testPartners_ARepeatDuringTheFirstRequestWaitsForIt();
+	void testPartners_AnOfferThePartnerRefusedIsNotSignedForIt();
+	void testPartners_AnUncertainContractReadPreventsRollback();
+	void testPartners_AFailedRollbackSaysHowToGoOn();
+	void testPartners_NothingBeyondTheScopeOfTheCreatorOrganization();
+	void testPartners_TheScopeIsChangedFromTheCreatorOrganizationOnly();
+	void testPartners_ThePersonNeedsBothRightsToTheContracts();
+	void testPartners_NoOrganizationIsLeftWithoutTheContract();
+	// Proposals
 	void testProposals_AUserProposesToAnOrganizationThatKnowsIt();
 	void testProposals_TheOrganizationAcceptsADraftOfAContractWithPeople();
 	void testProposals_DeclinedByTheOrganizationOrWithdrawnByTheUser();

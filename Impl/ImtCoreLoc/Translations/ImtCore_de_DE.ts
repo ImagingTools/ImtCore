@@ -7194,8 +7194,8 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Ihr Passwort ist abgelaufen</translation>
+        <source>Set a new password</source>
+        <translation>Legen Sie ein neues Passwort fest</translation>
     </message>
     <message>
         <location line="+78"/>
@@ -7600,6 +7600,19 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Straße</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Das Produkt hat seine Berechtigungen noch nicht an den Autorisierungsserver übermittelt. Aktivieren Sie die Server-Token in den Einstellungen des Autorisierungsservers und autorisieren Sie dort den Server des Produkts</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Die Berechtigungen des Produkts konnten nicht gelesen werden</translation>
     </message>
 </context>
 <context>

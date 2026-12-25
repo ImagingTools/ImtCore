@@ -67,6 +67,13 @@ TestCase {
 		compare(tabIds(context.tabs), ["Code", "Directory", "User"])
 	}
 
+	// Without connection codes there is no tab By code; the dialog starts on the directory
+	function test_withoutConnectionCodesThereIsNoTabByCode(){
+		let context = open({"directoryDataProvider": directoryProvider, "canInviteUsers": true, "canUseCode": false})
+		compare(tabIds(context.tabs), ["Directory", "User"])
+		compare(context.dialog.contentItem.kind, "Directory")
+	}
+
 	function test_theCodeIsNeededToSend(){
 		let context = open({})
 		let content = context.dialog.contentItem

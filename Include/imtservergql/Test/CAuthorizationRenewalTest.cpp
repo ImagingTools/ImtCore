@@ -535,6 +535,7 @@ public:
 	QByteArrayList FindTenantIdsByName(const QString&) const override { return QByteArrayList(); }
 	QByteArrayList GetTenantPermissions(const QByteArray&) const override { return permissions; }
 	QByteArray CreateTenant(const QString&, const QString&, const QByteArray&, const QByteArray&, const QByteArray&) override { return QByteArray(); }
+	QByteArray CreatePartnerTenant(const QByteArray&, const QString&, const QString&, const QByteArray&, const QByteArray&, const QByteArrayList&) override { return QByteArray(); }
 	bool RemoveTenant(const QByteArray&) override { return false; }
 	bool UpdateTenant(const QByteArray&, const QString&, const QString&, const QByteArray&, bool) override { return false; }
 	bool SetTenantActive(const QByteArray&, bool) override { return false; }

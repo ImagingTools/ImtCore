@@ -1174,7 +1174,7 @@ TestCase {
 		return [
 			{"tag": "ContractPartyDialog"}, {"tag": "ContractReasonDialog"}, {"tag": "ContractSignDialog"},
 			{"tag": "ContractAllocationDialog"}, {"tag": "PartyRoleContractsPage"}, {"tag": "PartyRoleTemplatePage"}, {"tag": "ContractReferenceDialog"}, {"tag": "ContractRoleSlotDialog"}, {"tag": "ContractPartyCandidateDataProvider"}, {"tag": "OrganizationMemberDataProvider"}, {"tag": "CounterpartyListDataProvider"}, {"tag": "AddressBookDataProvider"}, {"tag": "TenantCounterpartiesPage"},
-			{"tag": "PartnerInviteDialog"}, {"tag": "TenantContractsPage"}, {"tag": "ChoiceModel"},
+			{"tag": "PartnerInviteDialog"}, {"tag": "PartnerPermissionsDialog"}, {"tag": "TenantContractsPage"}, {"tag": "ChoiceModel"},
 			{"tag": "ContractTermsPage"}, {"tag": "ContractPeriodPage"}, {"tag": "ContractPartiesPage"},
 			{"tag": "ContractLinksPage"}, {"tag": "ContractPermissionsPage"}, {"tag": "ContractReferencesPage"},
 			{"tag": "ContractDocumentsPage"}, {"tag": "ContractJournalPage"}, {"tag": "ContractStateBar"},

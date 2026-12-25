@@ -82,8 +82,10 @@ bool CSlaveSubscriberControllerComp::RegisterSubscription(
 
 		// Nested register without the map lock — publishers may block or re-enter
 		// Unregister; holding the mutex across that call risks deadlock.
+		// The refusal of the first controller of the command is final, as its answer in IsOpenFor is: a later one may not know
+		// the permission the first one asks for, e.g. that of a remote repository, and would send the subscriber everything.
 		if (!publisherPtr->RegisterSubscription(subscriptionId, gqlRequest, networkRequest, errorMessage)){
-			continue;
+			return false;
 		}
 
 		{

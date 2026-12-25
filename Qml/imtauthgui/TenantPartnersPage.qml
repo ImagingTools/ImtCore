@@ -25,7 +25,9 @@ SimpleCollectionPage {
 	descriptionText: qsTr("The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.")
 	filterPlaceholder: qsTr("Name of the organization")
 	emptyText: partnersPage.filterText.trim() === ""
-			   ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+			   ? (AuthorizationController.connectionCodesEnabled
+				  ? qsTr("No partners yet. Invite one by the code the partner gave you or find one in the directory.")
+				  : qsTr("No partners yet. Find one in the directory."))
 			   : qsTr("No organization of the address book has this name.")
 	showCreateButton: false
 	// The card is opened by the row; the commands of the list stay those of headerButtonsComponent
@@ -48,6 +50,16 @@ SimpleCollectionPage {
 	readonly property string listTenantId: partnersPage.model && partnersPage.model.m_id ? String(partnersPage.model.m_id) : ""
 	readonly property bool __canConnect: partnersPage.stateManager ? partnersPage.stateManager.canConnectOrganization : false
 	readonly property bool __canManage: partnersPage.stateManager ? partnersPage.stateManager.canManageOrganizationConnections : false
+	// Add partner offers the code only while connection codes are on; the directory and the users do not need them
+	readonly property bool __canUseCode: AuthorizationController.connectionCodesEnabled
+	readonly property bool __canAddPartner: partnersPage.__canConnect
+		&& (partnersPage.__canUseCode || partnersPage.__canFindPartner || !!partnersPage.connectionsApiClient)
+	readonly property bool __canFindPartner: partnersPage.canFindInDirectory && !!partnersPage.contractsApiClient
+		&& !!partnersPage.contractsApiClient.directoryDataProvider
+
+	// The partners the organization set up have their permissions from it; the server serves the organization of the session
+	readonly property bool __canChangePartnerPermissions: partnersPage.listTenantId !== ""
+		&& AuthorizationController.getTenantId() === partnersPage.listTenantId && PermissionsController.checkPermission("/OrganizationManagement/Add")
 
 	// One answer at a time: the row being answered
 	property string busyRowId: ""
@@ -106,6 +118,7 @@ SimpleCollectionPage {
 		row.partnerId = entry.partnerId || ""
 		row.partner = entry.partnerName || qsTr("Unknown organization")
 		row.title = row.partner
+		row.isSetUpByOrganization = entry.isSetUpByOrganization === true
 		row.message = entry.message || ""
 		row.since = entry.since || ""
 		row.sinceText = entry.since ? ContractTexts.dateText(entry.since) : ""
@@ -200,8 +213,9 @@ SimpleCollectionPage {
 
 	function invitePartner() {
 		ModalDialogManager.openDialog(addPartnerDialogComp, {
-			"directoryDataProvider": partnersPage.canFindInDirectory && partnersPage.contractsApiClient ? partnersPage.contractsApiClient.directoryDataProvider : null,
-			"canInviteUsers": !!partnersPage.connectionsApiClient && partnersPage.__canConnect})
+			"directoryDataProvider": partnersPage.__canFindPartner ? partnersPage.contractsApiClient.directoryDataProvider : null,
+			"canInviteUsers": !!partnersPage.connectionsApiClient && partnersPage.__canConnect,
+			"canUseCode": partnersPage.__canUseCode})
 	}
 
 	// The answer of AddPartnerDialog: a request to an organization by its code or from the directory, or an invitation of a user
@@ -248,6 +262,12 @@ SimpleCollectionPage {
 		partnersPage.apiClient.cancelConnectionRequest(row.requestId, partnersPage.listTenantId)
 	}
 
+	function changePermissions(rowId) {
+		var row = partnersPage.__findItemById(rowId)
+		if (row && row.isSetUpByOrganization && partnersPage.apiClient && partnersPage.__canChangePartnerPermissions)
+			ModalDialogManager.openDialog(permissionsDialogComp, {"apiClient": partnersPage.apiClient, "partnerId": row.partnerId, "partnerName": row.partner})
+	}
+
 	function removePartner(rowId) {
 		var row = partnersPage.__findItemById(rowId)
 		if (!row || row.kind !== "partner")
@@ -268,7 +288,7 @@ SimpleCollectionPage {
 				objectName: "PartnersInviteButton"
 				variant: "primary"
 				text: qsTr("Add partner…")
-				visible: partnersPage.__canConnect
+				visible: partnersPage.__canAddPartner
 				enabled: partnersPage.busyRowId === ""
 				onClicked: {
 					partnersPage.invitePartner()
@@ -294,6 +314,7 @@ SimpleCollectionPage {
 			readonly property var rowData: actionsCell.getRowData()
 			readonly property string rowId: actionsCell.rowData ? (actionsCell.rowData.id || "") : ""
 			readonly property string kind: actionsCell.rowData ? (actionsCell.rowData.kind || "") : ""
+			readonly property bool isSetUpByOrganization: actionsCell.rowData ? actionsCell.rowData.isSetUpByOrganization === true : false
 			readonly property bool free: partnersPage.busyRowId === ""
 
 			Row {
@@ -327,6 +348,16 @@ SimpleCollectionPage {
 					enabled: actionsCell.free && partnersPage.__canConnect
 					onClicked: {
 						partnersPage.withdraw(actionsCell.rowId)
+					}
+				}
+
+				Button {
+					objectName: "PartnerPermissionsButton"
+					text: qsTr("Permissions")
+					visible: partnersPage.__canChangePartnerPermissions && actionsCell.isSetUpByOrganization
+					enabled: actionsCell.free
+					onClicked: {
+						partnersPage.changePermissions(actionsCell.rowId)
 					}
 				}
 
@@ -368,6 +399,13 @@ SimpleCollectionPage {
 				if (buttonId == Enums.ok && content)
 					partnersPage.sendAddition(content.kind, content.code, content.targetTenantId, content.identifier, content.message)
 			}
+		}
+	}
+
+	Component {
+		id: permissionsDialogComp
+
+		PartnerPermissionsDialog {
 		}
 	}
 

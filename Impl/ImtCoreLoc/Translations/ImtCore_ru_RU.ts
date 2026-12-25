@@ -7425,8 +7425,8 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
     </message>
     <message>
         <location line="-88"/>
-        <source>Your password has expired</source>
-        <translation>Срок действия пароля истёк</translation>
+        <source>Set a new password</source>
+        <translation>Задайте новый пароль</translation>
     </message>
     <message>
         <location line="+78"/>
@@ -7831,6 +7831,19 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Улица</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Продукт ещё не передал свои права серверу авторизации. Включите токены серверов в настройках сервера авторизации и авторизуйте там сервер продукта</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Не удалось прочитать права продукта</translation>
     </message>
 </context>
 <context>
@@ -10973,6 +10986,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <translation>Добавьте другие организации контракта: партнёра из адресной книги или, после сохранения черновика, любую организацию по её коду подключения. Или свяжите контрактом группы своей организации.</translation>
     </message>
     <message>
+        <source>Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users.</source>
+        <translation>Добавьте другие организации контракта: партнёра из адресной книги. Или свяжите контрактом группы своей организации или список пользователей.</translation>
+    </message>
+    <message>
         <source>Groups...</source>
         <translation>Группы...</translation>
     </message>
@@ -12733,6 +12750,10 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+1"/>
         <source>There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization.</source>
         <translation>Нет партнёров для добавления. Добавьте организацию по коду подключения или партнёра на странице «Партнёры» организации.</translation>
+    </message>
+    <message>
+        <source>There is no partner to add. Add one on the page Partners of the organization.</source>
+        <translation>Нет партнёров для добавления. Добавьте партнёра на странице «Партнёры» организации.</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -15404,6 +15425,16 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <source>The permissions were not saved: the membership was not found</source>
         <translation>Разрешения не сохранены: участник организации не найден</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Не удалось загрузить права партнёра</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not change the permissions of the partner</source>
+        <translation>Не удалось изменить права партнёра</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -16393,6 +16424,54 @@ If it was you, sign in, or restore your password if you forgot it. Otherwise ign
         <location line="+7"/>
         <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
         <translation>Когда партнёр примет запрос, организации окажутся в адресных книгах друг друга. Роли, условия и доступ к данным согласуются в контракте.</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerPermissionsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Permissions of %1</source>
+        <translation>Права организации «%1»</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save</source>
+        <translation>Сохранить</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Take permissions</source>
+        <translation>Отзыв прав</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of &quot;%2&quot;. Continue?</source>
+        <translation>У владельца, ролей и подорганизаций «%2» будет отозвано прав: %1. Продолжить?</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>The permissions of the partner were changed</source>
+        <translation>Права партнёра изменены</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose what this partner may do. Its owner holds every chosen permission; its roles, members and sub-organizations can be given only them. The partner cannot extend the list. Only the permissions of your organization can be chosen.</source>
+        <translation>Выберите, что разрешено этому партнёру. Владелец организации получает все выбранные права, её ролям, участникам и подорганизациям можно дать только их. Расширить этот список сам партнёр не может. Выбирать можно только из прав вашей организации.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Loading...</source>
+        <translation>Загрузка...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Your organization holds no permissions to give.</source>
+        <translation>У вашей организации нет прав, которые можно выдать.</translation>
     </message>
 </context>
 <context>
@@ -21658,6 +21737,10 @@ ID входных данных: </translation>
         <translation>Организации не найдены. Попробуйте другой текст или пригласите партнёра по коду подключения в адресной книге.</translation>
     </message>
     <message>
+        <source>No organization found. Try another text.</source>
+        <translation>Организации не найдены. Попробуйте другой текст.</translation>
+    </message>
+    <message>
         <location line="+16"/>
         <source>Industry</source>
         <translation>Отрасль</translation>
@@ -23037,6 +23120,10 @@ ID входных данных: </translation>
         <translation>Партнёров пока нет. Пригласите партнёра по его коду или найдите в справочнике.</translation>
     </message>
     <message>
+        <source>No partners yet. Find one in the directory.</source>
+        <translation>Партнёров пока нет. Найдите партнёра в справочнике.</translation>
+    </message>
+    <message>
         <location line="+21"/>
         <source>Message</source>
         <translation>Сообщение</translation>
@@ -23103,6 +23190,11 @@ ID входных данных: </translation>
     <message>
         <source>Add partner…</source>
         <translation>Добавить партнёра…</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Права</translation>
     </message>
 </context>
 <context>
