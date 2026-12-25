@@ -364,6 +364,15 @@ public:
 		settingsPtr->SetRef("DataLocation", m_locationPtr);
 		settingsPtr->SetStringAttr("ArchivePath", GetArchivePath());
 		settingsPtr->InitComponent();
+		m_isInitialized = true;
+	}
+
+	/// The component ends while its wrapper and its data location are whole (see CComponentEnd)
+	~CSettingsFixture()
+	{
+		if (m_isInitialized){
+			settingsPtr->SetComponentContext(icomp::IComponentContextSharedPtr(), nullptr, false);
+		}
 	}
 
 	QString GetFilePath() const
@@ -466,6 +475,7 @@ private:
 private:
 	QTemporaryDir m_folder;
 	FolderPtr m_locationPtr;
+	bool m_isInitialized = false;
 };
 
 
