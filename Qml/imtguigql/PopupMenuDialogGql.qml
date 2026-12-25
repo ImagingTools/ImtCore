@@ -96,6 +96,9 @@ PopupMenuDialog {
 
 			Component.onCompleted: {
 				popup.textField_ = filterField;
+
+				// The text is typed right after the list is opened
+				filterField.forceInputFocus();
 			}
 
 			onAccepted: {
