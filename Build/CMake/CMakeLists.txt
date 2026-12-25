@@ -109,11 +109,6 @@ add_subdirectory("${IMPL_DIR}/DdlCodeCreatorExe/CMake" "${AUX_INCLUDE_DIR}/DdlCo
 add_dependencies(DdlCodeCreator imtddl ImtDdlPck)
 imt_chain_windeploy_target(DdlCodeCreator)
 
-#------ Secret store tool ------
-add_subdirectory("${IMPL_DIR}/SecretStoreToolExe/CMake" "${AUX_INCLUDE_DIR}/SecretStoreTool")
-add_dependencies(SecretStoreTool imtcrypt ImtCryptPck)
-imt_chain_windeploy_target(SecretStoreTool)
-
 #------ SDL tool ------
 add_subdirectory("${INCLUDE_DIR}/imtsdl/CMake" "${AUX_INCLUDE_DIR}/imtsdl")
 add_subdirectory("${IMPL_DIR}/ImtSdlPck/CMake" "${AUX_INCLUDE_DIR}/ImtSdlPck")
@@ -392,6 +387,10 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${IMPL_DIR}/ImtCryptPck/CMake" "${AUX_INCLUDE_DIR}/ImtCryptPck")
 		add_dependencies(ImtCryptPck imtbase imtcrypt)
+
+		add_subdirectory("${IMPL_DIR}/SecretStoreToolExe/CMake" "${AUX_INCLUDE_DIR}/SecretStoreTool")
+		add_dependencies(SecretStoreTool imtcrypt ImtCryptPck)
+		imt_chain_windeploy_target(SecretStoreTool)
 
 		add_subdirectory("${IMPL_DIR}/ImtReportGuiPck/CMake" "${AUX_INCLUDE_DIR}/ImtReportGuiPck")
 		add_dependencies(ImtReportGuiPck imtreport imtreportgui)

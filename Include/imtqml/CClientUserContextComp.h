@@ -54,6 +54,12 @@ public:
 	QString GetLanguage() const;
 
 private:
+	/**
+		Switch the translator of the application to the current language and translate the QML texts again.
+	*/
+	void SwitchTranslator(const iprm::IOptionsList& languages);
+
+private:
 	I_REF(iqt::ITranslationManager, m_translationManagerCompPtr);
 	I_REF(iprm::ISelectionParam, m_languageParamPtr);
 	I_REF(imtqml::IQuickObject, m_quickObjectCompPtr);

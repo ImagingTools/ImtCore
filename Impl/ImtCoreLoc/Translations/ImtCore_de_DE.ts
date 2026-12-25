@@ -25,6 +25,14 @@
     </message>
 </context>
 <context>
+    <name>AddressBookDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AddressBookDataProvider.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Das Adressbuch konnte nicht geladen werden</translation>
+    </message>
+</context>
+<context>
     <name>AddressEditor</name>
     <message>
         <location filename="../../../Qml/imtgeogui/AddressEditor.qml" line="+15"/>
@@ -150,6 +158,100 @@
         <location line="+113"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Assistant</source>
+        <translation>Assistent</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Administration: %1</source>
+        <translation>Administration: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Ask the assistant</source>
+        <translation>Assistenten fragen</translation>
+    </message>
+</context>
+<context>
+    <name>AffineTransformationParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation X</source>
+        <translation>Verschiebung X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation Y</source>
+        <translation>Verschiebung Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Transformation</source>
+        <translation>Transformation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Mittelpunkt X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Mittelpunkt Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Innenradius</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Außenradius</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusSegmentParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Mittelpunkt X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Mittelpunkt Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Innenradius</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Außenradius</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Begin angle</source>
+        <translation>Startwinkel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>End angle</source>
+        <translation>Endwinkel</translation>
     </message>
 </context>
 <context>
@@ -5743,6 +5845,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <translation>Russisch</translation>
     </message>
     <message>
+        <source>Kazakh</source>
+        <translation>Kasachisch</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Polnisch</translation>
+    </message>
+    <message>
         <location line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/DesignTokenCreator/CDesignTokenCreator.cpp" line="+2"/>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/ImtCoreLoc/CImtCoreLoc.cpp" line="+2"/>
@@ -7080,6 +7190,41 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Your password expires in %1 day(s). Please change it in your profile.</source>
         <translation>Ihr Passwort läuft in %1 Tag(en) ab. Bitte ändern Sie es in Ihrem Profil.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to the personal space in another tab.</source>
+        <translation>Sie haben in einem anderen Tab in den persönlichen Bereich gewechselt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to &quot;%1&quot; in another tab.</source>
+        <translation>Sie haben in einem anderen Tab zu „%1“ gewechselt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched the organization in another tab.</source>
+        <translation>Sie haben in einem anderen Tab die Organisation gewechselt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page.</source>
+        <translation>Die Sitzung wurde in einem anderen Tab gewechselt. Nicht gespeicherte Änderungen können hier nicht mehr gespeichert werden: Kopieren Sie, was Sie benötigen, und schließen Sie dann die Dokumente oder laden Sie die Seite neu.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You are no longer a member of the current organization. Switching to no organization.</source>
+        <translation>Sie sind kein Mitglied der aktuellen Organisation mehr. Es wird in den Modus ohne Organisation gewechselt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; is no longer open to you. You work without an organization now.</source>
+        <translation>Die Organisation „%1“ ist für Sie nicht mehr zugänglich. Sie arbeiten jetzt ohne Organisation.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Set up two-factor authentication with the password sign-in first</source>
+        <translation>Richten Sie zuerst die Zwei-Faktor-Authentifizierung für die Anmeldung mit Passwort ein</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationPage</name>
@@ -7241,6 +7386,16 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Send</source>
         <translation>Senden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>The code is not correct</source>
+        <translation>Der Code ist nicht korrekt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
+        <translation>Ihre Organisation meldet sich über %1 an. Verwenden Sie die Schaltfläche „%1“ unten.</translation>
     </message>
 </context>
 <context>
@@ -9597,6 +9752,11 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Passwort ändern</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -9664,6 +9824,29 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+495"/>
         <source>Try a different search</source>
         <translation>Versuchen Sie eine andere Suche</translation>
+    </message>
+</context>
+<context>
+    <name>CircleParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Mittelpunkt X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Mittelpunkt Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Radius</source>
+        <translation>Radius</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Oriented outside</source>
+        <translation>Nach außen gerichtet</translation>
     </message>
 </context>
 <context>
@@ -10309,6 +10492,105 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
         <translation>Die Benutzer der Liste erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force, after accepting its terms.</source>
+        <translation>Mitglieder von %1 erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt, nachdem sie seine Bedingungen angenommen haben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Mitglieder von %1 erhalten die ausgewählten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Annehmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Refuse</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Organization: %1</source>
+        <translation>Organisation: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Your reason: %1</source>
+        <translation>Ihr Grund: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract gives its permissions without your acceptance; you may refuse it.</source>
+        <translation>Der Vertrag erteilt seine Berechtigungen auch ohne Ihre Annahme; Sie können ihn ablehnen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract has no terms text.</source>
+        <translation>Der Vertrag enthält keinen Bedingungstext.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract could not be read.</source>
+        <translation>Der Vertrag konnte nicht gelesen werden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>To refuse, give your reason:</source>
+        <translation>Geben Sie zum Ablehnen Ihren Grund an:</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerSender</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Die Antwort wurde nicht gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You accepted the contract</source>
+        <translation>Sie haben den Vertrag angenommen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You refused the contract</source>
+        <translation>Sie haben den Vertrag abgelehnt</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudienceCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Die Benutzer konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>%1 (connected user)</source>
+        <translation>%1 (verbundener Benutzer)</translation>
+    </message>
 </context>
 <context>
     <name>ContractDialog</name>
@@ -10492,6 +10774,41 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Comment</source>
         <translation>Kommentar</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>No entries of this kind.</source>
+        <translation>Keine Einträge dieser Art.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>1 entry</source>
+        <translation>1 Eintrag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1 entries</source>
+        <translation>%1 Einträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>The kind of the entries shown</source>
+        <translation>Die Art der angezeigten Einträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1-%2 of %3</source>
+        <translation>%1-%2 von %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Neuere</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Ältere</translation>
+    </message>
 </context>
 <context>
     <name>ContractLinksPage</name>
@@ -10558,6 +10875,19 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>ContractListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Die Verträge konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Ihre Verträge konnten nicht geladen werden</translation>
+    </message>
+</context>
+<context>
     <name>ContractMembersPage</name>
     <message>
         <source>1 user</source>
@@ -10602,6 +10932,16 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Reason</source>
         <translation>Grund</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Weiter</translation>
     </message>
 </context>
 <context>
@@ -10715,6 +11055,104 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Groups...</source>
         <translation>Gruppen...</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Benutzer der Liste</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Not applicable</source>
+        <translation>Nicht zutreffend</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Each user accepts</source>
+        <translation>Jeder Benutzer nimmt selbst an</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Signed automatically, a user may refuse</source>
+        <translation>Automatisch unterzeichnet, ein Benutzer kann ablehnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Members accept individually</source>
+        <translation>Mitglieder nehmen einzeln an</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>No acceptance required</source>
+        <translation>Keine Annahme erforderlich</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>The list of the users and the groups receive permissions, not party roles.</source>
+        <translation>Die Liste der Benutzer und die Gruppen erhalten Berechtigungen, keine Parteirollen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then add the users on Users of the list and choose what they receive on Permissions.</source>
+        <translation>Speichern Sie den Entwurf, fügen Sie dann auf der Seite „Benutzer der Liste“ die Benutzer hinzu und wählen Sie auf der Seite „Berechtigungen“, was sie erhalten.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Who is in the list is on Users of the list; what they receive is on Permissions.</source>
+        <translation>Wer in der Liste steht, sehen Sie auf der Seite „Benutzer der Liste“; was diese Benutzer erhalten, auf der Seite „Berechtigungen“.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Groups receive permissions, not party roles. Adding a group here does not grant access.</source>
+        <translation>Gruppen erhalten Berechtigungen, keine Parteirollen. Das Hinzufügen einer Gruppe an dieser Stelle gewährt keinen Zugriff.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then open Permissions to choose what each group receives.</source>
+        <translation>Speichern Sie den Entwurf und öffnen Sie dann „Berechtigungen“, um festzulegen, was jede Gruppe erhält.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions to see or change what each group receives.</source>
+        <translation>Öffnen Sie „Berechtigungen“, um zu sehen oder zu ändern, was jede Gruppe erhält.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch oder, sobald der Entwurf gespeichert ist, jede Organisation über ihren Verbindungscode. Oder binden Sie Gruppen Ihrer Organisation oder eine Liste von Benutzern.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users.</source>
+        <translation>Fügen Sie die anderen Organisationen des Vertrags hinzu: einen Partner aus dem Adressbuch. Oder binden Sie Gruppen Ihrer Organisation oder eine Liste von Benutzern.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions</source>
+        <translation>Berechtigungen öffnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users...</source>
+        <translation>Benutzer...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>A list of users: members of the organization and users it created, each answering for itself</source>
+        <translation>Eine Liste von Benutzern: Mitglieder der Organisation und von ihr erstellte Benutzer, die jeweils für sich selbst antworten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Partei</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartyCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Die Organisationen konnten nicht geladen werden</translation>
+    </message>
 </context>
 <context>
     <name>ContractPartyDialog</name>
@@ -10773,6 +11211,21 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Role</source>
         <translation>Rolle</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>The organizations of the address book and the parties of your concluded contracts.</source>
+        <translation>Die Organisationen des Adressbuchs und die Parteien Ihrer geschlossenen Verträge.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Choose an organization</source>
+        <translation>Organisation auswählen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Name</translation>
     </message>
 </context>
 <context>
@@ -11112,6 +11565,222 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
         <translation>Gruppenmitglieder erhalten nur die ihrer Gruppe gewährten Berechtigungen, solange der Vertrag gilt. Eine persönliche Zustimmung ist nicht erforderlich.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The users of the list lose them at once.</source>
+        <translation>Diese Berechtigungen zurücknehmen? Die Benutzer der Liste verlieren sie sofort.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The members of the group lose them at once.</source>
+        <translation>Diese Berechtigungen zurücknehmen? Die Mitglieder der Gruppe verlieren sie sofort.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load your proposals</source>
+        <translation>Ihre Vorschläge konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not send the proposal</source>
+        <translation>Der Vorschlag konnte nicht gesendet werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not withdraw the proposal</source>
+        <translation>Der Vorschlag konnte nicht zurückgezogen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposal</source>
+        <translation>Der Vorschlag konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposals</source>
+        <translation>Die Vorschläge konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not accept the proposal</source>
+        <translation>Der Vorschlag konnte nicht angenommen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not decline the proposal</source>
+        <translation>Der Vorschlag konnte nicht abgelehnt werden</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Vertrag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Annehmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 von %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Antwort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not withdrawn</source>
+        <translation>Der Vorschlag wurde nicht zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was withdrawn</source>
+        <translation>Der Vorschlag wurde zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not accepted</source>
+        <translation>Der Vorschlag wurde nicht angenommen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>A draft of the contract was made of the proposal. Check it and sign it.</source>
+        <translation>Aus dem Vorschlag wurde ein Vertragsentwurf erstellt. Prüfen und unterzeichnen Sie ihn.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not declined</source>
+        <translation>Der Vorschlag wurde nicht abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was declined</source>
+        <translation>Der Vorschlag wurde abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Propose a contract to an organization on the Organizations page. Once it accepts, it prepares the contract and signs it; then you answer it on the Contracts page.</source>
+        <translation>Schlagen Sie einer Organisation auf der Seite „Organisationen“ einen Vertrag vor. Sobald sie zustimmt, bereitet sie den Vertrag vor und unterzeichnet ihn; danach antworten Sie darauf auf der Seite „Verträge“.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.</source>
+        <translation>Verträge, die mit der Organisation verbundene Benutzer vorschlagen. Ein angenommener Vorschlag wird zum Entwurf eines Vertrags mit dem Benutzer; die Organisation unterzeichnet ihn, danach antwortet der Benutzer.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or organization</source>
+        <translation>Nach Name oder Organisation suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or user</source>
+        <translation>Nach Name oder Benutzer suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No proposal matches</source>
+        <translation>Kein Vorschlag entspricht der Suche</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>You have not proposed any contract</source>
+        <translation>Sie haben noch keinen Vertrag vorgeschlagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No user has proposed a contract</source>
+        <translation>Kein Benutzer hat einen Vertrag vorgeschlagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Nachricht</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Seit</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Zurückziehen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposal</source>
+        <translation>Vorschlag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposed by %1 · %2</source>
+        <translation>Vorgeschlagen von %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal has no terms text.</source>
+        <translation>Der Vorschlag enthält keinen Bedingungstext.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>If you decline, you may tell the user why:</source>
+        <translation>Wenn Sie ablehnen, können Sie dem Benutzer den Grund mitteilen:</translation>
+    </message>
 </context>
 <context>
     <name>ContractReasonDialog</name>
@@ -11187,6 +11856,16 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Reference</source>
         <translation>Verweis</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Choose a sent contract</source>
+        <translation>Gesendeten Vertrag auswählen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Number or name</source>
+        <translation>Nummer oder Name</translation>
     </message>
 </context>
 <context>
@@ -11319,6 +11998,21 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+160"/>
         <source>(you)</source>
         <translation>(Sie)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Awaiting start</source>
+        <translation>Wartet auf Beginn</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient list</source>
+        <translation>Empfängerliste</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient group</source>
+        <translation>Empfängergruppe</translation>
     </message>
 </context>
 <context>
@@ -11695,6 +12389,171 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     <message>
         <source>Refused</source>
         <translation>Abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list</source>
+        <translation>Benutzer zur Liste hinzugefügt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list</source>
+        <translation>Benutzer aus der Liste entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>All entries</source>
+        <translation>Alle Einträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms and signing</source>
+        <translation>Bedingungen und Unterzeichnung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Geteilte Dokumente</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Answers of the users</source>
+        <translation>Antworten der Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Internal entries</source>
+        <translation>Interne Einträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Chosen</source>
+        <translation>Ausgewählt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Imported</source>
+        <translation>Importiert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Von der Organisation erstellt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a filter</source>
+        <translation>Über einen Filter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Asked by the user</source>
+        <translation>Auf Anfrage des Benutzers</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept</source>
+        <translation>Muss annehmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically</source>
+        <translation>Automatisch unterzeichnet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept (as the contract)</source>
+        <translation>Muss annehmen (wie im Vertrag)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically (as the contract)</source>
+        <translation>Automatisch unterzeichnet (wie im Vertrag)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>As the contract requires</source>
+        <translation>Wie es der Vertrag verlangt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>The users must accept</source>
+        <translation>Die Benutzer müssen annehmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for your answer</source>
+        <translation>Wartet auf Ihre Antwort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>In force, you may refuse it</source>
+        <translation>In Kraft, Sie können ihn ablehnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Every answer</source>
+        <translation>Alle Antworten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list: %1</source>
+        <translation>Zur Liste hinzugefügte Benutzer: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>already in the list: %1</source>
+        <translation>bereits in der Liste: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list: %1</source>
+        <translation>Aus der Liste entfernte Benutzer: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>not found: %1</source>
+        <translation>nicht gefunden: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Nothing changed</source>
+        <translation>Nichts geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By the connection code</source>
+        <translation>Über den Verbindungscode</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Through the directory</source>
+        <translation>Über das Verzeichnis</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By an invitation</source>
+        <translation>Über eine Einladung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a contract</source>
+        <translation>Über einen Vertrag</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Wartet auf die Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Accepted: the organization prepares the contract</source>
+        <translation>Angenommen: Die Organisation bereitet den Vertrag vor</translation>
     </message>
 </context>
 <context>
@@ -12504,6 +13363,86 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>The contract ends then for all its users.</source>
         <translation>Der Vertrag endet dann für alle seine Benutzer.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Benutzer der Liste</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Add the users on the page Users of the list and choose what they receive on Permissions, then send and sign the contract.</source>
+        <translation>Fügen Sie die Benutzer auf der Seite „Benutzer der Liste“ hinzu und wählen Sie auf der Seite „Berechtigungen“, was sie erhalten. Senden und unterzeichnen Sie dann den Vertrag.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.</source>
+        <translation>Wählen Sie auf der Seite „Berechtigungen“, was die Gruppen erhalten, und senden und unterzeichnen Sie dann den Vertrag. Das Hinzufügen einer Gruppe erteilt keine Berechtigungen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is signed. Its permissions take effect no earlier than the start date.</source>
+        <translation>Der Vertrag ist unterzeichnet. Seine Berechtigungen werden frühestens am Startdatum wirksam.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each user of the list gets its permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Der Vertrag ist in Kraft. Jeder Benutzer der Liste erhält seine Berechtigungen so, wie es der Vertrag verlangt: nach Annahme der Bedingungen oder sofort.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. The group members and the users of the list get their permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Der Vertrag ist in Kraft. Die Gruppenmitglieder und die Benutzer der Liste erhalten ihre Berechtigungen so, wie es der Vertrag verlangt: nach Annahme der Bedingungen oder sofort.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.</source>
+        <translation>Der Vertrag ist in Kraft. Jedes Gruppenmitglied erhält die seiner Gruppe erteilten Berechtigungen, nachdem es die Bedingungen angenommen hat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Group members get the permissions granted to their group without accepting the terms.</source>
+        <translation>Der Vertrag ist in Kraft. Gruppenmitglieder erhalten die ihrer Gruppe erteilten Berechtigungen, ohne die Bedingungen anzunehmen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Read and accept the terms to use any permissions granted to your groups under this contract.</source>
+        <translation>Lesen Sie die Bedingungen und nehmen Sie sie an, um die Berechtigungen zu nutzen, die Ihren Gruppen über diesen Vertrag erteilt wurden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>You accepted the terms. Any permissions granted to your groups apply while the contract is in force.</source>
+        <translation>Sie haben die Bedingungen angenommen. Die Ihren Gruppen erteilten Berechtigungen gelten, solange der Vertrag in Kraft ist.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Der Vertrag konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>There is no partner to add. Add one on the page Partners of the organization.</source>
+        <translation>Es gibt keinen Partner zum Hinzufügen. Fügen Sie einen auf der Seite „Partner“ der Organisation hinzu.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Der Anhang konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>No group can receive permissions. Check the saved groups and your right to change organization groups.</source>
+        <translation>Keine Gruppe kann Berechtigungen erhalten. Prüfen Sie die gespeicherten Gruppen und Ihr Recht, die Gruppen der Organisation zu ändern.</translation>
+    </message>
 </context>
 <context>
     <name>ConversationCollectionView</name>
@@ -12597,6 +13536,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+1"/>
         <source>Additional metadata (JSON)</source>
         <translation>Zusätzliche Metadaten (JSON)</translation>
+    </message>
+</context>
+<context>
+    <name>CounterpartyListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/CounterpartyListDataProvider.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Die Vertragspartner konnten nicht geladen werden</translation>
     </message>
 </context>
 <context>
@@ -13023,6 +13970,24 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+52"/>
         <source>Please select a document type</source>
         <translation>Bitte wählen Sie einen Dokumenttyp aus</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Die Änderungen konnten nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The server did not confirm the changes. The document was not saved.</source>
+        <translation>Der Server hat die Änderungen nicht bestätigt. Das Dokument wurde nicht gespeichert.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The editor was closed before its changes were saved</source>
+        <translation>Der Editor wurde geschlossen, bevor seine Änderungen gespeichert waren</translation>
     </message>
 </context>
 <context>
@@ -14851,6 +15816,46 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>Invitation resent</source>
         <translation>Einladung erneut gesendet</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Das Adressbuch konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Die Mitglieder konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>You are not a member of this organization</source>
+        <translation>Sie sind kein Mitglied dieser Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not leave the organization</source>
+        <translation>Die Organisation konnte nicht verlassen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not remove the organization</source>
+        <translation>Die Organisation konnte nicht entfernt werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Die Berechtigungen des Partners konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not change the permissions of the partner</source>
+        <translation>Die Berechtigungen des Partners konnten nicht geändert werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>The audit log could not be read</source>
+        <translation>Das Audit-Protokoll konnte nicht gelesen werden</translation>
+    </message>
 </context>
 <context>
     <name>GqlBasedUserAdministrationApiClient</name>
@@ -14880,6 +15885,11 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+4"/>
         <source>The account could not be unlocked</source>
         <translation>Das Konto konnte nicht entsperrt werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The session ended before the changes were applied</source>
+        <translation>Die Sitzung wurde beendet, bevor die Änderungen übernommen wurden</translation>
     </message>
 </context>
 <context>
@@ -15242,6 +16252,29 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>Line2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 X</source>
+        <translation>Punkt 1 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 Y</source>
+        <translation>Punkt 1 Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 X</source>
+        <translation>Punkt 2 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 Y</source>
+        <translation>Punkt 2 Y</translation>
+    </message>
+</context>
+<context>
     <name>Loading</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/Loading.qml" line="+20"/>
@@ -15595,6 +16628,11 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>%1 new notifications while you were away</source>
         <translation>%1 neue Benachrichtigungen während Ihrer Abwesenheit</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>Save or close your edited documents before opening a notification in another organization.</source>
+        <translation>Speichern oder schließen Sie Ihre bearbeiteten Dokumente, bevor Sie eine Benachrichtigung in einer anderen Organisation öffnen.</translation>
+    </message>
 </context>
 <context>
     <name>NotificationDelegate</name>
@@ -15688,6 +16726,57 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>OrganizationEditorDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>New organization</source>
+        <translation>Neue Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>You left the organization &quot;%1&quot;.</source>
+        <translation>Sie haben die Organisation „%1“ verlassen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was removed.</source>
+        <translation>Die Organisation „%1“ wurde entfernt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Leave organization</source>
+        <translation>Organisation verlassen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Are you sure you want to leave &quot;%1&quot;?</source>
+        <translation>Möchten Sie „%1“ wirklich verlassen?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove organization</source>
+        <translation>Organisation entfernen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove the organization &quot;%1&quot; with its members, roles, groups and contracts?</source>
+        <translation>Die Organisation „%1“ mit ihren Mitgliedern, Rollen, Gruppen und Verträgen entfernen?</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationMemberDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationMemberDataProvider.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Die Mitglieder konnten nicht geladen werden</translation>
+    </message>
+</context>
+<context>
     <name>PackageCollectionViewCommandsDelegate</name>
     <message>
         <location filename="../../../Qml/imtlicgui/PackageCollectionViewCommandsDelegate.qml" line="+9"/>
@@ -15751,6 +16840,39 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>ParallelogramParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner X</source>
+        <translation>Ecke X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner Y</source>
+        <translation>Ecke Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: X</source>
+        <translation>Achse X: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: Y</source>
+        <translation>Achse X: Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: X</source>
+        <translation>Achse Y: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: Y</source>
+        <translation>Achse Y: Y</translation>
+    </message>
+</context>
+<context>
     <name>PartnerInviteDialog</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+29"/>
@@ -15801,6 +16923,59 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <location line="+7"/>
         <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
         <translation>Sobald der Partner annimmt, stehen die Organisationen im Adressbuch der jeweils anderen. Rollen, Bedingungen und Datenzugriff werden in einem Vertrag vereinbart.</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerPermissionsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Die Berechtigungen des Partners konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Permissions of %1</source>
+        <translation>Berechtigungen von %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Speichern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Take permissions</source>
+        <translation>Berechtigungen entziehen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of &quot;%2&quot;. Continue?</source>
+        <translation>%1 Berechtigung(en) werden dem Eigentümer, den Rollen und den Unterorganisationen von „%2“ entzogen. Fortfahren?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>The permissions of the partner were changed</source>
+        <translation>Die Berechtigungen des Partners wurden geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Choose what this partner may do. Its owner holds every chosen permission; its roles, members and sub-organizations can be given only them. The partner cannot extend the list. Only the permissions of your organization can be chosen.</source>
+        <translation>Wählen Sie, was dieser Partner tun darf. Sein Eigentümer besitzt alle ausgewählten Berechtigungen; seinen Rollen, Mitgliedern und Unterorganisationen können nur diese erteilt werden. Der Partner kann die Liste nicht erweitern. Es können nur die Berechtigungen Ihrer Organisation ausgewählt werden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Your organization holds no permissions to give.</source>
+        <translation>Ihre Organisation besitzt keine Berechtigungen, die sie erteilen kann.</translation>
     </message>
 </context>
 <context>
@@ -16209,6 +17384,11 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
         <source>System role: only the roles to give are of your organization</source>
         <translation>Systemrolle: nur die zu vergebenden Rollen gehören Ihrer Organisation</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Role of a party or in a link</source>
+        <translation>Rolle einer Partei oder in einer Verbindung</translation>
+    </message>
 </context>
 <context>
     <name>PasswordInput</name>
@@ -16432,6 +17612,14 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>PasswordRequirementsView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PasswordRequirementsView.qml" line="+1"/>
+        <source>Password requirements:</source>
+        <translation>Anforderungen an das Passwort:</translation>
+    </message>
+</context>
+<context>
     <name>PermissionDetailsPanel</name>
     <message>
         <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+24"/>
@@ -16613,11 +17801,32 @@ Wenn Sie es waren, melden Sie sich an oder setzen Sie Ihr Passwort zurück, fall
     </message>
 </context>
 <context>
+    <name>PolygonParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/PolygonParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Geschlossen</translation>
+    </message>
+</context>
+<context>
     <name>PopupDecoratorGql</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/PopupDecoratorGql.qml" line="+310"/>
         <source>No data</source>
         <translation>Keine Daten</translation>
+    </message>
+</context>
+<context>
+    <name>Position2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
     </message>
 </context>
 <context>
@@ -17160,6 +18369,26 @@ Datei auswählen und importieren?</translation>
         <location line="+1"/>
         <source>Enter the code</source>
         <translation>Code eingeben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Passwort ändern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Space on sign-in</source>
+        <translation>Bereich bei der Anmeldung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Ask me on next sign-in</source>
+        <translation>Bei der nächsten Anmeldung fragen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>You can choose a space next time you sign in.</source>
+        <translation>Sie können bei der nächsten Anmeldung einen Bereich auswählen.</translation>
     </message>
 </context>
 <context>
@@ -18332,6 +19561,29 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>Rectangle2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Left</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Top</source>
+        <translation>Oben</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Right</source>
+        <translation>Rechts</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Bottom</source>
+        <translation>Unten</translation>
+    </message>
+</context>
+<context>
     <name>RemoteCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+180"/>
@@ -18627,6 +19879,11 @@ Fehler: 0</translation>
         <location line="+4"/>
         <source>Month</source>
         <translation>Monat</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SchedulerParamEditor.qml" line="+1"/>
+        <source>Off</source>
+        <translation>Aus</translation>
     </message>
 </context>
 <context>
@@ -19118,6 +20375,44 @@ Fehler: 0</translation>
     <message>
         <source>%1: the data are invalid or incomplete</source>
         <translation>%1: die Daten sind ungültig oder unvollständig</translation>
+    </message>
+</context>
+<context>
+    <name>ShapeNodeListEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Node</source>
+        <translation>Knoten</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube min</source>
+        <translation>Schlauch min.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube max</source>
+        <translation>Schlauch max.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Insert</source>
+        <translation>Einfügen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
     </message>
 </context>
 <context>
@@ -19844,6 +21139,401 @@ Fehler: 0</translation>
     </message>
 </context>
 <context>
+    <name>TenantAuditLogPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 von %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Neuere</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Ältere</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Audit log</source>
+        <translation>Audit-Protokoll</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Critical</source>
+        <translation>Kritisch</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Error</source>
+        <translation>Fehler</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warning</source>
+        <translation>Warnung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Info</source>
+        <translation>Information</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization changed</source>
+        <translation>Organisation geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization activated</source>
+        <translation>Organisation aktiviert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization deactivated</source>
+        <translation>Organisation deaktiviert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member added</source>
+        <translation>Mitglied hinzugefügt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member removed</source>
+        <translation>Mitglied entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a member changed</source>
+        <translation>Berechtigungen eines Mitglieds geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Ownership transferred</source>
+        <translation>Eigentum übertragen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent</source>
+        <translation>Einladung gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent again</source>
+        <translation>Einladung erneut gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation revoked</source>
+        <translation>Einladung widerrufen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation accepted</source>
+        <translation>Einladung angenommen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation rejected</source>
+        <translation>Einladung abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection requested</source>
+        <translation>Verbindung angefragt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection approved</source>
+        <translation>Verbindung genehmigt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection rejected</source>
+        <translation>Verbindung abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection request cancelled</source>
+        <translation>Verbindungsanfrage zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection removed</source>
+        <translation>Verbindung entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection code renewed</source>
+        <translation>Verbindungscode erneuert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connecting by code changed</source>
+        <translation>Verbinden per Code geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Partner organization created</source>
+        <translation>Partnerorganisation erstellt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a partner organization changed</source>
+        <translation>Berechtigungen einer Partnerorganisation geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in</source>
+        <translation>Anmeldung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in denied</source>
+        <translation>Anmeldung verweigert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-out</source>
+        <translation>Abmeldung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Session ended</source>
+        <translation>Sitzung beendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User rights changed</source>
+        <translation>Benutzerrechte geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Second factor removed</source>
+        <translation>Zweiter Faktor entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>failed</source>
+        <translation>fehlgeschlagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All severities</source>
+        <translation>Alle Schweregrade</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warnings and errors</source>
+        <translation>Warnungen und Fehler</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Errors only</source>
+        <translation>Nur Fehler</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All time</source>
+        <translation>Gesamter Zeitraum</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last hour</source>
+        <translation>Letzte Stunde</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 24 hours</source>
+        <translation>Letzte 24 Stunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 7 days</source>
+        <translation>Letzte 7 Tage</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last month</source>
+        <translation>Letzter Monat</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last year</source>
+        <translation>Letztes Jahr</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Search in event, user and text</source>
+        <translation>In Ereignis, Benutzer und Text suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Refresh</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>No entries found.</source>
+        <translation>Keine Einträge gefunden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Time</source>
+        <translation>Zeit</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Severity</source>
+        <translation>Schweregrad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Event</source>
+        <translation>Ereignis</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Subject</source>
+        <translation>Objekt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+</context>
+<context>
+    <name>TenantCounterpartiesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Seit</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparty</source>
+        <translation>Vertragspartner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Vertragspartner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>The organizations you have contracts with. Open one to see the contracts with it.</source>
+        <translation>Die Organisationen, mit denen Sie Verträge haben. Öffnen Sie eine, um die Verträge mit ihr zu sehen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Name der Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract in force binds you to another organization</source>
+        <translation>Kein geltender Vertrag bindet Sie an eine andere Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract binds you to another organization yet</source>
+        <translation>Noch kein Vertrag bindet Sie an eine andere Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Kind</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Adressbuch</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts in force only</source>
+        <translation>Nur mit Verträgen in Kraft</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n in force</source>
+        <translation>
+            <numerusform>%n in Kraft</numerusform>
+            <numerusform>%n in Kraft</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n being agreed</source>
+        <translation>
+            <numerusform>%n in Abstimmung</numerusform>
+            <numerusform>%n in Abstimmung</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n ended</source>
+        <translation>
+            <numerusform>%n beendet</numerusform>
+            <numerusform>%n beendet</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Partner</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Being agreed</source>
+        <translation>In Abstimmung</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Former partner</source>
+        <translation>Ehemaliger Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>organization inactive</source>
+        <translation>Organisation inaktiv</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Yes</source>
+        <translation>Ja</translation>
+    </message>
+</context>
+<context>
     <name>TestMailPanel</name>
     <message>
         <source>Test mail recipient</source>
@@ -20470,6 +22160,16 @@ Eingabe-ID: </translation>
         <source>Nobody can send a request by the code now</source>
         <translation>Derzeit kann niemand mit dem Code eine Anfrage senden</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Give the code to an organization or a person you know: with it, they ask to connect to your organization. You accept or decline each request.</source>
+        <translation>Geben Sie den Code einer Organisation oder Person, die Sie kennen: Damit fragt sie eine Verbindung mit Ihrer Organisation an. Sie nehmen jede Anfrage an oder lehnen sie ab.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Organizations and users can send a request by this code</source>
+        <translation>Organisationen und Benutzer können mit diesem Code eine Anfrage senden</translation>
+    </message>
 </context>
 <context>
     <name>TenantContractTypesPage</name>
@@ -20698,6 +22398,96 @@ Eingabe-ID: </translation>
         <source>No contract binds your groups</source>
         <translation>Kein Vertrag bindet Ihre Gruppen</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Beantwortet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts waiting for your answer: %1</source>
+        <translation>Verträge, die auf Ihre Antwort warten: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>The contracts of the organizations with you, and of your groups in them.</source>
+        <translation>Die Verträge der Organisationen mit Ihnen und mit Ihren Gruppen in diesen Organisationen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.</source>
+        <translation>Verträge mit Partnerorganisationen, mit Ihren Gruppen und mit Benutzern. „Meine Gruppen“ zeigt die Verträge, die Sie persönlich betreffen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept.</source>
+        <translation>Verträge, die Ihre Gruppen betreffen. Wenn ein geltender Vertrag Ihre Annahme erfordert, erhalten Sie seine Berechtigungen erst, nachdem Sie ihn angenommen haben.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>You have no contracts</source>
+        <translation>Sie haben keine Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>No contract applies to your groups</source>
+        <translation>Kein Vertrag betrifft Ihre Gruppen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My groups</source>
+        <translation>Meine Gruppen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>With %1</source>
+        <translation>Mit %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Alle anzeigen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contract state</source>
+        <translation>Vertragsstatus</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My response</source>
+        <translation>Meine Antwort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>This contract is no longer available to you.</source>
+        <translation>Dieser Vertrag ist für Sie nicht mehr verfügbar.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Only unsent drafts from this product can be removed.</source>
+        <translation>Nur nicht gesendete Entwürfe aus diesem Produkt können entfernt werden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Reply needed</source>
+        <translation>Antwort erforderlich</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Not required</source>
+        <translation>Nicht erforderlich</translation>
+    </message>
 </context>
 <context>
     <name>TenantDirectoryProfileSection</name>
@@ -20900,6 +22690,11 @@ Eingabe-ID: </translation>
         <location line="-14"/>
         <source>Profile of the organization</source>
         <translation>Profil der Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>No organization found. Try another text.</source>
+        <translation>Keine Organisation gefunden. Versuchen Sie einen anderen Text.</translation>
     </message>
 </context>
 <context>
@@ -21221,6 +23016,36 @@ Eingabe-ID: </translation>
         <source>You share no documents</source>
         <translation>Sie teilen keine Dokumente</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Ended or not available</source>
+        <translation>Beendet oder nicht verfügbar</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Suspended</source>
+        <translation>Ausgesetzt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.</source>
+        <translation>Dokumente, die andere Organisationen und Benutzer über Verträge mit Ihrer Organisation teilen. Ihre Mitglieder sehen sie im Rahmen ihrer eigenen Berechtigungen, soweit Ihre Organisation sie ihnen gibt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Could not load the documents</source>
+        <translation>Die Dokumente konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Search by document or organization...</source>
+        <translation>Nach Dokument oder Organisation suchen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Validity as it is</source>
+        <translation>Gültigkeit unverändert</translation>
+    </message>
 </context>
 <context>
     <name>TenantEditor</name>
@@ -21355,6 +23180,56 @@ Eingabe-ID: </translation>
     <message>
         <source>My contracts</source>
         <translation>Meine Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Alle Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Vertragspartner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Connected users</source>
+        <translation>Verbundene Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Proposals of users</source>
+        <translation>Vorschläge von Benutzern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Audit</source>
+        <translation>Audit</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Application log</source>
+        <translation>Anwendungsprotokoll</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security log</source>
+        <translation>Sicherheitsprotokoll</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Changes of the organization, its members, invitations and connections.</source>
+        <translation>Änderungen an der Organisation, ihren Mitgliedern, Einladungen und Verbindungen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security events of the members of the organization, such as changed rights and ended sessions.</source>
+        <translation>Sicherheitsereignisse der Mitglieder der Organisation, etwa geänderte Rechte und beendete Sitzungen.</translation>
     </message>
 </context>
 <context>
@@ -21743,6 +23618,46 @@ Eingabe-ID: </translation>
         <source>Invite (%1)</source>
         <translation>Einladen (%1)</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Von der Organisation erstellt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Die Mitglieder konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both.</source>
+        <translation>Verwalten Sie die Mitglieder der Organisation. Hier erstellte Benutzer werden Mitglieder; ein externer Benutzer bleibt außerhalb der Organisation, und die Organisation bleibt der Ersteller beider.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Create External User</source>
+        <translation>Externen Benutzer erstellen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>%1 of the chosen users are already members or invited.</source>
+        <translation>%1 der ausgewählten Benutzer sind bereits Mitglieder oder eingeladen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>The owner, the creator of the organization, external users and you cannot be excluded here.</source>
+        <translation>Der Eigentümer, der Ersteller der Organisation, externe Benutzer und Sie selbst können hier nicht ausgeschlossen werden.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>External user</source>
+        <translation>Externer Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Not a member</source>
+        <translation>Kein Mitglied</translation>
+    </message>
 </context>
 <context>
     <name>TenantPartnersPage</name>
@@ -21862,6 +23777,36 @@ Eingabe-ID: </translation>
         <location line="+1"/>
         <source>Remove &quot;%1&quot; from the address book? The contracts with this organization stay in force.</source>
         <translation>„%1“ aus dem Adressbuch entfernen? Die Verträge mit dieser Organisation bleiben in Kraft.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Seit</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Berechtigungen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Name der Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No partners yet. Find one in the directory.</source>
+        <translation>Noch keine Partner. Finden Sie einen im Verzeichnis.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No organization of the address book has this name.</source>
+        <translation>Keine Organisation des Adressbuchs hat diesen Namen.</translation>
     </message>
 </context>
 <context>
@@ -23744,6 +25689,14 @@ Eingabe-ID: </translation>
     </message>
 </context>
 <context>
+    <name>TubePolylineParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/TubePolylineParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Geschlossen</translation>
+    </message>
+</context>
+<context>
     <name>TypingIndicator</name>
     <message>
         <location filename="../../../Qml/imtchatgui/TypingIndicator.qml" line="+32"/>
@@ -23815,6 +25768,417 @@ Eingabe-ID: </translation>
         <location line="+53"/>
         <source>Never</source>
         <translation>Nie</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your organizations</source>
+        <translation>Ihre Organisationen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your connection requests</source>
+        <translation>Ihre Verbindungsanfragen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the connection request</source>
+        <translation>Die Verbindungsanfrage konnte nicht gesendet werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the connection request</source>
+        <translation>Die Verbindungsanfrage konnte nicht zurückgezogen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the invitation</source>
+        <translation>Die Einladung konnte nicht beantwortet werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not remove the connection</source>
+        <translation>Die Verbindung konnte nicht entfernt werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connected users</source>
+        <translation>Die verbundenen Benutzer konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connection requests</source>
+        <translation>Die Verbindungsanfragen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the invitation</source>
+        <translation>Die Einladung konnte nicht gesendet werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the connection request</source>
+        <translation>Die Verbindungsanfrage konnte nicht beantwortet werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the invitation</source>
+        <translation>Die Einladung konnte nicht zurückgezogen werden</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Annehmen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Die Antwort wurde nicht gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 von %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Nachricht</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Seit</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Zurückziehen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Ablehnen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Wartet auf die Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invites you</source>
+        <translation>Lädt Sie ein</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invited, waiting for the user</source>
+        <translation>Eingeladen, wartet auf den Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Asks to connect</source>
+        <translation>Möchte sich verbinden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was sent to the organization</source>
+        <translation>Die Anfrage wurde an die Organisation gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not sent</source>
+        <translation>Die Anfrage wurde nicht gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>An invitation of this user is waiting already</source>
+        <translation>Eine Einladung an diesen Benutzer wartet bereits auf Antwort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was sent</source>
+        <translation>Die Einladung wurde gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not sent</source>
+        <translation>Die Einladung wurde nicht gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>You are connected to the organization</source>
+        <translation>Sie sind mit der Organisation verbunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was declined</source>
+        <translation>Die Einladung wurde abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user is connected</source>
+        <translation>Der Benutzer ist verbunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was declined</source>
+        <translation>Die Anfrage wurde abgelehnt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was withdrawn</source>
+        <translation>Die Anfrage wurde zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not withdrawn</source>
+        <translation>Die Anfrage wurde nicht zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was withdrawn</source>
+        <translation>Die Einladung wurde zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not withdrawn</source>
+        <translation>Die Einladung wurde nicht zurückgezogen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was removed</source>
+        <translation>Die Verbindung wurde entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was not removed</source>
+        <translation>Die Verbindung wurde nicht entfernt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was not sent</source>
+        <translation>Der Vorschlag wurde nicht gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was sent to the organization</source>
+        <translation>Der Vorschlag wurde an die Organisation gesendet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.</source>
+        <translation>Organisationen, mit denen Sie verbunden sind, ohne ihr Mitglied zu sein. Diese können Ihnen ihre Verträge anbieten; eine Verbindung gibt ihnen keinen Zugriff auf Ihre Daten. Die Organisationen, in denen Sie arbeiten, finden Sie in der Liste der Bereiche.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Benutzer, die mit der Organisation verbunden sind, ohne ihre Mitglieder zu sein. Sie können sie zu Ihren Verträgen mit Personen hinzufügen; eine Verbindung gibt keinen Zugriff auf ihre Daten.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by organization</source>
+        <translation>Nach Organisation suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by user</source>
+        <translation>Nach Benutzer suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connect to an organization</source>
+        <translation>Mit einer Organisation verbinden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invite a user</source>
+        <translation>Benutzer einladen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting: %1</source>
+        <translation>Wartend: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected: %1</source>
+        <translation>Verbunden: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization matches</source>
+        <translation>Keine Organisation entspricht der Suche</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No connected user matches</source>
+        <translation>Kein verbundener Benutzer entspricht der Suche</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization is connected to you</source>
+        <translation>Keine Organisation ist mit Ihnen verbunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No user is connected to the organization</source>
+        <translation>Kein Benutzer ist mit der Organisation verbunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract</source>
+        <translation>Vertrag vorschlagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection</source>
+        <translation>Verbindung entfernen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? It will not offer you new contracts; the contracts you have stay in force.</source>
+        <translation>Die Verbindung mit „%1“ entfernen? Die Organisation kann Ihnen keine neuen Verträge mehr anbieten; Ihre bestehenden Verträge bleiben in Kraft.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? The user can no longer be added to new contracts; the contracts in force stay.</source>
+        <translation>Die Verbindung mit „%1“ entfernen? Der Benutzer kann nicht mehr zu neuen Verträgen hinzugefügt werden; die geltenden Verträge bleiben bestehen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send request</source>
+        <translation>Anfrage senden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the connection code the organization gave you. Once it accepts, it may offer you its contracts.</source>
+        <translation>Geben Sie den Verbindungscode ein, den Ihnen die Organisation gegeben hat. Sobald sie annimmt, kann sie Ihnen ihre Verträge anbieten.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Verbindungscode</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter code...</source>
+        <translation>Code eingeben...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the organization</source>
+        <translation>Nachricht an die Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Optional</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send invitation</source>
+        <translation>Einladung senden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user gets the invitation among its organizations. You will not learn whether a user has this login or e-mail until it accepts.</source>
+        <translation>Der Benutzer sieht die Einladung bei seinen Organisationen. Ob es einen Benutzer mit diesem Anmeldenamen oder dieser E-Mail-Adresse gibt, erfahren Sie erst, wenn er annimmt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Login or e-mail</source>
+        <translation>Anmeldename oder E-Mail</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the login or e-mail...</source>
+        <translation>Anmeldenamen oder E-Mail eingeben...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the user</source>
+        <translation>Nachricht an den Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract to &quot;%1&quot;</source>
+        <translation>„%1“ einen Vertrag vorschlagen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send proposal</source>
+        <translation>Vorschlag senden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The organization decides on your proposal. If it accepts, it prepares the contract, may change it and signs it; then you answer it among your contracts.</source>
+        <translation>Die Organisation entscheidet über Ihren Vorschlag. Wenn sie ihn annimmt, bereitet sie den Vertrag vor, ändert ihn gegebenenfalls und unterzeichnet ihn; danach antworten Sie darauf bei Ihren Verträgen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Name of the contract</source>
+        <translation>Name des Vertrags</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter name...</source>
+        <translation>Name eingeben...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Terms</source>
+        <translation>Bedingungen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>What you propose</source>
+        <translation>Was Sie vorschlagen</translation>
     </message>
 </context>
 <context>
@@ -23940,6 +26304,21 @@ Eingabe-ID: </translation>
         <location line="+1"/>
         <source>The user signs in with the password only and sets up a new authenticator app. Continue?</source>
         <translation>Der Benutzer meldet sich nur mit dem Passwort an und richtet eine neue Authenticator-App ein. Fortfahren?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset password</source>
+        <translation>Passwort zurücksetzen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset Password</source>
+        <translation>Passwort zurücksetzen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>The password reset could not be authorized.</source>
+        <translation>Das Zurücksetzen des Passworts konnte nicht autorisiert werden.</translation>
     </message>
 </context>
 <context>
@@ -24178,6 +26557,71 @@ Eingabe-ID: </translation>
         <source>No organizations found</source>
         <translation>Keine Organisationen gefunden</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Organisation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>My documents and contracts</source>
+        <translation>Meine Dokumente und Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Organisationen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Save or close your edited documents before switching spaces.</source>
+        <translation>Speichern oder schließen Sie Ihre bearbeiteten Dokumente, bevor Sie den Bereich wechseln.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>You are now working in the organization &quot;%1&quot;.</source>
+        <translation>Sie arbeiten jetzt in der Organisation „%1“.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Switched to %1</source>
+        <translation>Gewechselt zu: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was created inactive. Activate it to work in it.</source>
+        <translation>Die Organisation „%1“ wurde inaktiv erstellt. Aktivieren Sie sie, um in ihr zu arbeiten.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organization settings</source>
+        <translation>Organisationseinstellungen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Personal space settings</source>
+        <translation>Einstellungen des persönlichen Bereichs</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Spaces</source>
+        <translation>Bereiche</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Switch space</source>
+        <translation>Bereich wechseln</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Invitations</source>
+        <translation>Einladungen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Create organization</source>
+        <translation>Organisation erstellen</translation>
+    </message>
 </context>
 <context>
     <name>UserSettingsController</name>
@@ -24308,6 +26752,39 @@ Eingabe-ID: </translation>
         <location line="+58"/>
         <source>Groups</source>
         <translation>Gruppen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Username</source>
+        <translation>Benutzername</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Email Address</source>
+        <translation>E-Mail-Adresse</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Password</source>
+        <translation>Passwort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.</source>
+        <translation>Ein externer Benutzer ist kein Mitglied der Organisation: Er hat in ihr keine Rollen und Gruppen. Ihre Organisation bleibt sein Ersteller und fügt ihn zu ihren Verträgen mit Personen hinzu; diese Verträge geben ihm seine Berechtigungen.</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceSwitcher</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/WorkspaceSwitcher.qml" line="+1"/>
+        <source>Switching…</source>
+        <translation>Wird gewechselt…</translation>
     </message>
 </context>
 <context>
@@ -26652,6 +29129,21 @@ Eingabe-ID: </translation>
         <source>Remember my choice on this device</source>
         <translation>Auswahl auf diesem Gerät merken</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Where would you like to work?</source>
+        <translation>Wo möchten Sie arbeiten?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>My documents and contracts</source>
+        <translation>Meine Dokumente und Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Organisationen</translation>
+    </message>
 </context>
 <context>
     <name>UserPanel</name>
@@ -26683,12 +29175,274 @@ Eingabe-ID: </translation>
         <source>Could not load the permissions</source>
         <translation>Die Berechtigungen konnten nicht geladen werden</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Die Benutzer konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Die Verträge konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Ihre Verträge konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Die Organisationen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Der Vertrag konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Der Anhang konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the groups</source>
+        <translation>Die Gruppen konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract journal</source>
+        <translation>Das Vertragsjournal konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Die Vertragspartner konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract members</source>
+        <translation>Die Mitglieder des Vertrags konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users of the contract</source>
+        <translation>Die Benutzer des Vertrags konnten nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not add the users</source>
+        <translation>Die Benutzer konnten nicht hinzugefügt werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not remove the users</source>
+        <translation>Die Benutzer konnten nicht entfernt werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the contract</source>
+        <translation>Der Vertrag konnte nicht geladen werden</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not send the answer</source>
+        <translation>Die Antwort konnte nicht gesendet werden</translation>
+    </message>
 </context>
 <context>
     <name>ContractAudiencePage</name>
     <message>
         <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
         <translation>%1 hat den Vertrag abgelehnt. Beim Entfernen aus der Liste wird die Antwort vergessen: erneut hinzugefügt, antwortet der Benutzer neu.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list of the users was not changed</source>
+        <translation>Die Liste der Benutzer wurde nicht geändert</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 accepted the contract. Removed from the list, the user loses the permissions of the contract, and the documents the user shared under it are suspended. Added again, the user answers anew.</source>
+        <translation>%1 hat den Vertrag angenommen. Wird der Benutzer aus der Liste entfernt, verliert er die Berechtigungen des Vertrags, und die Dokumente, die er über den Vertrag geteilt hat, werden ausgesetzt. Wird er wieder hinzugefügt, muss er erneut antworten.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>1 user</source>
+        <translation>1 Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 users</source>
+        <translation>%1 Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>accepted by %1</source>
+        <translation>angenommen: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>refused by %1</source>
+        <translation>abgelehnt: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Each user gets the permissions of the list after accepting the terms.</source>
+        <translation>Jeder Benutzer erhält die Berechtigungen der Liste, nachdem er die Bedingungen angenommen hat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The users get the permissions of the list while the contract is in force; a user may refuse it.</source>
+        <translation>Die Benutzer erhalten die Berechtigungen der Liste, solange der Vertrag gilt; ein Benutzer kann ihn ablehnen.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Whether the users added must accept the terms</source>
+        <translation>Ob die hinzugefügten Benutzer die Bedingungen annehmen müssen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add users...</source>
+        <translation>Benutzer hinzufügen...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import...</source>
+        <translation>Importieren...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>All created users</source>
+        <translation>Alle erstellten Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user the organization created, also the ones it creates later by hand only</source>
+        <translation>Alle Benutzer, die die Organisation erstellt hat; später erstellte werden nur von Hand hinzugefügt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Search by name</source>
+        <translation>Nach Name suchen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user of the list matches</source>
+        <translation>Kein Benutzer der Liste entspricht der Suche</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty. Add users one by one, import their logins or e-mails, or add all the users your organization created.</source>
+        <translation>Die Liste ist leer. Fügen Sie Benutzer einzeln hinzu, importieren Sie ihre Anmeldenamen oder E-Mail-Adressen oder fügen Sie alle Benutzer hinzu, die Ihre Organisation erstellt hat.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty</source>
+        <translation>Die Liste ist leer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2 von %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Acceptance</source>
+        <translation>Annahme</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Antwort</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Beantwortet</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Reason</source>
+        <translation>Grund</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added</source>
+        <translation>Hinzugefügt</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added on</source>
+        <translation>Hinzugefügt am</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Remove from the list</source>
+        <translation>Aus der Liste entfernen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user to add</source>
+        <translation>Keine Benutzer zum Hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Users to add</source>
+        <translation>Hinzuzufügende Benutzer</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import users</source>
+        <translation>Benutzer importieren</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization and the users it created are added.</source>
+        <translation>Die Anmeldenamen oder E-Mail-Adressen der Benutzer, einer pro Zeile oder durch Kommas oder Semikolons getrennt. Hinzugefügt werden nur die Mitglieder der Organisation und die von ihr erstellten Benutzer.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>anna@example.com
+boris</source>
+        <translation>anna@example.com
+boris</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add all created users</source>
+        <translation>Alle erstellten Benutzer hinzufügen</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
+        <translation>Alle Benutzer, die Ihre Organisation erstellt hat, werden zur Liste hinzugefügt. Benutzer, die bereits in der Liste stehen, bleiben unverändert.</translation>
     </message>
 </context>
 <context>
@@ -26704,6 +29458,26 @@ Eingabe-ID: </translation>
     <message>
         <source>Shared documents</source>
         <translation>Geteilte Dokumente</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Personal space</source>
+        <translation>Persönlicher Bereich</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Partner</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Verträge</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Alle Verträge</translation>
     </message>
 </context>
 </TS>
