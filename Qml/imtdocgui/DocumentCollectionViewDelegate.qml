@@ -45,12 +45,12 @@ CollectionViewCommandsDelegateBase {
 
 	Connections {
 		target: collectionViewCommandsDelegateBase.collectionView && collectionViewCommandsDelegateBase.collectionView.dataController ? collectionViewCommandsDelegateBase.collectionView.dataController : undefined
-		function onRemoved(objectIds){
+		function onElementsRemoved(elementIds){
 			if (collectionViewCommandsDelegateBase.documentManager){
-				for (let i = 0; i < objectIds.length; ++i){
-					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(objectIds[i])
+				for (let i = 0; i < elementIds.length; ++i){
+					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(elementIds[i])
 					if (index >= 0){
-						collectionViewCommandsDelegateBase.documentManager.closeDocument(objectIds[i], true)
+						collectionViewCommandsDelegateBase.documentManager.closeDocument(elementIds[i], true)
 					}
 				}
 			}
