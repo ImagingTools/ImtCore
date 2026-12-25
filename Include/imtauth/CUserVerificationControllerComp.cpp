@@ -94,7 +94,7 @@ bool CUserVerificationControllerComp::GenerateVerificationData(const QByteArray&
 		int code = GenerateCode(100000, 1000000);
 		userVerificationInfoPtr->SetVerificationCode(QString::number(code).toUtf8());
 
-		QDateTime currentDate = QDateTime::currentDateTime();
+		QDateTime currentDate = QDateTime::currentDateTimeUtc();
 		userVerificationInfoPtr->SetCreationDate(currentDate);
 
 		QDateTime expirationDate = currentDate.addSecs(*m_codeValidityPeriodAttrPtr);
