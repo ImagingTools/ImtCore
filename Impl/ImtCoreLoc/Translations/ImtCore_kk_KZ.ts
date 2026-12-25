@@ -176,6 +176,93 @@
     </message>
 </context>
 <context>
+    <name>AffineTransformationParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation X</source>
+        <translation>X бойынша ығысу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation Y</source>
+        <translation>Y бойынша ығысу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Transformation</source>
+        <translation>Түрлендіру</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>X орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Y орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Ішкі радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Сыртқы радиус</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusSegmentParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>X орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Y орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Ішкі радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Сыртқы радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Begin angle</source>
+        <translation>Бастапқы бұрыш</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>End angle</source>
+        <translation>Соңғы бұрыш</translation>
+    </message>
+</context>
+<context>
+    <name>ApplicationInfoProvider</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationInfoProvider.qml" line="+1"/>
+        <source>Unable to reach server</source>
+        <translation>Серверге қосылу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
     <name>ApplicationMain</name>
     <message>
         <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+84"/>
@@ -226,6 +313,46 @@
         <location line="-437"/>
         <source>Authorization server connection error</source>
         <translation>Авторизация сервері қолжетімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Connecting to the authorization server...</source>
+        <translation>Авторизация серверіне қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>The authorization server is unavailable</source>
+        <translation>Авторизация сервері қолжетімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Sign-in, users and permissions come from the authorization server, so the application is paused until it is back. The open pages stay as they are; the server reconnects on its own.</source>
+        <translation>Кіру, пайдаланушылар және рұқсаттар авторизация сервері арқылы беріледі, сондықтан ол қалпына келгенше қолданбаның жұмысы тоқтатыла тұрады. Ашық беттер өзгеріссіз қалады; серверге қосылу автоматты түрде қалпына келеді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>The connection to the server is lost</source>
+        <translation>Сервермен байланыс үзілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>The application is paused until the connection is back. The open pages stay as they are.</source>
+        <translation>Байланыс қалпына келгенше қолданбаның жұмысы тоқтатыла тұрады. Ашық беттер өзгеріссіз қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Connecting to the server...</source>
+        <translation>Серверге қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Connecting to </source>
+        <translation>Қосылуда: </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Server</source>
+        <translation>Сервер</translation>
     </message>
 </context>
 <context>
@@ -3787,6 +3914,34 @@
     </message>
 </context>
 <context>
+    <name>BasicTreeView</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>Checked</source>
+        <translation>Белгіленген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>Partial</source>
+        <translation>Ішінара</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>Unchecked</source>
+        <translation>Белгіленбеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>true</source>
+        <translation>true</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>false</source>
+        <translation>false</translation>
+    </message>
+</context>
+<context>
     <name>CAccountInfoEditorComp</name>
     <message>
         <location filename="../../../Include/imtauthgui/CAccountInfoEditorComp.ui" line="+14"/>
@@ -5781,6 +5936,16 @@
         <source>Today</source>
         <translation>Бүгін</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/Calendar.qml" line="+1"/>
+        <source>Previous month</source>
+        <translation>Алдыңғы ай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/Calendar.qml" line="+1"/>
+        <source>Next month</source>
+        <translation>Келесі ай</translation>
+    </message>
 </context>
 <context>
     <name>CalendarFunctions</name>
@@ -5933,6 +6098,67 @@
     </message>
 </context>
 <context>
+    <name>CheckableListPanel</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Толығырақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Search</source>
+        <translation>Іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Nothing to show</source>
+        <translation>Көрсететін ештеңе жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>No matching items</source>
+        <translation>Сәйкес элементтер жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Nothing selected</source>
+        <translation>Ештеңе таңдалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Try a different search</source>
+        <translation>Іздеу сұрауын өзгертіп көріңіз</translation>
+    </message>
+</context>
+<context>
+    <name>CircleParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>X орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Y орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Radius</source>
+        <translation>Радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Oriented outside</source>
+        <translation>Сыртқа бағытталған</translation>
+    </message>
+</context>
+<context>
     <name>ClearableComboBoxElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/ClearableComboBoxElementView.qml" line="+75"/>
@@ -5951,6 +6177,48 @@
         <location line="+0"/>
         <source>Expand</source>
         <translation>Жаю</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionComboBox</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionComboBox.qml" line="+1"/>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionComboBoxElementView</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionComboBoxElementView.qml" line="+1"/>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionFieldFilterDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionFieldFilterDelegate.qml" line="+1"/>
+        <source>Search</source>
+        <translation>Іздеу</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionSelectElementView</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionSelectElementView.qml" line="+1"/>
+        <source>Search</source>
+        <translation>Іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionSelectElementView.qml" line="+1"/>
+        <source>Select an item</source>
+        <translation>Элементті таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionSelectElementView.qml" line="+1"/>
+        <source>Please select an item</source>
+        <translation>Элементті таңдаңыз</translation>
     </message>
 </context>
 <context>
@@ -6051,6 +6319,59 @@
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+529"/>
         <source>Please select an item for showing additional informations</source>
         <translation>Қосымша ақпаратты көрсету үшін элементті таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+1"/>
+        <source>Select an item to view additional information</source>
+        <translation>Қосымша ақпаратты көру үшін элементті таңдаңыз</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionViewBase</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Unable to load the list</source>
+        <translation>Тізімді жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Nothing matches the filters</source>
+        <translation>Сүзгілерге сәйкес ештеңе жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Nothing here yet</source>
+        <translation>Мұнда әзірге ештеңе жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>%1 filters are narrowing this list down.</source>
+        <translation>Тізім белсенді сүзгілермен шектелген: %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Items added to this collection will show up here.</source>
+        <translation>Осы жинаққа қосылған элементтер осында көрсетіледі.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Clear all filters</source>
+        <translation>Барлық сүзгілерді тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Hide filters</source>
+        <translation>Сүзгілерді жасыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Show filters - %1 active</source>
+        <translation>Сүзгілерді көрсету – белсенді: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Show filters</source>
+        <translation>Сүзгілерді көрсету</translation>
     </message>
 </context>
 <context>
@@ -6197,6 +6518,11 @@
         <source>Delete &quot;%1&quot;?</source>
         <translation>«%1» жоясыз ба?</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewCommandsDelegateBase.qml" line="+1"/>
+        <source>No more than %1 documents can be opened at once</source>
+        <translation>Бір уақытта %1 құжаттан артық ашуға болмайды</translation>
+    </message>
 </context>
 <context>
     <name>ComboBoxAddressElementView</name>
@@ -6236,6 +6562,14 @@
     </message>
 </context>
 <context>
+    <name>CommandRepresentationController</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/CommandRepresentationController.qml" line="+1"/>
+        <source>The server did not answer. The current state is shown.</source>
+        <translation>Сервер жауап бермеді. Ағымдағы күй көрсетілген.</translation>
+    </message>
+</context>
+<context>
     <name>Configurator</name>
     <message>
         <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+88"/>
@@ -6256,6 +6590,16 @@
         <location line="+14"/>
         <source>Cancel</source>
         <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+1"/>
+        <source>Settings have been saved successfully</source>
+        <translation>Параметрлер сәтті сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+1"/>
+        <source>Unable to save settings</source>
+        <translation>Параметрлерді сақтау мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -9686,6 +10030,19 @@ boris</translation>
     </message>
 </context>
 <context>
+    <name>CustomTextField</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+1"/>
+        <source>Show password</source>
+        <translation>Құпия сөзді көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+1"/>
+        <source>Hide password</source>
+        <translation>Құпия сөзді жасыру</translation>
+    </message>
+</context>
+<context>
     <name>DatabaseAccessSettingsEditor</name>
     <message>
         <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+22"/>
@@ -9787,6 +10144,11 @@ boris</translation>
         <source>Restore</source>
         <translation>Қалпына келтіру</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+1"/>
+        <source>Leave empty to keep the current password</source>
+        <translation>Ағымдағы құпия сөзді сақтау үшін бос қалдырыңыз</translation>
+    </message>
 </context>
 <context>
     <name>DatabaseBackupController</name>
@@ -9849,6 +10211,46 @@ boris</translation>
         <location line="+15"/>
         <source>Save file</source>
         <translation>Файлды сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Database backup was created</source>
+        <translation>Дерекқордың сақтық көшірмесі жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Save backup file</source>
+        <translation>Сақтық көшірме файлын сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Backup files (*.backup)</source>
+        <translation>Сақтық көшірме файлдары (*.backup)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>All files (*)</source>
+        <translation>Барлық файлдар (*)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Restore database</source>
+        <translation>Дерекқорды қалпына келтіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>The current database will be replaced with the content of the selected backup. Continue?</source>
+        <translation>Ағымдағы дерекқор таңдалған сақтық көшірменің мазмұнымен ауыстырылады. Жалғастыру керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
+        <translation>Сақтық көшірме осы компьютерде PostgreSQL құралдарымен (pg_dump) жасалады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>The database is replaced on this computer with the PostgreSQL tools (pg_restore)</source>
+        <translation>Дерекқор осы компьютерде PostgreSQL құралдарымен (pg_restore) ауыстырылады</translation>
     </message>
 </context>
 <context>
@@ -9935,6 +10337,14 @@ boris</translation>
         <location line="+1"/>
         <source>December</source>
         <translation>Желтоқсан</translation>
+    </message>
+</context>
+<context>
+    <name>DateTimePickerElementView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/DateTimePickerElementView.qml" line="+1"/>
+        <source>dd.mm.yyyy</source>
+        <translation>кк.аа.жжжж</translation>
     </message>
 </context>
 <context>
@@ -10122,6 +10532,24 @@ boris</translation>
     </message>
 </context>
 <context>
+    <name>DocumentDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Өзгерістерді сақтау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The server did not confirm the changes. The document was not saved.</source>
+        <translation>Сервер өзгерістерді растамады. Құжат сақталмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The editor was closed before its changes were saved</source>
+        <translation>Редактор өзгерістері сақталмай тұрып жабылды</translation>
+    </message>
+</context>
+<context>
     <name>DocumentHistoryDialog</name>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentHistoryDialog.qml" line="+12"/>
@@ -10153,6 +10581,41 @@ boris</translation>
         <location line="+51"/>
         <source>There is no history for this document</source>
         <translation>Бұл құжаттың тарихы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Date</source>
+        <translation>Күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Current</source>
+        <translation>Ағымдағы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>No document history yet</source>
+        <translation>Құжат тарихы әзірге бос</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Filter revisions...</source>
+        <translation>Нұсқаларды сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Error loading document history</source>
+        <translation>Құжат тарихын жүктеу қатесі</translation>
     </message>
 </context>
 <context>
@@ -10222,6 +10685,39 @@ boris</translation>
         <source>Description</source>
         <translation>Сипаттама</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>Revisions (%1)</source>
+        <translation>Нұсқалар (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>The document revision has been successfully deleted</source>
+        <translation>Құжат нұсқасы сәтті жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>Set revision</source>
+        <translation>Нұсқаны орнату</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>Restore the document to the selected revision ?</source>
+        <translation>Құжатты таңдалған нұсқаға қайтару керек пе ?</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentRevisionsDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionsDataProvider.qml" line="+1"/>
+        <source>Failed to load document history</source>
+        <translation>Құжат тарихын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionsDataProvider.qml" line="+1"/>
+        <source>No document selected</source>
+        <translation>Құжат таңдалмаған</translation>
+    </message>
 </context>
 <context>
     <name>DocumentService</name>
@@ -10242,6 +10738,16 @@ boris</translation>
         <source>Internal error</source>
         <translation>Ішкі қате</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+1"/>
+        <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
+        <translation>Бұл құжат ұйымыңызға тек қарау үшін берілген. Өзгерістерді сақтау мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+1"/>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Бұл – жүйелік құжат. Оны тек суперпайдаланушы өзгерте алады.</translation>
+    </message>
 </context>
 <context>
     <name>DocumentServiceBase</name>
@@ -10249,6 +10755,46 @@ boris</translation>
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+117"/>
         <source>&lt;no name&gt;</source>
         <translation>&lt;атауы жоқ&gt;</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
+        <translation>Бұл құжат ұйымыңызға тек қарау үшін берілген. Өзгерістерді сақтау мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Бұл – жүйелік құжат. Оны тек суперпайдаланушы өзгерте алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Invalid user-ID</source>
+        <translation>Жарамсыз пайдаланушы ID</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Invalid document-ID</source>
+        <translation>Жарамсыз құжат ID</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Close document failed</source>
+        <translation>Құжатты жабу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Undo failed</source>
+        <translation>Әрекетті болдырмау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Invalid step count</source>
+        <translation>Қадамдар саны жарамсыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Redo failed</source>
+        <translation>Әрекетті қайталау мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -10506,6 +11052,19 @@ boris</translation>
     </message>
 </context>
 <context>
+    <name>FilterDelegateBase</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterDelegateBase.qml" line="+1"/>
+        <source>Narrowed by %1: %2</source>
+        <translation>%1 бойынша сүзілген: %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterDelegateBase.qml" line="+1"/>
+        <source>Choose %1 to narrow the list</source>
+        <translation>Тізімді қысқарту үшін таңдаңыз: %1</translation>
+    </message>
+</context>
+<context>
     <name>FilterPanelDecorator</name>
     <message>
         <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+217"/>
@@ -10532,6 +11091,21 @@ boris</translation>
         <source>Reset all filters</source>
         <translation>Барлық сүзгілерді қалпына келтіру</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+1"/>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+1"/>
+        <source>%1 more filters</source>
+        <translation>Тағы сүзгілер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+1"/>
+        <source>Reset all filters - %1 active</source>
+        <translation>Барлық сүзгілерді ысыру – белсенді: %1</translation>
+    </message>
 </context>
 <context>
     <name>FilterableComboBoxElementView</name>
@@ -10539,6 +11113,14 @@ boris</translation>
         <location filename="../../../Qml/imtgui/View/FilterableComboBoxElementView.qml" line="+86"/>
         <source>Clear</source>
         <translation>Тазалау</translation>
+    </message>
+</context>
+<context>
+    <name>FilterableSelectCollectionDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/FilterableSelectCollectionDataProvider.qml" line="+1"/>
+        <source>No collection selected</source>
+        <translation>Жинақ таңдалмаған</translation>
     </message>
 </context>
 <context>
@@ -10587,6 +11169,11 @@ boris</translation>
         <location line="+98"/>
         <source>Loading more...</source>
         <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/FilterableSelectPopup.qml" line="+1"/>
+        <source>Loading failed. Click to retry</source>
+        <translation>Жүктеу сәтсіз аяқталды. Қайталау үшін басыңыз</translation>
     </message>
 </context>
 <context>
@@ -10974,6 +11561,37 @@ boris</translation>
     </message>
 </context>
 <context>
+    <name>Line2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 X</source>
+        <translation>1-нүкте X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 Y</source>
+        <translation>1-нүкте Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 X</source>
+        <translation>2-нүкте X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 Y</source>
+        <translation>2-нүкте Y</translation>
+    </message>
+</context>
+<context>
+    <name>Loading</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/Loading.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+</context>
+<context>
     <name>LogView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/LogView.qml" line="+31"/>
@@ -11005,6 +11623,34 @@ boris</translation>
     </message>
 </context>
 <context>
+    <name>MenuPanel</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Expand menu</source>
+        <translation>Мәзірді жаю</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Back</source>
+        <translation>Артқа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Forward</source>
+        <translation>Алға</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Collapse menu</source>
+        <translation>Мәзірді жию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Settings</source>
+        <translation>Параметрлер</translation>
+    </message>
+</context>
+<context>
     <name>MessageCollectionFilterDecorator</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MessageCollectionFilterDecorator.qml" line="+113"/>
@@ -11031,6 +11677,11 @@ boris</translation>
         <source>Verbose</source>
         <translation>Толық</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MessageCollectionFilterDecorator.qml" line="+1"/>
+        <source>Clear log</source>
+        <translation>Журналды тазалау</translation>
+    </message>
 </context>
 <context>
     <name>MessageCollectionView</name>
@@ -11038,6 +11689,16 @@ boris</translation>
         <location filename="../../../Qml/imtcolgui/MessageCollectionView.qml" line="+121"/>
         <source>Cancel</source>
         <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MessageCollectionView.qml" line="+1"/>
+        <source>Clear log</source>
+        <translation>Журналды тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MessageCollectionView.qml" line="+1"/>
+        <source>Are you sure you want to clear the entire log? This action cannot be undone.</source>
+        <translation>Бүкіл журналды тазалағыңыз келетініне сенімдісіз бе? Бұл әрекетті қайтару мүмкін емес.</translation>
     </message>
 </context>
 <context>
@@ -11076,6 +11737,27 @@ boris</translation>
         <location filename="../../../Qml/imtcontrols/Dialogs/MessagePopup.qml" line="+9"/>
         <source>Message</source>
         <translation>Хабарлама</translation>
+    </message>
+</context>
+<context>
+    <name>MetaInfo</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+1"/>
+        <source>Tags</source>
+        <translation>Тегтер</translation>
+    </message>
+</context>
+<context>
+    <name>MetaInfoListDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+1"/>
+        <source>Show less</source>
+        <translation>Азырақ көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+1"/>
+        <source>Show all (%1)</source>
+        <translation>Барлығын көрсету (%1)</translation>
     </message>
 </context>
 <context>
@@ -11214,6 +11896,24 @@ boris</translation>
         <source>Close all documents</source>
         <translation>Барлық құжаттарды жабу</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/MultiDocumentCollectionView.qml" line="+1"/>
+        <source>The document &quot;%1&quot; is no longer open on the server and was closed</source>
+        <translation>&quot;%1&quot; құжаты серверде енді ашық емес, сондықтан жабылды</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+1"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Міндетті өрістер толтырылмаған: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+1"/>
+        <source>The changes are not saved</source>
+        <translation>Өзгерістер сақталмаған</translation>
+    </message>
 </context>
 <context>
     <name>MultiStatusProviderGui</name>
@@ -11228,6 +11928,119 @@ boris</translation>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiStatusProviderGuiComp.h" line="+1"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;StatusIcon&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Күй белгішесі&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationBell</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationBell.qml" line="+1"/>
+        <source>Notifications: %1 unread</source>
+        <translation>Хабарландырулар: оқылмағаны %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationBell.qml" line="+1"/>
+        <source>Notifications</source>
+        <translation>Хабарландырулар</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationCenter</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>Save or close your edited documents before opening a notification in another organization.</source>
+        <translation>Басқа ұйымдағы хабарландыруды ашпас бұрын өзгертілген құжаттарыңызды сақтаңыз немесе жабыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>%1 new notifications while you were away</source>
+        <translation>Сіз жоқ кездегі жаңа хабарландырулар: %1</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationDelegate.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationDelegate.qml" line="+1"/>
+        <source>Mark as read</source>
+        <translation>Оқылды деп белгілеу</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationPanel</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>Notifications</source>
+        <translation>Хабарландырулар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>Mark all as read</source>
+        <translation>Барлығын оқылды деп белгілеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>No notifications</source>
+        <translation>Хабарландырулар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>All notifications</source>
+        <translation>Барлық хабарландырулар</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationTypeRegistry</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationTypeRegistry.qml" line="+1"/>
+        <source>%1 &quot;%2&quot;</source>
+        <translation>%1 «%2»</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationsPage</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Critical</source>
+        <translation>Сыни</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Warning</source>
+        <translation>Ескерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Error</source>
+        <translation>Қате</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Information</source>
+        <translation>Ақпарат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Removing notifications</source>
+        <translation>Хабарландыруларды жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Unread only</source>
+        <translation>Тек оқылмағандары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Severity</source>
+        <translation>Маңыздылығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Type</source>
+        <translation>Түрі</translation>
     </message>
 </context>
 <context>
@@ -11392,6 +12205,27 @@ boris</translation>
         <source>Server Version</source>
         <translation>Сервер нұсқасы</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+1"/>
+        <source>Services</source>
+        <translation>Қызметтер</translation>
+    </message>
+</context>
+<context>
+    <name>PagesManager</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/PagesManager.qml" line="+1"/>
+        <source>No page of the application is available to you. Ask the administrator for access.</source>
+        <translation>Сізге қолданбаның бірде-бір беті қолжетімді емес. Қолжетімділік алу үшін әкімшіге хабарласыңыз.</translation>
+    </message>
+</context>
+<context>
+    <name>PagesProvider</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/PagesProvider.qml" line="+1"/>
+        <source>Failed to load application pages. Please try again.</source>
+        <translation>Қолданба беттерін жүктеу мүмкін болмады. Қайталап көріңіз.</translation>
+    </message>
 </context>
 <context>
     <name>Pagination</name>
@@ -11399,6 +12233,54 @@ boris</translation>
         <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+193"/>
         <source>Per page: </source>
         <translation>Бетте: </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+1"/>
+        <source>No items</source>
+        <translation>Элементтер жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+1"/>
+        <source>of</source>
+        <translation>/</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+1"/>
+        <source>Per page:</source>
+        <translation>Бетте:</translation>
+    </message>
+</context>
+<context>
+    <name>ParallelogramParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner X</source>
+        <translation>Бұрыш X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner Y</source>
+        <translation>Бұрыш Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: X</source>
+        <translation>X осі: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: Y</source>
+        <translation>X осі: Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: X</source>
+        <translation>Y осі: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: Y</source>
+        <translation>Y осі: Y</translation>
     </message>
 </context>
 <context>
@@ -12483,11 +13365,40 @@ boris</translation>
     </message>
 </context>
 <context>
+    <name>Piechart</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/Piechart.qml" line="+1"/>
+        <source>No Data</source>
+        <translation>Деректер жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>PolygonParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/PolygonParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Тұйықталған</translation>
+    </message>
+</context>
+<context>
     <name>PopupDecoratorGql</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/PopupDecoratorGql.qml" line="+310"/>
         <source>No data</source>
         <translation>Деректер жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>Position2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
     </message>
 </context>
 <context>
@@ -12513,6 +13424,11 @@ boris</translation>
         <location line="+23"/>
         <source>Cancel</source>
         <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/PreferenceDialog.qml" line="+1"/>
+        <source>Unable to save the settings</source>
+        <translation>Параметрлерді сақтау мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -14054,6 +14970,29 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>Rectangle2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Left</source>
+        <translation>Сол жақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Top</source>
+        <translation>Жоғарғы жақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Right</source>
+        <translation>Оң жақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Bottom</source>
+        <translation>Төменгі жақ</translation>
+    </message>
+</context>
+<context>
     <name>RemoteCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+161"/>
@@ -14064,6 +15003,24 @@ Errors: 0</source>
         <location line="+13"/>
         <source>Update</source>
         <translation>Жаңарту</translation>
+    </message>
+</context>
+<context>
+    <name>RevisionCard</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/RevisionCard.qml" line="+1"/>
+        <source>Current</source>
+        <translation>Ағымдағы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/RevisionCard.qml" line="+1"/>
+        <source>Revision</source>
+        <translation>Нұсқа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/RevisionCard.qml" line="+1"/>
+        <source>No description provided</source>
+        <translation>Сипаттама берілмеген</translation>
     </message>
 </context>
 <context>
@@ -14225,6 +15182,11 @@ Errors: 0</source>
         <source>Month</source>
         <translation>Ай</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SchedulerParamEditor.qml" line="+1"/>
+        <source>Off</source>
+        <translation>Өшірулі</translation>
+    </message>
 </context>
 <context>
     <name>SearchAddressComp</name>
@@ -14243,6 +15205,24 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SearchPage</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchPage.qml" line="+1"/>
+        <source>Search everything</source>
+        <translation>Барлығынан іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchPage.qml" line="+1"/>
+        <source>Search across the whole application</source>
+        <translation>Бүкіл қолданбадан іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchPage.qml" line="+1"/>
+        <source>Documents, records and settings from every section are searched at once</source>
+        <translation>Барлық бөлімдердің құжаттары, жазбалары мен параметрлері бір мезгілде ізделеді</translation>
+    </message>
+</context>
+<context>
     <name>SearchResultsView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+67"/>
@@ -14254,6 +15234,31 @@ Errors: 0</source>
         <source>Go to the content</source>
         <translation>Мазмұнға өту</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>No results for &quot;</source>
+        <translation>Нәтиже табылмаған сұрау: &quot;</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>Try adjusting your search query</source>
+        <translation>Іздеу сұрауын өзгертіп көріңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>1 result</source>
+        <translation>1 нәтиже</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>%1 results</source>
+        <translation>Нәтижелер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>Loading more...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
 </context>
 <context>
     <name>SearchTextInput</name>
@@ -14261,6 +15266,19 @@ Errors: 0</source>
         <location filename="../../../Qml/imtcontrols/Inputs/SearchTextInput.qml" line="+12"/>
         <source>Enter text for search</source>
         <translation>Іздеу үшін мәтін енгізіңіз</translation>
+    </message>
+</context>
+<context>
+    <name>SecretParamEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SecretParamEditor.qml" line="+1"/>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Құпия сөз орнатылған. Оны өзгертпеу үшін бос қалдырыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SecretParamEditor.qml" line="+1"/>
+        <source>Not set</source>
+        <translation>Орнатылмаған</translation>
     </message>
 </context>
 <context>
@@ -14319,6 +15337,26 @@ Errors: 0</source>
         <location line="+9"/>
         <source>Secure Connection</source>
         <translation>Қауіпсіз қосылыс</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Host name or IP address used by clients to reach the service</source>
+        <translation>Клиенттер қызметке қосылатын хост атауы немесе IP мекенжайы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Port used for HTTP service requests</source>
+        <translation>Қызметке HTTP сұрауларына арналған порт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Port used for WebSocket connections and subscriptions</source>
+        <translation>WebSocket қосылымдары мен жазылымдарына арналған порт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Uses encrypted HTTPS and secure WebSocket connections</source>
+        <translation>Шифрланған HTTPS және қорғалған WebSocket қосылымдарын пайдаланады</translation>
     </message>
 </context>
 <context>
@@ -14413,11 +15451,110 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>ServerNoConnectionView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>Connecting...</source>
+        <translation>Қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>Reconnecting...</source>
+        <translation>Қайта қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>s</source>
+        <translation>с</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>Retry now</source>
+        <translation>Қазір қайталау</translation>
+    </message>
+</context>
+<context>
     <name>ServerTokenPermissionsView</name>
     <message>
         <location filename="../../../Qml/imtauthgui/ServerTokenPermissionsView.qml" line="+1"/>
         <source>The server has no permissions to give to this token.</source>
         <translation>Серверде бұл токенге беруге болатын рұқсаттар жоқ.</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceDependencyView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Save file</source>
+        <translation>Файлды сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Connected</source>
+        <translation>Қосылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Not connected</source>
+        <translation>Қосылмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Unknown</source>
+        <translation>Белгісіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>no server token</source>
+        <translation>сервер токені жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>server token is refused</source>
+        <translation>сервер токені қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Download Log</source>
+        <translation>Журналды жүктеп алу</translation>
+    </message>
+</context>
+<context>
+    <name>ShapeNodeListEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Node</source>
+        <translation>Түйін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube min</source>
+        <translation>Түтік, мин.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube max</source>
+        <translation>Түтік, макс.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Insert</source>
+        <translation>Кірістіру</translation>
     </message>
 </context>
 <context>
@@ -14549,6 +15686,121 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SimpleCollectionItemDelegateBase</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionItemDelegateBase.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionItemDelegateBase.qml" line="+1"/>
+        <source>Actions</source>
+        <translation>Әрекеттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionItemDelegateBase.qml" line="+1"/>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionPage</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Error loading items</source>
+        <translation>Элементтерді жүктеу қатесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Are you sure you want to delete &quot;%1&quot;? This action cannot be undone.</source>
+        <translation>«%1» жойғыңыз келетініне сенімдісіз бе? Бұл әрекетті қайтару мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Are you sure you want to delete %1 selected item(s)? This action cannot be undone.</source>
+        <translation>Таңдалған элементтерді (%1) жойғыңыз келетініне сенімдісіз бе? Бұл әрекетті қайтару мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Create %1</source>
+        <translation>Жасау: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>No %1 found.</source>
+        <translation>%1: ештеңе табылмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Filter %1...</source>
+        <translation>Сүзгі: %1...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Delete %1</source>
+        <translation>Жою: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Create New %1</source>
+        <translation>Жаңасын жасау: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Edit %1</source>
+        <translation>Өңдеу: %1</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionStateOverlay</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionStateOverlay.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionTable</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTable.qml" line="+1"/>
+        <source>Loading more...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTable.qml" line="+1"/>
+        <source>No items found.</source>
+        <translation>Ештеңе табылмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTable.qml" line="+1"/>
+        <source>Filter items...</source>
+        <translation>Элементтерді сүзу...</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionTableHeader</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTableHeader.qml" line="+1"/>
+        <source>%1 selected</source>
+        <translation>Таңдалғаны: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTableHeader.qml" line="+1"/>
+        <source>Select all</source>
+        <translation>Барлығын таңдау</translation>
+    </message>
+</context>
+<context>
     <name>SingleDocumentCollectionView</name>
     <message>
         <location filename="../../../Qml/imtdocgui/SingleDocumentCollectionView.qml" line="+290"/>
@@ -14569,6 +15821,59 @@ Errors: 0</source>
         <location line="+1"/>
         <source>Enter the document name</source>
         <translation>Құжат атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentCollectionView.qml" line="+1"/>
+        <source>The document &quot;%1&quot; is no longer open on the server and was closed</source>
+        <translation>&quot;%1&quot; құжаты серверде енді ашық емес, сондықтан жабылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentCollectionView.qml" line="+1"/>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>«%1» құжатындағы өзгерістерді сақтау керек пе?</translation>
+    </message>
+</context>
+<context>
+    <name>SingleDocumentWorkspaceShellView</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>No document selected</source>
+        <translation>Құжат таңдалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>«%1» құжатындағы өзгерістерді сақтау керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Save document</source>
+        <translation>Құжатты сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Save all changes ?</source>
+        <translation>Барлық өзгерістерді сақтау керек пе ?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Document Name</source>
+        <translation>Құжат атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Enter the document name</source>
+        <translation>Құжат атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Failed to open document</source>
+        <translation>Құжатты ашу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Retry</source>
+        <translation>Қайталау</translation>
     </message>
 </context>
 <context>
@@ -14591,6 +15896,14 @@ Errors: 0</source>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CSingleStatusProviderGuiComp.h" line="+59"/>
         <source>Form</source>
         <translation>Пішін</translation>
+    </message>
+</context>
+<context>
+    <name>StandartSplashScreen</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Resources/Images/StandartSplashScreen.png" line="+1"/>
+        <source>Version</source>
+        <translation>Нұсқа</translation>
     </message>
 </context>
 <context>
@@ -14819,6 +16132,32 @@ Input-ID: </source>
     </message>
 </context>
 <context>
+    <name>TabPanel</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TabPanel.qml" line="+1"/>
+        <source>Previous tab</source>
+        <translation>Алдыңғы қойынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TabPanel.qml" line="+1"/>
+        <source>Next tab</source>
+        <translation>Келесі қойынды</translation>
+    </message>
+</context>
+<context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml" line="+1"/>
+        <source>System document</source>
+        <translation>Жүйелік құжат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml" line="+1"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Жүйелік құжат: оны тек суперпайдаланушы өзгерте алады</translation>
+    </message>
+</context>
+<context>
     <name>TableHeaderParamComp</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+12"/>
@@ -14854,6 +16193,79 @@ Input-ID: </source>
         <location line="+1"/>
         <source>Reset header settings to default ?</source>
         <translation>Тақырып параметрлерін әдепкіге қалпына келтіресіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Columns</source>
+        <translation>Бағандар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Барлығын көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Reset to default columns</source>
+        <translation>Әдепкі бағандарды қалпына келтіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>This table has no columns to configure</source>
+        <translation>Бұл кестеде бапталатын бағандар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Move up</source>
+        <translation>Жоғары жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Move down</source>
+        <translation>Төмен жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Select a column to move it</source>
+        <translation>Жылжыту үшін бағанды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Fit to width</source>
+        <translation>Ені бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Fit columns to available width</source>
+        <translation>Бағандарды қолжетімді енге сыйғызу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Show at least one column</source>
+        <translation>Кемінде бір бағанды қалдырыңыз</translation>
+    </message>
+</context>
+<context>
+    <name>TableRowDetails</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableRowDetails.qml" line="+1"/>
+        <source>Select a row to see it in full here</source>
+        <translation>Жолды толық көру үшін оны таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableRowDetails.qml" line="+1"/>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
     </message>
 </context>
 <context>
@@ -17569,11 +18981,47 @@ Input-ID: </source>
     </message>
 </context>
 <context>
+    <name>TestMailPanel</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>Test mail recipient</source>
+        <translation>Сынақ хатын алушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>E-mail address</source>
+        <translation>Электрондық пошта мекенжайы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>Send test mail</source>
+        <translation>Сынақ хатын жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Хат сақталған параметрлермен жіберіледі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>The server took the test mail and sends it now. Whether it was delivered is written in the log of the server</source>
+        <translation>Сервер сынақ хатын қабылдап, оны жіберуде. Оның жеткізілген-жеткізілмегені сервер журналында жазылады</translation>
+    </message>
+</context>
+<context>
     <name>TextInputElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/TextInputElementView.qml" line="+22"/>
         <source>Enter the correct value</source>
         <translation>Дұрыс мәнді енгізіңіз</translation>
+    </message>
+</context>
+<context>
+    <name>ThumbnailDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ThumbnailDecorator.qml" line="+1"/>
+        <source>Settings</source>
+        <translation>Параметрлер</translation>
     </message>
 </context>
 <context>
@@ -18153,6 +19601,66 @@ Input-ID: </source>
         <source>Custom</source>
         <translation>Арнайы</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Jan</source>
+        <translation>қаң</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Feb</source>
+        <translation>ақп</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Mar</source>
+        <translation>нау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Apr</source>
+        <translation>сәу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>May</source>
+        <translation>мам</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Jun</source>
+        <translation>мау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Jul</source>
+        <translation>шіл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Aug</source>
+        <translation>там</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Sep</source>
+        <translation>қыр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Oct</source>
+        <translation>қаз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Nov</source>
+        <translation>қар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Dec</source>
+        <translation>жел</translation>
+    </message>
 </context>
 <context>
     <name>TimeFilterParamView</name>
@@ -18252,6 +19760,164 @@ Input-ID: </source>
     </message>
 </context>
 <context>
+    <name>TreeExplorerView</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>No matching items</source>
+        <translation>Сәйкес элементтер жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Try a different search</source>
+        <translation>Іздеу сұрауын өзгертіп көріңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Root</source>
+        <translation>Түбір</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>New item</source>
+        <translation>Жаңа элемент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Search in %1</source>
+        <translation>%1 ішінен іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>This folder is empty</source>
+        <translation>Бұл қалта бос</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Create an item to start this level</source>
+        <translation>Осы деңгейді бастау үшін элемент жасаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Select a row to work with it</source>
+        <translation>Жұмыс істеу үшін жолды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Press Edit or F2 to change this row</source>
+        <translation>Бұл жолды өзгерту үшін «Өңдеу» түймесін немесе F2 пернесін басыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Untitled item</source>
+        <translation>Атаусыз элемент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Back to the parent level</source>
+        <translation>Жоғарғы деңгейге оралу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>%1 items</source>
+        <translation>Элементтер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>%1 of %2 items</source>
+        <translation>%2 элементтің %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Fill in this feature before giving it children</source>
+        <translation>Ішкі элементтер қоспас бұрын осы функцияны толтырыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Done</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Ашу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Show what is inside the selected row</source>
+        <translation>Таңдалған жолдың ішіндегісін көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Rename</source>
+        <translation>Атын өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Move</source>
+        <translation>Жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Remove %1</source>
+        <translation>%1 жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>More commands</source>
+        <translation>Басқа командалар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Move here</source>
+        <translation>Осында жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Editing - Tab moves on, Enter applies, Esc discards</source>
+        <translation>Өңдеу – Tab: келесі, Enter: қолдану, Esc: бас тарту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Open the level you want it in, then press Move here</source>
+        <translation>Қажетті деңгейді ашып, «Осында жылжыту» түймесін басыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>%1 rows ticked - Remove works on all of them</source>
+        <translation>Белгіленген жолдар: %1 – «Жою» олардың барлығына қолданылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Drag to resize, double-click to reset the columns</source>
+        <translation>Өлшемін өзгерту үшін сүйреңіз, бағандарды ысыру үшін екі рет басыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Open a row with Edit and fill in the missing values.</source>
+        <translation>Жолды «Өңдеу» арқылы ашып, жетіспейтін мәндерді толтырыңыз.</translation>
+    </message>
+</context>
+<context>
     <name>TreeViewElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/TreeViewElementView.qml" line="+26"/>
@@ -18277,6 +19943,14 @@ Input-ID: </source>
         <location line="+17"/>
         <source>Uncheck All</source>
         <translation>Барлығын алу</translation>
+    </message>
+</context>
+<context>
+    <name>TubePolylineParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/TubePolylineParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Тұйықталған</translation>
     </message>
 </context>
 <context>

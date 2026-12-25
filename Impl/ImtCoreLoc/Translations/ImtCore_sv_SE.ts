@@ -176,6 +176,85 @@
     </message>
 </context>
 <context>
+    <name>AffineTransformationParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation X</source>
+        <translation>Förskjutning X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation Y</source>
+        <translation>Förskjutning Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Transformation</source>
+        <translation>Transformation</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Återställ</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Centrum X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Centrum Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Innerradie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Ytterradie</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusSegmentParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Centrum X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Centrum Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Innerradie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Ytterradie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Begin angle</source>
+        <translation>Startvinkel</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>End angle</source>
+        <translation>Slutvinkel</translation>
+    </message>
+</context>
+<context>
     <name>ApplicationInfoProvider</name>
     <message>
         <location filename="../../../Qml/imtgui/Application/ApplicationInfoProvider.qml" line="+109"/>
@@ -9718,6 +9797,29 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>CircleParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>Centrum X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Centrum Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Radius</source>
+        <translation>Radie</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Oriented outside</source>
+        <translation>Riktad utåt</translation>
+    </message>
+</context>
+<context>
     <name>ClearableComboBoxElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/ClearableComboBoxElementView.qml" line="+75"/>
@@ -13841,6 +13943,24 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>DocumentDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Det gick inte att spara ändringarna</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The server did not confirm the changes. The document was not saved.</source>
+        <translation>Servern bekräftade inte ändringarna. Dokumentet sparades inte.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The editor was closed before its changes were saved</source>
+        <translation>Redigeraren stängdes innan dess ändringar hade sparats</translation>
+    </message>
+</context>
+<context>
     <name>DocumentHistoryDialog</name>
     <message>
         <location filename="../../../Qml/imtdocgui/DocumentHistoryDialog.qml" line="+18"/>
@@ -16102,6 +16222,29 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>Line2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 X</source>
+        <translation>Punkt 1 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 Y</source>
+        <translation>Punkt 1 Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 X</source>
+        <translation>Punkt 2 X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 Y</source>
+        <translation>Punkt 2 Y</translation>
+    </message>
+</context>
+<context>
     <name>Loading</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/Loading.qml" line="+20"/>
@@ -16455,6 +16598,11 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <source>%1 new notifications while you were away</source>
         <translation>%1 nya aviseringar medan du var borta</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>Save or close your edited documents before opening a notification in another organization.</source>
+        <translation>Spara eller stäng dina redigerade dokument innan du öppnar en avisering i en annan organisation.</translation>
+    </message>
 </context>
 <context>
     <name>NotificationDelegate</name>
@@ -16659,6 +16807,39 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
         <location line="+102"/>
         <source>Per page:</source>
         <translation>Per sida:</translation>
+    </message>
+</context>
+<context>
+    <name>ParallelogramParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner X</source>
+        <translation>Hörn X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner Y</source>
+        <translation>Hörn Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: X</source>
+        <translation>Axel X: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: Y</source>
+        <translation>Axel X: Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: X</source>
+        <translation>Axel Y: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: Y</source>
+        <translation>Axel Y: Y</translation>
     </message>
 </context>
 <context>
@@ -17590,11 +17771,32 @@ Om det var du, logga in eller återställ ditt lösenord om du har glömt det. A
     </message>
 </context>
 <context>
+    <name>PolygonParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/PolygonParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Sluten</translation>
+    </message>
+</context>
+<context>
     <name>PopupDecoratorGql</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/PopupDecoratorGql.qml" line="+310"/>
         <source>No data</source>
         <translation>Inga data</translation>
+    </message>
+</context>
+<context>
+    <name>Position2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
     </message>
 </context>
 <context>
@@ -19329,6 +19531,29 @@ Fel: 0</translation>
     </message>
 </context>
 <context>
+    <name>Rectangle2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Left</source>
+        <translation>Vänster</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Top</source>
+        <translation>Överkant</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Right</source>
+        <translation>Höger</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Bottom</source>
+        <translation>Nederkant</translation>
+    </message>
+</context>
+<context>
     <name>RemoteCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+180"/>
@@ -19624,6 +19849,11 @@ Fel: 0</translation>
         <location line="+4"/>
         <source>Month</source>
         <translation>Månad</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SchedulerParamEditor.qml" line="+1"/>
+        <source>Off</source>
+        <translation>Av</translation>
     </message>
 </context>
 <context>
@@ -20115,6 +20345,44 @@ Fel: 0</translation>
     <message>
         <source>%1: the data are invalid or incomplete</source>
         <translation>%1: data är ogiltiga eller ofullständiga</translation>
+    </message>
+</context>
+<context>
+    <name>ShapeNodeListEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Node</source>
+        <translation>Nod</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube min</source>
+        <translation>Rör min.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube max</source>
+        <translation>Rör max.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Insert</source>
+        <translation>Infoga</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Ta bort</translation>
     </message>
 </context>
 <context>
@@ -25215,6 +25483,14 @@ Indata-ID: </translation>
         <location line="+17"/>
         <source>Uncheck All</source>
         <translation>Avmarkera alla</translation>
+    </message>
+</context>
+<context>
+    <name>TubePolylineParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/TubePolylineParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Sluten</translation>
     </message>
 </context>
 <context>
