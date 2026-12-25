@@ -3,6 +3,9 @@
 
 
 // Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QMessageAuthenticationCode>
 #include <QtCore/QUrl>
 #include <QtCore/QFile>
@@ -104,11 +107,24 @@ IGqlClient::GqlResult CWebSocketClientComp::SendRequest(GqlRequestPtr requestPtr
 		QCoreApplication::processEvents();
 		QWriteLocker writeLock(&m_queryDataMapLock);
 		if (m_queryDataMap.contains(key)){
-			imtgql::CGqlResponse* responsePtr = new imtgql::CGqlResponse(requestPtr);
-			responsePtr->SetResponseData(m_queryDataMap.value(key));
-			retVal.SetPtr(responsePtr);
+			const QueryData queryData = m_queryDataMap.take(key);
+			if (queryData.httpStatus >= 400){
+				// The same result as over HTTP (see CApiClientComp)
+				const QString message = QJsonDocument::fromJson(queryData.body).object()
+							.value(QStringLiteral("errors")).toArray().at(0).toObject()
+							.value(QStringLiteral("message")).toString();
+				const bool isAccessDenied = (queryData.httpStatus == 401) || (queryData.httpStatus == 403);
 
-			m_queryDataMap.remove(key);
+				return {
+							{},
+							isAccessDenied ? EC_ACCESS_DENIED : EC_NETWORK,
+							message.isEmpty() ? QStringLiteral("HTTP status %1").arg(queryData.httpStatus) : message,
+							queryData.httpStatus};
+			}
+
+			imtgql::CGqlResponse* responsePtr = new imtgql::CGqlResponse(requestPtr);
+			responsePtr->SetResponseData(queryData.body);
+			retVal.SetPtr(responsePtr);
 
 			return {retVal, EC_NONE, {}};
 		}
@@ -438,10 +454,13 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 	else if (methodType == imthttp::CWebSocketRequest::MT_QUERY_DATA){
 		// Envelope is {"type":"query_data","id":"...","payload":{...GQL JSON...}}.
 		// Callers of SendRequest expect the GraphQL body only.
-		QByteArray gqlBody = webSocketRequest->GetBody();
+		QueryData queryData;
+		QByteArray& gqlBody = queryData.body;
+		gqlBody = webSocketRequest->GetBody();
 		{
 			const QJsonDocument envelope = QJsonDocument::fromJson(gqlBody);
 			if (envelope.isObject()){
+				queryData.httpStatus = envelope.object().value(QStringLiteral("status")).toInt();
 				const QJsonValue payloadVal = envelope.object().value(QStringLiteral("payload"));
 				if (payloadVal.isObject()){
 					gqlBody = QJsonDocument(payloadVal.toObject()).toJson(QJsonDocument::Compact);
@@ -452,7 +471,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 			}
 		}
 		QWriteLocker writeLock(&m_queryDataMapLock);
-		m_queryDataMap.insert(webSocketRequest->GetRequestId(), gqlBody);
+		m_queryDataMap.insert(webSocketRequest->GetQueryId(), queryData);
 		writeLock.unlock();
 
 		emit EmitQueryDataReceived(1);
@@ -480,7 +499,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 				for (QString& key: headers.keys()){
 					newHttpRequestPtr->SetHeader(key.toUtf8().toLower(), headers.value(key).toString().toUtf8());
 				}
-				newHttpRequestPtr->SetHeader("id", webSocketRequest->GetRequestId());
+				newHttpRequestPtr->SetHeader("id", webSocketRequest->GetQueryId());
 				newHttpRequestPtr->SetBody(body);
 				newHttpRequestPtr->SetConnectionId(m_connectionId);
 				newHttpRequestPtr->SetMethodType(imthttp::CHttpRequest::MT_POST);
@@ -496,7 +515,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 		// Server CSubscriptionManagerComp sends type=query with a correlation id and waits
 		// for type=query_data. Reply with the same envelope (same as SendResponse path).
 		if (methodType == imthttp::CWebSocketRequest::MT_QUERY){
-			const QByteArray queryRequestId = webSocketRequest->GetRequestId();
+			const QByteArray queryRequestId = webSocketRequest->GetQueryId();
 			if (!queryRequestId.isEmpty()){
 				const QByteArray payload = data.isEmpty() ? QByteArrayLiteral("{}") : data;
 				data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")

@@ -197,6 +197,7 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 
 		QByteArray clientId = webSocketRequest->GetClientId();
 		imthttp::ConstResponsePtr responsePtr;
+		QByteArray queryRequestId;
 
 		if (
 			methodType == CWebSocketRequest::MT_CONNECTION_ACK ||
@@ -229,11 +230,12 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 					CHttpRequest* newHttpRequestPtr = dynamic_cast<CHttpRequest*>(requestPtr.GetPtr());
 					if (newHttpRequestPtr != nullptr){
 						newHttpRequestPtr->SetRemoteAddress(webSocketPtr->peerAddress());
-						const QByteArray queryRequestId = webSocketRequest->GetRequestId();
-						if (!queryRequestId.isEmpty() && !webSocketPtr.isNull()){
-							m_server->RegisterSender(queryRequestId, m_connectionId, webSocketPtr.data());
+						const QByteArray queryId = webSocketRequest->GetQueryId();
+						if (!queryId.isEmpty() && !webSocketPtr.isNull()){
+							queryRequestId = newHttpRequestPtr->GetRequestId();
+							m_server->RegisterQuery(queryRequestId, queryId, webSocketPtr.data());
 						}
-	
+
 						QJsonDocument document = QJsonDocument::fromJson(textMessage.toUtf8());
 						QJsonObject object = document.object();
 						QByteArray body = object.value("payload").toObject().value("data").toString().toUtf8();
@@ -255,11 +257,6 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 							newHttpRequestPtr->SetHeader(QByteArrayLiteral("x-forwarded-for"), forwardedFor);
 						}
 
-						// Correlate the HTTP response with the WS query id (agent CWebSocketClientComp
-						// waits for type=query_data with this id).
-						if (!queryRequestId.isEmpty()){
-							newHttpRequestPtr->SetHeader(QByteArrayLiteral("id"), queryRequestId);
-						}
 						newHttpRequestPtr->SetBody(body);
 						newHttpRequestPtr->SetConnectionId(m_connectionId);
 						newHttpRequestPtr->SetMethodType(CHttpRequest::MT_POST);
@@ -271,23 +268,21 @@ void CWebSocketThread::ProcessTextMessage(const QString& textMessage)
 			}
 			else{
 				responsePtr = m_requestServerHandlerPtr->ProcessRequest(*webSocketRequest);
+				if (methodType == CWebSocketRequest::MT_STOP){
+					ReleaseSubscription(webSocketRequest->GetQueryId());
+				}
 			}
 		}
 
 		if (responsePtr.IsValid()){
-			QByteArray data = responsePtr->GetData();
-			if (methodType == CWebSocketRequest::MT_QUERY){
-				const QByteArray queryRequestId = webSocketRequest->GetRequestId();
-				if (!queryRequestId.isEmpty()){
-					const QByteArray payload = data.isEmpty() ? QByteArrayLiteral("{}") : data;
-					data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
-								+ queryRequestId
-								+ QByteArrayLiteral("\",\"payload\":")
-								+ payload
-								+ QByteArrayLiteral("}");
-				}
+			// A handler without workers answers a query at once, the same way as a worker does later
+			if (!queryRequestId.isEmpty()){
+				m_server->SendResponse(queryRequestId, responsePtr);
 			}
-			emit SendTextMessage(data);
+			else{
+				QByteArray data = responsePtr->GetData();
+				emit SendTextMessage(data);
+			}
 		}
 
 		if (isRequestSaved){
@@ -356,6 +351,24 @@ void CWebSocketThread::ReleaseRequests()
 	// Their destructors call OnRequestDestroyed on publishers, cleanly unregistering subscriptions
 	qDeleteAll(m_requestList);
 	m_requestList.clear();
+}
+
+
+void CWebSocketThread::ReleaseSubscription(const QByteArray& subscriptionId)
+{
+	// A start refused for an ID already in use leaves a second request with the same ID
+	for (qsizetype index = m_requestList.size() - 1; index >= 0; --index){
+		if (m_requestList[index]->GetQueryId() != subscriptionId){
+			continue;
+		}
+
+		CWebSocketRequest* requestPtr = m_requestList.takeAt(index);
+		const QByteArray requestId = requestPtr->GetRequestId();
+
+		// The destructor waits for a publisher that is sending to the subscription: the route is removed after it
+		delete requestPtr;
+		m_server->UnregisterSender(requestId);
+	}
 }
 
 

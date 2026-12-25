@@ -169,7 +169,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::RegisterSubscription(const imth
 	// Capture all data from the request immediately - the CWebSocketRequest is parented
 	// to QWebSocket via setParent(m_socket) in CWebSocketThread, so it can be
 	// cascade-destroyed if the socket disconnects during processing.
-	const QByteArray subscriptionId = webSocketRequest->GetRequestId();
+	const QByteArray subscriptionId = webSocketRequest->GetQueryId();
 
 	if (subscriptionId.isEmpty()){
 		return CreateErrorResponse(QByteArrayLiteral("Unable to register subscription with empty subscription-ID"), request);
@@ -395,7 +395,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::UnregisterSubscription(const im
 		return imthttp::ConstResponsePtr();
 	}
 
-	const QByteArray subscriptionId = webSocketRequest->GetRequestId();
+	const QByteArray subscriptionId = webSocketRequest->GetQueryId();
 	const QByteArray connectionId = webSocketRequest->GetConnectionId();
 	Q_ASSERT(!connectionId.isEmpty());
 
@@ -459,7 +459,7 @@ imthttp::ConstResponsePtr CWebSocketServletComp::CreateErrorResponse(
 	if (subscriptionId.isEmpty()){
 		auto webSocketRequestPtr = dynamic_cast<const imthttp::CWebSocketRequest*>(&request);
 		if (webSocketRequestPtr != nullptr){
-			subscriptionId = QString::fromUtf8(webSocketRequestPtr->GetRequestId());
+			subscriptionId = QString::fromUtf8(webSocketRequestPtr->GetQueryId());
 		}
 	}
 

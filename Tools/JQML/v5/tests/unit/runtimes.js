@@ -37,6 +37,8 @@ function built(){
     // and the canvas paths as globalThis.Path2D
     Object.defineProperty(context, 'Path2D', { get: () => globalThis.Path2D, configurable: true })
     for(let name of ['fetch', 'URL', 'location']) Object.defineProperty(context, name, { get: () => globalThis[name], configurable: true })
+    // the timers and the clock of RemoteScreen, and its peer connection as globalThis.RTCPeerConnection
+    for(let name of ['setInterval', 'clearInterval', 'performance', 'RTCPeerConnection']) Object.defineProperty(context, name, { get: () => globalThis[name], configurable: true })
     vm.createContext(context)
     vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../dist/core.js'), 'utf8'), context)
     let JQ = context.JQ

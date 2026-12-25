@@ -62,6 +62,10 @@ public:
 	void SetRequestHandler(const IRequestServlet* requestHandlerPtr);
 	MethodType GetMethodType() const;
 	void SetMethodType(MethodType methodType);
+	/**
+		Get the ID of the query or of the subscription ("id" of the message). It is chosen by the other side and is unique in its connection
+		only: use \c GetRequestId to send a response.
+	*/
 	QByteArray GetQueryId() const;
 	void RegisterRequestEventHandler(IRequestEventHandler* requestEventHandler);
 	void SetCommandId(const QByteArray& commandId);
@@ -78,6 +82,9 @@ public:
 	virtual QByteArray GetCommandId() const override;
 	virtual CommandParams GetCommandParams() const override;
 	virtual QByteArray GetBody() const override;
+	/**
+		Get the unique ID of this object. It is created here and never taken from the message.
+	*/
 	virtual QByteArray GetRequestId() const override;
 	virtual bool ParseDeviceData(QIODevice& device) override;
 	virtual bool IsConnectionPersistent() const override;
