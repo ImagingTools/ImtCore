@@ -5,6 +5,7 @@
 // - the connection state, viewOnly and the size of the desktop as the helper gives them;
 // - input over the data channels: presses (Qt buttons as DOM buttons), moves, the wheel in Windows units, keys by code,
 //   points of the item as fractions of the video fitted in it; nothing while view-only or not controlling;
+// - the monitors of the format, selectMonitor() asks the helper for another one;
 // - the feedback of the bitrate controller goes every 250 ms.
 // The cases run on the sources (Runtime/) and on the built runtime the bundles take (dist/core.js).
 const test = require('node:test')
@@ -199,6 +200,39 @@ function cases(name, runtime){
         item.stop()
         assert.equal(pc.closed, true)
         item.destroy()
+    })
+
+    test(name + ': the monitors come with the format, another one is asked for', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item, control } = await connected(true)
+        // a helper of stage 1 gives no monitors
+        assert.deepEqual(plain(item.monitors), [])
+        assert.equal(item.monitor, -1)
+        control.onmessage({ data: JSON.stringify({ t: 'format', cw: 1280, ch: 1024, monitor: 1, monitors: [
+            { name: '\\\\.\\DISPLAY1', x: 0, y: 0, w: 1920, h: 1080, primary: true },
+            { name: '\\\\.\\DISPLAY2', x: 1920, y: 0, w: 1280, h: 1024 },
+            { name: 'broken', w: 0, h: 600 },
+            'not a monitor',
+        ] }) })
+        assert.deepEqual(plain(item.monitors), [
+            { name: '\\\\.\\DISPLAY1', x: 0, y: 0, width: 1920, height: 1080, primary: true },
+            { name: '\\\\.\\DISPLAY2', x: 1920, y: 0, width: 1280, height: 1024, primary: false },
+        ])
+        assert.equal(item.monitor, 1)
+        assert.equal(item.remoteWidth, 1280)
+        // asking is no input: a view-only viewer may change what it sees
+        control.sent.length = 0
+        assert.equal(item.selectMonitor(0), true)
+        assert.equal(item.selectMonitor(-1), true)
+        assert.equal(item.selectMonitor(1.5), false)
+        assert.equal(item.selectMonitor(-2), false)
+        assert.deepEqual(plain(control.sent), [{ t: 'monitor', index: 0 }, { t: 'monitor', index: -1 }])
+        // an index the list does not have is no monitor
+        control.onmessage({ data: JSON.stringify({ t: 'format', cw: 1920, ch: 1080, monitor: 5, monitors: [{ w: 1920, h: 1080 }] }) })
+        assert.equal(item.monitor, -1)
+        assert.equal(item.monitors.length, 1)
+        item.stop()
+        assert.equal(item.selectMonitor(0), false)
     })
 
     test(name + ': view-only takes no input', async () => {

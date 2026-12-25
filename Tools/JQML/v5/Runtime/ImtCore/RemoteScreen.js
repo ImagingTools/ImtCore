@@ -7,6 +7,8 @@
 // - presses, moves, the wheel and keys (by KeyboardEvent.code) go to the remote computer while the item may control it:
 //   controlEnabled and not viewOnly (the helper's own word in welcome and format). The item takes the press, so it
 //   gets the keys with the active focus; keys are released when it loses the focus or the page is hidden;
+// - the monitors of the remote computer come with every format; selectMonitor() shows another one (to every viewer
+//   of the session: they share one capture);
 // - frame timings ("f", "fp") and clock pings give the latency; every 250 ms the queueing delay goes back ("fb") for
 //   the helper's bitrate controller.
 const engine = require('../Core/engine')
@@ -35,6 +37,26 @@ function iceServerList(servers){
             }
             list.push(item)
         }
+    }
+    return list
+}
+
+// the monitors of the helper's format as the item gives them; what is not a monitor is left out
+function monitorList(monitors){
+    let list = []
+    if(!Array.isArray(monitors)) return list
+    for(let monitor of monitors){
+        if(!monitor || typeof monitor !== 'object') continue
+        let width = monitor.w | 0, height = monitor.h | 0
+        if(width <= 0 || height <= 0) continue
+        list.push({
+            name: typeof monitor.name === 'string' ? monitor.name : '',
+            x: monitor.x | 0,
+            y: monitor.y | 0,
+            width,
+            height,
+            primary: !!monitor.primary,
+        })
     }
     return list
 }
@@ -301,15 +323,20 @@ class RemoteScreen extends Item {
             this.$clock = { offset: best.offset, rtt }
             break
         }
-        case 'format':
+        case 'format': {
             this.$format = message
+            let monitors = monitorList(message.monitors)
+            let monitor = Number.isInteger(message.monitor) && message.monitor < monitors.length ? message.monitor : -1
             engine.batch(() => {
                 this.$write(RemoteScreen.REMOTEWIDTH, message.cw | 0)
                 this.$write(RemoteScreen.REMOTEHEIGHT, message.ch | 0)
+                if(JSON.stringify(monitors) !== JSON.stringify(this.$v[RemoteScreen.MONITORS])) this.$write(RemoteScreen.MONITORS, monitors)
+                this.$write(RemoteScreen.MONITOR, monitor)
             })
             this.$setViewOnly(!!message.viewOnly)
             this.$applyCursor()
             break
+        }
         case 'stats':
             this.$hostStats = message
             break
@@ -662,6 +689,12 @@ class RemoteScreen extends Item {
         this.$sendControl({ t: 'key' })
     }
 
+    // another monitor of the remote computer (an index of monitors, -1: the primary one); false when not connected
+    selectMonitor(index){
+        if(!Number.isInteger(index) || index < -1) return false
+        return this.$sendControl({ t: 'monitor', index })
+    }
+
     // the page in full screen; there Win, Alt+Tab and Esc go to the remote computer (Keyboard Lock, secure pages)
     toggleFullScreen(){
         if(typeof document === 'undefined') return
@@ -711,6 +744,10 @@ defineType(RemoteScreen, {
         viewOnly: { kind: 'bool', readonly: true },
         remoteWidth: { kind: 'int', readonly: true },
         remoteHeight: { kind: 'int', readonly: true },
+        // the monitors of the remote computer: [{ name, x, y, width, height, primary }], null until the helper says;
+        // monitor is the index of the one shown
+        monitors: { kind: 'var', readonly: true, initial: null },
+        monitor: { kind: 'int', readonly: true, initial: -1 },
         route: { kind: 'string', readonly: true },
         // latencyMs, latencyP95Ms, fps, kbps, targetKbps, width, height, lossRatio, rttMs, encoder, decoder, route, ...
         statistics: { kind: 'var', readonly: true },
