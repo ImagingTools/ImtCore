@@ -31,6 +31,27 @@ private slots:
 	void ConnectionThreadsStopWhenComponentIsDestroyedTest();
 	void UnchangedSslSettingsKeepConnectionsOfNotListeningServerTest();
 	void SubscriptionsAreReleasedWhenComponentIsDestroyedTest();
+
+	// The clients share the threads of the server
+	void ManyClientsAreServedByFewThreadsTest();
+	void MessagesOfAClientKeepTheirOrderTest();
+	void MessageWithTheTextOfAnAnswerKeepsItsOrderTest();
+	void AnswerIsFoundByItsTypeTest_data();
+	void AnswerIsFoundByItsTypeTest();
+	void AnswerDoesNotWaitForTheRequestsTest();
+
+	// The IDs of the clients do not decide who gets a response
+	void ClientsWithEqualSubscriptionIdsGetTheirOwnDataTest();
+	void SubscriptionIdDoesNotTakeTheIdOfAnotherClientTest();
+	void StoppedSubscriptionIsReleasedTest();
+	void SubscriptionsAreReleasedWhenClientDisconnectsTest();
+
+	// The queries are processed by the real manager of the workers
+	void QueriesAreAnsweredByWorkersTest();
+	void AnswerKeepsTheIdOfTheQueryTest_data();
+	void AnswerKeepsTheIdOfTheQueryTest();
+	void FailedQueryIsAnsweredTest();
+	void QueryOfAGoneClientIsDroppedTest();
 };
 
 

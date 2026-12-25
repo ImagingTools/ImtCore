@@ -168,8 +168,7 @@ bool CWebSocketClientComp::SendResponse(const QByteArray& /*requestId*/, imthttp
 	const imthttp::CHttpResponse* httpResponsePtr = dynamic_cast<const imthttp::CHttpResponse*>(response.GetPtr());
 	if (httpResponsePtr != nullptr && !body.isEmpty()){
 		imthttp::IResponse::Headers headers = response->GetHeaders();
-		body = QStringLiteral(R"({"type": "query_data","id": "%1","payload": %2})")
-				   .arg(headers.value("id"), body).toUtf8();
+		body = imthttp::CWebSocketRequest::CreateQueryAnswer(headers.value("id"), body);
 	}
 
 	return SendData(body);
@@ -517,12 +516,7 @@ void CWebSocketClientComp::OnWebSocketTextMessageReceived(const QString& message
 		if (methodType == imthttp::CWebSocketRequest::MT_QUERY){
 			const QByteArray queryRequestId = webSocketRequest->GetQueryId();
 			if (!queryRequestId.isEmpty()){
-				const QByteArray payload = data.isEmpty() ? QByteArrayLiteral("{}") : data;
-				data = QByteArrayLiteral("{\"type\":\"query_data\",\"id\":\"")
-							+ queryRequestId
-							+ QByteArrayLiteral("\",\"payload\":")
-							+ payload
-							+ QByteArrayLiteral("}");
+				data = imthttp::CWebSocketRequest::CreateQueryAnswer(queryRequestId, data);
 			}
 		}
 		webSocketPtr->sendTextMessage(data);

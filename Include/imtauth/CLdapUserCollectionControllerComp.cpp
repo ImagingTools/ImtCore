@@ -24,6 +24,7 @@
 #include <iprm/CTextParam.h>
 
 // ImtCore includes
+#include <imtbase/CThreadWorkScope.h>
 #include <imtauth/CUserInfo.h>
 
 
@@ -310,9 +311,13 @@ void CLdapUserCollectionControllerComp::CheckLdapUsersThread::run()
 
 	while (!isInterruptionRequested()){
 		QByteArrayList expectedUserIds = GetLdapUserIds();
-		imtbase::ICollectionInfo::Ids actualUserIds = m_parent.GetElementIds();
 
 		{
+			// What the check has taken, such as a connection to the database, is not kept during the pause
+			imtbase::CThreadWorkScope workScope;
+
+			imtbase::ICollectionInfo::Ids actualUserIds = m_parent.GetElementIds();
+
 			istd::CChangeGroup changeGroup(&m_parent);
 
 			for (const QByteArray& userId : actualUserIds){

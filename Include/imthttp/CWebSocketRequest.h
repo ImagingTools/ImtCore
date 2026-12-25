@@ -63,10 +63,17 @@ public:
 	MethodType GetMethodType() const;
 	void SetMethodType(MethodType methodType);
 	/**
-		Get the ID of the query or of the subscription ("id" of the message). It is chosen by the other side and is unique in its connection
-		only: use \c GetRequestId to send a response.
+		The ID that the client has given to the message: of its subscription or its query. Another client can use the same one.
+		The ID of the request (GetRequestId()) is made by the server and is unique: the responses are sent by it.
 	*/
 	QByteArray GetQueryId() const;
+
+	/**
+		Create the message (type query_data) that answers a query.
+		\param queryId	The ID that the other side has given to its query (see GetQueryId()), any text.
+		\param payload	The data of the answer, a JSON value. An empty one becomes an empty object.
+	*/
+	static QByteArray CreateQueryAnswer(const QByteArray& queryId, const QByteArray& payload);
 	void RegisterRequestEventHandler(IRequestEventHandler* requestEventHandler);
 	void SetCommandId(const QByteArray& commandId);
 	QByteArray GetConnectionId() const;

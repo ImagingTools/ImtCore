@@ -3,6 +3,7 @@
 
 
 // ImtCore includes
+#include <imtbase/CThreadWorkScope.h>
 #include <imthttp/ITransport.h>
 #include <imthttp/CWorkerThread.h>
 #include <imthttp/CWebSocketRequest.h>
@@ -40,6 +41,9 @@ void CWorker::ProcessRequest(const IRequest* request, const QByteArray& subComma
 
 			qDebug() << "Start process " << request->GetCommandId();
 
+			// What the servlet has taken for the request is given back before the response is sent
+			imtbase::CThreadWorkScope workScope;
+
 			responsePtr = ExecuteServlet(m_requestServletPtr.GetPtr(), *request, subCommandId);
 		}
 
@@ -51,7 +55,7 @@ void CWorker::ProcessRequest(const IRequest* request, const QByteArray& subComma
 	// The worker is free again whatever the servlet did
 	m_workerThread->SetStatus(CWorkerThread::ST_CLOSE);
 
-	m_workerThread->NotifyFinished(request, subCommandId);
+	m_workerThread->NotifyFinished(request);
 }
 
 

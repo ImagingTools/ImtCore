@@ -34,6 +34,7 @@
 
 // ImtCore includes
 #include <imtcore/Version.h>
+#include <imtbase/CThreadWorkScope.h>
 #include <imtbase/IObjectCollectionIterator.h>
 #include <imtauth/CUserGroupFilter.h>
 #include <imtauth/CUserGroupInfo.h>
@@ -45,7 +46,7 @@ namespace imtauth
 
 
 // First ImtCore version storing the system infos of a user group (see CUserGroupInfo::Serialize).
-static const quint32 s_minSystemInfoImtCoreVersion = 23950;
+constexpr quint32 s_minSystemInfoImtCoreVersion = 23950;
 
 
 #ifdef Q_OS_WIN
@@ -2149,6 +2150,9 @@ void CLdapUserGroupSynchronizerComp::SynchronizationThread::run()
 		}
 
 		if (isEnabled){
+			// What the check has taken, such as a connection to the database, is not kept during the pause
+			imtbase::CThreadWorkScope workScope;
+
 			if (!m_parent.IsSystemFlagStored()){
 				// The mirrored groups would be stored without the LDAP flag and could not be recognized again.
 				if (!isVersionErrorReported){

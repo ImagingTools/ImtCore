@@ -3,8 +3,8 @@
 
 
 // Qt includes
-#include <QtCore/QThread>
 #include <QtCore/QMutex>
+#include <QtCore/QObject>
 
 // STL includes
 #include <atomic>
@@ -21,25 +21,30 @@ namespace imthttp
 
 class CMultiThreadServer;
 
-class CSocketThread:
-			public QThread,
+
+/**
+	A connection of the server. It lives in one of the threads of the server together with its socket, a thread serves many connections:
+	the requests are handled by other threads (see CWorkerManagerComp), so an idle connection costs only its socket.
+*/
+class CTcpConnection:
+			public QObject,
 			virtual public IRequestServlet,
 			virtual public ITransport
 {
 	Q_OBJECT
 public:
-	enum Status
-	{
-		ST_START,
-		ST_PROCESS,
-		ST_CLOSE
-	};
+	CTcpConnection(qintptr socketDescriptor, bool isSecureConnection, const QSslConfiguration& sslConfiguration, CMultiThreadServer& server);
+	~CTcpConnection();
 
-	explicit CSocketThread(qintptr ID, bool secureConnection, const QSslConfiguration& sslConfiguration, CMultiThreadServer *parent);
-	void SetSocketDescriptor(qintptr socketDescriptor);
-	qintptr GetSocketDescriptor();
-	void SetSocketStatus(Status socketStatus);
-	Status GetSocketStatus();
+	/**
+		Create the socket. It should be called in the thread of the connection.
+	*/
+	void Start();
+
+	/**
+		The connection does not work any more: tell the server, that deletes this object.
+	*/
+	void Finish();
 
 	/**
 		Get the ID of the request the connection processes. It can be called from any thread: the server compares it with the ID of
@@ -47,9 +52,6 @@ public:
 	*/
 	[[nodiscard]] QByteArray GetRequestId() const;
 	imthttp::IRequestServlet* GetRequestServlet();
-
-	[[nodiscard]] bool IsSecureConnection() const;
-	void EnableSecureConnection(bool isSecureConnection = true);
 
 	/**
 		Get the time limits of the connections.
@@ -70,7 +72,7 @@ public:
 
 	/**
 		Remember how the response to the request that is being processed should be sent (see IRequest::IsConnectionPersistent(),
-		IRequest::IsResponseBodyOmitted() and IRequest::IsChunkedResponseAllowed()). It is called by the socket of the thread, the hints are read by the thread that
+		IRequest::IsResponseBodyOmitted() and IRequest::IsChunkedResponseAllowed()). It is called by the socket, the hints are read by the thread that
 		sends the response.
 	*/
 	void SetResponseHints(bool isConnectionClosing, bool isBodyOmitted, bool isChunkedAllowed);
@@ -92,15 +94,12 @@ public:
 
 	/**
 		Send a response with a body that is read by parts (see IStreamingResponse). It can be called from any thread: the response
-		is handed to the socket of the thread, which creates the source of the body and sends the response.
+		is handed to the socket, which creates the source of the body and sends the response.
 		The hints are the properties of the request that is answered, see SetResponseHints().
 	*/
 	bool SendStreamingResponse(const ConstResponsePtr& response, bool isConnectionClosing, bool isBodyOmitted, bool isChunkedAllowed) const;
 
 	virtual imthttp::IRequestUniquePtr CreateRequest() const;
-
-	// reimplemented (QThread)
-	virtual void run() override;
 
 	// reimplemented (IRequestHandler)
 	virtual bool IsCommandSupported(const QByteArray& commandId) const override;
@@ -110,27 +109,25 @@ public:
 	virtual bool SendData(const QByteArray& data) const override;
 
 Q_SIGNALS:
-	void Error(QTcpSocket::SocketError socketerror);
-	void SocketDisconnected(QByteArray requestId);
+	void Finished();
 	void OnSendResponse(QByteArray data) const;
 	void OnSendStreamingResponse(imthttp::ConstResponsePtr response, bool isConnectionClosing, bool isBodyOmitted, bool isChunkedAllowed) const;
-	void Abort();
 
 private:
-	CMultiThreadServer* m_server;
-	qintptr m_socketDescriptor;
+	CMultiThreadServer& m_server;
+	const qintptr m_socketDescriptor;
+	const bool m_isSecureConnection;
+	const QSslConfiguration m_sslConfiguration;
 	const imthttp::IProtocolEngine* m_enginePtr;
 	imthttp::IRequestServlet* m_requestHandlerPtr;
-	mutable QMutex m_socketDescriptorMutex;
-	mutable QMutex m_statusMutex;
-	Status m_status;
 	istd::TDelPtr<CSocket> m_socket;
-	bool m_isSecureConnection;
+	bool m_isFinished = false;
+
 	std::atomic<bool> m_isConnectionClosing;
 	std::atomic<bool> m_isResponseBodyOmitted;
 	std::atomic<bool> m_isChunkedResponseAllowed;
-	const QSslConfiguration& m_sslConfiguration;
 
+	// The last request of the connection. It is used only in the thread of the connection, the server knows the connection by it
 	mutable QByteArray m_requestId;
 	mutable QMutex m_requestIdMutex;
 };

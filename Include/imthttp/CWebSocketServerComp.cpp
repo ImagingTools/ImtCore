@@ -14,11 +14,54 @@
 
 // ImtCore includes
 #include <imthttp/CWebSocketRequest.h>
-#include <imthttp/CWebSocketThread.h>
+#include <imthttp/CWebSocketConnection.h>
 
 
 namespace imthttp
 {
+
+
+// The answers of the clients are only handed over to the threads that wait for them
+constexpr int s_answerThreadsLimit = 4;
+
+// The clients that wait to be accepted: after a restart of the server all of them connect again at once
+constexpr int s_listenBacklogSize = 1000;
+
+
+// Every client gets a ping in this time. The pings are sent in portions: thousands of them at once would stop the thread of the server,
+// that is also the thread of all sockets
+constexpr int s_pingIntervalMs		= 5000;
+constexpr int s_pingPortionCount	= 50;
+
+
+/**
+	Get the end of a JSON string.
+	\param position	The opening quote.
+	\return	The position of the closing quote, the end of the text if there is none.
+*/
+static qsizetype FindStringEnd(QStringView text, qsizetype position)
+{
+	for (++position; position < text.size(); ++position){
+		if (text[position] == u'\\'){
+			++position;
+		}
+		else if (text[position] == u'"'){
+			return position;
+		}
+	}
+
+	return text.size();
+}
+
+
+static qsizetype SkipSpaces(QStringView text, qsizetype position)
+{
+	while ((position < text.size()) && text[position].isSpace()){
+		++position;
+	}
+
+	return position;
+}
 
 
 // public methods
@@ -57,27 +100,78 @@ QByteArray CWebSocketServerComp::GetProductId()
 }
 
 
-void CWebSocketServerComp::RegisterSender(const QByteArray& senderId, QWebSocket* webSocketPtr)
+void CWebSocketServerComp::RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection)
 {
 	QWriteLocker locker(&m_sendersLock);
 
-	m_senders.insert(senderId, CreateSender(webSocketPtr));
+	InsertSenderLocked(requestId, connection.GetSender());
 }
 
 
-void CWebSocketServerComp::UnregisterSender(const QByteArray& senderId)
+void CWebSocketServerComp::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, const CWebSocketConnection& connection)
 {
 	QWriteLocker locker(&m_sendersLock);
 
-	m_senders.remove(senderId);
+	InsertSenderLocked(requestId, connection.GetSender());
+
+	m_queryIds.insert(requestId, queryId);
 }
 
 
-void CWebSocketServerComp::RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, QWebSocket* webSocketPtr)
+void CWebSocketServerComp::UnregisterSender(const QByteArray& requestId, const CWebSocketConnection& connection)
 {
 	QWriteLocker locker(&m_sendersLock);
 
-	m_pendingQueries.insert(requestId, PendingQuery{queryId, CreateSender(webSocketPtr)});
+	RemoveSenderLocked(requestId, connection.GetSender().data());
+}
+
+
+void CWebSocketServerComp::StartProcessing(std::function<void()> function, bool isAnswer)
+{
+	(isAnswer ? m_answerPool : m_messagePool).start(std::move(function));
+}
+
+
+bool CWebSocketServerComp::IsAnswerMessage(const QString& textMessage)
+{
+	const QStringView text(textMessage);
+
+	// Only the strings and the depth matter: the first "type" of the message itself is searched, not the ones in its data
+	int depth = 0;
+	for (qsizetype position = 0; position < text.size(); ++position){
+		const QChar symbol = text[position];
+		if ((symbol == u'{') || (symbol == u'[')){
+			++depth;
+		}
+		else if ((symbol == u'}') || (symbol == u']')){
+			--depth;
+		}
+		else if (symbol == u'"'){
+			const qsizetype keyBegin = position + 1;
+			position = FindStringEnd(text, position);
+			if ((depth != 1) || (text.mid(keyBegin, position - keyBegin) != QLatin1String("type"))){
+				continue;
+			}
+
+			// A value can be "type" as well, it is not followed by a colon
+			qsizetype valueBegin = SkipSpaces(text, position + 1);
+			if ((valueBegin >= text.size()) || (text[valueBegin] != u':')){
+				continue;
+			}
+
+			valueBegin = SkipSpaces(text, valueBegin + 1);
+
+			return text.mid(valueBegin).startsWith(QLatin1String("\"query_data\""));
+		}
+	}
+
+	return false;
+}
+
+
+int CWebSocketServerComp::GetConnectionCount() const
+{
+	return int(m_connections.size());
 }
 
 
@@ -133,44 +227,46 @@ bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstRespon
 		return false;
 	}
 
-	// A GraphQL query of a client is processed by a worker as an HTTP request, the client waits for the answer as "query_data". A query is
-	// answered once: it is not kept until the connection is closed
-	PendingQuery query;
+	QSharedPointer<CWebSocketSender> senderPtr;
+	bool isQuery = false;
+	{
+		QReadLocker locker(&m_sendersLock);
+
+		senderPtr = m_senders.value(requestId);
+		isQuery = m_queryIds.contains(requestId);
+	}
+
+	if (senderPtr.isNull()){
+		return false;
+	}
+
+	if (!isQuery){
+		return senderPtr->SendData(response->GetData());
+	}
+
+	QByteArray queryId;
 	{
 		QWriteLocker locker(&m_sendersLock);
 
-		query = m_pendingQueries.take(requestId);
+		// A query has one answer
+		const auto found = m_queryIds.constFind(requestId);
+		if (found == m_queryIds.cend()){
+			return false;
+		}
+
+		queryId = *found;
+		RemoveSenderLocked(requestId, senderPtr.data());
 	}
 
-	if (!query.senderPtr.isNull()){
-		return query.senderPtr->SendData(CreateQueryDataMessage(query.queryId, *response));
-	}
-
-	QReadLocker locker(&m_sendersLock);
-
-	CWebSocketSender* sender = m_senders.value(requestId).data();
-	if (sender != nullptr){
-		QByteArray data = response->GetData();
-
-		return sender->SendData(data);
-	}
-
-	return false;
+	return senderPtr->SendData(CreateQueryDataMessage(queryId, *response));
 }
 
 
 bool CWebSocketServerComp::SendRequest(const QByteArray& requestId, ConstRequestPtr& request) const
 {
-	QReadLocker locker(&m_sendersLock);
+	const QSharedPointer<CWebSocketSender> senderPtr = GetSender(requestId);
 
-	CWebSocketSender* sender = m_senders.value(requestId).data();
-	if (sender != nullptr){
-		QByteArray data = request->GetBody();
-
-		return sender->SendData(data);
-	}
-
-	return false;
+	return !senderPtr.isNull() && senderPtr->SendData(request->GetBody());
 }
 
 
@@ -208,6 +304,12 @@ void CWebSocketServerComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	// The threads stay: they keep the network connections to the authorization server
+	m_messagePool.setMaxThreadCount(qMax(1, *m_messageThreadsLimitAttrPtr));
+	m_messagePool.setExpiryTimeout(-1);
+	m_answerPool.setMaxThreadCount(s_answerThreadsLimit);
+	m_answerPool.setExpiryTimeout(-1);
+
 	if (m_sslConfigurationModelCompPtr.IsValid() && m_sslConfigurationManagerCompPtr.IsValid()){
 		BaseClass2::RegisterModel(m_sslConfigurationModelCompPtr.GetPtr(), MI_SSL_CONFIGURATION);
 	}
@@ -224,7 +326,7 @@ void CWebSocketServerComp::OnComponentCreated()
 
 	connect(&m_timer, &QTimer::timeout, this, &CWebSocketServerComp::OnTimeout);
 
-	m_timer.start(5000);
+	m_timer.start(s_pingIntervalMs / s_pingPortionCount);
 
 	m_isInitialized = true;
 }
@@ -330,11 +432,10 @@ bool CWebSocketServerComp::GetSecureConnection(bool& isSecure, QSslConfiguration
 
 bool CWebSocketServerComp::RestartServer()
 {
-	for (CWebSocketThread* webSocketThreadPtr : std::as_const(m_webSocketThreadList)){
-		QWebSocket* webSocketPtr = const_cast<QWebSocket*>(webSocketThreadPtr->GetWebSocket());
-		if (webSocketPtr != nullptr){
-			webSocketPtr->close(QWebSocketProtocol::CloseCodeGoingAway);
-		}
+	// A closed socket is removed from the list
+	const QList<QWebSocket*> webSockets = m_connections.keys();
+	for (QWebSocket* webSocketPtr : webSockets){
+		webSocketPtr->close(QWebSocketProtocol::CloseCodeGoingAway);
 	}
 
 	StopListening();
@@ -416,10 +517,71 @@ void CWebSocketServerComp::MoveToConfiguredPort()
 
 void CWebSocketServerComp::StopConnectionThreads()
 {
-	for (CWebSocketThread* webSocketThreadPtr : std::as_const(m_webSocketThreadList)){
-		webSocketThreadPtr->quit();
-		webSocketThreadPtr->wait();
+	const QHash<QWebSocket*, std::shared_ptr<CWebSocketConnection>> connections = m_connections;
+	m_connections.clear();
+
+	for (auto iter = connections.cbegin(); iter != connections.cend(); ++iter){
+		iter.key()->disconnect(this);
+		iter.value()->Close();
 	}
+
+	// The waiting messages are dropped, the ones that are processed now are finished. A handler can wait for an answer: its pool is the last
+	m_messagePool.waitForDone();
+	m_answerPool.waitForDone();
+
+	for (const std::shared_ptr<CWebSocketConnection>& connectionPtr : connections){
+		connectionPtr->ReleaseRequests();
+	}
+
+	QWriteLocker locker(&m_sendersLock);
+
+	m_senders.clear();
+	m_senderIds.clear();
+	m_queryIds.clear();
+}
+
+
+void CWebSocketServerComp::InsertSenderLocked(const QByteArray& requestId, const QSharedPointer<CWebSocketSender>& senderPtr)
+{
+	const auto found = m_senders.constFind(requestId);
+	if (found != m_senders.cend()){
+		if (*found == senderPtr){
+			return;
+		}
+
+		RemoveSenderLocked(requestId, found->data());
+	}
+
+	m_senders.insert(requestId, senderPtr);
+	m_senderIds[senderPtr.data()].insert(requestId);
+}
+
+
+void CWebSocketServerComp::RemoveSenderLocked(const QByteArray& requestId, const CWebSocketSender* senderPtr) const
+{
+	const auto found = m_senders.constFind(requestId);
+	if ((found == m_senders.cend()) || (found->data() != senderPtr)){
+		return;
+	}
+
+	const auto foundIds = m_senderIds.find(senderPtr);
+	if (foundIds != m_senderIds.end()){
+		foundIds->remove(requestId);
+		if (foundIds->isEmpty()){
+			m_senderIds.erase(foundIds);
+		}
+	}
+
+	m_senders.erase(found);
+	m_queryIds.remove(requestId);
+}
+
+
+QSharedPointer<CWebSocketSender> CWebSocketServerComp::GetSender(const QByteArray& requestId) const
+{
+	QReadLocker locker(&m_sendersLock);
+
+	return m_senders.value(requestId);
 }
 
 
@@ -437,21 +599,6 @@ bool CWebSocketServerComp::ListenAgain(quint16 port)
 	SendErrorMessage(0, QStringLiteral("Web socket server could not be started on port %1").arg(port));
 
 	return false;
-}
-
-
-QSharedPointer<CWebSocketSender> CWebSocketServerComp::CreateSender(QWebSocket* webSocketPtr)
-{
-	// The sender lives in the main thread, but it can be released in another one (SendResponse of a worker): it is deleted in its thread,
-	// after the data it has queued for sending
-	QSharedPointer<CWebSocketSender> senderPtr(new CWebSocketSender(webSocketPtr), &QObject::deleteLater);
-	QThread* mainThread = QCoreApplication::instance()->thread();
-	if (mainThread == nullptr){
-		Q_ASSERT(false);
-	}
-	senderPtr->moveToThread(mainThread);
-
-	return senderPtr;
 }
 
 
@@ -557,6 +704,14 @@ bool CWebSocketServerComp::StartListening(const QHostAddress& address, quint16 p
 	connect(m_webSocketServerPtr.GetPtr(), &QWebSocketServer::acceptError, this, &CWebSocketServerComp::OnAcceptError);
 	connect(m_webSocketServerPtr.GetPtr(), &QWebSocketServer::sslErrors, this, &CWebSocketServerComp::OnSslErrors);
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 3, 0)
+	// The server of the sockets is a child of the WebSocket server, there is no other way to its settings
+	QTcpServer* tcpServerPtr = m_webSocketServerPtr->findChild<QTcpServer*>();
+	if (tcpServerPtr != nullptr){
+		tcpServerPtr->setListenBacklogSize(s_listenBacklogSize);
+	}
+#endif
+
 	if (m_webSocketServerPtr->listen(GetListenAddress(address, isSecureConnection), port)){
 		SendInfoMessage(0, QStringLiteral("Web socket server successfully started on port %1").arg(port));
 
@@ -584,107 +739,111 @@ void CWebSocketServerComp::HandleNewConnections()
 	while (QWebSocket* webSocketPtr = webSocketServerPtr->nextPendingConnection()){
 #if QT_VERSION >= QT_VERSION_CHECK(6,4,0)
 		QString subprotocol = webSocketPtr->subprotocol();
-		QString message = QStringLiteral("Handle new web socket connection, (Subprotocol: '%1', Threads: %2)").arg(subprotocol).arg(m_webSocketThreadList.count()) ;
+		QString message = QStringLiteral("Handle new web socket connection, (Subprotocol: '%1', connected clients: %2)").arg(subprotocol).arg(m_connections.size()) ;
 		SendVerboseMessage(message, "CWebSocketServerComp");
 
 		if (!subprotocol.isEmpty() && !supportedSubprotocols.contains(subprotocol)) {
 			SendVerboseMessage("Unsupported subprotocol: " + subprotocol, "CWebSocketServerComp");
 		}
 #endif
-		connect(webSocketPtr, &QWebSocket::disconnected, this, &CWebSocketServerComp::OnSocketDisconnected);
+		const std::shared_ptr<CWebSocketConnection> connectionPtr = std::make_shared<CWebSocketConnection>(*this, *webSocketPtr);
+		m_connections.insert(webSocketPtr, connectionPtr);
 
-		// bool find = false;
-		CWebSocketThread* webSocketThreadPtr = nullptr;
-		for (CWebSocketThread* webSocketThreadItemPtr: m_webSocketThreadList){
-			if (!webSocketThreadItemPtr->isRunning()){
-				webSocketThreadItemPtr->SetWebSocket(webSocketPtr);
-				webSocketThreadPtr = webSocketThreadItemPtr;
+		connect(webSocketPtr, &QWebSocket::disconnected, this, [this, webSocketPtr](){
+			OnSocketDisconnected(webSocketPtr);
 
-				break;
+			webSocketPtr->deleteLater();
+		});
+		// A server that is started anew deletes its sockets, also the ones that are still closing
+		connect(webSocketPtr, &QObject::destroyed, this, [this, webSocketPtr](){
+			OnSocketDisconnected(webSocketPtr);
+		});
+		connect(webSocketPtr, &QWebSocket::textMessageReceived, this, [connectionPtr](const QString& textMessage){
+			connectionPtr->AddMessage(textMessage);
+		});
+		connect(webSocketPtr, QOverload<QAbstractSocket::SocketError>::of(&QWebSocket::errorOccurred), this, [this, webSocketPtr](QAbstractSocket::SocketError error){
+			// The remote host that closes the connection is a normal disconnection
+			if (error != QAbstractSocket::RemoteHostClosedError){
+				SendErrorMessage(0, QStringLiteral("Web socket server error: '%1'").arg(webSocketPtr->errorString()), "CWebSocketServerComp");
 			}
-		}
+		});
 
-		if (webSocketThreadPtr == nullptr){
-			webSocketThreadPtr = new CWebSocketThread(this);
-			m_webSocketThreadList.append(webSocketThreadPtr);
-			webSocketThreadPtr->SetWebSocket(webSocketPtr);
-		}
+		// The client can be gone before the server has got to it, its signal is not sent again
+		if (webSocketPtr->state() == QAbstractSocket::UnconnectedState){
+			OnSocketDisconnected(webSocketPtr);
 
-		connect(webSocketPtr, &QWebSocket::textMessageReceived, webSocketThreadPtr, &CWebSocketThread::TextMessageReceived);
-		connect(webSocketPtr, &QWebSocket::disconnected, webSocketThreadPtr, &CWebSocketThread::SocketDisconnected);
-		connect(webSocketPtr, QOverload<QAbstractSocket::SocketError>::of(&QWebSocket::errorOccurred), webSocketThreadPtr, &CWebSocketThread::SocketError);
+			webSocketPtr->deleteLater();
+		}
 	}
 }
 
 
-void CWebSocketServerComp::OnSocketDisconnected()
+void CWebSocketServerComp::OnSocketDisconnected(QWebSocket* webSocketPtr)
 {
-	QObject* socketObjectPtr = sender();
-	Q_ASSERT(socketObjectPtr != nullptr);
-
-	if (m_subscriberEngineCompPtr.IsValid()){
-		m_subscriberEngineCompPtr->UnRegisterSubscriber(socketObjectPtr);
+	const std::shared_ptr<CWebSocketConnection> connectionPtr = m_connections.take(webSocketPtr);
+	if (connectionPtr == nullptr){
+		return;
 	}
 
-	// m_senders is read concurrently by worker threads in SendResponse()/SendRequest() (QReadLocker)
-	// and written by RegisterSender() (QWriteLocker). This handler runs on the main thread when a
-	// socket disconnects and previously mutated m_senders / m_senderLoginStatusMap with NO lock, so a
-	// disconnect racing a worker's publish did a concurrent QMap read+write on the same shared map:
-	// that corrupts the map's shared nodes / QByteArray keys / the QSharedPointer<CWebSocketSender>
-	// control block, giving a use-after-free refcount fault (crash reproduced live under workers:10 -
-	// faulting instruction `lock xadd [rax]` with rax = 0xdddddddd..., the MSVC freed-heap fill).
-	// Take the write lock (exclusive against both readers and RegisterSender) while removing the
-	// disconnecting socket's entries, matching how every other m_senders accessor is guarded.
-	QList<QByteArray> removedKeys;
+	if (m_subscriberEngineCompPtr.IsValid()){
+		m_subscriberEngineCompPtr->UnRegisterSubscriber(webSocketPtr);
+	}
+
+	// From now on nothing is sent to the socket, its subscriptions are released by a thread of the pool
+	connectionPtr->Close();
+
+	// The senders are read by the threads of the requests at the same time, so they are changed only with the lock
+	QSet<QByteArray> removedKeys;
 	{
 		QWriteLocker locker(&m_sendersLock);
-		for (const QByteArray& key: m_senders.keys()){
-			if (socketObjectPtr == m_senders[key]->GetSocket().data()){
-				m_senders.remove(key);
-				m_senderLoginStatusMap.remove(key);
-				removedKeys.append(key);
-			}
-		}
 
-		for (auto queryIter = m_pendingQueries.begin(); queryIter != m_pendingQueries.end();){
-			queryIter = (socketObjectPtr == queryIter->senderPtr->GetSocket().data()) ? m_pendingQueries.erase(queryIter) : std::next(queryIter);
+		removedKeys = m_senderIds.take(connectionPtr->GetSender().data());
+		for (const QByteArray& key : std::as_const(removedKeys)){
+			m_senders.remove(key);
+			m_queryIds.remove(key);
+			m_senderLoginStatusMap.remove(key);
 		}
 	}
 
 	// Announce the logout status change AFTER releasing the lock: CChangeNotifier fires observer
 	// callbacks synchronously, and an observer that calls back into SendResponse()/RegisterSender()
 	// would re-enter the (non-recursive) m_sendersLock and deadlock.
-	for (const QByteArray& key: removedKeys){
+	for (const QByteArray& key: std::as_const(removedKeys)){
 		istd::IChangeable::ChangeSet loginChangeSet(imtcom::IConnectionStatusProvider::CS_UNKNOWN, QStringLiteral("Logout"));
 		loginChangeSet.SetChangeInfo("ClientId", key);
 		istd::CChangeNotifier notifier(this, &loginChangeSet);
 	}
-
-	socketObjectPtr->deleteLater();
 }
 
 
 void CWebSocketServerComp::OnTimeout()
 {
-	QList<QWebSocket*> sendedSockets;
-	for (CWebSocketThread* webSocketThread: m_webSocketThreadList) {
-		QWebSocket* webSocketPtr = const_cast<QWebSocket*>(webSocketThread->GetWebSocket());
-		if (webSocketPtr != nullptr && !sendedSockets.contains(webSocketPtr)){
-			QString subProtocolId;
+	// The rounds begin at the same interval, also when the queue is empty before the end of the interval
+	if (m_pingTickCount == 0){
+		m_pingQueue = m_connections.keys();
+		m_pingPortion = int((m_pingQueue.size() + s_pingPortionCount - 1) / s_pingPortionCount);
+	}
 
-		#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
-			subProtocolId = webSocketPtr->subprotocol();
-		#endif
+	m_pingTickCount = (m_pingTickCount + 1) % s_pingPortionCount;
 
-			if (subProtocolId == "graphql-transport-ws"){
-				//optional ToDo: Remember send ping and disconnect websocket if no pong is received
-				webSocketPtr->sendTextMessage(QStringLiteral(R"({"type": "ping"})"));
-			}
-			else{
-				webSocketPtr->sendTextMessage(QStringLiteral(R"({"type": "ka"})"));
-			}
+	for (int index = 0; (index < m_pingPortion) && !m_pingQueue.isEmpty(); ++index){
+		QWebSocket* webSocketPtr = m_pingQueue.takeLast();
+		if (!m_connections.contains(webSocketPtr)){
+			continue;
+		}
 
-			sendedSockets.append(webSocketPtr);
+		QString subProtocolId;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+		subProtocolId = webSocketPtr->subprotocol();
+#endif
+
+		if (subProtocolId == "graphql-transport-ws"){
+			//optional ToDo: Remember send ping and disconnect websocket if no pong is received
+			webSocketPtr->sendTextMessage(QStringLiteral(R"({"type": "ping"})"));
+		}
+		else{
+			webSocketPtr->sendTextMessage(QStringLiteral(R"({"type": "ka"})"));
 		}
 	}
 }

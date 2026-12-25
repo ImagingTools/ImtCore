@@ -31,7 +31,7 @@ slows down password and code guessing across many accounts, and floods from one 
 ## Client address
 
 - The client is the peer address of the connection (set by `CSocket` for HTTP and by
-  `CWebSocketThread` for WebSocket requests).
+  `CWebSocketConnection` for WebSocket requests).
 - For WebSocket requests `X-Forwarded-For` is taken from the upgrade request of the
   connection, where the proxy set it; the `headers` of a message are written by the client,
   so an `X-Forwarded-For` there is ignored.

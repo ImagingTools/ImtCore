@@ -4,14 +4,15 @@
 
 // STL includes
 #include <algorithm>
+#include <vector>
 
 
 namespace imtservergql
 {
 
 
-static const qint64 s_staleRetryMs = 1000;
-static const qint64 s_unavailableRetryMs = 10000;
+constexpr qint64 s_staleRetryMs = 1000;
+constexpr qint64 s_unavailableRetryMs = 10000;
 
 
 // public methods
@@ -67,19 +68,49 @@ void CSubscriptionCheckSchedule::OnAccessChanged(qint64 nowMs, const QByteArray&
 }
 
 
-QByteArrayList CSubscriptionCheckSchedule::TakeDue(qint64 nowMs)
+QByteArrayList CSubscriptionCheckSchedule::TakeDue(qint64 nowMs, int maxCount)
 {
-	QByteArrayList retVal;
+	typedef QHash<QByteArray, Entry>::iterator EntryIterator;
+
+	std::vector<EntryIterator> dueEntries;
 	for (auto it = m_entries.begin(); it != m_entries.end(); ++it){
 		if (!it->isChecking && it->dueMs <= nowMs){
-			it->isChecking = true;
-			it->attemptStartMs = nowMs;
-			it->attemptId = ++m_lastAttemptId;
-			retVal << it.key();
+			dueEntries.push_back(it);
 		}
 	}
 
+	m_hasWaitingDue = (maxCount >= 0) && (dueEntries.size() > size_t(maxCount));
+	if (m_hasWaitingDue){
+		std::nth_element(dueEntries.begin(), dueEntries.begin() + maxCount, dueEntries.end(), [](const EntryIterator& first, const EntryIterator& second){
+			return first->dueMs < second->dueMs;
+		});
+
+		for (size_t index = size_t(maxCount); index < dueEntries.size(); ++index){
+			Entry& entry = *dueEntries[index];
+			if (entry.waitingSinceMs < 0){
+				entry.waitingSinceMs = nowMs;
+			}
+		}
+
+		dueEntries.resize(size_t(maxCount));
+	}
+
+	QByteArrayList retVal;
+	for (const EntryIterator& it : dueEntries){
+		it->isChecking = true;
+		it->attemptStartMs = nowMs;
+		it->waitingSinceMs = -1;
+		it->attemptId = ++m_lastAttemptId;
+		retVal << it.key();
+	}
+
 	return retVal;
+}
+
+
+bool CSubscriptionCheckSchedule::HasWaitingDue() const
+{
+	return m_hasWaitingDue;
 }
 
 
@@ -134,7 +165,9 @@ QByteArrayList CSubscriptionCheckSchedule::TakeExpired(qint64 nowMs)
 	QByteArrayList retVal;
 	for (auto it = m_entries.begin(); it != m_entries.end(); ){
 		const qint64 unconfirmedSinceMs = GetUnconfirmedSince(*it);
-		if (unconfirmedSinceMs >= 0 && nowMs >= unconfirmedSinceMs + m_gracePeriodMs){
+		const bool isGraceOver = unconfirmedSinceMs >= 0 && nowMs >= unconfirmedSinceMs + m_gracePeriodMs;
+		const bool isWaitingTooLong = it->waitingSinceMs >= 0 && nowMs >= it->waitingSinceMs + m_maxCheckIntervalMs + m_gracePeriodMs;
+		if (isGraceOver || isWaitingTooLong){
 			retVal << it.key();
 			it = m_entries.erase(it);
 		}

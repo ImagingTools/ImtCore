@@ -21,15 +21,15 @@ namespace
 // a client could fill the memory of the server with the data of the next request, that is not parsed yet and so is not limited by
 // the policy of the body or by the timeouts. With the limit Qt stops reading from the network, and TCP slows the client down. The limit is not exact:
 // the part that is read already stays in the buffer (for TLS it is a whole record or more).
-const qint64 s_busyReadBufferSize = qint64(64) * 1024;
+constexpr qint64 s_busyReadBufferSize = qint64(64) * 1024;
 
 
 } // namespace
 
 
-CSocket::CSocket(CSocketThread* rootSocket, IRequest* request, bool secureConnection, const QSslConfiguration& sslConfiguration, qintptr socketDescriptor)
+CSocket::CSocket(CTcpConnection* connectionPtr, IRequest* request, bool secureConnection, const QSslConfiguration& sslConfiguration, qintptr socketDescriptor)
 	:QObject(),
-	m_rootSocket(rootSocket),
+	m_connectionPtr(connectionPtr),
 	m_requestPtr(request)
 {
 	if (secureConnection){
@@ -49,8 +49,7 @@ CSocket::CSocket(CSocketThread* rootSocket, IRequest* request, bool secureConnec
 	if (!m_socket->setSocketDescriptor(socketDescriptor)){
 		qDebug() << "Socket error" << m_socket->error();
 
-		// something's wrong, we just Q_EMIT a signal
-		Q_EMIT m_rootSocket->Error(m_socket->error());
+		m_connectionPtr->Finish();
 
 		return;
 	}
@@ -65,12 +64,12 @@ CSocket::CSocket(CSocketThread* rootSocket, IRequest* request, bool secureConnec
 		socketPtr->startServerEncryption();
 	}
 
-	m_behavior = CConnectionTimeoutBehavior::CreateForProtocol(m_rootSocket->GetProtocolTypeId());
+	m_behavior = CConnectionTimeoutBehavior::CreateForProtocol(m_connectionPtr->GetProtocolTypeId());
 
-	m_timeoutWatcherPtr = new CSocketTimeoutWatcher(*m_socket, m_rootSocket->GetConnectionTimeoutConfig(), m_behavior, this);
+	m_timeoutWatcherPtr = new CSocketTimeoutWatcher(*m_socket, m_connectionPtr->GetConnectionTimeoutConfig(), m_behavior, this);
 
 	if (m_behavior.createStreamingResponseSender){
-		m_streamingSenderPtr = m_behavior.createStreamingResponseSender(*m_socket, *m_timeoutWatcherPtr, m_rootSocket->GetWriteHighWatermark());
+		m_streamingSenderPtr = m_behavior.createStreamingResponseSender(*m_socket, *m_timeoutWatcherPtr, m_connectionPtr->GetWriteHighWatermark());
 	}
 
 	connect(m_socket.data(), &QTcpSocket::disconnected, this, &CSocket::Disconnected, Qt::DirectConnection);
@@ -123,7 +122,7 @@ void CSocket::HandleReadyRead()
 		return;
 	}
 
-	imthttp::IRequestServlet* requestHandlerPtr = m_rootSocket->GetRequestServlet();
+	imthttp::IRequestServlet* requestHandlerPtr = m_connectionPtr->GetRequestServlet();
 	if (requestHandlerPtr == nullptr){
 		// The server is not configured: there is nobody to process requests, the data are useless
 		qWarning() << "The server has no request handler";
@@ -140,7 +139,7 @@ void CSocket::HandleReadyRead()
 	m_timeoutWatcherPtr->OnDataReceived();
 
 	if (!m_requestPtr.IsValid()){
-		m_requestPtr.SetPtr(m_rootSocket->CreateRequest().PopInterfacePtr());
+		m_requestPtr.SetPtr(m_connectionPtr->CreateRequest().PopInterfacePtr());
 	}
 
 	if (!m_requestPtr.IsValid()){
@@ -187,7 +186,7 @@ void CSocket::HandleReadyRead()
 	}
 
 	const bool isConnectionClosing = !m_requestPtr->IsConnectionPersistent();
-	m_rootSocket->SetResponseHints(isConnectionClosing, m_requestPtr->IsResponseBodyOmitted(), m_requestPtr->IsChunkedResponseAllowed());
+	m_connectionPtr->SetResponseHints(isConnectionClosing, m_requestPtr->IsResponseBodyOmitted(), m_requestPtr->IsChunkedResponseAllowed());
 
 	m_timeoutWatcherPtr->OnRequestCompleted();
 
@@ -201,7 +200,7 @@ void CSocket::HandleReadyRead()
 		m_socket->setReadBufferSize(s_busyReadBufferSize);
 	}
 
-	// Start request handler. A failure of the handler must not take the connection thread down and must not leave the
+	// Start request handler. A failure of the handler must not take the thread of the connections down and must not leave the
 	// client without a response.
 	IRequest* requestPtr = m_requestPtr.PopPtr();
 
@@ -223,7 +222,7 @@ void CSocket::HandleReadyRead()
 
 void CSocket::Disconnected()
 {
-	Q_EMIT m_rootSocket->SocketDisconnected(m_rootSocket->GetRequestId());
+	m_connectionPtr->Finish();
 }
 
 
