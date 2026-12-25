@@ -22,6 +22,12 @@ namespace imtdb
 {
 
 
+CDatabaseAutomaticBackupComp::CDatabaseAutomaticBackupComp()
+	:m_databaseLoginObserver(*this)
+{
+}
+
+
 // reimplemented (icomp::CComponentBase)
 
 void CDatabaseAutomaticBackupComp::OnComponentCreated()
@@ -44,6 +50,9 @@ void CDatabaseAutomaticBackupComp::OnComponentCreated()
 
 void CDatabaseAutomaticBackupComp::OnComponentDestroyed()
 {
+	m_databaseLoginObserver.UnregisterAllObjects();
+	m_isStartBackupPending = false;
+
 	imtbase::CApplicationThreadCalls::Cancel(this);
 
 	if (m_timerPtr){
@@ -89,7 +98,43 @@ void CDatabaseAutomaticBackupComp::StartInApplicationThread()
 		m_timerPtr->start();
 	}
 	else{
-		StartBackup(*m_backupWatcherPtr, this);
+		// The timer is started when the backup on start has finished (OnBackupFinished)
+		m_isStartBackupPending = true;
+
+		if (m_databaseLoginSettingsCompPtr.IsValid()){
+			m_databaseLoginObserver.RegisterObject(m_databaseLoginSettingsCompPtr.GetPtr(), &CDatabaseAutomaticBackupComp::OnDatabaseLoginChanged);
+		}
+
+		StartBackupOnStart();
+	}
+}
+
+
+void CDatabaseAutomaticBackupComp::StartBackupOnStart()
+{
+	if (!m_isStartBackupPending || !m_backupWatcherPtr || !IsDatabaseSetUp()){
+		return;
+	}
+
+	m_isStartBackupPending = false;
+
+	StartBackup(*m_backupWatcherPtr, this);
+}
+
+
+bool CDatabaseAutomaticBackupComp::IsDatabaseSetUp() const
+{
+	return m_databaseLoginSettingsCompPtr.IsValid() && !m_databaseLoginSettingsCompPtr->GetDatabaseName().isEmpty();
+}
+
+
+void CDatabaseAutomaticBackupComp::OnDatabaseLoginChanged(
+			const istd::IChangeable::ChangeSet& /*changeSet*/,
+			const imtdb::IDatabaseLoginSettings* /*loginSettingsPtr*/)
+{
+	// In the thread that sets the database up
+	if (m_isStartBackupPending){
+		imtbase::CApplicationThreadCalls::Post(this, [this](){ StartBackupOnStart(); });
 	}
 }
 
@@ -118,11 +163,12 @@ bool CDatabaseAutomaticBackupComp::Backup()
 		return false;
 	}
 
-	static const QString host		= m_databaseLoginSettingsCompPtr->GetHost();
-	static const QString dbName		= m_databaseLoginSettingsCompPtr->GetDatabaseName();
-	static const QString password	= m_databaseLoginSettingsCompPtr->GetPassword();
-	static const QString userName	= m_databaseLoginSettingsCompPtr->GetUserName();
-	static const int port			= m_databaseLoginSettingsCompPtr->GetPort();
+	// Read at each backup: the settings may not be set up at the first call
+	const QString host		= m_databaseLoginSettingsCompPtr->GetHost();
+	const QString dbName	= m_databaseLoginSettingsCompPtr->GetDatabaseName();
+	const QString password	= m_databaseLoginSettingsCompPtr->GetPassword();
+	const QString userName	= m_databaseLoginSettingsCompPtr->GetUserName();
+	const int port			= m_databaseLoginSettingsCompPtr->GetPort();
 
 	iprm::TParamsPtr<ifile::IFileNameParam> fileNameParamPtr(m_backupSettingsCompPtr.GetPtr(), QByteArrayLiteral("BackupFolder"), false);
 
@@ -214,7 +260,7 @@ QStringList CDatabaseAutomaticBackupComp::GetPrevBackupsList(const QString& back
 		return QStringList();
 	}
 
-	static const QString dbName = m_databaseLoginSettingsCompPtr->GetDatabaseName();
+	const QString dbName = m_databaseLoginSettingsCompPtr->GetDatabaseName();
 	const QStringList filters({ dbName + QStringLiteral("_*.backup") });
 
 	folder.setSorting(sortFlags);
@@ -259,6 +305,11 @@ void CDatabaseAutomaticBackupComp::OnTimeout()
 	}
 
 	if(m_backupWatcherPtr->isRunning()){
+		return;
+	}
+
+	// Nothing to back up before the database is set up
+	if (!IsDatabaseSetUp()){
 		return;
 	}
 
