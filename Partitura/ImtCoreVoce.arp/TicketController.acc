@@ -312,9 +312,9 @@
                     <AttributeInfo Id="LeftAlignmentCommands" Type="Reference[]" ExportId="">
                         <Data IsEnabled="true">
                             <Values>
+                                <Value>StandardDocumentCommands/Save</Value>
                                 <Value>StandardDocumentCommands/Undo</Value>
                                 <Value>StandardDocumentCommands/Redo</Value>
-                                <Value>StandardDocumentCommands/Save</Value>
                             </Values>
                         </Data>
                     </AttributeInfo>

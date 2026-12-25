@@ -21,6 +21,7 @@ WebSocket {
 		Events.subscribeEvent("RegisterSubscription", container.registerSubscriptionEvent);
 		Events.subscribeEvent("UnregisterSubscription", container.unRegisterSubscription);
 		Events.subscribeEvent("AccessTokenRefreshed", container.onAccessTokenRefreshed);
+		Events.subscribeEvent("ServerConnectionRestored", container.onServerConnectionRestored);
 
 		// Notify any SubscriptionClient instances that were created before this
 		// manager.  Their initial RegisterSubscription events were lost because
@@ -33,6 +34,7 @@ WebSocket {
 		Events.unSubscribeEvent("RegisterSubscription", container.registerSubscriptionEvent);
 		Events.unSubscribeEvent("UnregisterSubscription", container.unRegisterSubscription);
 		Events.unSubscribeEvent("AccessTokenRefreshed", container.onAccessTokenRefreshed);
+		Events.unSubscribeEvent("ServerConnectionRestored", container.onServerConnectionRestored);
 	}
 	
 	onUrlChanged: {
@@ -312,6 +314,24 @@ WebSocket {
 		registerSubscriptionToServer()
 	}
 
+	// What was refused or could not be confirmed while the server behind this one was missing is started again at once:
+	// the acknowledgement tells the clients to read what they have missed
+	function onServerConnectionRestored(){
+		container.authorizationRetryTimer.stop()
+		container.authorizationRetryDelay = container.authorizationRetryInterval
+
+		for (let index = 0; index < container.subscriptionModel.length; index++){
+			let status = container.subscriptionModel[index]["status"]
+			if (status === "rejected" || status === "retrying"){
+				// The server may keep a subscription refused by the server behind it
+				container.unregisterSubscriptionOnServer(index)
+				container.__setSubscriptionStatus(index, "unregistered")
+			}
+		}
+
+		container.registerSubscriptionToServer()
+	}
+
 	// A refused subscription is not known to the server
 	function __stopSubscription(index){
 		let status = container.subscriptionModel[index]["status"]
@@ -376,7 +396,8 @@ WebSocket {
 				// - If empty: remove header so pre-login / public subs (e.g. PumaWsConnection)
 				//   can still register with an anonymous server context.
 				// Do NOT block registration when token is empty.
-				let accessToken = container.__tokenHelper.GetGlobalAccessToken()
+				let subscription = subscriptionModel[index]["subscription"]
+				let accessToken = subscription && subscription.isAnonymous === true ? "" : container.__tokenHelper.GetGlobalAccessToken()
 				if (accessToken && accessToken !== ""){
 					headers[container.authenticationTokenHeaderId] = accessToken
 				}

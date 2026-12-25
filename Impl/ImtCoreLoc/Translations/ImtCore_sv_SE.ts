@@ -320,6 +320,41 @@
         <source>Server</source>
         <translation>Server</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1 är inte auktoriserad hos %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Den här servern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>auktoriseringsservern</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Inloggning, användare och behörigheter kommer från %1. En administratör för %1 måste auktorisera den här servern där på sidan ”Servrar”. De öppna sidorna förblir som de är; därefter fortsätter programmet av sig självt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Inloggning, användare och behörigheter kommer från auktoriseringsservern. Dess administratör måste auktorisera den här servern där på sidan ”Servrar”. De öppna sidorna förblir som de är; därefter fortsätter programmet av sig självt.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Väntar på auktorisering...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Dina behörigheter har ändrats. Sidor och kommandon är uppdaterade.</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>

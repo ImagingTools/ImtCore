@@ -325,6 +325,8 @@ Rectangle {
 		z: topPanelLoader_.z + 1;
 
 		active: thumbnailDecoratorContainer.assistantComp !== null;
+		// Not over the message that the application waits for a server: it needs the server too
+		visible: !ModalDialogManager.suspended;
 		sourceComponent: thumbnailDecoratorContainer.assistantComp;
 	}
 

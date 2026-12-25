@@ -354,6 +354,41 @@
         <source>Server</source>
         <translation>Сервер</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>%1 is not authorized at %2</source>
+        <translation>%1: %2 ішінде авторизацияланбаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>This server</source>
+        <translation>Бұл сервер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>the authorization server</source>
+        <translation>авторизация сервері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from %1. An administrator of %1 has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Кіру, пайдаланушылар және рұқсаттар %1 қолданбасынан келеді. %1 әкімшісі бұл серверді сондағы «Серверлер» бетінде авторизациялауы керек. Ашық беттер өзгеріссіз қалады; содан кейін қолданба жұмысын өзі жалғастырады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Sign-in, users and permissions come from the authorization server. Its administrator has to authorize this server there on the page &quot;Servers&quot;. The open pages stay as they are; the application goes on by itself after that.</source>
+        <translation>Кіру, пайдаланушылар және рұқсаттар авторизация серверінен келеді. Оның әкімшісі бұл серверді сондағы «Серверлер» бетінде авторизациялауы керек. Ашық беттер өзгеріссіз қалады; содан кейін қолданба жұмысын өзі жалғастырады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Waiting for the authorization...</source>
+        <translation>Авторизация күтілуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml"/>
+        <source>Your permissions have been changed. Pages and commands are updated.</source>
+        <translation>Рұқсаттарыңыз өзгертілді. Беттер мен командалар жаңартылды.</translation>
+    </message>
 </context>
 <context>
     <name>AssignmentsTable</name>

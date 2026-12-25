@@ -65,6 +65,9 @@ Rectangle {
 	}
 
 	Component.onDestruction: {
+		// Its refusal goes with the page, e.g. when the connection is lost
+		PopupManager.closeMessage("LoginFailed");
+
 		if (AuthorizationController.organizationChooser === loginOrganizationChoice)
 			AuthorizationController.organizationChooser = null;
 	}

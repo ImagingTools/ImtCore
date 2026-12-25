@@ -15,6 +15,10 @@ GqlModel {
 	// should only be registered after an external trigger (e.g. login).
 	property bool autoSubscribe: true
 
+	// The channel is open to everybody and is registered without the access token: a session that ends or cannot be checked
+	// does not end it, e.g. for the state of the server that checks the sessions
+	property bool isAnonymous: false
+
 	property bool ok: subscriptionId !== "" && gqlCommandId !== "";
 
 	property BaseClass sdlInputObject: null

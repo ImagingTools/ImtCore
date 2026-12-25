@@ -51,6 +51,24 @@ The resulting context retains an explicit permission boundary: resolving require
 permissions outside that boundary. Combining a personal and a server token intersects both boundaries;
 an explicitly empty boundary grants no product permissions. Copying a context preserves its principal and boundary.
 
+## What the users of a waiting server see
+
+The state is told to the clients live by the connection status channel of the calling server
+(`ConnectionStatusSubscriberController`, for Puma `PumaWsConnection`):
+
+| State | Channel | Client |
+|---|---|---|
+| The receiver answers and the server is authorized | `Connected` | Works |
+| The receiver does not answer | `Disconnected` | Paused: the authorization server is unavailable |
+| The receiver answers, the server waits, was rejected or removed | `NotAuthorized` | Paused: the server is not authorized at the receiver, and who can change it |
+
+- The paused client keeps its session and its open pages, also when the page is loaded again, and goes on by itself.
+- A server that waits asks every 10 s. An authorized one asks at `PollInterval` (30 s), and at once when the receiver ends one
+  of its own subscriptions (`IServerCredentialProvider::CheckAuthorization`), so a rejection is seen within seconds.
+- A receiver that takes servers without tokens needs no authorization: the state is `Connected`.
+- The client registers the channel without its access token (`SubscriptionClient.isAnonymous`): nobody can check the session while
+  the authorization server is missing. Its other subscriptions start again when the connection is back.
+
 ## Token storage and automatic migration
 
 `CPersonalAccessTokenDatabaseDelegateComp::CreateTableIfNeeded()` creates a missing table and automatically

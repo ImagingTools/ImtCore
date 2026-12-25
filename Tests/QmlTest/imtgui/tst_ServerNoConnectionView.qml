@@ -57,4 +57,22 @@ TestCase {
 		view.loadingVisible = true
 		compare(String(icon.source), "../../../Light/Icons/Info_On_Normal.svg")
 	}
+
+	// It is not always the connection that is missing
+	function test_itTellsWhatItWaitsFor(){
+		const view = createTemporaryObject(viewComp, testCase.parent)
+		verify(!hasText(view, "Waiting for the authorization..."))
+		view.progressText = "Waiting for the authorization..."
+		verify(hasText(view, "Waiting for the authorization..."))
+	}
+
+	function hasText(item, text){
+		if (item.text === text)
+			return true
+		for (let i = 0; i < item.children.length; ++i){
+			if (hasText(item.children[i], text))
+				return true
+		}
+		return false
+	}
 }

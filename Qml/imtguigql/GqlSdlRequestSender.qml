@@ -123,9 +123,10 @@ GqlRequest {
 		root.finished(1);
 	}
 	
+	// The text is the ID of the message: requests that fail together for one reason tell it once
 	function onError(message, type){
 		if (type == "Critical"){
-			PopupManager.addErrorMessage(message, true);
+			PopupManager.addErrorMessage(message, true, message);
 		}
 		else if (type == "Warning"){
 			PopupManager.addWarningMessage(message, true);
@@ -134,10 +135,10 @@ GqlRequest {
 			PopupManager.addInfoMessage(message, true);
 		}
 		else if (type == "Error"){
-			PopupManager.addErrorMessage(message, true);
+			PopupManager.addErrorMessage(message, true, message);
 		}
 		else if (type === "" && root.reportMissingAnswer){
-			PopupManager.addWarningMessage(message, true);
+			PopupManager.addWarningMessage(message, true, message);
 		}
 		
 		root.finished(-1);
