@@ -123,6 +123,8 @@ Item {
 
 	function __resetScope() {
 		audiencePage.__resetRead()
+		// The answer of a change of the former scope is ignored: the next change does not wait for it
+		audiencePage.__changing = false
 		// The client and the scope can change in the same round of bindings.
 		Qt.callLater(audiencePage.__updateIfVisible)
 	}
@@ -179,6 +181,33 @@ Item {
 
 	// --- Changes of the list ---
 
+	// The import dialog waits for the answer: it tells what became of the import itself
+	property bool __importDialogWaits: false
+
+	readonly property Component __importDialogComp: importDialogComp
+
+	// The answer of an import; change is null when the server refused it
+	signal importAnswered(var change, string errorText)
+
+	// The dialog keeps the names that were not found, any other answer is told as of every change
+	function __importCallback() {
+		var scope = audiencePage.scopeKey
+		var tell = audiencePage.__changeCallback()
+		return function(change, errorText) {
+			if (!audiencePage || scope !== audiencePage.scopeKey)
+				return
+			var needsCorrection = !change || (change.notFound || []).length > 0
+			if (!audiencePage.__importDialogWaits || !needsCorrection)
+				tell(change, errorText)
+			else {
+				audiencePage.__changing = false
+				if (change)
+					audiencePage.__read()
+			}
+			audiencePage.importAnswered(change, errorText || "")
+		}
+	}
+
 	// The answer of a change: what it did is told, the list is read again
 	function __changeCallback() {
 		var scope = audiencePage.scopeKey
@@ -220,7 +249,7 @@ Item {
 			return
 		audiencePage.__changing = true
 		audiencePage.apiClient.importContractAudience(audiencePage.tenantKey, audiencePage.contractKey, text, audiencePage.acceptanceChoice,
-													 audiencePage.__changeCallback())
+													 audiencePage.__importCallback())
 	}
 
 	function removeUser(userId) {
@@ -597,7 +626,8 @@ Item {
 		}
 	}
 
-	// Users named by their logins or e-mail addresses
+	// Users named by their logins or e-mail addresses. The dialog stays until every name was found: the found users are
+	// added, the other names stay in the field to be corrected or removed
 	Component {
 		id: importDialogComp
 
@@ -606,15 +636,73 @@ Item {
 
 			width: Math.max(Style.sizeHintM, Math.min(ModalDialogManager.activeView.width - 100, Style.sizeHintXL))
 			title: qsTr("Import users")
+			notClosingButtons: Enums.ok
+
+			property bool isImporting: false
+			// What became of the last import, with the names it did not find in the field
+			property string note: ""
+			property bool isRefused: false
 
 			onStarted: {
 				addButton(Enums.ok, qsTr("Add"), false, false, "primary")
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 			}
 
+			Component.onDestruction: {
+				if (audiencePage && importDialog.isImporting)
+					audiencePage.__importDialogWaits = false
+			}
+
 			onFinished: {
-				if (buttonId === Enums.ok && importDialog.contentItem)
-					audiencePage.importUsers(importDialog.contentItem.text)
+				if (buttonId !== Enums.ok || !importDialog.contentItem || importDialog.isImporting || audiencePage.__changing)
+					return
+				importDialog.setImporting(true)
+				audiencePage.importUsers(importDialog.contentItem.text)
+				// Not sent, e.g. the right to change the list is gone
+				if (!audiencePage.__changing)
+					importDialog.setImporting(false)
+			}
+
+			function setImporting(isImporting) {
+				importDialog.isImporting = isImporting
+				audiencePage.__importDialogWaits = isImporting
+				importDialog.updateButton()
+			}
+
+			function updateButton() {
+				if (importDialog.buttons && importDialog.contentItem)
+					importDialog.buttons.setButtonState(Enums.ok, !importDialog.isImporting && importDialog.contentItem.text.trim() !== "")
+			}
+
+			function closeNow() {
+				importDialog.notClosingButtons = 0
+				importDialog.finished(Enums.close)
+			}
+
+			Connections {
+				target: audiencePage
+
+				function onImportAnswered(change, errorText) {
+					if (!importDialog.isImporting)
+						return
+					importDialog.setImporting(false)
+					var notFound = change ? (change.notFound || []) : []
+					if (change && notFound.length === 0) {
+						importDialog.closeNow()
+						return
+					}
+					importDialog.isRefused = !change
+					importDialog.note = change ? ContractTexts.importRemainderText(change)
+											   : (errorText || qsTr("The list of the users was not changed"))
+					if (change)
+						importDialog.contentItem.setText(notFound.join("\n"))
+					importDialog.updateButton()
+				}
+
+				// The names were typed for another contract, or the right to its list is gone
+				function onScopeKeyChanged() {
+					importDialog.closeNow()
+				}
 			}
 
 			contentComp: Component {
@@ -627,8 +715,11 @@ Item {
 					readonly property string text: importInput.text
 
 					onTextChanged: {
-						if (importDialog.buttons)
-							importDialog.buttons.setButtonState(Enums.ok, importContent.text.trim() !== "")
+						importDialog.updateButton()
+					}
+
+					function setText(text) {
+						importInput.text = text
 					}
 
 					Column {
@@ -657,7 +748,15 @@ Item {
 							width: parent.width
 							height: 8 * Style.controlHeightS
 							isDinamicHeight: false
+							readOnly: importDialog.isImporting
 							placeHolderText: qsTr("anna@example.com\nboris")
+						}
+
+						InfoNoteView {
+							objectName: "ContractAudienceImportNote"
+							width: parent.width
+							text: importDialog.note
+							tone: importDialog.isRefused ? "danger" : "attention"
 						}
 					}
 				}

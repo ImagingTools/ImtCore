@@ -214,12 +214,10 @@ Item {
 		\param choiceIsRequired (optional) If true, the dialog cannot be closed without the user making a choice.
 				Useful for preventing accidental dismissal (default is false).
 	*/
-	function showConfirmationDialog(title, message, callback, choiceIsRequired){
-		if (!choiceIsRequired){
-			choiceIsRequired = false
-		}
-
-		openDialog(confirmationDialogComp, {"message": message, "title": title, "choiceIsRequired": choiceIsRequired}, "Internal", callback);
+	// destructive: Yes in the danger color and No taken by Enter, for a step that cannot be taken back
+	function showConfirmationDialog(title, message, callback, choiceIsRequired, destructive){
+		openDialog(confirmationDialogComp, {"message": message, "title": title, "choiceIsRequired": choiceIsRequired === true,
+			"destructive": destructive === true}, "Internal", callback);
 	}
 	
 	property Component infoDialog: Component{
@@ -244,13 +242,7 @@ Item {
 	}
 	
 	property Component confirmationDialogComp: Component{
-		MessageDialog {
-			property bool choiceIsRequired: false
-			onStarted: {
-				if (!choiceIsRequired){
-					addButton(Enums.cancel, qsTr("Cancel"), true)
-				}
-			}
+		ConfirmationDialog {
 		}
 	}
 	

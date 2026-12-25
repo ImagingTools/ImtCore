@@ -29,6 +29,21 @@ ViewBase {
 
 	property RoleData roleData: model;
 
+	// The Role-ID is made from the name until the role is saved; a stored role keeps its ID when it is renamed
+	property bool isRoleIdFixed: false
+	// The ID this view made from the name: any other ID shown came with a stored role
+	property string __generatedRoleId: ""
+
+	// Called by the document decorator once the role is saved
+	function documentSaved(){
+		container.isRoleIdFixed = true
+	}
+
+	function __roleIdFromName(name){
+		container.__generatedRoleId = name.replace(/\s+/g, '')
+		return container.__generatedRoleId
+	}
+
 	onRoleDataChanged: {
 		if (container.productId === "" && container.roleData && container.roleData.m_productId) {
 			container.productId = container.roleData.m_productId
@@ -105,13 +120,10 @@ ViewBase {
 
 	// Asked by the document decorator before saving: a role without a name and ID is not sent.
 	function acceptsSave(){
-		var generalPageInstance = multiPageView.getPageByIndex(0)
-		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+		if (multiPageView.revealInvalidPage()){
 			return true
 		}
 
-		multiPageView.currentIndex = 0
-		generalPageInstance.revealValidationErrors()
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
 	}
@@ -311,6 +323,8 @@ ViewBase {
 		objectName: "RoleEditorPages"
 		anchors.fill: parent
 		panelWidth: Style.sizeHintXXS
+		// The editor opens inside a section of the organization: its pages are tabs, not a second menu
+		tabsOnTop: true
 
 		function updatePages() {
 			multiPageView.clear()
@@ -409,9 +423,8 @@ ViewBase {
 						id: generalGroup;
 						width: parent.width;
 
-						RegularExpressionValidator {
+						NotBlankValidator {
 							id: notEmptyRegexp;
-							regularExpression: /^(?!\s*$).+/;
 						}
 
 						TextInputElementView {
@@ -428,7 +441,7 @@ ViewBase {
 							isRequired: true;
 							showErrorWhenInvalid: true;
 							deferErrorUntilEdited: true;
-							errorText: qsTr("Please enter the role name, the Role-ID is made from it");
+							errorText: container.isRoleIdFixed ? qsTr("Enter the name of the role") : qsTr("Please enter the role name, the Role-ID is made from it");
 							textInputValidator: notEmptyRegexp;
 
 							onEditingFinished: {
@@ -438,7 +451,9 @@ ViewBase {
 
 								let oldText = container.roleData.m_name;
 								if (oldText && oldText !== roleNameInput.text || !oldText && roleNameInput.text !== ""){
-									roleIdInput.text = roleNameInput.text.replace(/\s+/g, '');
+									if (!container.isRoleIdFixed){
+										roleIdInput.text = container.__roleIdFromName(roleNameInput.text);
+									}
 									container.doUpdateModel();
 								}
 							}
@@ -456,6 +471,9 @@ ViewBase {
 							isRequired: true;
 
 							name: qsTr("Role-ID");
+							description: container.isRoleIdFixed
+								? qsTr("It stays the same when the role is renamed")
+								: qsTr("Made from the name; it does not change after the role is saved")
 							
 							KeyNavigation.tab: descriptionInput;
 							KeyNavigation.backtab: roleNameInput;
@@ -485,6 +503,11 @@ ViewBase {
 								return
 							}
 
+							// An ID this view did not make came with a stored role
+							if (container.roleData.m_roleId !== "" && container.roleData.m_roleId !== container.__generatedRoleId){
+								container.isRoleIdFixed = true
+							}
+
 							roleIdInput.text = container.roleData.m_roleId;
 							roleNameInput.text = container.roleData.m_name;
 							descriptionInput.text = container.roleData.m_description;
@@ -496,8 +519,8 @@ ViewBase {
 							}
 
 							// A save right after typing the name comes before its editingFinished
-							if (roleNameInput.text !== container.roleData.m_name){
-								roleIdInput.text = roleNameInput.text.replace(/\s+/g, '');
+							if (roleNameInput.text !== container.roleData.m_name && !container.isRoleIdFixed){
+								roleIdInput.text = container.__roleIdFromName(roleNameInput.text);
 							}
 
 							container.roleData.m_roleId = roleIdInput.text;
@@ -562,46 +585,25 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveParentRoleLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + parentRolesTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: parentRolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: parentRolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										parentRolesTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: parentRolesTable.selectedCount > 0
+								onClicked: parentRolesTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: parentRolesTableAddLink
 								objectName: "AddParentRoleLink"
+								text: qsTr("Add Parent Role")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Parent Role")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										roleSelectableCollectionEditor.items = parentRolesTable.directItems()
-										roleSelectableCollectionEditor.openSelector(parentRolesTableAddLink)
-									}
+								onClicked: {
+									roleSelectableCollectionEditor.lockedItems = parentRolesTable.directItems()
+									roleSelectableCollectionEditor.items = []
+									roleSelectableCollectionEditor.openSelector(parentRolesTableAddLink)
 								}
 							}
 						}
@@ -632,7 +634,7 @@ ViewBase {
 					}
 
 					onSelectionChanged: {
-						parentRolesTable.setDirectItems(roleSelectableCollectionEditor.items)
+						parentRolesTable.setDirectItems(roleSelectableCollectionEditor.lockedItems.concat(roleSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}

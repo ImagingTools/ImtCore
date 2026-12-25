@@ -106,6 +106,8 @@ QtObject {
 
 	property var organizationPermissions: root.__permissionsProvider ? root.__permissionsProvider.organizationPermissions : []
 	property var memberOrganizationPermissions: root.__permissionsProvider ? root.__permissionsProvider.memberOrganizationPermissions : []
+	property string memberOrganizationPermissionsUserId: root.__permissionsProvider ? root.__permissionsProvider.memberOrganizationPermissionsUserId : ""
+	property string memberOrganizationPermissionsTenantId: root.__permissionsProvider ? root.__permissionsProvider.memberOrganizationPermissionsTenantId : ""
 	property var administratorOrganizationPermissions: root.__permissionsProvider ? root.__permissionsProvider.administratorOrganizationPermissions : []
 	signal organizationPermissionsReceived()
 

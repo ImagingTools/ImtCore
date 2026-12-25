@@ -47,6 +47,12 @@ Column {
 	// Validation messages appear only once a field is edited or revealValidationErrors() is called (on a save).
 	property bool deferValidationErrors: true;
 
+	// The reset names whose password it is
+	function resetPasswordTitle(){
+		var name = container.userData ? (container.userData.m_name || container.userData.m_username || "") : "";
+		return name !== "" ? qsTr("Reset password: %1").arg(name) : qsTr("Reset Password");
+	}
+
 	function revealValidationErrors(){
 		usernameInput_.revealError();
 		nameInput_.revealError();
@@ -155,9 +161,8 @@ Column {
 
 		}
 
-		RegularExpressionValidator {
+		NotBlankValidator {
 			id: notEmptyRegexp;
-			regularExpression: /^(?!\s*$).+/;
 		}
 
 		TextInputElementView {
@@ -204,7 +209,8 @@ Column {
 			readOnly: container.readOnly;
 			showErrorWhenInvalid: true;
 			deferErrorUntilEdited: container.deferValidationErrors;
-			errorText: qsTr("Please enter the email");
+			// An empty field and a malformed address fail the same check: the text names both
+			errorText: mailInput_.text.trim() === "" ? qsTr("Enter the email") : qsTr("Enter the email in the form name@example.com");
 			onEditingFinished: {
 				container.emitUpdateModel();
 			}
@@ -393,8 +399,10 @@ Column {
 			Component {
 				id: changePasswordComp;
 				ChangePasswordDialog {
-					title: currentPasswordInputVisible ? qsTr("Change Password") : qsTr("Reset Password");
+					title: currentPasswordInputVisible ? qsTr("Change Password") : container.resetPasswordTitle();
 					currentPasswordInputVisible: !AuthorizationController.loggedUserIsSuperuser();
+					okText: currentPasswordInputVisible ? qsTr("Change Password") : qsTr("Reset password");
+					note: qsTr("The password changes at once. Other changes on this page are not saved with it.");
 					login: container.userData ? container.userData.m_username : "";
 					policy: container.passwordPolicy;
 					onFinished: {
@@ -428,6 +436,7 @@ Column {
 
 				function onChangePasswordSuccessfully() {
 					passwordChangeConnections.enabled = false;
+					PopupManager.addInfoMessage(qsTr("The password was changed."), true);
 				}
 			}
 		}

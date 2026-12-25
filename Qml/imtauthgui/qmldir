@@ -1,5 +1,6 @@
 module imtauthgui
 
+AddPartnerDialog 1.0 AddPartnerDialog.qml
 AdministrationView 1.0 AdministrationView.qml
 AuthorizationPage 1.0 AuthorizationPage.qml
 singleton AuthorizationController 1.0 AuthorizationController.qml
@@ -86,6 +87,9 @@ OrganizationMemberDataProvider 1.0 OrganizationMemberDataProvider.qml
 TenantConnectionCodePage 1.0 TenantConnectionCodePage.qml
 TenantPartnersPage 1.0 TenantPartnersPage.qml
 PartnerInviteDialog 1.0 PartnerInviteDialog.qml
+TenantOverviewPage 1.0 TenantOverviewPage.qml
+TenantOverviewRow 1.0 TenantOverviewRow.qml
+TenantPartnerCard 1.0 TenantPartnerCard.qml
 PartnerPermissionsDialog 1.0 PartnerPermissionsDialog.qml
 TenantAuditLogPage 1.0 TenantAuditLogPage.qml
 ShareDocumentDialog 1.0 ShareDocumentDialog.qml

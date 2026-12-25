@@ -21,7 +21,7 @@ SimpleCollectionPage {
 
 	entityName: qsTr("Contract")
 	entityNamePlural: qsTr("Contracts")
-	createButtonText: qsTr("+ New contract")
+	createButtonText: qsTr("New contract")
 	descriptionText: contractsPage.isUserSide
 		? (contractsPage.unansweredCount > 0
 		   ? qsTr("Contracts waiting for your answer: %1").arg(contractsPage.unansweredCount)
@@ -56,6 +56,8 @@ SimpleCollectionPage {
 	// Only the contracts with this counterparty, as the page of the counterparties opens them; empty for all
 	property string counterpartyId: ""
 	property string counterpartyName: ""
+	// The page shows the contracts of one counterparty only, as the card of a partner: no "Show all"
+	property bool counterpartyFixed: false
 	onCounterpartyIdChanged: contractsPage.__reloadFromStart()
 	// The user asks for all the contracts again
 	signal counterpartyFilterCleared()
@@ -122,21 +124,12 @@ SimpleCollectionPage {
 				color: Style.textColor
 			}
 
-			Text {
+			Button {
 				objectName: "ContractsCounterpartyFilterClear"
-				anchors.verticalCenter: parent.verticalCenter
-				visible: contractsPage.counterpartyId !== ""
 				text: qsTr("Show all")
-				font.pixelSize: Style.fontSizeM
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						contractsPage.counterpartyFilterCleared()
-					}
-				}
+				visible: contractsPage.counterpartyId !== "" && !contractsPage.counterpartyFixed
+				anchors.verticalCenter: parent.verticalCenter
+				onClicked: contractsPage.counterpartyFilterCleared()
 			}
 		}
 	}
@@ -388,6 +381,8 @@ SimpleCollectionPage {
 		}
 	}
 
+	// A contract of the organization opens in place of the list, under the path of the header
+	editorDialogInPlace: true
 	editorDialogComponent: Component {
 		ContractDialog {
 			tenantId: contractsPage.listTenantId

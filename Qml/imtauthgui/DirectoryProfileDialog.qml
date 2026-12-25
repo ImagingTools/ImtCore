@@ -87,6 +87,8 @@ Dialog {
 						width: parent.width
 						wrapMode: Text.WordWrap
 						text: profileDialog.profile ? (profileDialog.profile.tenantName || "") : ""
+						// The texts of another organization are shown as they are: markup in them would load pictures of its choice
+						textFormat: Text.PlainText
 						font.pixelSize: Style.fontSizeL
 						font.bold: true
 						color: Style.textColor
@@ -97,6 +99,7 @@ Dialog {
 						wrapMode: Text.WordWrap
 						visible: text !== ""
 						text: profileDialog.__placeText()
+						textFormat: Text.PlainText
 						font.pixelSize: Style.fontSizeS
 						color: Style.inactiveTextColor
 					}
@@ -112,6 +115,7 @@ Dialog {
 									wrapMode: Text.WordWrap
 									text: profileDialog.profile && profileDialog.profile.description
 										  ? profileDialog.profile.description : qsTr("The organization tells nothing about itself.")
+									textFormat: Text.PlainText
 									font.pixelSize: Style.fontSizeM
 									color: Style.textColor
 								}
@@ -126,6 +130,7 @@ Dialog {
 									width: Style.sizeHintS
 									wrapMode: Text.WordWrap
 									text: profileDialog.profile ? (profileDialog.profile.offeredRoles || "") : ""
+									textFormat: Text.PlainText
 									font.pixelSize: Style.fontSizeM
 									color: Style.textColor
 								}
@@ -140,6 +145,7 @@ Dialog {
 									width: Style.sizeHintS
 									elide: Text.ElideRight
 									text: profileDialog.profile ? (profileDialog.profile.website || "") : ""
+									textFormat: Text.PlainText
 									font.pixelSize: Style.fontSizeM
 									color: Style.linkColor
 								}

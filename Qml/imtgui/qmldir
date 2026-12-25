@@ -79,6 +79,7 @@ TableElementView 1.0 View/TableElementView.qml
 TreeViewElementView 1.0 View/TreeViewElementView.qml
 SwitchElementView 1.0 View/SwitchElementView.qml
 TextElementView 1.0 View/TextElementView.qml
+InfoNoteView 1.0 View/InfoNoteView.qml
 MacAddressElementView 1.0 View/MacAddressElementView.qml
 IntegerInputElementView 1.0 View/IntegerInputElementView.qml
 DoubleInputElementView 1.0 View/DoubleInputElementView.qml

@@ -134,7 +134,7 @@ Rectangle {
 		container.updateWarnings()
 	}
 
-	// Direct rows as [{id, name}], e.g. the preselection of a picker.
+	// Direct rows as [{id, name}], e.g. the locked rows of a picker.
 	function directItems(){
 		let items = []
 		for (let i = 0; i < container.rows.length; i++){
@@ -148,36 +148,39 @@ Rectangle {
 	// Makes exactly the given items [{id, name}] direct; rows left with no source disappear.
 	function setDirectItems(items){
 		let rows = []
-		let ids = []
+		// Looked up by the ID: a group can have tens of thousands of members
+		let directIds = {}
 		for (let i = 0; i < items.length; i++){
-			ids.push(String(items[i].id))
+			directIds[String(items[i].id)] = true
 		}
+		let shownIds = {}
 		for (let k = 0; k < container.rows.length; k++){
 			let row = container.rows[k]
-			let direct = ids.indexOf(row.id) >= 0
+			let direct = directIds[row.id] === true
 			if (direct || row.paths.length > 0){
 				rows.push({id: row.id, title: row.title, direct: direct, paths: row.paths})
+				shownIds[row.id] = true
 			}
 		}
 		for (let j = 0; j < items.length; j++){
-			let found = false
-			for (let n = 0; n < rows.length; n++){
-				if (rows[n].id === ids[j]){
-					found = true
-				}
-			}
-			if (!found){
-				rows.push({id: ids[j], title: items[j].name ? String(items[j].name) : ids[j], direct: true, paths: []})
+			let itemId = String(items[j].id)
+			if (shownIds[itemId] !== true){
+				rows.push({id: itemId, title: items[j].name ? String(items[j].name) : itemId, direct: true, paths: []})
+				shownIds[itemId] = true
 			}
 		}
 		container.rows = rows
 	}
 
 	function removeDirect(itemIds){
+		let removedIds = {}
+		for (let k = 0; k < itemIds.length; k++){
+			removedIds[itemIds[k]] = true
+		}
 		let items = container.directItems()
 		let kept = []
 		for (let i = 0; i < items.length; i++){
-			if (itemIds.indexOf(items[i].id) < 0){
+			if (removedIds[items[i].id] !== true){
 				kept.push(items[i])
 			}
 		}
@@ -186,17 +189,17 @@ Rectangle {
 
 	// Unchecks the rows that are gone or no longer direct, e.g. after the assignments were re-read.
 	function keepSelectedDirectRows(){
-		let directIds = []
+		let directIds = {}
 		for (let i = 0; i < container.rows.length; i++){
 			if (container.rows[i].direct){
-				directIds.push(container.rows[i].id)
+				directIds[container.rows[i].id] = true
 			}
 		}
 
 		let selectedIds = itemsTable.selectionManager.selectedIds
 		let staleIds = []
 		for (let k = 0; k < selectedIds.length; k++){
-			if (directIds.indexOf(selectedIds[k]) < 0){
+			if (directIds[selectedIds[k]] !== true){
 				staleIds.push(selectedIds[k])
 			}
 		}
@@ -233,27 +236,26 @@ Rectangle {
 	 * are no longer there and returns the direct rows the caller has to add as new elements.
 	 */
 	function syncAssignments(assignments){
-		let present = []
+		let rowsById = {}
+		for (let k = 0; k < container.rows.length; k++){
+			rowsById[container.rows[k].id] = container.rows[k]
+		}
+		let presentIds = {}
 		for (let i = assignments.count - 1; i >= 0; i--){
 			let item = assignments.get(i).item
 			let itemId = String(item.m_id)
-			let row = null
-			for (let k = 0; k < container.rows.length; k++){
-				if (container.rows[k].id === itemId){
-					row = container.rows[k]
-				}
-			}
+			let row = rowsById[itemId]
 			if (!row){
 				assignments.removeElement(i)
 				continue
 			}
 			item.m_direct = row.direct
-			present.push(itemId)
+			presentIds[itemId] = true
 		}
 
 		let added = []
 		for (let n = 0; n < container.rows.length; n++){
-			if (container.rows[n].direct && present.indexOf(container.rows[n].id) < 0){
+			if (container.rows[n].direct && presentIds[container.rows[n].id] !== true){
 				added.push(container.rows[n])
 			}
 		}

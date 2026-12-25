@@ -79,6 +79,7 @@
         <file alias="imtgui/View/TreeViewElementView.qml">View/TreeViewElementView.qml</file>
         <file alias="imtgui/View/SwitchElementView.qml">View/SwitchElementView.qml</file>
         <file alias="imtgui/View/TextElementView.qml">View/TextElementView.qml</file>
+        <file alias="imtgui/View/InfoNoteView.qml">View/InfoNoteView.qml</file>
         <file alias="imtgui/View/MacAddressElementView.qml">View/MacAddressElementView.qml</file>
         <file alias="imtgui/View/IntegerInputElementView.qml">View/IntegerInputElementView.qml</file>
         <file alias="imtgui/View/DoubleInputElementView.qml">View/DoubleInputElementView.qml</file>

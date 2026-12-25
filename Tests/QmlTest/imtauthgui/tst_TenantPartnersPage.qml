@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later OR GPL-2.0-or-later OR LicenseRef-ImtCore-Commercial
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 TestCase {
@@ -8,6 +10,14 @@ TestCase {
 
 	name: "TenantPartnersPage"
 	when: windowShown
+
+	// Opened dialogs get their items: the tests read and answer them
+	Component {
+		id: testDialogViewComp
+
+		DialogTestView {
+		}
+	}
 
 	// Keeps every read of the address book to be answered later, and every command
 	Component {
@@ -27,6 +37,9 @@ TestCase {
 			function rejectConnectionRequest(requestId, tenantId) { commands.push("reject " + requestId + " " + tenantId) }
 			function cancelConnectionRequest(requestId, tenantId) { commands.push("cancel " + requestId + " " + tenantId) }
 			function removeConnection(connectionId, tenantId) { commands.push("remove " + connectionId + " " + tenantId) }
+			function createConnectionRequest(sourceTenantId, connectionCode, message, targetTenantId) {
+				commands.push("request " + sourceTenantId + " " + connectionCode + " " + targetTenantId + " " + message)
+			}
 		}
 	}
 
@@ -36,8 +49,38 @@ TestCase {
 		QtObject {
 			property bool canConnectOrganization: true
 			property bool canManageOrganizationConnections: true
+			property bool canViewContracts: false
 			function hasAnyPermission(ids) { return true }
 			function hasPermission(id) { return true }
+		}
+	}
+
+	Component {
+		id: connectionsClientComp
+
+		UserConnectionsApiClient {
+			property var invitations: []
+
+			function inviteUserConnection(tenantId, identifier, message, callback) {
+				invitations.push({tenant: tenantId, identifier: identifier, message: message, respond: callback})
+			}
+		}
+	}
+
+	// Keeps the reads of the contracts
+	QtObject {
+		id: directoryProvider
+	}
+
+	Component {
+		id: contractsClientComp
+
+		ContractsApiClient {
+			property var reads: []
+
+			function fetchContractPage(tenantId, request, callback) {
+				reads.push({tenant: tenantId, request: request})
+			}
 		}
 	}
 
@@ -74,6 +117,14 @@ TestCase {
 		compare(client.reads.length, 1)
 		wait(50)
 		compare(client.reads.length, 1)
+	}
+
+	function cleanup() {
+		while (ModalDialogManager.count > 0)
+			ModalDialogManager.closeDialog()
+		AuthorizationController.currentTenantId = ""
+		AuthorizationController.userTokenProvider.permissions = []
+		AuthorizationController.connectionCodesEnabled = true
 	}
 
 	function lastRead(ctx) {
@@ -195,11 +246,6 @@ TestCase {
 		compare(findButtons(ctx.page, "Withdraw", []).length, 1)
 	}
 
-	function cleanup() {
-		AuthorizationController.currentTenantId = ""
-		AuthorizationController.userTokenProvider.permissions = []
-	}
-
 	function test_thePermissionsOfAPartnerAreChangedByTheOrganizationThatSetItUp_data() {
 		return [
 			{tag: "allowed", tenantId: "org", permissions: ["/OrganizationManagement/Add"], count: 1},
@@ -273,5 +319,113 @@ TestCase {
 		tryVerify(function() { return ctx.client.reads.length > readsBefore }, 3000)
 		wait(300)
 		compare(ctx.client.reads.length, readsBefore + 1)
+	}
+
+	// A row opens the card of the partner in place of the list; the card says how the organization is connected with it
+	function test_aRowOpensTheCardOfThePartner() {
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		const ctx = build()
+		answerFirstRead(ctx)
+		ctx.page.openItem("connection:c1")
+		verify(ctx.page.editorOpen, "The card is shown in place of the list")
+		compare(ctx.page.openRow.partnerId, "p1")
+		compare(ctx.page.editorTitle, "Unknown organization")
+
+		let card = null
+		tryVerify(function() {
+			card = findChild(ctx.page, "PartnerCardPages")
+			return card !== null
+		}, 2000)
+		let state = null
+		tryVerify(function() {
+			state = findChild(card, "PartnerStateText")
+			return state !== null
+		}, 2000)
+		compare(state.text, "In the address book")
+		compare(card.getIndexById("Contracts"), -1, "No transport of the contracts, no tab Contracts")
+
+		// Removing asks first, with the consequence, and the card closes once the partner is gone
+		const remove = findChild(card, "PartnerRemoveButton")
+		verify(remove.visible)
+		remove.clicked()
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		ModalDialogManager.topItem.finished(Enums.yes)
+		ModalDialogManager.closeDialog()
+		compare(ctx.client.commands[ctx.client.commands.length - 1], "remove c1 org")
+		ctx.client.connectionRemoved("c1")
+		verify(!ctx.page.editorOpen, "The card of the removed partner is closed")
+	}
+
+	// A request has no partner to remove yet: its card offers no removal
+	function test_theCardOfARequestOffersNoRemoval() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		ctx.page.openItem("request:in")
+		let card = null
+		tryVerify(function() {
+			card = findChild(ctx.page, "PartnerCardPages")
+			return card !== null && findChild(card, "PartnerMessageText") !== null
+		}, 2000)
+		compare(findChild(card, "PartnerMessageText").text, "Let us work together")
+		verify(!findChild(card, "PartnerRemoveButton").visible)
+	}
+
+	// Who sees the contracts finds those with the partner in its card, and only those
+	function test_theCardListsTheContractsWithThePartner() {
+		const ctx = build()
+		const contracts = createTemporaryObject(contractsClientComp, testCase)
+		ctx.page.stateManager.canViewContracts = true
+		ctx.page.contractsApiClient = contracts
+		answerFirstRead(ctx)
+		ctx.page.openItem("connection:c1")
+		let card = null
+		tryVerify(function() {
+			card = findChild(ctx.page, "PartnerCardPages")
+			return card !== null && card.getIndexById("Contracts") >= 0
+		}, 2000)
+		card.activatePage(card.getIndexById("Contracts"))
+		const contractsPage = card.getPageById("Contracts")
+		verify(contractsPage !== null)
+		compare(contractsPage.counterpartyId, "p1")
+		verify(contractsPage.counterpartyFixed, "The card keeps its partner")
+		tryVerify(function() { return contracts.reads.length > 0 }, 2000)
+		compare(contracts.reads[contracts.reads.length - 1].request.counterpartyId, "p1")
+	}
+
+	// Without connection codes Add partner stays for the directory and the users; with none of them it is hidden
+	function test_withoutConnectionCodesAddPartnerNeedsAnotherWay() {
+		AuthorizationController.connectionCodesEnabled = false
+		const ctx = build()
+		answerFirstRead(ctx)
+		verify(!ctx.page.__canAddPartner, "Only the code was a way")
+
+		ctx.page.canFindInDirectory = true
+		ctx.page.contractsApiClient = createTemporaryObject(contractsClientComp, testCase)
+		verify(!ctx.page.__canAddPartner, "The directory needs its search")
+		ctx.page.contractsApiClient.directoryDataProvider = directoryProvider
+		verify(ctx.page.__canAddPartner, "The directory is a way")
+		ctx.page.invitePartner()
+		compare(ModalDialogManager.count, 1)
+	}
+
+	// The answer of the dialog Add partner goes by its way: the code, the organization of the directory or the user
+	function test_anAdditionGoesByItsWay() {
+		const ctx = build()
+		answerFirstRead(ctx)
+		ctx.page.sendAddition("Code", "abc", "", "", "Hello")
+		compare(ctx.client.commands[ctx.client.commands.length - 1], "request org abc  Hello")
+		ctx.page.busyRowId = ""
+		ctx.page.sendAddition("Directory", "", "t9", "", "")
+		compare(ctx.client.commands[ctx.client.commands.length - 1], "request org  t9 ")
+		ctx.page.busyRowId = ""
+
+		const invitations = []
+		ctx.page.connectionsApiClient = createTemporaryObject(connectionsClientComp, testCase, {"invitations": invitations})
+		ctx.page.sendAddition("User", "", "", "anna@example.com", "Hi")
+		compare(ctx.page.connectionsApiClient.invitations.length, 1)
+		compare(ctx.page.connectionsApiClient.invitations[0].identifier, "anna@example.com")
+		ctx.page.connectionsApiClient.invitations[0].respond({"requestId": "r1"}, "")
+		compare(ctx.page.busyRowId, "")
 	}
 }

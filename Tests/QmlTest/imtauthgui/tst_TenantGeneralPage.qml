@@ -108,4 +108,63 @@ TestCase {
 		page.updateGui()
 		compare(nameInput.text, "Filled in elsewhere")
 	}
+
+	// An organization is not saved without its name: the field shows why
+	function test_anEmptyNameIsNotSaved(){
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase, {"isNewTenant": false}),
+			"model": createTemporaryObject(modelComp, testCase, {"m_id": "t1", "m_name": "Beta", "m_description": "Old"})
+		})
+		page.updateGui()
+		let nameInput = input(page, "NameInput")
+		verify(!nameInput.errorShown, "No error before the user does anything")
+
+		nameInput.text = "  "
+		verify(page.nameMissing)
+		verify(page.hasUnsavedChanges)
+		page.save()
+
+		compare(page.model.m_name, "Beta", "Nothing is written")
+		verify(nameInput.errorShown, "The field says the name is required")
+		compare(nameInput.errorText, "Enter the name of the organization")
+		tryVerify(function(){ return nameInput.controlItem.activeFocus }, 2000, "The focus goes to the name")
+	}
+
+	// Leaving and removing are under the profile, as the dialog allows them; the buttons only ask the dialog
+	function test_theDangerousActionsFollowTheDialog(){
+		// Shown in the window: visible is the shown state of the rows
+		let page = createTemporaryObject(pageComp, testCase.parent, {
+			"stateManager": createTemporaryObject(stateManagerComp, testCase),
+			"model": createTemporaryObject(modelComp, testCase)
+		})
+		page.updateGui()
+		verify(!findChild(page, "DangerActionsHeader").visible, "Nothing to show without a right")
+
+		page.canLeave = true
+		verify(findChild(page, "DangerActionsHeader").visible)
+		let leave = findChild(page, "LeaveOrganizationButton")
+		let remove = findChild(page, "RemoveOrganizationButton")
+		verify(leave !== null && remove !== null)
+		verify(leave.visible)
+
+		page.canRemove = true
+		compare(remove.variant, "danger", "The removal cannot be undone")
+
+		let leaveSpy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "leaveRequested"})
+		let removeSpy = createTemporaryObject(spyComp, testCase, {"target": page, "signalName": "removeRequested"})
+		leave.clicked()
+		remove.clicked()
+		compare(leaveSpy.count, 1)
+		compare(removeSpy.count, 1)
+
+		page.dangerActionsBusy = true
+		verify(!leave.enabled, "One action at a time")
+		verify(!remove.enabled)
+	}
+
+	Component {
+		id: spyComp
+
+		SignalSpy {}
+	}
 }

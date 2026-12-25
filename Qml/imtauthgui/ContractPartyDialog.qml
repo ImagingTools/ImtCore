@@ -38,7 +38,7 @@ Dialog {
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
-		addButton(Enums.ok, qsTr("OK"), partyDialog.fixedTenantId !== "", false, "primary")
+		addButton(Enums.ok, partyDialog.fixedTenantId !== "" ? qsTr("Change role") : qsTr("Add party"), partyDialog.fixedTenantId !== "", false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 		if (partyDialog.contentItem)
 			partyDialog.contentItem.init()
@@ -120,9 +120,8 @@ Dialog {
 					color: Style.inactiveTextColor
 				}
 
-				RegularExpressionValidator {
+				NotBlankValidator {
 					id: codeValidator
-					regularExpression: /^(?!\s*$).+/
 				}
 
 				GroupElementView {

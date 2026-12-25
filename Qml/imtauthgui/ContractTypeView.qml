@@ -44,8 +44,15 @@ Item {
 		typeView.fill()
 	}
 
+	// The type the form was filled from; the types read again keep the changes of the form, those of a new type too
+	property string __filledTypeId: ""
+	property bool __isFilled: false
+
 	// A dialog gives the type after the form is created
 	onContractTypeChanged: {
+		var typeId = typeView.contractType ? typeView.contractType.typeId : ""
+		if (typeView.__isFilled && (typeId === "" || typeId === typeView.__filledTypeId))
+			return
 		typeView.fill()
 		typeView.__updatePagesGui()
 	}
@@ -60,6 +67,8 @@ Item {
 
 	function fill() {
 		var type = typeView.contractType
+		typeView.__filledTypeId = type ? type.typeId : ""
+		typeView.__isFilled = true
 		typeView.typeData = {"typeId": type ? type.typeId : "", "name": type ? (type.name || "") : "", "description": type ? (type.description || "") : "",
 							 "numberPrefix": type ? (type.numberPrefix || "") : "", "linkScheme": type ? (type.linkScheme || "Mesh") : "Mesh",
 							 "starRoleId": type ? (type.starRoleId || "") : "", "termDays": type ? (type.termDays || 0) : 0,
@@ -147,6 +156,9 @@ Item {
 		}
 	}
 
+	// The type is being sent to be saved; catalogRequestFinished of the client answers the requestId
+	signal saveSent(int requestId)
+
 	// Sends the type; false, with the errors shown, when the form is not valid
 	function save() {
 		if (!typeView.contractsApiClient || !typeView.areRolesChangeable)
@@ -171,16 +183,33 @@ Item {
 		type.name = type.name.trim()
 		type.numberPrefix = (type.numberPrefix || "").trim()
 		type.roleSlots = typeView.roleSlots
-		typeView.contractsApiClient.saveContractType(typeView.tenantId, type)
+		var requestId = typeView.contractsApiClient.nextRequestId()
+		typeView.saveSent(requestId)
+		typeView.contractsApiClient.saveContractType(typeView.tenantId, type, requestId)
 		return true
+	}
+
+	// The reset is saved at once and drops the own roles of the organization: it is asked first
+	function confirmResetRoles() {
+		if (!typeView.hasOwnRoles || !typeView.areRolesChangeable)
+			return
+		ModalDialogManager.showConfirmationDialog(qsTr("Roles of the system"),
+			qsTr("The type gets back the roles of the system, and the own roles of your organization are dropped from it. This is saved at once and applies to the new contracts of your organization."),
+			function(result) {
+				if (result === Enums.yes)
+					typeView.resetRoles()
+			}, false, true)
 	}
 
 	// The system type gets back its own roles of the parties for the organization; the enum is sent, an empty value is not one of them
 	function resetRoles() {
 		if (!typeView.contractsApiClient || !typeView.hasOwnRoles || !typeView.areRolesChangeable)
 			return
+		// As a saving: the editor waits for it and closes, so no Save brings the dropped roles back
+		var requestId = typeView.contractsApiClient.nextRequestId()
+		typeView.saveSent(requestId)
 		typeView.contractsApiClient.saveContractType(typeView.tenantId, {"typeId": typeView.contractType.typeId, "name": typeView.contractType.name,
-			"linkScheme": typeView.contractType.linkScheme, "resetRoles": true})
+			"linkScheme": typeView.contractType.linkScheme, "resetRoles": true}, requestId)
 	}
 
 	BaseText {
@@ -202,6 +231,8 @@ Item {
 	MultiPageView {
 		id: multiPageView
 
+		// Its few pages are tabs, as in the other editors of the organization
+		tabsOnTop: true
 		anchors.top: hintLabel.bottom
 		anchors.topMargin: Style.marginM
 		anchors.left: parent.left
@@ -299,9 +330,8 @@ Item {
 					width: Math.min(generalFlickable.width - Style.marginM, Style.contentWidthMax)
 					spacing: Style.marginL
 
-					RegularExpressionValidator {
+					NotBlankValidator {
 						id: nameValidator
-						regularExpression: /^(?!\s*$).+/
 					}
 
 					GroupElementView {
@@ -520,7 +550,7 @@ Item {
 					text: qsTr("Roles of the system")
 					tooltipText: qsTr("The roles of the system type again, for new contracts of your organization")
 					onClicked: {
-						typeView.resetRoles()
+						typeView.confirmResetRoles()
 					}
 				}
 

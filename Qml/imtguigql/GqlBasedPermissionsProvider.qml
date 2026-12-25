@@ -25,6 +25,7 @@ PermissionsProvider {
     // Used only to route result into correct scoped properties and emit the right signals.
     property string __pendingTenantId: ""
     property string __pendingOrgTenantId: ""
+    property string __pendingOrgUserId: ""
 
     function __onRequestFailed(status, tenantId) {
         if (status === 1) {
@@ -116,6 +117,8 @@ PermissionsProvider {
     property GqlSdlRequestSender __orgRequestSender: GqlSdlRequestSender {
         permissionPath: root.permissionPath
         gqlCommandId: ImtauthTenantMembershipsSdlCommandIds.s_getOrganizationPermissions
+        // The answer does not name its member: a late one must not pass for the permissions of the member asked last
+        dropOutdatedResponses: true
 
         onFinished: root.__onRequestFailed(status, root.__pendingOrgTenantId)
 
@@ -139,7 +142,8 @@ PermissionsProvider {
         root.lastError = ""
         root.__pendingOrgTenantId = tenantId || ""
         root.__orgRequestInput.m_tenantId = root.__pendingOrgTenantId
-        root.__orgRequestInput.m_userId = userId || ""
+        root.__pendingOrgUserId = userId || ""
+        root.__orgRequestInput.m_userId = root.__pendingOrgUserId
         root.requestStarted(root.__pendingOrgTenantId)
         root.__orgRequestSender.send(root.__orgRequestInput)
     }
@@ -174,6 +178,8 @@ PermissionsProvider {
         root.memberOrganizationPermissions = Array.isArray(memberPermsList)
             ? memberPermsList.filter(function(s) { return s && s.length > 0 })
             : []
+        root.memberOrganizationPermissionsUserId = root.__pendingOrgUserId
+        root.memberOrganizationPermissionsTenantId = tenantId
         root.administratorOrganizationPermissions = Array.isArray(administratorPermsList) ? administratorPermsList : []
 
         root.organizationPermissionsReceived()

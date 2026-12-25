@@ -9,6 +9,10 @@ ElementView {
     property string text;
     property Button button;
     property bool buttonEnabled: true;
+	// "default" | "primary" | "danger", see ButtonDecorator
+	property string variant: "default"
+	// Names the button for the tests; empty, the button names itself after its text
+	property string buttonObjectName: ""
     signal clicked();
 
     controlComp: Component {
@@ -16,7 +20,9 @@ ElementView {
             id: buttonControl;
 			width: Style.sizeHintBXS;
 			height: Style.controlHeightM;
+            objectName: elementView.buttonObjectName !== "" ? elementView.buttonObjectName : elementView.text.replace(/\s/g, '') + "Button"
             text: elementView.text;
+            variant: elementView.variant
             enabled: elementView.buttonEnabled;
             Component.onCompleted: {
                 elementView.button = buttonControl

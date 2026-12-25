@@ -104,11 +104,23 @@ ViewBase {
 		return {}
 	}
 
+	// A group is not saved without its name: the field on the page General says so
+	function acceptsSave(){
+		if (multiPageView.revealInvalidPage()){
+			return true
+		}
+
+		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
+		return false
+	}
+
 	MultiPageView {
 		id: multiPageView
 		objectName: "GroupEditorPages"
 		anchors.fill: parent
 		panelWidth: Style.sizeHintXXS
+		// The editor opens inside a section of the organization: its pages are tabs, not a second menu
+		tabsOnTop: true
 
 		function updatePages() {
 			multiPageView.clear()
@@ -153,6 +165,18 @@ ViewBase {
 
 			function updateModel(){
 				generalGroup.updateModel();
+			}
+
+			function inputsAcceptable(){
+				return nameInput.acceptableInput;
+			}
+
+			function revealValidationErrors(){
+				nameInput.revealError();
+			}
+
+			NotBlankValidator {
+				id: groupNameValidator;
 			}
 
 			CustomScrollbar {
@@ -217,6 +241,10 @@ ViewBase {
 
 							name: qsTr("Group Name");
 							isRequired: true;
+							showErrorWhenInvalid: true;
+							deferErrorUntilEdited: true;
+							errorText: qsTr("Enter the name of the group");
+							textInputValidator: groupNameValidator;
 							placeHolderText: qsTr("Enter the name");
 
 							onEditingFinished: {
@@ -315,46 +343,25 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveParentGroupLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + parentGroupsTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: parentGroupsTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: parentGroupsTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										parentGroupsTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: parentGroupsTable.selectedCount > 0
+								onClicked: parentGroupsTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: parentGroupsTableAddLink
 								objectName: "AddParentGroupLink"
+								text: qsTr("Add Parent Group")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Parent Group")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										groupSelectableCollectionEditor.items = parentGroupsTable.directItems()
-										groupSelectableCollectionEditor.openSelector(parentGroupsTableAddLink)
-									}
+								onClicked: {
+									groupSelectableCollectionEditor.lockedItems = parentGroupsTable.directItems()
+									groupSelectableCollectionEditor.items = []
+									groupSelectableCollectionEditor.openSelector(parentGroupsTableAddLink)
 								}
 							}
 						}
@@ -378,7 +385,7 @@ ViewBase {
 					visible: false
 
 					onSelectionChanged: {
-						parentGroupsTable.setDirectItems(groupSelectableCollectionEditor.items)
+						parentGroupsTable.setDirectItems(groupSelectableCollectionEditor.lockedItems.concat(groupSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}
@@ -460,46 +467,25 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveUserLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + usersTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: usersTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: usersTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										usersTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: usersTable.selectedCount > 0
+								onClicked: usersTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: usersTableAddLink
 								objectName: "AddUserLink"
+								text: qsTr("Add User")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add User")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										userSelectableCollectionEditor.items = usersTable.directItems()
-										userSelectableCollectionEditor.openSelector(usersTableAddLink)
-									}
+								onClicked: {
+									userSelectableCollectionEditor.lockedItems = usersTable.directItems()
+									userSelectableCollectionEditor.items = []
+									userSelectableCollectionEditor.openSelector(usersTableAddLink)
 								}
 							}
 						}
@@ -516,10 +502,11 @@ ViewBase {
 					sortByField: UserItemDataTypeMetaInfo.s_name
 					label: qsTr("Users")
 					addButtonText: qsTr("Add User")
+					lockedText: qsTr("Already a member")
 					visible: false
 
 					onSelectionChanged: {
-						usersTable.setDirectItems(userSelectableCollectionEditor.items)
+						usersTable.setDirectItems(userSelectableCollectionEditor.lockedItems.concat(userSelectableCollectionEditor.items))
 						container.doUpdateModel()
 					}
 				}
@@ -599,46 +586,25 @@ ViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveRoleLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + rolesTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: rolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: rolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										rolesTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: rolesTable.selectedCount > 0
+								onClicked: rolesTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: rolesTableAddLink
 								objectName: "AddRoleLink"
+								text: qsTr("Add Role")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Role")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										roleSelectableCollectionEditor.items = rolesTable.directItems()
-										roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
-									}
+								onClicked: {
+									roleSelectableCollectionEditor.lockedItems = rolesTable.directItems()
+									roleSelectableCollectionEditor.items = []
+									roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
 								}
 							}
 						}
@@ -665,7 +631,7 @@ ViewBase {
 					}
 
 					onSelectionChanged: {
-						rolesTable.setDirectItems(roleSelectableCollectionEditor.items)
+						rolesTable.setDirectItems(roleSelectableCollectionEditor.lockedItems.concat(roleSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}

@@ -59,7 +59,10 @@
                 <file alias="imtcontrols/Dialogs/ErrorDialog.qml">Dialogs/ErrorDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/InputDialog.qml">Dialogs/InputDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/InputDialogBody.qml">Dialogs/InputDialogBody.qml</file>
+                <file alias="imtcontrols/Dialogs/ConfirmationDialog.qml">Dialogs/ConfirmationDialog.qml</file>
                 <file alias="imtcontrols/Dialogs/MessageDialog.qml">Dialogs/MessageDialog.qml</file>
+                <file alias="imtcontrols/Dialogs/InPlaceDialogDecorator.qml">Dialogs/InPlaceDialogDecorator.qml</file>
+                <file alias="imtcontrols/Dialogs/InPlaceDialogHost.qml">Dialogs/InPlaceDialogHost.qml</file>
                 <file alias="imtcontrols/Dialogs/MessageDialogBody.qml">Dialogs/MessageDialogBody.qml</file>
                 <file alias="imtcontrols/Dialogs/MessagePopup.qml">Dialogs/MessagePopup.qml</file>
                 <file alias="imtcontrols/Dialogs/ProgressDialogManager.qml">Dialogs/ProgressDialogManager.qml</file>
@@ -85,6 +88,7 @@
                 <file alias="imtcontrols/Inputs/InputActions.qml">Inputs/InputActions.qml</file>
                 <file alias="imtcontrols/Inputs/PathPicker.qml">Inputs/PathPicker.qml</file>
                 <file alias="imtcontrols/Inputs/TextEditCustom.qml">Inputs/TextEditCustom.qml</file>
+                <file alias="imtcontrols/Inputs/NotBlankValidator.qml">Inputs/NotBlankValidator.qml</file>
                 <file alias="imtcontrols/Inputs/TextField.qml">Inputs/TextField.qml</file>
                 <file alias="imtcontrols/Inputs/TextFieldWithTitle.qml">Inputs/TextFieldWithTitle.qml</file>
                 <file alias="imtcontrols/Inputs/TextInputWithLabel.qml">Inputs/TextInputWithLabel.qml</file>

@@ -50,7 +50,7 @@ Dialog {
 	signal shareRequested(var targetTenantIds, var targetContractIds, string accessLevel, string validUntil, string message)
 
 	Component.onCompleted: {
-		addButton(Enums.ok, qsTr("Share"), false)
+		addButton(Enums.ok, qsTr("Share"), false, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 	}
 
@@ -195,6 +195,17 @@ Dialog {
 		}
 
 		return checkedCount === 0 ? Qt.Unchecked : (checkedCount === count ? Qt.Checked : Qt.PartiallyChecked)
+	}
+
+	// Taking the access away acts at once on the organization: it is asked first, as on the page of the shared documents
+	function confirmRevokeShare(shareId, organizationName){
+		ModalDialogManager.showConfirmationDialog(qsTr("Remove access"),
+			qsTr("\"%1\" loses the access to the documents at once. To give it back, the documents have to be shared again.").arg(organizationName || ""),
+			function(result){
+				if (result === Enums.yes){
+					shareDialog.revokeShare(shareId)
+				}
+			}, false, true)
 	}
 
 	function revokeShare(shareId){
@@ -407,7 +418,7 @@ Dialog {
 											cursorShape: Qt.PointingHandCursor
 
 											onClicked: {
-												shareDialog.revokeShare(modelData.shareId)
+												shareDialog.confirmRevokeShare(modelData.shareId, modelData.name)
 											}
 										}
 									}

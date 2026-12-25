@@ -68,6 +68,23 @@ Item {
 		dialog.open()
 	}
 
+	// Before the contract is concluded a shared file changes the terms: the parties are asked again, so the upload
+	// says so first. An internal file, and a shared one after the conclusion, go at once.
+	function attachChosenFile(fileName, mimeType, encodedData) {
+		var isInternal = documentsPage.__isInternal
+		var replacesId = documentsPage.__replacesId
+		if (isInternal || documentsPage.__isSigned) {
+			documentsPage.editor.attachDocument(fileName, mimeType, encodedData, isInternal, replacesId)
+			return
+		}
+		var title = replacesId !== "" ? qsTr("Upload a new version") : qsTr("Attach a file of the terms")
+		var message = qsTr("\"%1\" becomes a part of the terms. The parties get a new revision, and the signatures and approvals given so far are reset.").arg(fileName)
+		ModalDialogManager.showConfirmationDialog(title, message, function(result) {
+			if (result === Enums.yes)
+				documentsPage.editor.attachDocument(fileName, mimeType, encodedData, isInternal, replacesId)
+		})
+	}
+
 	function __documentRows(contract, privateInfo) {
 		var rows = []
 		var attachments = documentsPage.editor ? documentsPage.editor.attachments() : []
@@ -293,7 +310,7 @@ Item {
 			mimeTypes: documentsPage.attachmentMimeTypes
 
 			onImportDialogResult: {
-				documentsPage.editor.attachDocument(fileNameWithExtension, mimeType, encodedData, documentsPage.__isInternal, documentsPage.__replacesId)
+				documentsPage.attachChosenFile(fileNameWithExtension, mimeType, encodedData)
 				importDialog.destroy()
 			}
 

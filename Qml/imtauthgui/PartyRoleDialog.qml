@@ -42,7 +42,9 @@ Dialog {
 	readonly property bool __isEditable: roleDialog.canEdit
 		&& (roleDialog.__role === null || (roleDialog.__role.isSystem ? roleDialog.canGive : roleDialog.__role.ownerTenantId === roleDialog.tenantId))
 	readonly property bool __isArchived: roleDialog.__role !== null && roleDialog.__role.isArchived === true
-	property bool __isSaving: false
+	// The own command on its way, 0 for none: the answers to the others, such as of an editor closed before, are not taken
+	property int __requestId: 0
+	readonly property bool __isSaving: roleDialog.__requestId !== 0
 
 	function __findRole(roleId) {
 		var roles = roleDialog.contractsApiClient ? roleDialog.contractsApiClient.partyRoles : []
@@ -71,8 +73,8 @@ Dialog {
 			content.form.save()
 		}
 		else if (buttonId == Enums.apply && roleDialog.__role) {
-			roleDialog.__isSaving = true
-			roleDialog.contractsApiClient.setPartyRoleArchived(roleDialog.tenantId, roleDialog.__role.roleId, false)
+			roleDialog.__requestId = roleDialog.contractsApiClient.nextRequestId()
+			roleDialog.contractsApiClient.setPartyRoleArchived(roleDialog.tenantId, roleDialog.__role.roleId, false, roleDialog.__requestId)
 		}
 	}
 
@@ -80,23 +82,18 @@ Dialog {
 		target: roleDialog.contractsApiClient
 
 		// A saved role stays open, a new one becomes the role edited; a restored one is closed
-		function onCatalogItemSaved(catalog, itemId) {
-			if (catalog !== "PartyRoles" || !roleDialog.__isSaving)
+		function onCatalogRequestFinished(requestId, itemId, errorMessage) {
+			if (requestId !== roleDialog.__requestId)
 				return
-			roleDialog.__isSaving = false
-			if (roleDialog.__isArchived) {
+			roleDialog.__requestId = 0
+			if (errorMessage === "" && roleDialog.__isArchived) {
 				roleDialog.finished(Enums.close)
 				return
 			}
-			roleDialog.itemId = itemId
-			if (roleDialog.buttons)
-				roleDialog.buttons.setButtonState(Enums.save, true)
-		}
-
-		function onCommandFailed(command, errorMessage) {
-			if (command.indexOf("PartyRole") < 0 || !roleDialog.__isSaving)
-				return
-			roleDialog.__isSaving = false
+			if (errorMessage === "" && itemId !== "") {
+				roleDialog.contentItem.form.setSavedRoleId(itemId)
+				roleDialog.itemId = itemId
+			}
 			if (roleDialog.buttons)
 				roleDialog.buttons.setButtonState(Enums.save, true)
 		}
@@ -126,7 +123,7 @@ Dialog {
 				rolesKnownBefore: roleDialog.rolesKnownBefore
 
 				onSaveSent: {
-					roleDialog.__isSaving = true
+					roleDialog.__requestId = requestId
 					if (roleDialog.buttons)
 						roleDialog.buttons.setButtonState(Enums.save, false)
 				}

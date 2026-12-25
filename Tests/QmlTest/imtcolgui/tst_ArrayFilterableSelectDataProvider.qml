@@ -72,6 +72,31 @@ TestCase {
 		compare(provider.getSelectedIds(), [])
 	}
 
+	// A row taken already is ticked and marked, and stays out of the selection whatever is clicked
+	function test_aLockedRowIsNotChanged(){
+		let provider = createTemporaryObject(providerComp, testCase, {"multiSelect": true, "pageSize": 50})
+		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider, "showCheckBox": true,
+			"lockedIds": {"viewer": true}, "lockedText": "Already assigned"})
+		popup.started()
+		let row = null
+		tryVerify(function(){ row = findChild(popup, "FilterableSelectItem_1"); return row !== null }, 3000)
+		verify(row.locked)
+		verify(row.ticked)
+		verify(findChild(row, "FilterableSelectLockedMark").visible)
+		let other = findChild(popup, "FilterableSelectItem_0")
+		verify(!other.locked)
+		verify(!other.ticked)
+		verify(!findChild(other, "FilterableSelectLockedMark").visible)
+
+		popup.handleItemClick("viewer", 1)
+		compare(provider.getSelectedIds(), [])
+		popup.focusedIndex = 1
+		popup.__handleKeyboardActivation()
+		compare(provider.getSelectedIds(), [], "Neither the keyboard changes it")
+		popup.handleItemClick("operator", 0)
+		compare(provider.getSelectedIds(), ["operator"])
+	}
+
 	function test_partialSelectionToggles(){
 		let provider = createTemporaryObject(providerComp, testCase, {"multiSelect": true})
 		let popup = createTemporaryObject(popupComp, testCase.parent, {"dataProvider": provider})

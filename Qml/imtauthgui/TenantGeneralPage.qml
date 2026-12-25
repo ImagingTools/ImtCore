@@ -31,6 +31,15 @@ ViewBase {
 	property var tenantData: null
 	property var stateManager: null
 
+	// The dangerous actions under the profile: the dialog of the organization decides who may leave or remove it
+	property bool canLeave: false
+	property bool canRemove: false
+	property bool dangerActionsBusy: false
+	readonly property bool hasDangerActions: generalPage.canLeave || generalPage.canRemove
+
+	signal leaveRequested()
+	signal removeRequested()
+
 	readonly property bool __canEditName: generalPage.stateManager
 		? (generalPage.stateManager.isNewTenant || generalPage.stateManager.canChangeOrganizationName)
 		: false
@@ -107,6 +116,13 @@ ViewBase {
 	property Item __lastEditedField: null
 
 	function save() {
+		// The name is required: the field says so instead of sending an organization without a name
+		if (generalPage.nameMissing) {
+			nameInput.revealError()
+			nameInput.forceActiveFocus()
+			return
+		}
+
 		if (!isActiveSwitch.checked && generalPage.__shownIsActive) {
 			ModalDialogManager.showConfirmationDialog(
 				qsTr("Deactivate the organization?"),
@@ -169,6 +185,10 @@ ViewBase {
 				title: qsTr("Organization")
 			}
 
+			NotBlankValidator {
+				id: nameValidator
+			}
+
 			GroupElementView {
 				width: parent.width
 
@@ -178,6 +198,10 @@ ViewBase {
 
 					name: qsTr("Name")
 					isRequired: true
+					showErrorWhenInvalid: true
+					deferErrorUntilEdited: true
+					errorText: qsTr("Enter the name of the organization")
+					textInputValidator: nameValidator
 					placeHolderText: qsTr("Enter the organization name")
 					readOnly: !generalPage.__canEditName || generalPage.__commandInProgress
 
@@ -300,6 +324,41 @@ ViewBase {
 					onClicked: {
 						generalPage.save()
 					}
+				}
+			}
+
+			GroupHeaderView {
+				objectName: "DangerActionsHeader"
+				width: parent.width
+				title: qsTr("Dangerous actions")
+				visible: generalPage.hasDangerActions
+			}
+
+			GroupElementView {
+				width: parent.width
+				visible: generalPage.hasDangerActions
+
+				ButtonElementView {
+					name: qsTr("Leave organization")
+					nameColor: Style.errorColor
+					description: qsTr("You lose access to its data and contracts. You come back only with a new invitation.")
+					text: qsTr("Leave…")
+					buttonObjectName: "LeaveOrganizationButton"
+					visible: generalPage.canLeave
+					buttonEnabled: !generalPage.dangerActionsBusy
+					onClicked: generalPage.leaveRequested()
+				}
+
+				ButtonElementView {
+					name: qsTr("Remove organization")
+					nameColor: Style.errorColor
+					description: qsTr("Its members, roles, groups and contracts are removed. This cannot be undone.")
+					text: qsTr("Remove…")
+					variant: "danger"
+					buttonObjectName: "RemoveOrganizationButton"
+					visible: generalPage.canRemove
+					buttonEnabled: !generalPage.dangerActionsBusy
+					onClicked: generalPage.removeRequested()
 				}
 			}
 		}

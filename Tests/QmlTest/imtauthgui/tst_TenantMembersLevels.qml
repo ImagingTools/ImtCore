@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
 import Acf 1.0
+import imtcontrols 1.0
 import imtauthgui 1.0
 
 TestCase {
@@ -8,6 +9,21 @@ TestCase {
 
 	name: "TenantMembersLevels"
 	when: windowShown
+
+	// Opened dialogs get their items: the tests read and answer them
+	Component {
+		id: testDialogViewComp
+
+		DialogTestView {
+		}
+	}
+
+	// A failed test must not leave its confirmation to the next one
+	function cleanup(){
+		while (ModalDialogManager.count > 0){
+			ModalDialogManager.closeDialog()
+		}
+	}
 
 	readonly property var administratorPermissions: ["/OrganizationManagement/Members/View", "/OrganizationManagement/Members/Edit/Invite"]
 
@@ -24,7 +40,13 @@ TestCase {
 
 			property bool canCreate: false
 
-			function hasAnyPermission(ids){ return canCreate && ids.indexOf("/OrganizationManagement/Members/Edit/Add") >= 0 }
+			property bool canEdit: false
+
+			function hasAnyPermission(ids){
+				if (canCreate && ids.indexOf("/OrganizationManagement/Members/Edit/Add") >= 0)
+					return true
+				return canEdit && ids.indexOf("/OrganizationManagement/Members/Edit/Change") >= 0
+			}
 			function hasPermission(id){ return false }
 			function isInvitationExpired(expiresAt){ return false }
 			function formatInvitationInfo(invitedByName, expiresAt){ return "" }
@@ -40,6 +62,11 @@ TestCase {
 			property bool nextUserIsExternal: false
 			property string userObjectId: ""
 			property var administratorOrganizationPermissions: []
+			property var organizationPermissions: []
+			property var memberOrganizationPermissions: []
+			property string memberOrganizationPermissionsUserId: ""
+			property string memberOrganizationPermissionsTenantId: ""
+			property var permissionReads: []
 			property var sent: []
 			// The members as the server keeps them
 			property var members: []
@@ -63,7 +90,18 @@ TestCase {
 					callback({"rows": rows.slice(request.offset, request.offset + request.count), "totalCount": rows.length}, "")
 				})
 			}
-			function fetchOrganizationPermissions(tenantId, userId){}
+			function fetchOrganizationPermissions(tenantId, userId){
+				permissionReads.push([tenantId, userId || ""])
+			}
+			// The answer to a read of the permissions of a member
+			function givePermissions(tenantId, userId, permissions){
+				organizationPermissions = [{"groupId": "Members", "groupName": "Members", "entries": [
+					{"permissionId": "/A", "displayName": "A"}, {"permissionId": "/B", "displayName": "B"}, {"permissionId": "/C", "displayName": "C"}]}]
+				memberOrganizationPermissionsTenantId = tenantId
+				memberOrganizationPermissionsUserId = userId
+				memberOrganizationPermissions = permissions
+				organizationPermissionsReceived()
+			}
 			function setMemberOrganizationPermissionsByUser(tenantId, userId, permissions){
 				sent.push({"tenantId": tenantId, "userId": userId, "permissions": permissions})
 			}
@@ -80,6 +118,15 @@ TestCase {
 				members = changed
 				memberPermissionsUpdated()
 			}
+		}
+	}
+
+	Component {
+		id: selectionComp
+
+		QtObject {
+			property var selectedIds: []
+			function clear(){ selectedIds = [] }
 		}
 	}
 
@@ -147,6 +194,31 @@ TestCase {
 		verify(!context.page.__isExternalUser("plain"))
 		verify(!context.page.hasRowActions("external"), "No command of a member")
 		verify(context.page.hasRowActions("plain"))
+	}
+
+	// The commands above the members are buttons, which act on the selection; the owner, the current user and
+	// an external user are left out of the exclusion
+	function test_theHeaderCommandsAreButtons(){
+		let context = createPage({"canExcludeOrganizationMember": true, "canCreate": true, "canEdit": true})
+		let selection = createTemporaryObject(selectionComp, testCase)
+		context.page.selectionManager = selection
+
+		let exclude = findChild(context.page, "MembersExcludeButton")
+		let edit = findChild(context.page, "MembersEditButton")
+		verify(exclude && edit, "Exclude and Edit are buttons")
+		verify(!exclude.enabled, "Nothing selected, nothing to exclude")
+		verify(!edit.enabled)
+
+		selection.selectedIds = ["plain"]
+		verify(exclude.enabled)
+		verify(edit.enabled, "One member is edited")
+
+		selection.selectedIds = ["owner", "plain", "external", "admin"]
+		compare(context.page.__excludableSelectedIds(), ["plain", "admin"])
+		verify(!edit.enabled, "Several members are not edited at once")
+
+		selection.selectedIds = ["inv_1"]
+		verify(!edit.enabled, "An invitation is not edited")
 	}
 
 	// The page creates a member or an external user; who may not create gets neither
@@ -224,5 +296,171 @@ TestCase {
 		tryVerify(function(){ return page.__findItemById("plain") !== null }, 3000)
 
 		compare(page.__memberMenuItems("plain"), ["managePermissions"])
+	}
+
+	// The column holds the level, not a role of the page Roles
+	function test_theColumnIsTheAccessLevel(){
+		let context = createPage({})
+
+		compare(context.page.columnNames[1], "Access level")
+	}
+
+	// Making an administrator says what the member gets and changes nothing before the yes
+	function test_makeAdministratorAsksFirst(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let context = createPage({})
+
+		context.page.confirmMakeAdministrator("plain", "Plain")
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		let dialog = ModalDialogManager.topItem
+		verify(dialog.message.indexOf("\"Plain\" gets the 2 permission(s)") === 0, dialog.message)
+		dialog.finished(Enums.no)
+		compare(context.apiClient.sent.length, 0, "Not confirmed, nothing sent")
+
+		ModalDialogManager.closeDialog()
+		context.page.confirmMakeAdministrator("plain", "Plain")
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		ModalDialogManager.topItem.finished(Enums.yes)
+		compare(context.apiClient.sent.length, 1)
+		compare(context.apiClient.sent[0].userId, "plain")
+		compare(context.apiClient.sent[0].permissions, administratorPermissions)
+	}
+
+	// Making a member says how many permissions of the organization it loses
+	function test_makeMemberAsksFirst(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let context = createPage({})
+
+		context.page.confirmMakeMember("special", "Special")
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		let dialog = ModalDialogManager.topItem
+		verify(dialog.message.indexOf("\"Special\" loses the 1 permission(s)") === 0, dialog.message)
+		dialog.finished(Enums.yes)
+		compare(context.apiClient.sent.length, 1)
+		compare(context.apiClient.sent[0].userId, "special")
+		compare(context.apiClient.sent[0].permissions, [])
+	}
+
+	// Without the set of the server there is no administrator to make, and nothing is asked
+	function test_noConfirmationWithoutTheSetOfTheServer(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let context = createPage({})
+		context.apiClient.administratorOrganizationPermissions = []
+
+		context.page.confirmMakeAdministrator("plain", "Plain")
+		wait(50)
+		compare(ModalDialogManager.count, 0)
+		compare(context.apiClient.sent.length, 0)
+	}
+
+	// The window of the permissions of a member, opened and not loaded yet
+	function openPermissions(userId, userName){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let context = createPage({})
+		context.apiClient.permissionReads = []
+		context.page.showMemberOrgPermissionsPopup({"id": userId, "name": userName, "organizationPermissions": ["/C"]})
+		context.popup = context.page.__permissionsPopup
+		context.table = findChild(context.page, "MemberPermissionsTable")
+		verify(context.popup.opened)
+		return context
+	}
+
+	// Escape asks before the changes are lost, a second one goes back to them; without changes the window closes at once
+	function test_escapeAsksAboutTheChangedPermissions(){
+		let context = openPermissions("plain", "Plain")
+		context.apiClient.givePermissions("tenant", "plain", ["/A"])
+		verify(context.popup.isLoaded)
+		compare(context.popup.changeCount, 0)
+
+		context.table.checkAll()
+		compare(context.popup.changeCount, 2, "Two permissions are given")
+		verify(context.popup._tryEscape())
+		verify(context.popup.isAskingToClose, "The question is asked")
+		verify(context.popup._tryEscape())
+		verify(!context.popup.isAskingToClose, "Escape goes back to the changes")
+		wait(200)
+		verify(context.popup.opened)
+		compare(context.popup.changeCount, 2, "The changes are kept")
+
+		context.popup._tryEscape()
+		findChild(context.page, "MemberPermissionsDiscard").clicked()
+		tryCompare(context.popup, "opened", false, 3000)
+		compare(context.apiClient.sent.length, 0)
+
+		context.page.showMemberOrgPermissionsPopup({"id": "plain", "name": "Plain"})
+		context.apiClient.givePermissions("tenant", "plain", ["/A"])
+		context.table.uncheckAll()
+		compare(context.popup.changeCount, 1, "One permission is taken")
+		context.table.applySelection(["/A"])
+		context.popup.updateCounts()
+		context.popup._tryEscape()
+		tryCompare(context.popup, "opened", false, 3000, "Nothing changed, nothing asked")
+	}
+
+	// The permissions of another member never come into the window, and nothing is applied before its own are read
+	function test_onlyThePermissionsOfTheMemberAreShown(){
+		let context = openPermissions("plain", "Plain")
+		compare(context.apiClient.permissionReads, [["tenant", "plain"]])
+		context.popup.apply()
+		compare(context.apiClient.sent.length, 0, "Not read, nothing to apply")
+		verify(!findChild(context.page, "MemberPermissionsApply").enabled)
+
+		context.apiClient.givePermissions("tenant", "admin", ["/A", "/B"])
+		verify(!context.popup.isLoaded, "The answer about another member is not shown")
+		compare(context.table.getCheckedIds(), [])
+		compare(context.apiClient.permissionReads.length, 2, "The own ones are asked again")
+		context.apiClient.givePermissions("other", "plain", ["/A", "/B"])
+		verify(!context.popup.isLoaded, "Neither the ones of another organization")
+		verify(context.popup.isLoadFailed)
+
+		// The server knows better than the row: no permission is no permission
+		context.apiClient.givePermissions("tenant", "plain", [])
+		verify(context.popup.isLoaded)
+		verify(!context.popup.isLoadFailed)
+		compare(context.table.getCheckedIds(), [])
+
+		// A later answer does not replace the ticks of the user
+		context.table.checkAll()
+		context.apiClient.givePermissions("tenant", "plain", [])
+		compare(context.table.getCheckedIds(), ["/A", "/B", "/C"])
+
+		// The change goes to the organization the window was opened in
+		context.page.model = {"m_id": "next", "m_ownerId": "owner", "m_creatorId": "", "m_currentUserId": "owner"}
+		context.popup.apply()
+		compare(context.apiClient.sent, [{"tenantId": "tenant", "userId": "plain", "permissions": ["/A", "/B", "/C"]}])
+	}
+
+	function test_permissionsThatCannotBeReadAreNotApplied(){
+		let context = openPermissions("plain", "Plain")
+		context.apiClient.requestFailed("Access denied")
+		verify(context.popup.isLoadFailed)
+		verify(findChild(context.page, "MemberPermissionsLoadFailed").visible)
+		context.popup.apply()
+		compare(context.apiClient.sent.length, 0)
+	}
+
+	// One change at a time: the next waits for the answer, its ticks stay
+	function test_aSecondChangeWaitsForTheFirst(){
+		let context = createPage({})
+		verify(context.page.applyMemberPermissions("plain", ["/A"], "Plain"))
+		verify(!context.page.applyMemberPermissions("special", ["/B"], "Special"))
+		compare(context.apiClient.sent.length, 1)
+		context.apiClient.agree()
+		verify(context.page.applyMemberPermissions("special", ["/B"], "Special"))
+		compare(context.apiClient.sent.length, 2)
+	}
+
+	// The saved change is told by name; the name is kept only until the answer
+	function test_theSavedMemberIsForgottenAfterTheAnswer(){
+		let context = createPage({})
+
+		context.page.applyMemberPermissions("plain", [], "Plain")
+		compare(context.page.__pendingPermissionsUserName, "Plain")
+		context.apiClient.agree()
+		compare(context.page.__pendingPermissionsUserId, "")
+		compare(context.page.__pendingPermissionsUserName, "")
 	}
 }

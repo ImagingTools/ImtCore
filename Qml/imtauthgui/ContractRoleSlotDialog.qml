@@ -26,7 +26,7 @@ Dialog {
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
-		addButton(Enums.ok, qsTr("OK"), slotDialog.initialRoleId !== "", false, "primary")
+		addButton(Enums.ok, slotDialog.initialRoleId !== "" ? qsTr("Save") : qsTr("Add role"), slotDialog.initialRoleId !== "", false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 		if (slotDialog.contentItem)
 			slotDialog.contentItem.init()
@@ -43,10 +43,13 @@ Dialog {
 			readonly property string roleName: roleModel.nameAt(roleCB.currentIndex)
 			readonly property int minCount: minInput.value
 			readonly property int maxCount: maxInput.value
+			// 0 is any number; otherwise the most parties are not fewer than the least
+			readonly property bool countsValid: slotContent.maxCount === 0 || slotContent.maxCount >= slotContent.minCount
+			readonly property bool canAccept: slotContent.roleId !== "" && slotContent.countsValid
 
-			onRoleIdChanged: {
+			onCanAcceptChanged: {
 				if (slotDialog.buttons)
-					slotDialog.buttons.setButtonState(Enums.ok, slotContent.roleId !== "")
+					slotDialog.buttons.setButtonState(Enums.ok, slotContent.canAccept)
 			}
 
 			function init() {
@@ -94,7 +97,8 @@ Dialog {
 					SpinBoxElementView {
 						id: maxInput
 						name: qsTr("At most")
-						description: qsTr("0: any number")
+						description: slotContent.countsValid ? qsTr("0: any number") : qsTr("Not fewer than %1, or 0 for any number").arg(slotContent.minCount)
+						descriptionColor: slotContent.countsValid ? Style.inactiveTextColor : Style.errorTextColor
 						from: 0
 						to: 99
 					}

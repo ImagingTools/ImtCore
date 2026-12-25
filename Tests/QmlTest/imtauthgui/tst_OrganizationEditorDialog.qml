@@ -136,8 +136,9 @@ TestCase {
 
 	function test_leaveAndRemoveFollowTheRelation(data){
 		let dialog = openDialog({"tenantId": data.tenantId, "relationScope": data.scope})
-		compare(findChild(dialog, "LeaveOrganizationButton").visible, data.leave)
-		compare(findChild(dialog, "RemoveOrganizationButton").visible, data.remove)
+		// The profile shows what the dialog allows, under Dangerous actions
+		compare(dialog.canLeave(), data.leave)
+		compare(dialog.canRemove(), data.remove)
 
 		dialog.leave()
 		dialog.remove()
@@ -147,6 +148,25 @@ TestCase {
 		if (data.remove)
 			expected.push("remove:tenant-id")
 		compare(dialog.apiClient.calls, expected, "Nothing is asked of the server that the user may not do")
+	}
+
+	// Leaving and removing are asked first; the answer No asks nothing of the server
+	function test_leavingIsConfirmed_data(){
+		return [
+			{"tag": "leave", "scope": "Member", "action": "confirmLeave"},
+			{"tag": "remove", "scope": "Owner", "action": "confirmRemove"}
+		]
+	}
+
+	function test_leavingIsConfirmed(data){
+		let dialog = openDialog({"tenantId": "tenant-id", "relationScope": data.scope})
+		dialog[data.action]()
+		tryVerify(function(){ return ModalDialogManager.topItem !== dialog }, 3000, "The question is asked")
+		let question = ModalDialogManager.topItem
+		verify(question.message !== "", "The question says what happens")
+		question.finished(Enums.no)
+		tryCompare(ModalDialogManager, "count", 1, 3000, "No keeps the dialog")
+		compare(dialog.apiClient.calls, [], "No: nothing is asked of the server")
 	}
 
 	// Done, the dialog says so and closes; refused, it stays with the reason

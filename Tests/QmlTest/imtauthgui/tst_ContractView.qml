@@ -13,6 +13,14 @@ TestCase {
 	name: "ContractView"
 	when: windowShown
 
+	// Opened dialogs get their items: the tests read and answer them
+	Component {
+		id: testDialogViewComp
+
+		DialogTestView {
+		}
+	}
+
 	property var attachmentSaves: []
 	property var attachmentClosures: []
 
@@ -525,7 +533,8 @@ TestCase {
 		verify(pages.getIndexById("Journal") >= 0)
 		pages.activatePage(pages.getIndexById("Members"))
 		view.stateManager.canViewOrganizationGroups = false
-		tryCompare(pages, "currentIndex", 0)
+		// The shown part is gone: the card goes back to the terms
+		tryCompare(pages, "currentIndex", pages.getIndexById("Terms"))
 		compare(pages.getIndexById("Members"), -1)
 		verify(pages.getIndexById("Journal") >= 0, "Groups/View is not needed to read the journal")
 
@@ -867,6 +876,94 @@ TestCase {
 		verify(save.enabled)
 		save.clicked()
 		compare(client.privateWrites, [{"responsibleUserId": "u8"}])
+	}
+
+	// The header names the step only to the user who may take it
+	function test_theHeaderNamesTheOwnStep(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = testCase.loadEditable(client, 4)
+		let step = findChild(view, "ContractOwnStep")
+		compare(step.text, "Your step: read and sign revision 4")
+		view.stateManager.canSignContracts = false
+		compare(step.text, "Your step: read and approve revision 4")
+		view.stateManager.canApproveContracts = false
+		compare(step.text, "", "Who may neither approve nor sign has no step")
+		view.stateManager.canSignContracts = true
+
+		let contract = testCase.editableContract(4)
+		contract.parties[0].state = "Approved"
+		view.contract = contract
+		compare(step.text, "Your step: sign revision 4")
+
+		contract = testCase.editableContract(4)
+		contract.parties[0].state = "Signed"
+		view.contract = contract
+		compare(step.text, "", "Signed, the others are waited for")
+
+		contract = testCase.editableContract(4)
+		contract.isChangesRequested = true
+		view.contract = contract
+		compare(step.text, "Your step: change the terms or withdraw the offer")
+
+		contract = testCase.editableContract(4)
+		contract.state = "Active"
+		view.contract = contract
+		compare(step.text, "")
+	}
+
+	// The responsible person is internal data of the organization: named in the header, read once, gone with the right
+	function test_theHeaderNamesTheResponsible(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let members = createTemporaryObject(memberClientComp, testCase)
+		client.privateInfo = {"responsibleUserId": "u7", "internalNumber": "", "notes": "", "reminderDays": 0}
+		let view = testCase.loadEditable(client, 3)
+		view.tenantApiClient = members
+		let name = findChild(view, "ContractResponsibleName")
+		let row = findChild(view, "ContractResponsibleRow")
+		verify(row.visible)
+		tryCompare(name, "text", "Gina")
+		compare(members.requests.length, 1)
+		view.privateInfo = {"responsibleUserId": "u7"}
+		compare(members.requests.length, 1, "The same person is not read again")
+
+		view.openResponsiblePage()
+		let pages = findChild(view, "contractPages")
+		compare(pages.currentIndex, pages.getIndexById("Responsible"))
+
+		view.privateInfo = {"responsibleUserId": ""}
+		compare(name.text, "organization owner")
+
+		view.stateManager.canViewContracts = false
+		verify(!row.visible)
+		compare(view.responsibleUserName, "")
+	}
+
+	// The answer about the former person does not name the present one
+	function test_aLateNameOfTheResponsibleIsDropped(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let answers = []
+		let members = {"fetchOrganizationMemberPage": function(tenantId, request, callback){ answers.push(callback) }}
+		let view = testCase.loadEditable(client, 3)
+		view.tenantApiClient = members
+		view.privateInfo = {"responsibleUserId": "u7"}
+		view.privateInfo = {"responsibleUserId": "u8"}
+		compare(answers.length, 2)
+		answers[1]({"rows": [{"userId": "u8", "userName": "Hugo"}], "totalCount": 1}, "")
+		answers[0]({"rows": [{"userId": "u7", "userName": "Gina"}], "totalCount": 1}, "")
+		compare(view.responsibleUserName, "Hugo")
+	}
+
+	// A name that cannot be read is not replaced by an ID in the header
+	function test_aRefusedNameOfTheResponsibleIsNotShown(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let answers = []
+		let members = {"fetchOrganizationMemberPage": function(tenantId, request, callback){ answers.push(callback) }}
+		let view = testCase.loadEditable(client, 3)
+		view.tenantApiClient = members
+		view.privateInfo = {"responsibleUserId": "u7"}
+		answers[0](null, "Access denied")
+		compare(view.responsibleUserName, "")
+		verify(!findChild(view, "ContractResponsibleRow").visible)
 	}
 
 	// Cleared, the owner of the organization is responsible
@@ -1283,6 +1380,29 @@ TestCase {
 		verify(!/templatePermissionIds/.test(query), query)
 	}
 
+	// Every command on a catalog is answered with its own number, a refused one with its error
+	function test_theCatalogCommandsAreAnsweredByTheirNumbers(){
+		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
+		let client = createTemporaryObject(component, testCase)
+		let answers = []
+		client.catalogRequestFinished.connect(function(requestId, itemId, errorMessage){ answers.push([requestId, itemId, errorMessage]) })
+		let first = client.nextRequestId()
+		let second = client.nextRequestId()
+		verify(first !== 0 && first !== second)
+
+		GqlTestTransport.reset()
+		GqlTestTransport.responseBody = '{"data":{"SavePartyRole":{"success":true,"itemId":"r1"}}}'
+		client.savePartyRole("me", {"roleId": "", "name": "Without a number"})
+		client.savePartyRole("me", {"roleId": "", "name": "Carrier"}, first)
+		tryVerify(function(){ return answers.length === 1 })
+		compare(answers[0], [first, "r1", ""])
+
+		GqlTestTransport.responseBody = '{"data":{"SavePartyRole":{"success":false,"errorMessage":"The name is taken"}}}'
+		client.savePartyRole("me", {"roleId": "", "name": "Carrier"}, second)
+		tryVerify(function(){ return answers.length === 2 })
+		compare(answers[1], [second, "", "The name is taken"])
+	}
+
 	// A refused reading of the roles is reported as such, so that the page waiting for them stops loading
 	function test_aRefusedReadingOfTheRolesIsReported(){
 		let component = Qt.createComponent("qrc:/qml/imtguigql/GqlBasedContractsApiClient.qml")
@@ -1403,6 +1523,8 @@ TestCase {
 		verify(view.areRolesChangeable)
 		verify(view.hasOwnRoles)
 
+		let sentIds = []
+		view.saveSent.connect(function(requestId){ sentIds.push(requestId) })
 		view.setSlot("Buyer", 1, 0)
 		verify(view.save())
 		compare(client.savedTypes.length, 1)
@@ -1414,6 +1536,8 @@ TestCase {
 		compare(client.savedTypes.length, 2)
 		compare(client.savedTypes[1].typeId, "Supply")
 		verify(client.savedTypes[1].resetRoles === true)
+		compare(sentIds, [1, 2], "The editor waits for the reset as for a saving")
+		compare(client.requestIds, sentIds)
 
 		// Without the right to edit the types nothing is changed or sent
 		view.canEdit = false
@@ -1609,11 +1733,20 @@ TestCase {
 			property var contractTypes: []
 			property var savedTypes: []
 
+			property int lastRequestId: 0
+			property var requestIds: []
+
 			signal catalogItemSaved(string catalog, string itemId)
+			signal catalogRequestFinished(int requestId, string itemId, string errorMessage)
 			signal commandFailed(string command, string errorMessage)
 			signal requestFailed(string message)
 
-			function saveContractType(tenantId, contractType) {
+			function nextRequestId() {
+				lastRequestId++
+				return lastRequestId
+			}
+			function saveContractType(tenantId, contractType, requestId) {
+				requestIds.push(requestId)
 				var types = savedTypes.slice()
 				types.push(contractType)
 				savedTypes = types
@@ -1669,5 +1802,123 @@ TestCase {
 		SignalSpy {
 			signalName: "permissionsGivenToMany"
 		}
+	}
+
+	// The commands that act on the other parties at once ask first and run only on the yes
+	function test_commandsThatActOnThePartiesAskFirst_data(){
+		return [
+			{"tag": "approve", "call": "approve", "command": "ApproveContract", "text": "revision 3"},
+			{"tag": "revoke notice", "call": "revokeNotice", "command": "RevokeContractNotice", "text": "stays a party"},
+			{"tag": "stop renewal", "call": "stopRenewal", "command": "GiveContractNonRenewalNotice", "text": "ends on"}
+		]
+	}
+
+	function test_commandsThatActOnThePartiesAskFirst(data){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		client.contract = {"id": "c1", "name": "Supply", "initiatorTenantId": "other", "state": "Active", "revision": 3,
+			"submittedAt": "2027-01-01T00:00:00Z", "periodEnd": "2027-12-31T00:00:00Z", "autoRenew": true,
+			"parties": [{"tenantId": "other", "tenantName": "Other", "state": "Signed"},
+				{"tenantId": "me", "tenantName": "Me", "state": "Signed"}],
+			"links": [{"linkId": "l1", "tenantAId": "other", "tenantBId": "me", "isInForce": true}]}
+		client.deliverContract()
+		client.lastCommand = ""
+
+		view[data.call]()
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		let dialog = ModalDialogManager.topItem
+		verify(dialog.message.indexOf(data.text) >= 0, dialog.message)
+		dialog.finished(Enums.no)
+		compare(client.lastCommand, "", "Not confirmed, nothing sent")
+		ModalDialogManager.closeDialog()
+
+		view[data.call]()
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		ModalDialogManager.topItem.finished(Enums.yes)
+		compare(client.lastCommand, data.command)
+		ModalDialogManager.closeDialog()
+	}
+
+	// The roles of the system come back only after the yes: the reset is saved at once
+	function test_theRolesOfTheSystemComeBackAfterTheYes(){
+		createTemporaryObject(testDialogViewComp, testCase.parent)
+		let client = createTemporaryObject(typesClientComp, testCase)
+		let system = {"typeId": "Supply", "name": "Supply", "isSystem": true, "ownerTenantId": "", "linkScheme": "Mesh",
+					  "roleSlots": [{"roleId": "Supplier", "minCount": 1, "maxCount": 1}], "hasOwnRoles": true}
+		let view = createTemporaryObject(typeViewComp, testCase, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "contractType": system})
+
+		view.confirmResetRoles()
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		ModalDialogManager.topItem.finished(Enums.no)
+		compare(client.savedTypes.length, 0, "Not confirmed, nothing saved")
+		ModalDialogManager.closeDialog()
+
+		view.confirmResetRoles()
+		tryCompare(ModalDialogManager, "count", 1)
+		tryVerify(function(){ return ModalDialogManager.topItem !== null })
+		ModalDialogManager.topItem.finished(Enums.yes)
+		compare(client.savedTypes.length, 1)
+		verify(client.savedTypes[0].resetRoles === true)
+		ModalDialogManager.closeDialog()
+
+		// Without own roles there is nothing to reset and nothing to ask
+		view.contractType = {"typeId": "Supply", "name": "Supply", "isSystem": true, "ownerTenantId": "", "linkScheme": "Mesh", "roleSlots": [], "hasOwnRoles": false}
+		view.confirmResetRoles()
+		wait(50)
+		compare(ModalDialogManager.count, 0)
+	}
+
+	// The type shows its pages as tabs, as the other editors of the organization
+	function test_theTypeShowsItsPagesAsTabs(){
+		let client = createTemporaryObject(typesClientComp, testCase)
+		let type = {"typeId": "Supply", "name": "Supply", "isSystem": false, "ownerTenantId": "me", "linkScheme": "Mesh",
+					"roleSlots": [], "hasOwnRoles": false}
+		let view = createTemporaryObject(typeViewComp, testCase.parent, {"contractsApiClient": client, "tenantId": "me", "canEdit": true, "contractType": type})
+		let partiesTab = null
+		tryVerify(function(){
+			partiesTab = findChild(view, "Tab_Parties")
+			return partiesTab !== null
+		}, 2000)
+		verify(partiesTab.visible)
+	}
+
+	// The card has five tabs; the parts of a tab are its second row
+	function test_theCardHasFiveTabs(){
+		let client = createTemporaryObject(contractsClientComp, testCase)
+		let view = createView(client, "c1")
+		tryCompare(client, "contractReads", 1)
+		client.contractReply({"contract": {"id": "c1", "name": "Rules", "initiatorTenantId": "me", "state": "Active",
+			"isInternal": true, "parties": [{"tenantId": "me"}, {"tenantId": "g1", "kind": "Group"}]}}, "")
+		let pages = findChild(view, "contractPages")
+		verify(pages.tabsOnTop)
+
+		let tabs = []
+		let parents = {}
+		for (let i = 0; i < pages.pagesModel.count; i++){
+			let item = pages.pagesModel.get(i)
+			if (item.parentId === "")
+				tabs.push(item.id)
+			else
+				parents[item.id] = item.parentId
+		}
+		compare(tabs, ["TermsTab", "PartiesTab", "Permissions", "FilesTab", "Journal"])
+		compare(parents["Period"], "TermsTab")
+		compare(parents["References"], "TermsTab")
+		compare(parents["Members"], "PartiesTab")
+		compare(parents["Responsible"], "PartiesTab")
+		compare(parents["Documents"], "FilesTab")
+		// The groups of the organization share no documents: the tab Files has one part and no second row
+		compare(pages.getIndexById("SharedDocuments"), -1)
+
+		// A tab shows its first part
+		pages.activatePage(pages.getIndexById("PartiesTab"))
+		compare(pages.currentIndex, pages.getIndexById("Parties"))
+		let membersTab = findChild(pages, "SubTab_Members")
+		verify(membersTab !== null && membersTab.visible)
 	}
 }

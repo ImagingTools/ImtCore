@@ -30,6 +30,8 @@ Rectangle {
 	property alias name: textName.text
 	property alias description: textDescription.text
 	// So a row can say its note is a warning rather than a footnote.
+	// A danger action names itself in Style.errorColor
+	property alias nameColor: textName.color
 	property alias descriptionColor: textDescription.color
 	
 	property alias controlComp: controlLoader.sourceComponent

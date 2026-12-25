@@ -144,12 +144,10 @@ DocumentViewBase {
 	
 	// Asked by the document decorator before saving: an unconfirmed password or an invalid field is not sent.
 	function acceptsSave(){
-		var generalPageInstance = multiPageView.getPageByIndex(0)
-		if (!generalPageInstance || generalPageInstance.inputsAcceptable()){
+		if (multiPageView.revealInvalidPage()){
 			return true
 		}
 
-		generalPageInstance.revealValidationErrors()
 		PopupManager.addErrorMessage(qsTr("Correct the highlighted fields before saving"), true)
 		return false
 	}
@@ -171,6 +169,8 @@ DocumentViewBase {
 		objectName: "UserEditorPages"
 		anchors.fill: parent
 		panelWidth: Style.sizeHintXXS
+		// The editor opens inside a section of the organization: its pages are tabs, not a second menu
+		tabsOnTop: true
 
 		function updatePages() {
 			multiPageView.clear()
@@ -562,46 +562,25 @@ DocumentViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveRoleLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + rolesTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: rolesTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: rolesTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										rolesTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: rolesTable.selectedCount > 0
+								onClicked: rolesTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: rolesTableAddLink
 								objectName: "AddRoleLink"
+								text: qsTr("Add Role")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Role")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										roleSelectableCollectionEditor.items = rolesTable.directItems()
-										roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
-									}
+								onClicked: {
+									roleSelectableCollectionEditor.lockedItems = rolesTable.directItems()
+									roleSelectableCollectionEditor.items = []
+									roleSelectableCollectionEditor.openSelector(rolesTableAddLink)
 								}
 							}
 						}
@@ -628,7 +607,7 @@ DocumentViewBase {
 					}
 
 					onSelectionChanged: {
-						rolesTable.setDirectItems(roleSelectableCollectionEditor.items)
+						rolesTable.setDirectItems(roleSelectableCollectionEditor.lockedItems.concat(roleSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}
@@ -710,46 +689,25 @@ DocumentViewBase {
 					controlComp: Component {
 						Row {
 							anchors.verticalCenter: parent.verticalCenter
-							spacing: Style.marginL
+							spacing: Style.marginS
 
-							Text {
+							Button {
 								objectName: "RemoveGroupLink"
-								anchors.verticalCenter: parent.verticalCenter
 								text: qsTr("Remove") + " (" + groupsTable.selectedCount + ")"
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: groupsTable.selectedCount > 0 ? Style.linkColor : Style.inactiveTextColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									enabled: groupsTable.selectedCount > 0
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										groupsTable.removeSelected()
-									}
-								}
+								anchors.verticalCenter: parent.verticalCenter
+								enabled: groupsTable.selectedCount > 0
+								onClicked: groupsTable.removeSelected()
 							}
 
-							Text {
+							Button {
 								id: groupsTableAddLink
 								objectName: "AddGroupLink"
+								text: qsTr("Add Group")
 								anchors.verticalCenter: parent.verticalCenter
-								text: "+ " + qsTr("Add Group")
-								font.pixelSize: Style.fontSizeM
-								font.bold: true
-								color: Style.linkColor
-
-								MouseArea {
-									objectName: "MouseArea"
-									anchors.fill: parent
-									hoverEnabled: true
-									cursorShape: Qt.PointingHandCursor
-									onClicked: {
-										groupSelectableCollectionEditor.items = groupsTable.directItems()
-										groupSelectableCollectionEditor.openSelector(groupsTableAddLink)
-									}
+								onClicked: {
+									groupSelectableCollectionEditor.lockedItems = groupsTable.directItems()
+									groupSelectableCollectionEditor.items = []
+									groupSelectableCollectionEditor.openSelector(groupsTableAddLink)
 								}
 							}
 						}
@@ -769,7 +727,7 @@ DocumentViewBase {
 					visible: false
 
 					onSelectionChanged: {
-						groupsTable.setDirectItems(groupSelectableCollectionEditor.items)
+						groupsTable.setDirectItems(groupSelectableCollectionEditor.lockedItems.concat(groupSelectableCollectionEditor.items))
 						container.doUpdateModel()
 						container.assignmentsChanged()
 					}

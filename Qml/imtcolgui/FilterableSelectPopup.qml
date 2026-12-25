@@ -70,6 +70,11 @@ PopupView {
 	// --- CheckBox mode ---
 	property bool showCheckBox: false
 
+	// --- Rows taken already, {id: true} ---
+	// Shown ticked with lockedText in the CheckBox mode; neither a click nor a key changes them, and they are not in the selection.
+	property var lockedIds: ({})
+	property string lockedText: ""
+
 	// --- Separator between delegates ---
 	// Ignored while the zebra is on: alternating fills already separate the rows, and
 	// drawing both makes the list look ruled.
@@ -242,6 +247,8 @@ PopupView {
 	// --- Injectable delegate ---
 	property Component delegate: Component {
 		PopupMenuDelegate {
+			id: rowDelegate
+
 			width: root.itemWidth
 
 			height: root.itemHeight
@@ -252,6 +259,9 @@ PopupView {
 			// Without a per-row objectName there was no way to address a SPECIFIC row at all. Inert -
 			// overrides the base's objectName binding, no runtime/visual effect.
 			objectName: "FilterableSelectItem_" + model.index
+
+			readonly property bool locked: root.isItemLocked(root.getItemId(model.index))
+			readonly property bool ticked: rowDelegate.locked || (root.dataProvider ? root.dataProvider.isItemSelected(root.getItemId(model.index)) : false)
 
 			isSeparator: false
 
@@ -285,7 +295,7 @@ PopupView {
 				anchors.fill: parent
 				z: 20
 				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
+				cursorShape: rowDelegate.locked ? Qt.ArrowCursor : Qt.PointingHandCursor
 
 				onEntered: {
 					root.focusItem(model.index)
@@ -315,7 +325,8 @@ PopupView {
 					borderColor: Style.grayColor
 					anchors.verticalCenter: parent.verticalCenter
 
-					checkState: root.dataProvider && root.dataProvider.isItemSelected(root.getItemId(model.index)) ? Qt.Checked : Qt.Unchecked
+					isActive: !rowDelegate.locked
+					checkState: rowDelegate.ticked ? Qt.Checked : Qt.Unchecked
 
 					function nextCheckState() {
 						root.handleItemClick(root.getItemId(model.index), model.index)
@@ -326,11 +337,24 @@ PopupView {
 					z: 10
 					anchors.verticalCenter: parent.verticalCenter
 					font.pixelSize: root.textSize
-					color: root.fontColor
-					width: Math.max(0, parent.width - delegateCheckBox.width - parent.spacing)
+					color: rowDelegate.locked ? Style.inactiveTextColor : root.fontColor
+					width: Math.max(0, parent.width - delegateCheckBox.width - parent.spacing
+						- (lockedMark.visible ? lockedMark.width + parent.spacing : 0))
 					textFormat: Text.PlainText
 					elide: Text.ElideRight
 					text: root.getItemText(model.index)
+				}
+
+				Text {
+					id: lockedMark
+
+					objectName: "FilterableSelectLockedMark"
+					z: 10
+					anchors.verticalCenter: parent.verticalCenter
+					visible: rowDelegate.locked && root.lockedText !== ""
+					font.pixelSize: Style.fontSizeS
+					color: Style.inactiveTextColor
+					text: root.lockedText
 				}
 			}
 
@@ -372,6 +396,13 @@ PopupView {
 			return ""
 		}
 		return String(root.displayItems[index][root.textRole] || "")
+	}
+
+	/*!
+		Returns whether the item is taken already, see \c lockedIds.
+	*/
+	function isItemLocked(itemId){
+		return itemId !== "" && root.lockedIds[itemId] === true
 	}
 
 	/*!
@@ -516,7 +547,7 @@ PopupView {
 	}
 
 	function handleItemClick(itemId, index){
-		if (!root.dataProvider || itemId === ""){
+		if (!root.dataProvider || itemId === "" || root.isItemLocked(itemId)){
 			return
 		}
 		var item = root.getItem(index)

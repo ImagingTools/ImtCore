@@ -296,6 +296,7 @@ Column {
 				visible: profileSection.__hasContent
 				wrapMode: Text.WordWrap
 				text: (profileSection.__saved.description || "") !== "" ? profileSection.__saved.description : qsTr("No description yet.")
+				textFormat: Text.PlainText
 				font.pixelSize: Style.fontSizeM
 				color: (profileSection.__saved.description || "") !== "" ? Style.textColor : Style.inactiveTextColor
 			}

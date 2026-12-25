@@ -318,6 +318,8 @@ StyleComponents {
 	property string dangerSubtleColor: "#ffebe9";
 	property string doneColor: "#8250df";
 	property string doneSubtleColor: "#fbefff";
+	// The background of an informational label or note: the subtle tone of the accent color
+	property string accentSubtleColor: "#ddf4ff";
 	property string severeColor: "#bc4c00";
 	property string neutralEmphasisColor: "#767676";
 	property string neutralSubtleColor: "#e5e5e5";
@@ -787,6 +789,7 @@ StyleComponents {
 			styleContainer.attentionSubtleColor = styleContainer.getThemeColor("ActiveColors", "AttentionSubtle", dataSource, styleContainer.attentionSubtleColor);
 			styleContainer.dangerColor = styleContainer.getThemeColor("ActiveColors", "Danger", dataSource, styleContainer.dangerColor);
 			styleContainer.dangerSubtleColor = styleContainer.getThemeColor("ActiveColors", "DangerSubtle", dataSource, styleContainer.dangerSubtleColor);
+			styleContainer.accentSubtleColor = styleContainer.getThemeColor("ActiveColors", "AccentSubtle", dataSource, styleContainer.accentSubtleColor);
 			styleContainer.doneColor = styleContainer.getThemeColor("ActiveColors", "Done", dataSource, styleContainer.doneColor);
 			styleContainer.doneSubtleColor = styleContainer.getThemeColor("ActiveColors", "DoneSubtle", dataSource, styleContainer.doneSubtleColor);
 			styleContainer.severeColor = styleContainer.getThemeColor("ActiveColors", "Severe", dataSource, styleContainer.severeColor);

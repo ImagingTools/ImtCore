@@ -74,26 +74,13 @@ SimpleCollectionPage {
 			id: counterpartyButtons
 
 			width: Math.min(counterpartiesPage.commandsLineWidth(counterpartyButtons), counterpartiesPage.contentWidth)
-			spacing: Style.marginL
+			spacing: Style.marginS
 
-			Text {
+			Button {
 				objectName: "CounterpartyContractsButton"
 				text: qsTr("Contracts")
-				width: Math.min(implicitWidth, counterpartiesPage.contentWidth)
-				elide: Text.ElideRight
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: counterpartiesPage.__selectedItem ? Style.linkColor : Style.inactiveTextColor
-				opacity: counterpartiesPage.__selectedItem ? 1.0 : 0.5
-
-				MouseArea {
-					anchors.fill: parent
-					enabled: counterpartiesPage.__selectedItem !== null
-					cursorShape: counterpartiesPage.__selectedItem ? Qt.PointingHandCursor : Qt.ArrowCursor
-					onClicked: {
-						counterpartiesPage.openItem(counterpartiesPage.__selectedItem.id)
-					}
-				}
+				enabled: counterpartiesPage.__selectedItem !== null
+				onClicked: counterpartiesPage.openItem(counterpartiesPage.__selectedItem.id)
 			}
 		}
 	}

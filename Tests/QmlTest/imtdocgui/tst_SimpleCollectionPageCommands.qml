@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import QtTest 1.12
+import Acf 1.0
+import imtcontrols 1.0
 import imtdocgui 1.0
 
 TestCase {
@@ -7,6 +9,23 @@ TestCase {
 
 	name: "SimpleCollectionPageCommands"
 	when: windowShown
+
+	// The buttons get their size from the decorator, which the test application has no style for
+	Component {
+		id: buttonDecoratorComp
+		ButtonDecorator {}
+	}
+
+	property var previousButtonDecorator: null
+
+	function initTestCase(){
+		previousButtonDecorator = Style.buttonDecorator
+		Style.buttonDecorator = buttonDecoratorComp
+	}
+
+	function cleanupTestCase(){
+		Style.buttonDecorator = previousButtonDecorator
+	}
 
 	property var customTexts: ["First long command", "Second long command", "Third long command", "Fourth long command"]
 
@@ -67,6 +86,37 @@ TestCase {
 		}
 	}
 
+	// The items are edited in a dialog, shown in place of the list
+	Component {
+		id: inPlaceDialogPageComp
+
+		SimpleCollectionPage {
+			width: 1200
+			height: 400
+			entityName: "Type"
+			listHeaderTitle: "Types"
+			stateManager: permissions
+			listModel: emptyModel
+			editorDialogInPlace: true
+			editorDialogComponent: Component {
+				Dialog {
+					property string itemId: ""
+
+					onStarted: {
+						addButton(Enums.close, "Close", true)
+					}
+
+					contentComp: Component {
+						Item {
+							width: 100
+							height: 100
+						}
+					}
+				}
+			}
+		}
+	}
+
 	// The editor showing the headers of the page (TenantEditor)
 	Component {
 		id: headerHostComp
@@ -104,6 +154,19 @@ TestCase {
 		return result
 	}
 
+	// A command is a button (the default commands) or a text (the commands of a page); the text drawn inside a button is no command
+	function isCommand(item){
+		if (item.variant !== undefined)
+			return true
+		if (item.elide === undefined)
+			return false
+		for (let p = item.parent; p; p = p.parent){
+			if (p.variant !== undefined)
+				return false
+		}
+		return true
+	}
+
 	function isShown(item){
 		for (let p = item; p; p = p.parent){
 			if (!p.visible || p.opacity === 0)
@@ -127,7 +190,7 @@ TestCase {
 		let headerTexts = findItems(header, function(item){ return item.elide !== undefined && isShown(item) }, [])
 		verify(headerTexts.length > 0, "the header shows its title")
 
-		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && item.elide !== undefined && isShown(item) }, [])
+		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && isCommand(item) && isShown(item) }, [])
 		compare(commands.length, commandTexts.length, "all commands are shown")
 
 		for (let i = 0; i < commands.length; i++){
@@ -175,7 +238,7 @@ TestCase {
 
 		let header = findItems(page, function(item){ return item.implicitContentWidth !== undefined }, [])[0]
 		let headerRect = rectOf(header, page)
-		let commands = findItems(page, function(item){ return ["Remove", "Edit", "Create a new member"].indexOf(item.text) >= 0 && item.elide !== undefined && isShown(item) }, [])
+		let commands = findItems(page, function(item){ return ["Remove", "Edit", "Create a new member"].indexOf(item.text) >= 0 && isCommand(item) && isShown(item) }, [])
 		compare(commands.length, 3)
 		for (let i = 0; i < commands.length; i++){
 			let command = rectOf(commands[i], page)
@@ -209,7 +272,7 @@ TestCase {
 		let searchRect = rectOf(search, page)
 
 		let commandTexts = ["Remove", "Edit", "Create a new member"]
-		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && item.elide !== undefined && isShown(item) }, [])
+		let commands = findItems(page, function(item){ return commandTexts.indexOf(item.text) >= 0 && isCommand(item) && isShown(item) }, [])
 		compare(commands.length, commandTexts.length, "all commands are shown")
 
 		for (let i = 0; i < commands.length; i++){
@@ -283,5 +346,31 @@ TestCase {
 		})
 
 		compare(answers, [true])
+	}
+
+	// The dialog of the items opens in place of the list, under the path of the header, and goes back to it when closed
+	function test_theDialogOpensInPlace(){
+		let page = createTemporaryObject(inPlaceDialogPageComp, testCase.parent)
+		page.openEdit("t1", "Supply", "")
+		verify(page.editorOpen)
+		compare(page.editorTitle, "Supply")
+		compare(ModalDialogManager.count, 0, "No window")
+		let host = findItems(page, function(item){ return item.objectName === "InPlaceDialogHost" }, [])[0]
+		verify(host, "The dialog is in the page")
+		tryVerify(function(){ return host.dialog !== null })
+		compare(host.dialog.itemId, "t1")
+
+		host.dialog.finished(Enums.close)
+		tryVerify(function(){ return !page.editorOpen }, 2000, "Closed, the list is shown again")
+	}
+
+	function test_leavingTheDialogAsksIt(){
+		let page = createTemporaryObject(inPlaceDialogPageComp, testCase.parent)
+		page.openCreate()
+		verify(page.editorOpen)
+		let answers = []
+		page.requestCloseEditor(function(closed){ answers.push(closed) })
+		compare(answers, [true])
+		verify(!page.editorOpen)
 	}
 }

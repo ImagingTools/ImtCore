@@ -297,45 +297,24 @@ Item {
 		anchors.topMargin: Style.marginM
 		anchors.right: rolesTable.right
 		height: Style.controlHeightM
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: templatePage.__isChangeable
 
-		Text {
+		Button {
 			id: removeCommand
-
-			anchors.verticalCenter: parent.verticalCenter
 			text: qsTr("Remove")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: templatePage.__selectedCount > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: templatePage.__selectedCount > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: templatePage.__selectedCount > 0
-				cursorShape: templatePage.__selectedCount > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-				onClicked: {
-					templatePage.removeRoles(rolesTable.selectionManager.selectedIds.slice())
-				}
-			}
+			anchors.verticalCenter: parent.verticalCenter
+			enabled: templatePage.__selectedCount > 0
+			objectName: "TemplateRemoveRolesButton"
+			onClicked: templatePage.removeRoles(rolesTable.selectionManager.selectedIds.slice())
 		}
 
-		Text {
+		Button {
 			id: addRolesCommand
-
+			text: qsTr("Add roles")
 			anchors.verticalCenter: parent.verticalCenter
-			text: qsTr("+ Add roles")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: Style.linkColor
-
-			MouseArea {
-				anchors.fill: parent
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					templatePage.openAddRoles()
-				}
-			}
+			objectName: "TemplateAddRolesButton"
+			onClicked: templatePage.openAddRoles()
 		}
 	}
 

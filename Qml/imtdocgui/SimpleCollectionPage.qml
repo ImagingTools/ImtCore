@@ -71,6 +71,11 @@ ViewBase {
 	property Component customEditorComponent: null
 	// A dialog creates and edits the items instead of an editor page; it is opened with {"itemId": id}, "" for a new item
 	property Component editorDialogComponent: null
+	// The dialog opens in place of the list, under the path of the header, instead of over the window (InPlaceDialogHost)
+	property bool editorDialogInPlace: false
+	// The parameters of the dialog opened in place, and its host while it is shown
+	property var __inPlaceDialogParameters: ({})
+	property var __inPlaceDialogHost: null
 	property bool showCreateButton: true
 	property var managePermissionIds: []
 	property var createPermissionIds: []
@@ -109,6 +114,15 @@ ViewBase {
 		}
 		if (root.__activeShellView && root.__activeShellView.state === "content") {
 			root.__activeShellView.requestClose(callback)
+			return
+		}
+		// A dialog in place may keep unsaved changes: it is asked first
+		if (root.__inPlaceDialogHost) {
+			root.__inPlaceDialogHost.requestClose(function(isClosed) {
+				if (isClosed && root.editorOpen)
+					root.__resetStackToList()
+				callback(isClosed)
+			})
 			return
 		}
 		root.__resetStackToList()
@@ -337,7 +351,7 @@ ViewBase {
 
 	// --- derived display strings ---
 	readonly property string __listTitle: listHeaderTitle.length > 0 ? listHeaderTitle : entityNamePlural
-	readonly property string __createBtnText: createButtonText.length > 0 ? createButtonText : ("+ " + qsTr("Create %1").arg(entityName))
+	readonly property string __createBtnText: createButtonText.length > 0 ? createButtonText : qsTr("Create %1").arg(entityName)
 	readonly property string __emptyText: emptyText.length > 0 ? emptyText : qsTr("No %1 found.").arg(entityNamePlural.toLowerCase())
 	readonly property string __filterPlaceholder: filterPlaceholder.length > 0 ? filterPlaceholder : qsTr("Filter %1...").arg(entityNamePlural.toLowerCase())
 	readonly property string __deleteSingleTitle: deleteSingleTitle.length > 0 ? deleteSingleTitle : qsTr("Delete %1").arg(entityName)
@@ -379,9 +393,29 @@ ViewBase {
 		collectionStackView.next()
 	}
 
+	// Opens editorDialogComponent with its parameters: in a window, or in place of the list under the path of the header
+	function openEditorDialog(parameters, title) {
+		if (!root.editorDialogInPlace) {
+			ModalDialogManager.openDialog(root.editorDialogComponent, parameters)
+			return
+		}
+		__clearExtraPages()
+		root.__isCreating = !parameters.itemId
+		root.__inPlaceDialogParameters = parameters
+		root.editorTitle = title
+		stackViewHeader.addHeader(root.__isCreating ? "create" : "edit", title)
+		var editorComponent = inPlaceDialogComponent
+		if (root.editorHost) {
+			root.__hostedEditor = root.editorHost.openSectionEditor(editorComponent)
+			return
+		}
+		collectionStackView.addPage(editorComponent)
+		collectionStackView.next()
+	}
+
 	function openCreate() {
 		if (root.editorDialogComponent) {
-			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": ""})
+			root.openEditorDialog({"itemId": ""}, root.createTitle !== "" ? root.createTitle : qsTr("Create New %1").arg(root.entityName))
 			return
 		}
 		__clearExtraPages()
@@ -404,7 +438,7 @@ ViewBase {
 
 	function __openEdit(itemId, itemName, itemDescription) {
 		if (root.editorDialogComponent) {
-			ModalDialogManager.openDialog(root.editorDialogComponent, {"itemId": itemId})
+			root.openEditorDialog({"itemId": itemId}, itemName || qsTr("Edit %1").arg(root.entityName))
 			return
 		}
 		root.__editItemId = itemId
@@ -507,7 +541,7 @@ ViewBase {
 		// One top anchor: switching between top and verticalCenter set both for a moment and stretched the height
 		anchors.top: root.__commandsBelow ? commandsLine.top : commandsRow.top
 		anchors.topMargin: root.__commandsBelow ? 0 : (commandsRow.height - defaultCommands.height) / 2
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: root.__onListPage && root.__useDefaultButtons
 
 		Loader {
@@ -515,78 +549,48 @@ ViewBase {
 			visible: item !== null
 		}
 
-		Text {
+		// The commands are buttons: Remove and Edit act on the selected rows, Create is the main action of the list
+		Button {
 			id: removeBtn
+			objectName: "CollectionRemoveButton"
 			visible: root.canDelete
 			text: qsTr("Remove")
-			width: Math.min(implicitWidth, root.contentWidth)
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: root.__selectedCount > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: root.__selectedCount > 0 ? 1.0 : 0.5
+			enabled: root.__selectedCount > 0 && root.canDelete
+			onClicked: {
+				if (!root.canDelete || root.__selectedCount === 0)
+					return
 
-			MouseArea {
-				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: root.__selectedCount > 0 && root.canDelete ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount > 0 && root.canDelete
-				onClicked: {
-					if (!root.canDelete)
-						return
-
-					root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), "")
-				}
+				root.confirmRemoveItems(root.selectionManager.selectedIds.slice(), "")
 			}
 		}
 
-		Text {
+		Button {
 			id: editBtn
+			objectName: "CollectionEditButton"
 			visible: root.canOpenItems
 			text: root.openItemButtonText
-			width: Math.min(implicitWidth, root.contentWidth)
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: root.__selectedCount === 1 ? Style.linkColor : Style.inactiveTextColor
-			opacity: root.__selectedCount === 1 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-				enabled: root.__selectedCount === 1 && root.canOpenItems
-				onClicked: {
-					var selId = root.selectionManager.selectedIds[0]
-					if (root.useOpenItemForButton) {
-						root.openItem(selId)
-						return
-					}
-					var item = root.__findItemById(selId)
-					if (item)
-						root.__openEdit(selId, item.title || item.id || "", item.description || "")
+			enabled: root.__selectedCount === 1 && root.canOpenItems
+			onClicked: {
+				var selId = root.selectionManager.selectedIds[0]
+				if (root.useOpenItemForButton) {
+					root.openItem(selId)
+					return
 				}
+				var item = root.__findItemById(selId)
+				if (item)
+					root.__openEdit(selId, item.title || item.id || "", item.description || "")
 			}
 		}
 
-		Text {
+		Button {
 			id: createBtn
+			objectName: "CollectionCreateButton"
 			visible: root.showCreateButton && root.canCreate
+			variant: "primary"
 			text: root.__createBtnText
-			width: Math.min(implicitWidth, root.contentWidth)
-			elide: Text.ElideRight
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: Style.linkColor
-
-			MouseArea {
-				anchors.fill: parent
-				hoverEnabled: true
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					if (root.canCreate)
-						root.openCreate()
-				}
+			onClicked: {
+				if (root.canCreate)
+					root.openCreate()
 			}
 		}
 	}
@@ -692,6 +696,29 @@ ViewBase {
 
 				sourceComponent: root.customEditorComponent
 			}
+		}
+	}
+
+	// The dialog of the items in place of the list: it goes back to the list once it is closed
+	Component {
+		id: inPlaceDialogComponent
+
+		InPlaceDialogHost {
+			id: inPlaceDialogHost
+
+			objectName: "InPlaceDialogHost"
+
+			Component.onCompleted: {
+				root.__inPlaceDialogHost = inPlaceDialogHost
+				inPlaceDialogHost.open(root.editorDialogComponent, root.__inPlaceDialogParameters)
+			}
+
+			Component.onDestruction: {
+				if (root.__inPlaceDialogHost === inPlaceDialogHost)
+					root.__inPlaceDialogHost = null
+			}
+
+			onClosed: root.popEditor()
 		}
 	}
 

@@ -645,58 +645,29 @@ Item {
 		anchors.top: incomingList.top
 		anchors.topMargin: Style.marginM + (Style.controlHeightM - incomingCommands.height) / 2
 		anchors.right: headerColumn.right
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: sharesPage.showIncoming
 
-		Text {
+		Button {
 			text: qsTr("Who sees them...")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.distributableIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.distributableIncomingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.distributableIncomingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.openDistributionDialog(sharesPage.distributableIncomingIds.slice(), "ContractDefault", [])
-				}
-			}
+			enabled: sharesPage.distributableIncomingIds.length > 0
+			objectName: "IncomingDistributionButton"
+			onClicked: sharesPage.openDistributionDialog(sharesPage.distributableIncomingIds.slice(), "ContractDefault", [])
 		}
 
-		Text {
+		Button {
+			variant: "primary"
 			text: qsTr("Accept")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.acceptableIncomingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.acceptableIncomingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.acceptableIncomingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.setStatus(sharesPage.acceptableIncomingIds.slice(), "Active")
-				}
-			}
+			enabled: sharesPage.acceptableIncomingIds.length > 0
+			objectName: "IncomingAcceptButton"
+			onClicked: sharesPage.setStatus(sharesPage.acceptableIncomingIds.slice(), "Active")
 		}
 
-		Text {
+		Button {
 			text: qsTr("Decline")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.declinableIncomingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: sharesPage.declinableIncomingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.declinableIncomingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.setStatus(sharesPage.declinableIncomingIds.slice(), "Declined")
-				}
-			}
+			enabled: sharesPage.declinableIncomingIds.length > 0
+			objectName: "IncomingDeclineButton"
+			onClicked: sharesPage.setStatus(sharesPage.declinableIncomingIds.slice(), "Declined")
 		}
 	}
 
@@ -751,41 +722,21 @@ Item {
 		anchors.top: outgoingList.top
 		anchors.topMargin: Style.marginM + (Style.controlHeightM - outgoingCommands.height) / 2
 		anchors.right: headerColumn.right
-		spacing: Style.marginL
+		spacing: Style.marginS
 		visible: !sharesPage.showIncoming
 
-		Text {
+		Button {
 			text: qsTr("Change access...")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.checkedOutgoingIds.length > 0 ? Style.linkColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedOutgoingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.checkedOutgoingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice())
-				}
-			}
+			enabled: sharesPage.checkedOutgoingIds.length > 0
+			objectName: "OutgoingTermsButton"
+			onClicked: sharesPage.openTermsDialog(sharesPage.checkedOutgoingIds.slice())
 		}
 
-		Text {
+		Button {
 			text: qsTr("Revoke")
-			font.pixelSize: Style.fontSizeM
-			font.bold: true
-			color: sharesPage.checkedOutgoingIds.length > 0 ? Style.errorColor : Style.inactiveTextColor
-			opacity: sharesPage.checkedOutgoingIds.length > 0 ? 1.0 : 0.5
-
-			MouseArea {
-				anchors.fill: parent
-				enabled: sharesPage.checkedOutgoingIds.length > 0
-				cursorShape: Qt.PointingHandCursor
-				onClicked: {
-					sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds.slice())
-				}
-			}
+			enabled: sharesPage.checkedOutgoingIds.length > 0
+			objectName: "OutgoingRevokeButton"
+			onClicked: sharesPage.confirmRemoveShares(sharesPage.checkedOutgoingIds.slice())
 		}
 	}
 
@@ -926,9 +877,13 @@ Item {
 			property var groupIds: []
 			property var selectedGroupIds: []
 			property int modeIndex: 0
+			// Some groups without a group would hide the documents from everyone but the distributors
+			readonly property bool isComplete: distributionDialog.mode !== "Groups" || distributionDialog.selectedGroupIds.length > 0
+
+			onIsCompleteChanged: distributionDialog.setButtonEnabled(Enums.ok, distributionDialog.isComplete)
 
 			Component.onCompleted: {
-				addButton(Enums.ok, qsTr("Save"), true)
+				addButton(Enums.ok, qsTr("Save"), true, false, "primary")
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 			}
 
@@ -954,10 +909,11 @@ Item {
 				let selectedIndex = modeChoices.fill(modes, "id", "name", distributionDialog.mode !== "" ? distributionDialog.mode : "Product")
 				distributionDialog.modeIndex = selectedIndex >= 0 ? selectedIndex : 0
 				distributionDialog.mode = modeChoices.idAt(distributionDialog.modeIndex)
+				distributionDialog.setButtonEnabled(Enums.ok, distributionDialog.isComplete)
 			}
 
 			onFinished: {
-				if (buttonId != Enums.ok){
+				if (buttonId != Enums.ok || !distributionDialog.isComplete){
 					return
 				}
 
@@ -1052,6 +1008,13 @@ Item {
 								distributionDialog.selectedGroupIds = ids
 							}
 						}
+
+						InfoNoteView {
+							objectName: "DistributionGroupsMissing"
+							width: parent.width
+							tone: "danger"
+							text: distributionDialog.isComplete ? "" : qsTr("Choose at least one group")
+						}
 					}
 				}
 			}
@@ -1077,7 +1040,7 @@ Item {
 			property bool isMessageChanged: false
 
 			Component.onCompleted: {
-				addButton(Enums.ok, qsTr("Save"), true)
+				addButton(Enums.ok, qsTr("Save"), true, false, "primary")
 				addButton(Enums.cancel, qsTr("Cancel"), true)
 			}
 

@@ -1192,6 +1192,8 @@
 - `tenantPermissionsTenantId: string`
 - `organizationPermissions: var`
 - `memberOrganizationPermissions: var`
+- `memberOrganizationPermissionsUserId: string` — участник, чьи это разрешения
+- `memberOrganizationPermissionsTenantId: string`
 
 **Сигналы**
 
@@ -1346,6 +1348,8 @@
 - `tenantPermissions: var`
 - `organizationPermissions: var`
 - `memberOrganizationPermissions: var`
+- `memberOrganizationPermissionsUserId: string` — участник, чьи это разрешения
+- `memberOrganizationPermissionsTenantId: string`
 - `roleListDataProvider: FilterableSelectGqlDataProvider`
 - `groupListDataProvider: FilterableSelectGqlDataProvider`
 - `invitableUsersListDataProvider: FilterableSelectGqlDataProvider`
@@ -3030,6 +3034,8 @@
 - `emptyText: string`
 - `showCount: bool`
 - `nonRemovableIds: var`
+- `lockedItems: var` — уже назначенные: в окне выбора отмечены и закрыты
+- `lockedText: string`
 - `accentColor: string` — только чтение
 - `accentBgLight: string` — только чтение
 - `accentBorderLight: string` — только чтение
@@ -3135,6 +3141,8 @@
 - `maxVisibleItems: int`
 - `textSize: int`
 - `fontColor: string`
+- `lockedIds: var` — `{id: true}`, строки отмечены и не меняются
+- `lockedText: string`
 - `preselectedIds: var`
 - `knownItems: var`
 - `showCheckBox: bool`

@@ -127,4 +127,38 @@ TestCase {
 		compare(table.emptyText, "Access denied")
 		compare(table.__ids.indexOf("/Users/View"), -1)
 	}
+
+	function okButton(dialog) {
+		for (let i = 0; i < dialog.buttonsModel.count; i++) {
+			if (dialog.buttonsModel.get(i).id === Enums.ok)
+				return dialog.buttonsModel.get(i)
+		}
+		return null
+	}
+
+	// The button says how many permissions go; a date that has passed stops them, with the reason
+	function test_theButtonCountsThePermissionsAndTheEndIsChecked() {
+		const client = createTemporaryObject(contractsClientComp, testCase)
+		open(client)
+		const dialog = ModalDialogManager.topItem
+		tryVerify(function() { return client.reads.length === 1 }, 3000)
+		client.reads[0].respond({"permissionIds": ["/Accounts/View", "/Accounts/Edit"]}, "")
+		const content = dialog.contentItem
+		compare(okButton(dialog).name, "Give")
+		verify(!okButton(dialog).enabled, "Nothing is chosen yet")
+
+		content.permissionIds = ["/Accounts/View", "/Accounts/Edit"]
+		compare(okButton(dialog).name, "Give 2 permission(s)")
+		verify(okButton(dialog).enabled)
+
+		content.untilIsPast = true
+		content.permissionIds = content.permissionIds.slice()
+		verify(!okButton(dialog).enabled, "A passed date is no end")
+		const note = findItem(dialog, function(item) { return item.objectName === "AllocationUntilPast" })
+		verify(note !== null && note.visible)
+
+		content.checkUntil()
+		verify(!content.untilIsPast, "An empty date gives while the contract is in force")
+		verify(okButton(dialog).enabled)
+	}
 }

@@ -548,13 +548,25 @@ QtObject {
 					if (m_errorMessage && m_errorMessage !== "") {
 						PopupManager.addErrorMessage(m_errorMessage, true)
 						root.requestFailed(m_errorMessage)
-					} else if (root.__pendingOrgPermsUserId && root.__pendingOrgPermsList !== null && m_membership && m_membership.m_id) {
+					} else if (root.__pendingOrgPermsUserId && root.__pendingOrgPermsList !== null && m_membership && m_membership.m_id
+							// The permissions waiting are of the member asked last: another membership does not get them
+							&& m_membership.m_userId === root.__pendingOrgPermsUserId
+							&& m_membership.m_tenantId === root.__findMembershipForOrgPermsInput.m_tenantId) {
 						root.setMemberOrganizationPermissions(m_membership.m_id, root.__pendingOrgPermsList)
 						root.__pendingOrgPermsUserId = ""
 						root.__pendingOrgPermsList = null
+					} else {
+						var notSavedMessage = qsTr("The permissions were not saved: the membership was not found")
+						PopupManager.addErrorMessage(notSavedMessage, true)
+						root.requestFailed(notSavedMessage)
 					}
 				}
 			}
+		}
+
+		function onError(message, type) {
+			PopupManager.addErrorMessage(message, true)
+			root.requestFailed(message)
 		}
 	}
 
@@ -576,6 +588,11 @@ QtObject {
 					}
 				}
 			}
+		}
+
+		function onError(message, type) {
+			PopupManager.addErrorMessage(message, true)
+			root.requestFailed(message)
 		}
 	}
 	signal memberPermissionsUpdated()
@@ -619,6 +636,8 @@ QtObject {
 
 	property alias organizationPermissions: __userAdminObj.organizationPermissions
 	property alias memberOrganizationPermissions: __userAdminObj.memberOrganizationPermissions
+	property alias memberOrganizationPermissionsUserId: __userAdminObj.memberOrganizationPermissionsUserId
+	property alias memberOrganizationPermissionsTenantId: __userAdminObj.memberOrganizationPermissionsTenantId
 	property alias administratorOrganizationPermissions: __userAdminObj.administratorOrganizationPermissions
 	signal organizationPermissionsReceived()
 

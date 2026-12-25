@@ -210,8 +210,8 @@ TestCase {
 			"model": {"m_id": "tenant", "m_ownerId": "", "m_creatorId": "", "m_currentUserId": ""}})
 		wait(100)
 
-		let inviteLink = findItem(page, function(item){ return item.text === "+ Create Invitation" && item.visible })
-		verify(inviteLink, "The invite link is shown")
+		let inviteLink = findItem(page, function(item){ return item.objectName === "MembersInviteButton" && item.visible })
+		verify(inviteLink, "The invitation button is shown")
 		mouseClick(inviteLink)
 
 		let popup = null

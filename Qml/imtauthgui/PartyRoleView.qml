@@ -84,6 +84,9 @@ Item {
 
 	// A dialog gives the role after the form is created
 	onRoleChanged: {
+		// The catalog does not know the saved role yet, or an older answer came late: the form stays the one of the role
+		if (!partyRoleView.role && partyRoleView.__filledRoleId !== "")
+			return
 		var roleId = partyRoleView.role ? partyRoleView.role.roleId : ""
 		if (partyRoleView.__isFilled && roleId === partyRoleView.__filledRoleId)
 			return
@@ -100,6 +103,13 @@ Item {
 							 "pairedRoleId": role ? (role.pairedRoleId || "") : ""}
 		partyRoleView.grantedRoleIds = role ? (role.grantedRoleIds || []).slice() : []
 		partyRoleView.isTemplateAutoGiven = role ? role.isTemplateAutoGiven === true : false
+	}
+
+	// The role of the form was saved: from now on Save changes it, also before the roles are read again or when they
+	// cannot be read. The read role then keeps the changes made in the form meanwhile
+	function setSavedRoleId(roleId) {
+		partyRoleView.roleData.roleId = roleId
+		partyRoleView.__filledRoleId = roleId
 	}
 
 	// The page Roles to give reads the roles of the organization: the new one is found there
@@ -214,8 +224,8 @@ Item {
 		multiPageView.activatePage(current)
 	}
 
-	// The role was sent to be saved
-	signal saveSent()
+	// The role is being sent to be saved; catalogRequestFinished of the client answers the requestId
+	signal saveSent(int requestId)
 
 	// Saving takes back at once what the saved template gave: the roles taken out, or all it gave in another product
 	function __takeBackText() {
@@ -262,6 +272,8 @@ Item {
 	}
 
 	function __send() {
+		var requestId = partyRoleView.contractsApiClient.nextRequestId()
+		partyRoleView.saveSent(requestId)
 		partyRoleView.contractsApiClient.savePartyRole(partyRoleView.tenantId, {
 			"roleId": partyRoleView.roleData.roleId,
 			"name": partyRoleView.roleData.name.trim(),
@@ -272,8 +284,7 @@ Item {
 			// The template is of the product of the request
 			"templateProductId": "",
 			"grantedRoleIds": partyRoleView.grantedRoleIds,
-			"isTemplateAutoGiven": partyRoleView.isTemplateAutoGiven && partyRoleView.grantedRoleIds.length > 0})
-		partyRoleView.saveSent()
+			"isTemplateAutoGiven": partyRoleView.isTemplateAutoGiven && partyRoleView.grantedRoleIds.length > 0}, requestId)
 	}
 
 	Connections {
@@ -310,6 +321,8 @@ Item {
 	MultiPageView {
 		id: multiPageView
 
+		// Its few pages are tabs, as in the other editors of the organization
+		tabsOnTop: true
 		anchors.top: hintLabel.visible ? hintLabel.bottom : parent.top
 		anchors.topMargin: hintLabel.visible ? Style.marginM : 0
 		anchors.left: parent.left
@@ -382,9 +395,8 @@ Item {
 				id: pairedModel
 			}
 
-			RegularExpressionValidator {
+			NotBlankValidator {
 				id: nameValidator
-				regularExpression: /^(?!\s*$).+/
 			}
 
 			CustomScrollbar {
@@ -416,6 +428,7 @@ Item {
 
 						TextInputElementView {
 							id: nameInput
+							objectName: "PartyRoleNameInput"
 							isRequired: true
 							showErrorWhenInvalid: true
 							deferErrorUntilEdited: true

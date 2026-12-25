@@ -19,7 +19,7 @@ SimpleCollectionPage {
 
 	entityName: qsTr("Role")
 	entityNamePlural: qsTr("Roles of the parties")
-	createButtonText: qsTr("+ New role")
+	createButtonText: qsTr("New role")
 	descriptionText: qsTr("The roles an organization has in a contract and towards another party. The system roles are given to every organization.")
 	emptyText: qsTr("No roles yet.")
 	deleteSingleTitle: qsTr("Archive role")
@@ -33,7 +33,8 @@ SimpleCollectionPage {
 
 	// Opens a role of the parties with the roles of the organization created since knownRoleIds added to its roles to give
 	function openRoleWithNewRoles(partyRoleId, knownRoleIds) {
-		ModalDialogManager.openDialog(rolesPage.editorDialogComponent, {"itemId": partyRoleId, "rolesKnownBefore": knownRoleIds})
+		var row = rolesPage.__findItemById(partyRoleId)
+		rolesPage.openEditorDialog({"itemId": partyRoleId, "rolesKnownBefore": knownRoleIds}, row ? (row.title || row.id) : rolesPage.entityName)
 	}
 
 	readonly property string __tenantId: rolesPage.model && rolesPage.model.m_id ? String(rolesPage.model.m_id) : ""
@@ -56,9 +57,10 @@ SimpleCollectionPage {
 			Qt.callLater(rolesPage.refresh)
 	}
 
-	// The archived roles are listed too: they are restored in the role
+	// The archived roles are listed too: they are restored in the role. The editor of a role is shown over the hidden page
+	// and stays open after saving: without the roles read again a new role would be created once more by the next Save
 	function refresh() {
-		if (rolesPage.visible && rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
+		if ((rolesPage.visible || rolesPage.editorOpen) && rolesPage.contractsApiClient && rolesPage.__tenantId !== "")
 			rolesPage.contractsApiClient.fetchPartyRoles(rolesPage.__tenantId, true)
 	}
 
@@ -169,12 +171,15 @@ SimpleCollectionPage {
 			rolesPage.refresh()
 		}
 
+		// The editor of a role is shown over the hidden page: the page tells its errors too
 		function onCommandFailed(command, errorMessage) {
-			if (rolesPage.visible && command.indexOf("PartyRole") >= 0)
+			if ((rolesPage.visible || rolesPage.editorOpen) && command.indexOf("PartyRole") >= 0)
 				PopupManager.addErrorMessage(errorMessage, true)
 		}
 	}
 
+	// A role opens in place of the list, under the path of the header
+	editorDialogInPlace: true
 	editorDialogComponent: Component {
 		PartyRoleDialog {
 			tenantId: rolesPage.__tenantId

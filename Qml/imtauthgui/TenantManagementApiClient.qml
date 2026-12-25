@@ -153,6 +153,9 @@ QtObject {
 	// Organization management permissions: the tree, the ones of the requested member and the level Administrator
 	property var organizationPermissions: []
 	property var memberOrganizationPermissions: []
+	// The member and the organization the permissions above are of
+	property string memberOrganizationPermissionsUserId: ""
+	property string memberOrganizationPermissionsTenantId: ""
 	property var administratorOrganizationPermissions: []
 	signal organizationPermissionsReceived()
 	function fetchOrganizationPermissions(tenantId, userId) {}

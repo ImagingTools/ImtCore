@@ -63,6 +63,7 @@ DialogNew 1.0 ./Dialogs/DialogNew.qml
 ErrorDialog 1.0 ./Dialogs/ErrorDialog.qml
 InputDialog 1.0 ./Dialogs/InputDialog.qml
 InputDialogBody 1.0 ./Dialogs/InputDialogBody.qml
+ConfirmationDialog 1.0 ./Dialogs/ConfirmationDialog.qml
 MessageDialog 1.0 ./Dialogs/MessageDialog.qml
 MessageDialogBody 1.0 ./Dialogs/MessageDialogBody.qml
 MessagePopup 1.0 ./Dialogs/MessagePopup.qml
@@ -73,6 +74,8 @@ PopupDecoratorGql 1.0 ./Dialogs/PopupDecoratorGql.qml
 PopupItemDelegateDecorator 1.0 ./Dialogs/PopupItemDelegateDecorator.qml
 DialogDecorator 1.0 ./Dialogs/DialogDecorator.qml
 DialogManagerView 1.0 ./Dialogs/DialogManagerView.qml
+InPlaceDialogDecorator 1.0 ./Dialogs/InPlaceDialogDecorator.qml
+InPlaceDialogHost 1.0 ./Dialogs/InPlaceDialogHost.qml
 CriticalErrorDialog 1.0 ./Dialogs/CriticalErrorDialog.qml
 FileImportDialog 1.0 ./Dialogs/FileImportDialog.qml
 FileExportDialog 1.0 ./Dialogs/FileExportDialog.qml
@@ -93,6 +96,7 @@ DatePicker 1.0 ./Inputs/DatePicker.qml
 InputActions 1.0 ./Inputs/InputActions.qml
 PathPicker 1.0 ./Inputs/PathPicker.qml
 TextEditCustom 1.0 ./Inputs/TextEditCustom.qml
+NotBlankValidator 1.0 ./Inputs/NotBlankValidator.qml
 TextField 1.0 ./Inputs/TextField.qml
 TextFieldWithTitle 1.0 ./Inputs/TextFieldWithTitle.qml
 TextInputWithLabel 1.0 ./Inputs/TextInputWithLabel.qml

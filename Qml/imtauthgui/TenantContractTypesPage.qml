@@ -19,7 +19,7 @@ SimpleCollectionPage {
 
 	entityName: qsTr("Type of contracts")
 	entityNamePlural: qsTr("Types of contracts")
-	createButtonText: qsTr("+ New type")
+	createButtonText: qsTr("New type")
 	descriptionText: qsTr("A type offers a new contract its periods, the roles of the parties, the links between them and the documents it needs.")
 	emptyText: qsTr("No types yet.")
 	deleteSingleTitle: qsTr("Archive type")
@@ -139,12 +139,15 @@ SimpleCollectionPage {
 			typesPage.refresh()
 		}
 
+		// The editor of a type is shown over the hidden page: the page tells its errors too
 		function onCommandFailed(command, errorMessage) {
-			if (typesPage.visible && command.indexOf("ContractType") >= 0)
+			if ((typesPage.visible || typesPage.editorOpen) && command.indexOf("ContractType") >= 0)
 				PopupManager.addErrorMessage(errorMessage, true)
 		}
 	}
 
+	// A type opens in place of the list, under the path of the header
+	editorDialogInPlace: true
 	editorDialogComponent: Component {
 		ContractTypeDialog {
 			tenantId: typesPage.__tenantId

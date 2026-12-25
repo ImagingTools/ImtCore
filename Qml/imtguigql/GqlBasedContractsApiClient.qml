@@ -394,28 +394,28 @@ ContractsApiClient {
 		root.__send(root.__getGrantableRolesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": false})
 	}
 
-	function savePartyRole(tenantId, role) {
+	function savePartyRole(tenantId, role, requestId) {
 		root.__enqueue(ImtauthContractCatalogsSdlCommandIds.s_savePartyRole, "PartyRoles", root.__saveRoleInputComp,
-					   {"tenantId": tenantId, "role": role})
+					   {"tenantId": tenantId, "role": role}, requestId)
 	}
 
-	function setPartyRoleArchived(tenantId, roleId, isArchived) {
+	function setPartyRoleArchived(tenantId, roleId, isArchived, requestId) {
 		root.__enqueue(ImtauthContractCatalogsSdlCommandIds.s_setPartyRoleArchived, "PartyRoles", root.__archiveInputComp,
-					   {"tenantId": tenantId, "itemId": roleId, "isArchived": isArchived === true})
+					   {"tenantId": tenantId, "itemId": roleId, "isArchived": isArchived === true}, requestId)
 	}
 
 	function fetchContractTypes(tenantId, includeArchived) {
 		root.__send(root.__getTypesRequest, root.__catalogInputComp, {"tenantId": tenantId, "includeArchived": includeArchived === true})
 	}
 
-	function saveContractType(tenantId, contractType) {
+	function saveContractType(tenantId, contractType, requestId) {
 		root.__enqueue(ImtauthContractCatalogsSdlCommandIds.s_saveContractType, "ContractTypes", root.__saveTypeInputComp,
-					   {"tenantId": tenantId, "contractType": contractType})
+					   {"tenantId": tenantId, "contractType": contractType}, requestId)
 	}
 
-	function setContractTypeArchived(tenantId, typeId, isArchived) {
+	function setContractTypeArchived(tenantId, typeId, isArchived, requestId) {
 		root.__enqueue(ImtauthContractCatalogsSdlCommandIds.s_setContractTypeArchived, "ContractTypes", root.__archiveInputComp,
-					   {"tenantId": tenantId, "itemId": typeId, "isArchived": isArchived === true})
+					   {"tenantId": tenantId, "itemId": typeId, "isArchived": isArchived === true}, requestId)
 	}
 
 	// --- Directory ---
@@ -466,10 +466,11 @@ ContractsApiClient {
 	property var __queue: []
 	property string __runningCommand: ""
 	property string __runningKind: ""
+	property int __runningRequestId: 0
 	property string __lastCommandError: ""
 
-	function __enqueue(command, kind, inputComp, values) {
-		root.__queueCommand({"command": command, "kind": kind, "input": root.__createInput(inputComp, values)})
+	function __enqueue(command, kind, inputComp, values, requestId) {
+		root.__queueCommand({"command": command, "kind": kind, "input": root.__createInput(inputComp, values), "requestId": requestId || 0})
 	}
 
 	function __queueCommand(request) {
@@ -482,11 +483,13 @@ ContractsApiClient {
 		if (root.__queue.length === 0) {
 			root.__runningCommand = ""
 			root.__runningKind = ""
+			root.__runningRequestId = 0
 			return
 		}
 		var next = root.__queue.shift()
 		root.__runningCommand = next.command
 		root.__runningKind = next.kind
+		root.__runningRequestId = next.requestId || 0
 		root.__lastCommandError = ""
 		root.__commandRequest.gqlCommandId = next.command
 		// A request that cannot be sent fails through onError
@@ -503,8 +506,10 @@ ContractsApiClient {
 	function __finishCommand(success, itemId, revision, errorMessage) {
 		var command = root.__runningCommand
 		var kind = root.__runningKind
+		var requestId = root.__runningRequestId
+		var failureText = errorMessage !== "" ? errorMessage : qsTr("The request failed")
 		if (!success) {
-			root.commandFailed(command, errorMessage !== "" ? errorMessage : qsTr("The request failed"))
+			root.commandFailed(command, failureText)
 		}
 		else if (kind === "contract") {
 			root.commandSucceeded(command, itemId, revision)
@@ -518,6 +523,8 @@ ContractsApiClient {
 		else {
 			root.catalogItemSaved(kind, itemId)
 		}
+		if (requestId > 0)
+			root.catalogRequestFinished(requestId, success ? itemId : "", success ? "" : failureText)
 		root.__sendNextCommand()
 	}
 

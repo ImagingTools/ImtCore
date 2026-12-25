@@ -24,6 +24,24 @@ TestCase {
 		}
 	}
 
+	// A page with fields: refuses its inputs until it is told otherwise
+	Component {
+		id: formPageComp
+
+		Item {
+			property bool acceptable: false
+			property bool revealed: false
+
+			function inputsAcceptable(){
+				return acceptable
+			}
+
+			function revealValidationErrors(){
+				revealed = true
+			}
+		}
+	}
+
 	Component {
 		id: requirementComp
 
@@ -172,5 +190,89 @@ TestCase {
 
 		mouseClick(last)
 		compare(view.currentIndex, 29)
+	}
+
+	// An editor nested in a section shows its pages as tabs over the page, without the menu on the left
+	function test_theTabsReplaceTheMenu(){
+		let view = createTemporaryObject(viewComp, testCase.parent, {"tabsOnTop": true})
+		view.addPage("General", "General", pageComp, "")
+		view.addPage("Roles", "Roles", pageComp, "")
+		view.currentIndex = 0
+		wait(50)
+
+		let tabs = findItem(view, function(item){ return item.objectName === "PageTabs" })
+		verify(tabs && tabs.visible)
+		verify(!view.compact, "The tabs need no compact menu")
+		verify(!sidebarFlickable(view).visible, "The menu is not shown")
+
+		let rolesTab = findItem(view, function(item){ return item.objectName === "Tab_Roles" })
+		verify(rolesTab)
+		mouseClick(rolesTab)
+		compare(view.currentIndex, 1)
+		let page = view.getPageByIndex(1)
+		verify(page.mapToItem(view, 0, 0).y >= tabs.height, "The page is under the tabs")
+		compare(page.mapToItem(view, 0, 0).x, 0, "The page takes the whole width")
+	}
+
+	function test_aTabShowsItsBadgeAndMarks(){
+		let view = createTemporaryObject(viewComp, testCase.parent, {"tabsOnTop": true})
+		view.addPage("General", "General", pageComp, "")
+		view.addPage("Permissions", "Permissions", pageComp, "")
+		view.currentIndex = 0
+		view.setPageBadge("Permissions", "23")
+		view.setPageUnsaved("General", true)
+		wait(50)
+
+		let permissionsTab = findItem(view, function(item){ return item.objectName === "Tab_Permissions" })
+		let badge = findItem(permissionsTab, function(item){ return item.objectName === "TabBadge" })
+		verify(badge.visible)
+		compare(badge.text, "23")
+		let generalTab = findItem(view, function(item){ return item.objectName === "Tab_General" })
+		verify(findItem(generalTab, function(item){ return item.objectName === "UnsavedMark" && item.visible }))
+	}
+
+	// The save of an editor opens the first page whose fields are not acceptable and marks them
+	function test_theFirstInvalidPageIsShown(){
+		let view = createTemporaryObject(viewComp, testCase.parent)
+		view.addPage("General", "General", pageComp, "")
+		view.addPage("Form", "Form", formPageComp, "")
+		view.activatePage(1)
+		view.activatePage(0)
+		let form = view.getPageByIndex(1)
+		verify(form !== null)
+
+		verify(!view.revealInvalidPage())
+		compare(view.currentIndex, 1)
+		verify(form.revealed)
+
+		form.acceptable = true
+		verify(view.revealInvalidPage())
+	}
+
+	// A tab with parts shows its first part and the parts as a second row; a tab of one part has no second row
+	function test_aTabShowsItsPartsAsASecondRow(){
+		let view = createTemporaryObject(viewComp, testCase.parent, {"tabsOnTop": true})
+		view.addPage("Terms", "Terms", null, "")
+		view.addSubPage("Terms", "Text", "Text", pageComp)
+		view.addSubPage("Terms", "Period", "Period", pageComp)
+		view.addPage("Files", "Files", null, "")
+		view.addSubPage("Files", "Documents", "Documents", pageComp)
+		view.activatePage(0)
+		wait(50)
+
+		compare(view.currentIndex, view.getIndexById("Text"))
+		let subTabs = findItem(view, function(item){ return item.objectName === "PageSubTabs" })
+		verify(subTabs.visible)
+		let periodTab = findItem(view, function(item){ return item.objectName === "SubTab_Period" })
+		verify(periodTab.visible)
+		mouseClick(periodTab)
+		compare(view.currentIndex, view.getIndexById("Period"))
+		let termsTab = findItem(view, function(item){ return item.objectName === "Tab_Terms" })
+		verify(termsTab.__isSelected, "The tab of the shown part is selected")
+
+		let filesTab = findItem(view, function(item){ return item.objectName === "Tab_Files" })
+		mouseClick(filesTab)
+		compare(view.currentIndex, view.getIndexById("Documents"))
+		verify(!subTabs.visible, "One part needs no second row")
 	}
 }

@@ -29,7 +29,7 @@ Dialog {
 
 	// The parameters of openDialog are set after the dialog is created: it is set up when it starts
 	onStarted: {
-		addButton(Enums.ok, qsTr("Add"), false, false, "primary")
+		addButton(Enums.ok, qsTr("Link"), false, false, "primary")
 		addButton(Enums.cancel, qsTr("Cancel"), true)
 		if (referenceDialog.contentItem)
 			referenceDialog.contentItem.init()

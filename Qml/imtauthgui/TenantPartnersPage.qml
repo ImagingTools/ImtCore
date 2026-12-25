@@ -13,7 +13,8 @@ import imtauthgui 1.0
  * The address book of the organization in one table: the requests waiting for an answer, the requests sent and the
  * connected organizations. Read a portion at a time (AddressBookDataProvider): the server searches by the name of the
  * other organization, orders and counts. A partner is invited by its code or found in the directory. The roles and the
- * terms of the cooperation are agreed in contracts, not here.
+ * terms of the cooperation are agreed in contracts, not here. A row opens the card of the partner (TenantPartnerCard)
+ * in place of the list.
  */
 SimpleCollectionPage {
 	id: partnersPage
@@ -29,7 +30,17 @@ SimpleCollectionPage {
 				  : qsTr("No partners yet. Find one in the directory."))
 			   : qsTr("No organization of the address book has this name.")
 	showCreateButton: false
+	// The card is opened by the row; the commands of the list stay those of headerButtonsComponent
 	canOpenItems: false
+	customEditorComponent: partnerCardComp
+
+	// The contracts with a partner are shown in its card (ContractsApiClient); none, no tab Contracts.
+	// Its directoryDataProvider gives the tab Directory of AddPartnerDialog
+	property var contractsApiClient: null
+	// UserConnectionsApiClient: a user is invited from AddPartnerDialog; none, no tab User
+	property var connectionsApiClient: null
+	// The row whose card is open
+	property var openRow: null
 
 	// The directory of the organizations can be searched: the page offers to find a partner there
 	property bool canFindInDirectory: false
@@ -39,6 +50,12 @@ SimpleCollectionPage {
 	readonly property string listTenantId: partnersPage.model && partnersPage.model.m_id ? String(partnersPage.model.m_id) : ""
 	readonly property bool __canConnect: partnersPage.stateManager ? partnersPage.stateManager.canConnectOrganization : false
 	readonly property bool __canManage: partnersPage.stateManager ? partnersPage.stateManager.canManageOrganizationConnections : false
+	// Add partner offers the code only while connection codes are on; the directory and the users do not need them
+	readonly property bool __canUseCode: AuthorizationController.connectionCodesEnabled
+	readonly property bool __canAddPartner: partnersPage.__canConnect
+		&& (partnersPage.__canUseCode || partnersPage.__canFindPartner || !!partnersPage.connectionsApiClient)
+	readonly property bool __canFindPartner: partnersPage.canFindInDirectory && !!partnersPage.contractsApiClient
+		&& !!partnersPage.contractsApiClient.directoryDataProvider
 
 	// The partners the organization set up have their permissions from it; the server serves the organization of the session
 	readonly property bool __canChangePartnerPermissions: partnersPage.listTenantId !== ""
@@ -161,6 +178,9 @@ SimpleCollectionPage {
 		function onConnectionRequestCanceled() { partnersPage.__done(qsTr("The request was withdrawn")) }
 
 		function onConnectionRemoved(connectionId) {
+			// The card of the removed partner has nothing left to show
+			if (partnersPage.openRow && partnersPage.openRow.connectionId === connectionId && partnersPage.editorOpen)
+				partnersPage.popEditor()
 			// Keyed by the connection, as the notification of the same removal: one message for both
 			PopupManager.addSuccessMessage(qsTr("The partner was removed from the address book"), true, "connection-removed-" + connectionId)
 			partnersPage.__done("")
@@ -182,8 +202,45 @@ SimpleCollectionPage {
 		function onSubscriptionsResumed() { partnersPage.__updateWhenVisible() }
 	}
 
+	// Whoever sees the address book sees the card of a row; what the card offers follows the rights
+	function openItem(itemId) {
+		var row = partnersPage.__findItemById(itemId)
+		if (!row)
+			return
+		partnersPage.openRow = row
+		partnersPage.openEdit(itemId, row.partner, "")
+	}
+
 	function invitePartner() {
-		ModalDialogManager.openDialog(inviteDialogComp, {})
+		ModalDialogManager.openDialog(addPartnerDialogComp, {
+			"directoryDataProvider": partnersPage.__canFindPartner ? partnersPage.contractsApiClient.directoryDataProvider : null,
+			"canInviteUsers": !!partnersPage.connectionsApiClient && partnersPage.__canConnect,
+			"canUseCode": partnersPage.__canUseCode})
+	}
+
+	// The answer of AddPartnerDialog: a request to an organization by its code or from the directory, or an invitation of a user
+	function sendAddition(kind, code, targetTenantId, identifier, message) {
+		if (kind === "User") {
+			if (!partnersPage.connectionsApiClient || identifier === "")
+				return
+			partnersPage.busyRowId = "invite"
+			partnersPage.connectionsApiClient.inviteUserConnection(partnersPage.listTenantId, identifier, message, function(result, errorText) {
+				partnersPage.busyRowId = ""
+				if (!result) {
+					PopupManager.addErrorMessage(errorText && errorText !== "" ? errorText : qsTr("The invitation was not sent"), true)
+					return
+				}
+				PopupManager.addSuccessMessage(result.requestId === "" ? qsTr("An invitation of this user is waiting already") : qsTr("The invitation was sent"), true)
+			})
+			return
+		}
+		if (!partnersPage.apiClient)
+			return
+		partnersPage.busyRowId = "invite"
+		if (kind === "Directory")
+			partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, "", message, targetTenantId)
+		else
+			partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, code, message, "")
 	}
 
 	function answer(rowId, accept) {
@@ -225,43 +282,25 @@ SimpleCollectionPage {
 			id: partnerButtons
 
 			width: Math.min(partnersPage.commandsLineWidth(partnerButtons), partnersPage.contentWidth)
-			spacing: Style.marginL
+			spacing: Style.marginS
 
-			Text {
+			Button {
 				objectName: "PartnersInviteButton"
-				text: qsTr("Invite partner")
-				visible: partnersPage.__canConnect && AuthorizationController.connectionCodesEnabled
-				width: Math.min(implicitWidth, partnersPage.contentWidth)
-				elide: Text.ElideRight
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						partnersPage.invitePartner()
-					}
+				variant: "primary"
+				text: qsTr("Add partner…")
+				visible: partnersPage.__canAddPartner
+				enabled: partnersPage.busyRowId === ""
+				onClicked: {
+					partnersPage.invitePartner()
 				}
 			}
 
-			Text {
+			Button {
 				objectName: "PartnersFindInDirectoryButton"
 				text: qsTr("Find in the directory")
 				visible: partnersPage.__canConnect && partnersPage.canFindInDirectory
-				width: Math.min(implicitWidth, partnersPage.contentWidth)
-				elide: Text.ElideRight
-				font.pixelSize: Style.fontSizeM
-				font.bold: true
-				color: Style.linkColor
-
-				MouseArea {
-					anchors.fill: parent
-					cursorShape: Qt.PointingHandCursor
-					onClicked: {
-						partnersPage.findInDirectoryRequested()
-					}
+				onClicked: {
+					partnersPage.findInDirectoryRequested()
 				}
 			}
 		}
@@ -335,16 +374,30 @@ SimpleCollectionPage {
 	}
 
 	Component {
-		id: inviteDialogComp
+		id: partnerCardComp
 
-		PartnerInviteDialog {
-			id: inviteDialog
-			title: qsTr("Invite partner")
+		TenantPartnerCard {
+			row: partnersPage.openRow
+			tenantData: partnersPage.model
+			stateManager: partnersPage.stateManager
+			contractsApiClient: partnersPage.contractsApiClient
+			canRemove: partnersPage.__canManage
+			onRemoveRequested: {
+				if (partnersPage.openRow)
+					partnersPage.removePartner(partnersPage.openRow.id)
+			}
+		}
+	}
+
+	Component {
+		id: addPartnerDialogComp
+
+		AddPartnerDialog {
+			id: addDialog
 			onFinished: {
-				if (buttonId == Enums.ok && partnersPage.apiClient && inviteDialog.contentItem) {
-					partnersPage.busyRowId = "invite"
-					partnersPage.apiClient.createConnectionRequest(partnersPage.listTenantId, inviteDialog.contentItem.code, inviteDialog.contentItem.message, "")
-				}
+				var content = addDialog.contentItem
+				if (buttonId == Enums.ok && content)
+					partnersPage.sendAddition(content.kind, content.code, content.targetTenantId, content.identifier, content.message)
 			}
 		}
 	}

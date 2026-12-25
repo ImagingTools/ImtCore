@@ -2706,6 +2706,7 @@
 - `background: Item`
 - `overlay: Item` — только чтение
 - `closePolicy: int`
+- `asksBeforeClose: bool` — Escape и нажатие мимо дают `closeAttempted()` вместо закрытия
 - `transformOrigin: int`
 - `popupScale: real`
 - `popupOpacity: real`
@@ -2718,6 +2719,7 @@
 - `aboutToShow()`
 - `aboutToHide()`
 - `closed()`
+- `closeAttempted()`
 
 **Функции**
 
