@@ -500,18 +500,42 @@ void CDatabaseEngineComp::OnDatabaseAccessChanged(
 	if ((QCoreApplication::instance() == nullptr) && (dynamic_cast<const CScriptedDatabaseAccessSettingsComp*>(databaseAccessSettingsPtr) != nullptr)){
 		if (!m_isSetUpPending.exchange(true)){
 			imtbase::CApplicationThreadCalls::Post(this, [this](){
-				m_isSetUpPending = false;
-
-				if (!m_shuttingDown && m_databaseAccessSettingsCompPtr.IsValid()){
-					SetUpDatabase(*m_databaseAccessSettingsCompPtr);
-				}
+				MakePendingSetUp();
 			});
 		}
 
 		return;
 	}
 
+	// The settings changed before the deferred set-up was made: it is made now, with them. A change during the set-up
+	// (e.g. the settings loaded by it, in its thread) is taken by the set-up itself
+	if (m_isSetUpPending){
+		if (m_setUpThreadId != QThread::currentThreadId()){
+			MakePendingSetUp();
+		}
+
+		return;
+	}
+
 	SetUpDatabase(*databaseAccessSettingsPtr);
+}
+
+
+void CDatabaseEngineComp::MakePendingSetUp()
+{
+	std::lock_guard lock(m_setUpMutex);
+	if (!m_isSetUpPending){
+		return;
+	}
+
+	m_setUpThreadId = QThread::currentThreadId();
+
+	if (!m_shuttingDown && m_databaseAccessSettingsCompPtr.IsValid()){
+		SetUpDatabase(*m_databaseAccessSettingsCompPtr);
+	}
+
+	m_setUpThreadId = nullptr;
+	m_isSetUpPending = false;
 }
 
 
@@ -605,6 +629,15 @@ bool CDatabaseEngineComp::ConfigureConnection(QSqlDatabase& databaseConnection) 
 
 bool CDatabaseEngineComp::EnsureDatabaseConnected(QSqlError* sqlError) const
 {
+	/*
+		The deferred set-up of the database is made before its first use, e.g. by a delegate creating its table when it
+		is created, before the application has made the deferred call: otherwise a new database may not exist yet. The
+		settings are read once QCoreApplication exists; before it the database is used as before.
+	*/
+	if (m_isSetUpPending && (QCoreApplication::instance() != nullptr) && (m_setUpThreadId != QThread::currentThreadId())){
+		const_cast<CDatabaseEngineComp*>(this)->MakePendingSetUp();
+	}
+
 	QString databaseConnectionName = GetConnectionName();
 	QSqlDatabase databaseConnection = QSqlDatabase::database(databaseConnectionName);
 

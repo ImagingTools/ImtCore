@@ -128,6 +128,13 @@ private:
 	void SetUpDatabase(const imtdb::IDatabaseLoginSettings& databaseAccessSettings);
 
 	/**
+		Sets up the database whose set-up was deferred at the subscription (see OnDatabaseAccessChanged), once: by the
+		call made when the application runs, or before by the first use of the database. A caller waits for a set-up
+		made in another thread.
+	*/
+	void MakePendingSetUp();
+
+	/**
 		Opens a connection of its own to the maintenance database of the server and runs \a query there.
 		\param hasRow	Set to whether the query returned a row.
 		\return	\c false if the server cannot be connected or the query fails; the reason is in \a errorMessage.
@@ -212,6 +219,10 @@ private:
 
 	// The database is set up when the application runs, see OnDatabaseAccessChanged
 	std::atomic<bool> m_isSetUpPending{false};
+	// Serializes the deferred set-up with the uses of the database made meanwhile
+	std::mutex m_setUpMutex;
+	// Thread making the deferred set-up: its own queries (creation, patches) do not wait for it
+	mutable std::atomic<Qt::HANDLE> m_setUpThreadId{nullptr};
 };
 
 
