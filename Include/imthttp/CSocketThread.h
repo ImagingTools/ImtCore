@@ -40,7 +40,12 @@ public:
 	qintptr GetSocketDescriptor();
 	void SetSocketStatus(Status socketStatus);
 	Status GetSocketStatus();
-	QByteArray GetRequestId();
+
+	/**
+		Get the ID of the request the connection processes. It can be called from any thread: the server compares it with the ID of
+		each response, while the thread of the connection sets it for the next request.
+	*/
+	[[nodiscard]] QByteArray GetRequestId() const;
 	imthttp::IRequestServlet* GetRequestServlet();
 
 	[[nodiscard]] bool IsSecureConnection() const;
@@ -127,6 +132,7 @@ private:
 	const QSslConfiguration& m_sslConfiguration;
 
 	mutable QByteArray m_requestId;
+	mutable QMutex m_requestIdMutex;
 };
 
 

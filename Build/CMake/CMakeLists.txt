@@ -74,10 +74,6 @@ if(USE_QT3D)
 	find_package("Qt${QT_VERSION_MAJOR}" COMPONENTS OpenGL OpenGLWidgets REQUIRED)
 endif()
 
-if(BUILD_TESTING)
-	find_package("Qt${QT_VERSION_MAJOR}" COMPONENTS Test REQUIRED)
-endif()
-
 if(UNIX AND NOT APPLE AND (NOT CMAKE_SHARED_LINKER_FLAGS MATCHES "-Wl,--no-undefined"))
 	set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--no-undefined")
 endif()
@@ -141,13 +137,6 @@ imt_chain_windeploy_target(SdlCodeGenerator)
 #------ SDL tool tests ------
 if(IMT_BUILD_SDL_INTEGRATION_TESTS AND NOT (BUILD_TESTING AND USE_QTDB AND NOT IMT_BUILD_TOOLS_ONLY))
 	message(WARNING "IMT_BUILD_SDL_INTEGRATION_TESTS requires BUILD_TESTING=ON, USE_QTDB=ON and IMT_BUILD_TOOLS_ONLY=OFF. The SDL integration tests are skipped")
-endif()
-
-if (BUILD_TESTING)
-	add_subdirectory("${INCLUDE_DIR}/imtsdlgencpp/Test/CMake" "${AUX_INCLUDE_DIR}/ImtSdlGenCppTest")
-	imt_chain_windeploy_target(ImtSdlGenTest)
-	add_subdirectory("${INCLUDE_DIR}/imtsdlgenqml/Test/CMake" "${AUX_INCLUDE_DIR}/ImtSdlGenQmlTest")
-	imt_chain_windeploy_target(ImtSdlGenQmlTest)
 endif()
 
 #------ OpenAPI ------
@@ -247,10 +236,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 		add_subdirectory("${INCLUDE_DIR}/imt3dgui/CMake" "${AUX_INCLUDE_DIR}/imt3dgui")
 		add_dependencies(imt3dgui DesignTokenCreator)
-
-		if(BUILD_TESTING)
-			add_subdirectory("${INCLUDE_DIR}/imt3d/Test/CMake" "${AUX_INCLUDE_DIR}/imt3d/Test")
-		endif()
 	endif()
 
 	if(USE_QTDB)
@@ -286,11 +271,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		add_subdirectory("${INCLUDE_DIR}/imtservergql/CMake" "${AUX_INCLUDE_DIR}/imtservergql")
 		add_dependencies(imtservergql imtappsdl)
 
-		if(BUILD_TESTING AND IMT_BUILD_SDL_INTEGRATION_TESTS)
-			add_subdirectory("${INCLUDE_DIR}/imtsdlgencpp/Test/Integration/CMake" "${AUX_INCLUDE_DIR}/ImtSdlGenIntegrationTest")
-			imt_chain_windeploy_target(ImtSdlGenIntegrationTest)
-		endif()
-
 		if(USE_DUCK_DB)
 			add_subdirectory("${INCLUDE_DIR}/imtduckdb/CMake"	"${AUX_INCLUDE_DIR}/imtduckdb")
 			add_subdirectory("${INCLUDE_DIR}/imtcache/CMake"	"${AUX_INCLUDE_DIR}/imtcache")
@@ -303,10 +283,6 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 
 	add_subdirectory("${INCLUDE_DIR}/imt2d/CMake" "${AUX_INCLUDE_DIR}/imt2d")
 	add_dependencies(imt2d imt2dsdl)
-
-	if(BUILD_TESTING)
-		add_subdirectory("${INCLUDE_DIR}/imt2d/Test/CMake" "${AUX_INCLUDE_DIR}/imt2d/Test")
-	endif()
 
 	if(USE_QTDB)
 		add_subdirectory("${INCLUDE_DIR}/imtservice/CMake" "${AUX_INCLUDE_DIR}/imtservice")
@@ -604,209 +580,12 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 			endif() # IMT_BUILD_CONTROLS_GALLERY
 		endif()
 	endif()
-
-	#-------- Tests --------
-	if (BUILD_TESTING)
-		enable_testing()
-		include(${IMTCOREDIR}/Config/CMake/ImtCoreTestRegistration.cmake)
-
-		add_subdirectory("${INCLUDE_DIR}/imtbase/Test/CMake" "${AUX_INCLUDE_DIR}/imtbase/Test")
-		add_dependencies(imtbaseTest imtbase imtcol)
-		imt_chain_windeploy_target(imtbaseTest)
-		add_subdirectory("${INCLUDE_DIR}/imtfile/Test/CMake" "${AUX_INCLUDE_DIR}/imtfile/Test")
-		imt_chain_windeploy_target(imtfileTest)
-		add_subdirectory("${INCLUDE_DIR}/imtservergql/Test/CMake" "${AUX_INCLUDE_DIR}/imtservergql/Test")
-		add_dependencies(imtservergqlTest imtservergql imtfile imtdoc imtrest imtbase imtbasesdl imtcol)
-		imt_chain_windeploy_target(imtservergqlTest)
-		add_subdirectory("${INCLUDE_DIR}/imttest/CMake" "${AUX_INCLUDE_DIR}/imttest")
-
-		if(USE_QTDB)
-			add_subdirectory("${IMPL_DIR}/ImtTestPck/CMake" "${AUX_INCLUDE_DIR}/ImtTestPck")
-			add_dependencies(ImtTestPck imtbase imtdb imttest)
-
-			add_subdirectory("${TESTS_DIR}/ObjectCollectionTest/CMake" "${AUX_INCLUDE_DIR}/ObjectCollectionTest")
-			# The packages its registries load at run time are built with it
-			add_dependencies(ImtCoreObjectCollectionTest imtbase imtaccount imtauth imtdb imttest ImtCorePck ImtAccountPck ImtDatabasePck ImtRepoPck ImtTestPck ImtZipPck)
-
-			add_subdirectory("${INCLUDE_DIR}/imthttp/Test/CMake" "${AUX_INCLUDE_DIR}/imthttp/Test")
-			add_dependencies(imthttpTest imthttp)
-			imt_chain_windeploy_target(imthttpTest)
-
-			add_subdirectory("${INCLUDE_DIR}/imtrest/Test/CMake" "${AUX_INCLUDE_DIR}/imtrest/Test")
-			add_dependencies(imtrestTest imtrest)
-			imt_chain_windeploy_target(imtrestTest)
-
-			add_subdirectory("${INCLUDE_DIR}/imtauthdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtauthdb/Test")
-			add_dependencies(imtauthdbTest imtbase imtcol imtauth imtlic imtaccount imtdb imtauthdb)
-			imt_chain_windeploy_target(imtauthdbTest)
-
-			if(USE_DUCK_DB)
-				add_subdirectory("${INCLUDE_DIR}/imtduckdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtduckdb/Test")
-				imt_chain_windeploy_target(imtduckdbTest)
-
-				add_subdirectory("${INCLUDE_DIR}/imtcache/Test/CMake" "${AUX_INCLUDE_DIR}/imtcache/Test")
-				add_dependencies(imtcacheTest imtcache imtduckdb imtdb imtcol imtbase)
-				imt_chain_windeploy_target(imtcacheTest)
-				add_tests(LABEL unit TARGETS imtcacheTest)
-			endif()
-
-			# The composition of the test is compiled by ARXC from Include/imtdb/Test/Partitura/DatabaseEnginesTest.acc,
-			# so the packages of the composition must be built before. ImtDatabasePck is not created on Android.
-			if(NOT ANDROID)
-				add_subdirectory("${INCLUDE_DIR}/imtdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdb/Test")
-				add_dependencies(imtdbTest imtdb imttagdb imtcol ImtDatabasePck)
-				imt_chain_windeploy_target(imtdbTest)
-
-				# The composition of the test (Include/imtdeskdb/Test/Partitura/TaskRepositoryTest.acc) uses the task repository of ImtDeskVoce
-				add_subdirectory("${INCLUDE_DIR}/imtdeskdb/Test/CMake" "${AUX_INCLUDE_DIR}/imtdeskdb/Test")
-				add_dependencies(imtdeskdbTest imtdb imtdesk imtdeskdb ImtDatabasePck ImtDeskPck ImtDeskDbPck)
-				imt_chain_windeploy_target(imtdeskdbTest)
-
-				# The rules between tickets and tasks on the same task repository
-				add_subdirectory("${INCLUDE_DIR}/imtdeskgql/Test/CMake" "${AUX_INCLUDE_DIR}/imtdeskgql/Test")
-				add_dependencies(imtdeskgqlTest imtdb imtdesk imtdeskdb imtdeskgql imtdesksdl ImtDatabasePck ImtDeskPck ImtDeskDbPck)
-				imt_chain_windeploy_target(imtdeskgqlTest)
-			endif()
-		endif()
-
-		if(USE_MDBX)
-			add_subdirectory("${INCLUDE_DIR}/imtmdbx/Test/CMake" "${AUX_INCLUDE_DIR}/imtmdbx/Test")
-			imt_chain_windeploy_target(imtmdbxTest)
-		endif()
-
-		add_subdirectory("${INCLUDE_DIR}/imtgql/Test/CMake" "${AUX_INCLUDE_DIR}/imtgql/Test")
-		add_dependencies(imtGqlTest imtbase imtgql imtbasesdl)
-		imt_chain_windeploy_target(imtGqlTest)
-
-		add_subdirectory("${INCLUDE_DIR}/imtgqltest/CMake" "${AUX_INCLUDE_DIR}/imtgqltest")
-		add_dependencies(imtgqltest imtcom imtrest imtbase)
-
-		add_subdirectory("${INCLUDE_DIR}/imtpermtest/CMake" "${AUX_INCLUDE_DIR}/imtpermtest")
-		add_dependencies(imtpermtest imtlic)
-
-		add_subdirectory("${TESTS_DIR}/FileCollectionTest/CMake" "${AUX_INCLUDE_DIR}/FileCollectionTest")
-		add_dependencies(ImtCoreFileCollectionTest imtbase imtaccount imtauth imtrepo ImtCorePck ImtAccountPck ImtRepoPck ImtZipPck)
-
-		add_subdirectory("${TESTS_DIR}/RevisionControllerTest/CMake" "${AUX_INCLUDE_DIR}/RevisionControllerTest")
-		add_dependencies(ImtCoreRevisionControllerTest imtaccount imtauth imtbase ImtCorePck ImtAccountPck ImtRepoPck ImtZipPck)
-
-		add_subdirectory("${TESTS_DIR}/PersonalAccessTokenTest/CMake" "${AUX_INCLUDE_DIR}/PersonalAccessTokenTest")
-		# A package left from an older build does not match the objects of the test (#1365)
-		add_dependencies(PersonalAccessTokenTest imtbase imtauth imtaccount ImtCorePck ImtAuthPck)
-
-		add_subdirectory("${TESTS_DIR}/OAuthTest/CMake" "${AUX_INCLUDE_DIR}/OAuthTest")
-		add_dependencies(OAuthTest imtbase imtauth imtcrypt)
-
-		add_subdirectory("${TESTS_DIR}/ExternalLoginTest/CMake" "${AUX_INCLUDE_DIR}/ExternalLoginTest")
-		add_dependencies(ExternalLoginTest imtbase imtauth imtaccount imtcrypt ImtCorePck ImtAuthPck)
-
-		add_subdirectory("${TESTS_DIR}/DocumentShareTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareTest")
-		add_dependencies(DocumentShareTest imtbase imtauth imtaccount)
-
-		add_subdirectory("${TESTS_DIR}/OrganizationLookupTest/CMake" "${AUX_INCLUDE_DIR}/OrganizationLookupTest")
-		add_dependencies(OrganizationLookupTest imtbase imtauth imtaccount)
-
-		add_subdirectory("${TESTS_DIR}/DocumentShareSqlTest/CMake" "${AUX_INCLUDE_DIR}/DocumentShareSqlTest")
-		add_dependencies(DocumentShareSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb)
-
-		add_subdirectory("${TESTS_DIR}/ContractTest/CMake" "${AUX_INCLUDE_DIR}/ContractTest")
-		add_dependencies(ContractTest imtbase imtauth)
-
-		add_subdirectory("${TESTS_DIR}/ContractSqlTest/CMake" "${AUX_INCLUDE_DIR}/ContractSqlTest")
-		add_dependencies(ContractSqlTest imtbase imtauth imtaccount imtcol imtdb imtauthdb imttag imttagdb)
-
-		add_subdirectory("${TESTS_DIR}/TenantManagerTest/CMake" "${AUX_INCLUDE_DIR}/TenantManagerTest")
-		add_dependencies(TenantManagerTest imtbase imtauth imtaccount)
-
-		add_subdirectory("${TESTS_DIR}/ContractNotificationTest/CMake" "${AUX_INCLUDE_DIR}/ContractNotificationTest")
-		add_dependencies(ContractNotificationTest imtbase imtauth imtauthgql)
-
-		add_subdirectory("${TESTS_DIR}/UserControllerTest/CMake" "${AUX_INCLUDE_DIR}/UserControllerTest")
-		add_dependencies(UserControllerTest imtbase imtauth imtaccount imtcrypt imtlic imtgql imtservergql imtauthsdl imtauthgql)
-
-		add_subdirectory("${TESTS_DIR}/PasswordPolicyTest/CMake" "${AUX_INCLUDE_DIR}/PasswordPolicyTest")
-		add_dependencies(PasswordPolicyTest imtbase imtauth imtcrypt ImtAuthPck ImtCryptPck)
-
-		add_subdirectory("${TESTS_DIR}/PasswordHasherTest/CMake" "${AUX_INCLUDE_DIR}/PasswordHasherTest")
-		add_dependencies(PasswordHasherTest imtbase imtcrypt)
-
-		add_subdirectory("${TESTS_DIR}/SqlLogRedactionTest/CMake" "${AUX_INCLUDE_DIR}/SqlLogRedactionTest")
-		add_dependencies(SqlLogRedactionTest imtbase imtdb)
-
-		add_subdirectory("${TESTS_DIR}/LogCleanupTest/CMake" "${AUX_INCLUDE_DIR}/LogCleanupTest")
-		add_dependencies(LogCleanupTest imtbase imtdb)
-
-		if(USE_QTDB)
-			add_subdirectory("${TESTS_DIR}/SqlTextPlaceholderTest/CMake" "${AUX_INCLUDE_DIR}/SqlTextPlaceholderTest")
-			add_dependencies(SqlTextPlaceholderTest imtbase imtdb imtauth imtauthdb imtchat imtchatdb imtdesk imtdeskdb imthype imthypedb)
-		endif()
-
-		add_subdirectory("${TESTS_DIR}/MfaTest/CMake" "${AUX_INCLUDE_DIR}/MfaTest")
-		add_dependencies(MfaTest imtbase imtauth imtcrypt)
-
-		add_subdirectory("${TESTS_DIR}/JsonWebSignatureTest/CMake" "${AUX_INCLUDE_DIR}/JsonWebSignatureTest")
-		add_dependencies(JsonWebSignatureTest imtbase imtcrypt)
-
-		add_subdirectory("${TESTS_DIR}/RateLimitTest/CMake" "${AUX_INCLUDE_DIR}/RateLimitTest")
-		add_dependencies(RateLimitTest imtbase imtrest)
-
-		add_subdirectory("${TESTS_DIR}/SecurityAuditTest/CMake" "${AUX_INCLUDE_DIR}/SecurityAuditTest")
-		add_dependencies(SecurityAuditTest imtbase imtauth)
-
-		add_subdirectory("${TESTS_DIR}/ServerSettingsTest/CMake" "${AUX_INCLUDE_DIR}/ServerSettingsTest")
-		add_dependencies(ServerSettingsTest imtbase imtauth imtcrypt imtserverapp imtservergql)
-
-		add_subdirectory("${TESTS_DIR}/SmtpClientTest/CMake" "${AUX_INCLUDE_DIR}/SmtpClientTest")
-		add_dependencies(SmtpClientTest imtbase imtmail)
-
-		add_subdirectory("${TESTS_DIR}/IdentifierManagementTest/CMake" "${AUX_INCLUDE_DIR}/IdentifierManagementTest")
-		add_dependencies(IdentifierManagementTest imtbase imtauth)
-
-		if(USE_QTDB AND USE_QTQML)
-			add_subdirectory("${TESTS_DIR}/AssistantTest/CMake" "${AUX_INCLUDE_DIR}/AssistantTest")
-			add_dependencies(AssistantTest imtassist imtassistgql imtrest imtcrypt)
-		endif()
-
-		add_subdirectory("${TESTS_DIR}/UserAccountStateTest/CMake" "${AUX_INCLUDE_DIR}/UserAccountStateTest")
-		add_dependencies(UserAccountStateTest imtbase imtauth)
-
-		add_subdirectory("${TESTS_DIR}/PermissionRequirementsTest/CMake" "${AUX_INCLUDE_DIR}/PermissionRequirementsTest")
-		add_dependencies(PermissionRequirementsTest imtbase imtauth imtgql imtlic imtservergql imtauthsdl imtauthgql)
-
-		add_subdirectory("${TESTS_DIR}/PermissionCheckTest/CMake" "${AUX_INCLUDE_DIR}/PermissionCheckTest")
-		add_dependencies(PermissionCheckTest imtbase imtauth imtgql imtlic)
-
-		add_subdirectory("${TESTS_DIR}/ProductFeaturesFileTest/CMake" "${AUX_INCLUDE_DIR}/ProductFeaturesFileTest")
-		add_dependencies(ProductFeaturesFileTest imtbase imtlic imtlicgql)
-
-		add_subdirectory("${TESTS_DIR}/SecretStoreTest/CMake" "${AUX_INCLUDE_DIR}/SecretStoreTest")
-		add_dependencies(SecretStoreTest imtbase imtcrypt)
-
-		add_subdirectory("${TESTS_DIR}/CollectionDocumentServiceTest/CMake" "${AUX_INCLUDE_DIR}/CollectionDocumentServiceTest")
-		add_dependencies(CollectionDocumentServiceTest imtbase imtdoc)
-
-		add_subdirectory("${TESTS_DIR}/DocumentServiceIntegrationTest/DocumentServiceIntegrationTestPck/CMake" "${AUX_INCLUDE_DIR}/DocumentServiceIntegrationTestPck")
-		add_dependencies(DocumentServiceIntegrationTestPck imtdoc)
-
-		add_subdirectory("${TESTS_DIR}/DocumentServiceIntegrationTest/CMake" "${AUX_INCLUDE_DIR}/DocumentServiceIntegrationTest")
-		add_dependencies(DocumentServiceIntegrationTest imtbase imtdoc ImtCorePck ImtDocPck DocumentServiceIntegrationTestPck)
-
-		add_subdirectory("${TESTS_DIR}/FileBasedUndoManagerTest/CMake" "${AUX_INCLUDE_DIR}/FileBasedUndoManagerTest")
-		add_dependencies(FileBasedUndoManagerTest imtdoc ImtDocPck)
-
-		if(USE_QTQML)
-			add_subdirectory("${TESTS_DIR}/QmlTest/CMake" "${AUX_INCLUDE_DIR}/QmlTest")
-			add_dependencies(ImtCoreQmlTest
-				imtbasesdl imtappsdl imtauthsdl imtcolorsdl imt2dsdl imttagsdl imtnotifysdl
-				imtstylecontrolsqml imtcontrolsqml imtguiqml imtguigqlqml imtcolguiqml imtdocguiqml imtauthguiqml imtlicguiqml imtnotifyguiqml imtassistguiqml
-				imtstyle imtqml imtgql
-			)
-			imt_chain_windeploy_target(ImtCoreQmlTest)
-		endif()
-
-		file(COPY ${TESTS_DIR}/Migrations DESTINATION ${TESTS_DIR}/../Bin/${CMAKE_BUILD_TYPE}_${TARGETNAME})
-	endif() # BUILD_TESTING
 endif() # NOT IMT_BUILD_TOOLS_ONLY
+
+#-------- Tests --------
+if(BUILD_TESTING)
+	include("${IMTCOREDIR}/Config/CMake/ImtCoreTests.cmake")
+endif()
 
 # Declare target-based deps so include paths/link order propagate transitively across ImtCore
 # libraries and onto the underlying Acf::/AcfSln::/IAcf:: libraries. Guarded on the modern

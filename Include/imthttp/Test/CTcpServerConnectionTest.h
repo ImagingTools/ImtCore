@@ -31,6 +31,9 @@ private slots:
 	// More connections than threads: the connections wait in the queue and are served one after another
 	void QueuedConnectionsAreServedTest();
 
+	// The responses are sent from other threads while the connections begin their next requests
+	void ResponsesFromManyThreadsTest();
+
 	// The port of the connection interface is changed while the server works
 	void PortChangeMovesServerTest();
 	void LoadedPortMovesServerTest();
