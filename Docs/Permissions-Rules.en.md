@@ -359,7 +359,7 @@ permissions(product, tenant) = user's roles in the product
 **R9.2.** Superuser-only actions: enable/disable an account (`IsSuperuserRequest`), change another user's profile (`OnSetProfile`), create a disabled account, and issue PATs with any scopes.
 **R9.3.** A disabled account gets no context (`CCS_FORBIDDEN`); its tokens and sessions stop working immediately.
 **R9.4.** Privileged-principal bypasses do not remove token limits: a PAT with narrow scopes remains narrow for both superusers and organization owners (13.16).
-**R9.5.** An account acts in all organizations. Within an organization, the name, login, e-mail, password, state, and sign-in systems of a user can be changed, and the user can be deleted, only if that organization created the account (binding `CreatedUsers`), by the user, or by the superuser (`CheckSharedUserChange`). Roles and groups of the organization can be changed for every member. The user representation reports this as `accountReadOnly`.
+**R9.5.** An account acts in all organizations. Within an organization, the name, login, e-mail, password, state, and sign-in systems of a user can be changed, and the user can be deleted, only if that organization created the account (binding `CreatedUsers`; for older users a migration of Puma restores the creator where the data allow it), by the user, or by the superuser (`CheckSharedUserChange`). Roles and groups of the organization can be changed for every member. The user representation reports this as `accountReadOnly`.
 
 ## 10. Organizations and PATs
 

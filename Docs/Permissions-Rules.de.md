@@ -359,7 +359,7 @@ Berechtigungen(product, tenant) = Rollen des Benutzers im Produkt
 **R9.2.** Nur Superuser dürfen Konten aktivieren/deaktivieren (`IsSuperuserRequest`), fremde Profile ändern (`OnSetProfile`), deaktivierte Konten erstellen und PATs mit beliebigen scopes ausgeben.
 **R9.3.** Für ein deaktiviertes Konto wird kein Kontext erstellt (`CCS_FORBIDDEN`); Tokens und Sitzungen funktionieren sofort nicht mehr.
 **R9.4.** Die Umgehung für privilegierte Identitäten hebt Tokenbeschränkungen nicht auf: Ein PAT mit engen scopes bleibt auch für Superuser und Organisationsinhaber eingeschränkt (13.16).
-**R9.5.** Ein Konto gilt in allen Organisationen. Innerhalb einer Organisation dürfen Name, Login, E-Mail, Passwort, Zustand und Anmeldesysteme eines Benutzers nur geändert und der Benutzer nur gelöscht werden, wenn diese Organisation das Konto erstellt hat (Bindung `CreatedUsers`), sonst nur durch den Benutzer selbst oder den Superuser (`CheckSharedUserChange`). Rollen und Gruppen der Organisation lassen sich bei jedem Mitglied ändern. Die Benutzerdarstellung meldet das als `accountReadOnly`.
+**R9.5.** Ein Konto gilt in allen Organisationen. Innerhalb einer Organisation dürfen Name, Login, E-Mail, Passwort, Zustand und Anmeldesysteme eines Benutzers nur geändert und der Benutzer nur gelöscht werden, wenn diese Organisation das Konto erstellt hat (Bindung `CreatedUsers`; bei älteren Benutzern stellt eine Migration von Puma den Ersteller wieder her, wo die Daten es zulassen), sonst nur durch den Benutzer selbst oder den Superuser (`CheckSharedUserChange`). Rollen und Gruppen der Organisation lassen sich bei jedem Mitglied ändern. Die Benutzerdarstellung meldet das als `accountReadOnly`.
 
 ## 10. Organisationen und PATs
 

@@ -40,7 +40,7 @@
 
 - При создании пользователя в организации X делегат Users пишет `TenantEntityBindings(X, TT_ORGANIZATION, "CreatedUsers", userId, CreatedAt, CreatedByUserId)` в той же транзакции. Новой колонки нет. `UseTenantEntityBindings` для Users остаётся выключенным: он поменял бы фильтр коллекции и личные пространства.
 - Тип `CreatedUsers`, а не `Users`: старые привязки `Users` писало членство, и отличить их от создателя нельзя. Привязка создателя живёт **навсегда** (снимается только при удалении пользователя). `AddMembership` / `RemoveMembership` привязок больше не пишут: членство — только `TenantMemberships`.
-- Миграции нет: старые привязки `Users` никто не читает. Убрать их можно разово: `DELETE FROM "TenantEntityBindings" WHERE "EntityType" = 'Users';`
+- Старые привязки `Users` никто не читает. Пользователям, созданным до привязки `CreatedUsers`, создателя восстанавливает миграция 11 Puma (PostgreSQL): первую ревизию записал другой пользователь, а членство появилось в тот же момент. Кого так не определить, остаётся без создателя. Убрать их можно разово: `DELETE FROM "TenantEntityBindings" WHERE "EntityType" = 'Users';`
 - Фильтр коллекции Users (`CUserDatabaseDelegateComp::CreateTenantBindingFilterQuery`) получил третью ветку «созданные X» — `EXISTS` по уникальному ключу (`TenantId`, `EntityType`, `EntityId`).
 - При создании — выбор «Участник организации» (по умолчанию) или «Внешний пользователь»; `UpdateUserFromRepresentationInput.membership: Boolean = true`.
 - Создатель управляет внешним пользователем навсегда: данные, пароль, блокировка. Право — `ExternalUsers/Edit`.
