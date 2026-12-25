@@ -94,8 +94,14 @@ public:
 		controller->SetRef("LicenseCollection", licenses);
 		controller->InitComponent();
 
-		SetupFeature(m_changedFeature, s_changedFeatureUuid, "Sensors", QStringLiteral("Sensors"));
-		SetupFeature(m_otherFeature, s_otherFeatureUuid, "Reports", QStringLiteral("Reports"));
+		// Not by a function with the feature as a parameter: GCC 13 drops the virtual call for the second feature
+		// and everything after it (-O2, the devirtualization between functions)
+		m_changedFeature.SetObjectUuid(s_changedFeatureUuid);
+		m_changedFeature.SetFeatureId("Sensors");
+		m_changedFeature.SetFeatureName(QStringLiteral("Sensors"));
+		m_otherFeature.SetObjectUuid(s_otherFeatureUuid);
+		m_otherFeature.SetFeatureId("Reports");
+		m_otherFeature.SetFeatureName(QStringLiteral("Reports"));
 		features->InsertNewObject("Feature", QString(), QString(), &m_changedFeature, s_changedFeatureUuid);
 	}
 
@@ -220,13 +226,6 @@ public:
 	icomp::TSimSharedComponentPtr<CTestFeatureCollectionControllerComp> controller;
 
 private:
-	static void SetupFeature(imtlic::CIdentifiableFeatureInfo& feature, const QByteArray& uuid, const QByteArray& featureId, const QString& name)
-	{
-		feature.SetObjectUuid(uuid);
-		feature.SetFeatureId(featureId);
-		feature.SetFeatureName(name);
-	}
-
 	imtlic::CIdentifiableFeatureInfo m_changedFeature;
 	imtlic::CIdentifiableFeatureInfo m_otherFeature;
 };

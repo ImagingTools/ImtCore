@@ -18,6 +18,7 @@
 #include <utility>
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QMap>
 #include <QtCore/QMutexLocker>
@@ -2063,7 +2064,16 @@ void CLdapUserGroupSynchronizerComp::OnComponentCreated()
 	BaseClass::OnComponentCreated();
 
 	if (!m_checkIntervalAttrPtr.IsValid() || *m_checkIntervalAttrPtr > 0){
-		m_synchronizationThread.start();
+		// Started after the application has created its components: the thread creates the components it uses too, and two
+		// threads that create components of each other's compositions wait for each other forever. The application creates
+		// them by its first event, which this component can precede: the start is queued once more when the events are handled
+		if (QCoreApplication::instance() != nullptr){
+			m_synchronizationThread.moveToThread(QCoreApplication::instance()->thread());
+		}
+
+		QMetaObject::invokeMethod(&m_synchronizationThread, [this](){
+			QMetaObject::invokeMethod(&m_synchronizationThread, [this](){ m_synchronizationThread.start(); }, Qt::QueuedConnection);
+		}, Qt::QueuedConnection);
 	}
 }
 
