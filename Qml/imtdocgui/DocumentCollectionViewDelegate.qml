@@ -14,6 +14,8 @@ CollectionViewCommandsDelegateBase {
 	/*deprecated*/property string viewTypeId;
 
 	property string documentManagerId: collectionId;
+	// The field of the elements that names the document in its tab.
+	property string nameFieldId: "name";
 	// Permission area of the revisions of the collection, e.g. "/SensorManagement/Revisions".
 	property string revisionsPermissionPath: "";
 
@@ -147,8 +149,8 @@ CollectionViewCommandsDelegateBase {
 					collectionViewCommandsDelegateBase.documentManager.setObjectReadOnly(itemId, accessLevel === "View", isSystem)
 				}
 
-				if (elementsModel.containsKey("name", index))
-					documentName = elementsModel.getData("name", index)
+				if (elementsModel.containsKey(nameFieldId, index))
+					documentName = elementsModel.getData(nameFieldId, index)
 				else if (elementsModel.containsKey("mainText", index))
 					documentName = elementsModel.getData("mainText", index)
 
