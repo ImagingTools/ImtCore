@@ -34,6 +34,19 @@ function cases(name, runtime){
         assert.equal(engine.hasSubscribers(loader, Item.SIGNAL_widthChanged), true)
     })
 
+    // QQmlComponentAttached: the type and the place it is used at both have a Component.onCompleted, the object is
+    // completed once and each of the handlers runs once - also when it is not in the item tree (a model in a property)
+    test(name + ': an object with two Component.onCompleted handlers is completed once', () => {
+        let made = 0
+        let previous = engine.beginCreate()
+        let obj = new QtObject(null)
+        obj.$on(QtObject.SIGNAL_completed, () => { made++ })
+        engine.scheduleCompleted(obj)
+        engine.scheduleCompleted(obj)
+        engine.endCreate(previous)
+        assert.equal(made, 1)
+    })
+
     // QAbstractItemModel::beginInsertRows of any count: the rows are not passed to a function as its arguments, which
     // overflows the call stack past about 100000 of them
     test(name + ': 150000 rows inserted, appended and moved at once in a ListModel shown by a ListView', () => {
