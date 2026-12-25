@@ -24745,6 +24745,33 @@ Eingabe-ID: </translation>
     </message>
 </context>
 <context>
+    <name>imtauthgql::CConnectedProductCollectionControllerComp</name>
+    <message>
+        <source>This server</source>
+        <translation>Dieser Server</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Kein Token</translation>
+    </message>
+    <message>
+        <source>Never connected</source>
+        <translation>Noch nie verbunden</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+</context>
+<context>
     <name>imtauthgql::CRoleCollectionControllerComp</name>
     <message>
         <location filename="../../../Include/imtauthgql/CRoleCollectionControllerComp.cpp" line="+142"/>
