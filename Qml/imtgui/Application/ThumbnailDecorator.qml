@@ -28,6 +28,8 @@ Rectangle {
 	property alias menuPanelRadius: menuPanel.radius;
 	property alias loadPageByClick: pagesManager.loadByClick;
 	property bool canRecoveryPassword: true;
+	// Off for an application whose users are created by its administrator only
+	property bool canRegisterUser: true;
 
 	// Applications that decorate TopPanel themselves keep it; the ones that opt out
 	// hand its duties to the navigation rail and get the whole height for content.
@@ -350,6 +352,7 @@ Rectangle {
 			anchors.topMargin: topPanelLoader_.height;
 			
 			canRecoveryPassword: thumbnailDecoratorContainer.canRecoveryPassword;
+			canRegisterUser: thumbnailDecoratorContainer.canRegisterUser;
 			passwordPolicy: passwordPolicyProvider;
 			mfaApiClient: gqlMfaApiClient;
 			profileApiClient: gqlProfileApiClient;
