@@ -42,7 +42,12 @@ print_stack() {
 		command -v gdb > /dev/null || sudo -n apt-get install -y --no-install-recommends gdb > /dev/null
 	) 9> "$temp_root/gdb.lock"
 	echo "The call stack of the crash:"
-	TMPDIR="$temp_dir" timeout 180 gdb -batch -ex run -ex 'backtrace 40' --args "$test_exe" -silent < /dev/null | tail -n 60
+	TMPDIR="$temp_dir" timeout 180 gdb -batch -ex run -ex 'backtrace 40' -ex 'info registers' -ex 'frame 3' -ex 'x/60i $pc-220' -ex 'info registers' --args "$test_exe" -silent < /dev/null | tail -n 190
+	(
+		flock 9
+		command -v valgrind > /dev/null || sudo -n apt-get install -y --no-install-recommends valgrind libc6-dbg > /dev/null
+	) 9> "$temp_root/gdb.lock"
+	TMPDIR="$temp_dir" timeout 600 valgrind --num-callers=25 --track-origins=yes "$test_exe" -silent < /dev/null 2>&1 | head -n 160
 }
 
 # Runs one executable; its log goes to <name>.txt, its exit code to <name>.code, written last
