@@ -9,6 +9,9 @@
 //   gets the keys with the active focus; keys are released when it loses the focus or the page is hidden;
 // - the monitors of the remote computer come with every format; selectMonitor() shows another one (to every viewer
 //   of the session: they share one capture);
+// - the clipboard text goes both ways while the item may control: a copy on the remote computer is put on the local
+//   clipboard (remoteClipboard has it too), the local text goes when the item gets the focus, the pointer or the page
+//   comes back (the browser asks the user once whether the page may read the clipboard); sendClipboard() sends any text;
 // - frame timings ("f", "fp") and clock pings give the latency; every 250 ms the queueing delay goes back ("fb") for
 //   the helper's bitrate controller.
 const engine = require('../Core/engine')
@@ -21,6 +24,24 @@ const nowMs = () => performance.timeOrigin + performance.now()
 const DOM_BUTTONS = { 1: 0, 4: 1, 2: 2, 8: 3, 16: 4 }
 
 const MAX_TIMINGS = 600
+
+// a larger text would not fit into one message of the data channel (the helper takes as much)
+const MAX_CLIPBOARD_BYTES = 128 * 1024
+
+// texts that differ only in their line ends are the same text (Windows ends lines with CR LF)
+const sameText = (a, b) => typeof a === 'string' && typeof b === 'string' && a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n')
+
+// the bytes of the text in UTF-8, as the helper counts them
+function utf8Length(text){
+    let length = 0
+    for(let char of text){
+        let code = char.codePointAt(0)
+        length += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    }
+    return length
+}
+
+const browserClipboard = () => (typeof navigator !== 'undefined' && navigator.clipboard ? navigator.clipboard : null)
 
 // the ICE servers of the helper's welcome as RTCPeerConnection takes them: a URL, or an RTCIceServer (TURN with its
 // credentials); anything else is left out
@@ -89,6 +110,8 @@ class RemoteScreen extends Item {
         this.$video = null
         this.$cursorImage = null
         this.$onVisibility = null
+        this.$onWindowFocus = null
+        this.$clipboardText = null      // the text both computers have, as far as the item knows
         if(this.$dom){
             let video = document.createElement('video')
             video.muted = true
@@ -105,6 +128,8 @@ class RemoteScreen extends Item {
             this.$cursorImage = image
             this.$onVisibility = () => { if(document.hidden) this.releaseKeys() }
             document.addEventListener('visibilitychange', this.$onVisibility)
+            this.$onWindowFocus = () => { if(this.$v[Item.ACTIVEFOCUS]) this.$pullClipboard() }
+            window.addEventListener('focus', this.$onWindowFocus)
         }
         if(parent) this.$setParent(parent)
     }
@@ -346,6 +371,16 @@ class RemoteScreen extends Item {
         case 'cp':
             this.$cursorPos = message
             this.$updateCursorImage()
+            break
+        case 'clip':
+            if(typeof message.text !== 'string') break
+            this.$clipboardText = message.text
+            engine.batch(() => this.$write(RemoteScreen.REMOTECLIPBOARD, message.text))
+            if(this.$v[RemoteScreen.CLIPBOARDSYNC]){
+                let clipboard = browserClipboard()
+                // without the focus of the page the browser refuses: the text stays in remoteClipboard
+                if(clipboard && clipboard.writeText) clipboard.writeText(message.text).catch(() => {})
+            }
             break
         }
     }
@@ -640,6 +675,7 @@ class RemoteScreen extends Item {
     }
 
     $hoverEnter(x, y){
+        if(this.$v[Item.ACTIVEFOCUS]) this.$pullClipboard()
         this.$pointerInside = true
         this.$updateCursorImage()
         this.$sendMove(x, y)
@@ -677,6 +713,26 @@ class RemoteScreen extends Item {
 
     $focusEvent(active){
         if(!active) this.releaseKeys()
+        else this.$pullClipboard()
+    }
+
+    // the local clipboard text, when it is new, goes to the remote computer
+    $pullClipboard(){
+        if(!this.$v[RemoteScreen.CLIPBOARDSYNC] || !this.$canControl()) return
+        let clipboard = browserClipboard()
+        if(!clipboard || !clipboard.readText) return
+        clipboard.readText().then((text) => {
+            if(text && !sameText(text, this.$clipboardText)) this.sendClipboard(text)
+        }).catch(() => {})
+    }
+
+    // the text onto the clipboard of the remote computer; false when the item may not control or the text is too long
+    sendClipboard(text){
+        if(typeof text !== 'string' || !text || !this.$canControl()) return false
+        if(utf8Length(text) > MAX_CLIPBOARD_BYTES) return false
+        if(!this.$sendControl({ t: 'clip', text })) return false
+        this.$clipboardText = text
+        return true
     }
 
     // the keys and buttons held on the remote computer go up
@@ -719,6 +775,8 @@ class RemoteScreen extends Item {
         this.$closePeer()
         if(this.$onVisibility) document.removeEventListener('visibilitychange', this.$onVisibility)
         this.$onVisibility = null
+        if(this.$onWindowFocus) window.removeEventListener('focus', this.$onWindowFocus)
+        this.$onWindowFocus = null
         this.$video = null
         this.$cursorImage = null
         super.$disposeNative()
@@ -736,6 +794,10 @@ defineType(RemoteScreen, {
                 item.$applyCursor()
             },
         },
+        // the clipboard text goes both ways (while the item may control)
+        clipboardSync: { kind: 'bool', initial: true },
+        // the last text copied on the remote computer
+        remoteClipboard: { kind: 'string', readonly: true, initial: '' },
         // a connection lost is made again (start)
         autoReconnect: { kind: 'bool', initial: true },
         // idle, signaling, connecting, connected, disconnected, failed, closed, refused, unsupported

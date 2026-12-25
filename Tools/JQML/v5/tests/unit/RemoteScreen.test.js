@@ -6,6 +6,7 @@
 // - input over the data channels: presses (Qt buttons as DOM buttons), moves, the wheel in Windows units, keys by code,
 //   points of the item as fractions of the video fitted in it; nothing while view-only or not controlling;
 // - the monitors of the format, selectMonitor() asks the helper for another one;
+// - the clipboard text both ways while controlling, with the browser clipboard (navigator.clipboard) of the test;
 // - the feedback of the bitrate controller goes every 250 ms.
 // The cases run on the sources (Runtime/) and on the built runtime the bundles take (dist/core.js).
 const test = require('node:test')
@@ -59,6 +60,22 @@ class FakePeerConnection {
     }
 }
 FakePeerConnection.made = []
+
+// the browser clipboard for the time of a test; reads and writes are counted
+function withClipboard(text){
+    let clipboard = {
+        text, reads: 0, writes: [],
+        readText(){ this.reads++; return Promise.resolve(this.text) },
+        writeText(value){ this.writes.push(value); return Promise.resolve() },
+    }
+    let previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    Object.defineProperty(globalThis, 'navigator', { value: { clipboard }, configurable: true, writable: true })
+    clipboard.restore = () => {
+        if(previous) Object.defineProperty(globalThis, 'navigator', previous)
+        else delete globalThis.navigator
+    }
+    return clipboard
+}
 
 function cases(name, runtime){
     const { engine, types, keyEvent } = runtime
@@ -233,6 +250,73 @@ function cases(name, runtime){
         assert.equal(item.monitors.length, 1)
         item.stop()
         assert.equal(item.selectMonitor(0), false)
+    })
+
+    test(name + ': the clipboard text goes both ways while controlling', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let clipboard = withClipboard('local text')
+        try {
+            let { item, control } = await connected()
+            const clips = () => plain(control.sent.filter((m) => m.t === 'clip'))
+            // a copy on the remote computer is put on the local clipboard
+            control.onmessage({ data: JSON.stringify({ t: 'clip', text: 'remote\r\ntext' }) })
+            assert.equal(item.remoteClipboard, 'remote\r\ntext')
+            assert.deepEqual(clipboard.writes, ['remote\r\ntext'])
+            // with the focus the local text goes
+            item.$focusEvent(true)
+            await tick()
+            assert.deepEqual(clips(), [{ t: 'clip', text: 'local text' }])
+            // the same text again does not, nor the remote one with the line ends of the browser
+            item.$focusEvent(true)
+            await tick()
+            clipboard.text = 'remote\ntext'
+            control.onmessage({ data: JSON.stringify({ t: 'clip', text: 'remote\r\ntext' }) })
+            item.$focusEvent(true)
+            await tick()
+            assert.equal(clips().length, 1)
+            // at most 128 KiB in UTF-8
+            assert.equal(item.sendClipboard('é'.repeat(64 * 1024 + 1)), false)
+            assert.equal(item.sendClipboard('é'.repeat(64 * 1024)), true)
+            assert.equal(item.sendClipboard(''), false)
+            assert.equal(item.sendClipboard(42), false)
+            // not controlling: nothing goes
+            item.controlEnabled = false
+            assert.equal(item.sendClipboard('x'), false)
+            let reads = clipboard.reads
+            item.$focusEvent(true)
+            await tick()
+            assert.equal(clipboard.reads, reads)
+            // without the sync the item does not touch the local clipboard
+            item.controlEnabled = true
+            item.clipboardSync = false
+            item.$focusEvent(true)
+            control.onmessage({ data: JSON.stringify({ t: 'clip', text: 'third' }) })
+            await tick()
+            assert.equal(clipboard.reads, reads)
+            assert.equal(clipboard.writes.length, 2)
+            assert.equal(item.remoteClipboard, 'third')
+            item.stop()
+            item.destroy()
+        } finally {
+            clipboard.restore()
+        }
+    })
+
+    test(name + ': view-only reads no clipboard', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let clipboard = withClipboard('secret')
+        try {
+            let { item, control } = await connected(true)
+            item.$focusEvent(true)
+            await tick()
+            assert.equal(clipboard.reads, 0)
+            assert.equal(item.sendClipboard('x'), false)
+            assert.equal(control.sent.filter((m) => m.t === 'clip').length, 0)
+            item.stop()
+            item.destroy()
+        } finally {
+            clipboard.restore()
+        }
     })
 
     test(name + ': view-only takes no input', async () => {
