@@ -230,6 +230,16 @@ protected:
 	}
 
 private:
+	/**
+		Answer of the server to a request.
+	*/
+	struct QueryData
+	{
+		QByteArray body;
+		/// Set by the server for a failed request only
+		int httpStatus = 0;
+	};
+
 	I_REF(imthttp::IRequestServlet, m_serverRequestHandlerCompPtr);
 	I_REF(imthttp::IRequestServlet, m_clientRequestHandlerCompPtr);
 	I_REF(imthttp::IProtocolEngine, m_protocolEngineCompPtr);
@@ -255,7 +265,7 @@ private:
 	SConnectionSettings m_connectionSettings;
 	// Identifies the current socket connection in the requests it delivers (publishers key the subscriptions by it)
 	QByteArray m_connectionId;
-	mutable QMap<QString, QByteArray> m_queryDataMap;
+	mutable QMap<QString, QueryData> m_queryDataMap;
 	istd::TPointerVector<imthttp::IRequest> m_startQueries;
 	istd::TPointerVector<imthttp::IRequest> m_cacheQueries;
 	QAbstractSocket::SocketError m_lastSocketError;

@@ -96,6 +96,14 @@ public:
 	void SendVerboseMessage(const QString& message, const QString& messageSource = QString()) const;
 	void RegisterSender(const QByteArray& clientId, QWebSocket* webSocketPtr);
 
+	/**
+		Remember the socket that waits for the answer to a GraphQL query ("type": "query"), until SendResponse is called for the request.
+		\param	requestId	ID of the HTTP request that processes the query. It is created by the server: the ID of the query is chosen by the
+							client, so the queries of two clients can have the same one.
+		\param	queryId		ID of the query, the client finds its answer by it.
+	*/
+	void RegisterQuery(const QByteArray& requestId, const QByteArray& queryId, QWebSocket* webSocketPtr);
+
 
 	// reimplemented (imthttp::IResponseDispatcher)
 	virtual bool SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const override;
@@ -121,11 +129,28 @@ protected:
 	virtual ServerStatus GetServerStatus() const override;
 
 private:
+	/**
+		GraphQL query of a client that is not answered yet.
+	*/
+	struct PendingQuery
+	{
+		QByteArray queryId;
+		QSharedPointer<CWebSocketSender> senderPtr;
+	};
+
 	enum ModelId
 	{
 		MI_SSL_CONFIGURATION,
 		MI_SERVER_CONNECTION
 	};
+
+	static QSharedPointer<CWebSocketSender> CreateSender(QWebSocket* webSocketPtr);
+
+	/**
+		Get the message "query_data" with the answer to a query. A failed response has the member "status" (the HTTP status) and always an
+		error in its payload.
+	*/
+	static QByteArray CreateQueryDataMessage(const QByteArray& queryId, const IResponse& response);
 
 	bool EnsureServerStarted();
 
@@ -190,6 +215,8 @@ protected:
 	istd::TDelPtr<QWebSocketServer> m_webSocketServerPtr;
 	QList<CWebSocketThread*> m_webSocketThreadList;
 	QMap <QByteArray, QSharedPointer<CWebSocketSender>> m_senders;
+	// By the ID of the HTTP request, a query is removed when it is answered. Guarded by m_sendersLock
+	mutable QMap <QByteArray, PendingQuery> m_pendingQueries;
 	QMap <QByteArray, imtcom::IConnectionStatusProvider::ConnectionStatus> m_senderLoginStatusMap;
 	mutable QReadWriteLock m_sendersLock;
 private:
