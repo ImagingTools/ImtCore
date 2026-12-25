@@ -19,6 +19,7 @@
 #include <iser/CMemoryWriteArchive.h>
 
 // ImtCore includes
+#include <imtbase/CApplicationThreadCalls.h>
 #include <imtauth/SecurityAudit.h>
 
 
@@ -142,17 +143,16 @@ void CSettingsAuditComp::OnComponentCreated()
 	}
 	else{
 		// The settings may not be read yet and give their defaults: the state is taken when the event loop starts
-		m_snapshotContextPtr = std::make_unique<QObject>();
-		QMetaObject::invokeMethod(m_snapshotContextPtr.get(), [this](){
+		imtbase::CApplicationThreadCalls::Post(this, [this](){
 			TakeSnapshot();
-		}, Qt::QueuedConnection);
+		});
 	}
 }
 
 
 void CSettingsAuditComp::OnComponentDestroyed()
 {
-	m_snapshotContextPtr.reset();
+	imtbase::CApplicationThreadCalls::Cancel(this);
 
 	EnsureModelDetached();
 

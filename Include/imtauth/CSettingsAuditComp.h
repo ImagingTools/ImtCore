@@ -2,12 +2,8 @@
 #pragma once
 
 
-// std includes
-#include <memory>
-
 // Qt includes
 #include <QtCore/QMap>
-#include <QtCore/QObject>
 
 // ACF includes
 #include <ifile/IFileNameParam.h>
@@ -126,8 +122,6 @@ private:
 	QMap<QByteArray, QByteArray> m_snapshot;
 	/// The state the changes are compared with is taken
 	bool m_hasSnapshot = false;
-	/// Receiver of the call that takes the state when the event loop starts
-	std::unique_ptr<QObject> m_snapshotContextPtr;
 	/// Absolute path of the state file; empty: no state is kept
 	QString m_stateFilePath;
 	/// Depth of the changes reported by a caller; only used in the thread of the settings
