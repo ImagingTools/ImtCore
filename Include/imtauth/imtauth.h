@@ -571,11 +571,15 @@ inline QByteArrayList CollectHeldPermissions(
 /**
 	Tell whether the user may choose the permission scope of a stored organization: its creator, the superuser and,
 	in a sub-organization, whose scope the parent bounds, its owner.
+	The scope of an organization set up by another one for its partner belongs to that organization, not to a person: nobody
+	but the superuser changes it here, its administrators do by the commands of the partner organizations.
+	\param creatorTenantId	The organization that set this one up; empty for every other organization.
 */
 inline bool IsTenantPermissionScopeEditor(
 			const QByteArray& creatorId,
 			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
+			const QByteArray& creatorTenantId,
 			const QByteArray& userId,
 			bool isSuperuser)
 {
@@ -583,7 +587,7 @@ inline bool IsTenantPermissionScopeEditor(
 		return true;
 	}
 
-	if (userId.isEmpty()){
+	if (userId.isEmpty() || !creatorTenantId.isEmpty()){
 		return false;
 	}
 

@@ -84,6 +84,13 @@ public:
 				const QByteArray& /*ownerId*/ = QByteArray(),
 				const QByteArray& /*creatorId*/ = QByteArray(),
 				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArray& /*creatorTenantId*/,
+				const QByteArrayList& /*permissions*/) override { return QByteArray(); }
 	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool UpdateTenant(
 				const QByteArray& /*tenantId*/,
@@ -180,6 +187,7 @@ public:
 		I_REGISTER_INTERFACE(imtauth::ITenantConnectionRequestManager);
 	I_END_COMPONENT;
 
+	virtual bool AreConnectionCodesEnabled() const override { return true; }
 	virtual QString GetConnectionCode(const QByteArray& /*tenantId*/) override { return {}; }
 	virtual bool GetAllowConnectionsByCode(const QByteArray& tenantId) override { return tenantId == "alpha"; }
 	virtual QString RegenerateConnectionCode(const QByteArray& /*tenantId*/) override { return {}; }

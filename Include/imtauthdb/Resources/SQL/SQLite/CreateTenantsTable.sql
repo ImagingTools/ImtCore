@@ -8,5 +8,9 @@ CREATE TABLE IF NOT EXISTS "Tenants"
     "IsActive"    INTEGER NOT NULL DEFAULT 1,
     "CreatedAt"   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "UpdatedAt"   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "ParentTenantId" TEXT DEFAULT NULL
+    "ParentTenantId" TEXT DEFAULT NULL,
+    "CreatorTenantId" TEXT DEFAULT NULL
 );
+CREATE INDEX IF NOT EXISTS "IX_Tenants_CreatorTenantId" ON "Tenants" ("CreatorTenantId");
+
+CREATE TABLE IF NOT EXISTS "Tenants_ReservedIds" ("Id" TEXT PRIMARY KEY);

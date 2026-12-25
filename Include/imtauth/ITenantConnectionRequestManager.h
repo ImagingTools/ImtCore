@@ -75,6 +75,12 @@ struct TenantConnection
 class ITenantConnectionRequestManager: virtual public istd::IChangeable
 {
 public:
+	/**
+		Whether the organizations have connection codes at all. When they are switched off, no organization has a code, none is
+		found by one and none can be renewed; the requests to the organizations of the directory do not depend on it.
+	*/
+	virtual bool AreConnectionCodesEnabled() const = 0;
+
 	virtual QString GetConnectionCode(const QByteArray& tenantId) = 0;
 
 	/**

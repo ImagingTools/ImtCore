@@ -227,32 +227,18 @@ QByteArray CTenantManagerComp::CreateTenant(
 			const QByteArray& creatorId,
 			const QByteArray& parentTenantId)
 {
-	if (!m_tenantCollectionCompPtr.IsValid() || !m_tenantFactoryCompPtr.IsValid()){
-		SendErrorMessage(0, "Tenant collection or factory not configured", "CTenantManagerComp");
-		return QByteArray();
-	}
-
-	istd::CChangeNotifier changeNotifier(this);
-
-	QByteArray tenantId = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
-
-	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.CreateInstance();
+	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.IsValid() ? m_tenantFactoryCompPtr.CreateInstance() : ITenantInfoUniquePtr();
 	if (!tenantPtr.IsValid()){
 		SendErrorMessage(0, "Failed to create tenant object", "CTenantManagerComp");
 		return QByteArray();
 	}
 
-	QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
-
-	tenantPtr->SetTenantId(tenantId);
+	tenantPtr->SetTenantId(QUuid::createUuid().toByteArray(QUuid::WithoutBraces));
 	tenantPtr->SetTenantName(tenantName);
 	tenantPtr->SetTenantDescription(description);
 	tenantPtr->SetOwnerId(ownerId);
 	tenantPtr->SetCreatorId(creatorId.isEmpty() ? ownerId : creatorId);
 	tenantPtr->SetParentTenantId(parentTenantId);
-	tenantPtr->SetActive(true);
-	tenantPtr->SetCreatedAt(now);
-	tenantPtr->SetUpdatedAt(now);
 
 	// Grant the tenant a default set of permissions that its roles are allowed to
 	// use. Roles created within a tenant context may only reference permissions
@@ -275,15 +261,116 @@ QByteArray CTenantManagerComp::CreateTenant(
 				? defaultTenantPermissions
 				: RestrictPermissions(defaultTenantPermissions, GetTenantPermissions(parentTenantId)));
 
-	QByteArray retVal = m_tenantCollectionCompPtr->InsertNewObject("Tenant", tenantName, description, tenantPtr.GetPtr(), tenantId);
-	if (retVal.isEmpty()){
-		SendErrorMessage(0, "Failed to store tenant in collection", "CTenantManagerComp");
+	return InsertTenant(*tenantPtr);
+}
+
+
+QByteArray CTenantManagerComp::CreatePartnerTenant(
+			const QByteArray& tenantId,
+			const QString& tenantName,
+			const QString& description,
+			const QByteArray& ownerId,
+			const QByteArray& creatorTenantId,
+			const QByteArrayList& permissions)
+{
+	ITenantInfoUniquePtr tenantPtr = m_tenantFactoryCompPtr.IsValid() ? m_tenantFactoryCompPtr.CreateInstance() : ITenantInfoUniquePtr();
+	if (!tenantPtr.IsValid()){
+		SendErrorMessage(0, QStringLiteral("Failed to create tenant object"), QStringLiteral("CTenantManagerComp"));
 		return QByteArray();
 	}
 
-	SendInfoMessage(0, QStringLiteral("Created tenant '%1' (id: %2)").arg(tenantName, tenantId), QStringLiteral("CTenantManagerComp"));
+	if (ownerId.isEmpty() || creatorTenantId.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("A partner organization needs an owner and the organization that sets it up"), QStringLiteral("CTenantManagerComp"));
+		return QByteArray();
+	}
 
-	return tenantId;
+	const QUuid id = tenantId.isEmpty() ? QUuid::createUuid() : QUuid(tenantId);
+	if (id.isNull() || !m_tenantCollectionCompPtr.IsValid()){
+		return QByteArray();
+	}
+
+	const QByteArray canonicalId = id.toByteArray(QUuid::WithoutBraces);
+	if (canonicalId == GetSystemTenantId() || canonicalId == creatorTenantId){
+		return QByteArray();
+	}
+
+	if (!tenantId.isEmpty()){
+		bool isRead = false;
+		if (IsRemovedTenantId(canonicalId, &isRead) || !isRead){
+			return QByteArray();
+		}
+	}
+
+	tenantPtr->SetTenantId(canonicalId);
+	tenantPtr->SetTenantName(tenantName);
+	tenantPtr->SetTenantDescription(description);
+	tenantPtr->SetOwnerId(ownerId);
+	tenantPtr->SetCreatorId(ownerId);
+	tenantPtr->SetCreatorTenantId(creatorTenantId);
+	tenantPtr->SetTenantPermissions(permissions);
+
+	return InsertTenant(*tenantPtr);
+}
+
+
+bool CTenantManagerComp::IsRemovedTenantId(const QByteArray& tenantId, bool* isReadPtr) const
+{
+	bool isRead = false;
+	bool& isReadResult = isReadPtr != nullptr ? *isReadPtr : isRead;
+	isReadResult = false;
+
+	const QUuid id(tenantId);
+	if (id.isNull()){
+		isReadResult = true;
+
+		return false;
+	}
+
+	// The ID of an organization that is still there is taken, but not removed
+	const QByteArray canonicalId = id.toByteArray(QUuid::WithoutBraces);
+	const ITenantInfoUniquePtr tenantPtr = GetTenant(canonicalId, &isReadResult);
+	if (!isReadResult || tenantPtr.IsValid()){
+		return false;
+	}
+
+	iprm::CIdParam reservedIdParam;
+	reservedIdParam.SetId(canonicalId);
+	iprm::CParamsSet filterParams;
+	filterParams.SetEditableParameter("ReservedTenantId", &reservedIdParam);
+
+	// A collection without reserved IDs ignores the parameter and lists its organizations, and this one is not among them
+	ilog::CMessageContainer readErrors;
+	const QByteArrayList reservedIds = m_tenantCollectionCompPtr->GetElementIds(0, -1, &filterParams, &readErrors);
+	if (readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR){
+		isReadResult = false;
+
+		return false;
+	}
+
+	if (reservedIds.contains(canonicalId)){
+		return true;
+	}
+
+	// Cover older databases and collections without a reservation table. A surviving partner still names its creator.
+	const QByteArrayList partnerIds = CollectionSelection::SelectIds(
+				*m_tenantCollectionCompPtr,
+				CollectionSelection::ColumnEquals("CreatorTenantId", canonicalId),
+				{QByteArrayLiteral("CreatorTenantId")},
+				&isReadResult);
+	for (const QByteArray& partnerId : partnerIds){
+		const ITenantInfoUniquePtr partnerPtr = GetTenant(partnerId);
+		if (!partnerPtr.IsValid()){
+			isReadResult = false;
+
+			return false;
+		}
+
+		if (QUuid(partnerPtr->GetCreatorTenantId()) == id){
+			return true;
+		}
+	}
+
+	return false;
 }
 
 
@@ -401,9 +488,20 @@ bool CTenantManagerComp::SetTenantActive(const QByteArray& tenantId, bool isActi
 
 bool CTenantManagerComp::SetTenantPermissions(const QByteArray& tenantId, const QByteArrayList& permissions)
 {
+	bool rootStored = false;
+
+	return SetTenantPermissionsWithStatus(tenantId, permissions, rootStored);
+}
+
+
+bool CTenantManagerComp::SetTenantPermissionsWithStatus(const QByteArray& tenantId, const QByteArrayList& permissions, bool& rootStored)
+{
+	rootStored = false;
 	QSet<QByteArray> visitedTenantIds;
 
-	return SetTenantPermissionsTree(tenantId, permissions, visitedTenantIds);
+	ITenantInfoUniquePtr tenantPtr = GetTenant(tenantId);
+
+	return tenantPtr.IsValid() && SetTenantPermissionsTree(*tenantPtr, permissions, visitedTenantIds, &rootStored);
 }
 
 
@@ -461,48 +559,81 @@ QByteArray CTenantManagerComp::GetSystemTenantId() const
 
 // private methods
 
-bool CTenantManagerComp::SetTenantPermissionsTree(const QByteArray& tenantId, const QByteArrayList& permissions, QSet<QByteArray>& visitedTenantIds)
+QByteArray CTenantManagerComp::InsertTenant(ITenantInfo& tenant)
 {
-	visitedTenantIds.insert(tenantId);
-
 	if (!m_tenantCollectionCompPtr.IsValid()){
-		SendErrorMessage(0, "Tenant collection not configured", "CTenantManagerComp");
-		return false;
+		SendErrorMessage(0, QStringLiteral("Tenant collection not configured"), QStringLiteral("CTenantManagerComp"));
+		return QByteArray();
 	}
 
-	imtbase::IObjectCollection::DataPtr dataPtr;
-	if (!m_tenantCollectionCompPtr->GetObjectData(tenantId, dataPtr)){
-		SendErrorMessage(0, QStringLiteral("Tenant '%1' not found").arg(QString::fromUtf8(tenantId)), "CTenantManagerComp");
-		return false;
-	}
-
-	ITenantInfo* tenantPtr = dynamic_cast<ITenantInfo*>(dataPtr.GetPtr());
-	if (tenantPtr == nullptr){
-		SendErrorMessage(0, "Invalid tenant object", "CTenantManagerComp");
-		return false;
-	}
+	const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+	tenant.SetActive(true);
+	tenant.SetCreatedAt(now);
+	tenant.SetUpdatedAt(now);
 
 	istd::CChangeNotifier changeNotifier(this);
 
-	if (tenantPtr->GetTenantPermissions() != permissions){
-		tenantPtr->SetTenantPermissions(permissions);
-		tenantPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+	const QByteArray tenantId = tenant.GetTenantId();
+	const QByteArray storedId = m_tenantCollectionCompPtr->InsertNewObject(
+				QByteArrayLiteral("Tenant"),
+				tenant.GetTenantName(),
+				tenant.GetTenantDescription(),
+				&tenant,
+				tenantId);
+	if (storedId.isEmpty()){
+		SendErrorMessage(0, QStringLiteral("Failed to store tenant in collection"), QStringLiteral("CTenantManagerComp"));
+		return QByteArray();
+	}
 
-		if (!m_tenantCollectionCompPtr->SetObjectData(tenantId, *tenantPtr)){
+	SendInfoMessage(0, QStringLiteral("Created tenant '%1' (id: %2)").arg(tenant.GetTenantName(), tenantId), QStringLiteral("CTenantManagerComp"));
+
+	return tenantId;
+}
+
+
+bool CTenantManagerComp::SetTenantPermissionsTree(ITenantInfo& tenant, const QByteArrayList& permissions, QSet<QByteArray>& visitedTenantIds, bool* storedPtr)
+{
+	const QByteArray tenantId = tenant.GetTenantId();
+	visitedTenantIds.insert(tenantId);
+
+	istd::CChangeNotifier changeNotifier(this);
+
+	if (tenant.GetTenantPermissions() != permissions){
+		tenant.SetTenantPermissions(permissions);
+		tenant.SetUpdatedAt(QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+
+		if (!m_tenantCollectionCompPtr->SetObjectData(tenantId, tenant)){
 			SendErrorMessage(0, QStringLiteral("Failed to set the permissions of tenant '%1'").arg(QString::fromUtf8(tenantId)), "CTenantManagerComp");
 			return false;
 		}
 	}
 
-	// A sub-organization never holds more than its parent. Every subtree is visited, so a retry repairs descendants left over from a partially failed update
+	if (storedPtr != nullptr){
+		*storedPtr = true;
+	}
+
+	// Even an unchanged root may have a descendant left to repair after a failed cascade.
+	bool isRead = false;
+	const QByteArrayList children = GetChildTenantIds(tenantId, &isRead);
+	if (!isRead){
+		return false;
+	}
+
 	bool retVal = true;
-	for (const QByteArray& childTenantId : GetChildTenantIds(tenantId)){
+	for (const QByteArray& childTenantId : children){
 		if (visitedTenantIds.contains(childTenantId)){
 			continue;
 		}
 
-		const QByteArrayList restrictedPermissions = RestrictPermissions(GetTenantPermissions(childTenantId), permissions);
-		retVal = SetTenantPermissionsTree(childTenantId, restrictedPermissions, visitedTenantIds) && retVal;
+		ITenantInfoUniquePtr childPtr = GetTenant(childTenantId);
+		if (!childPtr.IsValid() || childPtr->GetParentTenantId() != tenantId){
+			retVal = false;
+
+			continue;
+		}
+
+		const QByteArrayList restrictedPermissions = RestrictPermissions(childPtr->GetTenantPermissions(), permissions);
+		retVal = SetTenantPermissionsTree(*childPtr, restrictedPermissions, visitedTenantIds) && retVal;
 	}
 
 	return retVal;

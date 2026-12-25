@@ -88,6 +88,8 @@ static const inline QString s_contractDocumentSharesDeclined = QStringLiteral("C
 static const inline QString s_contractTermsOffered = QStringLiteral("ContractTermsOffered");
 // A user answered an internal contract: s_userId, s_isAccepted
 static const inline QString s_contractTermsAnswered = QStringLiteral("ContractTermsAnswered");
+// The offers are checked again: of the contract s_contractId, else of those of s_tenantId (empty for all), narrowed to the
+// ones that can concern s_userIds when it names users
 static const inline QString s_contractAudienceChanged = QStringLiteral("ContractAudienceChanged");
 // Users were taken out of the list of an internal contract: s_userIds, one portion of them
 static const inline QString s_contractAudienceRemoved = QStringLiteral("ContractAudienceRemoved");

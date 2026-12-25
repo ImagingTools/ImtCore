@@ -22,5 +22,5 @@ type Query {
 }
 
 type Mutation {
-	UpdateRoleFromRepresentation(input: UpdateRoleFromRepresentationInput): DocumentOperationStatus!
+	UpdateRoleFromRepresentation(input: UpdateRoleFromRepresentationInput!): DocumentOperationStatus!
 }

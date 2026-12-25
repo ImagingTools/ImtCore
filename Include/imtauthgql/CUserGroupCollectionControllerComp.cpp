@@ -662,6 +662,24 @@ bool CUserGroupCollectionControllerComp::ConvertObject(const istd::IChangeable& 
 }
 
 
+imtauth::CTenantFilterParam* CUserGroupCollectionControllerComp::CreateTenantFilterParam(const imtgql::CGqlRequest& gqlRequest) const
+{
+	/**
+		The server of a product works in no organization, but it mails and notifies the members of the groups its documents name.
+		It reads such a group by its ID; the lists and the changes stay within the organizations.
+	*/
+	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
+	if (		gqlContextPtr != nullptr &&
+				gqlRequest.GetCommandId() == sdl::V1_0::imtbase::CGetObjectDataGqlRequest::GetCommandId() &&
+				!imtgql::GetSenderServerProductId(*gqlContextPtr).isEmpty() &&
+				imtauth::HasPermission(imtservergql::GetUserPermissions(*gqlContextPtr), QByteArrayLiteral("/Administration/Groups/View"))){
+		return nullptr;
+	}
+
+	return BaseClass::CreateTenantFilterParam(gqlRequest);
+}
+
+
 // reimplemented (imtservergql::CGqlRequestHandlerCompBase)
 
 QJsonObject CUserGroupCollectionControllerComp::CreateInternalResponse(const imtgql::CGqlRequest& gqlRequest, QString& errorMessage) const

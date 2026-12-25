@@ -114,6 +114,7 @@ bool CAddressBookProviderComp::ListAddressBook(const imtauth::AddressBookListReq
 		}
 		entry.partnerId = imtdb::VariantToByteArray(record.value(QStringLiteral("PartnerId")));
 		entry.partnerName = record.value(QStringLiteral("PartnerName")).toString();
+		entry.isSetUpByOrganization = record.value(QStringLiteral("IsSetUpByOrganization")).toInt() != 0;
 		entry.message = record.value(QStringLiteral("Message")).toString();
 		entry.since = imtdb::UtcTimeText(record.value(QStringLiteral("Since")));
 		page.entries.append(entry);
@@ -140,7 +141,7 @@ QString CAddressBookProviderComp::CreateRowsQuery(const QByteArray& tenantId) co
 	// A request: 0 to the organization, 1 from it; the IDs are substituted in one pass, so none of them is read as a placeholder
 	const QString requestRows = QStringLiteral(
 				R"(SELECT %1 AS "Kind", %2 AS "RowId", %3 AS "PartnerId", %4 AS "PartnerName", COALESCE(r."Message", '') AS "Message", )"
-				R"(r."CreatedAt" AS "Since" )"
+				R"(r."CreatedAt" AS "Since", 0 AS "IsSetUpByOrganization" )"
 				R"(FROM %5 r LEFT JOIN %6 t ON t."Id" = r.%7 )"
 				R"(WHERE r.%8 = %9 AND r."Status" = )") + pending;
 
@@ -169,7 +170,8 @@ QString CAddressBookProviderComp::CreateRowsQuery(const QByteArray& tenantId) co
 	// A connection names the organization on either side
 	const QString otherSide = QStringLiteral(R"(CASE WHEN c."TenantAId" = %1 THEN c."TenantBId" ELSE c."TenantAId" END)").arg(tenant);
 	const QString partners = QStringLiteral(
-				R"(SELECT 2 AS "Kind", %1 AS "RowId", %2 AS "PartnerId", %3 AS "PartnerName", '' AS "Message", c."CreatedAt" AS "Since" )"
+				R"(SELECT 2 AS "Kind", %1 AS "RowId", %2 AS "PartnerId", %3 AS "PartnerName", '' AS "Message", c."CreatedAt" AS "Since", )"
+				R"(CASE WHEN t."CreatorTenantId" = %7 THEN 1 ELSE 0 END AS "IsSetUpByOrganization" )"
 				R"(FROM %4 c LEFT JOIN %5 t ON t."Id" = %6 )"
 				R"(WHERE (c."TenantAId" = %7 OR c."TenantBId" = %7) AND c."Status" = %8)")
 				.arg(

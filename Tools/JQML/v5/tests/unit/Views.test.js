@@ -414,6 +414,40 @@ function cases(name, runtime){
         assert.equal(f.contentY, stopped)
     })
 
+    // The native control of a field edits on its own and has no grab in the scene. The Flickable saw its press and did not
+    // see its release: it stayed pressed, the next wheel movement never ended and the press after it was taken
+    test(name + ': a press works after a click into a field and a turn of the wheel', () => {
+        let root = window()
+        let f, field, area
+        engine.batch(() => {
+            f = new Flickable(root)
+            f.width = 100
+            f.height = 100
+            f.contentHeight = 500
+            field = new types.TextInput(f.$content)
+            field.width = 100
+            field.height = 20
+            area = new MouseArea(f.$content)
+            area.y = 100
+            area.width = 100
+            area.height = 100
+        })
+        let clicked = 0
+        engine.connect(area, MouseArea.SIGNAL_clicked, () => clicked++)
+
+        assert.equal(delivery.press(50, 10, LeftButton, LeftButton, 0, false, field), true)
+        delivery.release(50, 10, LeftButton, 0, 0)
+        delivery.wheel(50, 50, { x: 0, y: -120 }, { x: 0, y: 0 }, 0, 0, true)
+        assert.equal(f.moving, true)
+        settle()
+        assert.ok(f.contentY > 0)
+        assert.equal(f.moving, false)
+
+        delivery.press(50, 90, LeftButton, LeftButton, 0, false)
+        delivery.release(50, 90, LeftButton, 0, 0)
+        assert.equal(clicked, 1)
+    })
+
     // ---- GridView ----
 
     // QQuickListViewPrivate: the visible items keep their positions, the rows not built are estimated from them with the

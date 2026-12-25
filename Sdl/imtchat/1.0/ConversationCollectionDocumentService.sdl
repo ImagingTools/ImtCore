@@ -18,9 +18,9 @@ type UpdateConversationInput {
 }
 
 type Query {
-	GetConversationRepresentation(input: DocumentId): ConversationData!
+	GetConversationRepresentation(input: DocumentId!): ConversationData!
 }
 
 type Mutation {
-	UpdateConversationFromRepresentation(input: UpdateConversationInput): DocumentOperationStatus!
+	UpdateConversationFromRepresentation(input: UpdateConversationInput!): DocumentOperationStatus!
 }

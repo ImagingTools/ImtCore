@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QSet>
 #include <QtCore/QJsonDocument>
@@ -49,6 +50,7 @@ static const QByteArray s_granteesFilterParamId = QByteArrayLiteral("GranteeTena
 static const QByteArray s_grantorFilterParamId = QByteArrayLiteral("GrantorTenantId");
 static const QByteArray s_audienceTenantFilterParamId = QByteArrayLiteral("AudienceTenantId");
 static const QByteArray s_offeringFilterParamId = QByteArrayLiteral("OfferingOnly");
+static const QByteArray s_offeringUsersFilterParamId = QByteArrayLiteral("OfferingUserIds");
 static const QByteArray s_initiatorsFilterParamId = QByteArrayLiteral("InitiatorTenantIds");
 static const QByteArray s_partiesFilterParamId = QByteArrayLiteral("PartyTenantIds");
 static const QByteArray s_lastNumberFilterParamId = QByteArrayLiteral("LastNumberPrefix");
@@ -388,12 +390,17 @@ ContractInfoList CContractManagerComp::GetContractsEndingWithin(int days, QByteA
 }
 
 
-QByteArrayList CContractManagerComp::GetOfferingContractIds(const QByteArrayList& initiatorTenantIds, bool* isReadPtr) const
+QByteArrayList CContractManagerComp::GetOfferingContractIds(
+			const QByteArrayList& initiatorTenantIds,
+			const QByteArrayList& userIds,
+			bool* isReadPtr) const
 {
 	iprm::CTextParam offeringParam;
 	offeringParam.SetText(QStringLiteral("1"));
 	iprm::CTextParam initiatorsParam;
 	initiatorsParam.SetText(QString::fromUtf8(initiatorTenantIds.join(',')));
+	iprm::CTextParam usersParam;
+	usersParam.SetText(userIds.join(','));
 	iprm::CTextParam statesParam;
 	statesParam.SetText(QStringLiteral("%1,%2").arg(int(CS_SIGNED)).arg(int(CS_ACTIVE)));
 	iprm::CParamsSet filterParams;
@@ -401,6 +408,10 @@ QByteArrayList CContractManagerComp::GetOfferingContractIds(const QByteArrayList
 	filterParams.SetEditableParameter(s_statesFilterParamId, &statesParam);
 	if (!initiatorTenantIds.isEmpty()){
 		filterParams.SetEditableParameter(s_initiatorsFilterParamId, &initiatorsParam);
+	}
+
+	if (!userIds.isEmpty()){
+		filterParams.SetEditableParameter(s_offeringUsersFilterParamId, &usersParam);
 	}
 
 	ilog::CMessageContainer readErrors;
@@ -1105,38 +1116,10 @@ QByteArray CContractManagerComp::CreateContract(const ContractActor& actor, cons
 {
 	QMutexLocker locker(&m_changeMutex);
 
-	ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(actor.tenantId);
-	if (actor.tenantId.isEmpty() || !tenantPtr.IsValid()){
-		errorMessage = QStringLiteral("A contract is concluded by an organization");
-
-		return QByteArray();
-	}
-	if (actor.productId.isEmpty()){
-		errorMessage = QStringLiteral("The product of the contract is required");
-		return QByteArray();
-	}
-
-	IContractInfoUniquePtr contractPtr = m_contractFactoryCompPtr.CreateInstance();
+	IContractInfoUniquePtr contractPtr = PrepareDraft(actor, draft, CreateId(), errorMessage);
 	if (!contractPtr.IsValid()){
-		errorMessage = QStringLiteral("The contract could not be created");
-
 		return QByteArray();
 	}
-
-	const QDateTime now = QDateTime::currentDateTimeUtc();
-	contractPtr->SetContractId(CreateId());
-	contractPtr->SetProductId(actor.productId);
-	contractPtr->SetInitiatorTenantId(actor.tenantId);
-	contractPtr->SetCreatedByUserId(actor.userId);
-	contractPtr->SetCreatedAt(now);
-	contractPtr->SetUpdatedAt(now);
-	contractPtr->SetRevision(1);
-
-	if (!ApplyDraft(draft, *contractPtr, errorMessage)){
-		return QByteArray();
-	}
-
-	contractPtr->SetContentHash(ComputeContractContentHash(*contractPtr));
 
 	if (!StoreContract(*contractPtr, true)){
 		errorMessage = QStringLiteral("The contract could not be stored");
@@ -1149,6 +1132,79 @@ QByteArray CContractManagerComp::CreateContract(const ContractActor& actor, cons
 	Announce(*contractPtr, record);
 
 	return contractPtr->GetContractId();
+}
+
+
+QMutex& CContractManagerComp::GetPartnerSetupMutex()
+{
+	return m_partnerSetupMutex;
+}
+
+
+QByteArray CContractManagerComp::ConcludePartnerContract(
+			const ContractActor& actor,
+			const IContractInfo& draft,
+			const QByteArray& partnerTenantId,
+			const ContractSignatureRequest& partnerSignature,
+			QString& errorMessage)
+{
+	QMutexLocker locker(&m_changeMutex);
+
+	const ITenantInfoUniquePtr partnerPtr = m_tenantManagerCompPtr->GetTenant(partnerTenantId);
+	if (!partnerPtr.IsValid() || partnerPtr->GetCreatorTenantId() != actor.tenantId || partnerTenantId == actor.tenantId){
+		errorMessage = QStringLiteral("Organization not found");
+
+		return QByteArray();
+	}
+
+	const QByteArray contractId = GetPartnerSetupContractId(partnerTenantId);
+	IContractInfoUniquePtr contractPtr = PrepareDraft(actor, draft, contractId, errorMessage);
+	if (!contractPtr.IsValid()){
+		return QByteArray();
+	}
+
+	const IContractInfo::Parties parties = contractPtr->GetParties();
+	if (parties.size() != 2 || FindContractParty(parties, partnerTenantId) < 0 || FindContractParty(parties, actor.tenantId) < 0){
+		errorMessage = QStringLiteral("A setup contract needs exactly the two organizations");
+
+		return QByteArray();
+	}
+
+	// Never expose a draft or a half-signed contract. The journal and notifications follow the successful insert.
+	ChangeRecord record;
+	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_CREATED));
+	ContractActor partnerActor = actor;
+	partnerActor.tenantId = partnerTenantId;
+	const int revision = contractPtr->GetRevision();
+	if (!PrepareSubmission(actor, *contractPtr, revision, record, errorMessage)
+				|| !ApplySignature(actor, *contractPtr, revision, ContractSignatureRequest(), record, errorMessage)){
+		return QByteArray();
+	}
+
+	// The journal retains every transition. Nobody should be invited to sign an already signed agreement.
+	record.events.clear();
+	if (!ApplySignature(partnerActor, *contractPtr, revision, partnerSignature, record, errorMessage)){
+		return QByteArray();
+	}
+	if (!record.isConcluded){
+		errorMessage = QStringLiteral("The setup contract could not be concluded");
+
+		return QByteArray();
+	}
+
+	contractPtr->SetContentHash(ComputeContractContentHash(*contractPtr));
+	contractPtr->SetUpdatedAt(QDateTime::currentDateTimeUtc());
+	if (!StoreContract(*contractPtr, true)){
+		errorMessage = QStringLiteral("The contract could not be stored");
+
+		return QByteArray();
+	}
+
+	RecordInvitations(actor.tenantId, record.unknownInvitations);
+	CompleteConclusion(*contractPtr);
+	Announce(*contractPtr, record);
+
+	return contractId;
 }
 
 
@@ -1384,46 +1440,7 @@ bool CContractManagerComp::RemoveContract(const ContractActor& actor, const QByt
 bool CContractManagerComp::SubmitContract(const ContractActor& actor, const QByteArray& contractId, int expectedRevision, QString& errorMessage)
 {
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
-		if (actor.tenantId != contract.GetInitiatorTenantId() || contract.GetSubmittedAt().isValid()){
-			error = QStringLiteral("The contract can be sent only by the organization that started it, and only while it is a draft");
-
-			return false;
-		}
-
-		IContractInfo::Parties parties = contract.GetParties();
-		int unknownCount = 0;
-		for (const IContractInfo::Party& party : std::as_const(parties)){
-			if (IsUnknownChannel(party.channel)){
-				++unknownCount;
-			}
-		}
-
-		if (!CheckRevision(contract, expectedRevision, error) || !CheckSendable(contract, error)
-					|| !CheckInvitationLimit(contract.GetInitiatorTenantId(), unknownCount, error)){
-			return false;
-		}
-
-		record.unknownInvitations = unknownCount;
-
-		const QDateTime now = QDateTime::currentDateTimeUtc();
-		contract.SetNumber(CreateNumber(contract));
-		contract.SetSubmittedAt(now);
-		for (IContractInfo::Party& party : parties){
-			// A group and a list of users agree by the answers of their users, not by a signature
-			if (party.kind == IContractInfo::PK_GROUP || party.kind == IContractInfo::PK_AUDIENCE){
-				continue;
-			}
-
-			party.state = IContractInfo::PS_REVIEWING;
-			party.stateChangedAt = now;
-		}
-
-		contract.SetParties(parties);
-
-		record.journal.append(CreateEntry(actor, IContractEventInfo::ET_SUBMITTED));
-		record.events.append(CreateTenantEvent(TenantEvent::s_contractInvitationReceived, contract, actor.tenantId, GetContractPartyTenantIds(contract)));
-
-		return true;
+		return PrepareSubmission(actor, contract, expectedRevision, record, error);
 	}, errorMessage);
 }
 
@@ -1518,59 +1535,7 @@ bool CContractManagerComp::SignContract(
 			QString& errorMessage)
 {
 	return ChangeContract(actor, contractId, [&](IContractInfo& contract, ChangeRecord& record, QString& error){
-		const QDateTime now = QDateTime::currentDateTimeUtc();
-		IContractInfo::Parties parties = contract.GetParties();
-		const int partyIndex = FindContractParty(parties, actor.tenantId);
-		const IContractInfo::PartyState partyState = parties[partyIndex].state;
-		if (!IsNegotiatedState(ComputeContractState(contract, now).state) || (partyState != IContractInfo::PS_REVIEWING && partyState != IContractInfo::PS_APPROVED)){
-			error = QStringLiteral("Your organization cannot sign: it has signed already, or the offer is no longer open");
-
-			return false;
-		}
-
-		if (!CheckRevision(contract, expectedRevision, error)){
-			return false;
-		}
-
-		if (actor.userId.isEmpty()){
-			error = QStringLiteral("A user signs");
-
-			return false;
-		}
-
-		IContractInfo::Signature givenSignature;
-		givenSignature.userId = actor.userId;
-		givenSignature.userName = actor.userName;
-		givenSignature.position = signature.position;
-		givenSignature.signedAt = now;
-		givenSignature.revision = contract.GetRevision();
-		givenSignature.contentHash = ComputeContractContentHash(contract);
-
-		// One signature of a user with the right to sign binds the party
-		IContractInfo::Party& party = parties[partyIndex];
-		party.signatures = IContractInfo::Signatures() << givenSignature;
-		party.state = IContractInfo::PS_SIGNED;
-		party.stateComment.clear();
-		party.stateChangedAt = now;
-		contract.SetParties(parties);
-
-		record.journal.append(CreateEntry(actor, IContractEventInfo::ET_SIGNED, signature.position));
-
-		GiveAutomaticTemplates(actor, contract, record);
-
-		bool areAllSigned = true;
-		for (const IContractInfo::Party& otherParty : std::as_const(parties)){
-			areAllSigned = areAllSigned && otherParty.state == IContractInfo::PS_SIGNED;
-		}
-
-		if (areAllSigned){
-			return Conclude(contract, record, error);
-		}
-
-		// The initiator follows the signatures; the others hear when the contract is concluded
-		record.events.append(CreateTenantEvent(TenantEvent::s_contractSigned, contract, actor.tenantId, {contract.GetInitiatorTenantId()}));
-
-		return true;
+		return ApplySignature(actor, contract, expectedRevision, signature, record, error);
 	}, errorMessage);
 }
 
@@ -2039,9 +2004,17 @@ bool CContractManagerComp::OfferTermsOfGroup(const QByteArray& groupId)
 }
 
 
-void CContractManagerComp::NotifyContractAudienceChanged(const QByteArray& tenantId)
+void CContractManagerComp::NotifyContractAudienceChanged(const QByteArray& tenantId, const QByteArrayList& userIds)
 {
-	TenantEvent::Publish(this, {{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged}, {TenantEvent::s_tenantId, tenantId}});
+	QStringList changedUserIds;
+	for (const QByteArray& userId : userIds){
+		changedUserIds.append(userId);
+	}
+
+	TenantEvent::Publish(this, {
+				{TenantEvent::s_type, TenantEvent::s_contractAudienceChanged},
+				{TenantEvent::s_tenantId, tenantId},
+				{TenantEvent::s_userIds, changedUserIds}});
 }
 
 
@@ -3189,6 +3162,163 @@ bool CContractManagerComp::FindJournalEvent(
 			bool& isFound) const
 {
 	return m_journalCompPtr->FindEvent(contractId, tenantId, eventType, subjectId, isFound);
+}
+
+
+IContractInfoUniquePtr CContractManagerComp::PrepareDraft(
+			const ContractActor& actor,
+			const IContractInfo& draft,
+			const QByteArray& contractId,
+			QString& errorMessage)
+{
+	ITenantInfoUniquePtr tenantPtr = m_tenantManagerCompPtr->GetTenant(actor.tenantId);
+	if (actor.tenantId.isEmpty() || !tenantPtr.IsValid()){
+		errorMessage = QStringLiteral("A contract is concluded by an organization");
+
+		return nullptr;
+	}
+	if (actor.productId.isEmpty()){
+		errorMessage = QStringLiteral("The product of the contract is required");
+		return nullptr;
+	}
+
+	IContractInfoUniquePtr contractPtr = m_contractFactoryCompPtr.CreateInstance();
+	if (!contractPtr.IsValid()){
+		errorMessage = QStringLiteral("The contract could not be created");
+
+		return nullptr;
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	contractPtr->SetContractId(contractId);
+	contractPtr->SetProductId(actor.productId);
+	contractPtr->SetInitiatorTenantId(actor.tenantId);
+	contractPtr->SetCreatedByUserId(actor.userId);
+	contractPtr->SetCreatedAt(now);
+	contractPtr->SetUpdatedAt(now);
+	contractPtr->SetRevision(1);
+
+	if (!ApplyDraft(draft, *contractPtr, errorMessage)){
+		return nullptr;
+	}
+
+	contractPtr->SetContentHash(ComputeContractContentHash(*contractPtr));
+
+	return contractPtr;
+}
+
+
+bool CContractManagerComp::PrepareSubmission(const ContractActor& actor, IContractInfo& contract, int expectedRevision, ChangeRecord& record, QString& error)
+{
+	if (actor.tenantId != contract.GetInitiatorTenantId() || contract.GetSubmittedAt().isValid()){
+		error = QStringLiteral("The contract can be sent only by the organization that started it, and only while it is a draft");
+
+		return false;
+	}
+
+	IContractInfo::Parties parties = contract.GetParties();
+	int unknownCount = 0;
+	for (const IContractInfo::Party& party : std::as_const(parties)){
+		if (IsUnknownChannel(party.channel)){
+			++unknownCount;
+		}
+	}
+
+	if (!CheckRevision(contract, expectedRevision, error) || !CheckSendable(contract, error)
+				|| !CheckInvitationLimit(contract.GetInitiatorTenantId(), unknownCount, error)){
+		return false;
+	}
+
+	record.unknownInvitations = unknownCount;
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	contract.SetNumber(CreateNumber(contract));
+	contract.SetSubmittedAt(now);
+	for (IContractInfo::Party& party : parties){
+		// A group and a list of users agree by the answers of their users, not by a signature
+		if (party.kind == IContractInfo::PK_GROUP || party.kind == IContractInfo::PK_AUDIENCE){
+			continue;
+		}
+
+		party.state = IContractInfo::PS_REVIEWING;
+		party.stateChangedAt = now;
+	}
+
+	contract.SetParties(parties);
+
+	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_SUBMITTED));
+	record.events.append(CreateTenantEvent(TenantEvent::s_contractInvitationReceived, contract, actor.tenantId, GetContractPartyTenantIds(contract)));
+
+	return true;
+}
+
+
+bool CContractManagerComp::ApplySignature(
+			const ContractActor& actor,
+			IContractInfo& contract,
+			int expectedRevision,
+			const ContractSignatureRequest& signature,
+			ChangeRecord& record,
+			QString& error)
+{
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	IContractInfo::Parties parties = contract.GetParties();
+	const int partyIndex = FindContractParty(parties, actor.tenantId);
+	if (partyIndex < 0){
+		error = QStringLiteral("The organization is not a party of the contract");
+
+		return false;
+	}
+	const IContractInfo::PartyState partyState = parties[partyIndex].state;
+	if (!IsNegotiatedState(ComputeContractState(contract, now).state) || (partyState != IContractInfo::PS_REVIEWING && partyState != IContractInfo::PS_APPROVED)){
+		error = QStringLiteral("Your organization cannot sign: it has signed already, or the offer is no longer open");
+
+		return false;
+	}
+
+	if (!CheckRevision(contract, expectedRevision, error)){
+		return false;
+	}
+
+	if (actor.userId.isEmpty()){
+		error = QStringLiteral("A user signs");
+
+		return false;
+	}
+
+	IContractInfo::Signature givenSignature;
+	givenSignature.userId = actor.userId;
+	givenSignature.userName = actor.userName;
+	givenSignature.position = signature.position;
+	givenSignature.signedAt = now;
+	givenSignature.revision = contract.GetRevision();
+	givenSignature.contentHash = ComputeContractContentHash(contract);
+
+	// One signature of a user with the right to sign binds the party
+	IContractInfo::Party& party = parties[partyIndex];
+	party.signatures = IContractInfo::Signatures() << givenSignature;
+	party.state = IContractInfo::PS_SIGNED;
+	party.stateComment.clear();
+	party.stateChangedAt = now;
+	contract.SetParties(parties);
+
+	record.journal.append(CreateEntry(actor, IContractEventInfo::ET_SIGNED, signature.position));
+
+	GiveAutomaticTemplates(actor, contract, record);
+
+	bool areAllSigned = true;
+	for (const IContractInfo::Party& otherParty : std::as_const(parties)){
+		areAllSigned = areAllSigned && otherParty.state == IContractInfo::PS_SIGNED;
+	}
+
+	if (areAllSigned){
+		return Conclude(contract, record, error);
+	}
+
+	// The initiator follows the signatures; the others hear when the contract is concluded
+	record.events.append(CreateTenantEvent(TenantEvent::s_contractSigned, contract, actor.tenantId, {contract.GetInitiatorTenantId()}));
+
+	return true;
 }
 
 
@@ -4560,9 +4690,18 @@ bool CContractManagerComp::ReadAllocationScope(const QByteArray& productId, cons
 		imtbase::IObjectCollection::DataPtr snapshotData;
 		const CProductPermissionSnapshot* snapshotPtr = m_snapshotCollectionCompPtr.IsValid()
 					? GetProductPermissionSnapshot(*m_snapshotCollectionCompPtr, productId, snapshotData, &isTreeRead) : nullptr;
+		if (isTreeRead && snapshotPtr == nullptr){
+			errorMessage = QString::fromUtf8(QT_TRANSLATE_NOOP(
+						"CContractManagerComp",
+						"The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there"));
+
+			return false;
+		}
+
 		const QJsonDocument tree = snapshotPtr != nullptr ? QJsonDocument::fromJson(snapshotPtr->GetTree()) : QJsonDocument();
 		if (!isTreeRead || !tree.isObject()){
-			errorMessage = QStringLiteral("The permission tree of the product could not be read");
+			errorMessage = QString::fromUtf8(QT_TRANSLATE_NOOP("CContractManagerComp", "The permissions of the product could not be read"));
+
 			return false;
 		}
 

@@ -14,6 +14,8 @@ CollectionViewCommandsDelegateBase {
 	/*deprecated*/property string viewTypeId;
 
 	property string documentManagerId: collectionId;
+	// The field of the elements that names the document in its tab.
+	property string nameFieldId: "name";
 	// Permission area of the revisions of the collection, e.g. "/SensorManagement/Revisions".
 	property string revisionsPermissionPath: "";
 
@@ -50,12 +52,12 @@ CollectionViewCommandsDelegateBase {
 
 	Connections {
 		target: collectionViewCommandsDelegateBase.collectionView && collectionViewCommandsDelegateBase.collectionView.dataController ? collectionViewCommandsDelegateBase.collectionView.dataController : undefined
-		function onElementsRemoved(objectIds){
+		function onElementsRemoved(elementIds){
 			if (collectionViewCommandsDelegateBase.documentManager){
-				for (let i = 0; i < objectIds.length; ++i){
-					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(objectIds[i])
+				for (let i = 0; i < elementIds.length; ++i){
+					let index = collectionViewCommandsDelegateBase.documentManager.getDocumentIndexByDocumentId(elementIds[i])
 					if (index >= 0){
-						collectionViewCommandsDelegateBase.documentManager.closeDocument(objectIds[i], true)
+						collectionViewCommandsDelegateBase.documentManager.closeDocument(elementIds[i], true)
 					}
 				}
 			}
@@ -150,8 +152,8 @@ CollectionViewCommandsDelegateBase {
 				let documentName = ""
 				objectAccessFollower.applyRow(elementsModel, index)
 
-				if (elementsModel.containsKey("name", index))
-					documentName = elementsModel.getData("name", index)
+				if (elementsModel.containsKey(nameFieldId, index))
+					documentName = elementsModel.getData(nameFieldId, index)
 				else if (elementsModel.containsKey("mainText", index))
 					documentName = elementsModel.getData("mainText", index)
 

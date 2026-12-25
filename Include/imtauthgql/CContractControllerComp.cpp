@@ -551,9 +551,12 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 	const sdlauth::GetRelatedTenantsRequestArguments arguments = getRelatedTenantsRequest.GetRequestedArguments();
 	const QByteArray tenantId = arguments.input ? arguments.input->tenantId.value_or(QByteArray()) : QByteArray();
 
-	// Any member of an organization knows whom it is linked to; the terms need the permission to view the contracts
+	// Any member of an organization knows whom it is linked to; the terms need the permission to view the contracts.
+	// The server of a product decides by the contracts of its product what an organization gets, also with no user at hand.
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray serverProductId = contextPtr != nullptr ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
 	QString accessError;
-	if (!HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, accessError)){
+	if (serverProductId.isEmpty() && !HasTenantIsolationAccess(*m_tenantManagerCompPtr, m_membershipManagerCompPtr.GetPtr(), gqlRequest, tenantId, accessError)){
 		response.errorMessage = accessError;
 
 		return response;
@@ -561,7 +564,8 @@ sdlauth::CGetRelatedTenantsPayload CContractControllerComp::OnGetRelatedTenants(
 
 	QString tenantName;
 	bool isRead = false;
-	const imtauth::RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(tenantId, imtgql::GetRequestProductId(gqlRequest), &tenantName, &isRead);
+	const QByteArray productId = serverProductId.isEmpty() ? imtgql::GetRequestProductId(gqlRequest) : serverProductId;
+	const imtauth::RelatedTenantInfos relatedTenants = m_relationshipProviderCompPtr->GetRelatedTenants(tenantId, productId, &tenantName, &isRead);
 	if (!isRead){
 		response.errorMessage = QStringLiteral("The contracts of the organization could not be read");
 
@@ -650,13 +654,26 @@ sdlauth::CGetPersonalShareTargetsPayload CContractControllerComp::OnGetPersonalS
 	const sdlauth::GetPersonalShareTargetsRequestArguments arguments = getPersonalShareTargetsRequest.GetRequestedArguments();
 	const QByteArray contractId = arguments.input ? arguments.input->contractId.value_or(QByteArray()) : QByteArray();
 
-	// Only the asking user's own contracts, from wherever it works
+	// Only the asking user's own contracts, from wherever it works; the server of a product names the user it asks for
+	const imtgql::IGqlContext* contextPtr = gqlRequest.GetRequestContext();
+	const QByteArray serverProductId = contextPtr != nullptr ? imtgql::GetSenderServerProductId(*contextPtr) : QByteArray();
 	imtauth::ContractActor actor;
-	QString error;
-	if (!ReadUserActor(gqlRequest, actor, error)){
-		response.errorMessage = error;
+	if (!serverProductId.isEmpty()){
+		actor.productId = serverProductId;
+		actor.userId = arguments.input ? arguments.input->userId.value_or(QByteArray()) : QByteArray();
+		if (actor.userId.isEmpty()){
+			response.errorMessage = QStringLiteral("The user is required");
 
-		return response;
+			return response;
+		}
+	}
+	else{
+		QString error;
+		if (!ReadUserActor(gqlRequest, actor, error)){
+			response.errorMessage = error;
+
+			return response;
+		}
 	}
 
 	if (actor.productId.isEmpty()){
@@ -843,7 +860,7 @@ sdlauth::CGetContractGrantablePermissionsPayload CContractControllerComp::OnGetC
 
 	QByteArrayList permissionIds;
 	if (!m_contractManagerCompPtr->GetGrantablePermissions(actor, permissionIds, error)){
-		response.errorMessage = error;
+		response.errorMessage = TranslateContractManagerMessage(m_translationManagerCompPtr.GetPtr(), gqlRequest, error);
 
 		return response;
 	}

@@ -453,9 +453,10 @@ bool CTestCollectionComp::GetFieldValue(const istd::IChangeable& object, const Q
 			value = tenantPtr->GetTenantName();
 			return true;
 		}
-		isKnown = fieldId == "OwnerId" || fieldId == "CreatorId" || fieldId == "ParentTenantId" || fieldId == "Id";
+		isKnown = fieldId == "OwnerId" || fieldId == "CreatorId" || fieldId == "CreatorTenantId" || fieldId == "ParentTenantId" || fieldId == "Id";
 		rawValue = fieldId == "OwnerId" ? tenantPtr->GetOwnerId()
 					: fieldId == "CreatorId" ? tenantPtr->GetCreatorId()
+					: fieldId == "CreatorTenantId" ? tenantPtr->GetCreatorTenantId()
 					: fieldId == "ParentTenantId" ? tenantPtr->GetParentTenantId()
 					: tenantPtr->GetTenantId();
 	}

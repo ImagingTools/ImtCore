@@ -858,6 +858,66 @@ QtObject {
 		input.destroy()
 	}
 
+	// --- The partners the organization of the session set up ---
+	property Component __partnerTenantRequestComp: Component {
+		GqlSdlRequestSender {
+			id: partnerTenantSender
+			permissionPath: root.permissionPath
+
+			property string failureText: ""
+			property var callback: null
+
+			function complete(data, errorText) {
+				var done = partnerTenantSender.callback
+				if (!done)
+					return
+				partnerTenantSender.callback = null
+				partnerTenantSender.destroy()
+				done(data, errorText)
+			}
+
+			function onResult(data) {
+				if (!data || data.errorMessage)
+					partnerTenantSender.complete(null, data && data.errorMessage ? data.errorMessage : partnerTenantSender.failureText)
+				else
+					partnerTenantSender.complete(data, "")
+			}
+
+			function onError(message, type) {
+				partnerTenantSender.complete(null, message || partnerTenantSender.failureText)
+			}
+
+			onFinished: {
+				if (status < 0)
+					partnerTenantSender.complete(null, partnerTenantSender.failureText)
+			}
+		}
+	}
+	property Component __getPartnerTenantInputComp: Component { GetPartnerTenantInput {} }
+	property Component __setPartnerTenantPermissionsInputComp: Component { SetPartnerTenantPermissionsInput {} }
+
+	function fetchPartnerTenant(partnerId, callback) {
+		var sender = root.__partnerTenantRequestComp.createObject(root, {"gqlCommandId": ImtauthTenantsSdlCommandIds.s_getPartnerTenant,
+																		 "failureText": qsTr("Could not load the permissions of the partner")})
+		sender.callback = function(data, errorText) {
+			callback(data ? data.tenant : null, errorText)
+		}
+		var input = root.__getPartnerTenantInputComp.createObject(root)
+		input.fromObject({"tenantId": partnerId})
+		sender.send(input)
+		input.destroy()
+	}
+
+	function setPartnerTenantPermissions(partnerId, permissionIds, callback) {
+		var sender = root.__partnerTenantRequestComp.createObject(root, {"gqlCommandId": ImtauthTenantsSdlCommandIds.s_setPartnerTenantPermissions, "requestType": 1,
+																		 "failureText": qsTr("Could not change the permissions of the partner")})
+		sender.callback = callback
+		var input = root.__setPartnerTenantPermissionsInputComp.createObject(root)
+		input.fromObject({"tenantId": partnerId, "tenantPermissions": permissionIds})
+		sender.send(input)
+		input.destroy()
+	}
+
 	// By the connection code of the organization, or to an organization found in the directory
 	function createConnectionRequest(sourceTenantId, connectionCode, message, targetTenantId) {
 		root.__createConnectionRequestInput.m_sourceTenantId = sourceTenantId || root.tenantId || ""

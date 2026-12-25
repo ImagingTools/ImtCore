@@ -185,6 +185,22 @@ void CTenantInfo::SetParentTenantId(const QByteArray& parentTenantId)
 }
 
 
+QByteArray CTenantInfo::GetCreatorTenantId() const
+{
+	return m_creatorTenantId;
+}
+
+
+void CTenantInfo::SetCreatorTenantId(const QByteArray& creatorTenantId)
+{
+	if (m_creatorTenantId != creatorTenantId){
+		istd::CChangeNotifier notifier(this);
+
+		m_creatorTenantId = creatorTenantId;
+	}
+}
+
+
 int CTenantInfo::GetDepth() const
 {
 	return m_depth;
@@ -289,6 +305,11 @@ bool CTenantInfo::Serialize(iser::IArchive& archive)
 	retVal = retVal && archive.Process(m_materializedPath);
 	retVal = retVal && archive.EndTag(materializedPathTag);
 
+	iser::CArchiveTag creatorTenantIdTag("CreatorTenantId", "Creator Tenant ID", iser::CArchiveTag::TT_LEAF);
+	retVal = retVal && archive.BeginTag(creatorTenantIdTag);
+	retVal = retVal && archive.Process(m_creatorTenantId);
+	retVal = retVal && archive.EndTag(creatorTenantIdTag);
+
 	return retVal;
 }
 
@@ -318,6 +339,7 @@ bool CTenantInfo::CopyFrom(const IChangeable& object, CompatibilityMode /*mode*/
 
 		m_tenantPermissions = sourcePtr->m_tenantPermissions;
 		m_parentTenantId = sourcePtr->m_parentTenantId;
+		m_creatorTenantId = sourcePtr->m_creatorTenantId;
 		m_depth = sourcePtr->m_depth;
 		m_materializedPath = sourcePtr->m_materializedPath;
 
@@ -372,6 +394,7 @@ bool CTenantInfo::ResetData(CompatibilityMode /*mode*/)
 
 	m_tenantPermissions.clear();
 	m_parentTenantId.clear();
+	m_creatorTenantId.clear();
 	m_depth = 0;
 	m_materializedPath.clear();
 

@@ -304,6 +304,7 @@ bool CheckTenantPermissionsChange(
 			const QByteArray& creatorId,
 			const QByteArray& ownerId,
 			const QByteArray& parentTenantId,
+			const QByteArray& creatorTenantId,
 			const QByteArrayList& currentPermissions,
 			const QByteArrayList& newPermissions,
 			const QByteArray& contextUserId,
@@ -314,7 +315,7 @@ bool CheckTenantPermissionsChange(
 		return true;
 	}
 
-	if (!imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, contextUserId, isSuperuser)){
+	if (!imtauth::IsTenantPermissionScopeEditor(creatorId, ownerId, parentTenantId, creatorTenantId, contextUserId, isSuperuser)){
 		errorMessage = QStringLiteral("Only the creator of the organization, the owner of a sub-organization or the superuser can change its permissions");
 		return false;
 	}
@@ -326,6 +327,36 @@ bool CheckTenantPermissionsChange(
 				errorMessage = QStringLiteral("Permission '%1' is not available to the parent organization").arg(QString::fromUtf8(permission));
 				return false;
 			}
+		}
+	}
+
+	return creatorTenantId.isEmpty() || CheckPartnerTenantPermissions(tenantManager, creatorTenantId, newPermissions, errorMessage);
+}
+
+
+bool CheckPartnerTenantPermissions(
+			const imtauth::ITenantManager& tenantManager,
+			const QByteArray& creatorTenantId,
+			const QByteArrayList& permissions,
+			QString& errorMessage)
+{
+	bool isRead = false;
+	const imtauth::ITenantInfoUniquePtr creatorTenantPtr = tenantManager.GetTenant(creatorTenantId, &isRead);
+	if (!isRead){
+		errorMessage = QStringLiteral("The organization that set this one up could not be read. Try again.");
+		return false;
+	}
+
+	if (!creatorTenantPtr.IsValid()){
+		errorMessage = QStringLiteral("The organization that set this one up no longer exists");
+		return false;
+	}
+
+	const QByteArrayList creatorPermissions = creatorTenantPtr->GetTenantPermissions();
+	for (const QByteArray& permission : permissions){
+		if (!imtauth::HasPermission(creatorPermissions, permission, false)){
+			errorMessage = QStringLiteral("Permission '%1' is not available to the organization that set this one up").arg(permission);
+			return false;
 		}
 	}
 

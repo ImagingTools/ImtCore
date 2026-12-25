@@ -211,7 +211,9 @@ ViewBase {
 
 	function __infoText() {
 		if (!permissionsPage.__canEditPermissions) {
-			var creatorName = permissionsPage.tenantData ? permissionsPage.tenantData.m_creatorName : ""
+			// A partner organization has its scope from the organization that set it up
+			var creatorTenantName = permissionsPage.tenantData ? (permissionsPage.tenantData.m_creatorTenantName || "") : ""
+			var creatorName = creatorTenantName !== "" ? creatorTenantName : permissionsPage.tenantData ? permissionsPage.tenantData.m_creatorName : ""
 			var chosenBy = creatorName !== ""
 				? qsTr("The permissions of this organization are chosen by its creator %1.").arg(creatorName)
 				: qsTr("The permissions of this organization are chosen by its creator.")

@@ -24,6 +24,17 @@ TestCase {
 		}
 	}
 
+	Component {
+		id: stateManagerComp
+
+		TenantEditorStateManager {
+			tenantData: QtObject {
+				property string m_id: "t1"
+				property var m_currentUserOrganizationPermissions: ["/OrganizationManagement/Connections/ViewCode"]
+			}
+		}
+	}
+
 	function onRegister(parameters){
 		let commands = testCase.registeredCommands.slice()
 		commands.push(parameters["Client"].gqlCommandId)
@@ -145,6 +156,23 @@ TestCase {
 		ApplicationInfoProvider.tenantsEnabled = previousTenantsEnabled
 		verify(registered.indexOf("OnMembershipNotification") >= 0, "Registered: " + registered)
 		compare(registered.indexOf("OnTenantsCollectionChanged"), -1)
+	}
+
+	// The installation may have no connection codes: the pages then do not offer to connect by a code
+	function test_theConnectionCodesAreReadOnSignIn(){
+		let previousTenantsEnabled = ApplicationInfoProvider.tenantsEnabled
+		ApplicationInfoProvider.tenantsEnabled = true
+		let stateManager = createTemporaryObject(stateManagerComp, testCase)
+		verify(stateManager.canViewOrganizationConnectionCode)
+
+		GqlTestTransport.queueResponse("GetConnectionCodeSettings", JSON.stringify({"data": {"GetConnectionCodeSettings": {"enabled": false}}}))
+		signIn()
+		AuthorizationController.loggedIn()
+		tryCompare(AuthorizationController, "connectionCodesEnabled", false)
+		verify(!stateManager.canViewOrganizationConnectionCode, "The permission alone shows no code")
+
+		AuthorizationController.connectionCodesEnabled = true
+		ApplicationInfoProvider.tenantsEnabled = previousTenantsEnabled
 	}
 
 	function membershipRemoved(tenantId, userId){

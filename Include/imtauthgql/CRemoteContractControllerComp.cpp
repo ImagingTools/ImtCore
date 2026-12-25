@@ -6,6 +6,7 @@
 #include <imtauth/IDocumentShareInfo.h>
 #include <imtsdl/imtsdl.h>
 #include <imtsdl/TElementList.h>
+#include <imtgql/CGqlContext.h>
 #include <imtgql/CGqlRequest.h>
 #include <GeneratedFiles/imtauthsdl/SDL/1.0/CPP/Contracts.h>
 
@@ -105,9 +106,7 @@ imtauth::RelatedTenantInfos CRemoteContractControllerComp::GetRelatedTenants(con
 	}
 
 	// The authorization server answers for the product the request goes with
-	const imtgql::IGqlContext* contextPtr = imtgql::CGqlRequestContextManager::GetContext();
-	const QByteArray contextProductId = (contextPtr != nullptr) ? contextPtr->GetProductId() : QByteArray();
-	if (productId.isEmpty() || (!contextProductId.isEmpty() && contextProductId != productId)){
+	if (!IsRequestProduct(productId) || !SetServerContext(productId, gqlRequest)){
 		return retVal;
 	}
 
@@ -208,9 +207,9 @@ imtauth::RelatedTenantInfos CRemoteContractControllerComp::GetPersonalShareTarge
 		*isReadPtr = false;
 	}
 
-	// The authorization server answers only for the user of the request
+	// The authorization server answers only for the user of the request, or for the user this server names when there is no caller
 	const imtgql::IGqlContext* contextPtr = imtgql::CGqlRequestContextManager::GetContext();
-	if (userId.isEmpty() || contextPtr == nullptr || contextPtr->GetUserId() != userId || !IsRequestProduct(productId)){
+	if (userId.isEmpty() || (contextPtr != nullptr && contextPtr->GetUserId() != userId) || !IsRequestProduct(productId)){
 		return retVal;
 	}
 
@@ -220,8 +219,13 @@ imtauth::RelatedTenantInfos CRemoteContractControllerComp::GetPersonalShareTarge
 		arguments.input->contractId = contractId;
 	}
 
+	if (contextPtr == nullptr){
+		arguments.input->userId = userId;
+	}
+
 	imtgql::CGqlRequest gqlRequest;
-	if (!sdlauth::CGetPersonalShareTargetsGqlRequest::SetupGqlRequest(gqlRequest, arguments)){
+	if (		!sdlauth::CGetPersonalShareTargetsGqlRequest::SetupGqlRequest(gqlRequest, arguments) ||
+				!SetServerContext(productId, gqlRequest)){
 		return retVal;
 	}
 
@@ -699,6 +703,28 @@ sdl::V1_0::imtauth::CContractCommandPayload CRemoteContractControllerComp::OnSet
 			QString& errorMessage) const
 {
 	return SendModelRequest<sdl::V1_0::imtauth::CContractCommandPayload>(gqlRequest, errorMessage);
+}
+
+
+// private methods
+
+bool CRemoteContractControllerComp::SetServerContext(const QByteArray& productId, imtgql::CGqlRequest& gqlRequest) const
+{
+	if (imtgql::CGqlRequestContextManager::GetContext() != nullptr){
+		return true;
+	}
+
+	const QByteArray serverToken = m_serverCredentialCompPtr.IsValid() ? m_serverCredentialCompPtr->GetServerToken() : QByteArray();
+	if (serverToken.isEmpty()){
+		return false;
+	}
+
+	imtgql::IGqlContextUniquePtr contextPtr(new imtgql::CGqlContext);
+	contextPtr->SetToken(serverToken);
+	contextPtr->SetProductId(productId);
+	gqlRequest.SetGqlContext(imtgql::IGqlContextSharedPtr::CreateFromUnique(std::move(contextPtr)));
+
+	return true;
 }
 
 

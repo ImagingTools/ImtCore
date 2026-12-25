@@ -116,6 +116,13 @@ public:
 				const QByteArray& /*ownerId*/ = QByteArray(),
 				const QByteArray& /*creatorId*/ = QByteArray(),
 				const QByteArray& /*parentTenantId*/ = QByteArray()) override { return {}; }
+	virtual QByteArray CreatePartnerTenant(
+				const QByteArray& /*tenantId*/,
+				const QString& /*tenantName*/,
+				const QString& /*description*/,
+				const QByteArray& /*ownerId*/,
+				const QByteArray& /*creatorTenantId*/,
+				const QByteArrayList& /*permissions*/) override { return {}; }
 	virtual bool RemoveTenant(const QByteArray& /*tenantId*/) override { return false; }
 	virtual bool UpdateTenant(
 				const QByteArray& tenantId,
@@ -878,6 +885,50 @@ void CTenantUpdateControllerTest::testUnchangedFields_NeedNoRight()
 	CFixture::SetMembers(input, {s_annaId, s_borisId});
 	QCOMPARE(fixture.Update(s_annaId, input), QString());
 	QCOMPARE(fixture.memberships->m_members.size(), 3);
+}
+
+
+void CTenantUpdateControllerTest::testMissingInput_IsRefused_data()
+{
+	QTest::addColumn<QByteArray>("commandId");
+
+	const QByteArrayList commandIds = {
+		sdlauth::CGetTenantGqlRequest::GetCommandId(),
+		sdlauth::CGetTenantPermissionsGqlRequest::GetCommandId(),
+		sdlauth::CGetPartnerTenantGqlRequest::GetCommandId(),
+		sdlauth::CGetConnectionCodeGqlRequest::GetCommandId(),
+		sdlauth::CCreateTenantGqlRequest::GetCommandId(),
+		sdlauth::CUpdateTenantGqlRequest::GetCommandId(),
+		sdlauth::CRemoveTenantGqlRequest::GetCommandId(),
+		sdlauth::CSetTenantActiveGqlRequest::GetCommandId(),
+		sdlauth::CCreatePartnerTenantGqlRequest::GetCommandId(),
+		sdlauth::CSetPartnerTenantPermissionsGqlRequest::GetCommandId(),
+		sdlauth::CCreateConnectionRequestGqlRequest::GetCommandId(),
+		sdlauth::CRemoveConnectionGqlRequest::GetCommandId()
+	};
+
+	for (const QByteArray& commandId : commandIds){
+		QTest::newRow(commandId.constData()) << commandId;
+	}
+}
+
+
+void CTenantUpdateControllerTest::testMissingInput_IsRefused()
+{
+	QFETCH(QByteArray, commandId);
+
+	CFixture fixture;
+
+	imtgql::CGqlRequest request;
+	request.SetCommandId(commandId);
+	request.SetGqlContext(fixture.MakeContext(s_olgaId));
+
+	// The handlers read the input without a check, so the request must not reach them
+	const imtgql::IGqlRequestHandler& handler = *fixture.controller;
+	QString errorMessage;
+	handler.CreateResponse(request, errorMessage);
+	QVERIFY(errorMessage.contains(QString::fromUtf8(commandId)));
+	QVERIFY(fixture.IsUntouched());
 }
 
 

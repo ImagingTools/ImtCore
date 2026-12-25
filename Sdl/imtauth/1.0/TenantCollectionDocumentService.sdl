@@ -30,11 +30,11 @@ type SetTenantPropertiesInput {
 }
 
 type Query {
-	GetTenantRepresentation(input: DocumentId): TenantData!
-	GetTenantProperties(input: DocumentId): TenantProperties!
+	GetTenantRepresentation(input: DocumentId!): TenantData!
+	GetTenantProperties(input: DocumentId!): TenantProperties!
 }
 
 type Mutation {
-	UpdateTenantFromRepresentation(input: UpdateTenantFromRepresentationInput): DocumentOperationStatus!
-	SetTenantProperties(input: SetTenantPropertiesInput): DocumentOperationStatus!
+	UpdateTenantFromRepresentation(input: UpdateTenantFromRepresentationInput!): DocumentOperationStatus!
+	SetTenantProperties(input: SetTenantPropertiesInput!): DocumentOperationStatus!
 }

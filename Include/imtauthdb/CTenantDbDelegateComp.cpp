@@ -34,6 +34,10 @@ void CTenantDbDelegateComp::OnComponentCreated()
 {
 	BaseClass::OnComponentCreated();
 
+	if (!EnsureColumns()){
+		SendErrorMessage(0, QStringLiteral("The columns of the organizations could not be added"), QStringLiteral("CTenantDbDelegateComp"));
+	}
+
 	if (!CreatePermissionsTableIfNeeded()){
 		qWarning() << "CTenantDbDelegateComp: TenantPermissions table auto-creation failed";
 	}
@@ -103,14 +107,18 @@ istd::IChangeableUniquePtr CTenantDbDelegateComp::CreateObjectFromRecord(
 		tenantPtr->SetUpdatedAt(dt.isValid() ? dt.toString(Qt::ISODateWithMs) : val.toString());
 	}
 
-	// Load permissions from the TenantPermissions table
-	if (record.contains("Id")){
-		QByteArrayList permissions = LoadTenantPermissions(imtdb::VariantToByteArray(record.value("Id")));
-		tenantPtr->SetTenantPermissions(permissions);
+	// A failed read must not turn into an empty permission list on the next save.
+	QByteArrayList permissions;
+	if (!LoadTenantPermissions(tenantPtr->GetTenantId(), permissions)){
+		return nullptr;
 	}
+	tenantPtr->SetTenantPermissions(permissions);
 
 	if (record.contains("ParentTenantId")){
 		tenantPtr->SetParentTenantId(imtdb::VariantToByteArray(record.value("ParentTenantId")));
+	}
+	if (record.contains("CreatorTenantId")){
+		tenantPtr->SetCreatorTenantId(imtdb::VariantToByteArray(record.value("CreatorTenantId")));
 	}
 
 	return tenantPtr;
@@ -144,12 +152,19 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 	QString creatorId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetCreatorId()) : QString());
 	bool isActive = tenantPtr != nullptr ? tenantPtr->IsActive() : true;
 	QString parentTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetParentTenantId()) : QString());
+	QString creatorTenantId = imtdb::EscapeSql(tenantPtr != nullptr ? QString::fromUtf8(tenantPtr->GetCreatorTenantId()) : QString());
 	QString now = imtdb::UtcNow();
 
-	result.query = QString(
+	// Reserve a client-chosen identity in the transaction that creates the partner. The reservation survives deletion.
+	if (!creatorTenantId.isEmpty()){
+		result.query = QStringLiteral(R"(INSERT INTO "%1_ReservedIds" ("Id") VALUES ('%2');)")
+					.arg(*m_tableNameAttrPtr, id.toLower()).toUtf8();
+	}
+
+	result.query += QString(
 		"INSERT INTO \"%1\" (\"Id\", \"Name\", \"Description\", \"OwnerId\", \"CreatorId\", \"IsActive\", \"CreatedAt\", \"UpdatedAt\", "
-		"\"ParentTenantId\") "
-		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10');")
+		"\"ParentTenantId\", \"CreatorTenantId\") "
+		"VALUES ('%2', '%3', '%4', '%5', '%6', %7, '%8', '%9', '%10', '%11');")
 		.arg(
 					*m_tableNameAttrPtr,
 					id,
@@ -160,7 +175,8 @@ CTenantDbDelegateComp::NewObjectQuery CTenantDbDelegateComp::CreateNewObjectQuer
 					isActive ? "true" : "false",
 					now,
 					now,
-					parentTenantId).toUtf8();
+					parentTenantId,
+					creatorTenantId).toUtf8();
 
 	// Append permissions insert if tenant has permissions
 	if (tenantPtr != nullptr){
@@ -189,6 +205,7 @@ QByteArray CTenantDbDelegateComp::CreateUpdateObjectQuery(
 	QString escapedId = imtdb::EscapeSql(QString::fromUtf8(objectId));
 	QString now = imtdb::UtcNow();
 
+	// The organization that set this one up is stored only with the new organization: no change of a document replaces it
 	return QString(
 		"UPDATE \"%1\" SET "
 		"\"Name\"='%2', "
@@ -225,7 +242,12 @@ QByteArray CTenantDbDelegateComp::CreateDeleteObjectsQuery(
 
 	const QString idsJoined = imtdb::SqlValueList(objectIds);
 
-	QByteArray result;
+	// Ordinary organizations and those predating partner setup need a permanent reservation as well.
+	QByteArray result = QStringLiteral(
+				R"(INSERT INTO "%1_ReservedIds" ("Id") SELECT LOWER(CAST("Id" AS TEXT)) FROM "%1" )"
+				R"(WHERE "Id" IN (%2) ON CONFLICT ("Id") DO NOTHING;)")
+				.arg(*m_tableNameAttrPtr, idsJoined).toUtf8();
+
 	// Delete permissions first (explicit for DBs where FK CASCADE may not be enforced)
 	for (const QByteArray& id : objectIds){
 		result += CreatePermissionsDeleteQuery(id);
@@ -381,6 +403,16 @@ QByteArray CTenantDbDelegateComp::GetSelectionQuery(
 {
 	if (!objectId.isEmpty()){
 		return BaseClass::GetSelectionQuery(objectId, offset, count, paramsPtr);
+	}
+
+	if (paramsPtr != nullptr && paramsPtr->GetParamIds().contains("ReservedTenantId")){
+		const iprm::TParamsPtr<iprm::IIdParam> reservedIdParamPtr(paramsPtr, "ReservedTenantId");
+		if (!reservedIdParamPtr.IsValid()){
+			return QByteArray();
+		}
+
+		return QStringLiteral(R"(SELECT "Id" FROM "%1_ReservedIds" WHERE "Id"='%2')")
+					.arg(*m_tableNameAttrPtr, imtdb::EscapeSql(QString::fromUtf8(reservedIdParamPtr->GetId()).toLower())).toUtf8();
 	}
 
 	QByteArray userId = ExtractUserId(paramsPtr);
@@ -556,6 +588,36 @@ bool CTenantDbDelegateComp::CreateAuxTableIfNeeded(bool autoCreate, const QStrin
 }
 
 
+bool CTenantDbDelegateComp::EnsureColumns()
+{
+	const QString tableName = QString::fromUtf8(*m_tableNameAttrPtr);
+	if (!m_databaseEngineCompPtr.IsValid() || !TableExists(tableName)){
+		return true;
+	}
+
+	if (!imtdb::AddColumnIfMissing(
+				*m_databaseEngineCompPtr,
+				QStringLiteral(R"("%1")").arg(tableName),
+				QStringLiteral("CreatorTenantId"),
+				QStringLiteral("TEXT"))){
+		return false;
+	}
+
+	const QStringList statements = {
+				QStringLiteral(R"(CREATE TABLE IF NOT EXISTS "%1_ReservedIds" ("Id" TEXT PRIMARY KEY))").arg(tableName),
+				QStringLiteral(R"(CREATE INDEX IF NOT EXISTS "IX_%1_CreatorTenantId" ON "%1" ("CreatorTenantId"))").arg(tableName)};
+	for (const QString& statement : statements){
+		QSqlError error;
+		m_databaseEngineCompPtr->ExecSqlQuery(statement.toUtf8(), &error);
+		if (error.type() != QSqlError::NoError){
+			return false;
+		}
+	}
+
+	return true;
+}
+
+
 bool CTenantDbDelegateComp::CreatePermissionsTableIfNeeded()
 {
 	const bool autoCreate = m_autoCreatePermissionsTableAttrPtr.IsValid() ? *m_autoCreatePermissionsTableAttrPtr : false;
@@ -564,11 +626,10 @@ bool CTenantDbDelegateComp::CreatePermissionsTableIfNeeded()
 }
 
 
-QByteArrayList CTenantDbDelegateComp::LoadTenantPermissions(const QByteArray& tenantId) const
+bool CTenantDbDelegateComp::LoadTenantPermissions(const QByteArray& tenantId, QByteArrayList& permissions) const
 {
-	QByteArrayList result;
 	if (!m_databaseEngineCompPtr.IsValid() || tenantId.isEmpty()){
-		return result;
+		return false;
 	}
 
 	QString permissionsTableName = QString::fromUtf8(*m_permissionsTableNameAttrPtr);
@@ -586,13 +647,21 @@ QByteArrayList CTenantDbDelegateComp::LoadTenantPermissions(const QByteArray& te
 
 	QSqlError sqlError;
 	QSqlQuery sqlQuery = m_databaseEngineCompPtr->ExecSqlQuery(queryStr.toUtf8(), &sqlError);
-	if (sqlError.type() == QSqlError::NoError){
-		while (sqlQuery.next()){
-			result.append(imtdb::VariantToByteArray(sqlQuery.value(0)));
-		}
+	if (sqlError.isValid() || !sqlQuery.isActive()){
+		return false;
 	}
 
-	return result;
+	QByteArrayList result;
+	while (sqlQuery.next()){
+		result.append(imtdb::VariantToByteArray(sqlQuery.value(0)));
+	}
+	if (sqlQuery.lastError().isValid()){
+		return false;
+	}
+
+	permissions = result;
+
+	return true;
 }
 
 

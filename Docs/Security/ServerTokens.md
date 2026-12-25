@@ -39,6 +39,10 @@ the handlers of the receiver check a request through a server as they check any 
 - **What a connected product does for itself and its users needs no permission:** signing its users in, their sessions and
   profiles, their notifications and personal tokens, publishing its permission tree, sending notifications to its own users.
   The handlers limit these to the product of the server and to the user of the request.
+- **What a server reads of the organizations with no user at hand**, such as for a background task: the contracts of an
+  organization (`GetRelatedTenants`) and of a person it names (`GetPersonalShareTargets` with `userId`), both of its product
+  only, and a group by its ID (`GetObjectData` of `Groups`), for which its token needs `/Administration/Groups/View`.
+  The lists of groups and every change stay within the organizations. A request the server forwards gets none of this.
 - The permissions of a member inside an organization are a mechanism of their own and are not bounded by the token.
 
 User permissions include feature requirements **before** they are intersected with token scopes.
@@ -567,6 +571,8 @@ A server that reads from the receiver on its own, with no caller, such as a back
 `UseServerTokenWithoutCaller` of `AuthorizableServerFramework` (or of the remote repository). Such a request of a remote
 collection then carries the server token as its authentication and has the permissions of the token only. It is off by default.
 A request for a caller never carries it, an anonymous one included. It needs a receiver that has server tokens enabled.
+`imtauthgql::CRemoteContractControllerComp` reads the contracts the same way as soon as it has a `ServerCredentialProvider`,
+which `PumaGQLClientEngine` gives it: without a caller the request carries the server token, without a token it is not sent.
 
 The server of a product must set `ApplicationInfo` for the secret store: the file lies in the data folder of that application only
 if the product names it. Without it the folder is the shared one of the system, and two servers on one machine would share one

@@ -105,7 +105,8 @@ CCacheTableBuilderCompBase::BuildResult CCacheTableBuilderCompBase::ApplyChanges
 		return retVal;
 	}
 
-	if (!LoadRows(connection, stagingTableName, lastSourceUpdateTime, retVal)){
+	QStringList removedIds;
+	if (!StageChanges(connection, stagingTableName, lastSourceUpdateTime, retVal, removedIds)){
 		return retVal;
 	}
 
@@ -137,15 +138,16 @@ CCacheTableBuilderCompBase::BuildResult CCacheTableBuilderCompBase::ApplyChanges
 		retVal.rowsWritten = changedCount;
 	}
 
-	if (sqlError.type() == QSqlError::NoError && !RemoveDeletedRows(connection, lastSourceUpdateTime, retVal)){
+	if (sqlError.type() != QSqlError::NoError){
 		connection.CancelTransaction();
+		retVal.errorMessage = QStringLiteral("Unable to merge %1 changes. Error: %2").arg(tableName, sqlError.text());
 
 		return retVal;
 	}
 
-	if (sqlError.type() != QSqlError::NoError){
+	if ((!removedIds.isEmpty() && !DeleteRowsById(connection, removedIds, retVal))
+				|| !RemoveDeletedRows(connection, lastSourceUpdateTime, retVal)){
 		connection.CancelTransaction();
-		retVal.errorMessage = QStringLiteral("Unable to merge %1 changes. Error: %2").arg(tableName, sqlError.text());
 
 		return retVal;
 	}
@@ -165,6 +167,54 @@ CCacheTableBuilderCompBase::BuildResult CCacheTableBuilderCompBase::ApplyChanges
 
 
 // protected methods
+
+bool CCacheTableBuilderCompBase::StageChanges(
+			imtduckdb::IDuckConnection& connection,
+			const QString& tableName,
+			const QDateTime& since,
+			BuildResult& result,
+			QStringList& /*removedIds*/) const
+{
+	return LoadRows(connection, tableName, since, result);
+}
+
+
+bool CCacheTableBuilderCompBase::DeleteRowsById(
+			imtduckdb::IDuckConnection& connection,
+			const QStringList& documentIds,
+			BuildResult& result) const
+{
+	QByteArrayList ids;
+	ids.reserve(documentIds.size());
+	for (const QString& documentId : documentIds){
+		ids.append(documentId.toUtf8());
+	}
+
+	const QString quotedIds = imtdb::SqlValueList(ids);
+	const QString removedCondition = QStringLiteral(R"(%1 IN (%2))")
+										 .arg(imtdb::QuoteIdentifier(GetObjectIdColumn()), quotedIds);
+	QString logError;
+	if (!CCacheChangeLog::RecordRemoved(connection, GetCacheTableName(), GetKeyColumn(), removedCondition, logError)){
+		result.errorMessage = QStringLiteral("Unable to log the removed rows of %1. Error: %2").arg(GetCacheTableName(), logError);
+
+		return false;
+	}
+
+	const QString deletionQuery = QStringLiteral(R"(DELETE FROM %1 WHERE %2)")
+									.arg(imtdb::QuoteIdentifier(GetCacheTableName()), removedCondition);
+	QSqlError sqlError;
+	const QSqlQuery deletion = connection.ExecSqlQuery(deletionQuery.toUtf8(), &sqlError);
+	if (sqlError.type() != QSqlError::NoError){
+		result.errorMessage = QStringLiteral("Unable to delete removed rows from %1. Error: %2").arg(GetCacheTableName(), sqlError.text());
+
+		return false;
+	}
+
+	result.rowsDeleted += qMax(0, deletion.numRowsAffected());
+
+	return true;
+}
+
 
 bool CCacheTableBuilderCompBase::RemoveDeletedRows(
 			imtduckdb::IDuckConnection& /*connection*/,

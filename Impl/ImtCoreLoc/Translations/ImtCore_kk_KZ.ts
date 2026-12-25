@@ -3444,8 +3444,8 @@
         <translation>Құпия сөзді өзгерту мүмкін болмады.</translation>
     </message>
     <message>
-        <source>Your password has expired</source>
-        <translation>Құпия сөздің мерзімі аяқталды</translation>
+        <source>Set a new password</source>
+        <translation>Жаңа құпия сөз орнатыңыз</translation>
     </message>
     <message>
         <source>Unable to register the user</source>
@@ -3707,6 +3707,19 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtauthgui/ui_CContactInfoEditorComp.h" line="-1"/>
         <source>Street</source>
         <translation>Көше</translation>
+    </message>
+</context>
+<context>
+    <name>CContractManagerComp</name>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The product has not given its permissions to the authorization server yet. Enable the server tokens in the settings of the authorization server and authorize the server of the product there</source>
+        <translation>Өнім өз рұқсаттарын авторизация серверіне әлі берген жоқ. Авторизация серверінің параметрлерінде сервер токендерін қосып, сол жерде өнім серверін авторизациялаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Include/imtauth/CContractManagerComp.cpp" line="+1"/>
+        <source>The permissions of the product could not be read</source>
+        <translation>Өнімнің рұқсаттарын оқу мүмкін болмады</translation>
     </message>
 </context>
 <context>

@@ -115,6 +115,7 @@ const scene = {
     roots: [],
     element: null,
     grabber: null,
+    nativeReceiver: null,       // the TextInput or TextEdit whose native control has the press
     pressedButtons: NoButton,
     hovered: [],
     hoverHandlers: new Set(),   // the hovered HoverHandlers
@@ -189,6 +190,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             return
         }
         scene.grabber = null
+        scene.nativeReceiver = null
         endPassive(true)
         let filtered = new Set()
         // once an item has the press, the items below it only give it to their handlers (handlersOnly of
@@ -212,6 +214,7 @@ function press(x, y, button, buttons, modifiers, doubleClick, native = null){
             }
             if(native && item === native){
                 reached = true
+                scene.nativeReceiver = native
                 handlersOnly = true
                 continue
             }
@@ -280,9 +283,14 @@ function release(x, y, button, buttons, modifiers){
             let p = local(grabber, x, y)
             if(!filter.filtered && grabber.$mouseRelease) grabber.$mouseRelease(p.x, p.y, button, buttons, modifiers)
             else if(filter.filtered && grabber.$ungrabMouse) grabber.$ungrabMouse()
+        } else if(!buttons && scene.nativeReceiver && !(scene.nativeReceiver.$f & engine.DESTROYED)){
+            // the native control has no grab here, but a Flickable around it saw the press and waits for the release:
+            // still pressed, it would not end its next movement and take the press after it
+            filterChildEvent('release', scene.nativeReceiver, x, y, buttons, null)
         }
         if(!buttons){
             scene.grabber = null
+            scene.nativeReceiver = null
             hover(x, y, modifiers)
         }
     })

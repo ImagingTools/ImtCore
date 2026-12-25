@@ -117,6 +117,8 @@ private:
 	QList<PendingMemberEvent> m_pendingMemberEvents;
 	// An empty tenant id requests a sweep of all tenants, for group and user collection changes.
 	QSet<QByteArray> m_pendingAudienceChanges;
+	// Changed users: only the contracts that can concern them are checked, not those of a whole organization.
+	QSet<QByteArray> m_pendingAudienceUsers;
 	QSet<QByteArray> m_pendingAudienceContracts;
 	QSet<QByteArray> m_retiredOfferContracts;
 	QSet<QByteArray> m_visitedEndedContracts;
