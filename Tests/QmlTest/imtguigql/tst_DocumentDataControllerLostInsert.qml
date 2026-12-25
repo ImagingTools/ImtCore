@@ -67,6 +67,23 @@ TestCase {
 		compare(commandCount("TextAdd"), 1)
 	}
 
+	function test_aFailedQuestionIsAskedAgain(){
+		let controller = newController()
+
+		// The document is stored, but the server could not read it just now
+		GqlTestTransport.queueResponse("TextItem", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		GqlTestTransport.queueResponse("TextAdd", '{"errors":[{"message":"Object already exists","extensions":{"type":"Warning"}}]}')
+		controller.insertDocument()
+		tryCompare(controller, "errorCount", 2)
+		compare(controller.savedCount, 0)
+
+		GqlTestTransport.queueResponse("TextItem", '{"data":{"TextItem":{"text":"mine"}}}')
+		GqlTestTransport.queueResponse("TextUpdate", '{"data":{"TextUpdate":{"id":"d1"}}}')
+		controller.insertDocument()
+		tryCompare(controller, "savedCount", 1)
+		compare(commandCount("TextUpdate"), 1)
+	}
+
 	function test_aNewDocumentThatWasNotStoredIsInsertedAgain(){
 		let controller = newController()
 

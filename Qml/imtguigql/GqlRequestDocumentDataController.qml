@@ -27,7 +27,8 @@ QtObject {
 	property string addPermissionPath: "";
 	property string updatePermissionPath: "";
 
-	// The answer to the insertion was lost: it is not known whether the server has stored the new document
+	// The answer to the insertion was lost: until an insertion succeeds it is not known whether the server has stored the
+	// new document. The server refuses to insert it twice
 	property bool isInsertUnanswered: false
 
 	property string subscriptionCommandId;
@@ -159,7 +160,6 @@ QtObject {
 			documentModel.m_id = documentId;
 		}
 
-		container.isInsertUnanswered = false
 		gqlAddModel.save();
 	}
 
@@ -418,6 +418,7 @@ QtObject {
 						documentId = dataObject["id"];
 					}
 
+					container.isInsertUnanswered = false
 					container.saved(documentId, "");
 				}
 			}

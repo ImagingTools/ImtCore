@@ -17,9 +17,6 @@ Item {
 	// Only the lists of documents which can be shared give the access of their rows
 	property bool accessKnown: false
 
-	// The server refused the question itself, e.g. it does not know the command
-	property bool isRefused: false
-
 	Connections {
 		target: objectAccessFollower.collectionView
 		ignoreUnknownSignals: true
@@ -50,7 +47,7 @@ Item {
 	}
 
 	function requestAccess(){
-		if (!objectAccessFollower.documentManager || objectAccessFollower.isRefused || !objectAccessFollower.accessKnown){
+		if (!objectAccessFollower.documentManager || !objectAccessFollower.accessKnown){
 			return
 		}
 
@@ -85,6 +82,8 @@ Item {
 	GqlSdlRequestSender {
 		id: accessRequest
 		gqlCommandId: ImtbaseImtCollectionSdlCommandIds.s_getDocumentAccess
+		// An older answer would close a document that is available again
+		dropOutdatedResponses: true
 
 		sdlObjectComp: Component {
 			GetDocumentAccessPayload {
@@ -97,10 +96,8 @@ Item {
 			}
 		}
 
-		// The server checks the access again when the document is saved
+		// Asked again with the next change of the list, and the server checks the access when the document is saved
 		function onError(message, type){
-			// Without a type the request ended without an answer
-			objectAccessFollower.isRefused = type !== ""
 			console.warn("The access to the open documents of '" + objectAccessFollower.collectionId + "' could not be read:", message)
 		}
 	}

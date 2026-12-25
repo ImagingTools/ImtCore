@@ -1028,9 +1028,60 @@ TestCase {
 		tryCompare(service, "closedDocumentId", "sharedDoc")
 	}
 
+	function followedDocument(){
+		let service = createService(controllerComp)
+		let view = openReadOnlyView(service, "sharedDoc", "sharedObj")
+		let follower = createTemporaryObject(accessFollowerComp, testCase.parent, {"documentManager": service})
+
+		let rows = createTemporaryObject(rowsComp, testCase.parent)
+		rows.insertNewItem()
+		rows.setData("id", "sharedObj", 0)
+		rows.setData("sharingAccess", "Edit", 0)
+		follower.applyRow(rows, 0)
+
+		return {"service": service, "view": view, "follower": follower}
+	}
+
+	// The access was taken and given back, the first answer comes last
+	function test_anOutdatedAnswerDoesNotCloseTheDocument(){
+		let document = followedDocument()
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueDelay("GetDocumentAccess", 900)
+		queueAccess("None")
+		document.follower.collectionView.collectionOutdated()
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated()
+		tryVerify(function(){ return document.view.readOnly })
+
+		wait(1000)
+		compare(document.service.closedDocumentId, "")
+	}
+
+	// A failure of the server is not the end of the questions
+	function test_theAccessIsAskedAgainAfterAnError(){
+		let document = followedDocument()
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		document.follower.collectionView.collectionOutdated()
+		tryVerify(function(){ return GqlTestTransport.requestedCommands().length === 1 })
+		wait(100)
+		verify(!document.view.readOnly)
+
+		changeAccess(document.follower, "View")
+		tryVerify(function(){ return document.view.readOnly })
+	}
+
+	function queueAccess(accessLevel){
+		GqlTestTransport.queueResponse("GetDocumentAccess", JSON.stringify({"data": {"GetDocumentAccess": {"items": [{"objectId": "sharedObj", "accessLevel": accessLevel, "isSystem": false}]}}}))
+	}
+
 	function changeAccess(follower, accessLevel){
 		GqlTestTransport.reset()
-		GqlTestTransport.queueResponse("GetDocumentAccess", JSON.stringify({"data": {"GetDocumentAccess": {"items": [{"objectId": "sharedObj", "accessLevel": accessLevel, "isSystem": false}]}}}))
+		queueAccess(accessLevel)
 		follower.collectionView.collectionOutdated()
 	}
 
