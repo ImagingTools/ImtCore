@@ -157,20 +157,37 @@ QByteArray GetDesignSchemeIdFromRequest(const QList<CGqlParamObject>& /*inputPar
 }
 
 
-QByteArray GetTranslation(const iqt::ITranslationManager* translationManagerPtr, const CGqlRequest& gqlRequest, const QByteArray& phrase, const QByteArray& context)
+QByteArray GetTranslation(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const CGqlRequest& gqlRequest,
+			const QByteArray& phrase,
+			const QByteArray& context)
 {
-	if (translationManagerPtr == nullptr){
+	return GetTranslation(
+				translationManagerPtr,
+				gqlRequest.GetRequestContext(),
+				phrase,
+				context
+	);
+}
+
+
+QByteArray GetTranslation(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const IGqlContext* gqlContextPtr,
+			const QByteArray& phrase,
+			const QByteArray& context)
+{
+	if (translationManagerPtr == nullptr || gqlContextPtr == nullptr){
 		return phrase;
 	}
 
-	const IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
-	if (gqlContextPtr == nullptr){
-		return phrase;
-	}
-
-	QByteArray languageId = gqlContextPtr->GetLanguageId();
-
-	return iqt::GetTranslation(translationManagerPtr, phrase, languageId, context);
+	return iqt::GetTranslation(
+				translationManagerPtr,
+				phrase,
+				gqlContextPtr->GetLanguageId(),
+				context
+	);
 }
 
 
@@ -205,4 +222,4 @@ IGqlContext::Headers RemoveServerHeaders(const IGqlContext::Headers& headers)
 }
 
 
-} // namespace imtqml
+} // namespace imtgql

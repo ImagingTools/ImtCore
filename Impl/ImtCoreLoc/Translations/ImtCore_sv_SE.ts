@@ -24535,6 +24535,33 @@ Indata-ID: </translation>
     </message>
 </context>
 <context>
+    <name>imtauthgql::CConnectedProductCollectionControllerComp</name>
+    <message>
+        <source>This server</source>
+        <translation>Den här servern</translation>
+    </message>
+    <message>
+        <source>No token</source>
+        <translation>Ingen token</translation>
+    </message>
+    <message>
+        <source>Never connected</source>
+        <translation>Aldrig ansluten</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Okänd</translation>
+    </message>
+</context>
+<context>
     <name>imtauthgql::CRoleCollectionControllerComp</name>
     <message>
         <location filename="../../../Include/imtauthgql/CRoleCollectionControllerComp.cpp" line="+142"/>

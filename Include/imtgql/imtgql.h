@@ -65,7 +65,21 @@ QByteArray GetRequestLanguageId(const CGqlRequest& gqlRequest);
 
 QByteArray GetLanguageIdFromRequest(const QList<CGqlParamObject>& inputParams);
 QByteArray GetDesignSchemeIdFromRequest(const QList<CGqlParamObject>& inputParams);
-QByteArray GetTranslation(const iqt::ITranslationManager* translationManagerPtr, const CGqlRequest& gqlRequest, const QByteArray& phrase, const QByteArray& context);
+QByteArray GetTranslation(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const CGqlRequest& gqlRequest,
+			const QByteArray& phrase,
+			const QByteArray& context);
+
+/**
+	Translate a text into the language of the context, for handlers that get no request, only its context.
+	Without a context the text is returned as it is.
+*/
+QByteArray GetTranslation(
+			const iqt::ITranslationManager* translationManagerPtr,
+			const IGqlContext* gqlContextPtr,
+			const QByteArray& phrase,
+			const QByteArray& context);
 
 /**
 	Make a request this server sends on its own behalf: it gets a context of its own, so the credentials of a request
@@ -81,5 +95,5 @@ void SetServerRequestContext(CGqlRequest& gqlRequest, const QByteArray& serverTo
 IGqlContext::Headers RemoveServerHeaders(const IGqlContext::Headers& headers);
 
 
-} // namespace imtqml
+} // namespace imtgql
 
