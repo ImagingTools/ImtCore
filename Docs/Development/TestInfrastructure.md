@@ -38,6 +38,8 @@ ctest --test-dir build -L unit --output-junit unit.xml
 
 ImtCore registers its own tests the same way, in `Config/CMake/ImtCoreTests.cmake`: `add_tests` stands next to the `add_subdirectory` of the test. A test without this line is built but never run. The pull request build (`.github/workflows/github-build.yml`) runs `ctest -L "unit|qml"` on Windows and Linux.
 
+When the build or a test fails, `Build/CI/describe_failure.py` finds the errors in the build log and in the JUnit report. The workflow puts them into the summary of the run and posts them as a comment of the pull request. The next build collapses the older comments.
+
 ## Doubles for the unit tests
 
 `imttest` also holds components that stand in for a database or a collection, so a unit test needs neither a server nor a store. They are `CSim*`, wired as simulated components (`icomp::TSimComponentWrap`).
