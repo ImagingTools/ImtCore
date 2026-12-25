@@ -78,6 +78,8 @@ Item {
 			tablePage.visible = true
 			table.elements = rows
 			tryVerify(function() { return table.height > 2 * tablePage.height })
+			// The rows are made after the layout
+			tryVerify(function() { return table.elementsList.itemAtIndex(rows.length - 1) !== null })
 
 			table.forceActiveFocus()
 			for (let k = 0; k < 20; k++) {

@@ -34,6 +34,17 @@ collect() {
 	done
 }
 
+# Prints the call stack of a crash; the debugger is installed by the first one
+print_stack() {
+	local test_exe=$1 temp_dir=$2
+	(
+		flock 9
+		command -v gdb > /dev/null || sudo -n apt-get install -y --no-install-recommends gdb > /dev/null
+	) 9> "$temp_root/gdb.lock"
+	echo "The call stack of the crash:"
+	TMPDIR="$temp_dir" timeout 180 gdb -batch -ex run -ex 'backtrace 40' --args "$test_exe" -silent < /dev/null | tail -n 60
+}
+
 # Runs one executable; its log goes to <name>.txt, its exit code to <name>.code, written last
 run_test() {
 	local test_exe=$1 name parts_dir text_fifo xml_fifo text_pid xml_pid code text_log
@@ -52,6 +63,11 @@ run_test() {
 	mkdir -p "$temp_root/$name"
 	TMPDIR="$temp_root/$name" "$test_exe" -o "$text_fifo,txt" -o "$xml_fifo,junitxml" -maxwarnings 0 > "$parts_dir/console.out" 2>&1
 	code=$?
+
+	# A crash says nothing of its place: run once more under the debugger, which prints the stack
+	if [ "$code" -ge 128 ]; then
+		print_stack "$test_exe" "$temp_root/$name" >> "$parts_dir/console.out" 2>&1
+	fi
 
 	printf '%s' "$stop_message" > "$text_fifo"
 	printf '%s' "$stop_message" > "$xml_fifo"
