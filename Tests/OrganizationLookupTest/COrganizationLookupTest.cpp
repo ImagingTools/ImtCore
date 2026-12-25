@@ -4346,6 +4346,19 @@ void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 	QCOMPARE(pendingIds, QByteArrayList({tenantId, "partner"}));
 	fixture.contracts->SetFailingStoreId(QByteArray());
 	QVERIFY(finishFrameworkChanges());
+
+	// After a failed pass in the background the framework contract waits, but a new change of it does not
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
+	fixture.contracts->SetFailingStoreId(child);
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	QVERIFY(finishFrameworkChanges());
+	QVERIFY(!fixture.manager->ChangeNextContractsUnderFrameworks());
+	QVERIFY(!imtauth::GetPartyLeaveTime(getParty(child, 0)).isValid());
+	QVERIFY2(fixture.manager->RevokeNotice(actor, framework, error), qPrintable(error));
+	QVERIFY2(fixture.manager->GiveNotice(actor, framework, QString(), false, error), qPrintable(error));
+	fixture.contracts->SetFailingStoreId(QByteArray());
+	QVERIFY(finishFrameworkChanges());
 	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(child, 0)), getParty(framework, 0).withdrawAt);
 	QCOMPARE(imtauth::GetPartyLeaveTime(getParty(grandchild, 0)), getParty(framework, 0).withdrawAt);
 	QVERIFY(fixture.manager->GetContract(framework)->GetPendingEndTenantIds().isEmpty());

@@ -23,6 +23,7 @@ private slots:
 	void MemberDoesNotRestoreSystemDocumentsTest();
 	void RestoreIsRefusedWithoutTheSpacesTest();
 	void DocumentAccessIsRefusedWithoutTheSpacesTest();
+	void DocumentAccessIsRefusedWhenTheDocumentsCannotBeReadTest();
 };
 
 

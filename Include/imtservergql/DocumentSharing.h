@@ -120,13 +120,15 @@ QByteArray GetShareOwnerId(const imtgql::CGqlRequest& gqlRequest, imtbase::Tenan
 /**
 	Select the objects the tenant filter gives with the given sharing scope and access level, by one query.
 	\param tenantFilter Tenant filter of the request; its scope and access level are replaced.
+	\param isReadPtr [optional] Cleared when the objects could not be read, so a missing one says nothing; never set.
 */
 QSet<QByteArray> SelectObjectsInSharingScope(
 			const imtbase::IObjectCollection& collection,
 			const imtauth::ITenantFilterParam& tenantFilter,
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
-			imtauth::IDocumentShareInfo::AccessLevel accessLevel);
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			bool* isReadPtr = nullptr);
 
 /**
 	Check that all objects are selected by the tenant filter with the given sharing scope and access level.

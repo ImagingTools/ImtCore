@@ -270,15 +270,25 @@ QSet<QByteArray> SelectObjectsInSharingScope(
 			const imtauth::ITenantFilterParam& tenantFilter,
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
-			imtauth::IDocumentShareInfo::AccessLevel accessLevel)
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			bool* isReadPtr)
 {
 	const QByteArrayList uniqueIds = GetFilledUniqueIds(objectIds);
-	iprm::CParamsSet filterParams;
-	if (uniqueIds.isEmpty() || !SetSharingScopeParams(filterParams, tenantFilter, uniqueIds, sharingScope, accessLevel)){
+	if (uniqueIds.isEmpty()){
 		return QSet<QByteArray>();
 	}
 
-	const QByteArrayList selectedIds = collection.GetElementIds(0, -1, &filterParams);
+	iprm::CParamsSet filterParams;
+	ilog::CMessageContainer readErrors;
+	QByteArrayList selectedIds;
+	const bool isFilterSet = SetSharingScopeParams(filterParams, tenantFilter, uniqueIds, sharingScope, accessLevel);
+	if (isFilterSet){
+		selectedIds = collection.GetElementIds(0, -1, &filterParams, &readErrors);
+	}
+
+	if (isReadPtr != nullptr && (!isFilterSet || readErrors.GetWorstCategory() >= istd::IInformationProvider::IC_ERROR)){
+		*isReadPtr = false;
+	}
 
 	return QSet<QByteArray>(uniqueIds.cbegin(), uniqueIds.cend()) & QSet<QByteArray>(selectedIds.cbegin(), selectedIds.cend());
 }

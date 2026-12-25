@@ -562,9 +562,11 @@ void CWebSocketServletComp::OnUpdate(imod::IModel* modelPtr, const istd::IChange
 	// The changed data of a subscribed user concern its subscriptions only, a changed organization the subscriptions in it:
 	// the access outside of organizations comes from the memberships. Any other change may concern everybody
 	const QSet<QByteArray> changedIds = GetChangedElementIds(changeSet);
-	const bool isOrganizationChange = !changedIds.isEmpty() && modelPtr != nullptr && modelPtr == m_organizationModelCompPtr.GetPtr();
+	const bool isNamed = !changedIds.isEmpty() && modelPtr != nullptr;
+	const bool isOrganizationChange = isNamed && modelPtr == m_organizationModelCompPtr.GetPtr();
 	const qint64 nowMs = m_clock.elapsed();
-	bool isUserChange = false;
+	// A user without subscriptions concerns nobody; of another model it is known only that a found ID is one of a user
+	bool isUserChange = isNamed && modelPtr == m_userModelCompPtr.GetPtr();
 	if (!changedIds.isEmpty()){
 		for (auto it = m_tokenSubscriptions.cbegin(); it != m_tokenSubscriptions.cend(); ++it){
 			if (it->isEmpty()){
@@ -574,7 +576,7 @@ void CWebSocketServletComp::OnUpdate(imod::IModel* modelPtr, const istd::IChange
 			const AuthorizationData& access = it->first().registeredAccess;
 			if (changedIds.contains(isOrganizationChange ? access.tenantId : access.userId)){
 				m_checkSchedule.OnAccessChanged(nowMs, it.key());
-				isUserChange = !isOrganizationChange;
+				isUserChange = isUserChange || !isOrganizationChange;
 			}
 		}
 	}

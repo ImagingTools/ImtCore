@@ -5,6 +5,7 @@
 // ACF includes
 #include <icomp/CComponentBase.h>
 #include <icomp/TSimComponentWrap.h>
+#include <ilog/CMessage.h>
 #include <iprm/TParamsPtr.h>
 #include <itest/CStandardTestExecutor.h>
 
@@ -39,8 +40,20 @@ public:
 	QByteArrayList removedIds;
 	QByteArrayList restoredIds;
 
-	Ids GetElementIds(int /*offset*/, int /*count*/, const iprm::IParamsSet* /*selectionParamsPtr*/, ilog::IMessageConsumer* /*logPtr*/) const override
+	// The selections before the failing one succeed; none fails for -1
+	int succeedingSelections = -1;
+	mutable int selections = 0;
+
+	Ids GetElementIds(int /*offset*/, int /*count*/, const iprm::IParamsSet* /*selectionParamsPtr*/, ilog::IMessageConsumer* logPtr) const override
 	{
+		if (succeedingSelections >= 0 && selections++ >= succeedingSelections){
+			if (logPtr != nullptr){
+				logPtr->AddMessage(ilog::IMessageConsumer::MessagePtr(new ilog::CMessage(istd::IInformationProvider::IC_ERROR, 0, QStringLiteral("The database is busy"), "Test")));
+			}
+
+			return Ids();
+		}
+
 		return selectedIds;
 	}
 
@@ -343,6 +356,42 @@ void CSystemDocumentRemovalTest::DocumentAccessIsRefusedWithoutTheSpacesTest()
 
 	QVERIFY(errorMessage.contains(QStringLiteral("could not be read")));
 	QVERIFY(!payload.items.has_value() || payload.items->isEmpty());
+}
+
+
+void CSystemDocumentRemovalTest::DocumentAccessIsRefusedWhenTheDocumentsCannotBeReadTest()
+{
+	auto readAccess = [](CFixture& fixture, QString& errorMessage){
+		sdl::V1_0::imtbase::GetDocumentAccessRequestArguments arguments;
+		arguments.input.Emplace();
+		arguments.input->collectionId = QByteArrayLiteral("Accounts");
+		arguments.input->objectIds.Emplace();
+		arguments.input->objectIds->append(QByteArrayLiteral("foreign-doc"));
+
+		imtgql::CGqlRequest request;
+		sdl::V1_0::imtbase::CGetDocumentAccessGqlRequest::SetupGqlRequest(request, arguments);
+		SetContext(false, QByteArrayLiteral("A"), request);
+
+		return fixture.controller->OnGetDocumentAccess(sdl::V1_0::imtbase::CGetDocumentAccessGqlRequest(request, false), request, errorMessage);
+	};
+
+	// Out of reach: told as no access
+	CFixture fixture;
+	QString errorMessage;
+	sdl::V1_0::imtbase::CGetDocumentAccessPayload payload = readAccess(fixture, errorMessage);
+	QVERIFY2(errorMessage.isEmpty(), qPrintable(errorMessage));
+	QCOMPARE(payload.items->size(), 1);
+	QCOMPARE(*payload.items->at(0)->accessLevel, QStringLiteral("None"));
+
+	// The first or the last selection fails: an error, so the client does not close the document
+	for (int succeedingSelections : {0, 1}){
+		fixture.collection->succeedingSelections = succeedingSelections;
+		fixture.collection->selections = 0;
+		errorMessage.clear();
+		payload = readAccess(fixture, errorMessage);
+		QVERIFY(errorMessage.contains(QStringLiteral("could not be read")));
+		QVERIFY(payload.items->isEmpty());
+	}
 }
 
 

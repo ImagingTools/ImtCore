@@ -1944,7 +1944,9 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 
 	const imtgql::IGqlContext* gqlContextPtr = gqlRequest.GetRequestContext();
 	const QByteArray tenantId = gqlContextPtr != nullptr ? gqlContextPtr->GetTenantId() : QByteArray();
-	const QByteArrayList ownObjectList = GetOwnObjectIds(gqlRequest, objectIds);
+	// The client closes a document without access: a failed read is an error, never "no access"
+	bool isRead = true;
+	const QByteArrayList ownObjectList = GetOwnObjectIds(gqlRequest, objectIds, &isRead);
 	const QSet<QByteArray> ownObjectIds(ownObjectList.cbegin(), ownObjectList.cend());
 	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
 	const QByteArray ownerTenantId = GetShareOwnerId(gqlRequest, ownerTenantType);
@@ -1966,9 +1968,11 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 	QSet<QByteArray> editableObjectIds;
 	QSet<QByteArray> viewableObjectIds;
 	if (!foreignObjectIds.isEmpty() && !tenantId.isEmpty() && m_documentShareManagerCompPtr.IsValid()){
-		editableObjectIds = SelectObjectsInScope(gqlRequest, foreignObjectIds, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_EDIT);
-		viewableObjectIds = SelectObjectsInScope(gqlRequest, foreignObjectIds, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_VIEW);
+		editableObjectIds = SelectObjectsInScope(gqlRequest, foreignObjectIds, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_EDIT, &isRead);
+		viewableObjectIds = SelectObjectsInScope(gqlRequest, foreignObjectIds, imtauth::SS_INCOMING, imtauth::IDocumentShareInfo::DAL_VIEW, &isRead);
 	}
+
+	QByteArrayList deniedObjectIds;
 
 	for (const QByteArray& objectId : objectIds){
 		sdl::V1_0::imtbase::CDocumentAccess accessInfo;
@@ -1986,6 +1990,10 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 				accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_VIEW);
 			}
 
+			if (accessInfo.accessLevel == DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_NONE)){
+				deniedObjectIds.append(objectId);
+			}
+
 			accessInfo.ownerTenantId = imtbase::s_systemTenantId.toByteArray();
 			accessInfo.ownerTenantName = GetSystemSpaceName(gqlRequest);
 			response.items->push_back(accessInfo);
@@ -1995,7 +2003,9 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 
 		imtauth::DocumentShares shares;
 		if (m_documentShareManagerCompPtr.IsValid()){
-			shares = m_documentShareManagerCompPtr->GetDocumentShares(objectId);
+			bool areSharesRead = true;
+			shares = m_documentShareManagerCompPtr->GetDocumentShares(objectId, &areSharesRead);
+			isRead = isRead && areSharesRead;
 		}
 
 		if (ownObjectIds.contains(objectId)){
@@ -2032,9 +2042,23 @@ sdl::V1_0::imtbase::CGetDocumentAccessPayload CObjectCollectionControllerCompBas
 				// The object belongs to no organization
 				accessInfo.accessLevel = DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_OWNER);
 			}
+
+			if (accessInfo.accessLevel == DocumentAccessLevelToString(imtauth::IDocumentShareInfo::DAL_NONE)){
+				deniedObjectIds.append(objectId);
+			}
 		}
 
 		response.items->push_back(accessInfo);
+	}
+
+	// CheckObjectAccess does not tell a refusal from a failed query: a refusal counts only while the collection can be read
+	if (isRead && !deniedObjectIds.isEmpty()){
+		SelectObjectsInScope(gqlRequest, deniedObjectIds, imtauth::SS_ACCESSIBLE, imtauth::IDocumentShareInfo::DAL_VIEW, &isRead);
+	}
+
+	if (!isRead){
+		errorMessage = QStringLiteral("The access to the documents could not be read. Please try again.");
+		response.items->clear();
 	}
 
 	return response;
@@ -4937,7 +4961,7 @@ bool CObjectCollectionControllerCompBase::CheckObjectAccess(
 }
 
 
-QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds) const
+QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, bool* isReadPtr) const
 {
 	// The documents of the organization of the session, or of the personal space of the user
 	imtbase::TenantType ownerTenantType = imtbase::TT_ORGANIZATION;
@@ -4946,7 +4970,7 @@ QByteArrayList CObjectCollectionControllerCompBase::GetOwnObjectIds(const imtgql
 	}
 
 	QByteArrayList retVal = UniqueIds(objectIds);
-	const QSet<QByteArray> ownIds = SelectObjectsInScope(gqlRequest, retVal, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER);
+	const QSet<QByteArray> ownIds = SelectObjectsInScope(gqlRequest, retVal, imtauth::SS_OWN, imtauth::IDocumentShareInfo::DAL_OWNER, isReadPtr);
 	retVal.removeIf([&ownIds](const QByteArray& objectId){ return !ownIds.contains(objectId); });
 
 	return retVal;
@@ -4970,14 +4994,15 @@ QSet<QByteArray> CObjectCollectionControllerCompBase::SelectObjectsInScope(
 			const imtgql::CGqlRequest& gqlRequest,
 			const QByteArrayList& objectIds,
 			imtauth::SharingScope sharingScope,
-			imtauth::IDocumentShareInfo::AccessLevel accessLevel) const
+			imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+			bool* isReadPtr) const
 {
 	istd::TDelPtr<imtauth::CTenantFilterParam> tenantFilterPtr(CreateTenantFilterParam(gqlRequest));
 	if (!tenantFilterPtr.IsValid()){
 		return QSet<QByteArray>(objectIds.cbegin(), objectIds.cend());
 	}
 
-	return SelectObjectsInSharingScope(*m_objectCollectionCompPtr, *tenantFilterPtr, objectIds, sharingScope, accessLevel);
+	return SelectObjectsInSharingScope(*m_objectCollectionCompPtr, *tenantFilterPtr, objectIds, sharingScope, accessLevel, isReadPtr);
 }
 
 

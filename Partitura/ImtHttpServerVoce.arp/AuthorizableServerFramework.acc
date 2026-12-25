@@ -436,6 +436,9 @@
                             </Values>
                         </Data>
                     </AttributeInfo>
+                    <AttributeInfo Id="UserModel" Type="Reference" ExportId="">
+                        <Data IsEnabled="true" Value="PumaClientEngine/CachedUserCollection"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="OrganizationModel" Type="Reference" ExportId="">
                         <Data IsEnabled="true" Value="PumaClientEngine/RemoteTenantController"/>
                     </AttributeInfo>

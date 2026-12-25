@@ -172,6 +172,9 @@
                     <AttributeInfo Id="AccessModels" Type="Reference[]" ExportId="AccessModels">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>
+                    <AttributeInfo Id="UserModel" Type="Reference" ExportId="UserModel">
+                        <Data IsEnabled="false"/>
+                    </AttributeInfo>
                     <AttributeInfo Id="OrganizationModel" Type="Reference" ExportId="OrganizationModel">
                         <Data IsEnabled="false"/>
                     </AttributeInfo>

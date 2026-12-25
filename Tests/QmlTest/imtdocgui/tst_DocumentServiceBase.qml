@@ -1094,6 +1094,22 @@ TestCase {
 		tryVerify(function(){ return document.view.readOnly })
 	}
 
+	// No change of the list follows: the failed request is repeated by itself
+	function test_aFailedRequestIsRepeated(){
+		let document = followedDocument()
+		document.follower.retryInterval = 200
+
+		GqlTestTransport.reset()
+		GqlTestTransport.queueResponse("GetDocumentAccess", '{"errors":[{"message":"The database is busy","extensions":{"type":"Warning"}}]}')
+		queueAccess("View")
+		document.follower.collectionView.collectionOutdated({"itemIds": ["sharedObj"]})
+		tryVerify(function(){ return document.view.readOnly })
+		compare(GqlTestTransport.requestedCommands().length, 2)
+
+		wait(500)
+		compare(GqlTestTransport.requestedCommands().length, 2)
+	}
+
 	// A change of another document says nothing about the open ones
 	function test_onlyTheChangedDocumentsAreAsked(){
 		let document = followedDocument()

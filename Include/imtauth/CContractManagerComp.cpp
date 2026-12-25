@@ -3219,6 +3219,9 @@ bool CContractManagerComp::ChangeContract(const ContractActor& actor, const QByt
 
 	// A few contracts under it end at once; the others and a failed one follow in the background
 	if (!contractPtr->GetPendingEndTenantIds().isEmpty()){
+		// The pause after an earlier failure does not hold back a new change
+		m_frameworkRetries.remove(contractId);
+
 		FrameworkPass pass;
 		pass.frameworkId = contractId;
 		ChangePortionUnder(pass);
@@ -5274,6 +5277,7 @@ bool CContractManagerComp::ChangeEndsUnderFramework(
 		return false;
 	}
 
+	m_frameworkRetries.remove(contract.GetContractId());
 	events += WriteJournal(*changedPtr, record);
 
 	return true;

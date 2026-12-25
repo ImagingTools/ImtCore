@@ -454,8 +454,9 @@ protected:
 
 	/**
 		Get the objects of the given list which belong to the requesting organization itself.
+		\param isReadPtr [optional] Cleared when they could not be read; never set.
 	*/
-	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds) const;
+	QByteArrayList GetOwnObjectIds(const imtgql::CGqlRequest& gqlRequest, const QByteArrayList& objectIds, bool* isReadPtr = nullptr) const;
 
 	/**
 		Check a document of the collection before it is transferred to another space.
@@ -642,12 +643,16 @@ protected:
 	virtual void OnComponentCreated() override;
 
 private:
-	/// The objects of the scope the request may access at the level, by one query
+	/**
+		The objects of the scope the request may access at the level, by one query.
+		\param isReadPtr [optional] Cleared when they could not be read; never set.
+	*/
 	QSet<QByteArray> SelectObjectsInScope(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,
 				imtauth::SharingScope sharingScope,
-				imtauth::IDocumentShareInfo::AccessLevel accessLevel) const;
+				imtauth::IDocumentShareInfo::AccessLevel accessLevel,
+				bool* isReadPtr = nullptr) const;
 	bool CheckObjectAccessInScope(
 				const imtgql::CGqlRequest& gqlRequest,
 				const QByteArrayList& objectIds,

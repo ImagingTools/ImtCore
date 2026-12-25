@@ -33,6 +33,17 @@ Item {
 		}
 	}
 
+	// The time until a failed request is repeated
+	property int retryInterval: 30000
+
+	Timer {
+		id: retryTimer
+		interval: objectAccessFollower.retryInterval
+		onTriggered: {
+			objectAccessFollower.requestAccess()
+		}
+	}
+
 	Timer {
 		id: requestTimer
 		interval: 300
@@ -76,6 +87,7 @@ Item {
 		}) : []
 		objectAccessFollower.__pendingIds = []
 		objectAccessFollower.__requestedIds = objectIds
+		retryTimer.stop()
 		if (objectIds.length > 0){
 			accessInput.m_objectIds = objectIds
 			accessRequest.send(accessInput)
@@ -121,10 +133,11 @@ Item {
 			}
 		}
 
-		// Asked again with the next change of the list, and the server checks the access when the document is saved
+		// Asked again some time later or with the next change of the list; the server checks the access when the document is saved
 		function onError(message, type){
 			objectAccessFollower.__pendingIds = objectAccessFollower.__pendingIds.concat(objectAccessFollower.__requestedIds)
 			objectAccessFollower.__requestedIds = []
+			retryTimer.restart()
 			console.warn("The access to the open documents of '" + objectAccessFollower.collectionId + "' could not be read:", message)
 		}
 	}

@@ -598,6 +598,8 @@ struct CSubscriptionFixture
 	// A model of the access: a collection the authorization reads, changed when the access changes
 	icomp::TSimSharedComponentPtr<CAccessModelComp> users;
 	icomp::TSimSharedComponentPtr<COrganizationModelComp> organizations;
+	// The users as the servlet knows them, apart from the model above of which it knows nothing
+	icomp::TSimSharedComponentPtr<COrganizationModelComp> userRecords;
 	icomp::TSimSharedComponentPtr<CObservableTokenManagerComp> serverTokens;
 	icomp::TSimSharedComponentPtr<CTokenReceiverComp> receiver;
 	icomp::TSimSharedComponentPtr<CTestableWebSocketServlet> servlet;
@@ -621,6 +623,7 @@ struct CSubscriptionFixture
 		accessChanges->InitComponent();
 		users->InitComponent();
 		organizations->InitComponent();
+		userRecords->InitComponent();
 		serverTokens->InitComponent();
 		receiver->managerPtr = &*serverTokens;
 		receiver->InitComponent();
@@ -637,6 +640,8 @@ struct CSubscriptionFixture
 		servlet->InsertMultiRef("AccessModels", users);
 		servlet->InsertMultiRef("AccessModels", organizations);
 		servlet->SetRef("OrganizationModel", organizations);
+		servlet->InsertMultiRef("AccessModels", userRecords);
+		servlet->SetRef("UserModel", userRecords);
 		if (cachePtr != nullptr){
 			servlet->InsertMultiRef("AccessModels", *cachePtr);
 		}
@@ -1091,6 +1096,19 @@ void CWebSocketCredentialsTest::ChangeOfAnOrganizationChecksItsSubscriptionsOnly
 	// Not told which one: everybody
 	changeOrganization(QByteArray());
 	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 3, 2000);
+
+	// A user without subscriptions concerns nobody, a connected one its own only
+	auto changeUser = [&fixture](const QByteArray& userId){
+		istd::IChangeable::ChangeSet changeSet(imtbase::IObjectCollection::CF_OBJECT_DATA_CHANGED);
+		changeSet.SetChangeInfo(imtbase::IObjectCollection::CN_OBJECT_DATA_CHANGED, userId);
+		imtbase::CObjectCollection* collectionPtr = &*fixture.userRecords;
+		istd::CChangeNotifier notifier(collectionPtr, &changeSet);
+	};
+	changeUser("offline-user");
+	QTest::qWait(500);
+	QCOMPARE(fixture.creator->establishedChecks.load(), 3);
+	changeUser("user");
+	QTRY_COMPARE_WITH_TIMEOUT(fixture.creator->establishedChecks.load(), 5, 2000);
 	QCOMPARE(fixture.controller->removals.load(), 0);
 }
 
