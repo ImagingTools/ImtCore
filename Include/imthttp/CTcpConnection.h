@@ -3,6 +3,7 @@
 
 
 // Qt includes
+#include <QtCore/QMutex>
 #include <QtCore/QObject>
 
 // STL includes
@@ -45,6 +46,11 @@ public:
 	*/
 	void Finish();
 
+	/**
+		Get the ID of the request the connection processes. It can be called from any thread: the server compares it with the ID of
+		each response, while the thread of the connection sets it for the next request.
+	*/
+	[[nodiscard]] QByteArray GetRequestId() const;
 	imthttp::IRequestServlet* GetRequestServlet();
 
 	/**
@@ -123,6 +129,7 @@ private:
 
 	// The last request of the connection. It is used only in the thread of the connection, the server knows the connection by it
 	mutable QByteArray m_requestId;
+	mutable QMutex m_requestIdMutex;
 };
 
 

@@ -62,7 +62,6 @@ public:
 	void SetRequestHandler(const IRequestServlet* requestHandlerPtr);
 	MethodType GetMethodType() const;
 	void SetMethodType(MethodType methodType);
-
 	/**
 		The ID that the client has given to the message: of its subscription or its query. Another client can use the same one.
 		The ID of the request (GetRequestId()) is made by the server and is unique: the responses are sent by it.
@@ -90,6 +89,9 @@ public:
 	virtual QByteArray GetCommandId() const override;
 	virtual CommandParams GetCommandParams() const override;
 	virtual QByteArray GetBody() const override;
+	/**
+		Get the unique ID of this object. It is created here and never taken from the message.
+	*/
 	virtual QByteArray GetRequestId() const override;
 	virtual bool ParseDeviceData(QIODevice& device) override;
 	virtual bool IsConnectionPersistent() const override;

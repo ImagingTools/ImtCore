@@ -123,8 +123,8 @@ public:
 
 	/**
 		Send the responses with this ID to the client.
-		\param requestId	The ID of a request, it is unique (see CWebSocketRequest::GetQueryId()), or the ID that a client has told about itself.
-							An ID of a subscription or of a query must not be used: another client can have the same one.
+		\param requestId	The ID of a request, or the ID that a client has told about itself. An ID of a subscription or of a query must not
+							be used: another client can have the same one.
 	*/
 	void RegisterSender(const QByteArray& requestId, const CWebSocketConnection& connection);
 
@@ -185,6 +185,12 @@ private:
 		MI_SSL_CONFIGURATION,
 		MI_SERVER_CONNECTION
 	};
+
+	/**
+		Get the message "query_data" with the answer to a query. A failed response has the member "status" (the HTTP status) and always an
+		error in its payload.
+	*/
+	static QByteArray CreateQueryDataMessage(const QByteArray& queryId, const IResponse& response);
 
 	bool EnsureServerStarted();
 

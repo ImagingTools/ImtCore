@@ -2,6 +2,9 @@
 #include <imthttp/CTcpConnection.h>
 
 
+// Qt includes
+#include <QtCore/QMutexLocker>
+
 // ImtCore includes
 #include <imthttp/IProtocolEngine.h>
 #include <imthttp/ITransport.h>
@@ -29,10 +32,18 @@ CTcpConnection::CTcpConnection(qintptr socketDescriptor, bool isSecureConnection
 CTcpConnection::~CTcpConnection()
 {
 	// First: from now on no other thread gets this object for a response
-	m_server.UnregisterRequest(m_requestId, *this);
+	m_server.UnregisterRequest(GetRequestId(), *this);
 
 	m_isFinished = true;
 	m_socket.Reset();
+}
+
+
+QByteArray CTcpConnection::GetRequestId() const
+{
+	QMutexLocker lock(&m_requestIdMutex);
+
+	return m_requestId;
 }
 
 
@@ -136,12 +147,17 @@ imthttp::IRequestUniquePtr CTcpConnection::CreateRequest() const
 
 	imthttp::IRequestUniquePtr newRequestPtr = m_enginePtr->CreateRequest(*this);
 	if (newRequestPtr.IsValid()){
-		const QByteArray previousRequestId = m_requestId;
-		m_requestId = newRequestPtr->GetRequestId();
+		const QByteArray requestId = newRequestPtr->GetRequestId();
+		QByteArray previousRequestId;
+		{
+			QMutexLocker lock(&m_requestIdMutex);
+			previousRequestId = m_requestId;
+			m_requestId = requestId;
+		}
 
 		// The responses are found by the ID of the request
 		m_server.UnregisterRequest(previousRequestId, *this);
-		m_server.RegisterRequest(m_requestId, *this);
+		m_server.RegisterRequest(requestId, *this);
 	}
 
 	return newRequestPtr;

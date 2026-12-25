@@ -2,6 +2,11 @@
 #include <imthttp/CWebSocketServerComp.h>
 
 
+// Qt includes
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+
 // ACF includes
 #include <istd/TDelPtr.h>
 #include <iprm/IEnableableParam.h>
@@ -218,6 +223,10 @@ void CWebSocketServerComp::SendVerboseMessage(const QString& message, const QStr
 
 bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstResponsePtr& response) const
 {
+	if (!response.IsValid()){
+		return false;
+	}
+
 	QSharedPointer<CWebSocketSender> senderPtr;
 	bool isQuery = false;
 	{
@@ -246,17 +255,10 @@ bool CWebSocketServerComp::SendResponse(const QByteArray& requestId, ConstRespon
 		}
 
 		queryId = *found;
-
 		RemoveSenderLocked(requestId, senderPtr.data());
 	}
 
-	QByteArray data = response->GetData();
-	if (!queryId.isEmpty()){
-		// The client (CWebSocketClientComp) waits for type=query_data with the ID of its query
-		data = CWebSocketRequest::CreateQueryAnswer(queryId, data);
-	}
-
-	return senderPtr->SendData(data);
+	return senderPtr->SendData(CreateQueryDataMessage(queryId, *response));
 }
 
 
@@ -597,6 +599,41 @@ bool CWebSocketServerComp::ListenAgain(quint16 port)
 	SendErrorMessage(0, QStringLiteral("Web socket server could not be started on port %1").arg(port));
 
 	return false;
+}
+
+
+QByteArray CWebSocketServerComp::CreateQueryDataMessage(const QByteArray& queryId, const IResponse& response)
+{
+	QByteArray payload = response.GetData();
+
+	QJsonObject envelope;
+	envelope.insert(QStringLiteral("type"), QStringLiteral("query_data"));
+	envelope.insert(QStringLiteral("id"), QString::fromUtf8(queryId));
+
+	int httpStatus = 0;
+	QByteArray statusText;
+	const bool hasStatus = response.GetProtocolEngine().GetProtocolStatusCode(response.GetStatusCode(), httpStatus, statusText);
+	if (hasStatus && httpStatus >= 400){
+		envelope.insert(QStringLiteral("status"), httpStatus);
+
+		// The body of a failure can be empty (401) or a text
+		if (!QJsonDocument::fromJson(payload).isObject()){
+			QJsonObject error;
+			error.insert(QStringLiteral("message"), QString::fromUtf8(statusText));
+			error.insert(QStringLiteral("extensions"), QJsonObject{{QStringLiteral("type"), QStringLiteral("Error")}});
+
+			payload = QJsonDocument(QJsonObject{{QStringLiteral("errors"), QJsonArray{error}}}).toJson(QJsonDocument::Compact);
+		}
+	}
+	else if (payload.isEmpty()){
+		payload = QByteArrayLiteral("{}");
+	}
+
+	// The payload is JSON already and can be large: it is not parsed to be written again
+	QByteArray message = QJsonDocument(envelope).toJson(QJsonDocument::Compact);
+	message.chop(1);
+
+	return message + QByteArrayLiteral(",\"payload\":") + payload + QByteArrayLiteral("}");
 }
 
 

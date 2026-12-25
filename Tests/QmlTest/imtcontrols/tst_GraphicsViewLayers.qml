@@ -49,6 +49,12 @@ TestCase {
 		}
 	}
 
+	SignalSpy {
+		id: bufferPaintSpy
+
+		signalName: "paint"
+	}
+
 	GraphicsShapeFactoryManager {
 		id: factoryManager
 
@@ -68,6 +74,7 @@ TestCase {
 	}
 
 	function cleanup(){
+		bufferPaintSpy.target = null
 		if(graphicsView){
 			factoryManager.removeOwnShapes()
 			graphicsView.destroy()
@@ -130,6 +137,31 @@ TestCase {
 		graphicsView.removeLayer(0)
 		compare(graphicsView.lastBackgroundLayerIndex, 1)
 		compare(getLayerIds(), ["background", "calibration", "inactive", "active", "tools"])
+	}
+
+	// A resize clears the buffer; it is painted again also if the view returns to the size of the last painted buffer
+	function test_backgroundBufferAfterResizeToSameSize(){
+		graphicsView.resizePauseDuration = 500
+		tryCompare(graphicsView, "restrictDrawing", false)
+
+		let paintCount = graphicsView.bufferPaintCount
+		graphicsView.requestPaint()
+		tryVerify(function(){ return graphicsView.bufferPaintCount > paintCount })
+		wait(100) // no paint is pending any more
+		paintCount = graphicsView.bufferPaintCount
+
+		graphicsView.width = 300
+		verify(graphicsView.restrictDrawing)
+		bufferPaintSpy.target = graphicsView.drawBufferCanvas
+		bufferPaintSpy.clear()
+		graphicsView.drawBufferCanvas.requestPaint()
+		tryVerify(function(){ return bufferPaintSpy.count > 0 })
+		verify(graphicsView.restrictDrawing)
+		compare(graphicsView.bufferPaintCount, paintCount)
+
+		graphicsView.width = 400
+		tryCompare(graphicsView, "restrictDrawing", false)
+		tryVerify(function(){ return graphicsView.bufferPaintCount > paintCount })
 	}
 
 	// InsertLayer with the index -1: on top

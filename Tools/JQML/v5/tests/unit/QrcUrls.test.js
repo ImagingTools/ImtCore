@@ -130,6 +130,40 @@ Item {
     }
 })
 
+test('a file with several aliases loads from each of their urls', () => {
+    const code = bundle({
+        'Main.qml': `import QtQuick
+Item {
+    property alias page: loader.item
+    function marker(url) {
+        let component = Qt.createComponent(url)
+        return component.status === Component.Ready ? component.createObject(this).objectName : ""
+    }
+    Loader { id: loader; source: "qrc:/qml/Edo/Page.qml" }
+}`,
+        'Page.qml': 'import QtQuick\nItem { objectName: "page" }\n',
+        'Other.qml': 'import QtQuick\nItem { objectName: "other" }\n',
+        'app.qrc': `<RCC>
+    <qresource prefix="/qml">
+        <file alias="Page.qml">Page.qml</file>
+        <file alias="Edo/Page.qml">Page.qml</file>
+        <file alias="Other.qml">Other.qml</file>
+        <file alias="Edo/Page.qml">Other.qml</file>
+    </qresource>
+    <qresource prefix="/Edo"><file>Page.qml</file></qresource>
+</RCC>`,
+    }, 'Main.qml')
+    const { root, dispose } = load(applicationPart(code))
+    try {
+        assert.equal(root.page?.objectName, 'page')
+        for(const url of ['qrc:/qml/Page.qml', 'qrc:/qml/Edo/Page.qml', 'qrc:/Edo/Page.qml']) assert.equal(root.marker(url), 'page', url)
+        assert.equal(root.marker('qrc:/qml/Other.qml'), 'other')
+        assert.equal(root.marker('qrc:/qml/Missing/Page.qml'), '')
+    } finally {
+        dispose()
+    }
+})
+
 test('relative URLs from a product page retain the resource prefix', () => {
     const code = bundle({
         'Main.qml': `import QtQuick

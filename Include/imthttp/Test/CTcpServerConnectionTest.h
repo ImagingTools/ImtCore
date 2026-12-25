@@ -35,6 +35,9 @@ private slots:
 	// The connections share the threads: the open connections of the browsers do not take the threads of the other clients
 	void ManyConnectionsAreServedByFewThreadsTest();
 
+	// The responses are sent from other threads while the connections begin their next requests
+	void ResponsesFromManyThreadsTest();
+
 	// The port of the connection interface is changed while the server works
 	void PortChangeMovesServerTest();
 	void LoadedPortMovesServerTest();
