@@ -57,11 +57,19 @@ QByteArray CWebSocketServerComp::GetProductId()
 }
 
 
-void CWebSocketServerComp::RegisterSender(const QByteArray& clientId, QWebSocket* webSocketPtr)
+void CWebSocketServerComp::RegisterSender(const QByteArray& senderId, QWebSocket* webSocketPtr)
 {
 	QWriteLocker locker(&m_sendersLock);
 
-	m_senders.insert(clientId, CreateSender(webSocketPtr));
+	m_senders.insert(senderId, CreateSender(webSocketPtr));
+}
+
+
+void CWebSocketServerComp::UnregisterSender(const QByteArray& senderId)
+{
+	QWriteLocker locker(&m_sendersLock);
+
+	m_senders.remove(senderId);
 }
 
 
