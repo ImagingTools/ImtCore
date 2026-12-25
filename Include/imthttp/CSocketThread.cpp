@@ -61,8 +61,10 @@ CSocketThread::Status CSocketThread::GetSocketStatus()
 }
 
 
-QByteArray CSocketThread::GetRequestId()
+QByteArray CSocketThread::GetRequestId() const
 {
+	QMutexLocker lock(&m_requestIdMutex);
+
 	return m_requestId;
 }
 
@@ -149,7 +151,11 @@ imthttp::IRequestUniquePtr CSocketThread::CreateRequest() const
 
 	imthttp::IRequestUniquePtr newRequestPtr = m_enginePtr->CreateRequest(*this);
 	if (newRequestPtr.IsValid()){
-		m_requestId = newRequestPtr->GetRequestId();
+		const QByteArray requestId = newRequestPtr->GetRequestId();
+
+		QMutexLocker lock(&m_requestIdMutex);
+
+		m_requestId = requestId;
 	}
 
 	return newRequestPtr;
@@ -164,10 +170,7 @@ void CSocketThread::run()
 		return;
 	}
 
-	imthttp::IRequestUniquePtr newRequestPtr = m_enginePtr->CreateRequest(*this);
-	if (newRequestPtr.IsValid()){
-		m_requestId = newRequestPtr->GetRequestId();
-	}
+	imthttp::IRequestUniquePtr newRequestPtr = CreateRequest();
 
 	m_socket.SetPtr(new CSocket(this, newRequestPtr.PopInterfacePtr(), m_isSecureConnection, m_sslConfiguration, m_socketDescriptor));
 

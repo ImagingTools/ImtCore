@@ -8,6 +8,7 @@
 #include <atomic>
 #include <memory>
 #include <thread>
+#include <vector>
 
 // Qt includes
 #include <QtCore/QElapsedTimer>
@@ -29,6 +30,7 @@
 #include <imtcom/CServerConnectionInterfaceParamComp.h>
 #include <imthttp/CHttpProtocolEngineComp.h>
 #include <imthttp/CHttpRequest.h>
+#include <imthttp/CHttpResponse.h>
 #include <imthttp/CTcpServerComp.h>
 #include <imthttp/IHttpRequestBodyPolicy.h>
 #include <imthttp/IHttpRequestBodySink.h>
@@ -40,7 +42,7 @@ namespace
 {
 
 
-const qint64 s_mebibyte = 1024 * 1024;
+constexpr qint64 s_mebibyte = 1024 * 1024;
 
 
 /**
@@ -677,6 +679,111 @@ void CTcpServerConnectionTest::PipelinedRequestsWaitForResponseToBeDeliveredTest
 
 	QCOMPARE(respondedCount, requestCount);
 	QTRY_COMPARE_WITH_TIMEOUT(client.GetResponseCount(), requestCount, 30000);
+}
+
+
+// The server compares the ID of each response with the ID of the current request of every connection. The connections set their ID in
+// their own threads: without a lock a response sent at this moment reads freed memory, which ends the process sooner or later.
+void CTcpServerConnectionTest::ResponsesFromManyThreadsTest()
+{
+	constexpr int clientCount = 32;
+	constexpr int workerCount = 4;
+	constexpr int lateWorkerCount = 6;
+	constexpr int duration = 3000;
+
+	SServer server(clientCount);
+	QVERIFY(server.IsListening());
+
+	std::atomic<bool> isStopping(false);
+	std::atomic<int> responseCount(0);
+	std::atomic<int> failureCount(0);
+
+	std::vector<std::thread> workers;
+	for (int i = 0; i < workerCount; ++i){
+		workers.emplace_back([&server, &isStopping](){
+			while (!isStopping){
+				if (server.RespondToHeld() == 0){
+					std::this_thread::yield();
+				}
+			}
+		});
+	}
+
+	// The responses to connections that are closed already: each one is compared with all connections
+	for (int i = 0; i < lateWorkerCount; ++i){
+		workers.emplace_back([&server, &isStopping](){
+			const imthttp::IResponseDispatcher* dispatcherPtr = &server.server;
+			imthttp::ConstResponsePtr responsePtr(
+						new imthttp::CHttpResponse(
+									imthttp::IProtocolEngine::SC_OK,
+									QByteArrayLiteral("late"),
+									QByteArrayLiteral("text/plain"),
+									*server.engine));
+
+			while (!isStopping){
+				dispatcherPtr->SendResponse(QByteArrayLiteral("closed connection"), responsePtr);
+			}
+		});
+	}
+
+	std::vector<std::thread> clients;
+	for (int i = 0; i < clientCount; ++i){
+		clients.emplace_back([&server, &isStopping, &responseCount, &failureCount, i](){
+			const QByteArray path = QByteArrayLiteral("/client") + QByteArray::number(i) + QByteArrayLiteral("/end");
+
+			QTcpSocket socket;
+			socket.connectToHost(QHostAddress::LocalHost, static_cast<quint16>(server.port));
+			if (!socket.waitForConnected(10000)){
+				++failureCount;
+
+				return;
+			}
+
+			while (!isStopping){
+				socket.write(QByteArrayLiteral("GET ") + path + QByteArrayLiteral(" HTTP/1.1\r\nHost: localhost\r\n\r\n"));
+
+				// The body of the response is the path of the request: a client gets the response to its own request only
+				QByteArray received;
+				while (!received.endsWith(path)){
+					if (!socket.waitForReadyRead(10000)){
+						++failureCount;
+
+						return;
+					}
+
+					received += socket.readAll();
+				}
+
+				++responseCount;
+			}
+		});
+	}
+
+	QTest::qWait(duration);
+	isStopping = true;
+
+	// The workers may stop before the last requests are answered
+	std::atomic<bool> areClientsFinished(false);
+	std::thread lastWorker([&server, &areClientsFinished](){
+		while (!areClientsFinished){
+			server.RespondToHeld();
+			std::this_thread::yield();
+		}
+	});
+
+	for (std::thread& client : clients){
+		client.join();
+	}
+
+	areClientsFinished = true;
+	lastWorker.join();
+
+	for (std::thread& worker : workers){
+		worker.join();
+	}
+
+	QCOMPARE(failureCount.load(), 0);
+	QVERIFY(responseCount.load() > clientCount);
 }
 
 
