@@ -657,17 +657,29 @@ bool CDatabaseEngineComp::EnsureDatabaseConnected(QSqlError* sqlError) const
 		databaseConnection.close();
 
 		isOpened = OpenDatabase();
+
+		// OpenDatabase adds the connection of this name again: Qt removes the former one and leaves the handle above
+		// without its driver, its error would always be "Driver not loaded". The error is the one of the new connection
+		// (not opened by the request); it is invalid if the configurator has removed it, the reason is then in the log
+		databaseConnection = QSqlDatabase::database(databaseConnectionName, false);
 		if (!isOpened){
+			const QString reason = databaseConnection.isValid() ? databaseConnection.lastError().text() : QString();
+
 			qCritical() << __FILE__ << __LINE__
 						<< "\n\t| Unable to open database"
-						<< "\n\t| Error: " << databaseConnection.lastError().text();
+						<< "\n\t| Error: " << reason;
 
-			SendErrorMessage(0, QStringLiteral("Database '%1' could not be connected").arg(GetDatabaseName()), __FILE__);
+			if (reason.isEmpty()){
+				SendErrorMessage(0, QStringLiteral("Database '%1' could not be connected").arg(GetDatabaseName()), __FILE__);
+			}
+			else{
+				SendErrorMessage(0, QStringLiteral("Database '%1' could not be connected: %2").arg(GetDatabaseName(), reason), __FILE__);
+			}
 		}
 	}
 
 	if(sqlError != nullptr){
-		*sqlError = databaseConnection.lastError();
+		*sqlError = databaseConnection.isValid() ? databaseConnection.lastError() : QSqlError();
 
 		// The caller must see that the connection is not available, the reason is in the log
 		if (!isOpened && (sqlError->type() == QSqlError::NoError)){

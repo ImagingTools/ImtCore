@@ -687,10 +687,17 @@ ACF, AcfSln, ImtCore и Puma собраны в Release (`build-release.bat` в �
   при открытии таблицы создаёт недостающие индексы (`DocumentTableIndexes::EnsureIndexes`) и таблицы арендаторов.
   Сообщения не меняются. Плагин делал то же самое (тот же `LogSqlRepository`), сервис делает это сам при запуске.
   Режима «только чтение» у коллекции нет; если он понадобится — правка ImtCore.
-- Журнал Puma при отказе PostgreSQL пишет «Driver not loaded», хотя драйвер загружен. Настоящая причина
-  (например, `fe_sendauth: no password supplied`) видна только в отладочном выводе Qt (`QT_DEBUG_PLUGINS=1`
-  показывает `qt.sql.qsqldatabase`). Видимо, соединение с тем же именем пересоздаётся и теряет ошибку. Как в main,
-  не сверялось.
+- Журнал Puma при отказе PostgreSQL писал «Driver not loaded», хотя драйвер загружен; настоящая причина
+  (например, `fe_sendauth: no password supplied`) была видна только в отладочном выводе Qt
+  (`qt.sql.qsqldatabase`). **Исправлено 25.12** (код как в main, ошибка общая): `EnsureDatabaseConnected` брал
+  объект соединения до `OpenDatabase`, а та добавляет соединение с тем же именем заново — Qt убирает прежнее и
+  оставляет у старого объекта пустой драйвер, ошибку которого и читали. Теперь ошибка берётся у нового соединения:
+  в stderr («Unable to open database»), в сообщении движка («could not be connected: <причина>») и у вызывающего
+  (например, «Table could not be created»). Проверено на временном PostgreSQL 17 запретом подключений к базе в
+  `pg_hba.conf`: без правки — 68 строк «Driver not loaded», с правкой — 0, в журнале «pg_hba.conf rejects
+  connection …»; обычные старты (27 таблиц) и набор Sessions прошли. Замечено: сообщения движка
+  (`SendErrorMessage`) в журнал сервера Puma (`PumaServerPgTestLog`) не попадают, видны только строки stderr;
+  как в main, не сверялось.
 - Не из прототипа (код как в main): `CheckSuperuserExists` без входа отдаёт в `message` текст ошибки
   подключения к БД (адрес, порт, имя роли). Вход неизвестного пользователя в Puma вызывает `LogonUser` Windows.
   Так же при каждом входе тестов (не учётные записи Windows): наборы оставляют в журнале безопасности Windows
