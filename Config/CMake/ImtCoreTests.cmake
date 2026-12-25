@@ -275,6 +275,11 @@ if(NOT IMT_BUILD_TOOLS_ONLY)
 		)
 		imt_chain_windeploy_target(ImtCoreQmlTest)
 		add_tests(LABEL qml TARGETS ImtCoreQmlTest TIMEOUT 600)
+
+		add_subdirectory("${TESTS_DIR}/ClientLanguageTest/CMake" "${AUX_INCLUDE_DIR}/ClientLanguageTest")
+		add_dependencies(ClientLanguageTest imtqml imtgql imtbase)
+		imt_chain_windeploy_target(ClientLanguageTest)
+		add_tests(LABEL unit TARGETS ClientLanguageTest)
 	endif()
 
 	file(COPY ${TESTS_DIR}/Migrations DESTINATION ${TESTS_DIR}/../Bin/${CMAKE_BUILD_TYPE}_${TARGETNAME})

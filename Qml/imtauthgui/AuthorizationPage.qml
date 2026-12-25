@@ -25,8 +25,9 @@ Rectangle {
 	// Setup service of the second factor (MfaApiClient), given by the application
 	property MfaApiClient mfaApiClient: null;
 
-	// Reads the organizations of the user to choose the one to enter after the sign-in, given by the application
-	property ProfileApiClient profileApiClient: null;
+	// Reads the organizations of the user to choose the one to enter after the sign-in (ProfileApiClient contract), given by
+	// the application. The implementation only follows the contract, it is not a ProfileApiClient: a typed property refuses it
+	property var profileApiClient: null;
 
 	LoginOrganizationChoice {
 		id: loginOrganizationChoice;

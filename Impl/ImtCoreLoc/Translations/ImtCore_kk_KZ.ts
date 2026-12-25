@@ -2,6 +2,37 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="kk_KZ">
 <context>
+    <name>AccountLockBanner</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+1"/>
+        <source>Account locked</source>
+        <translation>Тіркелгі бұғатталған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+1"/>
+        <source>Too many invalid sign-in attempts. Sign-in stays blocked until the account is unlocked.</source>
+        <translation>Сәтсіз кіру әрекеттері тым көп. Тіркелгі бұғаттан шығарылғанша кіру бұғатталған күйде қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+1"/>
+        <source>Too many invalid sign-in attempts. Sign-in is blocked for about %1 min.</source>
+        <translation>Сәтсіз кіру әрекеттері тым көп. Кіру шамамен %1 минутқа бұғатталды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AccountLockBanner.qml" line="+1"/>
+        <source>Unlock</source>
+        <translation>Бұғаттан шығару</translation>
+    </message>
+</context>
+<context>
+    <name>AddressBookDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AddressBookDataProvider.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Мекенжай кітабын жүктеу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
     <name>AddressEditor</name>
     <message>
         <location filename="../../../Qml/imtgeogui/AddressEditor.qml" line="+13"/>
@@ -128,6 +159,108 @@
         <source>Groups</source>
         <translation>Топтар</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Assistant</source>
+        <translation>Көмекші</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Administration: %1</source>
+        <translation>Әкімшілік: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AdministrationView.qml" line="+1"/>
+        <source>Ask the assistant</source>
+        <translation>Көмекшіден сұрау</translation>
+    </message>
+</context>
+<context>
+    <name>AffineTransformationParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation X</source>
+        <translation>X бойынша ығысу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Translation Y</source>
+        <translation>Y бойынша ығысу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AffineTransformationParamsEditor.qml" line="+1"/>
+        <source>Transformation</source>
+        <translation>Түрлендіру</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>X орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Y орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Ішкі радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Сыртқы радиус</translation>
+    </message>
+</context>
+<context>
+    <name>AnnulusSegmentParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>X орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Y орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Inner radius</source>
+        <translation>Ішкі радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Outer radius</source>
+        <translation>Сыртқы радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>Begin angle</source>
+        <translation>Бастапқы бұрыш</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/AnnulusSegmentParamsEditor.qml" line="+1"/>
+        <source>End angle</source>
+        <translation>Соңғы бұрыш</translation>
+    </message>
+</context>
+<context>
+    <name>ApplicationInfoProvider</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationInfoProvider.qml" line="+1"/>
+        <source>Unable to reach server</source>
+        <translation>Серверге қосылу мүмкін болмады</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationMain</name>
@@ -180,6 +313,114 @@
         <location line="-437"/>
         <source>Authorization server connection error</source>
         <translation>Авторизация сервері қолжетімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Connecting to the authorization server...</source>
+        <translation>Авторизация серверіне қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>The authorization server is unavailable</source>
+        <translation>Авторизация сервері қолжетімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Sign-in, users and permissions come from the authorization server, so the application is paused until it is back. The open pages stay as they are; the server reconnects on its own.</source>
+        <translation>Кіру, пайдаланушылар және рұқсаттар авторизация сервері арқылы беріледі, сондықтан ол қалпына келгенше қолданбаның жұмысы тоқтатыла тұрады. Ашық беттер өзгеріссіз қалады; серверге қосылу автоматты түрде қалпына келеді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>The connection to the server is lost</source>
+        <translation>Сервермен байланыс үзілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>The application is paused until the connection is back. The open pages stay as they are.</source>
+        <translation>Байланыс қалпына келгенше қолданбаның жұмысы тоқтатыла тұрады. Ашық беттер өзгеріссіз қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Connecting to the server...</source>
+        <translation>Серверге қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Connecting to </source>
+        <translation>Қосылуда: </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ApplicationMain.qml" line="+1"/>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
+</context>
+<context>
+    <name>AssignmentsTable</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Nothing assigned</source>
+        <translation>Ештеңе тағайындалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Filter...</source>
+        <translation>Сүзгі...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Inherited, it cannot be removed here. Remove it from its source:</source>
+        <translation>Мұраланған, оны мұнда жою мүмкін емес. Оны көзінен жойыңыз:</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Remove the selected items?</source>
+        <translation>Таңдалған элементтерді жою керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>The selected items will be removed from the list.</source>
+        <translation>Таңдалған элементтер тізімнен алып тасталады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Parent group</source>
+        <translation>Ата-аналық топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Parent role</source>
+        <translation>Ата-аналық рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Delegated role</source>
+        <translation>Өкілеттік берілген рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Required by</source>
+        <translation>Талап ететін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AssignmentsTable.qml" line="+1"/>
+        <source>Inherited from</source>
+        <translation>Мұраланған көзі</translation>
     </message>
 </context>
 <context>
@@ -1200,6 +1441,18 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/SdlCodeGenerator/CSdlCodeGenerator.cpp" line="+2"/>
         <source>Russian</source>
         <translation>Орыс</translation>
+    </message>
+    <message>
+        <source>Swedish</source>
+        <translation>Швед</translation>
+    </message>
+    <message>
+        <source>Kazakh</source>
+        <translation>Қазақ</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Поляк</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -3375,6 +3628,101 @@
         <source>Your password expires in %1 day(s). Please change it in your profile.</source>
         <translation>Құпия сөздің мерзімі %1 күннен кейін аяқталады. Оны профильде өзгертіңіз.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Access denied. Please sign in again.</source>
+        <translation>Қолжетімділікке тыйым салынды. Қайтадан кіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Your session is no longer valid. Please sign in again.</source>
+        <translation>Сеансыңыз енді жарамсыз. Қайтадан кіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to the personal space in another tab.</source>
+        <translation>Сіз басқа қойындыда жеке кеңістікке ауыстыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched to &quot;%1&quot; in another tab.</source>
+        <translation>Сіз басқа қойындыда «%1» ұйымына ауыстыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You switched the organization in another tab.</source>
+        <translation>Сіз басқа қойындыда ұйымды ауыстырдыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Another tab switched the session. Unsaved changes can no longer be saved here: copy what you need, then close the documents or reload the page.</source>
+        <translation>Басқа қойындыда сеанс ауыстырылды. Сақталмаған өзгерістерді мұнда енді сақтау мүмкін емес: қажеттісін көшіріп алыңыз, содан кейін құжаттарды жабыңыз немесе бетті қайта жүктеңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The signed-in session has changed. Please sign in again.</source>
+        <translation>Кіру сеансы өзгерді. Қайтадан кіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Your session has expired. Please sign in again.</source>
+        <translation>Сеансыңыздың мерзімі аяқталды. Қайтадан кіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>You are no longer a member of the current organization. Switching to no organization.</source>
+        <translation>Сіз енді ағымдағы ұйымның мүшесі емессіз. Ұйымсыз режимге ауысу орындалуда.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; is no longer open to you. You work without an organization now.</source>
+        <translation>«%1» ұйымы сізге енді қолжетімді емес. Қазір сіз ұйымсыз жұмыс істейсіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Unable to switch the organization: %1</source>
+        <translation>Ұйымды ауыстыру мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Unable to switch the organization</source>
+        <translation>Ұйымды ауыстыру мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The current organization was removed. Please sign in again.</source>
+        <translation>Ағымдағы ұйым жойылды. Қайтадан кіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The organization selection was refused.</source>
+        <translation>Ұйымды таңдау қабылданбады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Unable to activate the organization</source>
+        <translation>Ұйымды белсендіру мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The sign-in could not be completed</source>
+        <translation>Кіруді аяқтау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The sign-in was not completed in time. Please try again.</source>
+        <translation>Кіру уақытында аяқталмады. Әрекетті қайталап көріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>Set up two-factor authentication with the password sign-in first</source>
+        <translation>Алдымен құпия сөзбен кіру үшін екі факторлы аутентификацияны баптаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationController.qml" line="+1"/>
+        <source>The account has been linked</source>
+        <translation>Тіркелгі байланыстырылды</translation>
+    </message>
 </context>
 <context>
     <name>AuthorizationPage</name>
@@ -3450,6 +3798,159 @@
     <message>
         <source>Unable to register the user</source>
         <translation>Пайдаланушыны тіркеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Username or e-mail</source>
+        <translation>Логин немесе электрондық пошта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Username or password is incorrect</source>
+        <translation>Логин немесе құпия сөз қате</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>The code is not correct</source>
+        <translation>Код қате</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Your organization signs in with %1. Use the button &quot;%1&quot; below.</source>
+        <translation>Ұйымыңызда кіру %1 арқылы орындалады. Төмендегі «%1» түймесін басыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>I have read and accept the notice above</source>
+        <translation>Мен жоғарыдағы хабарландыруды оқып шықтым және қабылдаймын</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Enter your username or e-mail</source>
+        <translation>Логинді немесе электрондық поштаны енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Enter your password</source>
+        <translation>Құпия сөзді енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Code from your authenticator app or a recovery code</source>
+        <translation>Аутентификатор қолданбасындағы код немесе қалпына келтіру коды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>6-digit code</source>
+        <translation>6 таңбалы код</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Forgot password?</source>
+        <translation>Құпия сөзді ұмыттыңыз ба?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Verify</source>
+        <translation>Тексеру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Sign in</source>
+        <translation>Кіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Accept the notice above to sign in</source>
+        <translation>Кіру үшін жоғарыдағы хабарландыруды қабылдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>or continue with</source>
+        <translation>немесе мына арқылы жалғастыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Complete the sign-in in the browser window that has opened.</source>
+        <translation>Ашылған браузер терезесінде кіруді аяқтаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Sign up</source>
+        <translation>Тіркелу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Confirm your e-mail</source>
+        <translation>Электрондық поштаны растаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Unable to confirm the e-mail</source>
+        <translation>Электрондық поштаны растау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Confirm</source>
+        <translation>Растау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Code</source>
+        <translation>Код</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Enter the code</source>
+        <translation>Кодты енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>A code was sent to the e-mail of the new account. The account is created when you enter it.</source>
+        <translation>Жаңа тіркелгінің электрондық поштасына код жіберілді. Тіркелгі сіз кодты енгізгеннен кейін жасалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Send the code again</source>
+        <translation>Кодты қайта жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/AuthorizationPage.qml" line="+1"/>
+        <source>Send</source>
+        <translation>Жіберу</translation>
+    </message>
+</context>
+<context>
+    <name>BasicTreeView</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>Checked</source>
+        <translation>Белгіленген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>Partial</source>
+        <translation>Ішінара</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>Unchecked</source>
+        <translation>Белгіленбеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>true</source>
+        <translation>true</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/BasicTreeView.qml" line="+1"/>
+        <source>false</source>
+        <translation>false</translation>
     </message>
 </context>
 <context>
@@ -5447,6 +5948,16 @@
         <source>Today</source>
         <translation>Бүгін</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/Calendar.qml" line="+1"/>
+        <source>Previous month</source>
+        <translation>Алдыңғы ай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/Calendar.qml" line="+1"/>
+        <source>Next month</source>
+        <translation>Келесі ай</translation>
+    </message>
 </context>
 <context>
     <name>CalendarFunctions</name>
@@ -5561,6 +6072,11 @@
         <source>Cancel</source>
         <translation>Болдырмау</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ChangePasswordDialog.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Құпия сөзді өзгерту</translation>
+    </message>
 </context>
 <context>
     <name>ChatPanel</name>
@@ -5594,6 +6110,67 @@
     </message>
 </context>
 <context>
+    <name>CheckableListPanel</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Толығырақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Search</source>
+        <translation>Іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Nothing to show</source>
+        <translation>Көрсететін ештеңе жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>No matching items</source>
+        <translation>Сәйкес элементтер жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Nothing selected</source>
+        <translation>Ештеңе таңдалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/CheckableListPanel.qml" line="+1"/>
+        <source>Try a different search</source>
+        <translation>Іздеу сұрауын өзгертіп көріңіз</translation>
+    </message>
+</context>
+<context>
+    <name>CircleParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center X</source>
+        <translation>X орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Center Y</source>
+        <translation>Y орталығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Radius</source>
+        <translation>Радиус</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/CircleParamsEditor.qml" line="+1"/>
+        <source>Oriented outside</source>
+        <translation>Сыртқа бағытталған</translation>
+    </message>
+</context>
+<context>
     <name>ClearableComboBoxElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/ClearableComboBoxElementView.qml" line="+75"/>
@@ -5612,6 +6189,48 @@
         <location line="+0"/>
         <source>Expand</source>
         <translation>Жаю</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionComboBox</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionComboBox.qml" line="+1"/>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionComboBoxElementView</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionComboBoxElementView.qml" line="+1"/>
+        <source>None</source>
+        <translation>Жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionFieldFilterDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionFieldFilterDelegate.qml" line="+1"/>
+        <source>Search</source>
+        <translation>Іздеу</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionSelectElementView</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionSelectElementView.qml" line="+1"/>
+        <source>Search</source>
+        <translation>Іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionSelectElementView.qml" line="+1"/>
+        <source>Select an item</source>
+        <translation>Элементті таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionSelectElementView.qml" line="+1"/>
+        <source>Please select an item</source>
+        <translation>Элементті таңдаңыз</translation>
     </message>
 </context>
 <context>
@@ -5712,6 +6331,59 @@
         <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+529"/>
         <source>Please select an item for showing additional informations</source>
         <translation>Қосымша ақпаратты көрсету үшін элементті таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionView.qml" line="+1"/>
+        <source>Select an item to view additional information</source>
+        <translation>Қосымша ақпаратты көру үшін элементті таңдаңыз</translation>
+    </message>
+</context>
+<context>
+    <name>CollectionViewBase</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Unable to load the list</source>
+        <translation>Тізімді жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Nothing matches the filters</source>
+        <translation>Сүзгілерге сәйкес ештеңе жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Nothing here yet</source>
+        <translation>Мұнда әзірге ештеңе жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>%1 filters are narrowing this list down.</source>
+        <translation>Тізім белсенді сүзгілермен шектелген: %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Items added to this collection will show up here.</source>
+        <translation>Осы жинаққа қосылған элементтер осында көрсетіледі.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Clear all filters</source>
+        <translation>Барлық сүзгілерді тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Hide filters</source>
+        <translation>Сүзгілерді жасыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Show filters - %1 active</source>
+        <translation>Сүзгілерді көрсету – белсенді: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewBase.qml" line="+1"/>
+        <source>Show filters</source>
+        <translation>Сүзгілерді көрсету</translation>
     </message>
 </context>
 <context>
@@ -5858,6 +6530,11 @@
         <source>Delete &quot;%1&quot;?</source>
         <translation>«%1» жоясыз ба?</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/CollectionViewCommandsDelegateBase.qml" line="+1"/>
+        <source>No more than %1 documents can be opened at once</source>
+        <translation>Бір уақытта %1 құжаттан артық ашуға болмайды</translation>
+    </message>
 </context>
 <context>
     <name>ComboBoxAddressElementView</name>
@@ -5897,6 +6574,14 @@
     </message>
 </context>
 <context>
+    <name>CommandRepresentationController</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/CommandRepresentationController.qml" line="+1"/>
+        <source>The server did not answer. The current state is shown.</source>
+        <translation>Сервер жауап бермеді. Ағымдағы күй көрсетілген.</translation>
+    </message>
+</context>
+<context>
     <name>Configurator</name>
     <message>
         <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+88"/>
@@ -5918,12 +6603,3337 @@
         <source>Cancel</source>
         <translation>Болдырмау</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+1"/>
+        <source>Settings have been saved successfully</source>
+        <translation>Параметрлер сәтті сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/Configurator.qml" line="+1"/>
+        <source>Unable to save settings</source>
+        <translation>Параметрлерді сақтау мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>ConnectedProductView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>General</source>
+        <translation>Жалпы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Servers</source>
+        <translation>Серверлер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Administration</source>
+        <translation>Әкімшілік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Product-ID</source>
+        <translation>Өнім ID-і</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>The ID cannot be changed after saving: tokens, roles and permissions refer to it</source>
+        <translation>ID-ді сақтағаннан кейін өзгерту мүмкін емес: оған токендер, рөлдер және рұқсаттар сілтейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Tokens, roles and permissions refer to this ID, so it cannot be changed</source>
+        <translation>Бұл ID-ге токендер, рөлдер және рұқсаттар сілтейді, сондықтан оны өзгерту мүмкін емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Enter the ID of the product</source>
+        <translation>Өнім ID-ін енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Enter the name</source>
+        <translation>Атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ConnectedProductView.qml" line="+1"/>
+        <source>Enter the description</source>
+        <translation>Сипаттаманы енгізіңіз</translation>
+    </message>
 </context>
 <context>
     <name>ConstrainedIntegerParamEditor</name>
     <message>
         <source>Enter a whole number from %1 to %2</source>
         <translation>%1 мен %2 аралығындағы бүтін санды енгізіңіз</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAllocationDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Give</source>
+        <translation>Беру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Could not load the permissions</source>
+        <translation>Рұқсаттарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Template of the role %1</source>
+        <translation>%1 рөлінің үлгісі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Permissions chosen one by one</source>
+        <translation>Бір-бірлеп таңдалған рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Choose the party receiving the permissions</source>
+        <translation>Рұқсаттарды алатын тарапты таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>To</source>
+        <translation>Кімге</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>The permissions follow the template: a change of the role changes them in every contract it was given in</source>
+        <translation>Рұқсаттар үлгіге сәйкес болады: рөл өзгерсе, олар осы рөл берілген барлық келісімшарттарда өзгереді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Given once: a change of a template does not change them</source>
+        <translation>Бір рет берілген: үлгінің өзгеруі оларды өзгертпейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>The users of the list get the selected permissions while the contract is in force, once they accept its terms.</source>
+        <translation>Тізім пайдаланушылары келісімшарт шарттарын қабылдағаннан кейін, келісімшарт күшінде болған кезде таңдалған рұқсаттарды алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>The users of the list get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>Тізім пайдаланушылары келісімшарт күшінде болған кезде таңдалған рұқсаттарды алады. Жеке қабылдау талап етілмейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force, after accepting its terms.</source>
+        <translation>%1 мүшелері келісімшарт шарттарын қабылдағаннан кейін, келісімшарт күшінде болған кезде таңдалған рұқсаттарды алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Members of %1 get the selected permissions while the contract is in force. No personal acceptance is required.</source>
+        <translation>%1 мүшелері келісімшарт күшінде болған кезде таңдалған рұқсаттарды алады. Жеке қабылдау талап етілмейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>The template is edited in the role, on the page Roles of the parties. %1 gives the permissions to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Үлгі рөлдің өзінде, «Тараптардың рөлдері» бетінде өңделеді. %1 рұқсаттарды өз топтарына береді; келісімшарт күшінде болған кезде олардың мүшелері сіздің ұйымыңызда осы рұқсаттармен жұмыс істейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Choose among the permissions your organization holds. %1 gives them to its groups; while the contract is in force, their members work in your organization with them.</source>
+        <translation>Ұйымыңызда бар рұқсаттардың ішінен таңдаңыз. %1 оларды өз топтарына береді; келісімшарт күшінде болған кезде олардың мүшелері сіздің ұйымыңызда осы рұқсаттармен жұмыс істейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>the party</source>
+        <translation>тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Your organization holds no permissions to give. They are chosen on the page Available permissions.</source>
+        <translation>Ұйымыңызда беруге болатын рұқсаттар жоқ. Олар «Қолжетімді рұқсаттар» бетінде таңдалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Until</source>
+        <translation>Дейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Empty: while the contract is in force</source>
+        <translation>Бос: келісімшарт күшінде болған кезде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Comment</source>
+        <translation>Пікір</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAllocationDialog.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Міндетті емес</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Refuse</source>
+        <translation>Бас тарту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Organization: %1</source>
+        <translation>Ұйым: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>Your reason: %1</source>
+        <translation>Сіздің себебіңіз: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract gives its permissions without your acceptance; you may refuse it.</source>
+        <translation>Келісімшарт рұқсаттарды сіздің қабылдауыңызсыз да береді; сіз одан бас тарта аласыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract has no terms text.</source>
+        <translation>Келісімшартта шарттар мәтіні жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>The contract could not be read.</source>
+        <translation>Келісімшартты оқу мүмкін болмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerDialog.qml" line="+1"/>
+        <source>To refuse, give your reason:</source>
+        <translation>Бас тарту үшін себебін көрсетіңіз:</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAnswerSender</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Жауап жіберілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You accepted the contract</source>
+        <translation>Сіз келісімшартты қабылдадыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAnswerSender.qml" line="+1"/>
+        <source>You refused the contract</source>
+        <translation>Сіз келісімшарттан бас тарттыңыз</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudienceCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Пайдаланушыларды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudienceCandidateDataProvider.qml" line="+1"/>
+        <source>%1 (connected user)</source>
+        <translation>%1 (қосылған пайдаланушы)</translation>
+    </message>
+</context>
+<context>
+    <name>ContractAudiencePage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list of the users was not changed</source>
+        <translation>Пайдаланушылар тізімі өзгертілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 accepted the contract. Removed from the list, the user loses the permissions of the contract, and the documents the user shared under it are suspended. Added again, the user answers anew.</source>
+        <translation>%1 келісімшартты қабылдады. Тізімнен алып тасталса, пайдаланушы келісімшарт рұқсаттарынан айырылады, ал ол келісімшарт бойынша бөліскен құжаттар тоқтатыла тұрады. Қайта қосылса, пайдаланушы жаңадан жауап береді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 refused the contract. Removed from the list, the answer is forgotten: added again, the user answers anew.</source>
+        <translation>%1 келісімшарттан бас тартты. Тізімнен алып тасталса, жауап ұмытылады: қайта қосылған пайдаланушы жаңадан жауап береді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>1 user</source>
+        <translation>1 пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1 users</source>
+        <translation>%1 пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>accepted by %1</source>
+        <translation>қабылдағандар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>refused by %1</source>
+        <translation>бас тартқандар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Each user gets the permissions of the list after accepting the terms.</source>
+        <translation>Әр пайдаланушы шарттарды қабылдағаннан кейін тізім рұқсаттарын алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The users get the permissions of the list while the contract is in force; a user may refuse it.</source>
+        <translation>Пайдаланушылар келісімшарт күшінде болған кезде тізім рұқсаттарын алады; пайдаланушы одан бас тарта алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Whether the users added must accept the terms</source>
+        <translation>Қосылған пайдаланушылар шарттарды қабылдауға міндетті ме</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add users...</source>
+        <translation>Пайдаланушыларды қосу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import...</source>
+        <translation>Импорттау...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>All created users</source>
+        <translation>Барлық жасалған пайдаланушылар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user the organization created, also the ones it creates later by hand only</source>
+        <translation>Ұйым жасаған барлық пайдаланушылар; кейін жасалатындары тек қолмен қосылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Search by name</source>
+        <translation>Аты бойынша іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user of the list matches</source>
+        <translation>Тізімде сәйкес пайдаланушы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty. Add users one by one, import their logins or e-mails, or add all the users your organization created.</source>
+        <translation>Тізім бос. Пайдаланушыларды бір-бірлеп қосыңыз, олардың логиндерін немесе электрондық пошта мекенжайларын импорттаңыз не ұйымыңыз жасаған барлық пайдаланушыларды қосыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The list is empty</source>
+        <translation>Тізім бос</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2, барлығы %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Алдыңғы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Келесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Acceptance</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Жауап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Жауап күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Reason</source>
+        <translation>Себебі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added</source>
+        <translation>Қосылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Added on</source>
+        <translation>Қосылған күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Remove from the list</source>
+        <translation>Тізімнен алып тастау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>No user to add</source>
+        <translation>Қосатын пайдаланушы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Users to add</source>
+        <translation>Қосылатын пайдаланушылар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add</source>
+        <translation>Қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Import users</source>
+        <translation>Пайдаланушыларды импорттау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>The logins or e-mail addresses of the users, one per line or separated by commas or semicolons. Only the members of the organization and the users it created are added.</source>
+        <translation>Пайдаланушылардың логиндері немесе электрондық пошта мекенжайлары, әр жолда бір-бірден не үтір немесе нүктелі үтір арқылы. Тек ұйым мүшелері және ұйым жасаған пайдаланушылар қосылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>anna@example.com
+boris</source>
+        <translation>anna@example.com
+boris</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Add all created users</source>
+        <translation>Барлық жасалған пайдаланушыларды қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractAudiencePage.qml" line="+1"/>
+        <source>Every user your organization created is added to the list. Users the list has already stay as they are.</source>
+        <translation>Ұйымыңыз жасаған барлық пайдаланушылар тізімге қосылады. Тізімде бұрыннан бар пайдаланушылар өзгеріссіз қалады.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDialog.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDialog.qml" line="+1"/>
+        <source>Unsaved changes</source>
+        <translation>Сақталмаған өзгерістер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDialog.qml" line="+1"/>
+        <source>The changes of the terms are not saved. Close the contract and lose them?</source>
+        <translation>Шарттардың өзгерістері сақталмаған. Келісімшартты жауып, олардан айырыласыз ба?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+</context>
+<context>
+    <name>ContractDocumentsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Added</source>
+        <translation>Қосылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Replaced</source>
+        <translation>Ауыстырылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Current</source>
+        <translation>Ағымдағы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>part of the terms</source>
+        <translation>шарттардың бөлігі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Internal</source>
+        <translation>Ішкі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>All parties</source>
+        <translation>Барлық тараптар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>The files of the terms were signed with the contract and stay. An internal document is seen by your organization only.</source>
+        <translation>Шарттар файлдарына келісімшартпен бірге қол қойылған, олар өзгеріссіз қалады. Ішкі құжатты тек сіздің ұйымыңыз көреді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>The shared files are part of the terms: a new one asks the parties again. An internal document is seen by your organization only.</source>
+        <translation>Ортақ файлдар шарттардың бөлігі болып табылады: жаңа файл қосылса, тараптардан қайта сұралады. Ішкі құжатты тек сіздің ұйымыңыз көреді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>The initiator attaches the files of the terms. Your organization attaches internal documents, seen by it only.</source>
+        <translation>Шарттар файлдарын бастамашы тіркейді. Сіздің ұйымыңыз тек өзі көретін ішкі құжаттарды тіркейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Attach file</source>
+        <translation>Файл тіркеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Seen by your organization only</source>
+        <translation>Тек сіздің ұйымыңыз көреді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Your organization attaches only internal documents now</source>
+        <translation>Қазір ұйымыңыз тек ішкі құжаттарды тіркейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>No files</source>
+        <translation>Файлдар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Seen by</source>
+        <translation>Кім көреді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Download</source>
+        <translation>Жүктеп алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>New version...</source>
+        <translation>Жаңа нұсқа...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractDocumentsPage.qml" line="+1"/>
+        <source>Actions</source>
+        <translation>Әрекеттер</translation>
+    </message>
+</context>
+<context>
+    <name>ContractJournalPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Comment</source>
+        <translation>Пікір</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>internal</source>
+        <translation>ішкі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>No entries yet.</source>
+        <translation>Жазбалар әлі жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>No entries of this kind.</source>
+        <translation>Мұндай түрдегі жазбалар жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>1 entry</source>
+        <translation>1 жазба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1 entries</source>
+        <translation>%1 жазба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>The kind of the entries shown</source>
+        <translation>Көрсетілетін жазбалардың түрі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>%1-%2 of %3</source>
+        <translation>%1-%2, барлығы %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Жаңарақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Ескірек</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Time</source>
+        <translation>Уақыт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Event</source>
+        <translation>Оқиға</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractJournalPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+</context>
+<context>
+    <name>ContractLinksPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Not saved yet</source>
+        <translation>Әлі сақталмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>In force</source>
+        <translation>Күшінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Once all parties sign</source>
+        <translation>Барлық тараптар қол қойғаннан кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Once the contract comes into force</source>
+        <translation>Келісімшарт күшіне енгеннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Ended</source>
+        <translation>Аяқталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>The links appear with the parties.</source>
+        <translation>Байланыстар тараптармен бірге пайда болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>A link is a pair of parties that work with each other under the contract: every two parties, or the central party with each other one when the type says so. While the contract is in force, Documents lets the two share documents, and permissions are given only within a link (page Permissions). Without a link two parties of the same contract have nothing to do with each other.</source>
+        <translation>Байланыс — келісімшарт бойынша бір-бірімен жұмыс істейтін тараптар жұбы: әрбір екі тарап немесе, келісімшарт түрінде солай берілсе, орталық тарап пен басқа тараптардың әрқайсысы. Келісімшарт күшінде болған кезде «Құжаттар» арқылы бұл екі тарап құжаттармен бөлісе алады, ал рұқсаттар тек байланыс ішінде беріледі («Рұқсаттар» беті). Байланыс болмаса, бір келісімшарттың екі тарабы өзара әрекеттеспейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Its role</source>
+        <translation>Оның рөлі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Other party</source>
+        <translation>Басқа тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractLinksPage.qml" line="+1"/>
+        <source>Documents</source>
+        <translation>Құжаттар</translation>
+    </message>
+</context>
+<context>
+    <name>ContractListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Келісімшарттарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractListDataProvider.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Келісімшарттарыңызды жүктеу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>ContractMembersPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>1 user</source>
+        <translation>1 пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>%1 users</source>
+        <translation>%1 пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Алдыңғы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Келесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Жауап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Жауап күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Reason</source>
+        <translation>Себебі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Accepted by %1 of %2</source>
+        <translation>Қабылдағандар: %1, барлығы %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>The contract needs no acceptance: the users of the groups get its permissions while it is in force.</source>
+        <translation>Келісімшартты қабылдау қажет емес: топтардың пайдаланушылары оның рұқсаттарын ол күшінде болған кезде алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Remind</source>
+        <translation>Еске салу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>The users who have not answered are reminded</source>
+        <translation>Жауап бермеген пайдаланушыларға еске салынады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractMembersPage.qml" line="+1"/>
+        <source>Groups</source>
+        <translation>Топтар</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartiesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Actions</source>
+        <translation>Әрекеттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>leaves on %1</source>
+        <translation>%1 күні шығады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>left on %1</source>
+        <translation>%1 күні шықты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Тізім пайдаланушылары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>(you)</source>
+        <translation>(сіз)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>(group)</source>
+        <translation>(топ)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Not applicable</source>
+        <translation>Қолданылмайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Each user accepts</source>
+        <translation>Әр пайдаланушы өзі қабылдайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Signed automatically, a user may refuse</source>
+        <translation>Автоматты түрде қол қойылады, пайдаланушы бас тарта алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Members accept individually</source>
+        <translation>Мүшелер жеке-жеке қабылдайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>No acceptance required</source>
+        <translation>Қабылдау талап етілмейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Not sent yet</source>
+        <translation>Әлі жіберілмеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>The list of the users and the groups receive permissions, not party roles.</source>
+        <translation>Пайдаланушылар тізімі мен топтар тараптардың рөлдерін емес, рұқсаттарды алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then add the users on Users of the list and choose what they receive on Permissions.</source>
+        <translation>Жобаны сақтаңыз, содан кейін «Тізім пайдаланушылары» бетінде пайдаланушыларды қосып, «Рұқсаттар» бетінде олардың не алатынын таңдаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Who is in the list is on Users of the list; what they receive is on Permissions.</source>
+        <translation>Тізімде кімдер бар екені «Тізім пайдаланушылары» бетінде, олардың не алатыны «Рұқсаттар» бетінде көрсетілген.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Groups receive permissions, not party roles. Adding a group here does not grant access.</source>
+        <translation>Топтар тараптардың рөлдерін емес, рұқсаттарды алады. Топты мұнда қосу қолжетімділік бермейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Save the draft, then open Permissions to choose what each group receives.</source>
+        <translation>Жобаны сақтаңыз, содан кейін «Рұқсаттар» бетін ашып, әр топтың не алатынын таңдаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions to see or change what each group receives.</source>
+        <translation>Әр топтың не алатынын көру немесе өзгерту үшін «Рұқсаттар» бетін ашыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book, or, once the draft is saved, any organization by its connection code. Or bind groups of your organization, or a list of users.</source>
+        <translation>Келісімшарттың басқа ұйымдарын қосыңыз: мекенжай кітабындағы серіктесті немесе жоба сақталғаннан кейін кез келген ұйымды оның қосылу коды бойынша. Немесе келісімшартпен өз ұйымыңыздың топтарын не пайдаланушылар тізімін байланыстырыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add the other organizations of the contract: a partner from the address book. Or bind groups of your organization, or a list of users.</source>
+        <translation>Келісімшарттың басқа ұйымдарын қосыңыз: мекенжай кітабындағы серіктесті. Немесе келісімшартпен өз ұйымыңыздың топтарын не пайдаланушылар тізімін байланыстырыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>The organizations bound by the contract. Each one signs it for itself: one signature of a user with the right to sign is enough.</source>
+        <translation>Келісімшартпен байланысқан ұйымдар. Әрқайсысы оған өз атынан қол қояды: қол қою құқығы бар бір пайдаланушының қолтаңбасы жеткілікті.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Open Permissions</source>
+        <translation>Рұқсаттарды ашу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add party</source>
+        <translation>Тарап қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Add by code</source>
+        <translation>Код бойынша қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Users...</source>
+        <translation>Пайдаланушылар...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>A list of users: members of the organization and users it created, each answering for itself</source>
+        <translation>Пайдаланушылар тізімі: ұйым мүшелері және ұйым жасаған пайдаланушылар, әрқайсысы өзі үшін жауап береді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Groups...</source>
+        <translation>Топтар...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Signed</source>
+        <translation>Қол қойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Found by</source>
+        <translation>Қалай табылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Notes</source>
+        <translation>Ескертпелер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Change role...</source>
+        <translation>Рөлді өзгерту...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartiesPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartyCandidateDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyCandidateDataProvider.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Ұйымдарды жүктеу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPartyDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>The organizations of the address book and the parties of your concluded contracts.</source>
+        <translation>Мекенжай кітабындағы ұйымдар және сіз жасасқан келісімшарттардың тараптары.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Choose an organization</source>
+        <translation>Ұйымды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Choose the organization</source>
+        <translation>Ұйымды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Enter the code the organization gave you</source>
+        <translation>Ұйым сізге берген кодты енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Қосылу коды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>The code the organization gave you</source>
+        <translation>Ұйым сізге берген код</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPartyDialog.qml" line="+1"/>
+        <source>Choose the role of the organization in the contract</source>
+        <translation>Ұйымның келісімшарттағы рөлін таңдаңыз</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPeriodPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>On the day the last party signs</source>
+        <translation>Соңғы тарап қол қойған күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>On a date</source>
+        <translation>Белгілі бір күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Never: no end</source>
+        <translation>Ешқашан: мерзімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>After a number of days</source>
+        <translation>Белгілі бір күн санынан кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>The contract comes into force on %1</source>
+        <translation>Келісімшарт %1 күні күшіне енеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>The contract comes into force on the day the last party signs</source>
+        <translation>Келісімшарт соңғы тарап қол қойған күні күшіне енеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>and runs for %1 days.</source>
+        <translation>және %1 күн қолданылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>and runs until %1.</source>
+        <translation>және %1 күніне дейін қолданылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>and runs with no end.</source>
+        <translation>және мерзімсіз қолданылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Then it is renewed for %1 days each time, unless a party stops the renewal %2 days before the end.</source>
+        <translation>Содан кейін, егер тараптардың бірі аяқталуына %2 күн қалғанда ұзартуды тоқтатпаса, ол әр жолы %1 күнге ұзартылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>A party may leave it with a notice of %1 days.</source>
+        <translation>Тарап одан %1 күн бұрын ескертіп шыға алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>A party may leave it at once.</source>
+        <translation>Тарап одан бірден шыға алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Comes into force</source>
+        <translation>Күшіне енеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Date</source>
+        <translation>Күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Ends</source>
+        <translation>Аяқталады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Runs for</source>
+        <translation>Қолданылу ұзақтығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Counted from the day it comes into force</source>
+        <translation>Күшіне енген күннен бастап есептеледі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>days</source>
+        <translation>күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Last day</source>
+        <translation>Соңғы күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Renewed automatically</source>
+        <translation>Автоматты түрде ұзартылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Renewed for</source>
+        <translation>Ұзарту ұзақтығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>A party stops the renewal at least</source>
+        <translation>Тарап ұзартуды тоқтататын мерзім, кемінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Days before the end</source>
+        <translation>Аяқталуына дейінгі күндер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Notice to leave</source>
+        <translation>Шығу туралы ескерту мерзімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>A party leaves this long after its notice; 0: at once</source>
+        <translation>Тарап ескерткеннен кейін осынша күннен соң шығады; 0: бірден</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>Each user accepts the terms</source>
+        <translation>Әр пайдаланушы шарттарды қабылдайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPeriodPage.qml" line="+1"/>
+        <source>A user of the groups gets the permissions of the contract once the user has accepted its terms</source>
+        <translation>Топтардың пайдаланушысы келісімшарт рұқсаттарын оның шарттарын қабылдағаннан кейін алады</translation>
+    </message>
+</context>
+<context>
+    <name>ContractPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Until</source>
+        <translation>Дейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>In force</source>
+        <translation>Күшінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Once all parties sign</source>
+        <translation>Барлық тараптар қол қойғаннан кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Once the contract comes into force</source>
+        <translation>Келісімшарт күшіне енгеннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Groups</source>
+        <translation>Топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>own</source>
+        <translation>өзінікі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>as in the contract</source>
+        <translation>келісімшарттағыдай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>as in the organization</source>
+        <translation>ұйымдағыдай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>1 permission (role %1)</source>
+        <translation>1 рұқсат (%1 рөлі)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>%1 permissions (role %2)</source>
+        <translation>%1 рұқсат (%2 рөлі)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Nothing for now (role %1)</source>
+        <translation>Әзірге ештеңе жоқ (%1 рөлі)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Not in force</source>
+        <translation>Күшінде емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Set by receiver</source>
+        <translation>Алушы белгілейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The users of the list lose them at once.</source>
+        <translation>Бұл рұқсаттарды қайтарып алу керек пе? Тізім пайдаланушылары олардан бірден айырылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The members of the group lose them at once.</source>
+        <translation>Бұл рұқсаттарды қайтарып алу керек пе? Топ мүшелері олардан бірден айырылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back these permissions? The members of the other organization lose them at once.</source>
+        <translation>Бұл рұқсаттарды қайтарып алу керек пе? Басқа ұйымның мүшелері олардан бірден айырылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>No permissions are given yet.</source>
+        <translation>Рұқсаттар әлі берілмеген.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>The users of the list receive the permissions given to the list while the contract is in force, once they accept its terms.</source>
+        <translation>Тізім пайдаланушылары келісімшарт шарттарын қабылдағаннан кейін, келісімшарт күшінде болған кезде тізімге берілген рұқсаттарды алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>The users of the list receive the permissions given to the list while the contract is in force. No personal acceptance is required.</source>
+        <translation>Тізім пайдаланушылары келісімшарт күшінде болған кезде тізімге берілген рұқсаттарды алады. Жеке қабылдау талап етілмейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force and after accepting its terms.</source>
+        <translation>Топ мүшелері келісімшарт күшінде болған кезде және оның шарттарын қабылдағаннан кейін тек өз тобына берілген рұқсаттарды алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Group members receive only the permissions granted to their group, while the contract is in force. No personal acceptance is required.</source>
+        <translation>Топ мүшелері келісімшарт күшінде болған кезде тек өз тобына берілген рұқсаттарды алады. Жеке қабылдау талап етілмейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Each party gives its own permissions to the parties it is linked with, and may take them back at any time. The receiver chooses which of its groups get them: for all its contracts, for this contract, or for one allocation (button Groups). While the contract is in force, the members of these groups work in the organization of the giver. Only the receiver sees and chooses its groups.</source>
+        <translation>Әр тарап өзімен байланысқан тараптарға өз рұқсаттарын береді және оларды кез келген уақытта қайтарып ала алады. Оларды өзінің қай топтары алатынын алушы таңдайды: өзінің барлық келісімшарттары үшін, осы келісімшарт үшін немесе бір ғана беру үшін («Топтар» түймесі). Келісімшарт күшінде болған кезде бұл топтардың мүшелері рұқсат берген ұйымда жұмыс істейді. Топтарды тек алушының өзі көреді және таңдайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Give permissions</source>
+        <translation>Рұқсаттар беру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Who of us gets what the partners give: %1 (%2)</source>
+        <translation>Серіктестер беретін рұқсаттарды бізде кім алады: %1 (%2)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>chosen for this contract</source>
+        <translation>осы келісімшарт үшін таңдалған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Change</source>
+        <translation>Өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>As in the organization</source>
+        <translation>Ұйымдағыдай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>The partners gave 1 permission, but nobody here gets it yet.</source>
+        <translation>Серіктестер 1 рұқсат берді, бірақ оны мұнда әлі ешкім алмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>The partners gave %1 permissions, but nobody here gets them yet.</source>
+        <translation>Серіктестер %1 рұқсат берді, бірақ оларды мұнда әлі ешкім алмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>A member allowed to distribute the permissions of contracts chooses the groups.</source>
+        <translation>Топтарды келісімшарттар бойынша рұқсаттарды бөлуге құқығы бар мүше таңдайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Choose groups for this contract</source>
+        <translation>Осы келісімшарт үшін топтарды таңдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Set for the whole organization</source>
+        <translation>Бүкіл ұйым үшін белгілеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Gives</source>
+        <translation>Береді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Receives</source>
+        <translation>Алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>As in the contract</source>
+        <translation>Келісімшарттағыдай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back</source>
+        <translation>Қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractPermissionsPage.qml" line="+1"/>
+        <source>Take back permissions</source>
+        <translation>Рұқсаттарды қайтарып алу</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load your proposals</source>
+        <translation>Ұсыныстарыңызды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not send the proposal</source>
+        <translation>Ұсынысты жіберу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not withdraw the proposal</source>
+        <translation>Ұсынысты қайтарып алу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposal</source>
+        <translation>Ұсынысты жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not load the proposals</source>
+        <translation>Ұсыныстарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not accept the proposal</source>
+        <translation>Ұсынысты қабылдау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsApiClient.qml" line="+1"/>
+        <source>Could not decline the proposal</source>
+        <translation>Ұсынысты қабылдамауды орындау мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>ContractProposalsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2, барлығы %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Алдыңғы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Келесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Answer</source>
+        <translation>Жауап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not withdrawn</source>
+        <translation>Ұсыныс қайтарып алынбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was withdrawn</source>
+        <translation>Ұсыныс қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not accepted</source>
+        <translation>Ұсынысты қабылдау орындалмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>A draft of the contract was made of the proposal. Check it and sign it.</source>
+        <translation>Ұсыныс негізінде келісімшарт жобасы жасалды. Оны тексеріп, қол қойыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was not declined</source>
+        <translation>Ұсынысты қабылдамау орындалмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal was declined</source>
+        <translation>Ұсыныс қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Propose a contract to an organization on the Organizations page. Once it accepts, it prepares the contract and signs it; then you answer it on the Contracts page.</source>
+        <translation>«Ұйымдар» бетінде ұйымға келісімшарт ұсыныңыз. Ұйым ұсынысты қабылдағаннан кейін келісімшартты дайындап, оған қол қояды; содан кейін сіз оған «Келісімшарттар» бетінде жауап бересіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Contracts the users connected to the organization propose. An accepted proposal becomes a draft of a contract with the user; the organization signs it, then the user answers it.</source>
+        <translation>Ұйымға қосылған пайдаланушылар ұсынатын келісімшарттар. Қабылданған ұсыныс пайдаланушымен келісімшарттың жобасына айналады; оған ұйым қол қояды, содан кейін пайдаланушы жауап береді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or organization</source>
+        <translation>Атауы немесе ұйым бойынша іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Search by name or user</source>
+        <translation>Атауы немесе пайдаланушы бойынша іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No proposal matches</source>
+        <translation>Сәйкес ұсыныс жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>You have not proposed any contract</source>
+        <translation>Сіз әлі ешқандай келісімшарт ұсынған жоқсыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>No user has proposed a contract</source>
+        <translation>Пайдаланушылар әлі келісімшарт ұсынған жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Басталған күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Ашу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposal</source>
+        <translation>Ұсыныс</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>Proposed by %1 · %2</source>
+        <translation>Ұсынған: %1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>The proposal has no terms text.</source>
+        <translation>Ұсыныста шарттар мәтіні жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractProposalsPage.qml" line="+1"/>
+        <source>If you decline, you may tell the user why:</source>
+        <translation>Қабылдамасаңыз, пайдаланушыға себебін айта аласыз:</translation>
+    </message>
+</context>
+<context>
+    <name>ContractReasonDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Міндетті емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>Reason</source>
+        <translation>Себебі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>Required</source>
+        <translation>Міндетті</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>Leave at once because of a breach</source>
+        <translation>Бұзушылыққа байланысты бірден шығу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReasonDialog.qml" line="+1"/>
+        <source>Without the notice period. The breach is the reason.</source>
+        <translation>Ескерту мерзімінсіз. Себебі — бұзушылық.</translation>
+    </message>
+</context>
+<context>
+    <name>ContractReferenceDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Add</source>
+        <translation>Қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Choose a sent contract</source>
+        <translation>Жіберілген келісімшартты таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Number or name</source>
+        <translation>Нөмірі немесе атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Choose the contract</source>
+        <translation>Келісімшартты таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Choose how the contracts are related</source>
+        <translation>Келісімшарттардың қалай байланысқанын таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferenceDialog.qml" line="+1"/>
+        <source>Reference</source>
+        <translation>Сілтеме</translation>
+    </message>
+</context>
+<context>
+    <name>ContractReferencesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+1"/>
+        <source>Reference</source>
+        <translation>Сілтеме</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+1"/>
+        <source>A contract replacing another one ends it once concluded; a contract under a framework contract gives no more than it.</source>
+        <translation>Басқа келісімшартты ауыстыратын келісімшарт жасасылғаннан кейін оны аяқтайды; негіздемелік келісімшарт бойынша жасалған келісімшарт одан артық ештеңе бермейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+1"/>
+        <source>Refer to a contract</source>
+        <translation>Келісімшартқа сілтеме жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractReferencesPage.qml" line="+1"/>
+        <source>Number</source>
+        <translation>Нөмірі</translation>
+    </message>
+</context>
+<context>
+    <name>ContractRoleSlotDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>Choose the role</source>
+        <translation>Рөлді таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>At least</source>
+        <translation>Кемінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>At most</source>
+        <translation>Көп дегенде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractRoleSlotDialog.qml" line="+1"/>
+        <source>0: any number</source>
+        <translation>0: кез келген сан</translation>
+    </message>
+</context>
+<context>
+    <name>ContractSignDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractSignDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractSignDialog.qml" line="+1"/>
+        <source>Sign</source>
+        <translation>Қол қою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractSignDialog.qml" line="+1"/>
+        <source>You sign revision %1 of the terms for your organization. A change of the terms asks for the signatures again.</source>
+        <translation>Сіз шарттардың %1-редакциясына ұйымыңыздың атынан қол қоясыз. Шарттар өзгерсе, қолтаңбалар қайта сұралады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractSignDialog.qml" line="+1"/>
+        <source>Position</source>
+        <translation>Лауазымы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractSignDialog.qml" line="+1"/>
+        <source>e.g. Director</source>
+        <translation>мысалы, директор</translation>
+    </message>
+</context>
+<context>
+    <name>ContractStateBar</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>In force</source>
+        <translation>Күшінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Ended</source>
+        <translation>Аяқталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>(you)</source>
+        <translation>(сіз)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Draft</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Negotiation</source>
+        <translation>Келісу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Signing</source>
+        <translation>Қол қою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Awaiting start</source>
+        <translation>Басталуы күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient list</source>
+        <translation>Алушылар тізімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractStateBar.qml" line="+1"/>
+        <source>Recipient group</source>
+        <translation>Алушылар тобы</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTermsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>Enter the name of the contract</source>
+        <translation>Келісімшарт атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>e.g. Supply agreement</source>
+        <translation>мысалы, Жеткізу келісімшарты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>Type</source>
+        <translation>Түрі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>A type offers its periods, its roles and the links of the parties</source>
+        <translation>Келісімшарт түрі өз мерзімдерін, рөлдерін және тараптардың байланыстарын ұсынады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>Optional: what the contract is about</source>
+        <translation>Міндетті емес: келісімшарт не туралы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>Terms</source>
+        <translation>Шарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTermsPage.qml" line="+1"/>
+        <source>The terms agreed, or attach the main text</source>
+        <translation>Келісілген шарттар немесе негізгі мәтінді тіркеңіз</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTexts</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed</source>
+        <translation>Қол қойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Қосылу коды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Draft</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Negotiation</source>
+        <translation>Келісу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signing</source>
+        <translation>Қол қою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Rejected</source>
+        <translation>Қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Cancelled</source>
+        <translation>Қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Active</source>
+        <translation>Белсенді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Expired</source>
+        <translation>Мерзімі өткен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terminated</source>
+        <translation>Бұзылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Superseded</source>
+        <translation>Ауыстырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Invited</source>
+        <translation>Шақырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Reviewing</source>
+        <translation>Қарап жатыр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Changes requested</source>
+        <translation>Өзгерістер сұралды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Approved</source>
+        <translation>Мақұлданды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Declined</source>
+        <translation>Қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Notice given</source>
+        <translation>Шығу туралы ескертті</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Withdrawn</source>
+        <translation>Шықты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Not answered</source>
+        <translation>Жауап берілмеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Accepted</source>
+        <translation>Қабылдады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Refused</source>
+        <translation>Бас тартты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Initiator</source>
+        <translation>Бастамашы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Мекенжай кітабы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Directory</source>
+        <translation>Каталог</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Party of a common contract</source>
+        <translation>Ортақ келісімшарттың тарабы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Replaces</source>
+        <translation>Ауыстырады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Under the framework contract</source>
+        <translation>Негіздемелік келісімшарт бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Related to</source>
+        <translation>Байланысты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Created</source>
+        <translation>Жасалған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms changed</source>
+        <translation>Шарттар өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Party added</source>
+        <translation>Тарап қосылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Sent to the parties</source>
+        <translation>Тараптарға жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Offer withdrawn</source>
+        <translation>Ұсыныс қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Concluded</source>
+        <translation>Жасасылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Document attached</source>
+        <translation>Құжат тіркелді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Document replaced</source>
+        <translation>Құжат ауыстырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Notice revoked</source>
+        <translation>Ескерту қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Party left</source>
+        <translation>Тарап шықты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Renewal stopped</source>
+        <translation>Ұзарту тоқтатылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions given</source>
+        <translation>Рұқсаттар берілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions taken back</source>
+        <translation>Рұқсаттар қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Replaced by a new contract</source>
+        <translation>Жаңа келісімшартпен ауыстырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Internal data changed</source>
+        <translation>Ішкі деректер өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions given to groups</source>
+        <translation>Рұқсаттар топтарға берілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Reminder sent</source>
+        <translation>Еске салу жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms accepted by a user</source>
+        <translation>Пайдаланушы шарттарды қабылдады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms refused by a user</source>
+        <translation>Пайдаланушы шарттардан бас тартты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Received documents given to groups</source>
+        <translation>Алынған құжаттар топтарға берілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Documents shared</source>
+        <translation>Құжаттармен бөлісілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Access to documents changed</source>
+        <translation>Құжаттарға қолжетімділік өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Documents taken back</source>
+        <translation>Құжаттар қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Documents refused</source>
+        <translation>Құжаттардан бас тартылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Documents taken again</source>
+        <translation>Құжаттар қайта қабылданды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Permissions changed by the template</source>
+        <translation>Рұқсаттар үлгі бойынша өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list</source>
+        <translation>Пайдаланушылар тізімге қосылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list</source>
+        <translation>Пайдаланушылар тізімнен алып тасталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>All entries</source>
+        <translation>Барлық жазбалар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Terms and signing</source>
+        <translation>Шарттар және қол қою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Ортақ құжаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Answers of the users</source>
+        <translation>Пайдаланушылардың жауаптары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Internal entries</source>
+        <translation>Ішкі жазбалар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Chosen</source>
+        <translation>Таңдалған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Imported</source>
+        <translation>Импортталған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Ұйым жасаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a filter</source>
+        <translation>Сүзгі бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Asked by the user</source>
+        <translation>Пайдаланушының сұрауы бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept</source>
+        <translation>Қабылдауы тиіс</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically</source>
+        <translation>Автоматты түрде қол қойылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Must accept (as the contract)</source>
+        <translation>Қабылдауы тиіс (келісімшарттағыдай)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Signed automatically (as the contract)</source>
+        <translation>Автоматты түрде қол қойылады (келісімшарттағыдай)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>As the contract requires</source>
+        <translation>Келісімшарт талап еткендей</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>The users must accept</source>
+        <translation>Пайдаланушылар қабылдауы тиіс</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for your answer</source>
+        <translation>Сіздің жауабыңыз күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>In force, you may refuse it</source>
+        <translation>Күшінде, сіз одан бас тарта аласыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Every answer</source>
+        <translation>Кез келген жауап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users added to the list: %1</source>
+        <translation>Тізімге қосылған пайдаланушылар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>already in the list: %1</source>
+        <translation>тізімде бұрыннан бар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Users removed from the list: %1</source>
+        <translation>Тізімнен алып тасталған пайдаланушылар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>not found: %1</source>
+        <translation>табылмады: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Nothing changed</source>
+        <translation>Ештеңе өзгерген жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Nobody</source>
+        <translation>Ешкім</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>1 group</source>
+        <translation>1 топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>%1 groups</source>
+        <translation>%1 топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By the connection code</source>
+        <translation>Қосылу коды бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Through the directory</source>
+        <translation>Каталог арқылы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By an invitation</source>
+        <translation>Шақыру бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>By a contract</source>
+        <translation>Келісімшарт бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Ұйымның жауабы күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Accepted: the organization prepares the contract</source>
+        <translation>Қабылданды: ұйым келісімшартты дайындап жатыр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>One party linked with every other one</source>
+        <translation>Бір тарап қалған барлық тараптармен байланысқан</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Chosen by the initiator</source>
+        <translation>Бастамашы таңдайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Every party linked with every other one</source>
+        <translation>Әр тарап қалған барлық тараптармен байланысқан</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>Yes</source>
+        <translation>Иә</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>No</source>
+        <translation>Жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>not started</source>
+        <translation>басталмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTexts.qml" line="+1"/>
+        <source>open-ended</source>
+        <translation>мерзімсіз</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTypeDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+1"/>
+        <source>New type of contracts</source>
+        <translation>Келісімшарттардың жаңа түрі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+1"/>
+        <source>Type of contracts</source>
+        <translation>Келісімшарттар түрі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeDialog.qml" line="+1"/>
+        <source>Restore</source>
+        <translation>Қалпына келтіру</translation>
+    </message>
+</context>
+<context>
+    <name>ContractTypeView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>General</source>
+        <translation>Жалпы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Міндетті емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>days</source>
+        <translation>күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Renewed automatically</source>
+        <translation>Автоматты түрде ұзартылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>A party leaves this long after its notice; 0: at once</source>
+        <translation>Тарап ескерткеннен кейін осынша күннен соң шығады; 0: бірден</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>At least</source>
+        <translation>Кемінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>At most</source>
+        <translation>Көп дегенде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>e.g. Supply agreement</source>
+        <translation>мысалы, Жеткізу келісімшарты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>A system type is the same for every organization: only the roles of the parties are of your organization. Create your own type if you need other terms.</source>
+        <translation>Жүйелік түр барлық ұйымдар үшін бірдей: тек тараптардың рөлдері сіздің ұйымыңыздікі. Басқа шарттар қажет болса, өз түріңізді жасаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>A system type is the same for every organization and is read only. Create your own type if you need other terms.</source>
+        <translation>Жүйелік түр барлық ұйымдар үшін бірдей және тек оқуға арналған. Басқа шарттар қажет болса, өз түріңізді жасаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>You can read the type but not change it.</source>
+        <translation>Сіз бұл түрді көре аласыз, бірақ өзгерте алмайсыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>The type is archived: its contracts keep it, new contracts are not offered it. Restore it to use it again.</source>
+        <translation>Бұл түр мұрағатта: оның келісімшарттары оны сақтайды, жаңа келісімшарттарға ол ұсынылмайды. Қайта пайдалану үшін оны қалпына келтіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>A new contract of this type gets these terms; the initiator can still change them in the contract.</source>
+        <translation>Осы түрдегі жаңа келісімшарт осы шарттарды алады; бастамашы оларды келісімшартта өзгерте алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>A type needs a name.</source>
+        <translation>Келісімшарт түріне атау қажет.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Choose the role linked with every other party.</source>
+        <translation>Қалған барлық тараптармен байланысқан рөлді таңдаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Period</source>
+        <translation>Мерзім</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Parties by role</source>
+        <translation>Рөлдер бойынша тараптар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Linked with every other party</source>
+        <translation>Қалған барлық тараптармен байланысқан</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Enter the name of the type</source>
+        <translation>Түрдің атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Prefix of the numbers</source>
+        <translation>Нөмірлердің префиксі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>e.g. SUP</source>
+        <translation>мысалы, SUP</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Links</source>
+        <translation>Байланыстар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Choose the role linked with every other party</source>
+        <translation>Қалған барлық тараптармен байланысқан рөлді таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Term</source>
+        <translation>Қолданылу мерзімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>0 for no term</source>
+        <translation>0 — мерзімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Renewal period</source>
+        <translation>Ұзарту мерзімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Stop the renewal at least</source>
+        <translation>Ұзартуды тоқтату, кемінде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Days before the end of the term</source>
+        <translation>Мерзімнің аяқталуына дейінгі күндер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Notice period</source>
+        <translation>Ескерту мерзімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Any</source>
+        <translation>Кез келген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Your organization set its own roles for this system type. How many parties of a role a contract of this type takes; a role without a slot is free.</source>
+        <translation>Ұйымыңыз бұл жүйелік түр үшін өз рөлдерін белгіледі. Осы түрдегі келісімшарт әр рөлдегі қанша тарапты қабылдайтыны; шектеуі жоқ рөл үшін саны еркін.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>How many parties of a role a contract of this type takes. A role without a slot is free.</source>
+        <translation>Осы түрдегі келісімшарт әр рөлдегі қанша тарапты қабылдайтыны. Шектеуі жоқ рөл үшін саны еркін.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Roles of the system</source>
+        <translation>Жүйенің рөлдері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>The roles of the system type again, for new contracts of your organization</source>
+        <translation>Ұйымыңыздың жаңа келісімшарттары үшін қайтадан жүйелік түрдің рөлдері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Add role</source>
+        <translation>Рөл қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractTypeView.qml" line="+1"/>
+        <source>Parties of the role</source>
+        <translation>Осы рөлдегі тараптар</translation>
+    </message>
+</context>
+<context>
+    <name>ContractView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users of the list</source>
+        <translation>Тізім пайдаланушылары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Add party</source>
+        <translation>Тарап қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Give permissions</source>
+        <translation>Рұқсаттар беру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Refer to a contract</source>
+        <translation>Келісімшартқа сілтеме жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Draft</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Terms</source>
+        <translation>Шарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Ортақ құжаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Period</source>
+        <translation>Мерзім</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Links</source>
+        <translation>Байланыстар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Remove draft</source>
+        <translation>Жобаны жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Remove the draft? It was never sent, so the parties do not see it.</source>
+        <translation>Жобаны жою керек пе? Ол жіберілмеген, сондықтан тараптар оны көрмейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The parties are told the offer is withdrawn.</source>
+        <translation>Тараптарға ұсыныстың қайтарып алынғаны хабарланады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The initiator sees what you ask to change.</source>
+        <translation>Бастамашы сіздің нені өзгертуді сұрағаныңызды көреді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Ask</source>
+        <translation>Сұрау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The organization does not conclude the contract.</source>
+        <translation>Ұйым бұл келісімшартты жасаспайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Save the changes first: the parties get the saved terms.</source>
+        <translation>Алдымен өзгерістерді сақтаңыз: тараптар сақталған шарттарды алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Add at least one more party before sending the contract.</source>
+        <translation>Келісімшартты жібермес бұрын кемінде тағы бір тарап қосыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Name the contract, choose its type and add the parties on the page Parties. Save the draft: the parties see the contract only after it is sent.</source>
+        <translation>Келісімшартқа атау беріп, түрін таңдаңыз және «Тараптар» бетінде тараптарды қосыңыз. Жобаны сақтаңыз: тараптар келісімшартты тек жіберілгеннен кейін көреді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Add the users on the page Users of the list and choose what they receive on Permissions, then send and sign the contract.</source>
+        <translation>«Тізім пайдаланушылары» бетінде пайдаланушыларды қосып, «Рұқсаттар» бетінде олардың не алатынын таңдаңыз, содан кейін келісімшартты жіберіп, қол қойыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Choose what the groups receive on Permissions, then send and sign the contract. Adding a group does not grant permissions.</source>
+        <translation>«Рұқсаттар» бетінде топтардың не алатынын таңдаңыз, содан кейін келісімшартты жіберіп, қол қойыңыз. Топты қосу рұқсат бермейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The draft is saved. Check the parties, the links and the permissions, then send the contract to the parties.</source>
+        <translation>Жоба сақталды. Тараптарды, байланыстарды және рұқсаттарды тексеріп, келісімшартты тараптарға жіберіңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The draft is prepared by the initiator.</source>
+        <translation>Жобаны бастамашы дайындап жатыр.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Changes asked by %1. Change the terms and save: every party is asked again.</source>
+        <translation>Өзгерістерді сұраған тарап: %1. Шарттарды өзгертіп, сақтаңыз: әр тараптан қайта сұралады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Read the terms and answer: approve them, sign the contract, or ask for changes.</source>
+        <translation>Шарттарды оқып, жауап беріңіз: оларды мақұлдаңыз, келісімшартқа қол қойыңыз немесе өзгерістер сұраңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization approved the terms. Sign the contract to conclude it.</source>
+        <translation>Ұйымыңыз шарттарды мақұлдады. Келісімшартты жасасу үшін оған қол қойыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization signed. The contract is concluded once every party has signed.</source>
+        <translation>Ұйымыңыз қол қойды. Барлық тараптар қол қойғаннан кейін келісімшарт жасасылған болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization asked for changes. The initiator changes the terms and asks again.</source>
+        <translation>Ұйымыңыз өзгерістер сұрады. Бастамашы шарттарды өзгертіп, қайта сұрайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization declined the contract.</source>
+        <translation>Ұйымыңыз келісімшартты қабылдамады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The parties are reading the terms.</source>
+        <translation>Тараптар шарттармен танысып жатыр.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization left the contract on %1. The other parties go on with it; for your organization it stays in the history.</source>
+        <translation>Ұйымыңыз келісімшарттан %1 күні шықты. Басқа тараптар оны жалғастырады; ұйымыңыз үшін ол тарихта қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization gave notice and leaves the contract on %1. Until then the notice can be revoked.</source>
+        <translation>Ұйымыңыз шығу туралы ескертті және келісімшарттан %1 күні шығады. Оған дейін ескертуді қайтарып алуға болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>A party gave notice: the contract ends on %1. It is in force until then.</source>
+        <translation>Тарап шығу туралы ескертті: келісімшарт %1 күні аяқталады. Оған дейін ол күшінде.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is signed. Its permissions take effect no earlier than the start date.</source>
+        <translation>Келісімшартқа қол қойылды. Оның рұқсаттары басталу күнінен ерте күшіне енбейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each user of the list gets its permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Келісімшарт күшінде. Тізімнің әр пайдаланушысы оның рұқсаттарын келісімшарт талап еткендей алады: шарттарды қабылдағаннан кейін немесе бірден.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. The group members and the users of the list get their permissions as the contract requires: after accepting the terms, or at once.</source>
+        <translation>Келісімшарт күшінде. Топ мүшелері мен тізім пайдаланушылары рұқсаттарын келісімшарт талап еткендей алады: шарттарды қабылдағаннан кейін немесе бірден.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Each group member gets the permissions granted to their group after accepting the terms.</source>
+        <translation>Келісімшарт күшінде. Топтың әр мүшесі өз тобына берілген рұқсаттарды шарттарды қабылдағаннан кейін алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force. Group members get the permissions granted to their group without accepting the terms.</source>
+        <translation>Келісімшарт күшінде. Топ мүшелері өз тобына берілген рұқсаттарды шарттарды қабылдамай-ақ алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is in force: the links and the permissions given in it work until it ends.</source>
+        <translation>Келісімшарт күшінде: байланыстар мен ол бойынша берілген рұқсаттар ол аяқталғанша жұмыс істейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization declined the contract. The initiator may change the parties and ask again.</source>
+        <translation>Ұйымыңыз келісімшартты қабылдамады. Бастамашы тараптарды өзгертіп, қайта сұрай алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Declined by %1. Remove or replace the party on the page Parties and save to ask the parties again, or withdraw the offer.</source>
+        <translation>Қабылдамаған тарап: %1. Тараптардан қайта сұрау үшін «Тараптар» бетінде бұл тарапты жойып немесе ауыстырып, сақтаңыз не ұсынысты қайтарып алыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Declined by %1. The initiator decides how to go on.</source>
+        <translation>Қабылдамаған тарап: %1. Әрі қарай не істеу керегін бастамашы шешеді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The initiator withdrew the offer: the contract was not concluded. It stays in the history of the parties.</source>
+        <translation>Бастамашы ұсынысты қайтарып алды: келісімшарт жасасылмады. Ол тараптардың тарихында қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract was not concluded. It stays in the history of the parties.</source>
+        <translation>Келісімшарт жасасылмады. Ол тараптардың тарихында қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract is closed. It stays in the history of the parties.</source>
+        <translation>Келісімшарт аяқталды. Ол тараптардың тарихында қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Read and accept the terms to use any permissions granted to your groups under this contract.</source>
+        <translation>Осы келісімшарт бойынша топтарыңызға берілген рұқсаттарды пайдалану үшін шарттарды оқып, қабылдаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>You accepted the terms. Any permissions granted to your groups apply while the contract is in force.</source>
+        <translation>Сіз шарттарды қабылдадыңыз. Топтарыңызға берілген рұқсаттар келісімшарт күшінде болған кезде қолданылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>You declined the terms: you have no permissions of the contract. You may still accept them.</source>
+        <translation>Сіз шарттарды қабылдамадыңыз: келісімшарт бойынша рұқсаттарыңыз жоқ. Сіз оларды әлі де қабылдай аласыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>%1 changed the contract</source>
+        <translation>%1 келісімшартты өзгертті</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Келісімшартты жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>New contract</source>
+        <translation>Жаңа келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Correct the fields marked on the page Terms.</source>
+        <translation>«Шарттар» бетінде белгіленген өрістерді түзетіңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>A contract needs a name.</source>
+        <translation>Келісімшартқа атау қажет.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>There is no partner to add. Add one on the page Partners of the organization.</source>
+        <translation>Қосатын серіктес жоқ. Ұйымның «Серіктестер» бетінде серіктес қосыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>There is no partner to add. Add one on the page Partners of the organization, or save the draft and add an organization by its connection code.</source>
+        <translation>Қосатын серіктес жоқ. Ұйымның «Серіктестер» бетінде серіктес қосыңыз немесе жобаны сақтап, ұйымды қосылу коды бойынша қосыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>There is no partner to add. Add an organization by its connection code, or add a partner on the page Partners of the organization.</source>
+        <translation>Қосатын серіктес жоқ. Ұйымды қосылу коды бойынша қосыңыз немесе ұйымның «Серіктестер» бетінде серіктес қосыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users</source>
+        <translation>Пайдаланушылар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Тіркемені жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Document</source>
+        <translation>Құжат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization leaves the contract at once, without the notice period. The breach is the reason.</source>
+        <translation>Ұйымыңыз келісімшарттан ескерту мерзімінсіз, бірден шығады. Себебі — бұзушылық.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization leaves the contract on %1, after the notice period of %2 days. The other parties are told now.</source>
+        <translation>Ұйымыңыз %2 күндік ескерту мерзімінен кейін, %1 күні келісімшарттан шығады. Басқа тараптарға қазір хабарланады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract has no notice period: your organization leaves it at once.</source>
+        <translation>Келісімшартта ескерту мерзімі жоқ: ұйымыңыз одан бірден шығады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract ends then for all its users.</source>
+        <translation>Сонда келісімшарт оның барлық пайдаланушылары үшін аяқталады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>No two other parties stay linked with each other, so the contract ends then.</source>
+        <translation>Қалған тараптардың ішінде бір-бірімен байланысқан екі тарап қалмайды, сондықтан келісімшарт сонда аяқталады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>terminating on %1</source>
+        <translation>%1 күні бұзылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>not renewed: a party stopped the renewal</source>
+        <translation>ұзартылмайды: тарап ұзартуды тоқтатты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>renewed automatically</source>
+        <translation>автоматты түрде ұзартылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>%1 leaves on %2</source>
+        <translation>%1 %2 күні шығады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>a party asked for changes</source>
+        <translation>тарап өзгерістер сұрады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>replaced by another contract on %1</source>
+        <translation>%1 күні басқа келісімшартпен ауыстырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The draft was created</source>
+        <translation>Жоба жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The terms were saved</source>
+        <translation>Шарттар сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract was sent to the parties</source>
+        <translation>Келісімшарт тараптарға жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract was signed</source>
+        <translation>Келісімшартқа қол қойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The terms were approved</source>
+        <translation>Шарттар мақұлданды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The document was attached</source>
+        <translation>Құжат тіркелді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The offer was withdrawn</source>
+        <translation>Ұсыныс қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The initiator was asked for changes</source>
+        <translation>Бастамашыдан өзгерістер сұралды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract was declined</source>
+        <translation>Келісімшарт қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The notice was given</source>
+        <translation>Шығу туралы ескерту жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The notice was revoked</source>
+        <translation>Ескерту қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The contract will not be renewed</source>
+        <translation>Келісімшарт ұзартылмайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The party was added</source>
+        <translation>Тарап қосылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The groups were saved</source>
+        <translation>Топтар сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The responsible person was saved</source>
+        <translation>Жауапты тұлға сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The permissions were given</source>
+        <translation>Рұқсаттар берілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The permissions were taken back</source>
+        <translation>Рұқсаттар қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your answer was saved</source>
+        <translation>Жауабыңыз сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The users who have not answered were reminded</source>
+        <translation>Жауап бермеген пайдаланушыларға еске салынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Done</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The draft was removed</source>
+        <translation>Жоба жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Another user</source>
+        <translation>Басқа пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>State: %1</source>
+        <translation>Күйі: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>revision %1</source>
+        <translation>%1-редакция</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>unsaved changes</source>
+        <translation>сақталмаған өзгерістер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Accept the terms</source>
+        <translation>Шарттарды қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Without the terms you have no permissions of the contract. The organization sees your reason.</source>
+        <translation>Шарттарды қабылдамасаңыз, келісімшарт бойынша рұқсаттарыңыз болмайды. Ұйым сіздің себебіңізді көреді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>%1 changed the terms meanwhile (revision %2). Your changes are based on revision %3 and cannot be saved: reload the contract and make them again.</source>
+        <translation>Осы уақытта %1 шарттарды өзгертті (%2-редакция). Сіздің өзгерістеріңіз %3-редакцияға негізделген және оларды сақтау мүмкін емес: келісімшартты қайта жүктеп, өзгерістерді қайтадан енгізіңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Reload</source>
+        <translation>Қайта жүктеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Parties</source>
+        <translation>Тараптар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Contract files</source>
+        <translation>Келісімшарт файлдары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Other contracts</source>
+        <translation>Басқа келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Users of the groups</source>
+        <translation>Топтардың пайдаланушылары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Responsible</source>
+        <translation>Жауапты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Journal</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Save the changes first: a party found by its code is added to the saved terms.</source>
+        <translation>Алдымен өзгерістерді сақтаңыз: коды бойынша табылған тарап сақталған шарттарға қосылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Groups bound by the contract</source>
+        <translation>Келісімшартпен байланысқан топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>No group can receive permissions. Check the saved groups and your right to change organization groups.</source>
+        <translation>Рұқсат алатын топ жоқ. Сақталған топтарды және ұйым топтарын өзгерту құқығыңызды тексеріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Your organization is linked with no party yet: the permissions are given within a saved link (page Links).</source>
+        <translation>Ұйымыңыз әлі ешбір тараппен байланыспаған: рұқсаттар сақталған байланыс ішінде беріледі («Байланыстар» беті).</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Contract notifications for this organization go to the responsible person. If nobody is assigned, the organization owner receives them.</source>
+        <translation>Осы ұйымға арналған келісімшарт хабарландыруларын жауапты тұлға алады. Ешкім тағайындалмаса, оларды ұйым иесі алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Responsible person</source>
+        <translation>Жауапты тұлға</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Organization owner (default)</source>
+        <translation>Ұйым иесі (әдепкі)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Role of the party</source>
+        <translation>Тараптың рөлі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Withdraw the offer</source>
+        <translation>Ұсынысты қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Ask for changes</source>
+        <translation>Өзгерістер сұрау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Decline the contract</source>
+        <translation>Келісімшартты қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Decline the terms</source>
+        <translation>Шарттарды қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Give notice</source>
+        <translation>Шығу туралы ескерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>The organization leaves the contract when the notice period ends. The other parties are told now.</source>
+        <translation>Ескерту мерзімі аяқталғанда ұйым келісімшарттан шығады. Басқа тараптарға қазір хабарланады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Sign the contract</source>
+        <translation>Келісімшартқа қол қою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractView.qml" line="+1"/>
+        <source>Save document</source>
+        <translation>Құжатты сақтау</translation>
+    </message>
+</context>
+<context>
+    <name>ContractsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the permissions</source>
+        <translation>Рұқсаттарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users</source>
+        <translation>Пайдаланушыларды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contracts</source>
+        <translation>Келісімшарттарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load your contracts</source>
+        <translation>Келісімшарттарыңызды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the organizations</source>
+        <translation>Ұйымдарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract</source>
+        <translation>Келісімшартты жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load attachment</source>
+        <translation>Тіркемені жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the groups</source>
+        <translation>Топтарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract journal</source>
+        <translation>Келісімшарт журналын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Контрагенттерді жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load contract members</source>
+        <translation>Келісімшарт мүшелерін жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the users of the contract</source>
+        <translation>Келісімшарт пайдаланушыларын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not add the users</source>
+        <translation>Пайдаланушыларды қосу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not remove the users</source>
+        <translation>Пайдаланушыларды жою мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not load the contract</source>
+        <translation>Келісімшартты жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ContractsApiClient.qml" line="+1"/>
+        <source>Could not send the answer</source>
+        <translation>Жауапты жіберу мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -6016,11 +10026,32 @@
     </message>
 </context>
 <context>
+    <name>CounterpartyListDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/CounterpartyListDataProvider.qml" line="+1"/>
+        <source>Could not load the counterparties</source>
+        <translation>Контрагенттерді жүктеу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
     <name>CriticalErrorDialog</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/CriticalErrorDialog.qml" line="+11"/>
         <source>Error</source>
         <translation>Қате</translation>
+    </message>
+</context>
+<context>
+    <name>CustomTextField</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+1"/>
+        <source>Show password</source>
+        <translation>Құпия сөзді көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Inputs/CustomTextField.qml" line="+1"/>
+        <source>Hide password</source>
+        <translation>Құпия сөзді жасыру</translation>
     </message>
 </context>
 <context>
@@ -6125,6 +10156,11 @@
         <source>Restore</source>
         <translation>Қалпына келтіру</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/DatabaseAccessSettingsEditor.qml" line="+1"/>
+        <source>Leave empty to keep the current password</source>
+        <translation>Ағымдағы құпия сөзді сақтау үшін бос қалдырыңыз</translation>
+    </message>
 </context>
 <context>
     <name>DatabaseBackupController</name>
@@ -6187,6 +10223,46 @@
         <location line="+15"/>
         <source>Save file</source>
         <translation>Файлды сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Database backup was created</source>
+        <translation>Дерекқордың сақтық көшірмесі жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Save backup file</source>
+        <translation>Сақтық көшірме файлын сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Backup files (*.backup)</source>
+        <translation>Сақтық көшірме файлдары (*.backup)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>All files (*)</source>
+        <translation>Барлық файлдар (*)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>Restore database</source>
+        <translation>Дерекқорды қалпына келтіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>The current database will be replaced with the content of the selected backup. Continue?</source>
+        <translation>Ағымдағы дерекқор таңдалған сақтық көшірменің мазмұнымен ауыстырылады. Жалғастыру керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>The backup is created on this computer with the PostgreSQL tools (pg_dump)</source>
+        <translation>Сақтық көшірме осы компьютерде PostgreSQL құралдарымен (pg_dump) жасалады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/DatabaseBackupController.qml" line="+1"/>
+        <source>The database is replaced on this computer with the PostgreSQL tools (pg_restore)</source>
+        <translation>Дерекқор осы компьютерде PostgreSQL құралдарымен (pg_restore) ауыстырылады</translation>
     </message>
 </context>
 <context>
@@ -6276,6 +10352,14 @@
     </message>
 </context>
 <context>
+    <name>DateTimePickerElementView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/DateTimePickerElementView.qml" line="+1"/>
+        <source>dd.mm.yyyy</source>
+        <translation>кк.аа.жжжж</translation>
+    </message>
+</context>
+<context>
     <name>Decorators</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Base/Decorators.qml" line="+1309"/>
@@ -6288,6 +10372,152 @@
         <location line="+0"/>
         <source>Completed</source>
         <translation>Аяқталды</translation>
+    </message>
+</context>
+<context>
+    <name>DirectoryProfileDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Add to address book</source>
+        <translation>Мекенжай кітабына қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Already in your address book: you can make a contract with it.</source>
+        <translation>Мекенжай кітабыңызда бар: онымен келісімшарт жасасуға болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Your request waits for its answer.</source>
+        <translation>Сұрауыңыз оның жауабын күтуде.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>It asked to join your address book: answer the request in the address book.</source>
+        <translation>Ол мекенжай кітабыңызға қосылуды сұрады: сұрауға мекенжай кітабында жауап беріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Ask it to join your address book. It also accepts contracts from organizations it does not know yet.</source>
+        <translation>Оған мекенжай кітабыңызға қосылуды ұсыныңыз. Ол өзі әлі білмейтін ұйымдардан да келісімшарттар қабылдайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Ask it to join your address book: after it accepts, you can make contracts with it.</source>
+        <translation>Оған мекенжай кітабыңызға қосылуды ұсыныңыз: ол қабылдағаннан кейін онымен келісімшарттар жасаса аласыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>About</source>
+        <translation>Ұйым туралы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>The organization tells nothing about itself.</source>
+        <translation>Ұйым өзі туралы ештеңе айтпайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Offers</source>
+        <translation>Ұсынады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileDialog.qml" line="+1"/>
+        <source>Website</source>
+        <translation>Веб-сайт</translation>
+    </message>
+</context>
+<context>
+    <name>DirectoryProfileEditDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Website</source>
+        <translation>Веб-сайт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Profile in the directory</source>
+        <translation>Каталогтағы профиль</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>The others see this in the search and choose a partner by it. The members and the contracts of the organization stay hidden.</source>
+        <translation>Басқалар мұны іздеу кезінде көреді және серіктесті осыған қарап таңдайды. Ұйымның мүшелері мен келісімшарттары жасырын болып қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>About the organization</source>
+        <translation>Ұйым туралы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>What the organization does, in a sentence or two</source>
+        <translation>Ұйымның немен айналысатыны, бір-екі сөйлеммен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Industry</source>
+        <translation>Сала</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>e.g. Logistics</source>
+        <translation>мысалы, Логистика</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Country</source>
+        <translation>Ел</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>e.g. Germany</source>
+        <translation>мысалы, Германия</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>e.g. example.com</source>
+        <translation>мысалы, example.com</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>https:// is added when the address has no scheme</source>
+        <translation>Мекенжайда схема болмаса, https:// қосылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>The roles the organization offers, e.g. Supplier: they help the others choose a role for you in a contract.</source>
+        <translation>Ұйым ұсынатын рөлдер, мысалы, «Жеткізуші»: олар басқаларға келісімшартта сізге рөл таңдауға көмектеседі.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/DirectoryProfileEditDialog.qml" line="+1"/>
+        <source>Offered</source>
+        <translation>Ұсынылатын</translation>
     </message>
 </context>
 <context>
@@ -6311,6 +10541,24 @@
         <location line="+53"/>
         <source>Please select a document type</source>
         <translation>Құжат түрін таңдаңыз</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Өзгерістерді сақтау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The server did not confirm the changes. The document was not saved.</source>
+        <translation>Сервер өзгерістерді растамады. Құжат сақталмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentDecorator.qml" line="+1"/>
+        <source>The editor was closed before its changes were saved</source>
+        <translation>Редактор өзгерістері сақталмай тұрып жабылды</translation>
     </message>
 </context>
 <context>
@@ -6345,6 +10593,41 @@
         <location line="+51"/>
         <source>There is no history for this document</source>
         <translation>Бұл құжаттың тарихы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Date</source>
+        <translation>Күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Current</source>
+        <translation>Ағымдағы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>No document history yet</source>
+        <translation>Құжат тарихы әзірге бос</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Filter revisions...</source>
+        <translation>Нұсқаларды сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentHistoryView.qml" line="+1"/>
+        <source>Error loading document history</source>
+        <translation>Құжат тарихын жүктеу қатесі</translation>
     </message>
 </context>
 <context>
@@ -6414,6 +10697,39 @@
         <source>Description</source>
         <translation>Сипаттама</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>Revisions (%1)</source>
+        <translation>Нұсқалар (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>The document revision has been successfully deleted</source>
+        <translation>Құжат нұсқасы сәтті жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>Set revision</source>
+        <translation>Нұсқаны орнату</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionDialog.qml" line="+1"/>
+        <source>Restore the document to the selected revision ?</source>
+        <translation>Құжатты таңдалған нұсқаға қайтару керек пе ?</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentRevisionsDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionsDataProvider.qml" line="+1"/>
+        <source>Failed to load document history</source>
+        <translation>Құжат тарихын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentRevisionsDataProvider.qml" line="+1"/>
+        <source>No document selected</source>
+        <translation>Құжат таңдалмаған</translation>
+    </message>
 </context>
 <context>
     <name>DocumentService</name>
@@ -6434,6 +10750,16 @@
         <source>Internal error</source>
         <translation>Ішкі қате</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+1"/>
+        <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
+        <translation>Бұл құжат ұйымыңызға тек қарау үшін берілген. Өзгерістерді сақтау мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentService.qml" line="+1"/>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Бұл – жүйелік құжат. Оны тек суперпайдаланушы өзгерте алады.</translation>
+    </message>
 </context>
 <context>
     <name>DocumentServiceBase</name>
@@ -6441,6 +10767,46 @@
         <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+117"/>
         <source>&lt;no name&gt;</source>
         <translation>&lt;атауы жоқ&gt;</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>This document was shared with your organization for viewing only. Changes cannot be saved.</source>
+        <translation>Бұл құжат ұйымыңызға тек қарау үшін берілген. Өзгерістерді сақтау мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>This is a system document. Only the superuser can change it.</source>
+        <translation>Бұл – жүйелік құжат. Оны тек суперпайдаланушы өзгерте алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Invalid user-ID</source>
+        <translation>Жарамсыз пайдаланушы ID</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Invalid document-ID</source>
+        <translation>Жарамсыз құжат ID</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Close document failed</source>
+        <translation>Құжатты жабу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Undo failed</source>
+        <translation>Әрекетті болдырмау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Invalid step count</source>
+        <translation>Қадамдар саны жарамсыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/DocumentServiceBase.qml" line="+1"/>
+        <source>Redo failed</source>
+        <translation>Әрекетті қайталау мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -6558,6 +10924,14 @@
         <location line="+0"/>
         <source>OK</source>
         <translation>OK</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalLoginButton</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ExternalLoginButton.qml" line="+1"/>
+        <source>Continue with %1</source>
+        <translation>%1 арқылы жалғастыру</translation>
     </message>
 </context>
 <context>
@@ -6690,6 +11064,19 @@
     </message>
 </context>
 <context>
+    <name>FilterDelegateBase</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterDelegateBase.qml" line="+1"/>
+        <source>Narrowed by %1: %2</source>
+        <translation>%1 бойынша сүзілген: %2</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterDelegateBase.qml" line="+1"/>
+        <source>Choose %1 to narrow the list</source>
+        <translation>Тізімді қысқарту үшін таңдаңыз: %1</translation>
+    </message>
+</context>
+<context>
     <name>FilterPanelDecorator</name>
     <message>
         <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+217"/>
@@ -6716,6 +11103,21 @@
         <source>Reset all filters</source>
         <translation>Барлық сүзгілерді қалпына келтіру</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+1"/>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+1"/>
+        <source>%1 more filters</source>
+        <translation>Тағы сүзгілер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/FilterPanelDecorator.qml" line="+1"/>
+        <source>Reset all filters - %1 active</source>
+        <translation>Барлық сүзгілерді ысыру – белсенді: %1</translation>
+    </message>
 </context>
 <context>
     <name>FilterableComboBoxElementView</name>
@@ -6723,6 +11125,14 @@
         <location filename="../../../Qml/imtgui/View/FilterableComboBoxElementView.qml" line="+86"/>
         <source>Clear</source>
         <translation>Тазалау</translation>
+    </message>
+</context>
+<context>
+    <name>FilterableSelectCollectionDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/FilterableSelectCollectionDataProvider.qml" line="+1"/>
+        <source>No collection selected</source>
+        <translation>Жинақ таңдалмаған</translation>
     </message>
 </context>
 <context>
@@ -6771,6 +11181,11 @@
         <location line="+98"/>
         <source>Loading more...</source>
         <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/FilterableSelectPopup.qml" line="+1"/>
+        <source>Loading failed. Click to retry</source>
+        <translation>Жүктеу сәтсіз аяқталды. Қайталау үшін басыңыз</translation>
     </message>
 </context>
 <context>
@@ -6893,6 +11308,87 @@
         <location filename="../../../Qml/imtguigql/GqlBasedDataModelProvider.qml" line="+105"/>
         <source>Network error</source>
         <translation>Желі қатесі</translation>
+    </message>
+</context>
+<context>
+    <name>GqlBasedTenantManagementApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the address book</source>
+        <translation>Мекенжай кітабын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Мүшелерді жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>You are not a member of this organization</source>
+        <translation>Сіз бұл ұйымның мүшесі емессіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not leave the organization</source>
+        <translation>Ұйымнан шығу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not remove the organization</source>
+        <translation>Ұйымды жою мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Invitation resent</source>
+        <translation>Шақыру қайта жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Серіктестің рұқсаттарын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>Could not change the permissions of the partner</source>
+        <translation>Серіктестің рұқсаттарын өзгерту мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedTenantManagementApiClient.qml" line="+1"/>
+        <source>The audit log could not be read</source>
+        <translation>Аудит журналын оқу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>GqlBasedUserAdministrationApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The changes could not be saved</source>
+        <translation>Өзгерістерді сақтау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The session ended before the changes were applied</source>
+        <translation>Сеанс өзгерістер қолданылмай тұрып аяқталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>Two-factor authentication has been reset</source>
+        <translation>Екі факторлы аутентификация ысырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>Two-factor authentication could not be reset</source>
+        <translation>Екі факторлы аутентификацияны ысыру мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The account has been unlocked</source>
+        <translation>Тіркелгі бұғаттан шығарылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/GqlBasedUserAdministrationApiClient.qml" line="+1"/>
+        <source>The account could not be unlocked</source>
+        <translation>Тіркелгіні бұғаттан шығару мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -7077,6 +11573,37 @@
     </message>
 </context>
 <context>
+    <name>Line2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 X</source>
+        <translation>1-нүкте X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 1 Y</source>
+        <translation>1-нүкте Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 X</source>
+        <translation>2-нүкте X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Line2dParamsEditor.qml" line="+1"/>
+        <source>Point 2 Y</source>
+        <translation>2-нүкте Y</translation>
+    </message>
+</context>
+<context>
+    <name>Loading</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/Loading.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+</context>
+<context>
     <name>LogView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/LogView.qml" line="+31"/>
@@ -7108,6 +11635,34 @@
     </message>
 </context>
 <context>
+    <name>MenuPanel</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Expand menu</source>
+        <translation>Мәзірді жаю</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Back</source>
+        <translation>Артқа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Forward</source>
+        <translation>Алға</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Collapse menu</source>
+        <translation>Мәзірді жию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/MenuPanel.qml" line="+1"/>
+        <source>Settings</source>
+        <translation>Параметрлер</translation>
+    </message>
+</context>
+<context>
     <name>MessageCollectionFilterDecorator</name>
     <message>
         <location filename="../../../Qml/imtcolgui/MessageCollectionFilterDecorator.qml" line="+113"/>
@@ -7134,6 +11689,11 @@
         <source>Verbose</source>
         <translation>Толық</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MessageCollectionFilterDecorator.qml" line="+1"/>
+        <source>Clear log</source>
+        <translation>Журналды тазалау</translation>
+    </message>
 </context>
 <context>
     <name>MessageCollectionView</name>
@@ -7141,6 +11701,16 @@
         <location filename="../../../Qml/imtcolgui/MessageCollectionView.qml" line="+121"/>
         <source>Cancel</source>
         <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MessageCollectionView.qml" line="+1"/>
+        <source>Clear log</source>
+        <translation>Журналды тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MessageCollectionView.qml" line="+1"/>
+        <source>Are you sure you want to clear the entire log? This action cannot be undone.</source>
+        <translation>Бүкіл журналды тазалағыңыз келетініне сенімдісіз бе? Бұл әрекетті қайтару мүмкін емес.</translation>
     </message>
 </context>
 <context>
@@ -7179,6 +11749,85 @@
         <location filename="../../../Qml/imtcontrols/Dialogs/MessagePopup.qml" line="+9"/>
         <source>Message</source>
         <translation>Хабарлама</translation>
+    </message>
+</context>
+<context>
+    <name>MetaInfo</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfo.qml" line="+1"/>
+        <source>Tags</source>
+        <translation>Тегтер</translation>
+    </message>
+</context>
+<context>
+    <name>MetaInfoListDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+1"/>
+        <source>Show less</source>
+        <translation>Азырақ көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/MetaInfoListDelegate.qml" line="+1"/>
+        <source>Show all (%1)</source>
+        <translation>Барлығын көрсету (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>MfaEnrollmentDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>6-digit code</source>
+        <translation>6 таңбалы код</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Confirm</source>
+        <translation>Растау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Set up two-factor authentication</source>
+        <translation>Екі факторлы аутентификацияны баптау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Two-factor authentication cannot be set up in this application</source>
+        <translation>Бұл қолданбада екі факторлы аутентификацияны баптау мүмкін емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Two-factor authentication could not be set up</source>
+        <translation>Екі факторлы аутентификацияны баптау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Add this account to an authenticator app (for example Microsoft Authenticator, Google Authenticator or FreeOTP) with the key below, then enter the 6-digit code the app shows.</source>
+        <translation>Төмендегі кілт арқылы осы тіркелгіні аутентификатор қолданбасына (мысалы, Microsoft Authenticator, Google Authenticator немесе FreeOTP) қосыңыз, содан кейін қолданба көрсететін 6 таңбалы кодты енгізіңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Key</source>
+        <translation>Кілт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Link for the app</source>
+        <translation>Қолданбаға арналған сілтеме</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Code from the app</source>
+        <translation>Қолданбадағы код</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/MfaEnrollmentDialog.qml" line="+1"/>
+        <source>Two-factor authentication is set up. Keep these recovery codes in a safe place: each of them signs you in once if you lose your phone. They are not shown again.</source>
+        <translation>Екі факторлы аутентификация бапталды. Осы қалпына келтіру кодтарын қауіпсіз жерде сақтаңыз: телефоныңызды жоғалтсаңыз, олардың әрқайсысы бір рет кіруге мүмкіндік береді. Олар қайта көрсетілмейді.</translation>
     </message>
 </context>
 <context>
@@ -7259,6 +11908,24 @@
         <source>Close all documents</source>
         <translation>Барлық құжаттарды жабу</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/MultiDocumentCollectionView.qml" line="+1"/>
+        <source>The document &quot;%1&quot; is no longer open on the server and was closed</source>
+        <translation>&quot;%1&quot; құжаты серверде енді ашық емес, сондықтан жабылды</translation>
+    </message>
+</context>
+<context>
+    <name>MultiPageView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+1"/>
+        <source>Required fields are not filled in: %1</source>
+        <translation>Міндетті өрістер толтырылмаған: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/MultiPageView.qml" line="+1"/>
+        <source>The changes are not saved</source>
+        <translation>Өзгерістер сақталмаған</translation>
+    </message>
 </context>
 <context>
     <name>MultiStatusProviderGui</name>
@@ -7273,6 +11940,243 @@
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CMultiStatusProviderGuiComp.h" line="+1"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;StatusIcon&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Күй белгішесі&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationBell</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationBell.qml" line="+1"/>
+        <source>Notifications: %1 unread</source>
+        <translation>Хабарландырулар: оқылмағаны %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationBell.qml" line="+1"/>
+        <source>Notifications</source>
+        <translation>Хабарландырулар</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationCenter</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>Save or close your edited documents before opening a notification in another organization.</source>
+        <translation>Басқа ұйымдағы хабарландыруды ашпас бұрын өзгертілген құжаттарыңызды сақтаңыз немесе жабыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationCenter.qml" line="+1"/>
+        <source>%1 new notifications while you were away</source>
+        <translation>Сіз жоқ кездегі жаңа хабарландырулар: %1</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationDelegate.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationDelegate.qml" line="+1"/>
+        <source>Mark as read</source>
+        <translation>Оқылды деп белгілеу</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationPanel</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>Notifications</source>
+        <translation>Хабарландырулар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>Mark all as read</source>
+        <translation>Барлығын оқылды деп белгілеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>No notifications</source>
+        <translation>Хабарландырулар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationPanel.qml" line="+1"/>
+        <source>All notifications</source>
+        <translation>Барлық хабарландырулар</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationTypeRegistry</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationTypeRegistry.qml" line="+1"/>
+        <source>%1 &quot;%2&quot;</source>
+        <translation>%1 «%2»</translation>
+    </message>
+</context>
+<context>
+    <name>NotificationsPage</name>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Critical</source>
+        <translation>Сыни</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Warning</source>
+        <translation>Ескерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Error</source>
+        <translation>Қате</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Information</source>
+        <translation>Ақпарат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Removing notifications</source>
+        <translation>Хабарландыруларды жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Unread only</source>
+        <translation>Тек оқылмағандары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Severity</source>
+        <translation>Маңыздылығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtnotifygui/NotificationsPage.qml" line="+1"/>
+        <source>Type</source>
+        <translation>Түрі</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationChoiceDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Where would you like to work?</source>
+        <translation>Қай жерде жұмыс істегіңіз келеді?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Continue</source>
+        <translation>Жалғастыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Delegated</source>
+        <translation>Өкілеттік берілген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Owner</source>
+        <translation>Иесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Creator</source>
+        <translation>Құрушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Member</source>
+        <translation>Мүше</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>The organization you chose to enter on sign-in is no longer available to you. Choose again.</source>
+        <translation>Кіру кезінде таңдаған ұйым сізге енді қолжетімді емес. Қайта таңдаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Personal space</source>
+        <translation>Жеке кеңістік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>My documents and contracts</source>
+        <translation>Менің құжаттарым мен келісімшарттарым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Ұйымдар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Find an organization</source>
+        <translation>Ұйымды табу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>No organization matches the search</source>
+        <translation>Іздеуге сәйкес келетін ұйым жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationChoiceDialog.qml" line="+1"/>
+        <source>Remember my choice on this device</source>
+        <translation>Таңдауымды осы құрылғыда есте сақтау</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationEditorDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>New organization</source>
+        <translation>Жаңа ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>You left the organization &quot;%1&quot;.</source>
+        <translation>Сіз «%1» ұйымынан шықтыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was removed.</source>
+        <translation>«%1» ұйымы жойылды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Leave organization</source>
+        <translation>Ұйымнан шығу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Are you sure you want to leave &quot;%1&quot;?</source>
+        <translation>«%1» ұйымынан шыққыңыз келетініне сенімдісіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove organization</source>
+        <translation>Ұйымды жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationEditorDialog.qml" line="+1"/>
+        <source>Remove the organization &quot;%1&quot; with its members, roles, groups and contracts?</source>
+        <translation>«%1» ұйымын мүшелерімен, рөлдерімен, топтарымен және келісімшарттарымен бірге жою керек пе?</translation>
+    </message>
+</context>
+<context>
+    <name>OrganizationMemberDataProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/OrganizationMemberDataProvider.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Мүшелерді жүктеу мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -7313,6 +12217,27 @@
         <source>Server Version</source>
         <translation>Сервер нұсқасы</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/PageAboutProvider.qml" line="+1"/>
+        <source>Services</source>
+        <translation>Қызметтер</translation>
+    </message>
+</context>
+<context>
+    <name>PagesManager</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/PagesManager.qml" line="+1"/>
+        <source>No page of the application is available to you. Ask the administrator for access.</source>
+        <translation>Сізге қолданбаның бірде-бір беті қолжетімді емес. Қолжетімділік алу үшін әкімшіге хабарласыңыз.</translation>
+    </message>
+</context>
+<context>
+    <name>PagesProvider</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/PagesProvider.qml" line="+1"/>
+        <source>Failed to load application pages. Please try again.</source>
+        <translation>Қолданба беттерін жүктеу мүмкін болмады. Қайталап көріңіз.</translation>
+    </message>
 </context>
 <context>
     <name>Pagination</name>
@@ -7320,6 +12245,572 @@
         <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+193"/>
         <source>Per page: </source>
         <translation>Бетте: </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+1"/>
+        <source>No items</source>
+        <translation>Элементтер жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+1"/>
+        <source>of</source>
+        <translation>/</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/Pagination.qml" line="+1"/>
+        <source>Per page:</source>
+        <translation>Бетте:</translation>
+    </message>
+</context>
+<context>
+    <name>ParallelogramParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner X</source>
+        <translation>Бұрыш X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Corner Y</source>
+        <translation>Бұрыш Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: X</source>
+        <translation>X осі: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis X: Y</source>
+        <translation>X осі: Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: X</source>
+        <translation>Y осі: X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ParallelogramParamsEditor.qml" line="+1"/>
+        <source>Axis Y: Y</source>
+        <translation>Y осі: Y</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerInviteDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Міндетті емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Send request</source>
+        <translation>Сұрау жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Organizations do not see each other. You can connect by the code the partner gave you, or to an organization listed in the directory.</source>
+        <translation>Ұйымдар бірін-бірі көрмейді. Серіктес берген код арқылы немесе каталогтағы ұйымға қосылуға болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>The request goes to &quot;%1&quot; found in the directory.</source>
+        <translation>Сұрау каталогтан табылған «%1» ұйымына жіберіледі.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Enter the code the partner gave you</source>
+        <translation>Серіктес берген кодты енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Partner&apos;s code</source>
+        <translation>Серіктестің коды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Enter code...</source>
+        <translation>Кодты енгізіңіз...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Message to the partner</source>
+        <translation>Серіктеске хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerInviteDialog.qml" line="+1"/>
+        <source>Once the partner accepts, the organizations are in each other&apos;s address book. The roles, the terms and the access to the data are agreed in a contract.</source>
+        <translation>Серіктес сұрауды қабылдағаннан кейін ұйымдар бір-бірінің мекенжай кітабында болады. Рөлдер, шарттар және деректерге қолжетімділік келісімшартта келісіледі.</translation>
+    </message>
+</context>
+<context>
+    <name>PartnerPermissionsDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Could not load the permissions of the partner</source>
+        <translation>Серіктестің рұқсаттарын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Permissions of %1</source>
+        <translation>«%1» ұйымының рұқсаттары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Take permissions</source>
+        <translation>Рұқсаттарды қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of &quot;%2&quot;. Continue?</source>
+        <translation>«%2» ұйымының иесінен, рөлдерінен және еншілес ұйымдарынан %1 рұқсат қайтарып алынады. Жалғастыру керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>The permissions of the partner were changed</source>
+        <translation>Серіктестің рұқсаттары өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Choose what this partner may do. Its owner holds every chosen permission; its roles, members and sub-organizations can be given only them. The partner cannot extend the list. Only the permissions of your organization can be chosen.</source>
+        <translation>Бұл серіктеске не істеуге болатынын таңдаңыз. Оның иесі барлық таңдалған рұқсатқа ие болады; оның рөлдеріне, мүшелеріне және еншілес ұйымдарына тек солар ғана берілуі мүмкін. Серіктес бұл тізімді кеңейте алмайды. Тек сіздің ұйымыңыздың рұқсаттарын таңдауға болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartnerPermissionsDialog.qml" line="+1"/>
+        <source>Your organization holds no permissions to give.</source>
+        <translation>Ұйымыңызда беруге болатын рұқсаттар жоқ.</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleContractsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Draft</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>The role gives its roles in the contracts of %1</source>
+        <translation>Рөл өз рөлдерін %1 келісімшарттарында береді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>The roles give nothing your organization may give in contracts</source>
+        <translation>Рөлдер ұйымыңыз келісімшарттарда бере алатын ештеңе бермейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>No roles are given yet</source>
+        <translation>Берілетін рөлдер әлі жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Save the role to give the changed roles</source>
+        <translation>Өзгертілген рөлдерді беру үшін рөлді сақтаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Giving...</source>
+        <translation>Берілуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Refused: %1</source>
+        <translation>Бас тартылды: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Given now</source>
+        <translation>Қазір берілген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Given</source>
+        <translation>Берілген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Give the roles</source>
+        <translation>Рөлдерді беру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Give the roles to %1 parties?</source>
+        <translation>Рөлдерді %1 тарапқа беру керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Given: %1, had it already: %2, refused: %3</source>
+        <translation>Берілді: %1, бұрыннан бар: %2, бас тартылды: %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Contract or party</source>
+        <translation>Келісімшарт немесе тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Give to ticked (%1)</source>
+        <translation>Белгіленгендерге беру (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Give to all found (%1)</source>
+        <translation>Табылғандардың барлығына беру (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Not given yet</source>
+        <translation>Әлі берілмеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Choose roles</source>
+        <translation>Рөлдерді таңдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Roles</source>
+        <translation>Рөлдер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleContractsPage.qml" line="+1"/>
+        <source>Nothing found</source>
+        <translation>Ештеңе табылмады</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+1"/>
+        <source>Close</source>
+        <translation>Жабу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+1"/>
+        <source>Restore</source>
+        <translation>Қалпына келтіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleDialog.qml" line="+1"/>
+        <source>New role</source>
+        <translation>Жаңа рөл</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleTemplatePage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>A role in %1</source>
+        <translation>%1 өніміндегі рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Given in %1</source>
+        <translation>%1 өнімінде беріледі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Not available</source>
+        <translation>Қолжетімді емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>The roles of your organization could not be read</source>
+        <translation>Ұйымыңыздың рөлдерін оқу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Give automatically when a contract is signed</source>
+        <translation>Келісімшартқа қол қойылғанда автоматты түрде беру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>A party in this role receives these roles when your organization signs a contract. Changes of the roles reach every contract they were given in.</source>
+        <translation>Ұйымыңыз келісімшартқа қол қойғанда, осы рөлдегі тарап бұл рөлдерді алады. Рөлдердегі өзгерістер олар берілген барлық келісімшартқа қолданылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Given in the contracts of %1</source>
+        <translation>%1 келісімшарттарында беріледі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Gives 1 permission, %1 stay out</source>
+        <translation>1 рұқсат береді, %1 берілмейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Gives %1 permissions, %2 stay out</source>
+        <translation>%1 рұқсат береді, %2 берілмейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Gives 1 permission</source>
+        <translation>1 рұқсат береді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Gives %1 permissions</source>
+        <translation>%1 рұқсат береді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>This role gives roles of your organization in %1. Roles chosen here are given in this product instead, and what the role gave in %1 is taken back.</source>
+        <translation>Бұл рөл ұйымыңыздың рөлдерін %1 өнімінде береді. Осында таңдалған рөлдер оның орнына осы өнімде беріледі, ал рөлдің %1 өнімінде бергендері қайтарып алынады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>These roles give nothing in contracts: your organization may not give any of their permissions (page Available permissions).</source>
+        <translation>Бұл рөлдер келісімшарттарда ештеңе бермейді: ұйымыңыз олардың бірде-бір рұқсатын бере алмайды («Қолжетімді рұқсаттар» беті).</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Only the members who give permissions in contracts choose the roles to give.</source>
+        <translation>Берілетін рөлдерді тек келісімшарттарда рұқсат беретін мүшелер таңдайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Filter the roles...</source>
+        <translation>Рөлдерді сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Not given in contracts</source>
+        <translation>Келісімшарттарда берілмейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>No roles are given yet. Add roles of your organization.</source>
+        <translation>Берілетін рөлдер әлі жоқ. Ұйымыңыздың рөлдерін қосыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>+ Add roles</source>
+        <translation>+ Рөлдер қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Type or choose a role</source>
+        <translation>Рөлді енгізіңіз немесе таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>No other roles of your organization in this product</source>
+        <translation>Бұл өнімде ұйымыңыздың басқа рөлдері жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Create a role</source>
+        <translation>Рөл жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleTemplatePage.qml" line="+1"/>
+        <source>Add (%1)</source>
+        <translation>Қосу (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>PartyRoleView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>General</source>
+        <translation>Жалпы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Міндетті емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Create a role</source>
+        <translation>Рөл жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>System role: only the roles to give are of your organization</source>
+        <translation>Жүйелік рөл: тек берілетін рөлдер ғана сіздің ұйымыңыздікі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>System role, read only</source>
+        <translation>Жүйелік рөл, тек оқу үшін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Read only</source>
+        <translation>Тек оқу үшін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Archived. Restore the role to change it</source>
+        <translation>Мұрағатта. Өзгерту үшін рөлді қалпына келтіріңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>The roles to give are not saved. Leave this role and lose them?</source>
+        <translation>Берілетін рөлдер сақталмаған. Осы рөлден шығып, оларды жоғалту керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Roles to give</source>
+        <translation>Берілетін рөлдер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>The role gives roles in %1. Saving gives the chosen roles in this product instead and takes back at once what it gave in %1. Save?</source>
+        <translation>Рөл %1 өнімінде рөлдер береді. Сақталғаннан кейін таңдалған рөлдер оның орнына осы өнімде беріледі, ал %1 өнімінде берілгендері бірден қайтарып алынады. Сақтау керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>The roles taken out are taken back at once in every contract the role gave them in. Save?</source>
+        <translation>Алып тасталған рөлдер осы рөл оларды берген барлық келісімшарттан бірден қайтарып алынады. Сақтау керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>A role is used for a party, in a link or both: turn one of them on</source>
+        <translation>Рөл тарап үшін, байланыста немесе екеуінде де қолданылады: олардың бірін қосыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Take back roles</source>
+        <translation>Рөлдерді қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Role of a party or in a link</source>
+        <translation>Тараптың рөлі немесе байланыстағы рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Enter the name of the role</source>
+        <translation>Рөлдің атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>e.g. Subscriber</source>
+        <translation>мысалы, Жазылушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Role of a party</source>
+        <translation>Тараптың рөлі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Offered when a party is added to a contract</source>
+        <translation>Келісімшартқа тарап қосылғанда ұсынылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Role in a link</source>
+        <translation>Байланыстағы рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Offered for the sides of a link between two parties</source>
+        <translation>Екі тарап арасындағы байланыстың жақтары үшін ұсынылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Turn on at least one of them</source>
+        <translation>Олардың кемінде біреуін қосыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>Paired role</source>
+        <translation>Жұп рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PartyRoleView.qml" line="+1"/>
+        <source>The other side of a link, e.g. Customer for Supplier</source>
+        <translation>Байланыстың екінші жағы, мысалы, «Жеткізуші» үшін «Тапсырыс беруші»</translation>
     </message>
 </context>
 <context>
@@ -7542,6 +13033,14 @@
     </message>
 </context>
 <context>
+    <name>PasswordRequirementsView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PasswordRequirementsView.qml" line="+1"/>
+        <source>Password requirements:</source>
+        <translation>Құпия сөзге қойылатын талаптар:</translation>
+    </message>
+</context>
+<context>
     <name>PatTokenParamEditor</name>
     <message>
         <location filename="../../../Qml/imtgui/Params/PatTokenParamEditor.qml" line="+138"/>
@@ -7668,11 +13167,250 @@
     </message>
 </context>
 <context>
+    <name>PermissionDetailsPanel</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+1"/>
+        <source>Select a permission to see where it comes from</source>
+        <translation>Рұқсаттың қайдан келгенін көру үшін оны таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+1"/>
+        <source>The path is copied</source>
+        <translation>Жол көшірілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+1"/>
+        <source>Copy the full path</source>
+        <translation>Толық жолды көшіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+1"/>
+        <source>Source</source>
+        <translation>Дереккөз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsPanel.qml" line="+1"/>
+        <source>Requires</source>
+        <translation>Талап етеді</translation>
+    </message>
+</context>
+<context>
+    <name>PermissionDetailsRow</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsRow.qml" line="+1"/>
+        <source>Hide</source>
+        <translation>Жасыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionDetailsRow.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Барлығын көрсету</translation>
+    </message>
+</context>
+<context>
+    <name>PermissionSourcesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionSourcesPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionSourcesPage.qml" line="+1"/>
+        <source>No permissions are granted.</source>
+        <translation>Рұқсаттар берілмеген.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionSourcesPage.qml" line="+1"/>
+        <source>Updating...</source>
+        <translation>Жаңартылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionSourcesPage.qml" line="+1"/>
+        <source>Permissions come from roles: assigned directly, through groups and through parent roles. To change them, edit the roles or the group membership.</source>
+        <translation>Рұқсаттар рөлдер арқылы беріледі: тікелей тағайындалған, топтар және ата-аналық рөлдер арқылы. Оларды өзгерту үшін рөлдерді немесе топ мүшелігін өңдеңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionSourcesPage.qml" line="+1"/>
+        <source>Permission</source>
+        <translation>Рұқсат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionSourcesPage.qml" line="+1"/>
+        <source>Filter permissions...</source>
+        <translation>Рұқсаттарды сүзу...</translation>
+    </message>
+</context>
+<context>
+    <name>PermissionsTableView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Required</source>
+        <translation>Міндетті</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Permission</source>
+        <translation>Рұқсат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Filter permissions...</source>
+        <translation>Рұқсаттарды сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>No permissions available.</source>
+        <translation>Қолжетімді рұқсаттар жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Inherited</source>
+        <translation>Мұраланған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Inherited from:</source>
+        <translation>Мұраланған көзі:</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Required by:</source>
+        <translation>Мыналарға қажет:</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>%1 of the permissions are selected</source>
+        <translation>Таңдалған рұқсаттар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Selected here</source>
+        <translation>Осында таңдалған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Not selected</source>
+        <translation>Таңдалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Check All</source>
+        <translation>Барлығын белгілеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Uncheck All</source>
+        <translation>Барлығын алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Expand All</source>
+        <translation>Барлығын жаю</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Collapse All</source>
+        <translation>Барлығын жию</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>No permissions match the filter.</source>
+        <translation>Сүзгіге сәйкес келетін рұқсаттар жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>No permissions are selected.</source>
+        <translation>Рұқсаттар таңдалмаған.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Full path</source>
+        <translation>Толық жол</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PermissionsTableView.qml" line="+1"/>
+        <source>Select a permission to see its path, source and requirements</source>
+        <translation>Рұқсаттың жолын, дереккөзін және талаптарын көру үшін оны таңдаңыз</translation>
+    </message>
+</context>
+<context>
+    <name>PersonalSpaceDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Ортақ құжаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Personal space</source>
+        <translation>Жеке кеңістік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Ұйымдар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Серіктестер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Барлық келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/PersonalSpaceDialog.qml" line="+1"/>
+        <source>My proposals</source>
+        <translation>Менің ұсыныстарым</translation>
+    </message>
+</context>
+<context>
+    <name>Piechart</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/Piechart.qml" line="+1"/>
+        <source>No Data</source>
+        <translation>Деректер жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>PolygonParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/PolygonParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Тұйықталған</translation>
+    </message>
+</context>
+<context>
     <name>PopupDecoratorGql</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Dialogs/PopupDecoratorGql.qml" line="+310"/>
         <source>No data</source>
         <translation>Деректер жоқ</translation>
+    </message>
+</context>
+<context>
+    <name>Position2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Position2dParamsEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
     </message>
 </context>
 <context>
@@ -7698,6 +13436,11 @@
         <location line="+23"/>
         <source>Cancel</source>
         <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/PreferenceDialog.qml" line="+1"/>
+        <source>Unable to save the settings</source>
+        <translation>Параметрлерді сақтау мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -7764,6 +13507,94 @@
         <location line="+21"/>
         <source>Category</source>
         <translation>Санат</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileAccessPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Parent group</source>
+        <translation>Ата-аналық топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Parent role</source>
+        <translation>Ата-аналық рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Delegated role</source>
+        <translation>Өкілеттік берілген рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Required by</source>
+        <translation>Талап ететін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Groups</source>
+        <translation>Топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Required</source>
+        <translation>Міндетті</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Roles</source>
+        <translation>Рөлдер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Source</source>
+        <translation>Дереккөз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Full path</source>
+        <translation>Толық жол</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>Assigned to you</source>
+        <translation>Сізге тағайындалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>You have full access</source>
+        <translation>Сізде толық қолжетімділік бар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>As a superuser, every permission is already granted to you, so no roles, groups or individual permissions are listed here — there is nothing more to add.</source>
+        <translation>Суперпайдаланушы ретінде сізге барлық рұқсат берілген, сондықтан рөлдер, топтар және жеке рұқсаттар мұнда көрсетілмейді — қосатын басқа ештеңе жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileAccessPage.qml" line="+1"/>
+        <source>No roles, groups or permissions are assigned.</source>
+        <translation>Рөлдер, топтар немесе рұқсаттар тағайындалмаған.</translation>
     </message>
 </context>
 <context>
@@ -7856,6 +13687,300 @@
         <source>Cancel</source>
         <translation>Болдырмау</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Enter the code</source>
+        <translation>Кодты енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Change Password</source>
+        <translation>Құпия сөзді өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>The e-mail changes when you enter the code sent to it</source>
+        <translation>Электрондық пошта оған жіберілген кодты енгізгеннен кейін өзгереді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>The new e-mail is confirmed</source>
+        <translation>Жаңа электрондық пошта расталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Confirm your new e-mail</source>
+        <translation>Жаңа электрондық поштаңызды растаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Enter the code sent to the new e-mail</source>
+        <translation>Жаңа электрондық поштаға жіберілген кодты енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Space on sign-in</source>
+        <translation>Кіру кезіндегі кеңістік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>Ask me on next sign-in</source>
+        <translation>Келесі кіру кезінде сұрау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileGeneralPage.qml" line="+1"/>
+        <source>You can choose a space next time you sign in.</source>
+        <translation>Келесі рет кіргенде кеңістікті таңдай аласыз.</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileLinkedAccountsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Complete the sign-in in the browser window that has opened.</source>
+        <translation>Ашылған браузер терезесінде кіруді аяқтаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>The account has been unlinked</source>
+        <translation>Тіркелгі ажыратылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>The operation could not be completed</source>
+        <translation>Әрекетті аяқтау мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Link an account of another service to sign in with it instead of your password.</source>
+        <translation>Құпия сөздің орнына басқа қызметтің тіркелгісімен кіру үшін оны байланыстырыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Accounts</source>
+        <translation>Тіркелгілер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Linked: %1</source>
+        <translation>Байланыстырылған: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Linked</source>
+        <translation>Байланыстырылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Not linked</source>
+        <translation>Байланыстырылмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Unlink</source>
+        <translation>Ажырату</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Link</source>
+        <translation>Байланыстыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>No sign-in services are configured on the server.</source>
+        <translation>Серверде кіру қызметтері бапталмаған.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileLinkedAccountsPage.qml" line="+1"/>
+        <source>Your account has no password, so the last linked account cannot be unlinked.</source>
+        <translation>Тіркелгіңізде құпия сөз жоқ, сондықтан соңғы байланыстырылған тіркелгіні ажырату мүмкін емес.</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileNoticeBanner</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileNoticeBanner.qml" line="+1"/>
+        <source>Dismiss</source>
+        <translation>Жабу</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileTokensPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Token deleted</source>
+        <translation>Токен жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Token revoked</source>
+        <translation>Токен қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Unable to complete the request.</source>
+        <translation>Сұрауды орындау мүмкін болмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Access tokens</source>
+        <translation>Қатынау токендері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Tokens let scripts and integrations authenticate as you.</source>
+        <translation>Токендер скрипттер мен интеграцияларға сіздің атыңыздан аутентификациядан өтуге мүмкіндік береді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>New Token</source>
+        <translation>Жаңа токен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>No Expiration</source>
+        <translation>Мерзімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Delete Token</source>
+        <translation>Токенді жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Revoke Token</source>
+        <translation>Токенді қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Revoked</source>
+        <translation>Қайтарып алынған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Are you sure you want to delete this token?</source>
+        <translation>Бұл токенді жойғыңыз келетініне сенімдісіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Any applications or scripts using this token will no longer be able to access the API. You cannot undo this action.</source>
+        <translation>Осы токенді пайдаланатын кез келген қолданба немесе скрипт API-ге қатынай алмайды. Бұл әрекетті қайтару мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>You don&apos;t have any access tokens yet. Create one to let a script or integration authenticate as you.</source>
+        <translation>Сізде әлі қатынау токендері жоқ. Скрипт немесе интеграция сіздің атыңыздан аутентификациядан өтуі үшін токен жасаңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Token Created Successfully</source>
+        <translation>Токен сәтті жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Please copy and save the token:</source>
+        <translation>Токенді көшіріп сақтаңыз:</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>The token is copied</source>
+        <translation>Токен көшірілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Copy the token</source>
+        <translation>Токенді көшіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>New Personal Access Token</source>
+        <translation>Жаңа жеке қатынау токені</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Generate Token</source>
+        <translation>Токен жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Enter a token name to continue</source>
+        <translation>Жалғастыру үшін токен атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Select at least one permission</source>
+        <translation>Кемінде бір рұқсатты таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Token Name</source>
+        <translation>Токен атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>e.g. CI/CD Pipeline, API Client...</source>
+        <translation>мысалы, CI/CD Pipeline, API Client...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Expiration</source>
+        <translation>Мерзімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>7 Days</source>
+        <translation>7 күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>30 Days</source>
+        <translation>30 күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>60 Days</source>
+        <translation>60 күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>90 Days</source>
+        <translation>90 күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Description (optional)</source>
+        <translation>Сипаттама (міндетті емес)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>What will this token be used for?</source>
+        <translation>Бұл токен не үшін пайдаланылады?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>Select Permissions</source>
+        <translation>Рұқсаттарды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>— grant only the access this token needs</source>
+        <translation>— осы токенге қажет қолжетімділікті ғана беріңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileTokensPage.qml" line="+1"/>
+        <source>No permissions available to assign to this token.</source>
+        <translation>Бұл токенге тағайындауға болатын рұқсаттар жоқ.</translation>
+    </message>
 </context>
 <context>
     <name>ProfileView</name>
@@ -7930,6 +14055,26 @@
         <location line="+31"/>
         <source>Description</source>
         <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileView.qml" line="+1"/>
+        <source>My Account</source>
+        <translation>Менің тіркелгім</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileView.qml" line="+1"/>
+        <source>Access Tokens</source>
+        <translation>Қатынау токендері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileView.qml" line="+1"/>
+        <source>Roles &amp; Permissions</source>
+        <translation>Рөлдер мен рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ProfileView.qml" line="+1"/>
+        <source>Linked Accounts</source>
+        <translation>Байланыстырылған тіркелгілер</translation>
     </message>
 </context>
 <context>
@@ -8819,6 +14964,47 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>ReceivedGroupsPopup</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+1"/>
+        <source>Groups receiving the permissions</source>
+        <translation>Рұқсаттарды алатын топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ReceivedGroupsPopup.qml" line="+1"/>
+        <source>Filter groups...</source>
+        <translation>Топтарды сүзу...</translation>
+    </message>
+</context>
+<context>
+    <name>Rectangle2dParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Left</source>
+        <translation>Сол жақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Top</source>
+        <translation>Жоғарғы жақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Right</source>
+        <translation>Оң жақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/Rectangle2dParamsEditor.qml" line="+1"/>
+        <source>Bottom</source>
+        <translation>Төменгі жақ</translation>
+    </message>
+</context>
+<context>
     <name>RemoteCollectionView</name>
     <message>
         <location filename="../../../Qml/imtguigql/RemoteCollectionView.qml" line="+161"/>
@@ -8829,6 +15015,37 @@ Errors: 0</source>
         <location line="+13"/>
         <source>Update</source>
         <translation>Жаңарту</translation>
+    </message>
+</context>
+<context>
+    <name>RevisionCard</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/RevisionCard.qml" line="+1"/>
+        <source>Current</source>
+        <translation>Ағымдағы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/RevisionCard.qml" line="+1"/>
+        <source>Revision</source>
+        <translation>Нұсқа</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/RevisionCard.qml" line="+1"/>
+        <source>No description provided</source>
+        <translation>Сипаттама берілмеген</translation>
+    </message>
+</context>
+<context>
+    <name>RoleCollectionView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleCollectionView.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleCollectionView.qml" line="+1"/>
+        <source>Deleting a role</source>
+        <translation>Рөлді жою</translation>
     </message>
 </context>
 <context>
@@ -8899,6 +15116,56 @@ Errors: 0</source>
         <source>Correct the highlighted fields before saving</source>
         <translation>Сақтау алдында белгіленген өрістерді түзетіңіз</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>Updating...</source>
+        <translation>Жаңартылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>No permissions available.</source>
+        <translation>Қолжетімді рұқсаттар жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>History</source>
+        <translation>Тарих</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>Add Parent Role</source>
+        <translation>Ата-аналық рөл қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>The role has no parent roles.</source>
+        <translation>Рөлдің ата-аналық рөлдері жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>Filter roles...</source>
+        <translation>Рөлдерді сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>Selected only</source>
+        <translation>Тек таңдалғандар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/RoleView.qml" line="+1"/>
+        <source>No product features are enabled for this organization yet. Enable them on the Permissions page of the organization.</source>
+        <translation>Бұл ұйым үшін өнім мүмкіндіктері әлі қосылмаған. Оларды ұйымның «Рұқсаттар» бетінде қосыңыз.</translation>
+    </message>
 </context>
 <context>
     <name>SchedulerParamEditor</name>
@@ -8927,6 +15194,11 @@ Errors: 0</source>
         <source>Month</source>
         <translation>Ай</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SchedulerParamEditor.qml" line="+1"/>
+        <source>Off</source>
+        <translation>Өшірулі</translation>
+    </message>
 </context>
 <context>
     <name>SearchAddressComp</name>
@@ -8945,6 +15217,24 @@ Errors: 0</source>
     </message>
 </context>
 <context>
+    <name>SearchPage</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchPage.qml" line="+1"/>
+        <source>Search everything</source>
+        <translation>Барлығынан іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchPage.qml" line="+1"/>
+        <source>Search across the whole application</source>
+        <translation>Бүкіл қолданбадан іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchPage.qml" line="+1"/>
+        <source>Documents, records and settings from every section are searched at once</source>
+        <translation>Барлық бөлімдердің құжаттары, жазбалары мен параметрлері бір мезгілде ізделеді</translation>
+    </message>
+</context>
+<context>
     <name>SearchResultsView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+67"/>
@@ -8956,6 +15246,31 @@ Errors: 0</source>
         <source>Go to the content</source>
         <translation>Мазмұнға өту</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>No results for &quot;</source>
+        <translation>Нәтиже табылмаған сұрау: &quot;</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>Try adjusting your search query</source>
+        <translation>Іздеу сұрауын өзгертіп көріңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>1 result</source>
+        <translation>1 нәтиже</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>%1 results</source>
+        <translation>Нәтижелер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SearchResultsView.qml" line="+1"/>
+        <source>Loading more...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
 </context>
 <context>
     <name>SearchTextInput</name>
@@ -8963,6 +15278,19 @@ Errors: 0</source>
         <location filename="../../../Qml/imtcontrols/Inputs/SearchTextInput.qml" line="+12"/>
         <source>Enter text for search</source>
         <translation>Іздеу үшін мәтін енгізіңіз</translation>
+    </message>
+</context>
+<context>
+    <name>SecretParamEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SecretParamEditor.qml" line="+1"/>
+        <source>The password is set. Leave empty to keep it.</source>
+        <translation>Құпия сөз орнатылған. Оны өзгертпеу үшін бос қалдырыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Params/SecretParamEditor.qml" line="+1"/>
+        <source>Not set</source>
+        <translation>Орнатылмаған</translation>
     </message>
 </context>
 <context>
@@ -9022,6 +15350,99 @@ Errors: 0</source>
         <source>Secure Connection</source>
         <translation>Қауіпсіз қосылыс</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Host name or IP address used by clients to reach the service</source>
+        <translation>Клиенттер қызметке қосылатын хост атауы немесе IP мекенжайы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Port used for HTTP service requests</source>
+        <translation>Қызметке HTTP сұрауларына арналған порт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Port used for WebSocket connections and subscriptions</source>
+        <translation>WebSocket қосылымдары мен жазылымдарына арналған порт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerConnectionParamElementView.qml" line="+1"/>
+        <source>Uses encrypted HTTPS and secure WebSocket connections</source>
+        <translation>Шифрланған HTTPS және қорғалған WebSocket қосылымдарын пайдаланады</translation>
+    </message>
+</context>
+<context>
+    <name>ServerInstanceDialogs</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>The server is not registered anymore</source>
+        <translation>Сервер енді тіркелмеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Remove %1 servers?</source>
+        <translation>%1 серверді жою керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Remove the server?</source>
+        <translation>Серверді жою керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Reject the server?</source>
+        <translation>Серверді қабылдамау керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Its token is revoked at once and the server stops working with this server.</source>
+        <translation>Оның токені бірден қайтарып алынады, және сервер осы сервермен жұмыс істеуді тоқтатады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Its token is revoked at once. A running server registers again and waits for the authorization.</source>
+        <translation>Оның токені бірден қайтарып алынады. Жұмыс істеп тұрған сервер қайта тіркеліп, авторизацияны күтеді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Permissions of the server</source>
+        <translation>Сервердің рұқсаттары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Authorize the server</source>
+        <translation>Серверді авторизациялау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Apply</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Authorize</source>
+        <translation>Авторизациялау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>%1 on %2</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerInstanceDialogs.qml" line="+1"/>
+        <source>Verification code: %1. Authorize the server only if its log shows the same code.</source>
+        <translation>Растау коды: %1. Серверді оның журналында дәл осы код көрсетілсе ғана авторизациялаңыз.</translation>
+    </message>
 </context>
 <context>
     <name>ServerLogProvider</name>
@@ -9039,6 +15460,356 @@ Errors: 0</source>
         <location line="+13"/>
         <source>Save file</source>
         <translation>Файлды сақтау</translation>
+    </message>
+</context>
+<context>
+    <name>ServerNoConnectionView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>Connecting...</source>
+        <translation>Қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>Reconnecting...</source>
+        <translation>Қайта қосылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>s</source>
+        <translation>с</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/ServerNoConnectionView.qml" line="+1"/>
+        <source>Retry now</source>
+        <translation>Қазір қайталау</translation>
+    </message>
+</context>
+<context>
+    <name>ServerTokenPermissionsView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ServerTokenPermissionsView.qml" line="+1"/>
+        <source>The server has no permissions to give to this token.</source>
+        <translation>Серверде бұл токенге беруге болатын рұқсаттар жоқ.</translation>
+    </message>
+</context>
+<context>
+    <name>ServiceDependencyView</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Save file</source>
+        <translation>Файлды сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Connected</source>
+        <translation>Қосылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Not connected</source>
+        <translation>Қосылмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Unknown</source>
+        <translation>Белгісіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>no server token</source>
+        <translation>сервер токені жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>server token is refused</source>
+        <translation>сервер токені қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/ServiceDependencyView.qml" line="+1"/>
+        <source>Download Log</source>
+        <translation>Журналды жүктеп алу</translation>
+    </message>
+</context>
+<context>
+    <name>ShapeNodeListEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Node</source>
+        <translation>Түйін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube min</source>
+        <translation>Түтік, мин.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Tube max</source>
+        <translation>Түтік, макс.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/ShapeNodeListEditor.qml" line="+1"/>
+        <source>Insert</source>
+        <translation>Кірістіру</translation>
+    </message>
+</context>
+<context>
+    <name>ShareDocumentDialog</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Share &quot;%1&quot;</source>
+        <translation>«%1» құжатымен бөлісу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Share %1 documents</source>
+        <translation>%1 құжатпен бөлісу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Share</source>
+        <translation>Бөлісу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Can edit</source>
+        <translation>Өңдей алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Can view</source>
+        <translation>Көре алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Has %1 of %2</source>
+        <translation>%2 ішінен %1 бар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>There is nobody to share with. Documents are shared with the parties of a contract in force whose links allow to share documents.</source>
+        <translation>Бөлісетін ешкім жоқ. Құжаттармен күшіндегі келісімшарттың байланыстары құжат бөлісуге рұқсат беретін тараптарымен бөлісуге болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Share with (%1 selected)</source>
+        <translation>Кіммен бөлісу (таңдалды: %1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Share with</source>
+        <translation>Кіммен бөлісу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Check the organizations under each contract the documents go under. An organization may get them under several contracts.</source>
+        <translation>Құжаттар берілетін әр келісімшарттың астындағы ұйымдарды белгілеңіз. Ұйым оларды бірнеше келісімшарт бойынша алуы мүмкін.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Contract %1</source>
+        <translation>%1 келісімшарты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Remove access</source>
+        <translation>Қолжетімділікті жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Access</source>
+        <translation>Қолжетімділік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>The organizations can open and change the documents. Only yours can delete them.</source>
+        <translation>Ұйымдар құжаттарды ашып, өзгерте алады. Оларды тек сіздің ұйымыңыз жоя алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>The organizations can open the documents, but cannot change them.</source>
+        <translation>Ұйымдар құжаттарды аша алады, бірақ өзгерте алмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Expires</source>
+        <translation>Мерзімі аяқталады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Optional note for the organizations</source>
+        <translation>Ұйымдарға арналған ескертпе (міндетті емес)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>Never</source>
+        <translation>Ешқашан</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>In 7 days</source>
+        <translation>7 күннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>In 30 days</source>
+        <translation>30 күннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>In 90 days</source>
+        <translation>90 күннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/ShareDocumentDialog.qml" line="+1"/>
+        <source>The organizations to share with could not be read</source>
+        <translation>Бөлісуге болатын ұйымдарды оқу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionItemDelegateBase</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionItemDelegateBase.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionItemDelegateBase.qml" line="+1"/>
+        <source>Actions</source>
+        <translation>Әрекеттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionItemDelegateBase.qml" line="+1"/>
+        <source>Delete</source>
+        <translation>Жою</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionPage</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Error loading items</source>
+        <translation>Элементтерді жүктеу қатесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Are you sure you want to delete &quot;%1&quot;? This action cannot be undone.</source>
+        <translation>«%1» жойғыңыз келетініне сенімдісіз бе? Бұл әрекетті қайтару мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Are you sure you want to delete %1 selected item(s)? This action cannot be undone.</source>
+        <translation>Таңдалған элементтерді (%1) жойғыңыз келетініне сенімдісіз бе? Бұл әрекетті қайтару мүмкін емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Create %1</source>
+        <translation>Жасау: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>No %1 found.</source>
+        <translation>%1: ештеңе табылмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Filter %1...</source>
+        <translation>Сүзгі: %1...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Delete %1</source>
+        <translation>Жою: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Create New %1</source>
+        <translation>Жаңасын жасау: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SimpleCollectionPage.qml" line="+1"/>
+        <source>Edit %1</source>
+        <translation>Өңдеу: %1</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionStateOverlay</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionStateOverlay.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionTable</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTable.qml" line="+1"/>
+        <source>Loading more...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTable.qml" line="+1"/>
+        <source>No items found.</source>
+        <translation>Ештеңе табылмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTable.qml" line="+1"/>
+        <source>Filter items...</source>
+        <translation>Элементтерді сүзу...</translation>
+    </message>
+</context>
+<context>
+    <name>SimpleCollectionTableHeader</name>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTableHeader.qml" line="+1"/>
+        <source>%1 selected</source>
+        <translation>Таңдалғаны: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/View/SimpleCollectionTableHeader.qml" line="+1"/>
+        <source>Select all</source>
+        <translation>Барлығын таңдау</translation>
     </message>
 </context>
 <context>
@@ -9063,6 +15834,59 @@ Errors: 0</source>
         <source>Enter the document name</source>
         <translation>Құжат атауын енгізіңіз</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentCollectionView.qml" line="+1"/>
+        <source>The document &quot;%1&quot; is no longer open on the server and was closed</source>
+        <translation>&quot;%1&quot; құжаты серверде енді ашық емес, сондықтан жабылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentCollectionView.qml" line="+1"/>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>«%1» құжатындағы өзгерістерді сақтау керек пе?</translation>
+    </message>
+</context>
+<context>
+    <name>SingleDocumentWorkspaceShellView</name>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>No document selected</source>
+        <translation>Құжат таңдалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Save changes to &quot;%1&quot;?</source>
+        <translation>«%1» құжатындағы өзгерістерді сақтау керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Save document</source>
+        <translation>Құжатты сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Save all changes ?</source>
+        <translation>Барлық өзгерістерді сақтау керек пе ?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Document Name</source>
+        <translation>Құжат атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Enter the document name</source>
+        <translation>Құжат атауын енгізіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Failed to open document</source>
+        <translation>Құжатты ашу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtdocgui/SingleDocumentWorkspaceShellView.qml" line="+1"/>
+        <source>Retry</source>
+        <translation>Қайталау</translation>
+    </message>
 </context>
 <context>
     <name>SingleDocumentWorkspaceView</name>
@@ -9084,6 +15908,14 @@ Errors: 0</source>
         <location filename="../../../AuxInclude/Qt6_VC17_x64/GeneratedFiles/imtgui/ui_CSingleStatusProviderGuiComp.h" line="+59"/>
         <source>Form</source>
         <translation>Пішін</translation>
+    </message>
+</context>
+<context>
+    <name>StandartSplashScreen</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Resources/Images/StandartSplashScreen.png" line="+1"/>
+        <source>Version</source>
+        <translation>Нұсқа</translation>
     </message>
 </context>
 <context>
@@ -9243,6 +16075,21 @@ Errors: 0</source>
         <source>Create account</source>
         <translation>Тіркелгі құру</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>Setup token</source>
+        <translation>Баптау токені</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>The server wrote the setup token to a file on its machine. The log of the server names the file.</source>
+        <translation>Сервер баптау токенін өз компьютеріндегі файлға жазды. Файлдың атауы сервер журналында көрсетілген.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/SuperuserPasswordPage.qml" line="+1"/>
+        <source>Enter the setup token</source>
+        <translation>Баптау токенін енгізіңіз</translation>
+    </message>
 </context>
 <context>
     <name>TDocumentWorkspaceGuiCompBase</name>
@@ -9297,6 +16144,32 @@ Input-ID: </source>
     </message>
 </context>
 <context>
+    <name>TabPanel</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TabPanel.qml" line="+1"/>
+        <source>Previous tab</source>
+        <translation>Алдыңғы қойынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TabPanel.qml" line="+1"/>
+        <source>Next tab</source>
+        <translation>Келесі қойынды</translation>
+    </message>
+</context>
+<context>
+    <name>TableCellTagsDelegate</name>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml" line="+1"/>
+        <source>System document</source>
+        <translation>Жүйелік құжат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcolgui/TableCellTagsDelegate.qml" line="+1"/>
+        <source>System document: only the superuser can change it</source>
+        <translation>Жүйелік құжат: оны тек суперпайдаланушы өзгерте алады</translation>
+    </message>
+</context>
+<context>
     <name>TableHeaderParamComp</name>
     <message>
         <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+12"/>
@@ -9332,6 +16205,352 @@ Input-ID: </source>
         <location line="+1"/>
         <source>Reset header settings to default ?</source>
         <translation>Тақырып параметрлерін әдепкіге қалпына келтіресіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Columns</source>
+        <translation>Бағандар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Clear</source>
+        <translation>Тазалау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Барлығын көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Reset to default columns</source>
+        <translation>Әдепкі бағандарды қалпына келтіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>This table has no columns to configure</source>
+        <translation>Бұл кестеде бапталатын бағандар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Move up</source>
+        <translation>Жоғары жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Move down</source>
+        <translation>Төмен жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Select a column to move it</source>
+        <translation>Жылжыту үшін бағанды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Fit to width</source>
+        <translation>Ені бойынша</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Fit columns to available width</source>
+        <translation>Бағандарды қолжетімді енге сыйғызу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableHeaderParamComp.qml" line="+1"/>
+        <source>Show at least one column</source>
+        <translation>Кемінде бір бағанды қалдырыңыз</translation>
+    </message>
+</context>
+<context>
+    <name>TableRowDetails</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableRowDetails.qml" line="+1"/>
+        <source>Select a row to see it in full here</source>
+        <translation>Жолды толық көру үшін оны таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TableRowDetails.qml" line="+1"/>
+        <source>Copy</source>
+        <translation>Көшіру</translation>
+    </message>
+</context>
+<context>
+    <name>TenantAuditLogPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2, барлығы %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Newer</source>
+        <translation>Жаңарақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Older</source>
+        <translation>Ескірек</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Time</source>
+        <translation>Уақыт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Event</source>
+        <translation>Оқиға</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Audit log</source>
+        <translation>Аудит журналы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Critical</source>
+        <translation>Сыни</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Error</source>
+        <translation>Қате</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warning</source>
+        <translation>Ескерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Info</source>
+        <translation>Ақпарат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization changed</source>
+        <translation>Ұйым өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization activated</source>
+        <translation>Ұйым белсендірілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Organization deactivated</source>
+        <translation>Ұйым белсенді емес күйге ауыстырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member added</source>
+        <translation>Мүше қосылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Member removed</source>
+        <translation>Мүше жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a member changed</source>
+        <translation>Мүшенің рұқсаттары өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Ownership transferred</source>
+        <translation>Иелік берілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent</source>
+        <translation>Шақыру жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation sent again</source>
+        <translation>Шақыру қайта жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation revoked</source>
+        <translation>Шақыру қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation accepted</source>
+        <translation>Шақыру қабылданды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Invitation rejected</source>
+        <translation>Шақыру қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection requested</source>
+        <translation>Байланыс сұралды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection approved</source>
+        <translation>Байланыс мақұлданды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection rejected</source>
+        <translation>Байланыс қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection request cancelled</source>
+        <translation>Қосылу сұрауы қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection removed</source>
+        <translation>Байланыс жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connection code renewed</source>
+        <translation>Қосылу коды жаңартылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Connecting by code changed</source>
+        <translation>Код арқылы қосылу өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Partner organization created</source>
+        <translation>Серіктес ұйым жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Permissions of a partner organization changed</source>
+        <translation>Серіктес ұйымның рұқсаттары өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in</source>
+        <translation>Кіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-in denied</source>
+        <translation>Кіруге рұқсат берілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Sign-out</source>
+        <translation>Шығу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Session ended</source>
+        <translation>Сеанс аяқталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>User rights changed</source>
+        <translation>Пайдаланушының рұқсаттары өзгертілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Second factor removed</source>
+        <translation>Екінші фактор жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>failed</source>
+        <translation>сәтсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All severities</source>
+        <translation>Барлық маңыздылық</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Warnings and errors</source>
+        <translation>Ескертулер мен қателер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Errors only</source>
+        <translation>Тек қателер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>All time</source>
+        <translation>Барлық уақыт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last hour</source>
+        <translation>Соңғы сағат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 24 hours</source>
+        <translation>Соңғы 24 сағат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last 7 days</source>
+        <translation>Соңғы 7 күн</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last month</source>
+        <translation>Соңғы ай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Last year</source>
+        <translation>Соңғы жыл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Search in event, user and text</source>
+        <translation>Оқиға, пайдаланушы және мәтін бойынша іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Refresh</source>
+        <translation>Жаңарту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>No entries found.</source>
+        <translation>Жазбалар табылмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Severity</source>
+        <translation>Маңыздылығы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Subject</source>
+        <translation>Нысан</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantAuditLogPage.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Толығырақ</translation>
     </message>
 </context>
 <context>
@@ -9430,6 +16649,1015 @@ Input-ID: </source>
     </message>
 </context>
 <context>
+    <name>TenantConnectionCodePage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Қосылу коды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>The code was copied</source>
+        <translation>Код көшірілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Change the connection code</source>
+        <translation>Қосылу кодын өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>The organizations that have the old code cannot use it any more. Change the code?</source>
+        <translation>Ескі коды бар ұйымдар оны енді пайдалана алмайды. Кодты өзгерту керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>The code was changed. Give the new one to the organizations that should connect.</source>
+        <translation>Код өзгертілді. Жаңа кодты қосылуы тиіс ұйымдарға беріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Give the code to an organization or a person you know: with it, they ask to connect to your organization. You accept or decline each request.</source>
+        <translation>Кодты өзіңіз білетін ұйымға немесе адамға беріңіз: олар сол код арқылы ұйымыңызға қосылуды сұрайды. Әр сұрауды өзіңіз қабылдайсыз немесе қабылдамайсыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Your code</source>
+        <translation>Сіздің кодыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Copy the code</source>
+        <translation>Кодты көшіру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Change code</source>
+        <translation>Кодты өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Connecting by code</source>
+        <translation>Код арқылы қосылу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Organizations and users can send a request by this code</source>
+        <translation>Ұйымдар мен пайдаланушылар осы код арқылы сұрау жібере алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantConnectionCodePage.qml" line="+1"/>
+        <source>Nobody can send a request by the code now</source>
+        <translation>Қазір код арқылы ешкім сұрау жібере алмайды</translation>
+    </message>
+</context>
+<context>
+    <name>TenantContractTypesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>No</source>
+        <translation>Жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Type of contracts</source>
+        <translation>Келісімшарттар түрі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Term</source>
+        <translation>Қолданылу мерзімі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Owner</source>
+        <translation>Иесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Types of contracts</source>
+        <translation>Келісімшарт түрлері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>+ New type</source>
+        <translation>+ Жаңа түр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>A type offers a new contract its periods, the roles of the parties, the links between them and the documents it needs.</source>
+        <translation>Түр жаңа келісімшартқа мерзімдерді, тараптардың рөлдерін, олардың арасындағы байланыстарды және қажетті құжаттарды ұсынады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>No types yet.</source>
+        <translation>Түрлер әлі жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Archive type</source>
+        <translation>Түрді мұрағаттау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Archive types</source>
+        <translation>Түрлерді мұрағаттау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Prefix</source>
+        <translation>Префикс</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Renewal</source>
+        <translation>Ұзарту</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n күн</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>No term</source>
+        <translation>Мерзімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Automatic</source>
+        <translation>Автоматты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>System, own roles</source>
+        <translation>Жүйелік, өз рөлдері бар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>System</source>
+        <translation>Жүйелік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Archived</source>
+        <translation>Мұрағатта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>In use</source>
+        <translation>Қолданыста</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>The system types stay, and archived types are archived already. Only the own types of the organization are archived.</source>
+        <translation>Жүйелік түрлер қалады, ал мұрағаттағы түрлер бұрыннан мұрағатта. Тек ұйымның өз түрлері мұрағатталады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Archive &quot;%1&quot;? The contracts of this type keep it; it is not offered for new contracts.</source>
+        <translation>«%1» түрін мұрағаттау керек пе? Осы түрдегі келісімшарттар оны сақтайды; ол жаңа келісімшарттарға ұсынылмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>Archive %1 selected type(s)? The contracts of these types keep them; they are not offered for new contracts.</source>
+        <translation>Таңдалған %1 түрді мұрағаттау керек пе? Осы түрлердегі келісімшарттар оларды сақтайды; олар жаңа келісімшарттарға ұсынылмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractTypesPage.qml" line="+1"/>
+        <source>The type was saved</source>
+        <translation>Түр сақталды</translation>
+    </message>
+</context>
+<context>
+    <name>TenantContractsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Answered</source>
+        <translation>Жауап күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Ашу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Number</source>
+        <translation>Нөмірі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Draft</source>
+        <translation>Жоба</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Period</source>
+        <translation>Мерзім</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Parties</source>
+        <translation>Тараптар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Show all</source>
+        <translation>Барлығын көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>+ New contract</source>
+        <translation>+ Жаңа келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts waiting for your answer: %1</source>
+        <translation>Жауабыңызды күтіп тұрған келісімшарттар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>The contracts of the organizations with you, and of your groups in them.</source>
+        <translation>Ұйымдардың сізбен және олардағы топтарыңызбен келісімшарттары.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts with partner organizations, with your groups and with users. My groups shows the contracts that apply to you personally.</source>
+        <translation>Серіктес ұйымдармен, топтарыңызбен және пайдаланушылармен келісімшарттар. «Менің топтарым» жеке өзіңізге қатысты келісімшарттарды көрсетеді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contracts that apply to your groups. If an active contract requires your acceptance, you receive its permissions only after you accept.</source>
+        <translation>Топтарыңызға қатысты келісімшарттар. Күшіндегі келісімшарт сіздің қабылдауыңызды талап етсе, оның рұқсаттарын тек қабылдағаннан кейін аласыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>You have no contracts</source>
+        <translation>Сізде келісімшарттар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>No contract applies to your groups</source>
+        <translation>Топтарыңызға қатысты келісімшарт жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>No contracts</source>
+        <translation>Келісімшарттар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My groups</source>
+        <translation>Менің топтарым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>With %1</source>
+        <translation>Контрагент: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Contract state</source>
+        <translation>Келісімшарт күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>My response</source>
+        <translation>Менің жауабым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Product</source>
+        <translation>Өнім</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>This contract is no longer available to you.</source>
+        <translation>Бұл келісімшарт сізге енді қолжетімді емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Only unsent drafts from this product can be removed.</source>
+        <translation>Тек осы өнімнің жіберілмеген жобаларын жоюға болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Reply needed</source>
+        <translation>Жауап қажет</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>Not required</source>
+        <translation>Қажет емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>your signature is awaited</source>
+        <translation>қолтаңбаңыз күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>your answer is awaited</source>
+        <translation>жауабыңыз күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>terminating</source>
+        <translation>бұзылуда</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantContractsPage.qml" line="+1"/>
+        <source>expiring</source>
+        <translation>мерзімі аяқталуда</translation>
+    </message>
+</context>
+<context>
+    <name>TenantCounterpartiesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Басталған күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Мекенжай кітабы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Yes</source>
+        <translation>Иә</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparty</source>
+        <translation>Контрагент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Контрагенттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>The organizations you have contracts with. Open one to see the contracts with it.</source>
+        <translation>Сізбен келісімшарты бар ұйымдар. Ұйыммен жасалған келісімшарттарды көру үшін оны ашыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Ұйымның атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract in force binds you to another organization</source>
+        <translation>Басқа ұйымдармен күшіндегі келісімшарттар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>No contract binds you to another organization yet</source>
+        <translation>Басқа ұйымдармен келісімшарттар әлі жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Kind</source>
+        <translation>Түрі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Status</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Contracts in force only</source>
+        <translation>Тек күшіндегі келісімшарттар</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n in force</source>
+        <translation>
+            <numerusform>%n күшінде</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n being agreed</source>
+        <translation>
+            <numerusform>%n келісілуде</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>%n ended</source>
+        <translation>
+            <numerusform>%n аяқталды</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Partner</source>
+        <translation>Серіктес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Being agreed</source>
+        <translation>Келісілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>Former partner</source>
+        <translation>Бұрынғы серіктес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantCounterpartiesPage.qml" line="+1"/>
+        <source>organization inactive</source>
+        <translation>ұйым белсенді емес</translation>
+    </message>
+</context>
+<context>
+    <name>TenantDirectoryProfileSection</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>The server returned no data.</source>
+        <translation>Сервер деректер қайтармады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Your organization is shown in the directory</source>
+        <translation>Ұйымыңыз каталогта көрсетіледі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>The settings of the directory were saved</source>
+        <translation>Каталог параметрлері сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>The profile was saved</source>
+        <translation>Профиль сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Directory of the organizations</source>
+        <translation>Ұйымдар каталогы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>A listed organization is found by the others on their page Find an organization. Only this profile is shown: the members and the contracts stay hidden.</source>
+        <translation>Каталогтағы ұйымды басқалар «Ұйымды табу» бетінде табады. Тек осы профиль көрсетіледі: мүшелер мен келісімшарттар жасырын қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>The profile of the organization could not be read: %1</source>
+        <translation>Ұйымның профилін оқу мүмкін болмады: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Try again</source>
+        <translation>Қайталап көру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Show in the directory</source>
+        <translation>Каталогта көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>The others find you by the name &quot;%1&quot;</source>
+        <translation>Басқалар сізді «%1» атауы бойынша табады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>The others find you in the search</source>
+        <translation>Басқалар сізді іздеу арқылы табады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Now the others cannot find you in the search</source>
+        <translation>Енді басқалар сізді іздеу арқылы таба алмайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Contracts from unknown organizations</source>
+        <translation>Бейтаныс ұйымдардан келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Also organizations outside your address book</source>
+        <translation>Мекенжай кітабыңызда жоқ ұйымдардан да</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Found in the search</source>
+        <translation>Іздеуде табылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Hidden from the search</source>
+        <translation>Іздеуден жасырылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>No description yet.</source>
+        <translation>Сипаттама әлі жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Offers: %1</source>
+        <translation>Ұсынады: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Tell the others about your organization: what it does, its industry and the roles it offers. An empty profile is hard to choose.</source>
+        <translation>Басқаларға ұйымыңыз туралы айтып беріңіз: ол немен айналысады, қай салада жұмыс істейді және қандай рөлдерді ұсынады. Бос профильді таңдау қиын.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Edit profile</source>
+        <translation>Профильді өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectoryProfileSection.qml" line="+1"/>
+        <source>Fill in the profile</source>
+        <translation>Профильді толтыру</translation>
+    </message>
+</context>
+<context>
+    <name>TenantDirectorySearchPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Add to address book</source>
+        <translation>Мекенжай кітабына қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Industry</source>
+        <translation>Сала</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Country</source>
+        <translation>Ел</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Ұйымдар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Find an organization</source>
+        <translation>Ұйымды табу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>The organizations listed in the directory. Type a part of the name, the description or the industry; open one to see its profile and ask it to join your address book.</source>
+        <translation>Каталогтағы ұйымдар. Атауының, сипаттамасының немесе саласының бір бөлігін енгізіңіз; ұйымның профилін көру және оған мекенжай кітабыңызға қосылуды ұсыну үшін оны ашыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Name, description or industry</source>
+        <translation>Атауы, сипаттамасы немесе саласы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Type a part of the name of an organization to find it.</source>
+        <translation>Ұйымды табу үшін оның атауының бір бөлігін енгізіңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>No organization found. Try another text, or invite a partner by its connection code in the address book.</source>
+        <translation>Ұйым табылмады. Басқа мәтінді енгізіп көріңіз немесе мекенжай кітабында серіктесті қосылу коды арқылы шақырыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>No organization found. Try another text.</source>
+        <translation>Ұйым табылмады. Басқа мәтінді енгізіп көріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>For you</source>
+        <translation>Сіз үшін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>In your address book</source>
+        <translation>Мекенжай кітабыңызда</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Request sent</source>
+        <translation>Сұрау жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Asks to join yours</source>
+        <translation>Мекенжай кітабыңызға қосылуды сұрайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>The request was sent. The organization joins your address book once it accepts.</source>
+        <translation>Сұрау жіберілді. Ұйым сұрауды қабылдағаннан кейін мекенжай кітабыңызға қосылады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Set up your profile</source>
+        <translation>Профиліңізді баптаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Profile</source>
+        <translation>Профиль</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDirectorySearchPage.qml" line="+1"/>
+        <source>Profile of the organization</source>
+        <translation>Ұйымның профилі</translation>
+    </message>
+</context>
+<context>
+    <name>TenantDocumentSharesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>To</source>
+        <translation>Кімге</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Contract</source>
+        <translation>Келісімшарт</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Seen by</source>
+        <translation>Кім көреді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Actions</source>
+        <translation>Әрекеттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Groups</source>
+        <translation>Топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Not in force</source>
+        <translation>Күшінде емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Active</source>
+        <translation>Белсенді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Declined</source>
+        <translation>Қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Document</source>
+        <translation>Құжат</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Can edit</source>
+        <translation>Өңдей алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Can view</source>
+        <translation>Көре алады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Access</source>
+        <translation>Қолжетімділік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Optional note for the organizations</source>
+        <translation>Ұйымдарға арналған ескертпе (міндетті емес)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>In 7 days</source>
+        <translation>7 күннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>In 30 days</source>
+        <translation>30 күннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>In 90 days</source>
+        <translation>90 күннен кейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Ended or not available</source>
+        <translation>Аяқталған немесе қолжетімді емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>All members</source>
+        <translation>Барлық мүшелер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Groups (%1)</source>
+        <translation>Топтар (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Distributors only</source>
+        <translation>Тек таратушылар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>As decided for the contract</source>
+        <translation>Келісімшарт бойынша шешімге сай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>As the product decides</source>
+        <translation>Өнімнің шешіміне сай</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>View</source>
+        <translation>Қарау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>%1, until %2</source>
+        <translation>%1, %2 дейін</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Suspended</source>
+        <translation>Тоқтатыла тұрған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Pending</source>
+        <translation>Күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Revoke the share?</source>
+        <translation>Бөлісуді қайтарып алу керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Revoke %1 shares?</source>
+        <translation>%1 бөлісуді қайтарып алу керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>The organizations lose the access to the documents at once. To give it back, the documents have to be shared again.</source>
+        <translation>Ұйымдар құжаттарға қолжетімділіктен бірден айырылады. Оны қайтару үшін құжаттармен қайта бөлісу керек.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Change access...</source>
+        <translation>Қолжетімділікті өзгерту...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Revoke</source>
+        <translation>Қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Who sees it...</source>
+        <translation>Кім көреді...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Received (%1)</source>
+        <translation>Алынғандар (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Shared by us (%1)</source>
+        <translation>Біз бөліскендер (%1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents other organizations and users share with yours under contracts. Your members see them within their own permissions, as far as your organization gives them.</source>
+        <translation>Басқа ұйымдар мен пайдаланушылар келісімшарттар бойынша ұйымыңызбен бөлісетін құжаттар. Мүшелеріңіз оларды өз рұқсаттары шегінде және ұйымыңыз берген көлемде көреді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents you share with organizations under your contracts with them.</source>
+        <translation>Ұйымдармен жасалған келісімшарттарыңыз бойынша олармен бөлісетін құжаттарыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents your organization shares with other organizations under contracts.</source>
+        <translation>Ұйымыңыз келісімшарттар бойынша басқа ұйымдармен бөлісетін құжаттар.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Received under this contract are seen by: %1</source>
+        <translation>Осы келісімшарт бойынша алынғандарды көретіндер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Change...</source>
+        <translation>Өзгерту...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Could not load the documents</source>
+        <translation>Құжаттарды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>From</source>
+        <translation>Кімнен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>No documents match the filter</source>
+        <translation>Сүзгіге сәйкес келетін құжаттар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>No documents are shared with this organization</source>
+        <translation>Бұл ұйыммен ешқандай құжат бөлісілмеген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Search by document or organization...</source>
+        <translation>Құжат немесе ұйым бойынша іздеу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Who sees them...</source>
+        <translation>Оларды кім көреді...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>You share no documents</source>
+        <translation>Сіз ешқандай құжатпен бөліспейсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>This organization shares no documents</source>
+        <translation>Бұл ұйым ешқандай құжатпен бөліспейді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Documents received under the contract</source>
+        <translation>Келісімшарт бойынша алынған құжаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Who sees the documents</source>
+        <translation>Құжаттарды кім көреді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Some groups</source>
+        <translation>Кейбір топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>The documents shared with your organization under the contract follow this decision, unless it was decided for a document itself.</source>
+        <translation>Келісімшарт бойынша ұйымыңызбен бөлісілген құжаттар, құжаттың өзі үшін бөлек шешім қабылданбаса, осы шешімге бағынады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Distributors are the members allowed to distribute the received documents.</source>
+        <translation>Таратушылар — алынған құжаттарды таратуға рұқсаты бар мүшелер.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Add Group</source>
+        <translation>Топ қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Access to the documents</source>
+        <translation>Құжаттарға қолжетімділік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Validity as it is</source>
+        <translation>Жарамдылық мерзімі өзгеріссіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>Never expires</source>
+        <translation>Мерзімсіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantDocumentSharesPage.qml" line="+1"/>
+        <source>The decision could not be stored</source>
+        <translation>Шешімді сақтау мүмкін болмады</translation>
+    </message>
+</context>
+<context>
     <name>TenantEditor</name>
     <message>
         <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+104"/>
@@ -9455,6 +17683,166 @@ Input-ID: </source>
         <location line="+3"/>
         <source>Permissions</source>
         <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Мекенжай кітабы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Shared documents</source>
+        <translation>Ортақ құжаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Find an organization</source>
+        <translation>Ұйымды табу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Contracts</source>
+        <translation>Келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Серіктестер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>All contracts</source>
+        <translation>Барлық келісімшарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Types of contracts</source>
+        <translation>Келісімшарт түрлері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Counterparties</source>
+        <translation>Контрагенттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Discard the changes?</source>
+        <translation>Өзгерістерден бас тарту керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>The changes of the organization are not saved.</source>
+        <translation>Ұйымның өзгерістері сақталмаған.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Available permissions</source>
+        <translation>Қолжетімді рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>People</source>
+        <translation>Адамдар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Members and invitations</source>
+        <translation>Мүшелер мен шақырулар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Connected users</source>
+        <translation>Қосылған пайдаланушылар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>How others find you</source>
+        <translation>Басқалар сізді қалай табады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Proposals of users</source>
+        <translation>Пайдаланушылардың ұсыныстары</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Received permissions</source>
+        <translation>Алынған рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Roles of the parties</source>
+        <translation>Тараптардың рөлдері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Audit</source>
+        <translation>Аудит</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Application log</source>
+        <translation>Қолданба журналы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security log</source>
+        <translation>Қауіпсіздік журналы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Invitation created successfully</source>
+        <translation>Шақыру сәтті жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Ownership transferred successfully</source>
+        <translation>Иелік сәтті берілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Role created successfully</source>
+        <translation>Рөл сәтті жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Group created successfully</source>
+        <translation>Топ сәтті жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>User created successfully</source>
+        <translation>Пайдаланушы сәтті жасалды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>You have left this organization. Closing editor.</source>
+        <translation>Сіз бұл ұйымнан шықтыңыз. Редактор жабылуда.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>You have been removed from this organization. Closing editor.</source>
+        <translation>Сіз бұл ұйымнан шығарылдыңыз. Редактор жабылуда.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Changes of the organization, its members, invitations and connections.</source>
+        <translation>Ұйымның, оның мүшелерінің, шақыруларының және байланыстарының өзгерістері.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantEditor.qml" line="+1"/>
+        <source>Security events of the members of the organization, such as changed rights and ended sessions.</source>
+        <translation>Ұйым мүшелерінің қауіпсіздік оқиғалары, мысалы, өзгертілген рұқсаттар мен аяқталған сеанстар.</translation>
     </message>
 </context>
 <context>
@@ -9506,6 +17894,81 @@ Input-ID: </source>
         <location line="+15"/>
         <source>Active</source>
         <translation>Белсенді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Owner</source>
+        <translation>Иесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Deactivate the organization?</source>
+        <translation>Ұйымды белсенді емес күйге ауыстыру керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>The members cannot work in an inactive organization until it is activated again.</source>
+        <translation>Белсенді емес ұйымда ол қайта белсендірілгенше мүшелер жұмыс істей алмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Parent organization</source>
+        <translation>Бас ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>No parent</source>
+        <translation>Бас ұйымы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>The owner holds every available permission of the organization</source>
+        <translation>Ұйымның иесі оның барлық қолжетімді рұқсатына ие</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>You (the creator)</source>
+        <translation>Сіз (құрушы)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Search for a user</source>
+        <translation>Пайдаланушыны іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>You become the owner. The ownership can be transferred to a member on the Members page later.</source>
+        <translation>Сіз ұйымның иесі боласыз. Кейін иелікті «Мүшелер» бетінде мүшеге беруге болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Saving...</source>
+        <translation>Сақталуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>The changes are not saved</source>
+        <translation>Өзгерістер сақталмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGeneralPage.qml" line="+1"/>
+        <source>Discard</source>
+        <translation>Бас тарту</translation>
     </message>
 </context>
 <context>
@@ -9571,6 +18034,21 @@ Input-ID: </source>
         <location line="-15"/>
         <source>Save</source>
         <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGroupsPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGroupsPage.qml" line="+1"/>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantGroupsPage.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
     </message>
 </context>
 <context>
@@ -9710,6 +18188,547 @@ Input-ID: </source>
         <source>Type or choose a user to invite</source>
         <translation>Шақыру үшін пайдаланушыны теріңіз немесе таңдаңыз</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Actions</source>
+        <translation>Әрекеттер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Active</source>
+        <translation>Белсенді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Expired</source>
+        <translation>Мерзімі өткен</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Invited</source>
+        <translation>Шақырылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Created by the organization</source>
+        <translation>Ұйым жасаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Could not load the members</source>
+        <translation>Мүшелерді жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Owner</source>
+        <translation>Иесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Creator</source>
+        <translation>Құрушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Member</source>
+        <translation>Мүше</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Revoked</source>
+        <translation>Қайтарып алынған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Apply</source>
+        <translation>Қолдану</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Details</source>
+        <translation>Толығырақ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Status</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Pending</source>
+        <translation>Күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Manage the members of the organization. Users created here become members; an external user stays outside of it, and the organization remains the creator of both.</source>
+        <translation>Ұйым мүшелерін басқарыңыз. Осында жасалған пайдаланушылар мүше болады; сыртқы пайдаланушы ұйымға кірмейді, бірақ екеуінің де құрушысы ұйым болып қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Create External User</source>
+        <translation>Сыртқы пайдаланушы жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Transfer Ownership</source>
+        <translation>Иелікті беру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Are you sure you want to transfer ownership to &quot;%1&quot;?</source>
+        <translation>Иелікті «%1» пайдаланушысына бергіңіз келетініне сенімдісіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Exclude Member</source>
+        <translation>Мүшені шығару</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Are you sure you want to exclude &quot;%1&quot; from this organization?</source>
+        <translation>«%1» пайдаланушысын бұл ұйымнан шығарғыңыз келетініне сенімдісіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Revoke Invitation</source>
+        <translation>Шақыруды қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Are you sure you want to revoke the invitation of &quot;%1&quot;?</source>
+        <translation>«%1» пайдаланушысының шақыруын қайтарып алғыңыз келетініне сенімдісіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Leave Organization</source>
+        <translation>Ұйымнан шығу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Are you sure you want to leave this organization? You will lose access to it.</source>
+        <translation>Бұл ұйымнан шыққыңыз келетініне сенімдісіз бе? Сіз оған қолжетімділіктен айырыласыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Organization Permissions</source>
+        <translation>Ұйымдағы рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>%1 permission(s) selected</source>
+        <translation>Таңдалған рұқсаттар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>No permissions selected</source>
+        <translation>Рұқсаттар таңдалмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>%1 of the chosen users are already members or invited.</source>
+        <translation>Таңдалғандардың ішінде бұрыннан мүше немесе шақырылған пайдаланушылар: %1.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Exclude</source>
+        <translation>Шығару</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>The owner, the creator of the organization, external users and you cannot be excluded here.</source>
+        <translation>Иесін, ұйымның құрушысын, сыртқы пайдаланушыларды және өзіңізді мұнда шығаруға болмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Exclude Members</source>
+        <translation>Мүшелерді шығару</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Are you sure you want to exclude %1 selected member(s) from this organization?</source>
+        <translation>Таңдалған %1 мүшені бұл ұйымнан шығарғыңыз келетініне сенімдісіз бе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Administrator</source>
+        <translation>Әкімші</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Special permissions</source>
+        <translation>Арнайы рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>External user</source>
+        <translation>Сыртқы пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Not a member</source>
+        <translation>Мүше емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>You</source>
+        <translation>Сіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>%1 organization permission(s)</source>
+        <translation>Ұйымдағы рұқсаттар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Resend Invitation</source>
+        <translation>Шақыруды қайта жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Make Administrator</source>
+        <translation>Әкімші ету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Make Member</source>
+        <translation>Мүше ету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Permissions in Detail...</source>
+        <translation>Рұқсаттар толығырақ...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Exclude from Organization</source>
+        <translation>Ұйымнан шығару</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantMembersPage.qml" line="+1"/>
+        <source>Invite (%1)</source>
+        <translation>Шақыру (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>TenantPartnersPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Басталған күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Address book</source>
+        <translation>Мекенжай кітабы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Waiting for your answer</source>
+        <translation>Сіздің жауабыңыз күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Partners</source>
+        <translation>Серіктестер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Name of the organization</source>
+        <translation>Ұйымның атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Partner</source>
+        <translation>Серіктес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>The address book of the organization. The terms of the cooperation with a partner are agreed in a contract.</source>
+        <translation>Ұйымның мекенжай кітабы. Серіктеспен ынтымақтастық шарттары келісімшартта келісіледі.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No partners yet. Invite one by the code the partner gave you or find one in the directory.</source>
+        <translation>Серіктестер әлі жоқ. Серіктесті ол берген код арқылы шақырыңыз немесе каталогтан табыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No partners yet. Find one in the directory.</source>
+        <translation>Серіктестер әлі жоқ. Серіктесті каталогтан табыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>No organization of the address book has this name.</source>
+        <translation>Мекенжай кітабында мұндай атауы бар ұйым жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Unknown organization</source>
+        <translation>Белгісіз ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Waiting for the partner</source>
+        <translation>Серіктестің жауабы күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>In the address book</source>
+        <translation>Мекенжай кітабында</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>The request was sent to the partner</source>
+        <translation>Сұрау серіктеске жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>The partner was added to the address book</source>
+        <translation>Серіктес мекенжай кітабына қосылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>The request was declined</source>
+        <translation>Сұрау қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>The request was withdrawn</source>
+        <translation>Сұрау қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>The partner was removed from the address book</source>
+        <translation>Серіктес мекенжай кітабынан жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Invite partner</source>
+        <translation>Серіктесті шақыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Find in the directory</source>
+        <translation>Каталогтан табу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Remove partner</source>
+        <translation>Серіктесті жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartnersPage.qml" line="+1"/>
+        <source>Remove &quot;%1&quot; from the address book? The contracts with this organization stay in force.</source>
+        <translation>«%1» ұйымын мекенжай кітабынан жою керек пе? Осы ұйыммен келісімшарттар күшінде қалады.</translation>
+    </message>
+</context>
+<context>
+    <name>TenantPartyRolesPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Party</source>
+        <translation>Тарап</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Owner</source>
+        <translation>Иесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Roles to give</source>
+        <translation>Берілетін рөлдер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Paired role</source>
+        <translation>Жұп рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Link</source>
+        <translation>Байланыстыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>System</source>
+        <translation>Жүйелік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Archived</source>
+        <translation>Мұрағатта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>In use</source>
+        <translation>Қолданыста</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Roles of the parties</source>
+        <translation>Тараптардың рөлдері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>+ New role</source>
+        <translation>+ Жаңа рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>The roles an organization has in a contract and towards another party. The system roles are given to every organization.</source>
+        <translation>Ұйымның келісімшарттағы және басқа тарапқа қатысты рөлдері. Жүйелік рөлдер әр ұйымға беріледі.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>No roles yet.</source>
+        <translation>Рөлдер әлі жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Archive role</source>
+        <translation>Рөлді мұрағаттау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Archive roles</source>
+        <translation>Рөлдерді мұрағаттау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Used for</source>
+        <translation>Қолданылуы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Party and link</source>
+        <translation>Тарап және байланыс</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>1 role</source>
+        <translation>1 рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>%1 roles</source>
+        <translation>%1 рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>%1 in %2</source>
+        <translation>%2 өнімінде %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>%1, on signing</source>
+        <translation>%1, қол қойылғанда</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>The system roles stay, and archived roles are archived already. Only the own roles of the organization are archived.</source>
+        <translation>Жүйелік рөлдер қалады, ал мұрағаттағы рөлдер бұрыннан мұрағатта. Тек ұйымның өз рөлдері мұрағатталады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Archive &quot;%1&quot;? The contracts using it keep it; it is not offered for new contracts.</source>
+        <translation>«%1» рөлін мұрағаттау керек пе? Оны пайдаланатын келісімшарттар оны сақтайды; ол жаңа келісімшарттарға ұсынылмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>Archive %1 selected role(s)? The contracts using them keep them; they are not offered for new contracts.</source>
+        <translation>Таңдалған %1 рөлді мұрағаттау керек пе? Оларды пайдаланатын келісімшарттар оларды сақтайды; олар жаңа келісімшарттарға ұсынылмайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>The role was saved</source>
+        <translation>Рөл сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>The permissions given by the template changed in %1 contract(s)</source>
+        <translation>Үлгі бойынша берілген рұқсаттар %1 келісімшартта өзгерді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPartyRolesPage.qml" line="+1"/>
+        <source>The permissions given by the template stayed as they were in:</source>
+        <translation>Үлгі бойынша берілген рұқсаттар мына келісімшарттарда өзгеріссіз қалды:</translation>
+    </message>
 </context>
 <context>
     <name>TenantPermissionsPage</name>
@@ -9757,6 +18776,140 @@ Input-ID: </source>
         <location line="+1"/>
         <source>Description</source>
         <translation>Сипаттама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Save</source>
+        <translation>Сақтау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Selected only</source>
+        <translation>Тек таңдалғандар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>The changes are not saved</source>
+        <translation>Өзгерістер сақталмаған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Discard</source>
+        <translation>Бас тарту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Other permissions</source>
+        <translation>Басқа рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Remove permissions</source>
+        <translation>Рұқсаттарды жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>%1 permission(s) will be taken from the owner, the roles and the sub-organizations of this organization. Continue?</source>
+        <translation>Осы ұйымның иесінен, рөлдерінен және еншілес ұйымдарынан %1 рұқсат қайтарып алынады. Жалғастыру керек пе?</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>The permissions of this organization are chosen by its creator %1.</source>
+        <translation>Бұл ұйымның рұқсаттарын оның құрушысы %1 таңдайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>The permissions of this organization are chosen by its creator.</source>
+        <translation>Бұл ұйымның рұқсаттарын оның құрушысы таңдайды.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>You are the owner: all of them are yours already.</source>
+        <translation>Сіз ұйымның иесісіз: олардың барлығы сізде бұрыннан бар.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>The owner holds all of them.</source>
+        <translation>Олардың барлығы ұйымның иесінде бар.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Roles and members can be given only these permissions.</source>
+        <translation>Рөлдер мен мүшелерге тек осы рұқсаттарды беруге болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Choose the product features available to this organization. The owner holds every chosen permission; roles and members can be given only them.</source>
+        <translation>Осы ұйымға қолжетімді өнім мүмкіндіктерін таңдаңыз. Ұйымның иесі барлық таңдалған рұқсатқа ие болады; рөлдер мен мүшелерге тек соларды беруге болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Only the permissions of the parent organization can be chosen.</source>
+        <translation>Тек бас ұйымның рұқсаттарын таңдауға болады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>A removed permission is taken from the owner, the roles and the sub-organizations.</source>
+        <translation>Жойылған рұқсат ұйымның иесінен, рөлдерінен және еншілес ұйымдарынан қайтарып алынады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Available permissions (%1 of %2)</source>
+        <translation>Қолжетімді рұқсаттар (%2 ішінен %1)</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPermissionsPage.qml" line="+1"/>
+        <source>Available permissions (%1)</source>
+        <translation>Қолжетімді рұқсаттар (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>TenantPropertiesRepresentationController</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantPropertiesRepresentationController.qml" line="+1"/>
+        <source>The organization could not be saved</source>
+        <translation>Ұйымды сақтау мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>TenantReceivedPermissionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+1"/>
+        <source>Loading...</source>
+        <translation>Жүктелуде...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+1"/>
+        <source>Groups</source>
+        <translation>Топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+1"/>
+        <source>Change</source>
+        <translation>Өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+1"/>
+        <source>The groups were saved</source>
+        <translation>Топтар сақталды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+1"/>
+        <source>Received permissions</source>
+        <translation>Алынған рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantReceivedPermissionsPage.qml" line="+1"/>
+        <source>Who of our members gets the permissions the partners give under contracts. A contract or a single allocation may choose its own groups on the card of the contract, tab Permissions. While no groups are chosen, nobody gets them.</source>
+        <translation>Серіктестер келісімшарттар бойынша беретін рұқсаттарды мүшелеріміздің қайсысы алады. Келісімшарт немесе жеке рұқсат беру өз топтарын келісімшарт карточкасындағы «Рұқсаттар» қойындысында таңдай алады. Топтар таңдалмайынша, рұқсаттарды ешкім алмайды.</translation>
+    </message>
+</context>
+<context>
+    <name>TenantRepresentationController</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantRepresentationController.qml" line="+1"/>
+        <source>The organization could not be saved</source>
+        <translation>Ұйымды сақтау мүмкін болмады</translation>
     </message>
 </context>
 <context>
@@ -9823,6 +18976,49 @@ Input-ID: </source>
         <source>Save</source>
         <translation>Сақтау</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantRolesPage.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantRolesPage.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/TenantRolesPage.qml" line="+1"/>
+        <source>Description</source>
+        <translation>Сипаттама</translation>
+    </message>
+</context>
+<context>
+    <name>TestMailPanel</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>Test mail recipient</source>
+        <translation>Сынақ хатын алушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>E-mail address</source>
+        <translation>Электрондық пошта мекенжайы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>Send test mail</source>
+        <translation>Сынақ хатын жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>The mail is sent with the saved settings</source>
+        <translation>Хат сақталған параметрлермен жіберіледі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Settings/TestMailPanel.qml" line="+1"/>
+        <source>The server took the test mail and sends it now. Whether it was delivered is written in the log of the server</source>
+        <translation>Сервер сынақ хатын қабылдап, оны жіберуде. Оның жеткізілген-жеткізілмегені сервер журналында жазылады</translation>
+    </message>
 </context>
 <context>
     <name>TextInputElementView</name>
@@ -9830,6 +19026,14 @@ Input-ID: </source>
         <location filename="../../../Qml/imtgui/View/TextInputElementView.qml" line="+22"/>
         <source>Enter the correct value</source>
         <translation>Дұрыс мәнді енгізіңіз</translation>
+    </message>
+</context>
+<context>
+    <name>ThumbnailDecorator</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Application/ThumbnailDecorator.qml" line="+1"/>
+        <source>Settings</source>
+        <translation>Параметрлер</translation>
     </message>
 </context>
 <context>
@@ -10409,6 +19613,66 @@ Input-ID: </source>
         <source>Custom</source>
         <translation>Арнайы</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Jan</source>
+        <translation>қаң</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Feb</source>
+        <translation>ақп</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Mar</source>
+        <translation>нау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Apr</source>
+        <translation>сәу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>May</source>
+        <translation>мам</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Jun</source>
+        <translation>мау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Jul</source>
+        <translation>шіл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Aug</source>
+        <translation>там</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Sep</source>
+        <translation>қыр</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Oct</source>
+        <translation>қаз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Nov</source>
+        <translation>қар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtgui/Panels/TimeFilterDelegate.qml" line="+1"/>
+        <source>Dec</source>
+        <translation>жел</translation>
+    </message>
 </context>
 <context>
     <name>TimeFilterParamView</name>
@@ -10508,6 +19772,164 @@ Input-ID: </source>
     </message>
 </context>
 <context>
+    <name>TreeExplorerView</name>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>No matching items</source>
+        <translation>Сәйкес элементтер жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Try a different search</source>
+        <translation>Іздеу сұрауын өзгертіп көріңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Root</source>
+        <translation>Түбір</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>New item</source>
+        <translation>Жаңа элемент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Search in %1</source>
+        <translation>%1 ішінен іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>This folder is empty</source>
+        <translation>Бұл қалта бос</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Create an item to start this level</source>
+        <translation>Осы деңгейді бастау үшін элемент жасаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Select a row to work with it</source>
+        <translation>Жұмыс істеу үшін жолды таңдаңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Press Edit or F2 to change this row</source>
+        <translation>Бұл жолды өзгерту үшін «Өңдеу» түймесін немесе F2 пернесін басыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Untitled item</source>
+        <translation>Атаусыз элемент</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Back to the parent level</source>
+        <translation>Жоғарғы деңгейге оралу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>%1 items</source>
+        <translation>Элементтер: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>%1 of %2 items</source>
+        <translation>%2 элементтің %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Fill in this feature before giving it children</source>
+        <translation>Ішкі элементтер қоспас бұрын осы функцияны толтырыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Done</source>
+        <translation>Дайын</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Open</source>
+        <translation>Ашу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Show what is inside the selected row</source>
+        <translation>Таңдалған жолдың ішіндегісін көрсету</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Edit</source>
+        <translation>Өңдеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Rename</source>
+        <translation>Атын өзгерту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Move</source>
+        <translation>Жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Remove %1</source>
+        <translation>%1 жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>More commands</source>
+        <translation>Басқа командалар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Move here</source>
+        <translation>Осында жылжыту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Editing - Tab moves on, Enter applies, Esc discards</source>
+        <translation>Өңдеу – Tab: келесі, Enter: қолдану, Esc: бас тарту</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Open the level you want it in, then press Move here</source>
+        <translation>Қажетті деңгейді ашып, «Осында жылжыту» түймесін басыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>%1 rows ticked - Remove works on all of them</source>
+        <translation>Белгіленген жолдар: %1 – «Жою» олардың барлығына қолданылады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Drag to resize, double-click to reset the columns</source>
+        <translation>Өлшемін өзгерту үшін сүйреңіз, бағандарды ысыру үшін екі рет басыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtcontrols/Views/TreeExplorerView.qml" line="+1"/>
+        <source>Open a row with Edit and fill in the missing values.</source>
+        <translation>Жолды «Өңдеу» арқылы ашып, жетіспейтін мәндерді толтырыңыз.</translation>
+    </message>
+</context>
+<context>
     <name>TreeViewElementView</name>
     <message>
         <location filename="../../../Qml/imtgui/View/TreeViewElementView.qml" line="+26"/>
@@ -10533,6 +19955,14 @@ Input-ID: </source>
         <location line="+17"/>
         <source>Uncheck All</source>
         <translation>Барлығын алу</translation>
+    </message>
+</context>
+<context>
+    <name>TubePolylineParamsEditor</name>
+    <message>
+        <location filename="../../../Qml/imtgui/Shapes/TubePolylineParamsEditor.qml" line="+1"/>
+        <source>Closed</source>
+        <translation>Тұйықталған</translation>
     </message>
 </context>
 <context>
@@ -10574,6 +20004,11 @@ Input-ID: </source>
         <location line="+10"/>
         <source>Users</source>
         <translation>Пайдаланушылар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserActionCollectionView.qml" line="+1"/>
+        <source>Search by user name</source>
+        <translation>Пайдаланушы аты бойынша іздеу</translation>
     </message>
 </context>
 <context>
@@ -10632,6 +20067,432 @@ Input-ID: </source>
         <location line="+7"/>
         <source>No groups</source>
         <translation>Топтар жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+1"/>
+        <source>Source</source>
+        <translation>Дереккөз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserCollectionView.qml" line="+1"/>
+        <source>Never</source>
+        <translation>Ешқашан</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsApiClient</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your organizations</source>
+        <translation>Ұйымдарыңызды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load your connection requests</source>
+        <translation>Қосылу сұрауларыңызды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the connection request</source>
+        <translation>Қосылу сұрауын жіберу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the connection request</source>
+        <translation>Қосылу сұрауын қайтарып алу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the invitation</source>
+        <translation>Шақыруға жауап беру мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not remove the connection</source>
+        <translation>Байланысты жою мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connected users</source>
+        <translation>Қосылған пайдаланушыларды жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not load the connection requests</source>
+        <translation>Қосылу сұрауларын жүктеу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not send the invitation</source>
+        <translation>Шақыруды жіберу мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not answer the connection request</source>
+        <translation>Қосылу сұрауына жауап беру мүмкін болмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsApiClient.qml" line="+1"/>
+        <source>Could not cancel the invitation</source>
+        <translation>Шақыруды қайтарып алу мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>UserConnectionsPage</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Cancel</source>
+        <translation>Болдырмау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Optional</source>
+        <translation>Міндетті емес</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The answer was not sent</source>
+        <translation>Жауап жіберілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>%1–%2 of %3</source>
+        <translation>%1–%2, барлығы %3</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Previous</source>
+        <translation>Алдыңғы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Next</source>
+        <translation>Келесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>State</source>
+        <translation>Күйі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organization</source>
+        <translation>Ұйым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connection code</source>
+        <translation>Қосылу коды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message</source>
+        <translation>Хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Since</source>
+        <translation>Басталған күні</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Withdraw</source>
+        <translation>Қайтарып алу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Decline</source>
+        <translation>Қабылдамау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Terms</source>
+        <translation>Шарттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting for the organization</source>
+        <translation>Ұйымның жауабы күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send request</source>
+        <translation>Сұрау жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter code...</source>
+        <translation>Кодты енгізіңіз...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was declined</source>
+        <translation>Сұрау қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was withdrawn</source>
+        <translation>Сұрау қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invites you</source>
+        <translation>Сізді шақырады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invited, waiting for the user</source>
+        <translation>Шақырылды, пайдаланушының жауабы күтілуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Asks to connect</source>
+        <translation>Қосылуды сұрайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was sent to the organization</source>
+        <translation>Сұрау ұйымға жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not sent</source>
+        <translation>Сұрау жіберілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>An invitation of this user is waiting already</source>
+        <translation>Бұл пайдаланушыға жіберілген шақыру әлі жауап күтуде</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was sent</source>
+        <translation>Шақыру жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not sent</source>
+        <translation>Шақыру жіберілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>You are connected to the organization</source>
+        <translation>Сіз ұйымға қосылдыңыз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was declined</source>
+        <translation>Шақыру қабылданбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user is connected</source>
+        <translation>Пайдаланушы қосылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The request was not withdrawn</source>
+        <translation>Сұрау қайтарып алынбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was withdrawn</source>
+        <translation>Шақыру қайтарып алынды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The invitation was not withdrawn</source>
+        <translation>Шақыру қайтарып алынбады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was removed</source>
+        <translation>Байланыс жойылды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The connection was not removed</source>
+        <translation>Байланыс жойылмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was not sent</source>
+        <translation>Ұсыныс жіберілмеді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The proposal was sent to the organization</source>
+        <translation>Ұсыныс ұйымға жіберілді</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Organizations you are connected to without being their member. They may offer you their contracts; a connection gives them no access to your data. The organizations you work in are in the list of the spaces.</source>
+        <translation>Мүшесі болмай қосылған ұйымдарыңыз. Олар сізге өз келісімшарттарын ұсына алады; байланыс оларға деректеріңізге қолжетімділік бермейді. Жұмыс істейтін ұйымдарыңыз кеңістіктер тізімінде.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Users connected to the organization without being its members. You may add them to your contracts with people; a connection gives no access to their data.</source>
+        <translation>Ұйымға мүше болмай қосылған пайдаланушылар. Оларды жеке тұлғалармен келісімшарттарыңызға қоса аласыз; байланыс олардың деректеріне қолжетімділік бермейді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by organization</source>
+        <translation>Ұйым бойынша іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Search by user</source>
+        <translation>Пайдаланушы бойынша іздеу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connect to an organization</source>
+        <translation>Ұйымға қосылу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Invite a user</source>
+        <translation>Пайдаланушыны шақыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Waiting: %1</source>
+        <translation>Күтілуде: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected: %1</source>
+        <translation>Қосылған: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization matches</source>
+        <translation>Сәйкес келетін ұйым жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No connected user matches</source>
+        <translation>Сәйкес келетін қосылған пайдаланушы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No organization is connected to you</source>
+        <translation>Сізбен байланысқан ұйым жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>No user is connected to the organization</source>
+        <translation>Ұйымға қосылған пайдаланушы жоқ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Connected</source>
+        <translation>Қосылған</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract</source>
+        <translation>Келісімшарт ұсыну</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection</source>
+        <translation>Байланысты жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? It will not offer you new contracts; the contracts you have stay in force.</source>
+        <translation>«%1» ұйымымен байланысты жою керек пе? Ол сізге жаңа келісімшарттар ұсынбайды; бар келісімшарттарыңыз күшінде қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Remove the connection to &quot;%1&quot;? The user can no longer be added to new contracts; the contracts in force stay.</source>
+        <translation>«%1» пайдаланушысымен байланысты жою керек пе? Пайдаланушыны жаңа келісімшарттарға енді қосу мүмкін болмайды; күшіндегі келісімшарттар қалады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the connection code the organization gave you. Once it accepts, it may offer you its contracts.</source>
+        <translation>Ұйым берген қосылу кодын енгізіңіз. Ұйым сұрауды қабылдағаннан кейін сізге өз келісімшарттарын ұсына алады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the organization</source>
+        <translation>Ұйымға хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send invitation</source>
+        <translation>Шақыру жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The user gets the invitation among its organizations. You will not learn whether a user has this login or e-mail until it accepts.</source>
+        <translation>Пайдаланушы шақыруды өз ұйымдарының арасында көреді. Ол шақыруды қабылдамайынша, мұндай логині немесе электрондық поштасы бар пайдаланушының бар-жоғын білмейсіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Login or e-mail</source>
+        <translation>Логин немесе электрондық пошта</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter the login or e-mail...</source>
+        <translation>Логинді немесе электрондық поштаны енгізіңіз...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Message to the user</source>
+        <translation>Пайдаланушыға хабарлама</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Propose a contract to &quot;%1&quot;</source>
+        <translation>«%1» ұйымына келісімшарт ұсыну</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Send proposal</source>
+        <translation>Ұсыныс жіберу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>The organization decides on your proposal. If it accepts, it prepares the contract, may change it and signs it; then you answer it among your contracts.</source>
+        <translation>Ұсынысыңыз бойынша шешімді ұйым қабылдайды. Ұсынысты қабылдаса, ол келісімшартты дайындайды, оны өзгертуі мүмкін және оған қол қояды; содан кейін сіз оған өз келісімшарттарыңыздың арасында жауап бересіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Name of the contract</source>
+        <translation>Келісімшарттың атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>Enter name...</source>
+        <translation>Атауын енгізіңіз...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserConnectionsPage.qml" line="+1"/>
+        <source>What you propose</source>
+        <translation>Сіздің ұсынысыңыз</translation>
     </message>
 </context>
 <context>
@@ -10729,6 +20590,59 @@ Input-ID: </source>
         <source>Unable to change the password.</source>
         <translation>Құпия сөзді өзгерту мүмкін болмады.</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Account enabled</source>
+        <translation>Тіркелгі қосулы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Disabled accounts cannot log in</source>
+        <translation>Өшірулі тіркелгілер жүйеге кіре алмайды</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset password</source>
+        <translation>Құпия сөзді ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset Password</source>
+        <translation>Құпия сөзді ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>The password reset could not be authorized.</source>
+        <translation>Құпия сөзді ысыруды растау мүмкін болмады.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Two-factor authentication</source>
+        <translation>Екі факторлы аутентификация</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset</source>
+        <translation>Ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>Reset two-factor authentication</source>
+        <translation>Екі факторлы аутентификацияны ысыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGeneralEditor.qml" line="+1"/>
+        <source>The user signs in with the password only and sets up a new authenticator app. Continue?</source>
+        <translation>Пайдаланушы тек құпия сөзбен кіріп, жаңа аутентификатор қолданбасын баптайды. Жалғастыру керек пе?</translation>
+    </message>
+</context>
+<context>
+    <name>UserGroupCollectionView</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupCollectionView.qml" line="+1"/>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
 </context>
 <context>
     <name>UserGroupView</name>
@@ -10787,6 +20701,101 @@ Input-ID: </source>
         <source>Roles</source>
         <translation>Рөлдер</translation>
     </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>User</source>
+        <translation>Пайдаланушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Updating...</source>
+        <translation>Жаңартылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Filter groups...</source>
+        <translation>Топтарды сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>History</source>
+        <translation>Тарих</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Filter roles...</source>
+        <translation>Рөлдерді сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Members</source>
+        <translation>Мүшелер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Group Roles</source>
+        <translation>Топ рөлдері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Add Parent Group</source>
+        <translation>Ата-аналық топ қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>The group has no parent groups.</source>
+        <translation>Топтың ата-аналық топтары жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Add User</source>
+        <translation>Пайдаланушы қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>The group has no members.</source>
+        <translation>Топта мүшелер жоқ.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Filter users...</source>
+        <translation>Пайдаланушыларды сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>Add Role</source>
+        <translation>Рөл қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>No roles are assigned.</source>
+        <translation>Рөлдер тағайындалмаған.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserGroupView.qml" line="+1"/>
+        <source>The group grants no permissions to its members.</source>
+        <translation>Топ өз мүшелеріне рұқсат бермейді.</translation>
+    </message>
 </context>
 <context>
     <name>UserPanel</name>
@@ -10811,6 +20820,137 @@ Input-ID: </source>
         <location line="+10"/>
         <source>Logout</source>
         <translation>Жүйеден шығу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Accept</source>
+        <translation>Қабылдау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Delegated</source>
+        <translation>Өкілеттік берілген</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Owner</source>
+        <translation>Иесі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Creator</source>
+        <translation>Құрушы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Member</source>
+        <translation>Мүше</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Personal space</source>
+        <translation>Жеке кеңістік</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>My documents and contracts</source>
+        <translation>Менің құжаттарым мен келісімшарттарым</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organizations</source>
+        <translation>Ұйымдар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Find an organization</source>
+        <translation>Ұйымды табу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Save or close your edited documents before switching spaces.</source>
+        <translation>Кеңістікті ауыстырмас бұрын өңделген құжаттарыңызды сақтаңыз немесе жабыңыз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>You are now working in the organization &quot;%1&quot;.</source>
+        <translation>Енді сіз «%1» ұйымында жұмыс істейсіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Switched to %1</source>
+        <translation>«%1» кеңістігіне өттіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>The organization &quot;%1&quot; was created inactive. Activate it to work in it.</source>
+        <translation>«%1» ұйымы белсенді емес күйде жасалды. Онда жұмыс істеу үшін оны белсендіріңіз.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Settings</source>
+        <translation>Параметрлер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Organization settings</source>
+        <translation>Ұйым параметрлері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Personal space settings</source>
+        <translation>Жеке кеңістік параметрлері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Spaces</source>
+        <translation>Кеңістіктер</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Invitations: %1</source>
+        <translation>Шақырулар: %1</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Switch space</source>
+        <translation>Кеңістікті ауыстыру</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Invitations</source>
+        <translation>Шақырулар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Create organization</source>
+        <translation>Ұйым жасау</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>No organizations found</source>
+        <translation>Ұйымдар табылмады</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserPanel.qml" line="+1"/>
+        <source>Reject</source>
+        <translation>Қабылдамау</translation>
+    </message>
+</context>
+<context>
+    <name>UserSettingsController</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserSettingsController.qml" line="+1"/>
+        <source>Unable to save the settings</source>
+        <translation>Параметрлерді сақтау мүмкін болмады</translation>
+    </message>
+</context>
+<context>
+    <name>UserTokenProvider</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserTokenProvider.qml" line="+1"/>
+        <source>This account has been deactivated. Please contact your administrator.</source>
+        <translation>Бұл тіркелгі белсенді емес күйге ауыстырылған. Әкімшіңізге хабарласыңыз.</translation>
     </message>
 </context>
 <context>
@@ -10853,6 +20993,119 @@ Input-ID: </source>
         <location line="+0"/>
         <source>Groups</source>
         <translation>Топтар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Name</source>
+        <translation>Атауы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Group</source>
+        <translation>Топ</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Role</source>
+        <translation>Рөл</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Permissions</source>
+        <translation>Рұқсаттар</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Remove</source>
+        <translation>Жою</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Updating...</source>
+        <translation>Жаңартылуда...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Filter groups...</source>
+        <translation>Топтарды сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>History</source>
+        <translation>Тарих</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Filter roles...</source>
+        <translation>Рөлдерді сүзу...</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Add Group</source>
+        <translation>Топ қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Add Role</source>
+        <translation>Рөл қосу</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>No roles are assigned.</source>
+        <translation>Рөлдер тағайындалмаған.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Correct the highlighted fields before saving</source>
+        <translation>Сақтау алдында белгіленген өрістерді түзетіңіз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>User Roles</source>
+        <translation>Пайдаланушы рөлдері</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Group Membership</source>
+        <translation>Топ мүшелігі</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Username</source>
+        <translation>Пайдаланушы аты</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Email Address</source>
+        <translation>Электрондық пошта мекенжайы</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>Password</source>
+        <translation>Құпия сөз</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>An external user is not a member of the organization: it has no roles and groups in it. Your organization stays its creator and adds it to its contracts with people, which give it its permissions.</source>
+        <translation>Сыртқы пайдаланушы ұйымның мүшесі емес: онда оның рөлдері мен топтары жоқ. Ұйымыңыз оның құрушысы болып қалады және оны жеке тұлғалармен келісімшарттарына қосады, ал рұқсаттарды оған сол келісімшарттар береді.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>The user is not a member of any group.</source>
+        <translation>Пайдаланушы ешқандай топтың мүшесі емес.</translation>
+    </message>
+    <message>
+        <location filename="../../../Qml/imtauthgui/UserView.qml" line="+1"/>
+        <source>The user gets no permissions from roles or groups.</source>
+        <translation>Пайдаланушы рөлдерден немесе топтардан рұқсат алмайды.</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceSwitcher</name>
+    <message>
+        <location filename="../../../Qml/imtauthgui/WorkspaceSwitcher.qml" line="+1"/>
+        <source>Switching…</source>
+        <translation>Ауыстырылуда…</translation>
     </message>
 </context>
 <context>
