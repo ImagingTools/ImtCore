@@ -175,6 +175,31 @@ function cases(name, runtime){
         item.destroy()
     })
 
+    // the runtime delivers the hover again at a still pointer (a scene change, a new cursor shape): the remote cursor
+    // stays with the user of the remote computer
+    test(name + ': only a pointer that moved moves the remote cursor', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item, fast } = await connected()
+        item.$hoverEnter(480, 300)
+        assert.equal(fast.sent.length, 0)
+        item.$hoverMove(480, 300)
+        assert.equal(fast.sent.length, 0)
+        item.$hoverMove(240, 165)
+        assert.deepEqual(fast.sent.at(-1), { t: 'mm', x: 0.25, y: 0.25 })
+        // the item moved under a still pointer: the same point of the scene is no move
+        item.x = 40
+        item.$hoverMove(200, 165)
+        assert.equal(fast.sent.length, 1)
+        item.$hoverMove(201, 165)
+        assert.equal(fast.sent.length, 2)
+        // a press records the point: a move at it again is no move
+        item.$mousePress(300, 200, 1)
+        item.$mouseMove(300, 200)
+        assert.equal(fast.sent.length, 2)
+        item.stop()
+        item.destroy()
+    })
+
     test(name + ': the feedback of the bitrate controller goes every 250 ms', async () => {
         globalThis.RTCPeerConnection = FakePeerConnection
         let { item, control } = await connected()

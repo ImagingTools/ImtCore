@@ -39,6 +39,7 @@ class RemoteScreen extends Item {
         this.$cursorCss = null
         this.$cursorPos = { x: 0, y: 0, v: false }
         this.$pointerInside = false
+        this.$lastPointer = null        // the last point of the local pointer in the scene
         this.$wheelRemainder = { x: 0, y: 0 }
         this.$timers = []
         this.$reconnectTimer = null
@@ -542,14 +543,26 @@ class RemoteScreen extends Item {
         return { x: clamp((x - rect.x) / rect.width), y: clamp((y - rect.y) / rect.height) }
     }
 
+    // The runtime delivers the hover again at a pointer that stands still (a scene change, a new shape of the remote
+    // cursor). Only a pointer that moved in the scene may move the remote cursor: a repeated move would take the
+    // cursor from the user of the remote computer and put it back where the operator's pointer rests.
+    $pointerMoved(x, y){
+        let origin = require('../QtQuick/PointerDelivery').scenePos(this)
+        let point = { x: x + origin.x, y: y + origin.y }
+        let last = this.$lastPointer
+        this.$lastPointer = point
+        return !!last && (last.x !== point.x || last.y !== point.y)
+    }
+
     $sendMove(x, y){
-        if(!this.$canControl()) return
+        if(!this.$pointerMoved(x, y) || !this.$canControl()) return
         let p = this.$remotePoint(x, y)
         if(p) this.$sendFast({ t: 'mm', x: p.x, y: p.y })
     }
 
     // the press is taken whether or not the item controls: the keys come with the focus, no context menu opens
     $mousePress(x, y, button){
+        this.$pointerMoved(x, y)
         this.forceActiveFocus()
         if(this.$canControl()){
             let p = this.$remotePoint(x, y)
@@ -563,6 +576,7 @@ class RemoteScreen extends Item {
     }
 
     $mouseRelease(x, y, button){
+        this.$pointerMoved(x, y)
         if(!this.$canControl()) return
         let p = this.$remotePoint(x, y)
         if(p) this.$sendControl({ t: 'mu', b: DOM_BUTTONS[button] || 0, x: p.x, y: p.y })
