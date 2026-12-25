@@ -122,6 +122,45 @@ function cases(name, runtime){
         item.destroy()
     })
 
+    test(name + ': TURN servers come with their credentials, what is not a server is left out', async () => {
+        globalThis.RTCPeerConnection = FakePeerConnection
+        let { item } = screen()
+        item.start()
+        item.deliverSignal({ type: 'welcome', session: 1, iceServers: [
+            'stun:a:1',
+            { urls: 'turn:b:3478?transport=udp', username: '1767225600:operator', credential: 'c2VjcmV0', extra: 'x' },
+            { urls: 'stun:c:2' },
+            { username: 'no-url' },
+            42,
+            '',
+        ] })
+        await tick()
+        assert.deepEqual(plain(FakePeerConnection.made[0].config), { iceServers: [
+            { urls: 'stun:a:1' },
+            { urls: 'turn:b:3478?transport=udp', username: '1767225600:operator', credential: 'c2VjcmV0' },
+            { urls: 'stun:c:2' },
+        ] })
+        item.destroy()
+    })
+
+    test(name + ': servers the browser does not take leave the local network', async () => {
+        class PickyPeerConnection extends FakePeerConnection {
+            constructor(config){
+                if(config && config.iceServers && config.iceServers.length) throw new Error('bad server')
+                super(config)
+            }
+        }
+        globalThis.RTCPeerConnection = PickyPeerConnection
+        let { item } = screen()
+        item.start()
+        item.deliverSignal({ type: 'welcome', session: 1, iceServers: ['turn:b:2'] })
+        await tick()
+        assert.equal(FakePeerConnection.made.length, 1)
+        assert.equal(FakePeerConnection.made[0].config, undefined)
+        assert.equal(item.connectionState, 'connecting')
+        item.destroy()
+    })
+
     test(name + ': the size of the desktop, presses, moves, the wheel and keys go to the helper', async () => {
         globalThis.RTCPeerConnection = FakePeerConnection
         let { item, control, fast, pc } = await connected()

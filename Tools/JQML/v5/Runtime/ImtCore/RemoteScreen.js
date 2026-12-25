@@ -20,6 +20,25 @@ const DOM_BUTTONS = { 1: 0, 4: 1, 2: 2, 8: 3, 16: 4 }
 
 const MAX_TIMINGS = 600
 
+// the ICE servers of the helper's welcome as RTCPeerConnection takes them: a URL, or an RTCIceServer (TURN with its
+// credentials); anything else is left out
+function iceServerList(servers){
+    let list = []
+    for(let server of servers){
+        if(typeof server === 'string' && server){
+            list.push({ urls: server })
+        } else if(server && typeof server === 'object' && typeof server.urls === 'string' && server.urls){
+            let item = { urls: server.urls }
+            if(typeof server.username === 'string' && server.username){
+                item.username = server.username
+                item.credential = typeof server.credential === 'string' ? server.credential : ''
+            }
+            list.push(item)
+        }
+    }
+    return list
+}
+
 function percentile(values, p){
     if(!values.length) return null
     let sorted = [...values].sort((a, b) => a - b)
@@ -159,7 +178,14 @@ class RemoteScreen extends Item {
             this.$setState('unsupported')
             return
         }
-        let pc = new RTCPeerConnection({ iceServers: iceServers.map((url) => ({ urls: url })) })
+        let pc
+        try {
+            pc = new RTCPeerConnection({ iceServers: iceServerList(iceServers) })
+        } catch(error){
+            // a server the browser does not take: the local network still works without them
+            console.warn('JQML: RemoteScreen: ICE servers not taken,', error)
+            pc = new RTCPeerConnection()
+        }
         this.$pc = pc
         this.$setState('connecting')
         pc.onicecandidate = (event) => {
