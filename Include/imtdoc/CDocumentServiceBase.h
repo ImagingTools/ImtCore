@@ -287,6 +287,7 @@ protected:
 		bool singleDocumentInstance = false;       ///< \c true when the document was opened with \c TaskParams::singleDocumentInstance.
 		bool isReadOnly = false;                   ///< \c true when the document can only be closed: renaming, saving, data changes and undo/redo are rejected.
 		QByteArray proposedSourceDocumentId;       ///< \c TaskParams::proposedSourceDocumentId of a new document: the ID its first save asks for.
+		quint64 saveGeneration = 0;                 ///< A successful save invalidates an outstanding collection read.
 		int undoManagerModelId = -1;               ///< Model registration ID in \c UndoManagerObserver.
 	};
 

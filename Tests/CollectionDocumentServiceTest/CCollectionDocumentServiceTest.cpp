@@ -1043,6 +1043,29 @@ void CCollectionDocumentServiceTest::ChangedObjectWithoutRevisionsUpdatesUnchang
 }
 
 
+void CCollectionDocumentServiceTest::SaveDuringRefreshKeepsSavedDocumentTest()
+{
+	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();
+	collection.AddObject(TEST_OBJECT_ID, TEST_TYPE_ID, TEST_DOC_NAME, istd::IChangeableSharedPtr(new CMockDocumentObject("stored")));
+	const QByteArray docId = OpenDocumentAndWaitForLoad(*m_managerPtr, TEST_USER_ID, TEST_OBJECT_ID);
+	QVERIFY(!docId.isEmpty());
+
+	// The collection has taken its snapshot, but the service has not applied it yet.
+	QVERIFY(collection.SetObjectData(TEST_OBJECT_ID, CMockDocumentObject("older")));
+	bool saved = false;
+	collection.SetAfterReadCallback([&](){
+		QCOMPARE(m_managerPtr->SetDocumentData(TEST_USER_ID, docId, CMockDocumentObject("newer")), imtdoc::IDocumentService::OS_OK);
+		QCOMPARE(SaveDocument(TEST_USER_ID, docId).status, imtdoc::IDocumentService::OS_OK);
+		saved = true;
+	});
+	m_managerPtr->OnCollectionObjectChanged(TEST_OBJECT_ID);
+	QCoreApplication::processEvents();
+	collection.SetAfterReadCallback({});
+	QVERIFY(saved);
+	QCOMPARE(GetDocumentContent(TEST_USER_ID, docId), QByteArray("newer"));
+}
+
+
 void CCollectionDocumentServiceTest::ChangedObjectKeepsUnsavedChangesTest()
 {
 	CMockObjectCollection& collection = m_managerPtr->GetMockCollection();

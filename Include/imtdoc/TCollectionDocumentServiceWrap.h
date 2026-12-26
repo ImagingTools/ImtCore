@@ -147,11 +147,11 @@ protected:
 
 private:
 	/**
-		Returns the IDs of the opened documents of the object \a objectId that can follow a change of the object:
+		Returns the IDs and save generations of the opened documents of the object \a objectId that can follow a change of the object:
 		editable, loaded, without unsaved changes and not opened from a revision.
 		\note \c m_mutex must be locked by the caller.
 	*/
-	QByteArrayList FindUnchangedDocuments(const QByteArray& objectId) const;
+	QMap<QByteArray, quint64> FindUnchangedDocuments(const QByteArray& objectId) const;
 	void UpdateUnchangedDocuments(const QByteArray& objectId);
 	void OnDeferredDocumentDataLoaded(
 				const std::weak_ptr<std::atomic<bool>>& aliveGuard,
@@ -253,9 +253,9 @@ inline void TCollectionDocumentServiceWrap<Base>::OnCollectionObjectChanged(cons
 
 
 template<class Base>
-inline QByteArrayList TCollectionDocumentServiceWrap<Base>::FindUnchangedDocuments(const QByteArray& objectId) const
+inline QMap<QByteArray, quint64> TCollectionDocumentServiceWrap<Base>::FindUnchangedDocuments(const QByteArray& objectId) const
 {
-	QByteArrayList result;
+	QMap<QByteArray, quint64> result;
 
 	for (auto documentIt = this->m_documents.constBegin(); documentIt != this->m_documents.constEnd(); ++documentIt){
 		const WorkingDocument& document = documentIt.value();
@@ -263,7 +263,7 @@ inline QByteArrayList TCollectionDocumentServiceWrap<Base>::FindUnchangedDocumen
 					&& !document.isLoading
 					&& !document.isReadOnly
 					&& document.documentSourceRef == imtdoc::ObjectIdToSourceRef(objectId)){
-			result.append(documentIt.key());
+			result.insert(documentIt.key(), document.saveGeneration);
 		}
 	}
 
@@ -274,35 +274,32 @@ inline QByteArrayList TCollectionDocumentServiceWrap<Base>::FindUnchangedDocumen
 template<class Base>
 inline void TCollectionDocumentServiceWrap<Base>::UpdateUnchangedDocuments(const QByteArray& objectId)
 {
-	{
-		QMutexLocker locker(&this->m_mutex);
-		if (this->FindUnchangedDocuments(objectId).isEmpty()){
-			return;
-		}
+	QMutexLocker locker(&this->m_mutex);
+	const auto generations = FindUnchangedDocuments(objectId);
+	if (generations.isEmpty()){
+		return;
 	}
 
+	locker.unlock();
 	imtbase::IObjectCollection::DataPtr objectDataPtr;
+	imtbase::IObjectCollection* collectionPtr = GetCollection();
+	if (collectionPtr == nullptr || !collectionPtr->GetObjectData(objectId, objectDataPtr) || !objectDataPtr.IsValid()){
+		return;
+	}
+	locker.relock();
 
-	QMutexLocker locker(&this->m_mutex);
-	for (const QByteArray& documentId : this->FindUnchangedDocuments(objectId)){
-		if (!objectDataPtr.IsValid()){
-			locker.unlock();
-
-			imtbase::IObjectCollection* collectionPtr = GetCollection();
-			if (collectionPtr == nullptr || !collectionPtr->GetObjectData(objectId, objectDataPtr) || !objectDataPtr.IsValid()){
-				return;
-			}
-
-			locker.relock();
-		}
-
-		// The document could be changed or closed while the object was read
-		auto documentIt = this->m_documents.find(documentId);
-		if (documentIt == this->m_documents.end() || documentIt.value().isDirty){
+	// A save during the read leaves the document clean again, with newer data than the snapshot.
+	for (auto it = generations.cbegin(); it != generations.cend(); ++it){
+		auto documentIt = this->m_documents.find(it.key());
+		if (documentIt == this->m_documents.end()){
 			continue;
 		}
 
 		WorkingDocument& document = documentIt.value();
+		if (document.isDirty || document.isLoading || document.isReadOnly || document.saveGeneration != it.value()
+					|| document.documentSourceRef != imtdoc::ObjectIdToSourceRef(objectId)){
+			continue;
+		}
 
 		// Nothing to take over
 		if ((document.objectPtr->GetSupportedOperations() & istd::IChangeable::SO_COMPARE) == 0
@@ -924,6 +921,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 				// so GetOpenedDocumentList() must report its source reference
 				workingDocumentPtr->documentSourceRef = imtdoc::ObjectIdToSourceRef(newObjectId);
 				workingDocumentPtr->name = resultDocumentName;
+				++workingDocumentPtr->saveGeneration;
 				workingDocumentPtr->isDirty = false;
 				workingDocumentPtr->undoManagerPtr->StoreDocumentState();
 
@@ -968,6 +966,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			if (!updatedName.isEmpty()){
 				workingDocumentPtr->name = updatedName;
 			}
+			++workingDocumentPtr->saveGeneration;
 			workingDocumentPtr->isDirty = false;
 
 			QByteArray savedTypeId = workingDocumentPtr->typeId;
@@ -1049,6 +1048,7 @@ inline void TCollectionDocumentServiceWrap<Base>::DoSaveDocument(
 			istd::CChangeNotifier notifier(this);
 
 			workingDocumentPtr->name = resultDocumentName;
+			++workingDocumentPtr->saveGeneration;
 			workingDocumentPtr->isDirty = false;
 			workingDocumentPtr->undoManagerPtr->StoreDocumentState();
 		}

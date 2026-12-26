@@ -204,6 +204,9 @@ public:
 	bool WaitForGetObjectData(int timeout) { return m_getObjectDataStarted.tryAcquire(1, timeout); }
 	void ContinueGetObjectData() { m_continueGetObjectData.release(); }
 
+	/// Called after GetObjectData() takes the snapshot, before the caller can apply it.
+	void SetAfterReadCallback(const std::function<void()>& callback) { m_afterReadCallback = callback; }
+
 	/// Is called by SetObjectData() after the object was written, as the notification of a real collection
 	void SetObjectChangedCallback(const std::function<void(const QByteArray& objectId)>& callback) { m_objectChangedCallback = callback; }
 
@@ -422,6 +425,10 @@ public:
 		}
 
 		dataPtr = istd::IChangeableSharedPtr(m_objects[objectId].dataPtr->CloneMe().PopInterfacePtr());
+		if (m_afterReadCallback){
+			m_afterReadCallback();
+		}
+
 		return dataPtr.IsValid();
 	}
 
@@ -475,6 +482,7 @@ private:
 	QByteArray m_lastInsertedId;
 	bool m_insertShouldFail;
 	bool m_setObjectDataShouldFail;
+	std::function<void()> m_afterReadCallback;
 	std::function<void(const QByteArray& objectId)> m_objectChangedCallback;
 	bool m_getObjectDataShouldFail;
 	bool m_setElementNameShouldFail;
@@ -798,6 +806,7 @@ private slots:
 	void ChangedObjectUpdatesUnchangedDocumentTest();
 	void ChangedObjectWithoutRevisionsUpdatesUnchangedDocumentTest();
 	void ChangedObjectKeepsUnsavedChangesTest();
+	void SaveDuringRefreshKeepsSavedDocumentTest();
 	void OwnSaveDoesNotChangeTheDocumentTest();
 	void SaveDocumentNewDocumentUpdatesSourceRefTest();
 	void SaveDocumentSaveAsUpdatesSourceRefTest();
