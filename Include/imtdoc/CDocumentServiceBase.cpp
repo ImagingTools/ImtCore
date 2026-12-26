@@ -44,26 +44,7 @@ CDocumentServiceBase::CDocumentServiceBase()
 
 CDocumentServiceBase::~CDocumentServiceBase()
 {
-	m_isAlive->store(false);
-
-	QList<QPointer<QThread>> workerThreads;
-	{
-		QMutexLocker locker(&m_workerThreadsMutex);
-		workerThreads = m_workerThreads;
-	}
-
-	for (const QPointer<QThread>& threadPtr : workerThreads){
-		if (threadPtr.isNull()){
-			continue;
-		}
-
-		if (threadPtr.data() == QThread::currentThread()){
-			continue;
-		}
-
-		threadPtr->quit();
-		threadPtr->wait();
-	}
+	StopDocumentWorkers();
 
 	// Complete all pending tasks so that any thread blocked in
 	// WaitForTaskFinished is unblocked before destruction continues.
@@ -1154,6 +1135,31 @@ void CDocumentServiceBase::UnregisterEventHandler(IDocumentServiceEventHandler& 
 	QMutexLocker locker(&m_mutex);
 
 	m_registeredEventHandlers.removeAll(&handler);
+}
+
+
+void CDocumentServiceBase::StopDocumentWorkers()
+{
+	m_isAlive->store(false);
+
+	QList<QPointer<QThread>> workerThreads;
+	{
+		QMutexLocker locker(&m_workerThreadsMutex);
+		workerThreads.swap(m_workerThreads);
+	}
+
+	for (const QPointer<QThread>& threadPtr : workerThreads){
+		if (threadPtr.isNull()){
+			continue;
+		}
+
+		if (threadPtr.data() == QThread::currentThread()){
+			continue;
+		}
+
+		threadPtr->quit();
+		threadPtr->wait();
+	}
 }
 
 

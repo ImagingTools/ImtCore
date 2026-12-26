@@ -584,6 +584,7 @@ public:
 
 	~CTestableDocumentService()
 	{
+		StopDocumentWorkers();
 		UnregisterEventHandler(m_mockEventHandler);
 	}
 

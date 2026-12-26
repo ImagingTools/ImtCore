@@ -263,6 +263,9 @@ protected:
 	*/
 	virtual bool OnDocumentCreated(const QByteArray& typeId, const iprm::IParamsSet* initParams, istd::IChangeable& document, QString& errorMessage) = 0;
 
+	/// Stop asynchronous loads before the derived service releases its collection and event handlers.
+	void StopDocumentWorkers();
+
 	static QString GetInvalidDocumentMessage();
 
 	// reimplemented (imod::CMultiModelObserverBase)

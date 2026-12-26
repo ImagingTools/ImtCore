@@ -36,7 +36,7 @@ static const QString s_nameKey = QStringLiteral("Name");
 static const QString s_isReadOnlyKey = QStringLiteral("IsReadOnly");
 // Version 1 had no version key and kept the bare login of a user as the key of its documents
 static const QString s_formatVersionKey = QStringLiteral("FormatVersion");
-static const int s_formatVersion = 2;
+constexpr int s_formatVersion = 2;
 static const QString s_workspacesKey = QStringLiteral("Workspaces");
 static const QString s_workspaceIdKey = QStringLiteral("WorkspaceId");
 static const QString s_documentIdsKey = QStringLiteral("DocumentIds");
@@ -72,6 +72,8 @@ void CDocumentServiceCompBase::OnComponentCreated()
 
 void CDocumentServiceCompBase::OnComponentDestroyed()
 {
+	StopDocumentWorkers();
+
 	if (IsStatePersistenceEnabled()){
 		SaveToFile(GetStateFilePath());
 	}
