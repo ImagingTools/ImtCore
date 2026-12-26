@@ -27,6 +27,9 @@ namespace imtdeskgql
 {
 
 
+class CTicketCommentChanges;
+
+
 /**
 	Attributes of the ticket service that are declared apart from CTicketCollectionDocumentServiceComp: the static information of a component
 	is built in one function, and the compiler of Windows (MSVC) limits the number of the objects with a constructor that a function may have (error C2603).
@@ -115,14 +118,9 @@ private:
 		imtdesk::ISupportTicket::TicketPriority priority = imtdesk::ISupportTicket::TP_MEDIUM;
 	};
 
-	/**
-		Saves the comments of a representation that are new, edited or deleted.
-		Their author is always \c userId. A locked ticket refuses all of them.
-	*/
-	bool UpdateComments(
+	bool PrepareCommentChanges(
 				const sdl::V1_0::imtdesk::CTicketData& ticketInfo,
-				const imtdesk::ISupportTicket& ticket,
-				const QByteArray& userId,
+				CTicketCommentChanges& changes,
 				QString& errorMessage) const;
 
 	static TicketHistorySnapshot TakeHistorySnapshot(const imtdesk::ISupportTicket& ticket);
