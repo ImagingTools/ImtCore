@@ -367,7 +367,7 @@ Item {
 			return Object.keys(content).length > 0 ? content : undefined
 		}
 
-		return value ? value : undefined
+		return value === null || value === "" ? undefined : value
 	}
 
 

@@ -26,7 +26,9 @@ Item {
 		}
 
 		function createFromJson(json){
-			documentModel.name = JSON.parse(json).name
+			let state = JSON.parse(json)
+			documentModel.name = state.name
+			documentModel.note = state.note
 			return true
 		}
 	}
@@ -109,6 +111,23 @@ Item {
 			undoRedoManager.flushSnapshot()
 			compare(undoRedoManager.getAvailableUndoSteps(), 1)
 			verify(undoRedoManager.isModifiedFrom(documentModel))
+		}
+
+		function test_explicitValue_data(){
+			return [{tag: "false", value: false}, {tag: "zero", value: 0}]
+		}
+
+		function test_explicitValue(data){
+			documentModel.note = data.value
+			documentModel.modelChanged(null)
+			undoRedoManager.flushSnapshot()
+			verify(undoRedoManager.isModifiedFrom(documentModel))
+			compare(undoRedoManager.getAvailableUndoSteps(), 1)
+			undoRedoManager.doUndo()
+			compare(documentModel.note, undefined)
+			verify(!undoRedoManager.isModifiedFrom(documentModel))
+			undoRedoManager.doRedo()
+			compare(documentModel.note, data.value)
 		}
 
 		function test_redoRightAfterTypingKeepsTheText(){
