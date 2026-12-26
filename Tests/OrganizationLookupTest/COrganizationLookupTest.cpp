@@ -4668,6 +4668,49 @@ void COrganizationLookupTest::testContracts_TemplateFollowsTheFrameworkFirst()
 }
 
 
+void COrganizationLookupTest::testContracts_RevokedFrameworkEndAfterRestart()
+{
+	CContractFixture fixture;
+	const QByteArray framework = fixture.Add("ProLife", "subscriber");
+	const QByteArray child = fixture.Add("ProLife", "subscriber");
+	const QByteArray withdrawn = fixture.Add("ProLife", "subscriber");
+	const QDateTime oldEnd = QDateTime::currentDateTimeUtc().addSecs(-10);
+
+	// At restart the framework already has the revocation, both children still have its former end.
+	for (const QByteArray& id : {framework, child, withdrawn}){
+		fixture.SignUnderFramework(id, id == framework ? QByteArray() : framework);
+		imtbase::IObjectCollection::DataPtr dataPtr;
+		QVERIFY(fixture.contracts->GetObjectData(id, dataPtr));
+		auto* contractPtr = dynamic_cast<imtauth::IContractInfo*>(dataPtr.GetPtr());
+		QVERIFY(contractPtr != nullptr);
+		auto parties = contractPtr->GetParties();
+		for (auto& party : parties){
+			party.state = imtauth::IContractInfo::PS_SIGNED;
+			if (id != framework){
+				party.frameworkEndAt = oldEnd;
+			}
+		}
+		if (id == framework){
+			contractPtr->SetPendingEndTenantIds({parties[0].tenantId, parties[1].tenantId});
+			contractPtr->SetUpdatedAt(oldEnd.addSecs(-1));
+		}
+		if (id == withdrawn){
+			parties[0].state = imtauth::IContractInfo::PS_NOTICE_GIVEN;
+			parties[0].withdrawAt = oldEnd.addSecs(1);
+		}
+		contractPtr->SetParties(parties);
+		QVERIFY(fixture.contracts->SetObjectData(id, *contractPtr));
+	}
+
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	QVERIFY(!imtauth::IsContractInForce(*fixture.manager->GetContract(child), now));
+	QVERIFY(fixture.manager->ChangeNextContractsUnderFrameworks());
+	QVERIFY(imtauth::IsContractInForce(*fixture.manager->GetContract(child), now));
+	QVERIFY(!imtauth::IsContractInForce(*fixture.manager->GetContract(withdrawn), now));
+	QVERIFY(fixture.manager->GetContract(framework)->GetPendingEndTenantIds().isEmpty());
+}
+
+
 void COrganizationLookupTest::testContracts_ContractEndsWithItsFramework()
 {
 	CContractFixture fixture;

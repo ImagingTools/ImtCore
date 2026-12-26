@@ -5358,7 +5358,8 @@ bool CContractManagerComp::ChangePortionUnder(FrameworkPass& pass)
 	filterParams.SetEditableParameter(s_frameworkFilterParamId, &frameworkParam);
 
 	bool isRead = false;
-	const ContractInfoList contracts = ReadContractsInStates({CS_SIGNED, CS_ACTIVE}, filterParams, &isRead, &pass.cursor, s_frameworkPortionSize);
+	// A revoked end may have passed while this portion was waiting, terminating the child by its old framework end.
+	const ContractInfoList contracts = ReadContractsInStates({CS_SIGNED, CS_ACTIVE, CS_TERMINATED}, filterParams, &isRead, &pass.cursor, s_frameworkPortionSize);
 	pass.isFailed = pass.isFailed || !isRead;
 
 	// A contract that cannot be changed does not hold the others back
@@ -5408,12 +5409,35 @@ bool CContractManagerComp::ChangeEndsUnderFramework(
 	}
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
-	const QDateTime ownEnd = GetOwnEnd(contract, now);
 	IContractInfo::Parties parties = contract.GetParties();
+	// Only revisit a terminated contract if the obsolete framework dates caused its termination.
+	// An independent termination, withdrawal, expiry or replacement still counts.
+	if (!IsConcludedState(ComputeContractState(contract, now).state)){
+		IContractInfo::Parties ownParties = parties;
+		for (IContractInfo::Party& party : ownParties){
+			if (frameworkEnds.contains(party.tenantId)){
+				party.frameworkEndAt = QDateTime();
+			}
+		}
+
+		changedPtr->SetParties(ownParties);
+		if (!IsConcludedState(ComputeContractState(*changedPtr, now).state)){
+			return true;
+		}
+	}
+
+	const QDateTime ownEnd = GetOwnEnd(contract, now);
 	ChangeRecord record;
 	for (IContractInfo::Party& party : parties){
 		const QDateTime previousEnd = party.frameworkEndAt;
-		if (!frameworkEnds.contains(party.tenantId) || !IsPartyBoundAt(contract, party, now)){
+		if (!frameworkEnds.contains(party.tenantId)){
+			continue;
+		}
+
+		// Check the party's own notice independently of the framework end we are replacing.
+		IContractInfo::Party ownParty = party;
+		ownParty.frameworkEndAt = QDateTime();
+		if (!IsPartyBoundAt(contract, ownParty, now)){
 			continue;
 		}
 

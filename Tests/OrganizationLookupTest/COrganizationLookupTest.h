@@ -33,6 +33,7 @@ private slots:
 	void testContracts_TemplateFollowsTheRolesOfTheOrganization();
 	void testContracts_TemplateFollowsTheFrameworkFirst();
 	void testContracts_ContractEndsWithItsFramework();
+	void testContracts_RevokedFrameworkEndAfterRestart();
 	void testContracts_OwnNoticeOutlivesTheFrameworkNotice();
 	void testContracts_TimeChangesAreNotAnnouncedTwice();
 	void testContracts_TemplateFollowsThePermissionsOfTheOrganization();
