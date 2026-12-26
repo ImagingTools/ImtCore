@@ -22,7 +22,6 @@
 #include <imtbase/CComplexCollectionFilter.h>
 #include <imtdeskgql/imtdeskgql.h>
 #include <imtdeskgql/TicketPermissions.h>
-#include <imtdeskgql/CTicketCommentChanges.h>
 #include <imtdeskgql/TaskHelpers.h>
 #include <imtdoc/CDocumentSavedEvent.h>
 #include <imtdoc/imtdoc.h>
@@ -586,23 +585,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		}
 	}
 
-	// ProcessEvent creates the conversation after the first save. Validate comments before writing anything.
-	CTicketCommentChanges commentChanges(ticketPtr->GetConversationId(), userId, ticketPtr->IsLocked());
-	const bool hasComments = ticketInfo.comments && !ticketInfo.comments->isEmpty();
-	if (hasComments && (ticketPtr->GetNumber() == 0 || ticketPtr->GetConversationId().isEmpty() || !m_chatServiceCompPtr.IsValid())){
-		errorMessage = QStringLiteral("The ticket conversation is unavailable. Please try again.");
-		return response;
-	}
-	if (hasComments && !PrepareCommentChanges(ticketInfo, commentChanges, errorMessage)){
-		return response;
-	}
-
-	istd::IChangeableSharedPtr previousDocumentPtr;
-	if (m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, previousDocumentPtr) != imtdoc::IDocumentService::OS_OK || !previousDocumentPtr.IsValid()){
-		errorMessage = QStringLiteral("The ticket could not be read. Please try again.");
-		return response;
-	}
-
 	// Write entity references via IEntityReferenceStorage (by analogy with Attachments)
 	if (ticketInfo.entityReferences && m_entityReferenceStorageCompPtr.IsValid()){
 		QByteArrayList newRefIds;
@@ -629,6 +611,16 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 		ticketPtr->SetEntityReferences(newRefIds);
 	}
 
+	// NOTE: Conversation is NOT created here — it is created in ProcessEvent
+	// after the ticket is saved and assigned a number in the database.
+
+	if (ticketInfo.comments && !UpdateComments(ticketInfo, *ticketPtr, userId, errorMessage)){
+		return response;
+	}
+
+	istd::IChangeableSharedPtr previousDocumentPtr;
+	m_documentManagerCompPtr->GetDocumentData(workspaceId, documentId, previousDocumentPtr);
+
 	QByteArrayList actionIds;
 	if (ticketPtr->GetNumber() > 0){
 		actionIds = RecordTicketChanges(historyBefore, *ticketPtr, userId);
@@ -654,8 +646,8 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 			RemoveTicketActions(actionIds);
 
 			// The refused change must not stay in the document, every next change would be refused with it
-			if (m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *previousDocumentPtr) != imtdoc::IDocumentService::OS_OK){
-				SendWarningMessage(0, QStringLiteral("The ticket could not be restored after a failed save"));
+			if (previousDocumentPtr.IsValid()){
+				m_documentManagerCompPtr->SetDocumentData(workspaceId, documentId, *previousDocumentPtr);
 			}
 
 			response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Failed;
@@ -667,11 +659,6 @@ sdl::V1_0::imtbase::CDocumentOperationStatus CTicketCollectionDocumentServiceCom
 			response.message = errorMessage;
 			return response;
 		}
-	}
-
-	if (hasComments && !commentChanges.Apply(*m_chatServiceCompPtr)){
-		errorMessage = QStringLiteral("The ticket was saved but the comments could not all be saved. Please reload the ticket.");
-		return response;
 	}
 
 	response.status = sdl::V1_0::imtbase::EDocumentOperationStatus::Success;
@@ -1020,39 +1007,35 @@ bool CTicketCollectionDocumentServiceComp::ProcessEvent(imtdoc::CEventBase* even
 
 // private methods
 
-bool CTicketCollectionDocumentServiceComp::PrepareCommentChanges(
+bool CTicketCollectionDocumentServiceComp::UpdateComments(
 			const sdl::V1_0::imtdesk::CTicketData& ticketInfo,
-			CTicketCommentChanges& changes,
+			const imtdesk::ISupportTicket& ticket,
+			const QByteArray& userId,
 			QString& errorMessage) const
 {
+	const QByteArray conversationId = ticket.GetConversationId();
+	if (!ticketInfo.comments || conversationId.isEmpty() || !m_chatServiceCompPtr.IsValid()){
+		return true;
+	}
+
+	const QString lockedMessage = QStringLiteral("This ticket is locked. Comments cannot be added or changed.");
+
 	// The client sends all comments with every save, only few of them are changed
 	QByteArrayList messageIds;
 	for (const auto& comment : *ticketInfo.comments){
-		if (comment && comment->id && (comment->content || (comment->deleted && *comment->deleted)) && !QUuid::fromString(QString::fromUtf8(*comment->id)).isNull()){
+		if (comment && comment->id && comment->content && !(comment->deleted && *comment->deleted) && !QUuid::fromString(QString::fromUtf8(*comment->id)).isNull()){
 			messageIds << *comment->id;
 		}
 	}
 
 	constexpr int s_messagePortionSize = 200;
-	QHash<QByteArray, CTicketCommentChanges::StoredComment> messages;
-	if (!messageIds.isEmpty()){
-		const bool isRead = m_messageCollectionCompPtr.IsValid() && imtauth::CollectionSelection::ReadObjectsByIds(
-					*m_messageCollectionCompPtr, messageIds, s_messagePortionSize,
-					[&messages](const QByteArray& messageId, imtbase::IObjectCollection::DataPtr& dataPtr){
-						const auto* messagePtr = dynamic_cast<const imtchat::IChatMessage*>(dataPtr.GetPtr());
-						if (messagePtr == nullptr){
-							return false;
-						}
+	QHash<QByteArray, imtbase::IObjectCollection::DataPtr> messages;
+	if (m_messageCollectionCompPtr.IsValid()){
+		imtauth::CollectionSelection::ReadObjectsByIds(*m_messageCollectionCompPtr, messageIds, s_messagePortionSize, [&messages](const QByteArray& messageId, imtbase::IObjectCollection::DataPtr& dataPtr){
+			messages.insert(messageId, dataPtr);
 
-						messages.insert(messageId, CTicketCommentChanges::StoredComment{
-									messagePtr->GetConversationId(), messagePtr->GetSenderId(), messagePtr->GetContent(), messagePtr->GetAttachmentIds()});
-
-						return true;
-					});
-		if (!isRead){
-			errorMessage = QStringLiteral("The ticket comments could not be read. Please try again.");
-			return false;
-		}
+			return true;
+		});
 	}
 
 	for (const auto& comment : *ticketInfo.comments){
@@ -1074,26 +1057,56 @@ bool CTicketCollectionDocumentServiceComp::PrepareCommentChanges(
 			}
 		}
 
-		CTicketCommentChanges::Change change;
-		change.messageId = comment->id ? *comment->id : QByteArray();
-		change.isDeleted = comment->deleted && *comment->deleted;
-		if (!change.messageId.isEmpty()){
-			// Temporary IDs refer to messages already sent by this client.
-			if (QUuid::fromString(QString::fromUtf8(change.messageId)).isNull() || (!comment->content && !change.isDeleted)){
-				continue;
+		const QByteArray messageId = comment->id ? *comment->id : QByteArray();
+		if (messageId.isEmpty()){
+			if (ticket.IsLocked()){
+				errorMessage = lockedMessage;
+				return false;
 			}
-		}
-		else if (change.isDeleted){
+
+			// The author is the user of the request, whatever the client says
+			const QByteArray newMessageId = m_chatServiceCompPtr->SendMessage(
+						conversationId,
+						userId,
+						comment->content ? *comment->content : QString(),
+						QByteArrayList() /*entityReferences*/,
+						attachmentIds,
+						comment->replyToId ? *comment->replyToId : QByteArray());
+			if (newMessageId.isEmpty()){
+				errorMessage = QStringLiteral("The comment could not be saved. Please try again.");
+				return false;
+			}
+
 			continue;
 		}
 
-		change.content = comment->content ? *comment->content : QString();
-		change.attachmentIds = attachmentIds;
-		change.replyToId = comment->replyToId ? *comment->replyToId : QByteArray();
-		const auto stored = messages.constFind(change.messageId);
-		if (!changes.Add(change, stored == messages.cend() ? nullptr : &stored.value(), errorMessage)){
+		// A temporary ID of the client: the comment was sent already
+		if (QUuid::fromString(QString::fromUtf8(messageId)).isNull()){
+			continue;
+		}
+
+		if (comment->deleted && *comment->deleted){
+			if (ticket.IsLocked()){
+				errorMessage = lockedMessage;
+				return false;
+			}
+
+			m_chatServiceCompPtr->DeleteMessage(messageId, userId);
+			continue;
+		}
+
+		const imtbase::IObjectCollection::DataPtr messageDataPtr = messages.value(messageId);
+		const imtchat::IChatMessage* messagePtr = dynamic_cast<const imtchat::IChatMessage*>(messageDataPtr.GetPtr());
+		if (messagePtr == nullptr || (messagePtr->GetContent() == *comment->content && messagePtr->GetAttachmentIds() == attachmentIds)){
+			continue;
+		}
+
+		if (ticket.IsLocked()){
+			errorMessage = lockedMessage;
 			return false;
 		}
+
+		m_chatServiceCompPtr->EditMessage(messageId, userId, *comment->content, attachmentIds);
 	}
 
 	return true;
